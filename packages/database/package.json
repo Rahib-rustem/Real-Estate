@@ -1,0 +1,26 @@
+{
+  "name": "@apartments/database",
+  "version": "1.0.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "migrate": "typeorm-ts-node-commonjs migration:run -d src/data-source.ts",
+    "migrate:revert": "typeorm-ts-node-commonjs migration:revert -d src/data-source.ts",
+    "generate": "typeorm-ts-node-commonjs migration:generate -d src/data-source.ts",
+    "build": "tsc",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@apartments/shared": "*",
+    "typeorm": "^0.3.17",
+    "pg": "^8.11.3",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.5",
+    "typescript": "^5.3.3",
+    "ts-node": "^10.9.2",
+    "tsconfig-paths": "^4.2.0"
+  }
+}
+

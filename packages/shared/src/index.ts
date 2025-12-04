@@ -1,0 +1,250 @@
+// User types
+export interface User {
+  id: string;
+  mobileNumber: string;
+  passwordHash?: string;
+  isVerified: boolean;
+  profileData?: ProfileData;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ProfileData {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  avatarUrl?: string;
+}
+
+// Listing types
+export enum ListingStatus {
+  DRAFT = 'draft',
+  PENDING = 'pending',
+  APPROVED = 'approved',
+  REJECTED = 'rejected',
+  PUBLISHED = 'published',
+  EXPIRED = 'expired',
+  ARCHIVED = 'archived',
+}
+
+export enum ListingType {
+  SALE = 'sale',
+  RENT = 'rent',
+}
+
+export interface Listing {
+  id: string;
+  ownerId: string;
+  title: string;
+  description: string;
+  price: number;
+  listingType: ListingType;
+  addressId: string;
+  status: ListingStatus;
+  publishedAt?: Date;
+  expiresAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+  version: number; // For optimistic concurrency
+}
+
+export interface Address {
+  id: string;
+  listingId: string;
+  country: string;
+  region?: string;
+  city: string;
+  street: string;
+  postalCode?: string;
+  lat?: number;
+  lng?: number;
+}
+
+// Media types
+export enum MediaType {
+  IMAGE = 'image',
+  VIDEO = 'video',
+  FLOORPLAN = 'floorplan',
+  DOCUMENT = 'document',
+}
+
+export interface Media {
+  id: string;
+  listingId: string;
+  type: MediaType;
+  url: string;
+  isPrimary: boolean;
+  thumbUrl?: string;
+  meta?: MediaMeta;
+  createdAt: Date;
+}
+
+export interface MediaMeta {
+  width?: number;
+  height?: number;
+  duration?: number; // For videos
+  size?: number;
+  mimeType?: string;
+  originalName?: string;
+}
+
+// Promotion types
+export enum PromotionType {
+  HIGHLIGHT = 'highlight',
+  FEATURED = 'featured',
+  TOP_PLACEMENT = 'top_placement',
+}
+
+export enum PromotionStatus {
+  ACTIVE = 'active',
+  INACTIVE = 'inactive',
+  EXPIRED = 'expired',
+}
+
+export interface Promotion {
+  id: string;
+  listingId: string;
+  type: PromotionType;
+  startAt: Date;
+  endAt: Date;
+  status: PromotionStatus;
+  paymentRef?: string;
+  meta?: PromotionMeta;
+}
+
+export interface PromotionMeta {
+  budget?: number;
+  impressions?: number;
+  clicks?: number;
+}
+
+// Role & Permission types
+export interface Role {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+export interface Permission {
+  id: string;
+  key: string;
+  description?: string;
+}
+
+export interface Admin {
+  id: string;
+  userId: string;
+  roleId: string;
+  createdAt: Date;
+}
+
+// Audit log types
+export interface AuditLog {
+  id: string;
+  actorId: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  payload?: Record<string, any>;
+  timestamp: Date;
+}
+
+// API DTOs
+export interface CreateListingDto {
+  title: string;
+  description: string;
+  price: number;
+  listingType: ListingType;
+  address: Omit<Address, 'id' | 'listingId'>;
+}
+
+export interface UpdateListingDto {
+  title?: string;
+  description?: string;
+  price?: number;
+  listingType?: ListingType;
+  address?: Partial<Omit<Address, 'id' | 'listingId'>>;
+}
+
+export interface ListingResponse extends Listing {
+  address: Address;
+  media: Media[];
+  promotions?: Promotion[];
+  owner?: User;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface ListingFilters {
+  status?: ListingStatus;
+  minPrice?: number;
+  maxPrice?: number;
+  city?: string;
+  region?: string;
+  country?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+  sortBy?: 'price' | 'createdAt' | 'publishedAt';
+  sortOrder?: 'asc' | 'desc';
+}
+
+// Auth types
+export interface OtpRequestDto {
+  mobileNumber: string;
+}
+
+export interface OtpVerifyDto {
+  mobileNumber: string;
+  code: string;
+}
+
+export interface LoginDto {
+  mobileNumber: string;
+  password: string;
+}
+
+export interface RegisterDto {
+  mobileNumber: string;
+  password: string;
+  firstName?: string;
+  lastName?: string;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  refreshToken: string;
+  user: User;
+}
+
+// Media upload types
+export interface MediaUploadResponse {
+  id: string;
+  uploadUrl: string;
+  expiresAt: Date;
+}
+
+export interface CompleteMediaUploadDto {
+  listingId: string;
+  mediaId: string;
+  isPrimary?: boolean;
+}
+
+// Permission keys (enum-like constants)
+export const PermissionKeys = {
+  CONTENT_READER: 'content_reader',
+  CONTENT_EDITOR: 'content_editor',
+  APPROVER: 'approver',
+  CREATOR: 'creator',
+  PAYMENT_MANAGER: 'payment_manager',
+  SUPER_ADMIN: 'super_admin',
+} as const;
+
+export type PermissionKey = typeof PermissionKeys[keyof typeof PermissionKeys];
+

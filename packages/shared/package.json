@@ -1,0 +1,27 @@
+{
+  "name": "@apartments/shared",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "npm run build:esm && npm run build:cjs",
+    "build:esm": "tsc",
+    "build:cjs": "tsc --module commonjs --outDir dist-cjs && echo '{\"type\":\"commonjs\"}' > dist-cjs/package.json && mv dist-cjs/index.js dist/index.cjs && mv dist-cjs/index.d.ts dist/index.cjs.d.ts || true && rm -rf dist-cjs",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist dist-cjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}
+

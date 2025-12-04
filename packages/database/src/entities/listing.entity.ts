@@ -1,0 +1,91 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  ManyToOne,
+  OneToOne,
+  OneToMany,
+  JoinColumn,
+  Index,
+  VersionColumn,
+} from 'typeorm';
+import { User } from './user.entity';
+import { Address } from './address.entity';
+import { Media } from './media.entity';
+import { Promotion } from './promotion.entity';
+import { ListingStatus, ListingType } from '@apartments/shared';
+
+@Entity('listings')
+@Index(['status', 'publishedAt'])
+@Index(['status', 'createdAt'])
+export class Listing {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ name: 'owner_id' })
+  @Index()
+  ownerId: string;
+
+  @ManyToOne(() => User, (user) => user.listings)
+  @JoinColumn({ name: 'owner_id' })
+  owner: User;
+
+  @Column()
+  title: string;
+
+  @Column({ type: 'text' })
+  description: string;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2 })
+  @Index()
+  price: number;
+
+  @Column({
+    name: 'listing_type',
+    type: 'enum',
+    enum: ListingType,
+    default: ListingType.RENT,
+  })
+  @Index()
+  listingType: ListingType;
+
+  @Column({ name: 'address_id' })
+  addressId: string;
+
+  @OneToOne(() => Address, (address) => address.listing, { cascade: true })
+  @JoinColumn({ name: 'address_id' })
+  address: Address;
+
+  @Column({
+    type: 'enum',
+    enum: ListingStatus,
+    default: ListingStatus.DRAFT,
+  })
+  @Index()
+  status: ListingStatus;
+
+  @Column({ name: 'published_at', nullable: true })
+  @Index()
+  publishedAt?: Date;
+
+  @Column({ name: 'expires_at', nullable: true })
+  expiresAt?: Date;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt: Date;
+
+  @VersionColumn()
+  version: number;
+
+  @OneToMany(() => Media, (media) => media.listing)
+  media: Media[];
+
+  @OneToMany(() => Promotion, (promotion) => promotion.listing)
+  promotions: Promotion[];
+}
+
