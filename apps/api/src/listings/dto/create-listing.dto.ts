@@ -7,6 +7,7 @@ import {
   ValidateNested,
   Min,
   IsEnum,
+  IsOptional,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateListingDto, ListingType } from '@apartments/shared';
@@ -19,6 +20,7 @@ class AddressDto {
 
   @ApiProperty({ required: false })
   @IsString()
+  @IsOptional()
   region?: string;
 
   @ApiProperty()
@@ -33,14 +35,17 @@ class AddressDto {
 
   @ApiProperty({ required: false })
   @IsString()
+  @IsOptional()
   postalCode?: string;
 
   @ApiProperty({ required: false })
   @IsNumber()
+  @IsOptional()
   lat?: number;
 
   @ApiProperty({ required: false })
   @IsNumber()
+  @IsOptional()
   lng?: number;
 }
 

@@ -1,9 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Listing, AuditLog, Admin, Role, Permission } from '@apartments/database';
-import { ListingStatus, PermissionKey } from '@apartments/shared';
-import { User } from '@apartments/database';
+import { Listing, AuditLog, Admin, Role, Permission, User } from '@apartments/database';
+import { ListingStatus, PermissionKey, ProfileData } from '@apartments/shared';
 
 @Injectable()
 export class AdminService {
@@ -18,6 +17,8 @@ export class AdminService {
     private rolesRepository: Repository<Role>,
     @InjectRepository(Permission)
     private permissionsRepository: Repository<Permission>,
+    @InjectRepository(User)
+    private usersRepository: Repository<User>,
   ) {}
 
   async approveListing(listingId: string, adminId: string, comment?: string): Promise<Listing> {
@@ -133,6 +134,106 @@ export class AdminService {
       order: { timestamp: 'DESC' },
       take: limit,
     });
+  }
+
+  // User Management Methods
+  async getAllUsers(): Promise<User[]> {
+    return this.usersRepository.find({
+      relations: ['adminRoles', 'adminRoles.role'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async createUser(data: {
+    mobileNumber: string;
+    profileData?: ProfileData;
+    isVerified?: boolean;
+  }): Promise<User> {
+    // Check if user already exists
+    const existing = await this.usersRepository.findOne({
+      where: { mobileNumber: data.mobileNumber },
+    });
+
+    if (existing) {
+      throw new BadRequestException('User with this mobile number already exists');
+    }
+
+    const user = this.usersRepository.create({
+      mobileNumber: data.mobileNumber,
+      profileData: data.profileData,
+      isVerified: data.isVerified ?? false,
+    });
+
+    return this.usersRepository.save(user);
+  }
+
+  async assignRoleToUser(userId: string, roleId: string, adminId: string): Promise<Admin> {
+    const user = await this.usersRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const role = await this.rolesRepository.findOne({ where: { id: roleId } });
+    if (!role) {
+      throw new NotFoundException('Role not found');
+    }
+
+    // Check if user already has an admin role
+    const existingAdmin = await this.adminsRepository.findOne({
+      where: { userId },
+    });
+
+    if (existingAdmin) {
+      // Update existing admin role
+      const previousRoleId = existingAdmin.roleId;
+      existingAdmin.roleId = roleId;
+      await this.adminsRepository.save(existingAdmin);
+
+      // Log audit
+      await this.logAction(adminId, 'user.role.updated', 'admin', existingAdmin.id, {
+        userId,
+        roleId,
+        previousRoleId,
+      });
+
+      return existingAdmin;
+    } else {
+      // Create new admin role
+      const admin = this.adminsRepository.create({
+        userId,
+        roleId,
+      });
+
+      const saved = await this.adminsRepository.save(admin);
+
+      // Log audit
+      await this.logAction(adminId, 'user.role.assigned', 'admin', saved.id, {
+        userId,
+        roleId,
+      });
+
+      return saved;
+    }
+  }
+
+  async getAllRoles(): Promise<Role[]> {
+    return this.rolesRepository.find({
+      relations: ['permissions'],
+      order: { name: 'ASC' },
+    });
+  }
+
+  async getAllPermissions(): Promise<Permission[]> {
+    return this.permissionsRepository.find({
+      order: { key: 'ASC' },
+    });
+  }
+
+  async isUserAdmin(userId: string): Promise<boolean> {
+    const admin = await this.adminsRepository.findOne({
+      where: { userId },
+    });
+    return !!admin;
   }
 }
 

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getModerationQueue, approveListing, rejectListing } from '@/lib/api';
+import { getModerationQueue, approveListing, rejectListing } from '../lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 
 export function ModerationQueue() {

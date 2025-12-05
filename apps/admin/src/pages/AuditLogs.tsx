@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getAuditLogs } from '@/lib/api';
+import { getAuditLogs } from '../lib/api';
 import { AuditLog } from '@apartments/shared';
 
 export function AuditLogs() {

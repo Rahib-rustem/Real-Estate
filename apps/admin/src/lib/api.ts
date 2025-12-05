@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { ListingResponse, ListingStatus, AuditLog } from '@apartments/shared';
+import { ListingResponse, ListingStatus, AuditLog, AuthResponse, OtpRequestDto, OtpVerifyDto, User } from '@apartments/shared';
 
 const api = axios.create({
   baseURL: '/api',
@@ -16,6 +16,40 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// Handle 401 responses
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('refreshToken');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Auth endpoints
+export async function requestOtp(mobileNumber: string): Promise<{ message: string; otp?: string }> {
+  const response = await api.post('/auth/otp/request', { mobileNumber });
+  return response.data;
+}
+
+export async function verifyOtp(mobileNumber: string, code: string): Promise<AuthResponse> {
+  const response = await api.post('/auth/otp/verify', { mobileNumber, code });
+  return response.data;
+}
+
+export async function checkIsAdmin(): Promise<{ isAdmin: boolean }> {
+  const response = await api.get('/admin/me/is-admin');
+  return response.data;
+}
+
+export async function getCurrentUser(): Promise<User> {
+  const response = await api.get('/users/me');
+  return response.data;
+}
 
 export async function getModerationQueue(
   status?: ListingStatus,

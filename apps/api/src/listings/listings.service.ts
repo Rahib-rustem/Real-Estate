@@ -35,14 +35,15 @@ export class ListingsService {
     });
     const savedAddress = await this.addressesRepository.save(address);
 
-    // Create listing
+    // Create listing with PENDING status so it appears in moderation queue
     const listing = this.listingsRepository.create({
       ownerId: userId,
       title: dto.title,
       description: dto.description,
       price: dto.price,
+      listingType: dto.listingType,
       addressId: savedAddress.id,
-      status: ListingStatus.DRAFT,
+      status: ListingStatus.PENDING,
     });
 
     const savedListing = await this.listingsRepository.save(listing);

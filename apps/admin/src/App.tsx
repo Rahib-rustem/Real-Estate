@@ -1,12 +1,22 @@
-import { Routes, Route, Link, useLocation } from 'react-router-dom';
+import { Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { Login } from './pages/Login';
 import { ModerationQueue } from './pages/ModerationQueue';
 import { AuditLogs } from './pages/AuditLogs';
 
-function App() {
+function AppContent() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout, isAdmin } = useAuth();
 
   const isActive = (path: string) => {
     return location.pathname === path;
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
   };
 
   return (
@@ -73,10 +83,20 @@ function App() {
                 </div>
                 <div className="hidden md:block">
                   <div className="text-sm font-semibold text-gray-900">
-                    Admin User
+                    {user?.profileData?.firstName 
+                      ? `${user.profileData.firstName} ${user.profileData.lastName || ''}`.trim()
+                      : user?.mobileNumber || 'Admin User'}
                   </div>
-                  <div className="text-xs text-gray-500">Super Admin</div>
+                  <div className="text-xs text-gray-500">
+                    {isAdmin ? 'Admin' : 'User'}
+                  </div>
                 </div>
+                <button
+                  onClick={handleLogout}
+                  className="ml-4 px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition"
+                >
+                  Logout
+                </button>
               </div>
             </div>
           </div>
@@ -140,11 +160,34 @@ function App() {
       {/* Main Content */}
       <main className="min-h-[calc(100vh-180px)]">
         <Routes>
-          <Route path="/" element={<ModerationQueue />} />
-          <Route path="/audit-logs" element={<AuditLogs />} />
+          <Route path="/login" element={<Login />} />
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <ModerationQueue />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/audit-logs"
+            element={
+              <ProtectedRoute>
+                <AuditLogs />
+              </ProtectedRoute>
+            }
+          />
         </Routes>
       </main>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }
 
