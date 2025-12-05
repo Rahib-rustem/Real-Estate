@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { AppDataSource } from '@apartments/database';
@@ -19,10 +19,24 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
       envFilePath: ['.env.local', '.env'],
     }),
     TypeOrmModule.forRootAsync({
-      useFactory: () => ({
-        ...AppDataSource.options,
-        autoLoadEntities: true,
-      }),
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        // Read environment variables at runtime to ensure correct values
+        return {
+          type: 'postgres',
+          host: configService.get('DATABASE_HOST') || configService.get('DB_HOST') || 'localhost',
+          port: parseInt(configService.get('DATABASE_PORT') || configService.get('DB_PORT') || '5433'),
+          username: configService.get('DATABASE_USER') || configService.get('DB_USER') || 'apartments',
+          password: configService.get('DATABASE_PASSWORD') || configService.get('DB_PASSWORD') || 'apartments_dev',
+          database: configService.get('DATABASE_NAME') || configService.get('DB_NAME') || 'apartments_db',
+          entities: AppDataSource.options.entities,
+          migrations: AppDataSource.options.migrations,
+          synchronize: false,
+          autoLoadEntities: true,
+          logging: configService.get('NODE_ENV') === 'development',
+        };
+      },
     }),
     BullModule.forRootAsync({
       useFactory: () => ({

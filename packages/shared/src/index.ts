@@ -50,12 +50,8 @@ export interface Listing {
 
 export interface Address {
   id: string;
-  listingId: string;
-  country: string;
-  region?: string;
   city: string;
   street: string;
-  postalCode?: string;
   lat?: number;
   lng?: number;
 }
