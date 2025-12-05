@@ -2,16 +2,12 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
-  ConflictException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../users/users.service';
 import { OtpService } from './otp.service';
 import { OtpRequestDto, OtpVerifyDto, AuthResponse } from '@apartments/shared';
-import * as bcrypt from 'bcrypt';
-import { RegisterDto } from './dto/register.dto';
-import { LoginDto } from './dto/login.dto';
 
 @Injectable()
 export class AuthService {
@@ -22,7 +18,7 @@ export class AuthService {
     private configService: ConfigService,
   ) {}
 
-  async requestOtp(dto: OtpRequestDto): Promise<{ message: string }> {
+  async requestOtp(dto: OtpRequestDto): Promise<{ message: string; otp?: string }> {
     // Normalize mobile number (remove spaces, dashes, etc.)
     const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
 
@@ -30,10 +26,13 @@ export class AuthService {
       throw new BadRequestException('Invalid mobile number');
     }
 
-    await this.otpService.generateOtp(normalizedMobile);
+    const otpCode = await this.otpService.generateOtp(normalizedMobile);
 
+    // Return OTP in response for development
+    // TODO: Remove this in production when SMS integration is ready
     return {
       message: 'OTP sent successfully',
+      otp: otpCode,
     };
   }
 
@@ -111,94 +110,6 @@ export class AuthService {
 
   async validateUser(userId: string) {
     return this.usersService.findOne(userId);
-  }
-
-  async register(dto: RegisterDto): Promise<AuthResponse> {
-    // Normalize mobile number
-    const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
-
-    if (normalizedMobile.length < 10) {
-      throw new BadRequestException('Invalid mobile number');
-    }
-
-    // Check if user already exists
-    const existingUser = await this.usersService.findByMobileNumber(normalizedMobile);
-    if (existingUser) {
-      throw new ConflictException('User with this mobile number already exists');
-    }
-
-    // Hash password
-    const saltRounds = 10;
-    const passwordHash = await bcrypt.hash(dto.password, saltRounds);
-
-    // Create user with profile data
-    const user = await this.usersService.create({
-      mobileNumber: normalizedMobile,
-      isVerified: true,
-      profileData: {
-        firstName: dto.firstName,
-        lastName: dto.lastName,
-      },
-    });
-
-    // Update user with password hash
-    await this.usersService.update(user.id, { passwordHash });
-
-    // Generate tokens
-    const tokens = await this.generateTokens(user.id, normalizedMobile);
-
-    return {
-      ...tokens,
-      user: {
-        id: user.id,
-        mobileNumber: user.mobileNumber,
-        isVerified: user.isVerified,
-        profileData: user.profileData,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-      },
-    };
-  }
-
-  async login(dto: LoginDto): Promise<AuthResponse> {
-    // Normalize mobile number
-    const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
-
-    if (normalizedMobile.length < 10) {
-      throw new BadRequestException('Invalid mobile number');
-    }
-
-    // Find user
-    const user = await this.usersService.findByMobileNumber(normalizedMobile);
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    // Check if user has a password
-    if (!user.passwordHash) {
-      throw new UnauthorizedException('Please use OTP login or register first');
-    }
-
-    // Validate password
-    const isPasswordValid = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    // Generate tokens
-    const tokens = await this.generateTokens(user.id, normalizedMobile);
-
-    return {
-      ...tokens,
-      user: {
-        id: user.id,
-        mobileNumber: user.mobileNumber,
-        isVerified: user.isVerified,
-        profileData: user.profileData,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-      },
-    };
   }
 }
 

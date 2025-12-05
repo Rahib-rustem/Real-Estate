@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsNumber, IsObject, ValidateNested, Min, IsEnum } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsNumber,
+  IsObject,
+  ValidateNested,
+  Min,
+  IsEnum,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateListingDto, ListingType } from '@apartments/shared';
 
@@ -62,4 +70,3 @@ export class CreateListingDtoClass implements CreateListingDto {
   @Type(() => AddressDto)
   address: AddressDto;
 }
-

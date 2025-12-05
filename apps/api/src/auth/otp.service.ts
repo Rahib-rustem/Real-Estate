@@ -32,14 +32,15 @@ export class OtpService {
       expiresAt: Date.now() + this.otpExpiry,
     });
 
-    // In production, send SMS here
-    // For development, log the OTP
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`[OTP] ${mobileNumber}: ${code}`);
-    }
-
-    // TODO: Integrate with SMS service
-    // await this.sendSms(mobileNumber, code);
+    // For development, log the OTP to console
+    // TODO: In production, integrate with mobile operator to send SMS
+    console.log('\n===========================================');
+    console.log('📱 OTP CODE (Development Mode)');
+    console.log('===========================================');
+    console.log(`Mobile Number: ${mobileNumber}`);
+    console.log(`OTP Code: ${code}`);
+    console.log(`Expires in: 5 minutes`);
+    console.log('===========================================\n');
 
     return code;
   }

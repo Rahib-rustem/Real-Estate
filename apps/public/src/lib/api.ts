@@ -4,8 +4,6 @@ import {
   PaginatedResponse,
   ListingFilters,
   CreateListingDto,
-  LoginDto,
-  RegisterDto,
   AuthResponse,
 } from '@apartments/shared';
 
@@ -54,22 +52,13 @@ export async function createListing(dto: CreateListingDto): Promise<ListingRespo
 }
 
 // Auth functions
-export async function login(loginDto: LoginDto): Promise<AuthResponse> {
-  const response = await api.post('/auth/login', loginDto);
-  const authData: AuthResponse = response.data;
-
-  // Store tokens in localStorage
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('authToken', authData.accessToken);
-    localStorage.setItem('refreshToken', authData.refreshToken);
-    localStorage.setItem('user', JSON.stringify(authData.user));
-  }
-
-  return authData;
+export async function requestOtp(mobileNumber: string): Promise<{ message: string; otp?: string }> {
+  const response = await api.post('/auth/otp/request', { mobileNumber });
+  return response.data;
 }
 
-export async function register(registerDto: RegisterDto): Promise<AuthResponse> {
-  const response = await api.post('/auth/register', registerDto);
+export async function verifyOtp(mobileNumber: string, code: string): Promise<AuthResponse> {
+  const response = await api.post('/auth/otp/verify', { mobileNumber, code });
   const authData: AuthResponse = response.data;
 
   // Store tokens in localStorage

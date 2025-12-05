@@ -4,8 +4,6 @@ import { AuthService } from './auth.service';
 import { AuthResponse } from '@apartments/shared';
 import { OtpRequestDto } from './dto/otp-request.dto';
 import { OtpVerifyDto } from './dto/otp-verify.dto';
-import { RegisterDto } from './dto/register.dto';
-import { LoginDto } from './dto/login.dto';
 import { Public } from './decorators/public.decorator';
 
 @ApiTags('auth')
@@ -17,8 +15,8 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request OTP for mobile number' })
-  @ApiResponse({ status: 200, description: 'OTP sent successfully' })
-  async requestOtp(@Body() dto: OtpRequestDto): Promise<{ message: string }> {
+  @ApiResponse({ status: 200, description: 'OTP sent successfully (includes OTP in response for development)' })
+  async requestOtp(@Body() dto: OtpRequestDto): Promise<{ message: string; otp?: string }> {
     return this.authService.requestOtp(dto);
   }
 
@@ -37,26 +35,6 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Token refreshed successfully' })
   async refreshToken(@Body('refreshToken') refreshToken: string) {
     return this.authService.refreshToken(refreshToken);
-  }
-
-  @Post('register')
-  @Public()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Register a new user with phone and password' })
-  @ApiResponse({ status: 201, description: 'User registered successfully' })
-  @ApiResponse({ status: 409, description: 'User already exists' })
-  async register(@Body() dto: RegisterDto): Promise<AuthResponse> {
-    return this.authService.register(dto);
-  }
-
-  @Post('login')
-  @Public()
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Login with phone and password' })
-  @ApiResponse({ status: 200, description: 'Login successful' })
-  @ApiResponse({ status: 401, description: 'Invalid credentials' })
-  async login(@Body() dto: LoginDto): Promise<AuthResponse> {
-    return this.authService.login(dto);
   }
 }
 
