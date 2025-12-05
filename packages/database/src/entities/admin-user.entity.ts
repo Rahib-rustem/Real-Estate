@@ -4,14 +4,16 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  OneToOne,
   OneToMany,
+  JoinColumn,
   Index,
 } from 'typeorm';
-import { Listing } from './listing.entity';
 import { Admin } from './admin.entity';
 
-@Entity('users')
-export class User {
+@Entity('admin_users')
+@Index(['mobileNumber'])
+export class AdminUser {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -19,11 +21,8 @@ export class User {
   @Index()
   mobileNumber: string;
 
-  @Column({ name: 'password_hash', nullable: true })
-  passwordHash?: string;
-
-  @Column({ name: 'is_verified', default: false })
-  isVerified: boolean;
+  @Column({ name: 'password_hash' })
+  passwordHash: string;
 
   @Column({ name: 'profile_data', type: 'jsonb', nullable: true })
   profileData?: {
@@ -33,16 +32,17 @@ export class User {
     avatarUrl?: string;
   };
 
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
-  @OneToMany(() => Listing, (listing) => listing.owner)
-  listings: Listing[];
-
-  @OneToMany(() => Admin, (admin) => admin.user)
+  // Link to admin roles
+  @OneToMany(() => Admin, (admin) => admin.adminUser)
   adminRoles: Admin[];
 }
 

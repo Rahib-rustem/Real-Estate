@@ -83,5 +83,74 @@ export class OtpService {
       }
     }
   }
+
+  /**
+   * Generate password reset code for admin users
+   * Similar to OTP but for password reset
+   */
+  async generatePasswordResetCode(mobileNumber: string): Promise<string> {
+    // Rate limiting check
+    const existing = this.otpStore.get(`reset_${mobileNumber}`);
+    if (existing && existing.expiresAt > Date.now()) {
+      const timeLeft = Math.ceil((existing.expiresAt - Date.now()) / 1000);
+      throw new BadRequestException(
+        `Reset code already sent. Please wait ${timeLeft} seconds before requesting again.`,
+      );
+    }
+
+    // Generate 6-digit reset code (100000-999999)
+    const randomBytes = crypto.randomBytes(4);
+    const randomValue = randomBytes.readUIntBE(0, 4);
+    const code = String(100000 + (randomValue % 900000));
+
+    // Store reset code with expiry (1 minute for password reset)
+    const resetExpiry = 1 * 60 * 1000; // 1 minute
+    this.otpStore.set(`reset_${mobileNumber}`, {
+      code,
+      expiresAt: Date.now() + resetExpiry,
+    });
+
+    // For development, log the reset code to console
+    // TODO: In production, send SMS via mobile operator
+    console.log('\n===========================================');
+    console.log('🔐 PASSWORD RESET CODE (Development Mode)');
+    console.log('===========================================');
+    console.log(`Mobile Number: ${mobileNumber}`);
+    console.log(`Reset Code: ${code}`);
+    console.log(`Expires in: 1 minute`);
+    console.log('===========================================\n');
+
+    return code;
+  }
+
+  /**
+   * Verify password reset code
+   */
+  async verifyPasswordResetCode(mobileNumber: string, code: string): Promise<boolean> {
+    const stored = this.otpStore.get(`reset_${mobileNumber}`);
+
+    if (!stored) {
+      return false;
+    }
+
+    if (stored.expiresAt < Date.now()) {
+      this.otpStore.delete(`reset_${mobileNumber}`);
+      return false;
+    }
+
+    if (stored.code !== code) {
+      return false;
+    }
+
+    // Reset code verified, but don't delete yet - wait until password is actually reset
+    return true;
+  }
+
+  /**
+   * Invalidate password reset code after successful password reset
+   */
+  invalidatePasswordResetCode(mobileNumber: string): void {
+    this.otpStore.delete(`reset_${mobileNumber}`);
+  }
 }
 

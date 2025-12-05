@@ -15,7 +15,7 @@ import {
   PaginatedResponse,
   ListingStatus,
 } from '@apartments/shared';
-import { User } from '@apartments/database';
+import { Customer } from '@apartments/database';
 
 @Injectable()
 export class ListingsService {

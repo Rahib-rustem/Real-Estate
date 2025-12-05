@@ -1,14 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from '@apartments/database';
+import { Customer } from '@apartments/database';
 import { ProfileData } from '@apartments/shared';
 
 @Injectable()
-export class UsersService {
+export class CustomersService {
   constructor(
-    @InjectRepository(User)
-    private usersRepository: Repository<User>,
+    @InjectRepository(Customer)
+    private customersRepository: Repository<Customer>,
   ) {}
 
   async create(data: {
@@ -16,35 +16,35 @@ export class UsersService {
     passwordHash?: string;
     isVerified?: boolean;
     profileData?: ProfileData;
-  }): Promise<User> {
-    const user = this.usersRepository.create(data);
-    return this.usersRepository.save(user);
+  }): Promise<Customer> {
+    const customer = this.customersRepository.create(data);
+    return this.customersRepository.save(customer);
   }
 
-  async findOne(id: string): Promise<User | null> {
-    return this.usersRepository.findOne({ where: { id } });
+  async findOne(id: string): Promise<Customer | null> {
+    return this.customersRepository.findOne({ where: { id } });
   }
 
-  async findByMobileNumber(mobileNumber: string): Promise<User | null> {
-    return this.usersRepository.findOne({ where: { mobileNumber } });
+  async findByMobileNumber(mobileNumber: string): Promise<Customer | null> {
+    return this.customersRepository.findOne({ where: { mobileNumber } });
   }
 
-  async update(id: string, data: Partial<User>): Promise<User> {
-    const user = await this.findOne(id);
-    if (!user) {
-      throw new NotFoundException('User not found');
+  async update(id: string, data: Partial<Customer>): Promise<Customer> {
+    const customer = await this.findOne(id);
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
     }
-    Object.assign(user, data);
-    return this.usersRepository.save(user);
+    Object.assign(customer, data);
+    return this.customersRepository.save(customer);
   }
 
-  async updateProfile(id: string, profileData: ProfileData): Promise<User> {
-    const user = await this.findOne(id);
-    if (!user) {
-      throw new NotFoundException('User not found');
+  async updateProfile(id: string, profileData: ProfileData): Promise<Customer> {
+    const customer = await this.findOne(id);
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
     }
-    user.profileData = { ...user.profileData, ...profileData };
-    return this.usersRepository.save(user);
+    customer.profileData = { ...customer.profileData, ...profileData };
+    return this.customersRepository.save(customer);
   }
 }
 

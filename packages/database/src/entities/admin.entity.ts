@@ -7,22 +7,22 @@ import {
   CreateDateColumn,
   Index,
 } from 'typeorm';
-import { User } from './user.entity';
+import { AdminUser } from './admin-user.entity';
 import { Role } from './role.entity';
 
 @Entity('admins')
-@Index(['userId', 'roleId'])
+@Index(['adminUserId', 'roleId'])
 export class Admin {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'user_id' })
+  @Column({ name: 'admin_user_id' })
   @Index()
-  userId: string;
+  adminUserId: string;
 
-  @ManyToOne(() => User, (user) => user.adminRoles)
-  @JoinColumn({ name: 'user_id' })
-  user: User;
+  @ManyToOne(() => AdminUser, (adminUser) => adminUser.adminRoles)
+  @JoinColumn({ name: 'admin_user_id' })
+  adminUser: AdminUser;
 
   @Column({ name: 'role_id' })
   roleId: string;
@@ -34,4 +34,3 @@ export class Admin {
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }
-

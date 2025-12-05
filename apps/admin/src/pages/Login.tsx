@@ -10,6 +10,11 @@ export function Login() {
   const [error, setError] = useState<string | null>(null);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
+  const [resetCodeSent, setResetCodeSent] = useState(false);
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [resetPasswordLoading, setResetPasswordLoading] = useState(false);
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -38,13 +43,55 @@ export function Login() {
     setForgotPasswordLoading(true);
 
     try {
-      await api.forgotPassword(mobileNumber);
-      alert('Password reset instructions have been sent to your mobile number.');
-      setShowForgotPassword(false);
+      const response = await api.forgotPassword(mobileNumber);
+      setResetCodeSent(true);
+      // Show the reset code if it's in the response (development mode)
+      if (response.resetCode) {
+        setResetCode(response.resetCode);
+        setError(null);
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to send password reset');
     } finally {
       setForgotPasswordLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (newPassword !== confirmNewPassword) {
+      setError('New passwords do not match');
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setError('Password must be at least 8 characters long');
+      return;
+    }
+
+    if (!resetCode) {
+      setError('Please enter the reset code');
+      return;
+    }
+
+    setResetPasswordLoading(true);
+
+    try {
+      await api.resetPassword(mobileNumber, resetCode, newPassword);
+      alert('Password has been reset successfully. You can now login with your new password.');
+      // Reset form and go back to login
+      setShowForgotPassword(false);
+      setResetCodeSent(false);
+      setResetCode('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setError(null);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to reset password');
+    } finally {
+      setResetPasswordLoading(false);
     }
   };
 
@@ -78,39 +125,147 @@ export function Login() {
         )}
 
         {showForgotPassword ? (
-          <form onSubmit={handleForgotPassword}>
-            <div className="mb-6">
-              <label htmlFor="forgot-mobile" className="block text-sm font-medium text-gray-700 mb-2">
-                Mobile Number
-              </label>
-              <input
-                id="forgot-mobile"
-                type="tel"
-                value={mobileNumber}
-                onChange={(e) => setMobileNumber(e.target.value)}
-                placeholder="+994708346669"
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={forgotPasswordLoading}
-              className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
-            >
-              {forgotPasswordLoading ? 'Sending...' : 'Send Reset Link'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowForgotPassword(false);
-                setError(null);
-              }}
-              className="w-full text-gray-600 hover:text-gray-900 py-2"
-            >
-              Back to login
-            </button>
-          </form>
+          !resetCodeSent ? (
+            <form onSubmit={handleForgotPassword}>
+              <div className="mb-6">
+                <label htmlFor="forgot-mobile" className="block text-sm font-medium text-gray-700 mb-2">
+                  Mobile Number
+                </label>
+                <input
+                  id="forgot-mobile"
+                  type="tel"
+                  value={mobileNumber}
+                  onChange={(e) => setMobileNumber(e.target.value)}
+                  placeholder="+994708346669"
+                  required
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={forgotPasswordLoading}
+                className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
+              >
+                {forgotPasswordLoading ? 'Sending...' : 'Send Reset Code'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForgotPassword(false);
+                  setError(null);
+                }}
+                className="w-full text-gray-600 hover:text-gray-900 py-2"
+              >
+                Back to login
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleResetPassword}>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Mobile Number
+                </label>
+                <input
+                  type="tel"
+                  value={mobileNumber}
+                  disabled
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                />
+              </div>
+              
+              {resetCode && (
+                <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <p className="text-sm text-blue-800 font-medium mb-1">Reset Code (Development):</p>
+                  <p className="text-lg text-blue-900 font-mono font-bold">{resetCode}</p>
+                </div>
+              )}
+
+              <div className="mb-4">
+                <label htmlFor="reset-code" className="block text-sm font-medium text-gray-700 mb-2">
+                  Enter Reset Code
+                </label>
+                <input
+                  id="reset-code"
+                  type="text"
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value)}
+                  placeholder="Enter 6-digit code"
+                  required
+                  maxLength={6}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-center text-lg tracking-widest"
+                />
+              </div>
+
+              <div className="mb-4">
+                <label htmlFor="new-password" className="block text-sm font-medium text-gray-700 mb-2">
+                  New Password
+                </label>
+                <input
+                  id="new-password"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 8 characters"
+                  required
+                  minLength={8}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+
+              <div className="mb-6">
+                <label htmlFor="confirm-new-password" className="block text-sm font-medium text-gray-700 mb-2">
+                  Confirm New Password
+                </label>
+                <input
+                  id="confirm-new-password"
+                  type="password"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Confirm your new password"
+                  required
+                  minLength={8}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={resetPasswordLoading}
+                className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
+              >
+                {resetPasswordLoading ? 'Resetting...' : 'Reset Password'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setResetCodeSent(false);
+                  setResetCode('');
+                  setNewPassword('');
+                  setConfirmNewPassword('');
+                  setError(null);
+                }}
+                className="w-full text-gray-600 hover:text-gray-900 py-2 text-sm mb-2"
+              >
+                Request new code
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForgotPassword(false);
+                  setResetCodeSent(false);
+                  setResetCode('');
+                  setNewPassword('');
+                  setConfirmNewPassword('');
+                  setError(null);
+                }}
+                className="w-full text-gray-600 hover:text-gray-900 py-2 text-sm"
+              >
+                Back to login
+              </button>
+            </form>
+          )
         ) : (
           <form onSubmit={handleLogin}>
             <div className="mb-6">

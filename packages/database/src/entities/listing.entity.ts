@@ -11,7 +11,7 @@ import {
   Index,
   VersionColumn,
 } from 'typeorm';
-import { User } from './user.entity';
+import { Customer } from './customer.entity';
 import { Address } from './address.entity';
 import { Media } from './media.entity';
 import { Promotion } from './promotion.entity';
@@ -28,9 +28,9 @@ export class Listing {
   @Index()
   ownerId: string;
 
-  @ManyToOne(() => User, (user) => user.listings)
+  @ManyToOne(() => Customer, (customer) => customer.listings)
   @JoinColumn({ name: 'owner_id' })
-  owner: User;
+  owner: Customer;
 
   @Column()
   title: string;

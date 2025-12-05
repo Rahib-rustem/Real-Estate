@@ -1,13 +1,15 @@
-// User types
-export interface User {
+// Customer types (public app users with OTP authentication)
+export interface Customer {
   id: string;
   mobileNumber: string;
-  passwordHash?: string;
   isVerified: boolean;
   profileData?: ProfileData;
   createdAt: Date;
   updatedAt: Date;
 }
+
+// Legacy User type alias for backward compatibility (maps to Customer)
+export type User = Customer;
 
 export interface ProfileData {
   firstName?: string;
@@ -166,7 +168,7 @@ export interface ListingResponse extends Listing {
   address: Address;
   media: Media[];
   promotions?: Promotion[];
-  owner?: User;
+  owner?: Customer;
 }
 
 export interface PaginatedResponse<T> {

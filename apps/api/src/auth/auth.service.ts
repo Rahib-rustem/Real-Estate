@@ -7,7 +7,8 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { UsersService } from '../users/users.service';
+import { CustomersService } from '../users/users.service';
+import { AdminUsersService } from '../admin-users/admin-users.service';
 import { OtpService } from './otp.service';
 import { OtpRequestDto, OtpVerifyDto, AuthResponse } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
@@ -20,7 +21,8 @@ import { AdminLoginDto } from './dto/admin-login.dto';
 @Injectable()
 export class AuthService {
   constructor(
-    private usersService: UsersService,
+    private customersService: CustomersService,
+    private adminUsersService: AdminUsersService,
     private jwtService: JwtService,
     private otpService: OtpService,
     private configService: ConfigService,
@@ -57,32 +59,32 @@ export class AuthService {
       throw new UnauthorizedException('Invalid or expired OTP');
     }
 
-    // Get or create user
-    let user = await this.usersService.findByMobileNumber(normalizedMobile);
+    // Get or create customer
+    let customer = await this.customersService.findByMobileNumber(normalizedMobile);
 
-    if (!user) {
-      user = await this.usersService.create({
+    if (!customer) {
+      customer = await this.customersService.create({
         mobileNumber: normalizedMobile,
         isVerified: true,
       });
-    } else if (!user.isVerified) {
-      user = await this.usersService.update(user.id, {
+    } else if (!customer.isVerified) {
+      customer = await this.customersService.update(customer.id, {
         isVerified: true,
       });
     }
 
     // Generate tokens
-    const tokens = await this.generateTokens(user.id, normalizedMobile);
+    const tokens = await this.generateTokens(customer.id, normalizedMobile);
 
     return {
       ...tokens,
       user: {
-        id: user.id,
-        mobileNumber: user.mobileNumber,
-        isVerified: user.isVerified,
-        profileData: user.profileData,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
+        id: customer.id,
+        mobileNumber: customer.mobileNumber,
+        isVerified: customer.isVerified,
+        profileData: customer.profileData,
+        createdAt: customer.createdAt,
+        updatedAt: customer.updatedAt,
       },
     };
   }
@@ -93,12 +95,12 @@ export class AuthService {
         secret: this.configService.get<string>('JWT_REFRESH_SECRET') || 'refresh-secret',
       });
 
-      const user = await this.usersService.findOne(payload.sub);
-      if (!user) {
-        throw new UnauthorizedException('User not found');
+      const customer = await this.customersService.findOne(payload.sub);
+      if (!customer) {
+        throw new UnauthorizedException('Customer not found');
       }
 
-      const tokens = await this.generateTokens(user.id, user.mobileNumber);
+      const tokens = await this.generateTokens(customer.id, customer.mobileNumber);
       return { accessToken: tokens.accessToken };
     } catch (error) {
       throw new UnauthorizedException('Invalid refresh token');
@@ -121,98 +123,154 @@ export class AuthService {
   }
 
   async validateUser(userId: string) {
-    return this.usersService.findOne(userId);
+    // Try to find as admin user first, then as customer
+    const adminUser = await this.adminUsersService.findOne(userId);
+    if (adminUser) {
+      // Return in Customer format for compatibility
+      return {
+        id: adminUser.id,
+        mobileNumber: adminUser.mobileNumber,
+        isVerified: true,
+        profileData: adminUser.profileData,
+        createdAt: adminUser.createdAt,
+        updatedAt: adminUser.updatedAt,
+      } as any;
+    }
+
+    // Fall back to customer
+    return this.customersService.findOne(userId);
   }
 
   // Admin Authentication Methods
   async adminRegister(dto: AdminRegisterDto): Promise<AuthResponse> {
+    // Normalize mobile number - remove all non-digits
     const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
 
-    // Check if any admin exists
-    const existingAdminCount = await this.adminsRepository.count();
-    if (existingAdminCount > 0) {
-      throw new ForbiddenException('Admin registration is only allowed for the first admin');
+    if (normalizedMobile.length < 10) {
+      throw new BadRequestException('Invalid mobile number format');
     }
 
-    // Check if user already exists
-    let user = await this.usersService.findByMobileNumber(normalizedMobile);
-    if (user) {
-      throw new ConflictException('User with this mobile number already exists');
-    }
+    try {
+      // Check if any admin exists
+      const existingAdminCount = await this.adminsRepository.count();
+      if (existingAdminCount > 0) {
+        throw new ForbiddenException('Admin registration is only allowed for the first admin');
+      }
 
-    // Hash password
-    const passwordHash = await bcrypt.hash(dto.password, 10);
+      // Check if admin user already exists (separate from public users)
+      const existingAdminUser = await this.adminUsersService.findByMobileNumber(normalizedMobile);
+      if (existingAdminUser) {
+        throw new ConflictException('Admin user with this mobile number already exists');
+      }
 
-    // Create user
-    user = await this.usersService.create({
-      mobileNumber: normalizedMobile,
-      passwordHash,
-      isVerified: true,
-      profileData: {
-        firstName: dto.firstName,
-        lastName: dto.lastName,
-      },
-    });
+      // Hash password
+      const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    // Get or create super_admin role
-    let superAdminRole = await this.rolesRepository.findOne({
-      where: { name: 'super_admin' },
-    });
-
-    if (!superAdminRole) {
-      superAdminRole = this.rolesRepository.create({
-        name: 'super_admin',
-        description: 'Super Administrator with all permissions',
+      // Create admin user (separate from public users)
+      const adminUser = await this.adminUsersService.create({
+        mobileNumber: normalizedMobile,
+        passwordHash,
+        profileData: {
+          firstName: dto.firstName,
+          lastName: dto.lastName,
+        },
+        isActive: true,
       });
-      superAdminRole = await this.rolesRepository.save(superAdminRole);
+
+      // Get or create super_admin role
+      let superAdminRole = await this.rolesRepository.findOne({
+        where: { name: 'super_admin' },
+      });
+
+      if (!superAdminRole) {
+        superAdminRole = this.rolesRepository.create({
+          name: 'super_admin',
+          description: 'Super Administrator with all permissions',
+        });
+        superAdminRole = await this.rolesRepository.save(superAdminRole);
+      }
+
+      // Create admin entry linking admin user to role
+      const admin = this.adminsRepository.create({
+        adminUserId: adminUser.id,
+        roleId: superAdminRole.id,
+      });
+      await this.adminsRepository.save(admin);
+
+      // Generate tokens (using adminUser.id as sub)
+      const tokens = await this.generateTokens(adminUser.id, normalizedMobile);
+
+      return {
+        ...tokens,
+        user: {
+          id: adminUser.id,
+          mobileNumber: adminUser.mobileNumber,
+          isVerified: true, // Admin users are always verified
+          profileData: adminUser.profileData,
+          createdAt: adminUser.createdAt,
+          updatedAt: adminUser.updatedAt,
+        },
+      };
+    } catch (error: any) {
+      // Handle specific database errors
+      if (error.code === '23505') {
+        // Unique constraint violation
+        if (error.detail?.includes('mobile_number')) {
+          throw new ConflictException('Admin user with this mobile number already exists');
+        }
+        if (error.detail?.includes('admin_user_id')) {
+          throw new ConflictException('Admin with this user already exists');
+        }
+        throw new ConflictException('A record with this information already exists');
+      }
+
+      if (error.code === '23503') {
+        // Foreign key violation
+        throw new BadRequestException('Invalid role or user reference');
+      }
+
+      // If it's already a known exception, re-throw it
+      if (
+        error instanceof ForbiddenException ||
+        error instanceof ConflictException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+
+      // Log the error for debugging
+      console.error('Admin registration error:', error);
+
+      // Return a generic error message
+      throw new BadRequestException(
+        error.message || 'Failed to register admin. Please check your input and try again.',
+      );
     }
-
-    // Create admin entry
-    const admin = this.adminsRepository.create({
-      userId: user.id,
-      roleId: superAdminRole.id,
-    });
-    await this.adminsRepository.save(admin);
-
-    // Generate tokens
-    const tokens = await this.generateTokens(user.id, normalizedMobile);
-
-    return {
-      ...tokens,
-      user: {
-        id: user.id,
-        mobileNumber: user.mobileNumber,
-        isVerified: user.isVerified,
-        profileData: user.profileData,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-      },
-    };
   }
 
   async adminLogin(dto: AdminLoginDto): Promise<AuthResponse> {
     const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
 
-    // Find user
-    const user = await this.usersService.findByMobileNumber(normalizedMobile);
-    if (!user) {
+    // Find admin user (separate from public users)
+    const adminUser = await this.adminUsersService.findByMobileNumber(normalizedMobile);
+    if (!adminUser) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // Check if user has password
-    if (!user.passwordHash) {
-      throw new UnauthorizedException('Invalid credentials');
+    // Check if admin user is active
+    if (!adminUser.isActive) {
+      throw new UnauthorizedException('Admin account is inactive');
     }
 
     // Verify password
-    const isPasswordValid = await bcrypt.compare(dto.password, user.passwordHash);
+    const isPasswordValid = await bcrypt.compare(dto.password, adminUser.passwordHash);
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // Check if user is admin
+    // Check if admin user has admin role
     const admin = await this.adminsRepository.findOne({
-      where: { userId: user.id },
+      where: { adminUserId: adminUser.id },
     });
 
     if (!admin) {
@@ -220,61 +278,168 @@ export class AuthService {
     }
 
     // Generate tokens
-    const tokens = await this.generateTokens(user.id, normalizedMobile);
+    const tokens = await this.generateTokens(adminUser.id, normalizedMobile);
 
     return {
       ...tokens,
       user: {
-        id: user.id,
-        mobileNumber: user.mobileNumber,
-        isVerified: user.isVerified,
-        profileData: user.profileData,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
+        id: adminUser.id,
+        mobileNumber: adminUser.mobileNumber,
+        isVerified: true, // Admin users are always verified
+        profileData: adminUser.profileData,
+        createdAt: adminUser.createdAt,
+        updatedAt: adminUser.updatedAt,
       },
     };
   }
 
-  async forgotPassword(mobileNumber: string): Promise<{ message: string }> {
+  async forgotPassword(mobileNumber: string): Promise<{ message: string; resetCode?: string }> {
     const normalizedMobile = mobileNumber.replace(/\D/g, '');
-    
-    const user = await this.usersService.findByMobileNumber(normalizedMobile);
-    if (!user) {
-      // Don't reveal if user exists for security
-      return { message: 'If the mobile number exists, a password reset link will be sent.' };
+
+    // Check admin users (not public users)
+    const adminUser = await this.adminUsersService.findByMobileNumber(normalizedMobile);
+
+    // Generate reset code (always generate for development, even if user doesn't exist)
+    const resetCode = await this.otpService.generatePasswordResetCode(normalizedMobile);
+
+    // Check if admin user exists and has admin role
+    if (!adminUser) {
+      // In development, return the code even if user doesn't exist (for testing)
+      // TODO: In production, remove resetCode from response and don't generate code if user doesn't exist
+      return {
+        message: 'If the mobile number exists, a password reset link will be sent.',
+        resetCode, // Development only: remove in production
+      };
     }
 
-    // Check if user is admin
+    // Check if admin user has admin role
     const admin = await this.adminsRepository.findOne({
-      where: { userId: user.id },
+      where: { adminUserId: adminUser.id },
     });
 
     if (!admin) {
-      // Don't reveal if user exists for security
-      return { message: 'If the mobile number exists, a password reset link will be sent.' };
+      // In development, return the code even if user doesn't have admin role
+      // TODO: In production, remove resetCode from response
+      return {
+        message: 'If the mobile number exists, a password reset link will be sent.',
+        resetCode, // Development only: remove in production
+      };
     }
 
-    // TODO: Generate reset token and send via SMS/Email
-    // For now, we'll just return a message
-    // In production, implement:
-    // 1. Generate secure reset token
-    // 2. Store token with expiry
-    // 3. Send SMS/Email with reset link
-
-    return { message: 'Password reset instructions have been sent to your mobile number.' };
+    // User exists and has admin role
+    // TODO: In production, send reset code via SMS/Email instead of returning it
+    return {
+      message: 'Password reset code has been sent to your mobile number.',
+      resetCode, // Development only: remove this in production
+    };
   }
 
-  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
-    // TODO: Implement token verification and password reset
-    // For now, this is a placeholder
-    // In production, implement:
-    // 1. Verify token exists and is not expired
-    // 2. Find user associated with token
-    // 3. Hash new password
-    // 4. Update user password
-    // 5. Delete/invalidate token
+  async resetPassword(mobileNumber: string, code: string, newPassword: string): Promise<{ message: string }> {
+    const normalizedMobile = mobileNumber.replace(/\D/g, '');
 
-    throw new BadRequestException('Password reset functionality is not yet implemented');
+    // Verify reset code
+    const isValidCode = await this.otpService.verifyPasswordResetCode(normalizedMobile, code);
+    if (!isValidCode) {
+      throw new UnauthorizedException('Invalid or expired reset code');
+    }
+
+    // Find admin user
+    let adminUser = await this.adminUsersService.findByMobileNumber(normalizedMobile);
+    
+    // If admin user doesn't exist, check if we can create the first admin
+    if (!adminUser) {
+      const existingAdminCount = await this.adminsRepository.count();
+      
+      // For development: if no admins exist, allow creating first admin via password reset
+      // In production, this should not be allowed - users must register first
+      if (existingAdminCount === 0) {
+        // Create the first admin user
+        const passwordHash = await bcrypt.hash(newPassword, 10);
+        adminUser = await this.adminUsersService.create({
+          mobileNumber: normalizedMobile,
+          passwordHash,
+          isActive: true,
+        });
+
+        // Get or create super_admin role
+        let superAdminRole = await this.rolesRepository.findOne({
+          where: { name: 'super_admin' },
+        });
+
+        if (!superAdminRole) {
+          superAdminRole = this.rolesRepository.create({
+            name: 'super_admin',
+            description: 'Super Administrator with all permissions',
+          });
+          superAdminRole = await this.rolesRepository.save(superAdminRole);
+        }
+
+        // Create admin entry linking admin user to role
+        const admin = this.adminsRepository.create({
+          adminUserId: adminUser.id,
+          roleId: superAdminRole.id,
+        });
+        await this.adminsRepository.save(admin);
+
+        // Invalidate reset code after successful password reset
+        this.otpService.invalidatePasswordResetCode(normalizedMobile);
+
+        return { message: 'Admin account created and password set successfully.' };
+      } else {
+        throw new BadRequestException(
+          'Admin user not found. Please register first or use the correct mobile number.',
+        );
+      }
+    }
+
+    // Admin user exists - check if they have admin role
+    let admin = await this.adminsRepository.findOne({
+      where: { adminUserId: adminUser.id },
+    });
+
+    // If admin user exists but doesn't have admin role, check if we can make them the first admin
+    if (!admin) {
+      const existingAdminCount = await this.adminsRepository.count();
+      
+      // If no admins exist yet, create super_admin role assignment for this user
+      if (existingAdminCount === 0) {
+        // Get or create super_admin role
+        let superAdminRole = await this.rolesRepository.findOne({
+          where: { name: 'super_admin' },
+        });
+
+        if (!superAdminRole) {
+          superAdminRole = this.rolesRepository.create({
+            name: 'super_admin',
+            description: 'Super Administrator with all permissions',
+          });
+          superAdminRole = await this.rolesRepository.save(superAdminRole);
+        }
+
+        // Create admin entry linking admin user to super_admin role
+        admin = this.adminsRepository.create({
+          adminUserId: adminUser.id,
+          roleId: superAdminRole.id,
+        });
+        await this.adminsRepository.save(admin);
+      } else {
+        throw new BadRequestException(
+          'Admin user exists but does not have admin privileges. Please contact support.',
+        );
+      }
+    }
+
+    // Hash new password
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+
+    // Update admin user password
+    await this.adminUsersService.update(adminUser.id, {
+      passwordHash,
+    });
+
+    // Invalidate reset code after successful password reset
+    this.otpService.invalidatePasswordResetCode(normalizedMobile);
+
+    return { message: 'Password has been reset successfully.' };
   }
 }
-

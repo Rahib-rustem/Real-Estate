@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Listing, AuditLog, Admin, Role, Permission, User } from '@apartments/database';
+import { Listing, AuditLog, Admin, Role, Permission, Customer, AdminUser } from '@apartments/database';
 import { ListingStatus, PermissionKey, ProfileData } from '@apartments/shared';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AdminService {
@@ -17,8 +18,10 @@ export class AdminService {
     private rolesRepository: Repository<Role>,
     @InjectRepository(Permission)
     private permissionsRepository: Repository<Permission>,
-    @InjectRepository(User)
-    private usersRepository: Repository<User>,
+    @InjectRepository(Customer)
+    private customersRepository: Repository<Customer>,
+    @InjectRepository(AdminUser)
+    private adminUsersRepository: Repository<AdminUser>,
   ) {}
 
   async approveListing(listingId: string, adminId: string, comment?: string): Promise<Listing> {
@@ -82,7 +85,7 @@ export class AdminService {
 
   async checkPermission(userId: string, permissionKey: PermissionKey): Promise<boolean> {
     const admin = await this.adminsRepository.findOne({
-      where: { userId },
+      where: { adminUserId: userId },
       relations: ['role', 'role.permissions'],
     });
 
@@ -136,41 +139,51 @@ export class AdminService {
     });
   }
 
-  // User Management Methods
-  async getAllUsers(): Promise<User[]> {
-    return this.usersRepository.find({
+  // Admin User Management Methods (separate from public users)
+  async getAllAdminUsers(): Promise<AdminUser[]> {
+    return this.adminUsersRepository.find({
       relations: ['adminRoles', 'adminRoles.role'],
       order: { createdAt: 'DESC' },
     });
   }
 
-  async createUser(data: {
+  async getAllPublicUsers(): Promise<Customer[]> {
+    return this.customersRepository.find({
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async createAdminUser(data: {
     mobileNumber: string;
+    password: string;
     profileData?: ProfileData;
-    isVerified?: boolean;
-  }): Promise<User> {
-    // Check if user already exists
-    const existing = await this.usersRepository.findOne({
+  }): Promise<AdminUser> {
+    // Check if admin user already exists
+    const existing = await this.adminUsersRepository.findOne({
       where: { mobileNumber: data.mobileNumber },
     });
 
     if (existing) {
-      throw new BadRequestException('User with this mobile number already exists');
+      throw new BadRequestException('Admin user with this mobile number already exists');
     }
 
-    const user = this.usersRepository.create({
+    // Hash password
+    const passwordHash = await bcrypt.hash(data.password, 10);
+
+    const adminUser = this.adminUsersRepository.create({
       mobileNumber: data.mobileNumber,
+      passwordHash,
       profileData: data.profileData,
-      isVerified: data.isVerified ?? false,
+      isActive: true,
     });
 
-    return this.usersRepository.save(user);
+    return this.adminUsersRepository.save(adminUser);
   }
 
-  async assignRoleToUser(userId: string, roleId: string, adminId: string): Promise<Admin> {
-    const user = await this.usersRepository.findOne({ where: { id: userId } });
-    if (!user) {
-      throw new NotFoundException('User not found');
+  async assignRoleToAdminUser(adminUserId: string, roleId: string, adminId: string): Promise<Admin> {
+    const adminUser = await this.adminUsersRepository.findOne({ where: { id: adminUserId } });
+    if (!adminUser) {
+      throw new NotFoundException('Admin user not found');
     }
 
     const role = await this.rolesRepository.findOne({ where: { id: roleId } });
@@ -178,9 +191,9 @@ export class AdminService {
       throw new NotFoundException('Role not found');
     }
 
-    // Check if user already has an admin role
+    // Check if admin user already has an admin role
     const existingAdmin = await this.adminsRepository.findOne({
-      where: { userId },
+      where: { adminUserId },
     });
 
     if (existingAdmin) {
@@ -190,8 +203,8 @@ export class AdminService {
       await this.adminsRepository.save(existingAdmin);
 
       // Log audit
-      await this.logAction(adminId, 'user.role.updated', 'admin', existingAdmin.id, {
-        userId,
+      await this.logAction(adminId, 'admin_user.role.updated', 'admin', existingAdmin.id, {
+        adminUserId,
         roleId,
         previousRoleId,
       });
@@ -200,15 +213,15 @@ export class AdminService {
     } else {
       // Create new admin role
       const admin = this.adminsRepository.create({
-        userId,
+        adminUserId,
         roleId,
       });
 
       const saved = await this.adminsRepository.save(admin);
 
       // Log audit
-      await this.logAction(adminId, 'user.role.assigned', 'admin', saved.id, {
-        userId,
+      await this.logAction(adminId, 'admin_user.role.assigned', 'admin', saved.id, {
+        adminUserId,
         roleId,
       });
 
@@ -231,9 +244,10 @@ export class AdminService {
 
   async isUserAdmin(userId: string): Promise<boolean> {
     const admin = await this.adminsRepository.findOne({
-      where: { userId },
+      where: { adminUserId: userId },
     });
     return !!admin;
   }
 }
+
 

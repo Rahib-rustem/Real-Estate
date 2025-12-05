@@ -6,13 +6,15 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
-import { UsersModule } from '../users/users.module';
+import { CustomersModule } from '../users/users.module';
+import { AdminUsersModule } from '../admin-users/admin-users.module';
 import { OtpService } from './otp.service';
 import { Admin, Role } from '@apartments/database';
 
 @Module({
   imports: [
-    UsersModule,
+    CustomersModule,
+    AdminUsersModule,
     PassportModule,
     TypeOrmModule.forFeature([Admin, Role]),
     JwtModule.registerAsync({

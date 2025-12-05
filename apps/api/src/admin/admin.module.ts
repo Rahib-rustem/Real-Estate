@@ -3,10 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AdminService } from './admin.service';
 import { AdminController } from './admin.controller';
 import { AdminGuard } from './guards/admin.guard';
-import { Listing, AuditLog, Admin, Role, Permission, User } from '@apartments/database';
+import { Listing, AuditLog, Admin, Role, Permission, Customer, AdminUser } from '@apartments/database';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Listing, AuditLog, Admin, Role, Permission, User])],
+  imports: [TypeOrmModule.forFeature([Listing, AuditLog, Admin, Role, Permission, Customer, AdminUser])],
   controllers: [AdminController],
   providers: [AdminService, AdminGuard],
   exports: [AdminService],

@@ -4,7 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { AppDataSource } from '@apartments/database';
 import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
+import { CustomersModule } from './users/users.module';
 import { ListingsModule } from './listings/listings.module';
 import { MediaModule } from './media/media.module';
 import { PromotionsModule } from './promotions/promotions.module';
@@ -47,7 +47,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
       }),
     }),
     AuthModule,
-    UsersModule,
+    CustomersModule,
     ListingsModule,
     MediaModule,
     PromotionsModule,

@@ -14,7 +14,7 @@ import { ListingsService } from './listings.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
-import { User } from '@apartments/database';
+import { Customer, AdminUser } from '@apartments/database';
 import {
   CreateListingDto,
   UpdateListingDto,
@@ -55,7 +55,7 @@ export class ListingsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new listing' })
   async create(
-    @CurrentUser() user: User,
+    @CurrentUser() user: Customer | AdminUser,
     @Body() dto: CreateListingDtoClass,
   ): Promise<ListingResponse> {
     return this.listingsService.create(user.id, dto);
@@ -67,7 +67,7 @@ export class ListingsController {
   @ApiOperation({ summary: 'Update a listing' })
   async update(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: Customer | AdminUser,
     @Body() dto: UpdateListingDtoClass,
   ): Promise<ListingResponse> {
     return this.listingsService.update(id, user.id, dto);
@@ -79,7 +79,7 @@ export class ListingsController {
   @ApiOperation({ summary: 'Submit listing for approval' })
   async submitForApproval(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: Customer | AdminUser,
   ): Promise<ListingResponse> {
     return this.listingsService.submitForApproval(id, user.id);
   }
@@ -88,7 +88,7 @@ export class ListingsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a listing' })
-  async delete(@Param('id') id: string, @CurrentUser() user: User): Promise<void> {
+  async delete(@Param('id') id: string, @CurrentUser() user: Customer | AdminUser): Promise<void> {
     return this.listingsService.delete(id, user.id);
   }
 }

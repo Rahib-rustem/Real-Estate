@@ -13,7 +13,7 @@ import { AdminService } from './admin.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from './guards/admin.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { User } from '@apartments/database';
+import { Customer, AdminUser } from '@apartments/database';
 import { ListingStatus, ProfileData } from '@apartments/shared';
 
 @ApiTags('admin')
@@ -25,7 +25,7 @@ export class AdminController {
 
   @Get('me/is-admin')
   @ApiOperation({ summary: 'Check if current user is admin' })
-  async checkIsAdmin(@CurrentUser() user: User): Promise<{ isAdmin: boolean }> {
+  async checkIsAdmin(@CurrentUser() user: Customer | AdminUser): Promise<{ isAdmin: boolean }> {
     const isAdmin = await this.adminService.isUserAdmin(user.id);
     return { isAdmin };
   }
@@ -42,7 +42,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Approve a listing' })
   async approveListing(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: Customer | AdminUser,
     @Body('comment') comment?: string,
   ) {
     return this.adminService.approveListing(id, user.id, comment);
@@ -53,7 +53,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Reject a listing' })
   async rejectListing(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: Customer | AdminUser,
     @Body('reason') reason: string,
   ) {
     return this.adminService.rejectListing(id, user.id, reason);
@@ -70,40 +70,47 @@ export class AdminController {
     return this.adminService.getAuditLogs(entityType, entityId, limit);
   }
 
-  // User Management Endpoints
-  @Get('users')
+  // Admin User Management Endpoints (separate from public users)
+  @Get('admin-users')
   @UseGuards(AdminGuard)
-  @ApiOperation({ summary: 'Get all users' })
-  async getAllUsers() {
-    return this.adminService.getAllUsers();
+  @ApiOperation({ summary: 'Get all admin users' })
+  async getAllAdminUsers() {
+    return this.adminService.getAllAdminUsers();
   }
 
-  @Post('users')
+  @Get('public-users')
   @UseGuards(AdminGuard)
-  @ApiOperation({ summary: 'Create a new user' })
-  async createUser(
-    @Body() data: { mobileNumber: string; profileData?: ProfileData; isVerified?: boolean },
-    @CurrentUser() admin: User,
+  @ApiOperation({ summary: 'Get all public users (customers)' })
+  async getAllPublicUsers() {
+    return this.adminService.getAllPublicUsers();
+  }
+
+  @Post('admin-users')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Create a new admin user' })
+  async createAdminUser(
+    @Body() data: { mobileNumber: string; password: string; profileData?: ProfileData },
+    @CurrentUser() admin: Customer | AdminUser,
   ) {
-    const user = await this.adminService.createUser(data);
+    const adminUser = await this.adminService.createAdminUser(data);
     
     // Log audit
-    await this.adminService.logAction(admin.id, 'user.created', 'user', user.id, {
-      mobileNumber: user.mobileNumber,
+    await this.adminService.logAction(admin.id, 'admin_user.created', 'admin_user', adminUser.id, {
+      mobileNumber: adminUser.mobileNumber,
     });
 
-    return user;
+    return adminUser;
   }
 
-  @Post('users/:userId/assign-role')
+  @Post('admin-users/:adminUserId/assign-role')
   @UseGuards(AdminGuard)
-  @ApiOperation({ summary: 'Assign role to a user' })
-  async assignRoleToUser(
-    @Param('userId') userId: string,
+  @ApiOperation({ summary: 'Assign role to an admin user' })
+  async assignRoleToAdminUser(
+    @Param('adminUserId') adminUserId: string,
     @Body('roleId') roleId: string,
-    @CurrentUser() admin: User,
+    @CurrentUser() admin: Customer | AdminUser,
   ) {
-    return this.adminService.assignRoleToUser(userId, roleId, admin.id);
+    return this.adminService.assignRoleToAdminUser(adminUserId, roleId, admin.id);
   }
 
   @Get('roles')

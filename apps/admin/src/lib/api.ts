@@ -53,8 +53,17 @@ export async function adminLogin(mobileNumber: string, password: string): Promis
   return response.data;
 }
 
-export async function forgotPassword(mobileNumber: string): Promise<{ message: string }> {
+export async function forgotPassword(mobileNumber: string): Promise<{ message: string; resetCode?: string }> {
   const response = await api.post('/auth/admin/forgot-password', { mobileNumber });
+  return response.data;
+}
+
+export async function resetPassword(mobileNumber: string, code: string, newPassword: string): Promise<{ message: string }> {
+  const response = await api.post('/auth/admin/reset-password', {
+    mobileNumber,
+    code,
+    newPassword,
+  });
   return response.data;
 }
 

@@ -57,18 +57,21 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request password reset for admin account' })
-  @ApiResponse({ status: 200, description: 'Password reset instructions sent' })
-  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ message: string }> {
+  @ApiResponse({
+    status: 200,
+    description: 'Password reset code sent (includes resetCode in response for development)',
+  })
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ message: string; resetCode?: string }> {
     return this.authService.forgotPassword(dto.mobileNumber);
   }
 
   @Post('admin/reset-password')
   @Public()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reset admin password with token' })
+  @ApiOperation({ summary: 'Reset admin password with reset code' })
   @ApiResponse({ status: 200, description: 'Password reset successful' })
   async resetPassword(@Body() dto: ResetPasswordDto): Promise<{ message: string }> {
-    return this.authService.resetPassword(dto.token, dto.newPassword);
+    return this.authService.resetPassword(dto.mobileNumber, dto.code, dto.newPassword);
   }
 
   @Post('refresh')

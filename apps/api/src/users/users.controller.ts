@@ -1,9 +1,9 @@
 import { Controller, Get, Put, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { UsersService } from './users.service';
+import { CustomersService } from './users.service';
 import { JwtAuthGuard } from '@/auth/guards/jwt-auth.guard';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
-import { User } from '@apartments/database';
+import { Customer } from '@apartments/database';
 import { ProfileData } from '@apartments/shared';
 
 @ApiTags('users')
@@ -11,17 +11,17 @@ import { ProfileData } from '@apartments/shared';
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly customersService: CustomersService) {}
 
   @Get('me')
-  @ApiOperation({ summary: 'Get current user profile' })
-  async getProfile(@CurrentUser() user: User): Promise<User> {
-    return user;
+  @ApiOperation({ summary: 'Get current customer profile' })
+  async getProfile(@CurrentUser() customer: Customer): Promise<Customer> {
+    return customer;
   }
 
   @Put('me/profile')
-  @ApiOperation({ summary: 'Update user profile' })
-  async updateProfile(@CurrentUser() user: User, @Body() profileData: ProfileData): Promise<User> {
-    return this.usersService.updateProfile(user.id, profileData);
+  @ApiOperation({ summary: 'Update customer profile' })
+  async updateProfile(@CurrentUser() customer: Customer, @Body() profileData: ProfileData): Promise<Customer> {
+    return this.customersService.updateProfile(customer.id, profileData);
   }
 }
