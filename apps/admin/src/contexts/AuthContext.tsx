@@ -7,7 +7,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (mobileNumber: string, code: string) => Promise<void>;
+  login: (mobileNumber: string, password: string) => Promise<void>;
   logout: () => void;
   checkAuth: () => Promise<void>;
 }
@@ -49,22 +49,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkAuth();
   }, []);
 
-  const login = async (mobileNumber: string, code: string) => {
-    const response = await api.verifyOtp(mobileNumber, code);
+  const login = async (mobileNumber: string, password: string) => {
+    const response = await api.adminLogin(mobileNumber, password);
     
     localStorage.setItem('authToken', response.accessToken);
     localStorage.setItem('refreshToken', response.refreshToken);
     
     setUser(response.user);
-    
-    // Check if admin
-    try {
-      const adminCheck = await api.checkIsAdmin();
-      setIsAdmin(adminCheck.isAdmin);
-    } catch (error) {
-      console.error('Admin check failed:', error);
-      setIsAdmin(false);
-    }
+    setIsAdmin(true); // If login succeeds, user is admin
   };
 
   const logout = () => {

@@ -4,6 +4,10 @@ import { AuthService } from './auth.service';
 import { AuthResponse } from '@apartments/shared';
 import { OtpRequestDto } from './dto/otp-request.dto';
 import { OtpVerifyDto } from './dto/otp-verify.dto';
+import { AdminRegisterDto } from './dto/admin-register.dto';
+import { AdminLoginDto } from './dto/admin-login.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Public } from './decorators/public.decorator';
 
 @ApiTags('auth')
@@ -11,10 +15,11 @@ import { Public } from './decorators/public.decorator';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  // Public OTP endpoints for regular users
   @Post('otp/request')
   @Public()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Request OTP for mobile number' })
+  @ApiOperation({ summary: 'Request OTP for mobile number (Public users)' })
   @ApiResponse({ status: 200, description: 'OTP sent successfully (includes OTP in response for development)' })
   async requestOtp(@Body() dto: OtpRequestDto): Promise<{ message: string; otp?: string }> {
     return this.authService.requestOtp(dto);
@@ -23,10 +28,47 @@ export class AuthController {
   @Post('otp/verify')
   @Public()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Verify OTP and get access token' })
+  @ApiOperation({ summary: 'Verify OTP and get access token (Public users)' })
   @ApiResponse({ status: 200, description: 'Authentication successful' })
   async verifyOtp(@Body() dto: OtpVerifyDto): Promise<AuthResponse> {
     return this.authService.verifyOtp(dto);
+  }
+
+  // Admin authentication endpoints
+  @Post('admin/register')
+  @Public()
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Register first super admin (Only works if no admin exists)' })
+  @ApiResponse({ status: 201, description: 'Super admin created successfully' })
+  async adminRegister(@Body() dto: AdminRegisterDto): Promise<AuthResponse> {
+    return this.authService.adminRegister(dto);
+  }
+
+  @Post('admin/login')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin login with username (mobile number) and password' })
+  @ApiResponse({ status: 200, description: 'Admin authentication successful' })
+  async adminLogin(@Body() dto: AdminLoginDto): Promise<AuthResponse> {
+    return this.authService.adminLogin(dto);
+  }
+
+  @Post('admin/forgot-password')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request password reset for admin account' })
+  @ApiResponse({ status: 200, description: 'Password reset instructions sent' })
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ message: string }> {
+    return this.authService.forgotPassword(dto.mobileNumber);
+  }
+
+  @Post('admin/reset-password')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset admin password with token' })
+  @ApiResponse({ status: 200, description: 'Password reset successful' })
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<{ message: string }> {
+    return this.authService.resetPassword(dto.token, dto.newPassword);
   }
 
   @Post('refresh')

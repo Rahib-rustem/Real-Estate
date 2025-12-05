@@ -13,6 +13,7 @@ export class UsersService {
 
   async create(data: {
     mobileNumber: string;
+    passwordHash?: string;
     isVerified?: boolean;
     profileData?: ProfileData;
   }): Promise<User> {

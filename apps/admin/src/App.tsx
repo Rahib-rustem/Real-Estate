@@ -2,6 +2,7 @@ import { Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Login } from './pages/Login';
+import { Register } from './pages/Register';
 import { ModerationQueue } from './pages/ModerationQueue';
 import { AuditLogs } from './pages/AuditLogs';
 
@@ -161,6 +162,7 @@ function AppContent() {
       <main className="min-h-[calc(100vh-180px)]">
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
           <Route
             path="/"
             element={

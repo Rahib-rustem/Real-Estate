@@ -23,8 +23,11 @@ export class OtpService {
       );
     }
 
-    // Generate 6-digit OTP
-    const code = crypto.randomInt(100000, 999999).toString();
+    // Generate 6-digit OTP (100000-999999)
+    // Use crypto.randomBytes for better compatibility across Node versions
+    const randomBytes = crypto.randomBytes(4);
+    const randomValue = randomBytes.readUIntBE(0, 4);
+    const code = String(100000 + (randomValue % 900000));
 
     // Store OTP with expiry
     this.otpStore.set(mobileNumber, {

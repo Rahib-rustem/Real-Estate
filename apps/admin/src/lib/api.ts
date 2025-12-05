@@ -30,14 +30,31 @@ api.interceptors.response.use(
   }
 );
 
-// Auth endpoints
-export async function requestOtp(mobileNumber: string): Promise<{ message: string; otp?: string }> {
-  const response = await api.post('/auth/otp/request', { mobileNumber });
+// Admin Auth endpoints
+export async function adminRegister(data: {
+  mobileNumber: string;
+  password: string;
+  firstName?: string;
+  lastName?: string;
+}): Promise<AuthResponse> {
+  const response = await api.post('/auth/admin/register', data);
   return response.data;
 }
 
-export async function verifyOtp(mobileNumber: string, code: string): Promise<AuthResponse> {
-  const response = await api.post('/auth/otp/verify', { mobileNumber, code });
+export async function checkAdminExists(): Promise<{ exists: boolean }> {
+  // We can check by trying to register - if it fails with "already exists" error
+  // Or create a separate endpoint. For now, we'll just let the registration handle it.
+  // In a real app, you might want a dedicated endpoint
+  return { exists: false };
+}
+
+export async function adminLogin(mobileNumber: string, password: string): Promise<AuthResponse> {
+  const response = await api.post('/auth/admin/login', { mobileNumber, password });
+  return response.data;
+}
+
+export async function forgotPassword(mobileNumber: string): Promise<{ message: string }> {
+  const response = await api.post('/auth/admin/forgot-password', { mobileNumber });
   return response.data;
 }
 

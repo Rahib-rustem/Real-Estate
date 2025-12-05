@@ -1,15 +1,15 @@
 import { useState, FormEvent } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import * as api from '../lib/api';
 
 export function Login() {
   const [mobileNumber, setMobileNumber] = useState('');
-  const [code, setCode] = useState('');
-  const [step, setStep] = useState<'mobile' | 'code'>('mobile');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [otp, setOtp] = useState<string | null>(null);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -17,40 +17,34 @@ export function Login() {
 
   const from = (location.state as any)?.from?.pathname || '/';
 
-  const handleRequestOtp = async (e: FormEvent) => {
+  const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
     try {
-      const response = await api.requestOtp(mobileNumber);
-      setOtp(response.otp || null); // In dev, OTP is returned
-      setStep('code');
+      await login(mobileNumber, password);
+      navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to send OTP');
+      setError(err.response?.data?.message || 'Invalid username or password');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyOtp = async (e: FormEvent) => {
+  const handleForgotPassword = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setLoading(true);
+    setForgotPasswordLoading(true);
 
     try {
-      await login(mobileNumber, code);
-      // Check if user is admin after login
-      const adminCheck = await api.checkIsAdmin();
-      if (!adminCheck.isAdmin) {
-        setError('You do not have admin access');
-        return;
-      }
-      navigate(from, { replace: true });
+      await api.forgotPassword(mobileNumber);
+      alert('Password reset instructions have been sent to your mobile number.');
+      setShowForgotPassword(false);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid OTP');
+      setError(err.response?.data?.message || 'Failed to send password reset');
     } finally {
-      setLoading(false);
+      setForgotPasswordLoading(false);
     }
   };
 
@@ -74,7 +68,7 @@ export function Login() {
             </svg>
           </div>
           <h1 className="text-3xl font-bold text-gray-900">Admin Login</h1>
-          <p className="text-gray-600 mt-2">Enter your mobile number to continue</p>
+          <p className="text-gray-600 mt-2">Enter your credentials to continue</p>
         </div>
 
         {error && (
@@ -83,18 +77,66 @@ export function Login() {
           </div>
         )}
 
-        {step === 'mobile' ? (
-          <form onSubmit={handleRequestOtp}>
+        {showForgotPassword ? (
+          <form onSubmit={handleForgotPassword}>
+            <div className="mb-6">
+              <label htmlFor="forgot-mobile" className="block text-sm font-medium text-gray-700 mb-2">
+                Mobile Number
+              </label>
+              <input
+                id="forgot-mobile"
+                type="tel"
+                value={mobileNumber}
+                onChange={(e) => setMobileNumber(e.target.value)}
+                placeholder="+994708346669"
+                required
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={forgotPasswordLoading}
+              className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
+            >
+              {forgotPasswordLoading ? 'Sending...' : 'Send Reset Link'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowForgotPassword(false);
+                setError(null);
+              }}
+              className="w-full text-gray-600 hover:text-gray-900 py-2"
+            >
+              Back to login
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleLogin}>
             <div className="mb-6">
               <label htmlFor="mobile" className="block text-sm font-medium text-gray-700 mb-2">
-                Mobile Number
+                Username (Mobile Number)
               </label>
               <input
                 id="mobile"
                 type="tel"
                 value={mobileNumber}
                 onChange={(e) => setMobileNumber(e.target.value)}
-                placeholder="+1234567890"
+                placeholder="+994708346669"
+                required
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <div className="mb-6">
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
                 required
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
@@ -102,51 +144,16 @@ export function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? 'Sending...' : 'Send OTP'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp}>
-            {otp && (
-              <div className="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-lg mb-6">
-                <p className="font-semibold">Development Mode:</p>
-                <p className="text-2xl font-mono mt-2">OTP: {otp}</p>
-              </div>
-            )}
-            <div className="mb-6">
-              <label htmlFor="code" className="block text-sm font-medium text-gray-700 mb-2">
-                Enter OTP Code
-              </label>
-              <input
-                id="code"
-                type="text"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="000000"
-                maxLength={6}
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-center text-2xl tracking-widest font-mono"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading || code.length !== 6}
               className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
             >
-              {loading ? 'Verifying...' : 'Verify & Login'}
+              {loading ? 'Logging in...' : 'Login'}
             </button>
             <button
               type="button"
-              onClick={() => {
-                setStep('mobile');
-                setCode('');
-                setError(null);
-              }}
-              className="w-full text-gray-600 hover:text-gray-900 py-2"
+              onClick={() => setShowForgotPassword(true)}
+              className="w-full text-gray-600 hover:text-gray-900 py-2 text-sm"
             >
-              Change mobile number
+              Forgot password?
             </button>
           </form>
         )}
