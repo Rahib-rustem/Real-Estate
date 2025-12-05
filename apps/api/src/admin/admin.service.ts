@@ -69,18 +69,34 @@ export class AdminService {
   }
 
   async getModerationQueue(status?: ListingStatus): Promise<Listing[]> {
-    const where: any = {};
-    if (status) {
-      where.status = status;
-    } else {
-      where.status = ListingStatus.PENDING;
-    }
+    try {
+      const where: any = {};
+      if (status) {
+        where.status = status;
+      } else {
+        where.status = ListingStatus.PENDING;
+      }
 
-    return this.listingsRepository.find({
-      where,
-      relations: ['address', 'media', 'owner'],
-      order: { createdAt: 'ASC' },
-    });
+      const listings = await this.listingsRepository.find({
+        where,
+        relations: ['address', 'media', 'owner'],
+        order: { createdAt: 'ASC' },
+      });
+
+      return listings;
+    } catch (error: any) {
+      console.error('Error in getModerationQueue:', error);
+      console.error('Error details:', {
+        message: error.message,
+        stack: error.stack,
+        code: error.code,
+        detail: error.detail,
+      });
+      // Re-throw with more context
+      throw new BadRequestException(
+        `Failed to fetch moderation queue: ${error.message || 'Unknown error'}`,
+      );
+    }
   }
 
   async checkPermission(userId: string, permissionKey: PermissionKey): Promise<boolean> {

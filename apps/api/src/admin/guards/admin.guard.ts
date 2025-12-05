@@ -18,16 +18,25 @@ export class AdminGuard implements CanActivate {
       throw new ForbiddenException('Authentication required');
     }
 
-    // Check if user has admin role (now uses adminUserId)
-    const admin = await this.adminsRepository.findOne({
-      where: { adminUserId: user.id },
-    });
+    try {
+      // Check if user has admin role (now uses adminUserId)
+      // user.id should be the AdminUser id for admin users
+      const admin = await this.adminsRepository.findOne({
+        where: { adminUserId: user.id },
+      });
 
-    if (!admin) {
-      throw new ForbiddenException('Admin access required');
+      if (!admin) {
+        throw new ForbiddenException('Admin access required');
+      }
+
+      return true;
+    } catch (error: any) {
+      console.error('AdminGuard error:', error);
+      if (error instanceof ForbiddenException) {
+        throw error;
+      }
+      throw new ForbiddenException('Error checking admin access');
     }
-
-    return true;
   }
 }
 
