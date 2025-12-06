@@ -51,7 +51,12 @@ export default function AccountPage() {
       // Load all listings regardless of status for filtering
       const response = await getMyListings({ page: 1, limit: 1000 });
       setAllListings(response.data);
-      setPagination(response.pagination);
+      setPagination({
+        page: response.page,
+        limit: response.limit,
+        total: response.total,
+        totalPages: response.totalPages,
+      });
     } catch (err: any) {
       setError('Elanlar yüklənərkən xəta baş verdi');
       console.error(err);

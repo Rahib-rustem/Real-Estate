@@ -8,7 +8,6 @@ import {
   Param,
   Query,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { ListingsService } from './listings.service';
@@ -17,15 +16,12 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Customer, AdminUser } from '@apartments/database';
 import {
-  CreateListingDto,
-  UpdateListingDto,
   ListingResponse,
   ListingFilters,
   PaginatedResponse,
 } from '@apartments/shared';
 import { CreateListingDtoClass } from './dto/create-listing.dto';
 import { UpdateListingDtoClass } from './dto/update-listing.dto';
-import { AllowExtraFieldsPipe } from './pipes/allow-extra-fields.pipe';
 
 @ApiTags('listings')
 @Controller('listings')
@@ -59,7 +55,7 @@ export class ListingsController {
   @ApiOperation({ summary: 'Create a new listing' })
   async create(
     @CurrentUser() user: Customer | AdminUser,
-    @Body() dto: any, // Use any to accept all fields
+    @Body() dto: CreateListingDtoClass,
   ): Promise<ListingResponse> {
     return this.listingsService.create(user.id, dto);
   }

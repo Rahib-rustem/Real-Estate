@@ -21,10 +21,10 @@ class AddressDto {
   @IsNotEmpty()
   city: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty()
   @IsString()
-  @IsOptional()
-  street?: string;
+  @IsNotEmpty()
+  street: string;
 
   @ApiProperty({ required: false })
   @IsString()
@@ -60,15 +60,15 @@ class ContactInfoDto {
 }
 
 export class CreateListingDtoClass implements CreateListingDto {
-  @ApiProperty({ required: false })
+  @ApiProperty()
   @IsString()
-  @IsOptional()
-  title?: string;
+  @IsNotEmpty()
+  title: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty()
   @IsString()
-  @IsOptional()
-  description?: string;
+  @IsNotEmpty()
+  description: string;
 
   @ApiProperty()
   @IsNumber()

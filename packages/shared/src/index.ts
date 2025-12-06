@@ -72,6 +72,7 @@ export interface Address {
   id: string;
   city: string;
   street: string;
+  district?: string;
   lat?: number;
   lng?: number;
 }

@@ -60,7 +60,8 @@ export class ListingsService {
     if (dto.address?.lng) addressData.lng = dto.address.lng;
     
     const address = this.addressesRepository.create(addressData);
-    const savedAddress = await this.addressesRepository.save(address);
+    const savedAddressResult = await this.addressesRepository.save(address);
+    const savedAddress = Array.isArray(savedAddressResult) ? savedAddressResult[0] : savedAddressResult;
 
     // Create listing with PENDING status so it appears in moderation queue
     const listingData: any = {
@@ -81,85 +82,85 @@ export class ListingsService {
     }
 
     const listing = this.listingsRepository.create(listingData);
-    const savedListing = await this.listingsRepository.save(listing);
+    const savedListingResult = await this.listingsRepository.save(listing);
+    const savedListing = Array.isArray(savedListingResult) ? savedListingResult[0] : savedListingResult;
 
     return this.findOne(savedListing.id);
   }
 
   async findAll(filters: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
-    const page = filters.page || 1;
-    const limit = Math.min(filters.limit || 20, 100);
-    const skip = (page - 1) * limit;
+    try {
+      const page = filters.page || 1;
+      const limit = Math.min(filters.limit || 20, 100);
+      const skip = (page - 1) * limit;
 
-    const queryBuilder = this.listingsRepository
-      .createQueryBuilder('listing')
-      .leftJoinAndSelect('listing.address', 'address')
-      .leftJoinAndSelect('listing.media', 'media')
-      .leftJoinAndSelect('listing.owner', 'owner');
+      const queryBuilder = this.listingsRepository
+        .createQueryBuilder('listing')
+        .leftJoinAndSelect('listing.address', 'address')
+        .leftJoinAndSelect('listing.media', 'media')
+        .leftJoinAndSelect('listing.owner', 'owner');
 
-    // Apply filters
-    if (filters.status) {
-      queryBuilder.andWhere('listing.status = :status', { status: filters.status });
+      // Apply filters
+      if (filters.status) {
+        queryBuilder.andWhere('listing.status = :status', { status: filters.status });
+      }
+
+      // Filter by property category (skip if 'all' or undefined)
+      if (filters.propertyCategory && filters.propertyCategory !== PropertyCategory.ALL) {
+        queryBuilder.andWhere('listing.propertyCategory = :propertyCategory', {
+          propertyCategory: filters.propertyCategory,
+        });
+      }
+
+      if (filters.minPrice) {
+        queryBuilder.andWhere('listing.price >= :minPrice', { minPrice: filters.minPrice });
+      }
+
+      if (filters.maxPrice) {
+        queryBuilder.andWhere('listing.price <= :maxPrice', { maxPrice: filters.maxPrice });
+      }
+
+      if (filters.city) {
+        queryBuilder.andWhere('address.city = :city', { city: filters.city });
+      }
+
+      if (filters.search) {
+        queryBuilder.andWhere(
+          '(listing.title ILIKE :search OR listing.description ILIKE :search)',
+          { search: `%${filters.search}%` },
+        );
+      }
+
+      // Only show published listings for public
+      if (!filters.status) {
+        queryBuilder.andWhere('listing.status = :publishedStatus', {
+          publishedStatus: ListingStatus.PUBLISHED,
+        });
+      }
+
+      // Sorting
+      const sortBy = filters.sortBy || 'createdAt';
+      const sortOrder = filters.sortOrder || 'desc';
+      queryBuilder.orderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
+
+      // Pagination
+      queryBuilder.skip(skip).take(limit);
+
+      const [listings, total] = await queryBuilder.getManyAndCount();
+
+      return {
+        data: listings.map((listing) => this.toResponse(listing)),
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      };
+    } catch (error: any) {
+      console.error('Error in findAll:', error);
+      console.error('Error stack:', error?.stack);
+      const errorMessage = error?.message || error?.toString() || 'Unknown error occurred';
+      throw new BadRequestException(`Failed to fetch listings: ${errorMessage}`);
     }
-
-    // Filter by property category (skip if 'all' or undefined)
-    if (filters.propertyCategory && filters.propertyCategory !== PropertyCategory.ALL) {
-      queryBuilder.andWhere('listing.propertyCategory = :propertyCategory', {
-        propertyCategory: filters.propertyCategory,
-      });
-    }
-
-    if (filters.minPrice) {
-      queryBuilder.andWhere('listing.price >= :minPrice', { minPrice: filters.minPrice });
-    }
-
-    if (filters.maxPrice) {
-      queryBuilder.andWhere('listing.price <= :maxPrice', { maxPrice: filters.maxPrice });
-    }
-
-    if (filters.city) {
-      queryBuilder.andWhere('address.city = :city', { city: filters.city });
-    }
-
-    if (filters.region) {
-      queryBuilder.andWhere('address.region = :region', { region: filters.region });
-    }
-
-    if (filters.country) {
-      queryBuilder.andWhere('address.country = :country', { country: filters.country });
-    }
-
-    if (filters.search) {
-      queryBuilder.andWhere(
-        '(listing.title ILIKE :search OR listing.description ILIKE :search)',
-        { search: `%${filters.search}%` },
-      );
-    }
-
-    // Only show published listings for public
-    if (!filters.status) {
-      queryBuilder.andWhere('listing.status = :publishedStatus', {
-        publishedStatus: ListingStatus.PUBLISHED,
-      });
-    }
-
-    // Sorting
-    const sortBy = filters.sortBy || 'createdAt';
-    const sortOrder = filters.sortOrder || 'desc';
-    queryBuilder.orderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
-
-    // Pagination
-    queryBuilder.skip(skip).take(limit);
-
-    const [listings, total] = await queryBuilder.getManyAndCount();
-
-    return {
-      data: listings.map((listing) => this.toResponse(listing)),
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-    };
   }
 
   async findOne(id: string): Promise<ListingResponse> {
@@ -311,23 +312,39 @@ export class ListingsService {
 
     return {
       data: listingResponses,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
     };
   }
 
   private toResponse(listing: Listing): ListingResponse {
     const owner = listing.owner as any;
     return {
-      ...listing,
-      address: listing.address,
+      id: listing.id,
+      ownerId: listing.ownerId,
+      title: listing.title,
+      description: listing.description,
+      price: Number(listing.price),
+      listingType: listing.listingType,
+      propertyCategory: listing.propertyCategory,
+      ownerType: listing.ownerType,
+      addressId: listing.addressId,
+      status: listing.status,
+      publishedAt: listing.publishedAt,
+      expiresAt: listing.expiresAt,
+      createdAt: listing.createdAt,
+      updatedAt: listing.updatedAt,
+      version: listing.version,
+      address: listing.address || {
+        id: '',
+        city: '',
+        street: '',
+      },
       media: listing.media || [],
       promotions: listing.promotions || [],
-      owner: {
+      owner: owner ? {
         id: owner.id,
         mobileNumber: owner.mobileNumber,
         isVerified: owner.isVerified,
@@ -341,7 +358,7 @@ export class ListingsService {
         agencyWorkingHours: owner.agencyWorkingHours,
         createdAt: owner.createdAt,
         updatedAt: owner.updatedAt,
-      },
+      } : undefined,
     } as ListingResponse;
   }
 }
