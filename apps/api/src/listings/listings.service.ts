@@ -16,7 +16,6 @@ import {
   ListingStatus,
   PropertyCategory,
 } from '@apartments/shared';
-import { Customer } from '@apartments/database';
 
 @Injectable()
 export class ListingsService {
@@ -306,12 +305,9 @@ export class ListingsService {
       .take(limit)
       .getManyAndCount();
 
-    const listingResponses: ListingResponse[] = listings.map((listing) => ({
-      ...listing,
-      address: listing.address,
-      media: listing.media || [],
-      owner: listing.owner,
-    }));
+    const listingResponses: ListingResponse[] = listings.map((listing) =>
+      this.toResponse(listing),
+    );
 
     return {
       data: listingResponses,
@@ -325,12 +321,27 @@ export class ListingsService {
   }
 
   private toResponse(listing: Listing): ListingResponse {
+    const owner = listing.owner as any;
     return {
       ...listing,
       address: listing.address,
       media: listing.media || [],
       promotions: listing.promotions || [],
-      owner: listing.owner,
+      owner: {
+        id: owner.id,
+        mobileNumber: owner.mobileNumber,
+        isVerified: owner.isVerified,
+        profileData: owner.profileData,
+        userType: (owner.userType || 'owner') as 'owner' | 'agent',
+        agencyName: owner.agencyName,
+        agencyDescription: owner.agencyDescription,
+        agencyLogoUrl: owner.agencyLogoUrl,
+        agencyBannerUrl: owner.agencyBannerUrl,
+        agencyAddress: owner.agencyAddress,
+        agencyWorkingHours: owner.agencyWorkingHours,
+        createdAt: owner.createdAt,
+        updatedAt: owner.updatedAt,
+      },
     } as ListingResponse;
   }
 }
