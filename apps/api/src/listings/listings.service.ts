@@ -29,25 +29,59 @@ export class ListingsService {
     private mediaRepository: Repository<Media>,
   ) {}
 
-  async create(userId: string, dto: CreateListingDto): Promise<ListingResponse> {
-    // Create address first
-    const address = this.addressesRepository.create({
-      ...dto.address,
-    });
+  async create(userId: string, dto: any): Promise<ListingResponse> {
+    // Extract property details from DTO
+    const propertyDetails: any = {};
+    if (dto.roomCount !== undefined) propertyDetails.roomCount = dto.roomCount;
+    if (dto.area !== undefined) propertyDetails.area = dto.area;
+    if (dto.landAreaSot !== undefined) propertyDetails.landAreaSot = dto.landAreaSot;
+    if (dto.floor !== undefined) propertyDetails.floor = dto.floor;
+    if (dto.totalFloors !== undefined) propertyDetails.totalFloors = dto.totalFloors;
+    if (dto.renovationStatus !== undefined) propertyDetails.renovationStatus = dto.renovationStatus;
+    if (dto.hasTitleDeed !== undefined) propertyDetails.hasTitleDeed = dto.hasTitleDeed;
+    if (dto.hasMortgage !== undefined) propertyDetails.hasMortgage = dto.hasMortgage;
+    if (dto.rentalType !== undefined && dto.rentalType !== null) propertyDetails.rentalType = dto.rentalType;
+    if (dto.officeType !== undefined) propertyDetails.officeType = dto.officeType;
+    if (dto.contactName !== undefined) propertyDetails.contactName = dto.contactName;
+    if (dto.contactEmail !== undefined) propertyDetails.contactEmail = dto.contactEmail;
+    if (dto.contactPhone !== undefined) propertyDetails.contactPhone = dto.contactPhone;
+    if (dto.additionalInfo !== undefined) propertyDetails.additionalInfo = dto.additionalInfo;
+
+    // Create address - handle district from either address.district or root level
+    const addressData: any = {
+      city: dto.address?.city || '',
+      street: dto.address?.street || '',
+    };
+    // Handle district from address object or root level (frontend sends it at root)
+    const district = (dto as any).district || dto.address?.district;
+    if (district) {
+      addressData.district = district;
+    }
+    if (dto.address?.lat) addressData.lat = dto.address.lat;
+    if (dto.address?.lng) addressData.lng = dto.address.lng;
+    
+    const address = this.addressesRepository.create(addressData);
     const savedAddress = await this.addressesRepository.save(address);
 
     // Create listing with PENDING status so it appears in moderation queue
-    const listing = this.listingsRepository.create({
+    const listingData: any = {
       ownerId: userId,
-      title: dto.title,
-      description: dto.description,
+      title: dto.title || '',
+      description: dto.description || '',
       price: dto.price,
       listingType: dto.listingType,
       propertyCategory: dto.propertyCategory,
+      ownerType: dto.ownerType,
       addressId: savedAddress.id,
       status: ListingStatus.PENDING,
-    });
+    };
 
+    // Add property details if any
+    if (Object.keys(propertyDetails).length > 0) {
+      listingData.propertyDetails = propertyDetails;
+    }
+
+    const listing = this.listingsRepository.create(listingData);
     const savedListing = await this.listingsRepository.save(listing);
 
     return this.findOne(savedListing.id);
@@ -166,6 +200,7 @@ export class ListingsService {
     if (dto.description) listing.description = dto.description;
     if (dto.price) listing.price = dto.price;
     if (dto.propertyCategory !== undefined) listing.propertyCategory = dto.propertyCategory;
+    if (dto.ownerType !== undefined) listing.ownerType = dto.ownerType;
 
     // Update address if provided
     if (dto.address && listing.address) {
@@ -244,6 +279,49 @@ export class ListingsService {
     }
 
     await this.listingsRepository.remove(listing);
+  }
+
+  async findByOwner(
+    ownerId: string,
+    filters: { page?: number; limit?: number; status?: string },
+  ): Promise<PaginatedResponse<ListingResponse>> {
+    const page = filters.page || 1;
+    const limit = Math.min(filters.limit || 20, 100);
+    const skip = (page - 1) * limit;
+
+    const queryBuilder = this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .where('listing.ownerId = :ownerId', { ownerId });
+
+    if (filters.status) {
+      queryBuilder.andWhere('listing.status = :status', { status: filters.status });
+    }
+
+    const [listings, total] = await queryBuilder
+      .orderBy('listing.createdAt', 'DESC')
+      .skip(skip)
+      .take(limit)
+      .getManyAndCount();
+
+    const listingResponses: ListingResponse[] = listings.map((listing) => ({
+      ...listing,
+      address: listing.address,
+      media: listing.media || [],
+      owner: listing.owner,
+    }));
+
+    return {
+      data: listingResponses,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   private toResponse(listing: Listing): ListingResponse {

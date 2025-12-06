@@ -107,11 +107,11 @@ export function Header() {
                           Profil
                         </Link>
                         <Link
-                          href="/my-listings"
+                          href="/account"
                           className="block px-4 py-2 text-sm text-primary-700 hover:bg-gray-50 transition-colors"
                           onClick={() => setShowUserMenu(false)}
                         >
-                          Mənim elanlarım
+                          Hesabım / Mənim elanlarım
                         </Link>
                         <Link
                           href="/favorites"

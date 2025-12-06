@@ -102,6 +102,7 @@ export default function CreateListingPage() {
   // Step 3: Owner Type Selection (only for sale)
   const handleOwnerTypeSelect = (type: OwnerType) => {
     setOwnerType(type);
+    setFormData((prev) => ({ ...prev, ownerType: type || undefined }));
     setCurrentStep(4);
   };
 
@@ -822,9 +823,12 @@ export default function CreateListingPage() {
                 <div className="flex gap-4 mb-4">
                   <button
                     type="button"
-                    onClick={() => setFormData((prev) => ({ ...prev, ownerType: 'owner' }))}
+                    onClick={() => {
+                      setOwnerType('owner');
+                      setFormData((prev) => ({ ...prev, ownerType: 'owner' }));
+                    }}
                     className={`px-6 py-3 rounded-lg font-semibold ${
-                      ownerType === 'owner'
+                      ownerType === 'owner' || formData.ownerType === 'owner'
                         ? 'bg-blue-600 text-white'
                         : 'bg-gray-200 text-gray-700'
                     }`}
@@ -833,7 +837,10 @@ export default function CreateListingPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setFormData((prev) => ({ ...prev, ownerType: 'agent' }))}
+                    onClick={() => {
+                      setOwnerType('agent');
+                      setFormData((prev) => ({ ...prev, ownerType: 'agent' }));
+                    }}
                     className={`px-6 py-3 rounded-lg font-semibold ${
                       ownerType === 'agent'
                         ? 'bg-blue-600 text-white'

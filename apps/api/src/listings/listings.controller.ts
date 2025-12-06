@@ -8,6 +8,7 @@ import {
   Param,
   Query,
   UseGuards,
+  UsePipes,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { ListingsService } from './listings.service';
@@ -24,6 +25,7 @@ import {
 } from '@apartments/shared';
 import { CreateListingDtoClass } from './dto/create-listing.dto';
 import { UpdateListingDtoClass } from './dto/update-listing.dto';
+import { AllowExtraFieldsPipe } from './pipes/allow-extra-fields.pipe';
 
 @ApiTags('listings')
 @Controller('listings')
@@ -57,7 +59,7 @@ export class ListingsController {
   @ApiOperation({ summary: 'Create a new listing' })
   async create(
     @CurrentUser() user: Customer | AdminUser,
-    @Body() dto: CreateListingDtoClass,
+    @Body() dto: any, // Use any to accept all fields
   ): Promise<ListingResponse> {
     return this.listingsService.create(user.id, dto);
   }
@@ -91,6 +93,20 @@ export class ListingsController {
   @ApiOperation({ summary: 'Delete a listing' })
   async delete(@Param('id') id: string, @CurrentUser() user: Customer | AdminUser): Promise<void> {
     return this.listingsService.delete(id, user.id);
+  }
+
+  @Get('my/listings')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get current user listings' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'status', required: false, type: String })
+  async getMyListings(
+    @CurrentUser() user: Customer | AdminUser,
+    @Query() filters: { page?: number; limit?: number; status?: string },
+  ): Promise<PaginatedResponse<ListingResponse>> {
+    return this.listingsService.findByOwner(user.id, filters);
   }
 }
 

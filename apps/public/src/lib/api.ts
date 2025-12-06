@@ -101,3 +101,8 @@ export function getCurrentUser() {
   return null;
 }
 
+export async function getMyListings(filters?: { page?: number; limit?: number; status?: string }): Promise<PaginatedResponse<ListingResponse>> {
+  const response = await api.get('/listings/my/listings', { params: filters });
+  return response.data;
+}
+

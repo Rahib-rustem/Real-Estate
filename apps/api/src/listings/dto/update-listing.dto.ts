@@ -47,6 +47,11 @@ export class UpdateListingDtoClass implements UpdateListingDto {
   @IsOptional()
   propertyCategory?: PropertyCategory;
 
+  @ApiProperty({ enum: ['owner', 'agent'], enumName: 'OwnerType', required: false, description: 'Elanın sahibi (owner) or Mən vasitəçiyəm (agent)' })
+  @IsEnum(['owner', 'agent'])
+  @IsOptional()
+  ownerType?: 'owner' | 'agent';
+
   @ApiProperty({ type: AddressDto, required: false })
   @IsObject()
   @ValidateNested()

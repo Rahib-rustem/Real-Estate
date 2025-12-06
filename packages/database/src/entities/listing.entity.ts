@@ -52,6 +52,15 @@ export class Listing {
   listingType: ListingType;
 
   @Column({
+    name: 'owner_type',
+    type: 'enum',
+    enum: ['owner', 'agent'],
+    nullable: true,
+  })
+  @Index()
+  ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
+
+  @Column({
     name: 'property_category',
     type: 'enum',
     enum: ['all', 'apartments', 'houses', 'new_construction', 'commercial', 'land'],
@@ -59,6 +68,24 @@ export class Listing {
   })
   @Index()
   propertyCategory?: PropertyCategory;
+
+  @Column({ name: 'property_details', type: 'jsonb', nullable: true })
+  propertyDetails?: {
+    roomCount?: number;
+    area?: number;
+    landAreaSot?: number;
+    floor?: number;
+    totalFloors?: number;
+    renovationStatus?: 'renovated' | 'not_renovated';
+    hasTitleDeed?: boolean;
+    hasMortgage?: boolean;
+    rentalType?: 'long_term' | 'daily';
+    officeType?: 'business_center' | 'house_apartment' | 'villa';
+    contactName?: string;
+    contactEmail?: string;
+    contactPhone?: string;
+    additionalInfo?: string;
+  };
 
   @Column({ name: 'address_id' })
   addressId: string;

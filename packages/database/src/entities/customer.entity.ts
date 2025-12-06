@@ -29,6 +29,33 @@ export class Customer {
     avatarUrl?: string;
   };
 
+  @Column({
+    name: 'user_type',
+    type: 'enum',
+    enum: ['owner', 'agent'],
+    default: 'owner',
+  })
+  @Index()
+  userType: 'owner' | 'agent'; // Mülkiyyətçi (owner) or Vasitəçi (agent/agency)
+
+  @Column({ name: 'agency_name', nullable: true })
+  agencyName?: string; // For agents/agencies
+
+  @Column({ name: 'agency_description', type: 'text', nullable: true })
+  agencyDescription?: string; // For agents/agencies
+
+  @Column({ name: 'agency_logo_url', nullable: true })
+  agencyLogoUrl?: string; // Agency logo image URL
+
+  @Column({ name: 'agency_banner_url', nullable: true })
+  agencyBannerUrl?: string; // Agency banner image URL
+
+  @Column({ name: 'agency_address', nullable: true })
+  agencyAddress?: string; // Agency physical address
+
+  @Column({ name: 'agency_working_hours', nullable: true })
+  agencyWorkingHours?: string; // e.g., "Hər gün: 10:00 - 20:00"
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

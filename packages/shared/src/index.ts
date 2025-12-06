@@ -4,6 +4,13 @@ export interface Customer {
   mobileNumber: string;
   isVerified: boolean;
   profileData?: ProfileData;
+  userType: 'owner' | 'agent'; // Mülkiyyətçi (owner) or Vasitəçi (agent/agency)
+  agencyName?: string; // For agents/agencies
+  agencyDescription?: string; // For agents/agencies
+  agencyLogoUrl?: string; // Agency logo image URL
+  agencyBannerUrl?: string; // Agency banner image URL
+  agencyAddress?: string; // Agency physical address
+  agencyWorkingHours?: string; // e.g., "Hər gün: 10:00 - 20:00"
   createdAt: Date;
   updatedAt: Date;
 }
@@ -51,6 +58,7 @@ export interface Listing {
   price: number;
   listingType: ListingType;
   propertyCategory?: PropertyCategory;
+  ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
   addressId: string;
   status: ListingStatus;
   publishedAt?: Date;
@@ -164,6 +172,7 @@ export interface CreateListingDto {
   price: number;
   listingType: ListingType;
   propertyCategory?: PropertyCategory;
+  ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
   address: Omit<Address, 'id' | 'listingId'>;
 }
 
@@ -173,6 +182,7 @@ export interface UpdateListingDto {
   price?: number;
   listingType?: ListingType;
   propertyCategory?: PropertyCategory;
+  ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
   address?: Partial<Omit<Address, 'id' | 'listingId'>>;
 }
 

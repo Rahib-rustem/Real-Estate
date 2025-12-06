@@ -24,6 +24,9 @@ export class Address {
   @Column()
   street: string;
 
+  @Column({ nullable: true })
+  district?: string;
+
   @Column({ type: 'decimal', precision: 10, scale: 7, nullable: true })
   lat?: number;
 

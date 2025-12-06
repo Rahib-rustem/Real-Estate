@@ -8,6 +8,9 @@ import {
   Min,
   IsEnum,
   IsOptional,
+  IsBoolean,
+  IsArray,
+  IsEmail,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
@@ -18,10 +21,15 @@ class AddressDto {
   @IsNotEmpty()
   city: string;
 
-  @ApiProperty()
+  @ApiProperty({ required: false })
   @IsString()
-  @IsNotEmpty()
-  street: string;
+  @IsOptional()
+  street?: string;
+
+  @ApiProperty({ required: false })
+  @IsString()
+  @IsOptional()
+  district?: string;
 
   @ApiProperty({ required: false })
   @IsNumber()
@@ -34,16 +42,33 @@ class AddressDto {
   lng?: number;
 }
 
-export class CreateListingDtoClass implements CreateListingDto {
-  @ApiProperty()
+class ContactInfoDto {
+  @ApiProperty({ required: false })
   @IsString()
-  @IsNotEmpty()
-  title: string;
+  @IsOptional()
+  contactName?: string;
 
-  @ApiProperty()
+  @ApiProperty({ required: false })
+  @IsEmail()
+  @IsOptional()
+  contactEmail?: string;
+
+  @ApiProperty({ required: false })
   @IsString()
-  @IsNotEmpty()
-  description: string;
+  @IsOptional()
+  contactPhone?: string;
+}
+
+export class CreateListingDtoClass implements CreateListingDto {
+  @ApiProperty({ required: false })
+  @IsString()
+  @IsOptional()
+  title?: string;
+
+  @ApiProperty({ required: false })
+  @IsString()
+  @IsOptional()
+  description?: string;
 
   @ApiProperty()
   @IsNumber()
@@ -59,9 +84,104 @@ export class CreateListingDtoClass implements CreateListingDto {
   @IsOptional()
   propertyCategory?: PropertyCategory;
 
+  @ApiProperty({ enum: ['owner', 'agent'], enumName: 'OwnerType', required: false, description: 'Elanın sahibi (owner) or Mən vasitəçiyəm (agent)' })
+  @IsEnum(['owner', 'agent'])
+  @IsOptional()
+  ownerType?: 'owner' | 'agent';
+
   @ApiProperty({ type: AddressDto })
   @IsObject()
   @ValidateNested()
   @Type(() => AddressDto)
   address: AddressDto;
+
+  // Property details
+  @ApiProperty({ required: false })
+  @IsString()
+  @IsOptional()
+  district?: string;
+
+  @ApiProperty({ required: false })
+  @IsNumber()
+  @IsOptional()
+  roomCount?: number;
+
+  @ApiProperty({ required: false })
+  @IsNumber()
+  @IsOptional()
+  area?: number;
+
+  @ApiProperty({ required: false })
+  @IsNumber()
+  @IsOptional()
+  landAreaSot?: number;
+
+  @ApiProperty({ required: false })
+  @IsNumber()
+  @IsOptional()
+  floor?: number;
+
+  @ApiProperty({ required: false })
+  @IsNumber()
+  @IsOptional()
+  totalFloors?: number;
+
+  @ApiProperty({ enum: ['renovated', 'not_renovated'], required: false })
+  @IsEnum(['renovated', 'not_renovated'])
+  @IsOptional()
+  renovationStatus?: 'renovated' | 'not_renovated';
+
+  @ApiProperty({ required: false })
+  @IsBoolean()
+  @IsOptional()
+  hasTitleDeed?: boolean;
+
+  @ApiProperty({ required: false })
+  @IsBoolean()
+  @IsOptional()
+  hasMortgage?: boolean;
+
+  @ApiProperty({ enum: ['long_term', 'daily'], required: false })
+  @IsEnum(['long_term', 'daily'])
+  @IsOptional()
+  rentalType?: 'long_term' | 'daily';
+
+  @ApiProperty({ enum: ['business_center', 'house_apartment', 'villa'], required: false })
+  @IsEnum(['business_center', 'house_apartment', 'villa'])
+  @IsOptional()
+  officeType?: 'business_center' | 'house_apartment' | 'villa';
+
+  // Contact information
+  @ApiProperty({ type: ContactInfoDto, required: false })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ContactInfoDto)
+  @IsOptional()
+  contactInfo?: ContactInfoDto;
+
+  @ApiProperty({ required: false })
+  @IsString()
+  @IsOptional()
+  contactName?: string;
+
+  @ApiProperty({ required: false })
+  @IsEmail()
+  @IsOptional()
+  contactEmail?: string;
+
+  @ApiProperty({ required: false })
+  @IsString()
+  @IsOptional()
+  contactPhone?: string;
+
+  @ApiProperty({ required: false })
+  @IsString()
+  @IsOptional()
+  additionalInfo?: string;
+
+  // Images (handled separately via media upload)
+  @ApiProperty({ type: [String], required: false })
+  @IsArray()
+  @IsOptional()
+  images?: string[];
 }
