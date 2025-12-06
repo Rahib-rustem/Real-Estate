@@ -144,15 +144,30 @@ export class AdminService {
     entityId?: string,
     limit = 100,
   ): Promise<AuditLog[]> {
-    const where: any = {};
-    if (entityType) where.entityType = entityType;
-    if (entityId) where.entityId = entityId;
+    try {
+      const where: any = {};
+      if (entityType) where.entityType = entityType;
+      if (entityId) where.entityId = entityId;
 
-    return this.auditLogsRepository.find({
-      where,
-      order: { timestamp: 'DESC' },
-      take: limit,
-    });
+      const auditLogs = await this.auditLogsRepository.find({
+        where,
+        order: { timestamp: 'DESC' },
+        take: limit,
+      });
+
+      return auditLogs;
+    } catch (error: any) {
+      console.error('Error in getAuditLogs:', error);
+      console.error('Error details:', {
+        message: error.message,
+        stack: error.stack,
+        code: error.code,
+        detail: error.detail,
+      });
+      throw new BadRequestException(
+        `Failed to fetch audit logs: ${error.message || 'Unknown error'}`,
+      );
+    }
   }
 
   // Admin User Management Methods (separate from public users)

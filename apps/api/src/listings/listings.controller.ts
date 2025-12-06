@@ -36,6 +36,7 @@ export class ListingsController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'propertyCategory', required: false, type: String, description: 'Filter by property category: all, apartments, houses, new_construction, commercial, land' })
   @ApiQuery({ name: 'city', required: false, type: String })
   @ApiQuery({ name: 'minPrice', required: false, type: Number })
   @ApiQuery({ name: 'maxPrice', required: false, type: Number })

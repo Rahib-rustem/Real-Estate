@@ -1,29 +1,42 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { ListingCard } from '@/components/ListingCard';
 import { Header } from '@/components/Header';
+import { PropertyCategoryFilter } from '@/components/PropertyCategoryFilter';
 import { getListings } from '@/lib/api';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse, PropertyCategory } from '@apartments/shared';
 
-export default async function Home() {
+interface HomeProps {
+  searchParams: Promise<{ category?: string; page?: string }> | { category?: string; page?: string };
+}
+
+export default async function Home({ searchParams }: HomeProps) {
   let listings: ListingResponse[] = [];
   let error: string | null = null;
 
+  // Handle searchParams - it might be a Promise in Next.js 15+ or an object in Next.js 14
+  const params = searchParams instanceof Promise ? await searchParams : searchParams;
+
+  // Get category from URL params
+  const categoryParam = params.category;
+  const propertyCategory = categoryParam && categoryParam !== PropertyCategory.ALL 
+    ? (categoryParam as PropertyCategory)
+    : undefined;
+
+  // Get page number from URL params
+  const page = parseInt(params.page || '1', 10);
+
   try {
-    const response = await getListings({ page: 1, limit: 24 });
+    const response = await getListings({ 
+      page, 
+      limit: 24,
+      propertyCategory: propertyCategory || undefined,
+    });
     listings = response.data;
   } catch (err) {
     error = 'Failed to load listings';
     console.error(err);
   }
-
-  const propertyTypes = [
-    'Bütün elanlar',
-    'Mənzillər',
-    'Evlər',
-    'Yeni tikililər',
-    'Kommersiya',
-    'Torpaq',
-  ];
 
   return (
     <div className="min-h-screen bg-warm">
@@ -65,24 +78,17 @@ export default async function Home() {
       </div>
 
       {/* Property Type Chips */}
-      <div className="bg-white border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-            {propertyTypes.map((type, index) => (
-              <button
-                key={type}
-                className={`px-4 py-2 rounded-full font-medium whitespace-nowrap transition-all ${
-                  index === 0
-                    ? 'bg-primary-900 text-white'
-                    : 'bg-gray-100 text-primary-700 hover:bg-gray-200'
-                }`}
-              >
-                {type}
-              </button>
-            ))}
+      <Suspense fallback={
+        <div className="bg-white border-b border-gray-100">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div className="flex gap-2">
+              <div className="px-4 py-2 rounded-full bg-gray-100 animate-pulse h-10 w-32" />
+            </div>
           </div>
         </div>
-      </div>
+      }>
+        <PropertyCategoryFilter />
+      </Suspense>
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

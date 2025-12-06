@@ -10,19 +10,9 @@ import {
   IsOptional,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CreateListingDto, ListingType } from '@apartments/shared';
+import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
 
 class AddressDto {
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  country: string;
-
-  @ApiProperty({ required: false })
-  @IsString()
-  @IsOptional()
-  region?: string;
-
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
@@ -32,11 +22,6 @@ class AddressDto {
   @IsString()
   @IsNotEmpty()
   street: string;
-
-  @ApiProperty({ required: false })
-  @IsString()
-  @IsOptional()
-  postalCode?: string;
 
   @ApiProperty({ required: false })
   @IsNumber()
@@ -68,6 +53,11 @@ export class CreateListingDtoClass implements CreateListingDto {
   @ApiProperty({ enum: ListingType, enumName: 'ListingType' })
   @IsEnum(ListingType)
   listingType: ListingType;
+
+  @ApiProperty({ enum: PropertyCategory, enumName: 'PropertyCategory', required: false })
+  @IsEnum(PropertyCategory)
+  @IsOptional()
+  propertyCategory?: PropertyCategory;
 
   @ApiProperty({ type: AddressDto })
   @IsObject()

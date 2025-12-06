@@ -1,19 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNumber, IsObject, ValidateNested, Min, IsOptional } from 'class-validator';
+import { IsString, IsNumber, IsObject, ValidateNested, Min, IsOptional, IsEnum } from 'class-validator';
 import { Type } from 'class-transformer';
-import { UpdateListingDto } from '@apartments/shared';
+import { UpdateListingDto, PropertyCategory } from '@apartments/shared';
 
 class AddressDto {
-  @ApiProperty({ required: false })
-  @IsString()
-  @IsOptional()
-  country?: string;
-
-  @ApiProperty({ required: false })
-  @IsString()
-  @IsOptional()
-  region?: string;
-
   @ApiProperty({ required: false })
   @IsString()
   @IsOptional()
@@ -23,11 +13,6 @@ class AddressDto {
   @IsString()
   @IsOptional()
   street?: string;
-
-  @ApiProperty({ required: false })
-  @IsString()
-  @IsOptional()
-  postalCode?: string;
 
   @ApiProperty({ required: false })
   @IsNumber()
@@ -56,6 +41,11 @@ export class UpdateListingDtoClass implements UpdateListingDto {
   @Min(0)
   @IsOptional()
   price?: number;
+
+  @ApiProperty({ enum: PropertyCategory, enumName: 'PropertyCategory', required: false })
+  @IsEnum(PropertyCategory)
+  @IsOptional()
+  propertyCategory?: PropertyCategory;
 
   @ApiProperty({ type: AddressDto, required: false })
   @IsObject()

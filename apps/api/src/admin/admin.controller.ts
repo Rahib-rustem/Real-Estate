@@ -65,9 +65,10 @@ export class AdminController {
   async getAuditLogs(
     @Query('entityType') entityType?: string,
     @Query('entityId') entityId?: string,
-    @Query('limit') limit?: number,
+    @Query('limit') limit?: string,
   ) {
-    return this.adminService.getAuditLogs(entityType, entityId, limit);
+    const limitNum = limit ? parseInt(limit, 10) || 100 : 100;
+    return this.adminService.getAuditLogs(entityType, entityId, limitNum);
   }
 
   // Admin User Management Endpoints (separate from public users)

@@ -15,7 +15,7 @@ import { Customer } from './customer.entity';
 import { Address } from './address.entity';
 import { Media } from './media.entity';
 import { Promotion } from './promotion.entity';
-import { ListingStatus, ListingType } from '@apartments/shared';
+import { ListingStatus, ListingType, PropertyCategory } from '@apartments/shared';
 
 @Entity('listings')
 @Index(['status', 'publishedAt'])
@@ -50,6 +50,15 @@ export class Listing {
   })
   @Index()
   listingType: ListingType;
+
+  @Column({
+    name: 'property_category',
+    type: 'enum',
+    enum: ['all', 'apartments', 'houses', 'new_construction', 'commercial', 'land'],
+    nullable: true,
+  })
+  @Index()
+  propertyCategory?: PropertyCategory;
 
   @Column({ name: 'address_id' })
   addressId: string;

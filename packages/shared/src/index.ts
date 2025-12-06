@@ -34,6 +34,15 @@ export enum ListingType {
   RENT = 'rent',
 }
 
+export enum PropertyCategory {
+  ALL = 'all', // Bütün elanlar
+  APARTMENTS = 'apartments', // Mənzillər
+  HOUSES = 'houses', // Evlər
+  NEW_CONSTRUCTION = 'new_construction', // Yeni tikililər
+  COMMERCIAL = 'commercial', // Kommersiya
+  LAND = 'land', // Torpaq
+}
+
 export interface Listing {
   id: string;
   ownerId: string;
@@ -41,6 +50,7 @@ export interface Listing {
   description: string;
   price: number;
   listingType: ListingType;
+  propertyCategory?: PropertyCategory;
   addressId: string;
   status: ListingStatus;
   publishedAt?: Date;
@@ -153,6 +163,7 @@ export interface CreateListingDto {
   description: string;
   price: number;
   listingType: ListingType;
+  propertyCategory?: PropertyCategory;
   address: Omit<Address, 'id' | 'listingId'>;
 }
 
@@ -161,6 +172,7 @@ export interface UpdateListingDto {
   description?: string;
   price?: number;
   listingType?: ListingType;
+  propertyCategory?: PropertyCategory;
   address?: Partial<Omit<Address, 'id' | 'listingId'>>;
 }
 
@@ -181,6 +193,7 @@ export interface PaginatedResponse<T> {
 
 export interface ListingFilters {
   status?: ListingStatus;
+  propertyCategory?: PropertyCategory;
   minPrice?: number;
   maxPrice?: number;
   city?: string;

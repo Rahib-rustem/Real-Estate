@@ -14,6 +14,7 @@ import {
   ListingFilters,
   PaginatedResponse,
   ListingStatus,
+  PropertyCategory,
 } from '@apartments/shared';
 import { Customer } from '@apartments/database';
 
@@ -42,6 +43,7 @@ export class ListingsService {
       description: dto.description,
       price: dto.price,
       listingType: dto.listingType,
+      propertyCategory: dto.propertyCategory,
       addressId: savedAddress.id,
       status: ListingStatus.PENDING,
     });
@@ -65,6 +67,13 @@ export class ListingsService {
     // Apply filters
     if (filters.status) {
       queryBuilder.andWhere('listing.status = :status', { status: filters.status });
+    }
+
+    // Filter by property category (skip if 'all' or undefined)
+    if (filters.propertyCategory && filters.propertyCategory !== PropertyCategory.ALL) {
+      queryBuilder.andWhere('listing.propertyCategory = :propertyCategory', {
+        propertyCategory: filters.propertyCategory,
+      });
     }
 
     if (filters.minPrice) {
@@ -156,6 +165,7 @@ export class ListingsService {
     if (dto.title) listing.title = dto.title;
     if (dto.description) listing.description = dto.description;
     if (dto.price) listing.price = dto.price;
+    if (dto.propertyCategory !== undefined) listing.propertyCategory = dto.propertyCategory;
 
     // Update address if provided
     if (dto.address && listing.address) {

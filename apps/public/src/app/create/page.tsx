@@ -3,52 +3,106 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createListing } from '@/lib/api';
-import { CreateListingDto, ListingType } from '@apartments/shared';
+import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
+
+type Step = 1 | 2 | 3 | 4;
+type OwnerType = 'owner' | 'agent' | null;
+type RenovationStatus = 'renovated' | 'not_renovated' | null;
+type RentalType = 'long_term' | 'daily' | null;
 
 export default function CreateListingPage() {
   const router = useRouter();
+  const [currentStep, setCurrentStep] = useState<Step>(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [formData, setFormData] = useState<CreateListingDto>({
+  
+  const [listingType, setListingType] = useState<ListingType | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<PropertyCategory | null>(null);
+  const [selectedCategoryDisplay, setSelectedCategoryDisplay] = useState<string | null>(null); // For tracking "Ofis" vs "Qaraj"
+  const [ownerType, setOwnerType] = useState<OwnerType>(null);
+  const [rentalType, setRentalType] = useState<RentalType>(null);
+  
+  // Helper to check if category is Garage or Land (simplified forms)
+  const isSimplifiedForm = selectedCategoryDisplay === 'Qaraj' || selectedCategoryDisplay === 'Torpaq' || selectedCategory === PropertyCategory.LAND;
+  
+  // Helper to check if category is House (Yard/Garden house) - has special fields
+  const isHouseForm = selectedCategoryDisplay === 'Həyət evi/Bağ evi' || selectedCategory === PropertyCategory.HOUSES;
+  
+  // Helper to check if category is Office - has special fields
+  const isOfficeForm = selectedCategoryDisplay === 'Ofis';
+  
+  // Helper to check if category is Commercial Object (Obyekt) - simplified like Office
+  const isObjectForm = selectedCategoryDisplay === 'Obyekt';
+  
+  const [formData, setFormData] = useState<CreateListingDto & {
+    propertyCategory?: PropertyCategory;
+    district?: string;
+    roomCount?: number;
+    area?: number;
+    landAreaSot?: number; // Torpağın sahəsi, sot (Land area in sot)
+    officeType?: 'business_center' | 'house_apartment' | 'villa'; // Biznes mərkəzi, Ev/Mənzil, Villa
+    floor?: number;
+    totalFloors?: number;
+    renovationStatus?: RenovationStatus;
+    hasTitleDeed?: boolean;
+    hasMortgage?: boolean;
+    rentalType?: RentalType;
+    contactName?: string;
+    contactEmail?: string;
+    contactPhone?: string;
+    additionalInfo?: string;
+    images?: File[];
+  }>({
     title: '',
     description: '',
     price: 0,
     listingType: ListingType.RENT,
+    propertyCategory: undefined,
     address: {
-      country: '',
-      region: '',
       city: '',
       street: '',
-      postalCode: '',
     },
+    district: '',
+    roomCount: undefined,
+    area: undefined,
+    landAreaSot: undefined,
+    officeType: undefined,
+    floor: undefined,
+    totalFloors: undefined,
+    renovationStatus: null,
+    hasTitleDeed: false,
+    hasMortgage: false,
+    rentalType: null,
+    contactName: '',
+    contactEmail: '',
+    contactPhone: '',
+    additionalInfo: '',
+    images: [],
   });
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = e.target;
+  // Step 1: Listing Type Selection
+  const handleListingTypeSelect = (type: ListingType) => {
+    setListingType(type);
+    setFormData((prev) => ({ ...prev, listingType: type }));
+    setCurrentStep(2);
+  };
 
-    if (name.startsWith('address.')) {
-      const addressField = name.split('.')[1];
-      setFormData((prev) => ({
-        ...prev,
-        address: {
-          ...prev.address,
-          [addressField]: value,
-        },
-      }));
-    } else if (name === 'price') {
-      setFormData((prev) => ({
-        ...prev,
-        [name]: parseFloat(value) || 0,
-      }));
+  // Step 2: Property Category Selection
+  const handleCategorySelect = (category: PropertyCategory, displayName: string) => {
+    setSelectedCategory(category);
+    setSelectedCategoryDisplay(displayName);
+    setFormData((prev) => ({ ...prev, propertyCategory: category }));
+    if (listingType === ListingType.SALE) {
+      setCurrentStep(3); // Go to owner type for sale
     } else {
-      setFormData((prev) => ({
-        ...prev,
-        [name]: value,
-      }));
+      setCurrentStep(4); // Go directly to form for rent
     }
+  };
+
+  // Step 3: Owner Type Selection (only for sale)
+  const handleOwnerTypeSelect = (type: OwnerType) => {
+    setOwnerType(type);
+    setCurrentStep(4);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -58,8 +112,7 @@ export default function CreateListingPage() {
 
     try {
       const listing = await createListing(formData);
-      // Show success message
-      alert('Elan yaradıldı və yoxlanmaq üçün göndərildi! Təsdiq edildikdən sonra sizə bildiriş göndəriləcək.');
+      alert('Elan yaradıldı və yoxlanmaq üçün göndəriləcək!');
       router.push('/');
     } catch (err: any) {
       setError(
@@ -71,380 +124,794 @@ export default function CreateListingPage() {
     }
   };
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    let minImages = 4;
+    if (isSimplifiedForm) {
+      minImages = 1; // Garage and Land
+    } else if (isOfficeForm || isObjectForm) {
+      minImages = 3; // Office and Object
+    }
+    if (files.length < minImages) {
+      setError(`Minimum ${minImages} şəkil tələb olunur`);
+      return;
+    }
+    if (files.length > 30) {
+      setError('Maksimum 30 şəkil yükləyə bilərsiniz');
+      return;
+    }
+    setFormData((prev) => ({ ...prev, images: files }));
+    setError(null);
+  };
+
   return (
     <main className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-12">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-full mb-4">
-            <svg
-              className="w-8 h-8 text-white"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
-              />
-            </svg>
+        {/* Progress Indicator */}
+        <div className="mb-8">
+          <div className="flex items-center justify-center space-x-4">
+            {[1, 2, 3, 4].map((step) => (
+              <div key={step} className="flex items-center">
+                <div
+                  className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${
+                    currentStep >= step
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-200 text-gray-500'
+                  }`}
+                >
+                  {step}
+                </div>
+                {step < 4 && (
+                  <div
+                    className={`w-16 h-1 ${
+                      currentStep > step ? 'bg-blue-600' : 'bg-gray-200'
+                    }`}
+                  />
+                )}
+              </div>
+            ))}
           </div>
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-3">
-            Əmlakınızı yerləşdirin
-          </h1>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-            Elanınızı yaratmaq üçün aşağıdakı məlumatları doldurun
-          </p>
         </div>
 
         {error && (
-          <div className="bg-red-50 border-l-4 border-red-500 p-6 rounded-lg mb-8 flex items-start shadow-sm">
-            <svg
-              className="w-6 h-6 text-red-500 mr-3 flex-shrink-0"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path
-                fillRule="evenodd"
-                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <div>
-              <h3 className="font-semibold text-red-800 mb-1">Xəta</h3>
-              <p className="text-red-700">{error}</p>
+          <div className="bg-red-50 border-l-4 border-red-500 p-6 rounded-lg mb-8">
+            <p className="text-red-700">{error}</p>
+          </div>
+        )}
+
+        {/* Step 1: Listing Type Selection */}
+        {currentStep === 1 && (
+          <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
+            <h2 className="text-3xl font-bold text-gray-900 mb-8 text-center">
+              Yeni elan
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+              <button
+                onClick={() => handleListingTypeSelect(ListingType.SALE)}
+                className="p-8 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-5xl mb-4">🔑</div>
+                <div className="font-bold text-xl text-gray-900">Satıram</div>
+                <div className="text-sm text-gray-600 mt-2">Əmlakı satıram</div>
+              </button>
+              <button
+                onClick={() => handleListingTypeSelect(ListingType.RENT)}
+                className="p-8 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-5xl mb-4">🏠</div>
+                <div className="font-bold text-xl text-gray-900">Kirayə verirəm</div>
+                <div className="text-sm text-gray-600 mt-2">Əmlakı icarəyə verirəm</div>
+              </button>
             </div>
           </div>
         )}
 
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white rounded-2xl shadow-xl p-8 md:p-10"
-        >
-          <div className="space-y-8">
-            {/* Basic Information Section */}
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
-                <span className="flex items-center justify-center w-8 h-8 bg-blue-100 text-blue-600 rounded-full mr-3 text-sm font-bold">
-                  1
-                </span>
-                Əsas məlumat
-              </h2>
-
-              <div className="space-y-5">
-                {/* Listing Type */}
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-3">
-                    Elan növü <span className="text-red-500">*</span>
-                  </label>
-                  <div className="grid grid-cols-2 gap-4">
-                    <button
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, listingType: ListingType.RENT }))}
-                      className={`p-4 border-2 rounded-xl transition-all ${
-                        formData.listingType === ListingType.RENT
-                          ? 'border-primary-900 bg-primary-50 shadow-md'
-                          : 'border-gray-200 hover:border-gray-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-center mb-2">
-                        <svg className={`w-8 h-8 ${formData.listingType === ListingType.RENT ? 'text-primary-900' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                        </svg>
-                      </div>
-                      <div className={`font-bold ${formData.listingType === ListingType.RENT ? 'text-primary-900' : 'text-gray-700'}`}>
-                        İcarə
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1">Aylıq icarə</div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, listingType: ListingType.SALE }))}
-                      className={`p-4 border-2 rounded-xl transition-all ${
-                        formData.listingType === ListingType.SALE
-                          ? 'border-primary-900 bg-primary-50 shadow-md'
-                          : 'border-gray-200 hover:border-gray-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-center mb-2">
-                        <svg className={`w-8 h-8 ${formData.listingType === ListingType.SALE ? 'text-primary-900' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                      </div>
-                      <div className={`font-bold ${formData.listingType === ListingType.SALE ? 'text-primary-900' : 'text-gray-700'}`}>
-                        Satış
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1">Birdəfəlik ödəniş</div>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Title */}
-                <div>
-                  <label
-                    htmlFor="title"
-                    className="block text-sm font-semibold text-gray-700 mb-2"
-                  >
-                    Əmlakın adı <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    id="title"
-                    name="title"
-                    required
-                    value={formData.title}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                    placeholder="Məsələn: Şəhər mərkəzində 2 otaqlı geniş mənzil"
-                  />
-                  <p className="mt-2 text-sm text-gray-500">
-                    Əmlakınızı təsvir edən cəlbedici başlıq yazın
-                  </p>
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label
-                    htmlFor="description"
-                    className="block text-sm font-semibold text-gray-700 mb-2"
-                  >
-                    Əmlakın təsviri <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    id="description"
-                    name="description"
-                    required
-                    value={formData.description}
-                    onChange={handleChange}
-                    rows={6}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors resize-none"
-                    placeholder="Əmlakınızı ətraflı təsvir edin. Rahat şərait, yaxın obyektlər və unikal xüsusiyyətləri daxil edin..."
-                  />
-                  <p className="mt-2 text-sm text-gray-500">
-                    Minimum 50 simvol. Ətraflı və dəqiq olun.
-                  </p>
-                </div>
-
-                {/* Price */}
-                <div>
-                  <label
-                    htmlFor="price"
-                    className="block text-sm font-semibold text-gray-700 mb-2"
-                  >
-                    {formData.listingType === ListingType.RENT ? 'Aylıq icarə haqqı' : 'Satış qiyməti'} <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-3.5 text-gray-500 font-semibold text-lg">
-                      ₼
-                    </span>
-                    <input
-                      type="number"
-                      id="price"
-                      name="price"
-                      required
-                      min="0"
-                      step="1"
-                      value={formData.price || ''}
-                      onChange={handleChange}
-                      className="w-full pl-10 pr-20 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors text-lg font-semibold"
-                      placeholder={formData.listingType === ListingType.RENT ? '1,500' : '150,000'}
-                    />
-                    {formData.listingType === ListingType.RENT && (
-                      <span className="absolute right-4 top-3.5 text-gray-500 text-sm">
-                        /ay
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-2 text-sm text-gray-500">
-                    {formData.listingType === ListingType.RENT
-                      ? 'Aylıq icarə məbləğini AZN ilə daxil edin'
-                      : 'Satış qiymətini AZN ilə daxil edin'
-                    }
-                  </p>
-                </div>
-              </div>
+        {/* Step 2: Property Category Selection */}
+        {currentStep === 2 && (
+          <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
+            <button
+              onClick={() => setCurrentStep(1)}
+              className="mb-6 text-blue-600 hover:text-blue-800 flex items-center"
+            >
+              ← Geri
+            </button>
+            <h2 className="text-3xl font-bold text-gray-900 mb-8 text-center">
+              Əmlakın növünü seçin
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <button
+                onClick={() => handleCategorySelect(PropertyCategory.NEW_CONSTRUCTION, 'Yeni tikili')}
+                className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-4xl mb-3">🏗️</div>
+                <div className="font-semibold text-gray-900">Yeni tikili</div>
+              </button>
+              <button
+                onClick={() => handleCategorySelect(PropertyCategory.APARTMENTS, 'Köhnə tikili')}
+                className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-4xl mb-3">🏢</div>
+                <div className="font-semibold text-gray-900">Köhnə tikili</div>
+              </button>
+              <button
+                onClick={() => handleCategorySelect(PropertyCategory.HOUSES, 'Həyət evi/Bağ evi')}
+                className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-4xl mb-3">🏡</div>
+                <div className="font-semibold text-gray-900">Həyət evi/Bağ evi</div>
+              </button>
+              <button
+                onClick={() => handleCategorySelect(PropertyCategory.COMMERCIAL, 'Ofis')}
+                className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-4xl mb-3">🏢</div>
+                <div className="font-semibold text-gray-900">Ofis</div>
+              </button>
+              <button
+                onClick={() => handleCategorySelect(PropertyCategory.COMMERCIAL, 'Qaraj')}
+                className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-4xl mb-3">🚗</div>
+                <div className="font-semibold text-gray-900">Qaraj</div>
+              </button>
+              <button
+                onClick={() => handleCategorySelect(PropertyCategory.COMMERCIAL, 'Obyekt')}
+                className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-4xl mb-3">🏬</div>
+                <div className="font-semibold text-gray-900">Obyekt</div>
+              </button>
+              <button
+                onClick={() => handleCategorySelect(PropertyCategory.LAND, 'Torpaq')}
+                className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-4xl mb-3">🌾</div>
+                <div className="font-semibold text-gray-900">Torpaq</div>
+              </button>
             </div>
+          </div>
+        )}
 
-            {/* Address Section */}
-            <div className="border-t-2 border-gray-100 pt-8">
-              <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
-                <span className="flex items-center justify-center w-8 h-8 bg-blue-100 text-blue-600 rounded-full mr-3 text-sm font-bold">
-                  2
-                </span>
-                Ünvan məlumatları
-              </h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {/* Country */}
-                <div>
-                  <label
-                    htmlFor="country"
-                    className="block text-sm font-semibold text-gray-700 mb-2"
-                  >
-                    Ölkə <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    id="country"
-                    name="address.country"
-                    required
-                    value={formData.address.country}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                    placeholder="Məsələn: Azərbaycan"
-                  />
-                </div>
-
-                {/* Region */}
-                <div>
-                  <label
-                    htmlFor="region"
-                    className="block text-sm font-semibold text-gray-700 mb-2"
-                  >
-                    Rayon/Vilayət
-                  </label>
-                  <input
-                    type="text"
-                    id="region"
-                    name="address.region"
-                    value={formData.address.region || ''}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                    placeholder="Məsələn: Bakı"
-                  />
-                </div>
-
-                {/* City */}
-                <div>
-                  <label
-                    htmlFor="city"
-                    className="block text-sm font-semibold text-gray-700 mb-2"
-                  >
-                    Şəhər <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    id="city"
-                    name="address.city"
-                    required
-                    value={formData.address.city}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                    placeholder="Məsələn: Bakı"
-                  />
-                </div>
-
-                {/* Postal Code */}
-                <div>
-                  <label
-                    htmlFor="postalCode"
-                    className="block text-sm font-semibold text-gray-700 mb-2"
-                  >
-                    Poçt kodu
-                  </label>
-                  <input
-                    type="text"
-                    id="postalCode"
-                    name="address.postalCode"
-                    value={formData.address.postalCode || ''}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                    placeholder="e.g., 94102"
-                  />
-                </div>
-
-                {/* Street */}
-                <div className="md:col-span-2">
-                  <label
-                    htmlFor="street"
-                    className="block text-sm font-semibold text-gray-700 mb-2"
-                  >
-                    Küçə ünvanı <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    id="street"
-                    name="address.street"
-                    required
-                    value={formData.address.street}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                    placeholder="Məsələn: Nizami küçəsi 123, Mənzil 4B"
-                  />
-                </div>
-              </div>
+        {/* Step 3: Owner Type Selection (only for sale) */}
+        {currentStep === 3 && listingType === ListingType.SALE && (
+          <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
+            <button
+              onClick={() => setCurrentStep(2)}
+              className="mb-6 text-blue-600 hover:text-blue-800 flex items-center"
+            >
+              ← Geri
+            </button>
+            <h2 className="text-3xl font-bold text-gray-900 mb-8 text-center">
+              Elanın sahibi
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+              <button
+                onClick={() => handleOwnerTypeSelect('owner')}
+                className="p-8 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-5xl mb-4">👤</div>
+                <div className="font-bold text-xl text-gray-900">Elanın sahibi</div>
+                <div className="text-sm text-gray-600 mt-2">Mən əmlakın sahibiyəm</div>
+              </button>
+              <button
+                onClick={() => handleOwnerTypeSelect('agent')}
+                className="p-8 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
+              >
+                <div className="text-5xl mb-4">🤝</div>
+                <div className="font-bold text-xl text-gray-900">Mən vasitəçiyəm</div>
+                <div className="text-sm text-gray-600 mt-2">Mən vasitəçiyəm</div>
+              </button>
             </div>
+          </div>
+        )}
 
-            {/* Submit Button */}
-            <div className="flex flex-col sm:flex-row gap-4 pt-8 border-t-2 border-gray-100">
+        {/* Step 4: Full Form */}
+        {currentStep === 4 && (
+          <form onSubmit={handleSubmit} className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
+            <button
+              type="button"
+              onClick={() => setCurrentStep(listingType === ListingType.SALE ? 3 : 2)}
+              className="mb-6 text-blue-600 hover:text-blue-800 flex items-center"
+            >
+              ← Geri
+            </button>
+
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">Yeni elan</h2>
+
+            {/* Listing Type Display */}
+            <div className="mb-6 flex gap-4">
               <button
                 type="button"
-                onClick={() => router.back()}
-                className="px-8 py-4 border-2 border-gray-300 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 transition-colors"
+                className={`px-6 py-3 rounded-lg font-semibold ${
+                  formData.listingType === ListingType.SALE
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-200 text-gray-700'
+                }`}
+                onClick={() => setFormData((prev) => ({ ...prev, listingType: ListingType.SALE }))}
               >
-                Ləğv et
+                Satıram
               </button>
               <button
-                type="submit"
-                disabled={loading}
-                className="flex-1 bg-gradient-to-r from-blue-600 to-blue-700 text-white px-8 py-4 rounded-xl font-semibold hover:from-blue-700 hover:to-blue-800 transform hover:scale-[1.02] transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center"
+                type="button"
+                className={`px-6 py-3 rounded-lg font-semibold ${
+                  formData.listingType === ListingType.RENT
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-200 text-gray-700'
+                }`}
+                onClick={() => setFormData((prev) => ({ ...prev, listingType: ListingType.RENT }))}
               >
-                {loading ? (
-                  <>
-                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Elan yaradılır...
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Elanı yarat və göndər
-                  </>
-                )}
+                Kirayə verirəm
               </button>
             </div>
-          </div>
-        </form>
 
-        {/* Info Box */}
-        <div className="mt-8 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-100 shadow-sm">
-          <div className="flex items-start">
-            <div className="flex-shrink-0">
-              <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+            <div className="space-y-6">
+              {/* Property Type */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Əmlakın növü <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={selectedCategoryDisplay || formData.propertyCategory || selectedCategory || ''}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    // Map display names back to categories
+                    let category: PropertyCategory;
+                    let displayName: string;
+                    
+                    if (value === 'Yeni tikili') {
+                      category = PropertyCategory.NEW_CONSTRUCTION;
+                      displayName = 'Yeni tikili';
+                    } else if (value === 'Köhnə tikili') {
+                      category = PropertyCategory.APARTMENTS;
+                      displayName = 'Köhnə tikili';
+                    } else if (value === 'Həyət evi/Bağ evi') {
+                      category = PropertyCategory.HOUSES;
+                      displayName = 'Həyət evi/Bağ evi';
+                    } else if (value === 'Ofis') {
+                      category = PropertyCategory.COMMERCIAL;
+                      displayName = 'Ofis';
+                    } else if (value === 'Qaraj') {
+                      category = PropertyCategory.COMMERCIAL;
+                      displayName = 'Qaraj';
+                    } else if (value === 'Obyekt') {
+                      category = PropertyCategory.COMMERCIAL;
+                      displayName = 'Obyekt';
+                    } else if (value === 'Torpaq') {
+                      category = PropertyCategory.LAND;
+                      displayName = 'Torpaq';
+                    } else {
+                      return;
+                    }
+                    
+                    setFormData((prev) => ({
+                      ...prev,
+                      propertyCategory: category,
+                    }));
+                    setSelectedCategory(category);
+                    setSelectedCategoryDisplay(displayName);
+                  }}
+                  required
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Seçin</option>
+                  <option value="Yeni tikili">Yeni tikili</option>
+                  <option value="Köhnə tikili">Köhnə tikili</option>
+                  <option value="Həyət evi/Bağ evi">Həyət evi/Bağ evi</option>
+                  <option value="Ofis">Ofis</option>
+                  <option value="Qaraj">Qaraj</option>
+                  <option value="Obyekt">Obyekt</option>
+                  <option value="Torpaq">Torpaq</option>
+                </select>
+              </div>
+
+              {/* City */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Şəhər <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={formData.address.city}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      address: { ...prev.address, city: e.target.value },
+                    }))
+                  }
+                  required
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Seçin</option>
+                  <option value="Bakı">Bakı</option>
+                  <option value="Gəncə">Gəncə</option>
+                  <option value="Sumqayıt">Sumqayıt</option>
+                </select>
+              </div>
+
+              {/* District */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Rayon <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.district || ''}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, district: e.target.value }))
+                  }
+                  required
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="Rayon daxil edin"
+                />
+              </div>
+
+              {/* Property Details Section */}
+              <div className="border-t-2 border-gray-100 pt-6">
+                <h3 className="text-lg font-bold text-gray-900 mb-4">Əmlak haqqında *</h3>
+                
+                {/* Office Type Selector - Only for Office */}
+                {isOfficeForm && (
+                  <div className="mb-6">
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Ofis növü
+                    </label>
+                    <div className="flex gap-4 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({ ...prev, officeType: 'business_center' }))
+                        }
+                        className={`px-6 py-3 rounded-lg font-semibold ${
+                          formData.officeType === 'business_center'
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        Biznes mərkəzi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({ ...prev, officeType: 'house_apartment' }))
+                        }
+                        className={`px-6 py-3 rounded-lg font-semibold ${
+                          formData.officeType === 'house_apartment'
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        Ev/Mənzil
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({ ...prev, officeType: 'villa' }))
+                        }
+                        className={`px-6 py-3 rounded-lg font-semibold ${
+                          formData.officeType === 'villa'
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        Villa
+                      </button>
+                    </div>
+                  </div>
+                )}
+                
+                <div className={`grid gap-4 ${
+                  isSimplifiedForm 
+                    ? 'grid-cols-1' 
+                    : isHouseForm 
+                      ? 'grid-cols-1 md:grid-cols-3' 
+                      : isOfficeForm || isObjectForm
+                        ? 'grid-cols-1 md:grid-cols-2'
+                        : 'grid-cols-2 md:grid-cols-4'
+                }`}>
+                  {/* Room Count - Optional for Houses, Required for others, Hide for Garage/Land/Office/Object */}
+                  {!isSimplifiedForm && !isOfficeForm && !isObjectForm && (
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        Otaq sayı {!isHouseForm && <span className="text-red-500">*</span>}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.roomCount || ''}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            roomCount: parseInt(e.target.value) || undefined,
+                          }))
+                        }
+                        required={!isHouseForm}
+                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                  )}
+
+                  {/* Area - Always shown */}
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Sahə, m² <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={formData.area || ''}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          area: parseFloat(e.target.value) || undefined,
+                        }))
+                      }
+                      required
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                  </div>
+
+                  {/* Land Area in Sot - Only for Houses */}
+                  {isHouseForm && (
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        Torpağın sahəsi, sot <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={formData.landAreaSot || ''}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            landAreaSot: parseFloat(e.target.value) || undefined,
+                          }))
+                        }
+                        required
+                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                  )}
+
+                  {/* Floor - Hide for Garage, Land, Houses, Office, and Object */}
+                  {!isSimplifiedForm && !isHouseForm && !isOfficeForm && !isObjectForm && (
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        Mərtəbə <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.floor || ''}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            floor: parseInt(e.target.value) || undefined,
+                          }))
+                        }
+                        required
+                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                  )}
+
+                  {/* Total Floors - Hide for Garage, Land, Houses, Office, and Object */}
+                  {!isSimplifiedForm && !isHouseForm && !isOfficeForm && !isObjectForm && (
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        Mərtəbələrin sayı <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.totalFloors || ''}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            totalFloors: parseInt(e.target.value) || undefined,
+                          }))
+                        }
+                        required
+                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Renovation Status - Hide only for Garage and Land */}
+              {!isSimplifiedForm && (
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Təmir
+                  </label>
+                  <div className="flex gap-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({ ...prev, renovationStatus: 'renovated' }))
+                      }
+                      className={`px-6 py-3 rounded-lg font-semibold ${
+                        formData.renovationStatus === 'renovated'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-gray-200 text-gray-700'
+                      }`}
+                    >
+                      Təmirli
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({ ...prev, renovationStatus: 'not_renovated' }))
+                      }
+                      className={`px-6 py-3 rounded-lg font-semibold ${
+                        formData.renovationStatus === 'not_renovated'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-gray-200 text-gray-700'
+                      }`}
+                    >
+                      Təmirsiz
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Images */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Şəkil <span className="text-red-500">*</span>
+                </label>
+                <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
+                  <p className="text-red-700 font-semibold mb-2">Qadağandır!</p>
+                  <p className="text-sm text-red-600">
+                    Skrinşotlar, çərçivəli fotolar, loqo və ya yazılar olan fotolar, bulanıq fotolar.
+                  </p>
+                </div>
+                <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center">
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="hidden"
+                    id="image-upload"
+                    required
+                  />
+                  <label
+                    htmlFor="image-upload"
+                    className="cursor-pointer flex flex-col items-center"
+                  >
+                    <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                      <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                    </div>
+                    <span className="text-gray-700 font-semibold">Şəkil əlavə etmək</span>
+                  </label>
+                </div>
+                <p className="mt-2 text-sm text-gray-500">
+                  Minimum {
+                    isSimplifiedForm 
+                      ? '1' 
+                      : isOfficeForm || isObjectForm
+                        ? '3' 
+                        : '4'
+                  } şəkil, maksimum 30 şəkil
+                </p>
+                {formData.images && formData.images.length > 0 && (
+                  <p className="mt-2 text-sm text-green-600">
+                    {formData.images.length} şəkil seçildi
+                  </p>
+                )}
+              </div>
+
+              {/* Additional Information */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Əlavə məlumat
+                </label>
+                <textarea
+                  rows={6}
+                  maxLength={3000}
+                  value={formData.additionalInfo || ''}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, additionalInfo: e.target.value }))
+                  }
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                  placeholder="Daşınmaz əmlak barədə ətraflı məlumatı qeyd edin. Telefon nömrənizi, e-mail və şirkət şərtlərini qeyd etməyin."
+                />
+                <p className="mt-2 text-sm text-gray-500">
+                  {3000 - (formData.additionalInfo?.length || 0)} simvol qalıb
+                </p>
+              </div>
+
+              {/* Price */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Qiymət <span className="text-red-500">*</span>
+                </label>
+                
+                {/* Rental Period Options (only for Rent) */}
+                {formData.listingType === ListingType.RENT && (
+                  <div className="mb-4 flex gap-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRentalType('long_term');
+                        setFormData((prev) => ({ ...prev, rentalType: 'long_term' }));
+                      }}
+                      className={`px-6 py-3 rounded-lg font-semibold ${
+                        rentalType === 'long_term'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-gray-200 text-gray-700'
+                      }`}
+                    >
+                      Uzunmüddətli
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRentalType('daily');
+                        setFormData((prev) => ({ ...prev, rentalType: 'daily' }));
+                      }}
+                      className={`px-6 py-3 rounded-lg font-semibold ${
+                        rentalType === 'daily'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-gray-200 text-gray-700'
+                      }`}
+                    >
+                      Günlük
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={formData.price || ''}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        price: parseFloat(e.target.value) || 0,
+                      }))
+                    }
+                    required
+                    className="flex-1 px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Qiymət, ₼"
+                  />
+                </div>
+                
+                {/* Sale Checkboxes (only for Sale) */}
+                {formData.listingType === ListingType.SALE && (
+                  <div className="mt-4 flex gap-6">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.hasTitleDeed || false}
+                        onChange={(e) =>
+                          setFormData((prev) => ({ ...prev, hasTitleDeed: e.target.checked }))
+                        }
+                        className="w-5 h-5"
+                      />
+                      <span className="text-gray-700">Çıxarış var</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.hasMortgage || false}
+                        onChange={(e) =>
+                          setFormData((prev) => ({ ...prev, hasMortgage: e.target.checked }))
+                        }
+                        className="w-5 h-5"
+                      />
+                      <span className="text-gray-700">İpoteka var</span>
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {/* Contact Information */}
+              <div className="border-t-2 border-gray-100 pt-6">
+                <h3 className="text-lg font-bold text-gray-900 mb-4">
+                  Əlaqə məlumatları <span className="text-red-500">*</span>
+                </h3>
+
+                <div className="flex gap-4 mb-4">
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, ownerType: 'owner' }))}
+                    className={`px-6 py-3 rounded-lg font-semibold ${
+                      ownerType === 'owner'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-200 text-gray-700'
+                    }`}
+                  >
+                    Elanın sahibi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, ownerType: 'agent' }))}
+                    className={`px-6 py-3 rounded-lg font-semibold ${
+                      ownerType === 'agent'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-200 text-gray-700'
+                    }`}
+                  >
+                    Mən vasitəçiyəm
+                  </button>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Ad <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.contactName || ''}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, contactName: e.target.value }))
+                      }
+                      required
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      E-mail <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      value={formData.contactEmail || ''}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, contactEmail: e.target.value }))
+                      }
+                      required
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Telefon nömrəsi <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      value={formData.contactPhone || ''}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, contactPhone: e.target.value }))
+                      }
+                      required
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Submit Button */}
+              <div className="flex gap-4 pt-6 border-t-2 border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => router.back()}
+                  className="px-8 py-4 border-2 border-gray-300 text-gray-700 font-semibold rounded-xl hover:bg-gray-50"
+                >
+                  Ləğv et
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex-1 bg-blue-600 text-white px-8 py-4 rounded-xl font-semibold hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {loading ? 'Yüklənir...' : 'Davam etmək'}
+                </button>
+              </div>
             </div>
-            <div className="ml-4">
-              <h3 className="text-lg font-bold text-blue-900 mb-2">
-                Elan prosesi necə işləyir
-              </h3>
-              <ol className="text-sm text-blue-800 space-y-2">
-                <li className="flex items-start">
-                  <span className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center mr-2 text-xs font-bold">1</span>
-                  <span>Əmlakınız haqqında bütün tələb olunan məlumatları doldurun</span>
-                </li>
-                <li className="flex items-start">
-                  <span className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center mr-2 text-xs font-bold">2</span>
-                  <span>Elanınız avtomatik olaraq admin tərəfindən yoxlanmaq üçün göndərilir</span>
-                </li>
-                <li className="flex items-start">
-                  <span className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center mr-2 text-xs font-bold">3</span>
-                  <span>Komandamız 24 saat ərzində keyfiyyətli elanları yoxlayır və təsdiq edir</span>
-                </li>
-                <li className="flex items-start">
-                  <span className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center mr-2 text-xs font-bold">4</span>
-                  <span>Təsdiq edildikdən sonra elanınız dərc olunur və hamı tərəfindən görünür!</span>
-                </li>
-              </ol>
-            </div>
-          </div>
-        </div>
+          </form>
+        )}
       </div>
     </main>
   );
