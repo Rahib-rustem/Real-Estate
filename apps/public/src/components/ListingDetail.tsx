@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ListingResponse, ListingType, PropertyCategory } from '@apartments/shared';
+import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@apartments/shared';
 import { getListings } from '@/lib/api';
 
 interface ListingDetailProps {
@@ -24,8 +24,6 @@ const getCategoryName = (category?: PropertyCategory): string => {
     [PropertyCategory.APARTMENTS]: 'Mənzil',
     [PropertyCategory.HOUSES]: 'Həyət evi/Bağ evi',
     [PropertyCategory.NEW_CONSTRUCTION]: 'Yeni tikili',
-    'new_construction': 'Yeni tikili',
-    'old_building': 'Köhnə tikili',
     [PropertyCategory.COMMERCIAL]: 'Ofis',
     [PropertyCategory.LAND]: 'Torpaq',
   };
@@ -53,8 +51,10 @@ const formatDate = (date: Date): string => {
 
 export function ListingDetail({ listing }: ListingDetailProps) {
   const router = useRouter();
+  const [ownerListingCount, setOwnerListingCount] = useState<number | null>(null);
   const [agencyListingCount, setAgencyListingCount] = useState<number | null>(null);
   const [showPhone, setShowPhone] = useState(false);
+  const [loadingCounts, setLoadingCounts] = useState(true);
 
   const images = listing.media?.filter((m) => m.type === 'image') || [];
   const initialPrimaryIndex = images.findIndex((m) => m.isPrimary);
@@ -63,32 +63,44 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   );
   const currentImage = images[currentImageIndex];
 
-  // Determine if this is an agency listing
-  // Check owner.userType first (account type), then listing.ownerType as fallback
-  const isAgency = listing.owner?.userType === 'agent' || listing.ownerType === 'agent';
+  // Determine listing type
+  const isAgentListing = listing.ownerType === 'agent' && listing.owner?.userType === 'agent';
+  const isOwnerListing = listing.ownerType === 'owner' || !listing.ownerType;
+  const hasAgency = isAgentListing && listing.owner?.agencyId;
+  
   const propertyDetails = listing.propertyDetails || {};
   const formattedPrice = formatPrice(listing.price);
 
-  // Fetch agency listing count if it's an agency listing
-  // Note: This is a simplified approach. For production, consider a dedicated endpoint
+  // Fetch listing counts for owner/agent/agency
   useEffect(() => {
-    if (isAgency && listing.ownerId) {
-      // Fetch multiple pages to count all listings from this owner
-      Promise.all([
-        getListings({ page: 1, limit: 100 }),
-        getListings({ page: 2, limit: 100 }),
-        getListings({ page: 3, limit: 100 }),
-      ])
-        .then((responses) => {
-          const allListings = responses.flatMap((r) => r.data);
-          const count = allListings.filter((l) => l.ownerId === listing.ownerId).length;
-          setAgencyListingCount(count);
-        })
-        .catch(() => {
-          // Ignore error, just don't show count
-        });
-    }
-  }, [isAgency, listing.ownerId]);
+    const fetchCounts = async () => {
+      setLoadingCounts(true);
+      try {
+        // Fetch owner's listing count (only published listings)
+        if (listing.ownerId) {
+          const response = await getListings({ 
+            ownerId: listing.ownerId, 
+            status: ListingStatus.PUBLISHED,
+            page: 1, 
+            limit: 100 
+          });
+          setOwnerListingCount(response.data.length);
+        }
+
+        // For agency listing count, we can fetch from agency endpoint
+        // But for now, we'll just show the link if agency exists
+        if (hasAgency && listing.owner?.agencyId) {
+          setAgencyListingCount(1); // Show link if agency exists
+        }
+      } catch (error) {
+        console.error('Error fetching listing counts:', error);
+      } finally {
+        setLoadingCounts(false);
+      }
+    };
+
+    fetchCounts();
+  }, [listing.ownerId, listing.owner?.agencyId, hasAgency]);
 
   const goToNext = () => {
     if (images.length > 0) {
@@ -114,7 +126,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     ? `${propertyDetails.roomCount || ''} otaqlı həyət evi/bağ evi`.trim()
     : listing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION
     ? `${propertyDetails.roomCount || ''} otaqlı yeni tikili`.trim()
-    : listing.propertyCategory === 'old_building' || (listing.propertyCategory === PropertyCategory.APARTMENTS && !listing.propertyCategory)
+    : listing.propertyCategory === PropertyCategory.APARTMENTS
     ? `${propertyDetails.roomCount || ''} otaqlı köhnə tikili`.trim()
     : `${propertyDetails.roomCount || ''} otaqlı ${getCategoryName(listing.propertyCategory)}`.trim();
 
@@ -153,11 +165,11 @@ export function ListingDetail({ listing }: ListingDetailProps) {
             <button className="flex items-center gap-2 text-gray-600 hover:text-primary-600">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
-              </svg>
+            </svg>
               <span className="text-sm">Şikayət et</span>
-            </button>
-          </div>
+          </button>
         </div>
+      </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Content */}
@@ -256,8 +268,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     </tr>
                   )}
                   {(listing.propertyCategory === PropertyCategory.APARTMENTS || 
-                    listing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION ||
-                    listing.propertyCategory === 'old_building') && 
+                    listing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) && 
                     propertyDetails.floor && propertyDetails.totalFloors && (
                     <tr>
                       <td className="px-6 py-4 text-sm font-medium text-gray-900">Mərtəbə</td>
@@ -306,7 +317,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
             {listing.description && (
               <div className="bg-white rounded-lg shadow-sm p-6 md:p-8">
                 <h2 className="text-xl font-bold text-gray-900 mb-4">Təsvir</h2>
-                <div className="prose max-w-none text-gray-700 leading-relaxed">
+              <div className="prose max-w-none text-gray-700 leading-relaxed">
                   <p className="whitespace-pre-wrap">{listing.description || propertyDetails.additionalInfo}</p>
                 </div>
               </div>
@@ -322,7 +333,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                 <span className="text-sm font-medium text-gray-900">
                   {listing.address.district || listing.address.city}
                 </span>
-              </div>
+                </div>
               <button className="text-sm text-blue-600 hover:text-blue-700">Xəritədə bax</button>
               <div className="mt-2 flex gap-2">
                 {listing.address.city && (
@@ -359,7 +370,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   {listing.listingType === ListingType.SALE && propertyDetails.area && (
                     <div className="text-sm text-gray-600">
                       {Math.round(listing.price / propertyDetails.area).toLocaleString()} AZN/m²
-                    </div>
+                  </div>
                   )}
                 </div>
 
@@ -385,7 +396,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     <span className="inline-flex items-center gap-1 px-3 py-1 bg-red-50 text-red-700 text-sm rounded-full">
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" />
-                      </svg>
+                  </svg>
                       Təmirli
                     </span>
                   )}
@@ -397,8 +408,9 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   </button>
                 )}
 
-                {/* Owner/Agency Info */}
-                {!isAgency ? (
+                {/* Owner/Agent/Agency Info */}
+                {isOwnerListing ? (
+                  // Owner Listing
                   <div className="mb-4">
                     <div className="flex items-center gap-3 mb-3">
                       <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center">
@@ -408,61 +420,12 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       </div>
                       <div>
                         <div className="font-medium text-gray-900">
-                          {propertyDetails.contactName || 
-                           listing.owner?.profileData?.firstName + ' ' + (listing.owner?.profileData?.lastName || '') ||
-                           'Sahib'}
-                        </div>
-                        <div className="text-sm text-gray-600">mülkiyyətçi</div>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => setShowPhone(!showPhone)}
-                      className="w-full bg-green-600 text-white py-2 rounded-lg font-medium hover:bg-green-700 transition-colors"
-                    >
-                      Nömrəni göstər
-                    </button>
-                    {showPhone && contactPhone && (
-                      <div className="mt-2 text-center text-lg font-medium text-gray-900">
-                        {contactPhone}
-                      </div>
-                    )}
-
-                    {/* Owner Profile Link */}
-                    <div className="mt-6 pt-6 border-t border-gray-200">
-                      {/* Owner Name */}
-                      <div className="mb-2">
-                        <div className="font-bold text-gray-900 text-base">
                           {propertyDetails.contactName || 
                            (listing.owner?.profileData?.firstName 
                              ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
-                             : listing.owner?.mobileNumber || 'Mülkiyyətçi')}
+                             : listing.owner?.mobileNumber || 'Sahib')}
                         </div>
-                      </div>
-                      
-                      {/* Owner Link */}
-                      <Link
-                        href={`/profile/${listing.ownerId}`}
-                        className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
-                      >
-                        Mülkiyyətçinin digər elanlarına bax
-                      </Link>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mb-4">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center">
-                        <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                      <div>
-                        <div className="font-medium text-gray-900">
-                          {propertyDetails.contactName || 
-                           (listing.owner?.profileData?.firstName ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim() : '') ||
-                           'Vasitəçi'}
-                        </div>
-                        <div className="text-sm text-gray-600">vasitəçi (agent)</div>
+                        <div className="text-sm text-gray-600">Mülkiyyətçi</div>
                       </div>
                     </div>
                     <button
@@ -477,54 +440,168 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       </div>
                     )}
 
-                    {/* Owner/Agency Info - Show link to profile page */}
+                    {/* Owner Profile Link - Only show if more than 1 listing */}
+                    {ownerListingCount !== null && ownerListingCount > 1 && (
+                      <div className="mt-6 pt-6 border-t border-gray-200">
+                        <div className="mb-2">
+                          <div className="font-bold text-gray-900 text-base">
+                            {propertyDetails.contactName || 
+                             (listing.owner?.profileData?.firstName 
+                               ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
+                               : listing.owner?.mobileNumber || 'Mülkiyyətçi')}
+                          </div>
+                        </div>
+                        <Link
+                          href={`/profile/${listing.ownerId}`}
+                          className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
+                        >
+                          Mülkiyyətçinin digər elanlarını gör
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                ) : isAgentListing && hasAgency ? (
+                  // Agent Listing WITH Agency
+                  <div className="mb-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center overflow-hidden">
+                        {listing.owner?.agencyLogoUrl ? (
+                          <img src={listing.owner.agencyLogoUrl} alt={listing.owner.agencyName || 'Agency'} className="w-full h-full object-cover" />
+                        ) : (
+                          <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                          </svg>
+                        )}
+                      </div>
+                      <div>
+                        <div className="font-medium text-gray-900">
+                          {propertyDetails.contactName || 
+                           (listing.owner?.profileData?.firstName 
+                             ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
+                             : 'Vasitəçi')}
+                        </div>
+                        <div className="text-sm text-gray-600">Vasitəçi (agent)</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setShowPhone(!showPhone)}
+                      className="w-full bg-green-600 text-white py-2 rounded-lg font-medium hover:bg-green-700 transition-colors"
+                    >
+                      Nömrəni göstər
+                    </button>
+                    {showPhone && contactPhone && (
+                      <div className="mt-2 text-center text-lg font-medium text-gray-900">
+                        {contactPhone}
+                      </div>
+                    )}
+
+                    {/* Agency Info Section */}
                     <div className="mt-6 pt-6 border-t border-gray-200">
-                      {isAgency ? (
-                        <>
-                          {/* Agency Name */}
-                          <div className="mb-2">
-                            <div className="font-bold text-gray-900 text-base">
-                              {listing.owner?.agencyName || listing.owner?.mobileNumber || 'Agentlik'}
-                            </div>
+                      {/* Agency Logo and Name */}
+                      <div className="flex items-center gap-3 mb-3">
+                        {listing.owner?.agencyLogoUrl && (
+                          <img 
+                            src={listing.owner.agencyLogoUrl} 
+                            alt={listing.owner.agencyName || 'Agency'} 
+                            className="w-12 h-12 rounded-lg object-cover"
+                          />
+                        )}
+                        <div>
+                          <div className="font-bold text-gray-900 text-base">
+                            {listing.owner?.agencyName || 'Agentlik'}
                           </div>
-                          
-                          {/* Agency Description */}
-                          {listing.owner?.agencyDescription && (
-                            <p className="text-sm text-gray-700 mb-3">
-                              {listing.owner.agencyDescription}
-                            </p>
-                          )}
-                          
-                          {/* Agency Link */}
-                          <Link
-                            href={`/profile/${listing.ownerId}`}
-                            className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
-                          >
-                            Agentlik səhifəsinə keç
-                          </Link>
-                        </>
-                      ) : (
-                        <>
-                          {/* Owner Name */}
-                          <div className="mb-2">
-                            <div className="font-bold text-gray-900 text-base">
-                              {propertyDetails.contactName || 
-                               (listing.owner?.profileData?.firstName 
-                                 ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
-                                 : listing.owner?.mobileNumber || 'Mülkiyyətçi')}
-                            </div>
-                          </div>
-                          
-                          {/* Owner Link */}
-                          <Link
-                            href={`/profile/${listing.ownerId}`}
-                            className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
-                          >
-                            Mülkiyyətçinin digər elanlarına bax
-                          </Link>
-                        </>
+                </div>
+              </div>
+
+                      {/* Agency Description */}
+                      {listing.owner?.agencyDescription && (
+                        <p className="text-sm text-gray-700 mb-3">
+                          {listing.owner.agencyDescription}
+                        </p>
+                      )}
+
+                      {/* Agency Location */}
+                      {listing.owner?.agencyAddress && (
+                        <div className="flex items-start gap-2 mb-2 text-sm text-gray-600">
+                          <svg className="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                          </svg>
+                          <span>{listing.owner.agencyAddress}</span>
+                        </div>
+                      )}
+
+                      {/* Agency Working Hours */}
+                      {listing.owner?.agencyWorkingHours && (
+                        <div className="flex items-start gap-2 mb-3 text-sm text-gray-600">
+                          <svg className="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                          <span>{listing.owner.agencyWorkingHours}</span>
+                        </div>
+                      )}
+
+                      {/* Agency Link - Show link to agency page */}
+                      {listing.owner?.agencyId && (
+                        <Link
+                          href={`/agencies/${listing.owner.agencyId}`}
+                          className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
+                        >
+                          Agentliyin digər elanlarını gör
+                        </Link>
                       )}
                     </div>
+                  </div>
+                ) : (
+                  // Agent Listing WITHOUT Agency
+                  <div className="mb-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center">
+                        <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                        </svg>
+                      </div>
+                      <div>
+                        <div className="font-medium text-gray-900">
+                          {propertyDetails.contactName || 
+                           (listing.owner?.profileData?.firstName 
+                             ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
+                             : 'Vasitəçi')}
+                        </div>
+                        <div className="text-sm text-gray-600">Vasitəçi (agent)</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setShowPhone(!showPhone)}
+                      className="w-full bg-green-600 text-white py-2 rounded-lg font-medium hover:bg-green-700 transition-colors"
+                    >
+                      Nömrəni göstər
+                    </button>
+                    {showPhone && contactPhone && (
+                      <div className="mt-2 text-center text-lg font-medium text-gray-900">
+                        {contactPhone}
+                      </div>
+                    )}
+
+                    {/* Agent Profile Link - Only show if more than 1 listing */}
+                    {ownerListingCount !== null && ownerListingCount > 1 && (
+                      <div className="mt-6 pt-6 border-t border-gray-200">
+                        <div className="mb-2">
+                          <div className="font-bold text-gray-900 text-base">
+                            {propertyDetails.contactName || 
+                             (listing.owner?.profileData?.firstName 
+                               ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
+                               : listing.owner?.mobileNumber || 'Vasitəçi')}
+                          </div>
+                        </div>
+                        <Link
+                          href={`/profile/${listing.ownerId}`}
+                          className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
+                        >
+                          Vasitəçinin digər elanlarını gör
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -534,7 +611,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     <div className="flex items-center gap-2">
                       <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
-                      </svg>
+                    </svg>
                       <span className="text-sm font-medium">İrəli çək</span>
                     </div>
                     <span className="text-xs text-gray-600">3 AZN-dən</span>
@@ -550,7 +627,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     <div className="flex items-center gap-2">
                       <svg className="w-4 h-4 text-yellow-600" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                      </svg>
+                    </svg>
                       <span className="text-sm font-medium">Premium</span>
                     </div>
                     <span className="text-xs text-gray-600">7 AZN-dən</span>

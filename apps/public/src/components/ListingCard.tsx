@@ -21,6 +21,11 @@ export function ListingCard({ listing }: ListingCardProps) {
         : 'Ay'
       : null;
 
+  // Check if this listing is from an agent who belongs to an agency
+  const isAgencyListing = listing.ownerType === 'agent' && 
+                          listing.owner?.userType === 'agent' && 
+                          listing.owner?.agencyId;
+
   // Format date as "Bakı, bugün 11:40" or "Bakı, 28 May"
   const formatDate = (date: Date) => {
     const now = new Date();
@@ -85,6 +90,12 @@ export function ListingCard({ listing }: ListingCardProps) {
                   d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
                 />
               </svg>
+            </div>
+          )}
+          {/* Agency Badge - Top Right Corner */}
+          {isAgencyListing && (
+            <div className="absolute top-2 right-2 bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium">
+              Agentlik
             </div>
           )}
         </div>

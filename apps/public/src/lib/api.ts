@@ -157,3 +157,8 @@ export async function getMyAgency(): Promise<any | null> {
   return response.data;
 }
 
+export async function getAgencyListings(agencyId: string, filters?: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
+  const response = await api.get(`/agencies/${agencyId}/listings`, { params: filters });
+  return response.data;
+}
+
