@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ListingResponse } from '@apartments/shared';
@@ -17,8 +18,28 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     maximumFractionDigits: 0,
   }).format(listing.price);
 
-  const primaryMedia = listing.media?.find((m) => m.isPrimary) || listing.media?.[0];
   const images = listing.media?.filter((m) => m.type === 'image') || [];
+  const initialPrimaryIndex = images.findIndex((m) => m.isPrimary);
+  const [currentImageIndex, setCurrentImageIndex] = useState(
+    initialPrimaryIndex >= 0 ? initialPrimaryIndex : 0
+  );
+  const currentImage = images[currentImageIndex];
+
+  const goToNext = () => {
+    if (images.length > 0) {
+      setCurrentImageIndex((prev) => (prev + 1) % images.length);
+    }
+  };
+
+  const goToPrevious = () => {
+    if (images.length > 0) {
+      setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
+    }
+  };
+
+  const goToImage = (index: number) => {
+    setCurrentImageIndex(index);
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -53,15 +74,65 @@ export function ListingDetail({ listing }: ListingDetailProps) {
           <div className="lg:col-span-2 space-y-6">
             {/* Image Gallery */}
             <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-              {primaryMedia ? (
-                <div className="relative w-full h-96 md:h-[500px] bg-gray-100">
+              {currentImage ? (
+                <div className="relative w-full h-96 md:h-[500px] bg-gray-100 group">
                   <Image
-                    src={primaryMedia.url}
-                    alt={listing.title}
+                    src={currentImage.url}
+                    alt={listing.title || `Listing image ${currentImageIndex + 1}`}
                     fill
                     className="object-cover"
-                    priority
+                    priority={currentImageIndex === 0}
+                    unoptimized
                   />
+                  {/* Navigation Arrows */}
+                  {images.length > 1 && (
+                    <>
+                      <button
+                        onClick={goToPrevious}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white text-gray-800 rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                        aria-label="Previous image"
+                      >
+                        <svg
+                          className="w-6 h-6"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M15 19l-7-7 7-7"
+                          />
+                        </svg>
+                      </button>
+                      <button
+                        onClick={goToNext}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white text-gray-800 rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                        aria-label="Next image"
+                      >
+                        <svg
+                          className="w-6 h-6"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M9 5l7 7-7 7"
+                          />
+                        </svg>
+                      </button>
+                    </>
+                  )}
+                  {/* Image Counter */}
+                  {images.length > 1 && (
+                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 text-white px-4 py-2 rounded-full text-sm">
+                      {currentImageIndex + 1} / {images.length}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="relative w-full h-96 md:h-[500px] bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
@@ -83,23 +154,41 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
               {images.length > 1 && (
                 <div className="grid grid-cols-4 gap-2 p-4 bg-gray-50">
-                  {images.slice(0, 4).map((media, index) => (
-                    <div
+                  {images.map((media, index) => (
+                    <button
                       key={media.id}
-                      className="relative w-full h-24 rounded-lg overflow-hidden cursor-pointer hover:opacity-75 transition-opacity"
+                      onClick={() => goToImage(index)}
+                      type="button"
+                      className={`relative w-full h-20 rounded-lg overflow-hidden cursor-pointer transition-all border-2 ${
+                        currentImageIndex === index
+                          ? 'border-blue-600 opacity-100'
+                          : 'border-transparent hover:opacity-75 opacity-70'
+                      }`}
                     >
-                      <Image
-                        src={media.thumbUrl || media.url}
-                        alt={`${listing.title} - Image ${index + 1}`}
-                        fill
-                        className="object-cover"
-                      />
-                      {index === 3 && images.length > 4 && (
-                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white font-semibold">
-                          +{images.length - 4}
+                      {media.url ? (
+                        <img
+                          src={media.url}
+                          alt={`${listing.title} - Image ${index + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 bg-gray-200 flex items-center justify-center">
+                          <svg
+                            className="w-8 h-8 text-gray-400"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                            />
+                          </svg>
                         </div>
                       )}
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
