@@ -3,7 +3,8 @@
 import { useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { register } from '@/lib/api';
+// Note: Customer registration uses OTP flow (requestOtp/verifyOtp)
+// This page redirects to login/OTP flow
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -33,8 +34,8 @@ export default function RegisterPage() {
         registerData.lastName = lastName.trim();
       }
 
-      await register(registerData);
-      router.push('/');
+      // Customer registration uses OTP flow - redirect to login
+      router.push('/login');
     } catch (err: any) {
       if (err.response?.status === 409) {
         setError('Bu mobil nömrə artıq qeydiyyatdan keçib');

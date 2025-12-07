@@ -8,12 +8,10 @@ interface ListingCardProps {
 
 export function ListingCard({ listing }: ListingCardProps) {
   const primaryMedia = listing.media?.find((m) => m.isPrimary) || listing.media?.[0];
-  const price = new Intl.NumberFormat('az-AZ', {
-    style: 'currency',
-    currency: 'AZN',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(listing.price);
+  // Format price like "2 400₼" or "172 000₼" with space for thousands
+  const formattedPrice = Math.round(listing.price)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + '₼';
 
   // Determine rental period indicator
   const rentalPeriod =
@@ -22,6 +20,41 @@ export function ListingCard({ listing }: ListingCardProps) {
         ? 'Günlük'
         : 'Ay'
       : null;
+
+  // Format date as "Bakı, bugün 11:40" or "Bakı, 28 May"
+  const formatDate = (date: Date) => {
+    const now = new Date();
+    const listingDate = new Date(date);
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const listingDay = new Date(listingDate.getFullYear(), listingDate.getMonth(), listingDate.getDate());
+
+    if (listingDay.getTime() === today.getTime()) {
+      // Today - show time
+      const hours = listingDate.getHours().toString().padStart(2, '0');
+      const minutes = listingDate.getMinutes().toString().padStart(2, '0');
+      return `bugün ${hours}:${minutes}`;
+    } else {
+      // Not today - show date
+      const months = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
+      const day = listingDate.getDate();
+      const month = months[listingDate.getMonth()];
+      return `${day} ${month}`;
+    }
+  };
+
+  // Build features string: "3 otaqlı • 125 m² • 12/20 mərtəbə"
+  const features: string[] = [];
+  if (listing.propertyDetails?.roomCount) {
+    features.push(`${listing.propertyDetails.roomCount} otaqlı`);
+  }
+  if (listing.propertyDetails?.area) {
+    features.push(`${listing.propertyDetails.area} m²`);
+  }
+  if (listing.propertyDetails?.floor && listing.propertyDetails?.totalFloors) {
+    features.push(`${listing.propertyDetails.floor}/${listing.propertyDetails.totalFloors} mərtəbə`);
+  } else if (listing.propertyDetails?.floor) {
+    features.push(`${listing.propertyDetails.floor} mərtəbə`);
+  }
 
   return (
     <Link href={`/listings/${listing.id}`} className="group block">
@@ -58,60 +91,30 @@ export function ListingCard({ listing }: ListingCardProps) {
 
         {/* Content */}
         <div className="p-4">
-          {/* Price */}
+          {/* Price - First */}
           <div className="mb-2">
-            <span className="text-2xl font-bold text-primary-900">{price}</span>
+            <span className="text-2xl font-bold text-primary-900">{formattedPrice}</span>
             {rentalPeriod && (
               <span className="text-sm text-primary-600 ml-1">/{rentalPeriod}</span>
             )}
           </div>
 
-          {/* Title */}
-          <h3 className="text-base font-medium text-primary-900 mb-2 line-clamp-2 group-hover:text-primary-700 transition-colors">
-            {listing.title}
-          </h3>
-
-          {/* Location */}
-          <div className="flex items-center text-sm text-primary-600 mb-3">
-            <svg
-              className="w-4 h-4 mr-1 flex-shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-              />
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-              />
-            </svg>
-            <span className="line-clamp-1">
-              {listing.address.city}{listing.address.district && `, ${listing.address.district}`}
-            </span>
+          {/* Address */}
+          <div className="text-sm text-primary-700 mb-2">
+            {listing.address.city}
+            {listing.address.district && `, ${listing.address.district}`}
           </div>
 
-          {/* Meta Info */}
-          <div className="flex items-center gap-3 text-xs text-primary-600 pt-3 border-t border-gray-100">
-            <div className="flex items-center">
-              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              {new Date(listing.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          {/* Features: "3 otaqlı • 125 m² • 12/20 mərtəbə" */}
+          {features.length > 0 && (
+            <div className="text-sm text-primary-600 mb-3">
+              {features.join(' • ')}
             </div>
-            <div className="flex items-center">
-              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              {Math.floor(Math.random() * 100) + 10}
-            </div>
+          )}
+
+          {/* Bottom Time: "Bakı, bugün 11:40" */}
+          <div className="text-xs text-primary-500 pt-3 border-t border-gray-100">
+            {listing.address.city}, {formatDate(new Date(listing.createdAt))}
           </div>
         </div>
       </div>

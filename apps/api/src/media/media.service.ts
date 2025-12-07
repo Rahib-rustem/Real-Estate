@@ -199,7 +199,9 @@ export class MediaService {
       throw new NotFoundException(`Media not found for ID: ${mediaId}`);
     }
 
-    console.log(`Fetching media ${mediaId}, stored URL: ${media.url}, listingId: ${media.listingId}`);
+    console.log(
+      `Fetching media ${mediaId}, stored URL: ${media.url}, listingId: ${media.listingId}`,
+    );
 
     // Extract key from URL (handle both s3:// and http:// formats)
     let key: string;
@@ -212,7 +214,7 @@ export class MediaService {
         // This is a proxy URL, reconstruct the key from media ID and listing ID
         // Format: listings/{listingId}/{mediaId}.{ext}
         // We need to get the file extension from meta or try common extensions
-        const fileExtension = media.meta?.mimeType 
+        const fileExtension = media.meta?.mimeType
           ? this.getFileExtension(media.meta.mimeType)
           : '.jpg'; // Default fallback
         key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
@@ -225,7 +227,7 @@ export class MediaService {
           key = urlMatch[2]; // Get everything after bucket name
         } else {
           // Fallback: reconstruct from media ID
-          const fileExtension = media.meta?.mimeType 
+          const fileExtension = media.meta?.mimeType
             ? this.getFileExtension(media.meta.mimeType)
             : '.jpg';
           key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
@@ -234,7 +236,7 @@ export class MediaService {
       }
     } else {
       // Unknown format, try to reconstruct
-      const fileExtension = media.meta?.mimeType 
+      const fileExtension = media.meta?.mimeType
         ? this.getFileExtension(media.meta.mimeType)
         : '.jpg';
       key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
@@ -267,15 +269,17 @@ export class MediaService {
           `listings/${media.listingId}/${mediaId}.png`,
           `listings/${media.listingId}/${mediaId}.webp`,
         ];
-        
+
         for (const altKey of alternativeKeys) {
           if (altKey === key) continue; // Skip the one we already tried
           try {
             console.log(`Trying alternative key: ${altKey}`);
-            const object = await this.s3.getObject({
-              Bucket: this.bucketName,
-              Key: altKey,
-            }).promise();
+            const object = await this.s3
+              .getObject({
+                Bucket: this.bucketName,
+                Key: altKey,
+              })
+              .promise();
             console.log(`Found media with alternative key: ${altKey}`);
             return {
               stream: object.Body as Buffer,
@@ -287,7 +291,9 @@ export class MediaService {
           }
         }
       }
-      throw new NotFoundException(`Failed to fetch media from storage: ${error.message || 'File not found in S3'}`);
+      throw new NotFoundException(
+        `Failed to fetch media from storage: ${error.message || 'File not found in S3'}`,
+      );
     }
   }
 

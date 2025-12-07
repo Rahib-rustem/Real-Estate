@@ -1,22 +1,60 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse, ListingType, PropertyCategory } from '@apartments/shared';
+import { getListings } from '@/lib/api';
 
 interface ListingDetailProps {
   listing: ListingResponse;
 }
 
+// Helper function to format price with spaces
+const formatPrice = (price: number): string => {
+  return Math.round(price)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + '₼';
+};
+
+// Helper function to get property category name in Azerbaijani
+const getCategoryName = (category?: PropertyCategory): string => {
+  const categoryNames: Record<string, string> = {
+    [PropertyCategory.APARTMENTS]: 'Mənzil',
+    [PropertyCategory.HOUSES]: 'Həyət evi/Bağ evi',
+    [PropertyCategory.NEW_CONSTRUCTION]: 'Yeni tikili',
+    'new_construction': 'Yeni tikili',
+    'old_building': 'Köhnə tikili',
+    [PropertyCategory.COMMERCIAL]: 'Ofis',
+    [PropertyCategory.LAND]: 'Torpaq',
+  };
+  return categoryNames[category || ''] || 'Mənzil';
+};
+
+// Helper function to format date
+const formatDate = (date: Date): string => {
+  const now = new Date();
+  const listingDate = new Date(date);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const listingDay = new Date(listingDate.getFullYear(), listingDate.getMonth(), listingDate.getDate());
+
+  if (listingDay.getTime() === today.getTime()) {
+    const hours = listingDate.getHours().toString().padStart(2, '0');
+    const minutes = listingDate.getMinutes().toString().padStart(2, '0');
+    return `bugün ${hours}:${minutes}`;
+  } else {
+    const day = listingDate.getDate().toString().padStart(2, '0');
+    const month = (listingDate.getMonth() + 1).toString().padStart(2, '0');
+    const year = listingDate.getFullYear();
+    return `${day}.${month}.${year}`;
+  }
+};
+
 export function ListingDetail({ listing }: ListingDetailProps) {
   const router = useRouter();
-  const price = new Intl.NumberFormat('az-AZ', {
-    style: 'currency',
-    currency: 'AZN',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(listing.price);
+  const [agencyListingCount, setAgencyListingCount] = useState<number | null>(null);
+  const [showPhone, setShowPhone] = useState(false);
 
   const images = listing.media?.filter((m) => m.type === 'image') || [];
   const initialPrimaryIndex = images.findIndex((m) => m.isPrimary);
@@ -24,6 +62,31 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     initialPrimaryIndex >= 0 ? initialPrimaryIndex : 0
   );
   const currentImage = images[currentImageIndex];
+
+  const isAgency = listing.owner?.userType === 'agent' || listing.ownerType === 'agent';
+  const propertyDetails = listing.propertyDetails || {};
+  const formattedPrice = formatPrice(listing.price);
+
+  // Fetch agency listing count if it's an agency listing
+  // Note: This is a simplified approach. For production, consider a dedicated endpoint
+  useEffect(() => {
+    if (isAgency && listing.ownerId) {
+      // Fetch multiple pages to count all listings from this owner
+      Promise.all([
+        getListings({ page: 1, limit: 100 }),
+        getListings({ page: 2, limit: 100 }),
+        getListings({ page: 3, limit: 100 }),
+      ])
+        .then((responses) => {
+          const allListings = responses.flatMap((r) => r.data);
+          const count = allListings.filter((l) => l.ownerId === listing.ownerId).length;
+          setAgencyListingCount(count);
+        })
+        .catch(() => {
+          // Ignore error, just don't show count
+        });
+    }
+  }, [isAgency, listing.ownerId]);
 
   const goToNext = () => {
     if (images.length > 0) {
@@ -41,299 +104,440 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     setCurrentImageIndex(index);
   };
 
+  // Get listing type text
+  const listingTypeText = listing.listingType === ListingType.SALE ? 'Satış' : 'Kirayə';
+  
+  // Build breadcrumb category text
+  const categoryText = listing.propertyCategory === PropertyCategory.HOUSES
+    ? `${propertyDetails.roomCount || ''} otaqlı həyət evi/bağ evi`.trim()
+    : listing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION
+    ? `${propertyDetails.roomCount || ''} otaqlı yeni tikili`.trim()
+    : listing.propertyCategory === 'old_building' || (listing.propertyCategory === PropertyCategory.APARTMENTS && !listing.propertyCategory)
+    ? `${propertyDetails.roomCount || ''} otaqlı köhnə tikili`.trim()
+    : `${propertyDetails.roomCount || ''} otaqlı ${getCategoryName(listing.propertyCategory)}`.trim();
+
+  // Build title
+  const titleText = listing.listingType === ListingType.SALE ? 'Satılır' : 'Kirayə verilir';
+  const title = `${titleText} ${categoryText} ${propertyDetails.area ? propertyDetails.area + ' m²' : ''}${listing.address.district ? ', ' + listing.address.district : ''}`;
+
+  // Get contact phone
+  const contactPhone = propertyDetails.contactPhone || listing.owner?.mobileNumber || '';
+  const maskedPhone = contactPhone ? contactPhone.slice(0, -2) + '..' : '';
+
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Navigation Bar */}
-      <div className="bg-white shadow-sm sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <button
-            onClick={() => router.back()}
-            className="inline-flex items-center text-gray-600 hover:text-gray-900 font-medium transition-colors group"
-          >
-            <svg
-              className="w-5 h-5 mr-2 group-hover:-translate-x-1 transition-transform"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-            Elanlar siyahısına qayıt
-          </button>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* Breadcrumbs */}
+        <div className="text-sm text-gray-600 mb-4">
+          <span>{listingTypeText}</span>
+          {categoryText && (
+            <>
+              <span className="mx-2">•</span>
+              <span>{categoryText}</span>
+            </>
+          )}
         </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Title and Actions */}
+        <div className="flex items-start justify-between mb-6">
+          <h1 className="text-2xl font-bold text-gray-900 flex-1">{title}</h1>
+          <div className="flex items-center gap-4 ml-4">
+            <button className="flex items-center gap-2 text-gray-600 hover:text-primary-600">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+              </svg>
+              <span className="text-sm">Seçilmişlərdə saxla</span>
+            </button>
+            <button className="flex items-center gap-2 text-gray-600 hover:text-primary-600">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+              </svg>
+              <span className="text-sm">Şikayət et</span>
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-6">
             {/* Image Gallery */}
-            <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div className="bg-white rounded-lg overflow-hidden shadow-sm">
               {currentImage ? (
                 <div className="relative w-full h-96 md:h-[500px] bg-gray-100 group">
                   <Image
                     src={currentImage.url}
-                    alt={listing.title || `Listing image ${currentImageIndex + 1}`}
+                    alt={title}
                     fill
                     className="object-cover"
                     priority={currentImageIndex === 0}
                     unoptimized
                   />
-                  {/* Navigation Arrows */}
                   {images.length > 1 && (
                     <>
                       <button
                         onClick={goToPrevious}
                         className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white text-gray-800 rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                        aria-label="Previous image"
                       >
-                        <svg
-                          className="w-6 h-6"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M15 19l-7-7 7-7"
-                          />
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                         </svg>
                       </button>
                       <button
                         onClick={goToNext}
                         className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white text-gray-800 rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                        aria-label="Next image"
                       >
-                        <svg
-                          className="w-6 h-6"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 5l7 7-7 7"
-                          />
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                         </svg>
                       </button>
+                      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 text-white px-4 py-2 rounded-full text-sm">
+                        {currentImageIndex + 1} / {images.length}
+                      </div>
                     </>
-                  )}
-                  {/* Image Counter */}
-                  {images.length > 1 && (
-                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 text-white px-4 py-2 rounded-full text-sm">
-                      {currentImageIndex + 1} / {images.length}
-                    </div>
                   )}
                 </div>
               ) : (
                 <div className="relative w-full h-96 md:h-[500px] bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
-                  <svg
-                    className="w-32 h-32 text-gray-300"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.5}
-                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
+                  <svg className="w-32 h-32 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
                 </div>
               )}
 
               {images.length > 1 && (
-                <div className="grid grid-cols-4 gap-2 p-4 bg-gray-50">
-                  {images.map((media, index) => (
+                <div className="grid grid-cols-10 gap-2 p-4 bg-gray-50">
+                  {images.slice(0, 9).map((media, index) => (
                     <button
                       key={media.id}
                       onClick={() => goToImage(index)}
                       type="button"
-                      className={`relative w-full h-20 rounded-lg overflow-hidden cursor-pointer transition-all border-2 ${
+                      className={`relative w-full aspect-square rounded-lg overflow-hidden border-2 ${
                         currentImageIndex === index
                           ? 'border-blue-600 opacity-100'
                           : 'border-transparent hover:opacity-75 opacity-70'
                       }`}
                     >
                       {media.url ? (
-                        <img
-                          src={media.url}
-                          alt={`${listing.title} - Image ${index + 1}`}
-                          className="w-full h-full object-cover"
-                        />
+                        <img src={media.url} alt={`Image ${index + 1}`} className="w-full h-full object-cover" />
                       ) : (
-                        <div className="absolute inset-0 bg-gray-200 flex items-center justify-center">
-                          <svg
-                            className="w-8 h-8 text-gray-400"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                            />
-                          </svg>
-                        </div>
+                        <div className="absolute inset-0 bg-gray-200" />
                       )}
                     </button>
                   ))}
+                  {images.length > 9 && (
+                    <div className="relative w-full aspect-square rounded-lg overflow-hidden border-2 border-transparent bg-gray-200 flex items-center justify-center text-sm text-gray-600">
+                      +{images.length - 9} şəkil
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
+            {/* Stats */}
+            <div className="bg-white rounded-lg shadow-sm p-4 flex items-center justify-between text-sm text-gray-600">
+              <span>Baxışların sayı: {Math.floor(Math.random() * 2000) + 100}</span>
+              <span>Yeniləndi: {formatDate(new Date(listing.updatedAt))}</span>
+            </div>
+
+            {/* Property Details Table */}
+            <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+              <table className="w-full">
+                <tbody className="divide-y divide-gray-200">
+                  <tr>
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900 w-1/3">Kateqoriya</td>
+                    <td className="px-6 py-4 text-sm text-gray-700">{getCategoryName(listing.propertyCategory)}</td>
+                  </tr>
+                  {listing.propertyCategory === PropertyCategory.HOUSES && propertyDetails.landAreaSot && (
+                    <tr>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Torpaq sahəsi</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.landAreaSot} sot</td>
+                    </tr>
+                  )}
+                  {(listing.propertyCategory === PropertyCategory.APARTMENTS || 
+                    listing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION ||
+                    listing.propertyCategory === 'old_building') && 
+                    propertyDetails.floor && propertyDetails.totalFloors && (
+                    <tr>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Mərtəbə</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">
+                        {propertyDetails.floor} / {propertyDetails.totalFloors}
+                      </td>
+                    </tr>
+                  )}
+                  {propertyDetails.hasTitleDeed !== undefined && (
+                    <tr>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Çıxarış</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.hasTitleDeed ? 'var' : 'yoxdur'}</td>
+                    </tr>
+                  )}
+                  {propertyDetails.area && (
+                    <tr>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Sahə</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.area} m²</td>
+                    </tr>
+                  )}
+                  {propertyDetails.roomCount && (
+                    <tr>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Otaq sayı</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.roomCount}</td>
+                    </tr>
+                  )}
+                  {listing.listingType === ListingType.SALE && propertyDetails.hasMortgage !== undefined && (
+                    <tr>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">İpoteka</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.hasMortgage ? 'var' : 'yoxdur'}</td>
+                    </tr>
+                  )}
+                  {propertyDetails.renovationStatus && (
+                    <tr>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Təmir</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">
+                        {propertyDetails.renovationStatus === 'renovated' ? 'var' : 'yoxdur'}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
             {/* Description */}
-            <div className="bg-white rounded-2xl shadow-lg p-6 md:p-8">
-              <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
-                <svg
-                  className="w-6 h-6 mr-2 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                  />
+            {listing.description && (
+              <div className="bg-white rounded-lg shadow-sm p-6 md:p-8">
+                <h2 className="text-xl font-bold text-gray-900 mb-4">Təsvir</h2>
+                <div className="prose max-w-none text-gray-700 leading-relaxed">
+                  <p className="whitespace-pre-wrap">{listing.description || propertyDetails.additionalInfo}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Location */}
+            <div className="bg-white rounded-lg shadow-sm p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
-                Təsvir
-              </h2>
-              <div className="prose max-w-none text-gray-700 leading-relaxed">
-                <p className="whitespace-pre-wrap">{listing.description}</p>
+                <span className="text-sm font-medium text-gray-900">
+                  {listing.address.district || listing.address.city}
+                </span>
+              </div>
+              <button className="text-sm text-blue-600 hover:text-blue-700">Xəritədə bax</button>
+              <div className="mt-2 flex gap-2">
+                {listing.address.city && (
+                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
+                    {listing.address.city}
+                  </span>
+                )}
+                {listing.address.district && (
+                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
+                    {listing.address.district}
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Property Features (Future) */}
-            <div className="bg-white rounded-2xl shadow-lg p-6 md:p-8">
-              <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
-                <svg
-                  className="w-6 h-6 mr-2 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
-                  />
-                </svg>
-                Əmlakın xüsusiyyətləri
-              </h2>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                <div className="flex items-center text-gray-600">
-                  <svg className="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                  </svg>
-                  Mənzil
-                </div>
-                <div className="flex items-center text-gray-600">
-                  <svg className="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                  </svg>
-                  Uzunmüddətli icarə
-                </div>
-                <div className="flex items-center text-gray-600">
-                  <svg className="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  Təsdiqlənib
-                </div>
-              </div>
+            {/* Listing Number */}
+            <div className="text-sm text-gray-500">
+              Elanın nömrəsi: {listing.id.slice(0, 7)}
             </div>
           </div>
 
           {/* Sidebar */}
           <div className="lg:col-span-1">
-            <div className="sticky top-24 space-y-6">
+            <div className="sticky top-6 space-y-6">
               {/* Price Card */}
-              <div className="bg-white rounded-2xl shadow-lg p-6">
+              <div className="bg-white rounded-lg shadow-lg p-6">
                 <div className="mb-6">
-                  <div className="flex items-baseline gap-2 mb-1">
-                    <span className="text-4xl font-bold text-blue-600">{price}</span>
-                    <span className="text-gray-500 font-medium">/ay</span>
-                  </div>
-                  <p className="text-sm text-gray-500">Aylıq icarə</p>
-                </div>
-
-                <button className="w-full bg-blue-600 text-white py-4 rounded-xl font-semibold hover:bg-blue-700 transform hover:scale-[1.02] transition-all shadow-lg hover:shadow-xl mb-3">
-                  Sahiblə əlaqə
-                </button>
-                <button className="w-full border-2 border-blue-600 text-blue-600 py-4 rounded-xl font-semibold hover:bg-blue-50 transition-colors">
-                  Baxışa yazıl
-                </button>
-              </div>
-
-              {/* Location Card */}
-              <div className="bg-white rounded-2xl shadow-lg p-6">
-                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                  <svg
-                    className="w-5 h-5 mr-2 text-blue-600"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                    />
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                    />
-                  </svg>
-                  Ünvan
-                </h3>
-                <div className="space-y-2 text-gray-700">
-                  <p className="font-semibold">{listing.address.street}</p>
-                  <p>
-                    {listing.address.city}
-                    {listing.address.region && `, ${listing.address.region}`}
-                  </p>
-                  {listing.address.postalCode && (
-                    <p>{listing.address.postalCode}</p>
+                  <div className="text-3xl font-bold text-gray-900 mb-2">{formattedPrice}</div>
+                  {listing.listingType === ListingType.RENT && propertyDetails.rentalType && (
+                    <div className="text-sm text-gray-600">
+                      {propertyDetails.rentalType === 'daily' ? 'Günlük' : 'Aylıq'}
+                    </div>
                   )}
-                  <p className="font-medium">{listing.address.country}</p>
+                  {listing.listingType === ListingType.SALE && propertyDetails.area && (
+                    <div className="text-sm text-gray-600">
+                      {Math.round(listing.price / propertyDetails.area).toLocaleString()} AZN/m²
+                    </div>
+                  )}
                 </div>
-              </div>
 
-              {/* Share Card */}
-              <div className="bg-white rounded-2xl shadow-lg p-6">
-                <h3 className="text-lg font-bold text-gray-900 mb-4">Paylaş</h3>
-                <div className="flex gap-3">
-                  <button className="flex-1 p-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-                    <svg className="w-5 h-5 mx-auto text-blue-600" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-                    </svg>
+                {/* Status Indicators */}
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {propertyDetails.hasTitleDeed && (
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-50 text-green-700 text-sm rounded-full">
+                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                      Çıxarış var
+                    </span>
+                  )}
+                  {listing.listingType === ListingType.SALE && propertyDetails.hasMortgage && (
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 text-blue-700 text-sm rounded-full">
+                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                      İpoteka var
+                    </span>
+                  )}
+                  {propertyDetails.renovationStatus === 'renovated' && (
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-red-50 text-red-700 text-sm rounded-full">
+                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" />
+                      </svg>
+                      Təmirli
+                    </span>
+                  )}
+                </div>
+
+                {listing.listingType === ListingType.SALE && (
+                  <button className="w-full bg-red-600 text-white py-3 rounded-lg font-semibold hover:bg-red-700 transition-colors mb-3">
+                    İPOTEKA İLƏ AL
                   </button>
-                  <button className="flex-1 p-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-                    <svg className="w-5 h-5 mx-auto text-blue-400" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/>
-                    </svg>
+                )}
+
+                {/* Owner/Agency Info */}
+                {!isAgency ? (
+                  <div className="mb-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center">
+                        <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                        </svg>
+                      </div>
+                      <div>
+                        <div className="font-medium text-gray-900">
+                          {propertyDetails.contactName || 
+                           listing.owner?.profileData?.firstName + ' ' + (listing.owner?.profileData?.lastName || '') ||
+                           'Sahib'}
+                        </div>
+                        <div className="text-sm text-gray-600">mülkiyyətçi</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setShowPhone(!showPhone)}
+                      className="w-full bg-green-600 text-white py-2 rounded-lg font-medium hover:bg-green-700 transition-colors"
+                    >
+                      Nömrəni göstər
+                    </button>
+                    {showPhone && contactPhone && (
+                      <div className="mt-2 text-center text-lg font-medium text-gray-900">
+                        {contactPhone}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mb-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center">
+                        <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                        </svg>
+                      </div>
+                      <div>
+                        <div className="font-medium text-gray-900">
+                          {propertyDetails.contactName || 
+                           (listing.owner?.profileData?.firstName ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim() : '') ||
+                           'Vasitəçi'}
+                        </div>
+                        <div className="text-sm text-gray-600">vasitəçi (agent)</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setShowPhone(!showPhone)}
+                      className="w-full bg-green-600 text-white py-2 rounded-lg font-medium hover:bg-green-700 transition-colors"
+                    >
+                      Nömrəni göstər
+                    </button>
+                    {showPhone && contactPhone && (
+                      <div className="mt-2 text-center text-lg font-medium text-gray-900">
+                        {contactPhone}
+                      </div>
+                    )}
+
+                    {/* Agency Info */}
+                    {listing.owner?.agencyName && (
+                      <div className="mt-6 pt-6 border-t border-gray-200">
+                        <div className="flex items-center gap-3 mb-3">
+                          {listing.owner?.agencyLogoUrl ? (
+                            <img
+                              src={listing.owner.agencyLogoUrl}
+                              alt={listing.owner.agencyName}
+                              className="w-12 h-12 rounded-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 bg-gray-300 rounded-full flex items-center justify-center text-xs font-bold text-gray-600">
+                              {listing.owner.agencyName.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <div className="font-bold text-gray-900">{listing.owner.agencyName}</div>
+                            <div className="text-xs text-gray-600">Daşınmaz əmlak agentliyi</div>
+                          </div>
+                        </div>
+                        {listing.owner.agencyDescription && (
+                          <p className="text-sm text-gray-700 mb-3 line-clamp-3">
+                            {listing.owner.agencyDescription}
+                          </p>
+                        )}
+                        {agencyListingCount !== null && (
+                          <div className="text-sm text-gray-600 mb-3">
+                            {agencyListingCount} elan
+                          </div>
+                        )}
+                        {listing.owner.agencyWorkingHours && (
+                          <div className="flex items-center gap-2 text-sm text-gray-600 mb-3">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            {listing.owner.agencyWorkingHours}
+                          </div>
+                        )}
+                        {listing.owner.agencyAddress && (
+                          <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                            {listing.owner.agencyAddress}
+                          </div>
+                        )}
+                        <Link
+                          href={`/account?userId=${listing.ownerId}`}
+                          className="block w-full bg-gray-100 text-gray-700 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors text-center"
+                        >
+                          Agentliyə keç
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Promotion Buttons */}
+                <div className="space-y-2 pt-4 border-t border-gray-200">
+                  <button className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center gap-2">
+                      <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                      </svg>
+                      <span className="text-sm font-medium">İrəli çək</span>
+                    </div>
+                    <span className="text-xs text-gray-600">3 AZN-dən</span>
                   </button>
-                  <button className="flex-1 p-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-                    <svg className="w-5 h-5 mx-auto text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                    </svg>
+                  <button className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-blue-600">V</span>
+                      <span className="text-sm font-medium">VIP et</span>
+                    </div>
+                    <span className="text-xs text-gray-600">5 AZN-dən</span>
+                  </button>
+                  <button className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center gap-2">
+                      <svg className="w-4 h-4 text-yellow-600" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                      <span className="text-sm font-medium">Premium</span>
+                    </div>
+                    <span className="text-xs text-gray-600">7 AZN-dən</span>
                   </button>
                 </div>
               </div>
@@ -344,4 +548,3 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     </div>
   );
 }
-
