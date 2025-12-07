@@ -25,15 +25,15 @@ async function getOwnerListings(ownerId: string): Promise<{ listings: ListingRes
 
       const owner = foundListing.owner;
       
-      // Determine user type - check both owner.userType and listing.ownerType
-      // Priority: If listing has ownerType === 'agent' AND user has agency info, treat as agent
-      let isAgent = owner.userType === 'agent';
-      
-      // Check if listing was created as agent listing and if user has agency info
-      const hasAgencyInfo = owner.agencyName || owner.agencyDescription || owner.agencyLogoUrl || owner.agencyBannerUrl;
-      if (foundListing.ownerType === 'agent' && hasAgencyInfo) {
-        isAgent = true;
-      }
+    // Determine user type - check both owner.userType and listing.ownerType
+    // Priority: If listing has ownerType === 'agent', treat as agent (even without agency info)
+    let isAgent = owner.userType === 'agent';
+    
+    // If listing was created as agent listing, treat user as agent
+    // This is the primary indicator - user selected "Mən vasitəçiyəm" when creating listing
+    if (foundListing.ownerType === 'agent') {
+      isAgent = true;
+    }
       
       // Determine display name
       let displayName = owner.mobileNumber;
@@ -67,19 +67,21 @@ async function getOwnerListings(ownerId: string): Promise<{ listings: ListingRes
     }
 
     // Get owner info from first listing
-    const owner = ownerListings[0].owner;
+    const owner = ownerListings[0]?.owner;
+    
+    if (!owner) {
+      return { listings: [], owner: null, displayName: '' };
+    }
     
     // Determine user type - check both owner.userType and listing.ownerType
-    // Priority: If user has agent listings AND agency info, treat as agent
+    // Priority: If user has agent listings, treat as agent (primary indicator)
     // This ensures consistency with ListingDetail which checks listing.ownerType === 'agent'
     let isAgent = owner.userType === 'agent';
     
     // Check if they have any agent listings (listing.ownerType === 'agent')
+    // If they created listings as agent, they ARE an agent (even if userType in DB wasn't updated yet)
     const hasAgentListings = ownerListings.some(l => l.ownerType === 'agent');
-    const hasAgencyInfo = owner.agencyName || owner.agencyDescription || owner.agencyLogoUrl || owner.agencyBannerUrl;
-    
-    // If they have agent listings and agency info, treat as agent (even if userType is 'owner')
-    if (hasAgentListings && hasAgencyInfo) {
+    if (hasAgentListings) {
       isAgent = true;
     }
     

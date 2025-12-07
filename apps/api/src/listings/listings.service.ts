@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Listing, Address, Media } from '@apartments/database';
+import { Listing, Address, Media, Customer } from '@apartments/database';
 import {
   CreateListingDto,
   UpdateListingDto,
@@ -26,6 +26,8 @@ export class ListingsService {
     private addressesRepository: Repository<Address>,
     @InjectRepository(Media)
     private mediaRepository: Repository<Media>,
+    @InjectRepository(Customer)
+    private customersRepository: Repository<Customer>,
   ) {}
 
   async create(userId: string, dto: any): Promise<ListingResponse> {
@@ -84,6 +86,21 @@ export class ListingsService {
     const listing = this.listingsRepository.create(listingData);
     const savedListingResult = await this.listingsRepository.save(listing);
     const savedListing = Array.isArray(savedListingResult) ? savedListingResult[0] : savedListingResult;
+
+    // Update customer's userType if they created an agent listing
+    // If user creates a listing with ownerType='agent', update their account userType to 'agent'
+    if (dto.ownerType === 'agent') {
+      try {
+        const customer = await this.customersRepository.findOne({ where: { id: userId } });
+        if (customer && customer.userType !== 'agent') {
+          customer.userType = 'agent';
+          await this.customersRepository.save(customer);
+        }
+      } catch (error) {
+        // Log error but don't fail the listing creation
+        console.error('Error updating customer userType:', error);
+      }
+    }
 
     return this.findOne(savedListing.id);
   }

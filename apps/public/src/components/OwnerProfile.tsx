@@ -63,12 +63,12 @@ export function OwnerProfile({ owner, listings, displayName }: OwnerProfileProps
   // The profile page already sets owner.userType correctly, but we add fallback check for consistency
   let isAgent = owner.userType === 'agent';
   
-  // Additional check: if userType is not clearly 'agent', check if they have agent listings and agency info
-  // This ensures consistency if the owner object wasn't properly updated in the profile page
+  // Additional check: if userType is not clearly 'agent', check if they have agent listings
+  // If they created listings as agent (ownerType === 'agent'), they ARE an agent
+  // This ensures consistency even if the owner object wasn't properly updated
   if (!isAgent && listings.length > 0) {
     const hasAgentListings = listings.some(l => l.ownerType === 'agent');
-    const hasAgencyInfo = owner.agencyName || owner.agencyDescription || owner.agencyLogoUrl || owner.agencyBannerUrl;
-    if (hasAgentListings && hasAgencyInfo) {
+    if (hasAgentListings) {
       isAgent = true;
     }
   }
