@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createListing } from '@/lib/api';
+import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload } from '@/lib/api';
+import { MediaType } from '@apartments/shared';
 import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
 
 type Step = 1 | 2 | 3 | 4;
@@ -111,15 +112,106 @@ export default function CreateListingPage() {
     setLoading(true);
     setError(null);
 
+    // Validate minimum images
+    let minImages = 4;
+    if (isSimplifiedForm) {
+      minImages = 1; // Garage and Land
+    } else if (isOfficeForm || isObjectForm) {
+      minImages = 3; // Office and Object
+    }
+
+    if (!formData.images || formData.images.length < minImages) {
+      setError(`Minimum ${minImages} şəkil tələb olunur`);
+      setLoading(false);
+      return;
+    }
+
     try {
-      const listing = await createListing(formData);
+      // Prepare payload - exclude File objects (they can't be serialized to JSON)
+      const { images, ...payloadWithoutImages } = formData;
+      
+      // Clean up the payload - remove undefined/null values and ensure strings are trimmed
+      const cleanPayload: any = {};
+      Object.keys(payloadWithoutImages).forEach(key => {
+        const value = payloadWithoutImages[key as keyof typeof payloadWithoutImages];
+        
+        // Skip undefined/null values
+        if (value === undefined || value === null) {
+          return;
+        }
+        
+        // Handle nested objects (like address)
+        if (typeof value === 'object' && !Array.isArray(value) && value.constructor === Object) {
+          const cleanedNested: any = {};
+          Object.keys(value).forEach(nestedKey => {
+            const nestedValue = (value as any)[nestedKey];
+            // For address object, always include city (even if empty) since it's required
+            if (key === 'address' && nestedKey === 'city') {
+              cleanedNested[nestedKey] = typeof nestedValue === 'string' 
+                ? (nestedValue.trim() || '') 
+                : nestedValue || '';
+            } else if (nestedValue !== undefined && nestedValue !== null && nestedValue !== '') {
+              cleanedNested[nestedKey] = typeof nestedValue === 'string' 
+                ? nestedValue.trim() 
+                : nestedValue;
+            }
+          });
+          // Always include address object if it exists (even if fields are empty)
+          if (key === 'address' || Object.keys(cleanedNested).length > 0) {
+            cleanPayload[key] = cleanedNested;
+          }
+        } else {
+          // Skip empty strings, trim non-empty strings, keep other types as-is
+          if (value !== '') {
+            cleanPayload[key] = typeof value === 'string' ? value.trim() : value;
+          }
+        }
+      });
+
+      const listing = await createListing(cleanPayload);
+      
+      // Upload images after listing is created
+      if (formData.images && formData.images.length > 0) {
+        try {
+          // Upload images one by one
+          for (let i = 0; i < formData.images.length; i++) {
+            const imageFile = formData.images[i];
+            
+            // Get upload URL from backend
+            const uploadData = await generateUploadUrl(
+              listing.id,
+              MediaType.IMAGE,
+              imageFile.type
+            );
+            
+            // Upload file directly to S3 using presigned URL
+            await uploadFileToS3(uploadData.uploadUrl, imageFile);
+            
+            // Complete the upload (mark first image as primary)
+            await completeMediaUpload({
+              listingId: listing.id,
+              mediaId: uploadData.id,
+              isPrimary: i === 0, // First image is primary
+            });
+          }
+        } catch (uploadError: any) {
+          console.error('Error uploading images:', uploadError);
+          // Continue even if image upload fails - listing is already created
+        }
+      }
+      
       alert('Elan yaradıldı və yoxlanmaq üçün göndəriləcək!');
       router.push('/');
     } catch (err: any) {
-      setError(
-        err.response?.data?.message ||
-          'Elan yaratmaq mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.'
-      );
+      const errorMessage = err.response?.data?.message;
+      if (Array.isArray(errorMessage)) {
+        setError(errorMessage.join(', '));
+      } else {
+        setError(
+          errorMessage ||
+            'Elan yaratmaq mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.'
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -127,22 +219,45 @@ export default function CreateListingPage() {
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
     let minImages = 4;
     if (isSimplifiedForm) {
       minImages = 1; // Garage and Land
     } else if (isOfficeForm || isObjectForm) {
       minImages = 3; // Office and Object
     }
-    if (files.length < minImages) {
-      setError(`Minimum ${minImages} şəkil tələb olunur`);
-      return;
-    }
-    if (files.length > 30) {
+
+    const currentImageCount = formData.images?.length || 0;
+    const totalCount = currentImageCount + files.length;
+
+    if (totalCount > 30) {
       setError('Maksimum 30 şəkil yükləyə bilərsiniz');
       return;
     }
-    setFormData((prev) => ({ ...prev, images: files }));
+
+    // Validate file types
+    const invalidFiles = files.filter(file => !file.type.startsWith('image/'));
+    if (invalidFiles.length > 0) {
+      setError('Yalnız şəkil faylları yüklənə bilər');
+      return;
+    }
+
+    setFormData((prev) => ({ 
+      ...prev, 
+      images: [...(prev.images || []), ...files]
+    }));
     setError(null);
+    
+    // Reset input to allow selecting the same files again
+    e.target.value = '';
+  };
+
+  const handleRemoveImage = (indexToRemove: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      images: prev.images?.filter((_, index) => index !== indexToRemove) || []
+    }));
   };
 
   return (
@@ -668,6 +783,8 @@ export default function CreateListingPage() {
                     Skrinşotlar, çərçivəli fotolar, loqo və ya yazılar olan fotolar, bulanıq fotolar.
                   </p>
                 </div>
+
+                {/* Image Upload Area */}
                 <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center">
                   <input
                     type="file"
@@ -676,7 +793,6 @@ export default function CreateListingPage() {
                     onChange={handleImageChange}
                     className="hidden"
                     id="image-upload"
-                    required
                   />
                   <label
                     htmlFor="image-upload"
@@ -691,7 +807,8 @@ export default function CreateListingPage() {
                     <span className="text-gray-700 font-semibold">Şəkil əlavə etmək</span>
                   </label>
                 </div>
-                <p className="mt-2 text-sm text-gray-500">
+
+                <p className="mb-4 text-sm text-gray-500">
                   Minimum {
                     isSimplifiedForm 
                       ? '1' 
@@ -700,10 +817,45 @@ export default function CreateListingPage() {
                         : '4'
                   } şəkil, maksimum 30 şəkil
                 </p>
+
+                {/* Image Previews */}
                 {formData.images && formData.images.length > 0 && (
-                  <p className="mt-2 text-sm text-green-600">
-                    {formData.images.length} şəkil seçildi
-                  </p>
+                  <div className="mt-4">
+                    <p className="text-sm text-green-600 font-medium mb-3">
+                      {formData.images.length} şəkil seçildi
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                      {formData.images.map((image, index) => (
+                        <div key={index} className="relative group">
+                          <div className="relative aspect-square rounded-lg overflow-hidden border-2 border-gray-200 bg-gray-100">
+                            <img
+                              src={URL.createObjectURL(image)}
+                              alt={`Preview ${index + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                            {/* Remove button */}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(index)}
+                              className="absolute top-2 right-2 w-8 h-8 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                              aria-label="Remove image"
+                            >
+                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                            {/* Primary badge */}
+                            {index === 0 && (
+                              <div className="absolute top-2 left-2 bg-blue-500 text-white text-xs px-2 py-1 rounded">
+                                Əsas
+                              </div>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs text-gray-500 truncate">{image.name}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
 

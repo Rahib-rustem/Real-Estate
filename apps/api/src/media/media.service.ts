@@ -5,7 +5,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import * as AWS from 'aws-sdk';
 import { v4 as uuidv4 } from 'uuid';
-import { Media, Listing } from '@apartments/database';
+import { Media } from '@apartments/database';
 import {
   MediaType,
   MediaUploadResponse,
@@ -147,6 +147,150 @@ export class MediaService {
     await this.mediaRepository.remove(media);
   }
 
+  /**
+   * Generate presigned URL for reading a media file
+   */
+  async generatePresignedUrl(mediaId: string, expiresIn: number = 3600): Promise<string> {
+    const media = await this.mediaRepository.findOne({
+      where: { id: mediaId },
+    });
+
+    if (!media) {
+      throw new NotFoundException('Media not found');
+    }
+
+    // Extract key from URL (handle both s3:// and http:// formats)
+    let key: string;
+    if (media.url.startsWith('s3://')) {
+      key = media.url.replace(`s3://${this.bucketName}/`, '');
+    } else if (media.url.startsWith('http://') || media.url.startsWith('https://')) {
+      // Extract key from public URL format: http://host/bucket/key
+      // Handle different bucket names (apartments vs apartments-media)
+      const urlMatch = media.url.match(/\/([^\/]+)\/(.+)$/);
+      if (urlMatch && urlMatch[2]) {
+        key = urlMatch[2]; // Get everything after bucket name
+      } else {
+        throw new BadRequestException('Invalid media URL format');
+      }
+    } else {
+      throw new BadRequestException('Invalid media URL format');
+    }
+
+    // Generate presigned URL
+    const presignedUrl = this.s3.getSignedUrl('getObject', {
+      Bucket: this.bucketName,
+      Key: key,
+      Expires: expiresIn, // Default 1 hour
+    });
+
+    return presignedUrl;
+  }
+
+  /**
+   * Get media file stream for proxy
+   */
+  async getMediaStream(mediaId: string) {
+    const media = await this.mediaRepository.findOne({
+      where: { id: mediaId },
+    });
+
+    if (!media) {
+      console.error(`Media not found for ID: ${mediaId}`);
+      throw new NotFoundException(`Media not found for ID: ${mediaId}`);
+    }
+
+    console.log(`Fetching media ${mediaId}, stored URL: ${media.url}, listingId: ${media.listingId}`);
+
+    // Extract key from URL (handle both s3:// and http:// formats)
+    let key: string;
+    if (media.url.startsWith('s3://')) {
+      key = media.url.replace(`s3://${this.bucketName}/`, '');
+    } else if (media.url.startsWith('http://') || media.url.startsWith('https://')) {
+      // Extract key from public URL format: http://host/bucket/key
+      // Handle different bucket names and URL patterns
+      if (media.url.includes('/api/media/')) {
+        // This is a proxy URL, reconstruct the key from media ID and listing ID
+        // Format: listings/{listingId}/{mediaId}.{ext}
+        // We need to get the file extension from meta or try common extensions
+        const fileExtension = media.meta?.mimeType 
+          ? this.getFileExtension(media.meta.mimeType)
+          : '.jpg'; // Default fallback
+        key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
+        console.log(`Reconstructed key from proxy URL: ${key}`);
+      } else {
+        // Extract key from MinIO/S3 public URL format: http://host/bucket/key
+        // Handle patterns like: http://localhost:9010/apartments/listings/.../file.jpg
+        const urlMatch = media.url.match(/\/([^\/]+)\/(.+)$/);
+        if (urlMatch && urlMatch[2]) {
+          key = urlMatch[2]; // Get everything after bucket name
+        } else {
+          // Fallback: reconstruct from media ID
+          const fileExtension = media.meta?.mimeType 
+            ? this.getFileExtension(media.meta.mimeType)
+            : '.jpg';
+          key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
+          console.log(`Fallback: reconstructed key: ${key}`);
+        }
+      }
+    } else {
+      // Unknown format, try to reconstruct
+      const fileExtension = media.meta?.mimeType 
+        ? this.getFileExtension(media.meta.mimeType)
+        : '.jpg';
+      key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
+      console.log(`Unknown URL format, reconstructed key: ${key}`);
+    }
+
+    console.log(`Using S3 key: ${key}, bucket: ${this.bucketName}`);
+
+    try {
+      // Get object from S3
+      const object = await this.s3
+        .getObject({
+          Bucket: this.bucketName,
+          Key: key,
+        })
+        .promise();
+
+      return {
+        stream: object.Body as Buffer,
+        contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
+        contentLength: object.ContentLength || media.meta?.size,
+      };
+    } catch (error: any) {
+      console.error(`Error fetching from S3 with key "${key}":`, error);
+      // If the first attempt failed, try alternative key patterns
+      if (error.code === 'NoSuchKey' || error.statusCode === 404) {
+        // Try alternative key patterns
+        const alternativeKeys = [
+          `listings/${media.listingId}/${mediaId}.jpg`,
+          `listings/${media.listingId}/${mediaId}.png`,
+          `listings/${media.listingId}/${mediaId}.webp`,
+        ];
+        
+        for (const altKey of alternativeKeys) {
+          if (altKey === key) continue; // Skip the one we already tried
+          try {
+            console.log(`Trying alternative key: ${altKey}`);
+            const object = await this.s3.getObject({
+              Bucket: this.bucketName,
+              Key: altKey,
+            }).promise();
+            console.log(`Found media with alternative key: ${altKey}`);
+            return {
+              stream: object.Body as Buffer,
+              contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
+              contentLength: object.ContentLength || media.meta?.size,
+            };
+          } catch (altError) {
+            // Continue to next alternative
+          }
+        }
+      }
+      throw new NotFoundException(`Failed to fetch media from storage: ${error.message || 'File not found in S3'}`);
+    }
+  }
+
   private getFileExtension(mimeType: string): string {
     const extensions: Record<string, string> = {
       'image/jpeg': '.jpg',
@@ -160,4 +304,3 @@ export class MediaService {
     return extensions[mimeType] || '';
   }
 }
-

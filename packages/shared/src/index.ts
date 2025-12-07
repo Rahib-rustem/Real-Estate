@@ -59,6 +59,22 @@ export interface Listing {
   listingType: ListingType;
   propertyCategory?: PropertyCategory;
   ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
+  propertyDetails?: {
+    roomCount?: number;
+    area?: number;
+    landAreaSot?: number;
+    floor?: number;
+    totalFloors?: number;
+    renovationStatus?: 'renovated' | 'not_renovated';
+    hasTitleDeed?: boolean;
+    hasMortgage?: boolean;
+    rentalType?: 'long_term' | 'daily';
+    officeType?: 'business_center' | 'house_apartment' | 'villa';
+    contactName?: string;
+    contactEmail?: string;
+    contactPhone?: string;
+    additionalInfo?: string;
+  };
   addressId: string;
   status: ListingStatus;
   publishedAt?: Date;
@@ -71,7 +87,7 @@ export interface Listing {
 export interface Address {
   id: string;
   city: string;
-  street: string;
+  street?: string;
   district?: string;
   lat?: number;
   lng?: number;
@@ -168,8 +184,8 @@ export interface AuditLog {
 
 // API DTOs
 export interface CreateListingDto {
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
   price: number;
   listingType: ListingType;
   propertyCategory?: PropertyCategory;

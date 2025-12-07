@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse, ListingType } from '@apartments/shared';
 
 interface ListingCardProps {
   listing: ListingResponse;
@@ -15,21 +15,28 @@ export function ListingCard({ listing }: ListingCardProps) {
     maximumFractionDigits: 0,
   }).format(listing.price);
 
+  // Determine rental period indicator
+  const rentalPeriod =
+    listing.listingType === ListingType.RENT && listing.propertyDetails?.rentalType
+      ? listing.propertyDetails.rentalType === 'daily'
+        ? 'Günlük'
+        : 'Ay'
+      : null;
+
   return (
     <Link href={`/listings/${listing.id}`} className="group block">
       <div className="bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
         {/* Image Container */}
         <div className="relative w-full aspect-[4/3] bg-gray-100 overflow-hidden">
           {primaryMedia ? (
-            <>
-              <Image
-                src={primaryMedia.thumbUrl || primaryMedia.url}
-                alt={listing.title}
-                fill
-                className="object-cover group-hover:scale-105 transition-transform duration-300"
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
-              />
-            </>
+            <Image
+              src={primaryMedia.url}
+              alt={listing.title || 'Listing image'}
+              fill
+              className="object-cover group-hover:scale-105 transition-transform duration-300"
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+              unoptimized
+            />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center">
               <svg
@@ -54,7 +61,9 @@ export function ListingCard({ listing }: ListingCardProps) {
           {/* Price */}
           <div className="mb-2">
             <span className="text-2xl font-bold text-primary-900">{price}</span>
-            <span className="text-sm text-primary-600 ml-1">/ay</span>
+            {rentalPeriod && (
+              <span className="text-sm text-primary-600 ml-1">/{rentalPeriod}</span>
+            )}
           </div>
 
           {/* Title */}
@@ -84,7 +93,7 @@ export function ListingCard({ listing }: ListingCardProps) {
               />
             </svg>
             <span className="line-clamp-1">
-              {listing.address.city}{listing.address.region && `, ${listing.address.region}`}
+              {listing.address.city}{listing.address.district && `, ${listing.address.district}`}
             </span>
           </div>
 

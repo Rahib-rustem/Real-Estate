@@ -33,6 +33,7 @@ export default async function Home({ searchParams }: HomeProps) {
       propertyCategory: propertyCategory || undefined,
     });
     listings = response.data;
+    console.log('Fetched listings:', listings);
   } catch (err) {
     error = 'Failed to load listings';
     console.error(err);

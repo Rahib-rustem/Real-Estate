@@ -1,8 +1,10 @@
-import { Controller, Post, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Post, Delete, Body, Param, UseGuards, Get, Res, Query, NotFoundException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { Response } from 'express';
 import { MediaService } from './media.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { Customer, AdminUser } from '@apartments/database';
 import {
   MediaType,
@@ -14,12 +16,54 @@ import { CompleteMediaUploadDtoClass } from './dto/complete-upload.dto';
 
 @ApiTags('media')
 @Controller('media')
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth()
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
+  @Get(':mediaId')
+  @Public()
+  @ApiOperation({ summary: 'Get media file (proxy from S3)' })
+  async getMedia(
+    @Param('mediaId') mediaId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    try {
+      const { stream, contentType, contentLength } = await this.mediaService.getMediaStream(mediaId);
+      
+      res.set({
+        'Content-Type': contentType,
+        'Content-Length': contentLength?.toString() || '',
+        'Cache-Control': 'public, max-age=31536000', // Cache for 1 year
+      });
+      
+      res.send(stream);
+    } catch (error: any) {
+      if (error instanceof NotFoundException) {
+        res.status(404).json({ message: 'Media not found' });
+      } else {
+        console.error('Error serving media:', error);
+        res.status(500).json({
+          message: 'Error serving media file',
+          error: error?.message || 'Unknown error',
+        });
+      }
+    }
+  }
+
+  @Get(':mediaId/presigned')
+  @Public()
+  @ApiOperation({ summary: 'Get presigned URL for media file' })
+  async getPresignedUrl(
+    @Param('mediaId') mediaId: string,
+    @Query('expires') expires?: string,
+  ): Promise<{ url: string; expiresIn: number }> {
+    const expiresIn = expires ? parseInt(expires, 10) : 3600; // Default 1 hour
+    const url = await this.mediaService.generatePresignedUrl(mediaId, expiresIn);
+    return { url, expiresIn };
+  }
+
   @Post('upload-url')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Generate presigned URL for media upload' })
   async generateUploadUrl(
     @Body() dto: GenerateUploadUrlDto,
@@ -28,6 +72,8 @@ export class MediaController {
   }
 
   @Post('complete')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Complete media upload and trigger processing' })
   async completeUpload(
     @Body() dto: CompleteMediaUploadDtoClass,
@@ -37,6 +83,8 @@ export class MediaController {
   }
 
   @Delete(':mediaId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete media' })
   async delete(
     @Param('mediaId') mediaId: string,

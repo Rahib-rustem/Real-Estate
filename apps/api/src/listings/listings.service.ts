@@ -330,6 +330,7 @@ export class ListingsService {
       listingType: listing.listingType,
       propertyCategory: listing.propertyCategory,
       ownerType: listing.ownerType,
+      propertyDetails: listing.propertyDetails,
       addressId: listing.addressId,
       status: listing.status,
       publishedAt: listing.publishedAt,
@@ -342,7 +343,14 @@ export class ListingsService {
         city: '',
         street: '',
       },
-      media: listing.media || [],
+      media: (listing.media || []).map((mediaItem) => ({
+        ...mediaItem,
+        // Replace S3 URLs with API proxy URLs
+        url: `${process.env.API_URL || 'http://localhost:9002'}/api/media/${mediaItem.id}`,
+        thumbUrl: mediaItem.thumbUrl
+          ? `${process.env.API_URL || 'http://localhost:9002'}/api/media/${mediaItem.id}/thumb`
+          : undefined,
+      })),
       promotions: listing.promotions || [],
       owner: owner ? {
         id: owner.id,

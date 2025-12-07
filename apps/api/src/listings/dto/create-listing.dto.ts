@@ -18,13 +18,12 @@ import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/sha
 class AddressDto {
   @ApiProperty()
   @IsString()
-  @IsNotEmpty()
   city: string;
 
-  @ApiProperty()
+  @ApiProperty({ required: false })
   @IsString()
-  @IsNotEmpty()
-  street: string;
+  @IsOptional()
+  street?: string;
 
   @ApiProperty({ required: false })
   @IsString()
@@ -60,15 +59,15 @@ class ContactInfoDto {
 }
 
 export class CreateListingDtoClass implements CreateListingDto {
-  @ApiProperty()
+  @ApiProperty({ required: false })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  title: string;
+  title?: string;
 
-  @ApiProperty()
+  @ApiProperty({ required: false })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  description: string;
+  description?: string;
 
   @ApiProperty()
   @IsNumber()

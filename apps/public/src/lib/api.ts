@@ -5,6 +5,9 @@ import {
   ListingFilters,
   CreateListingDto,
   AuthResponse,
+  MediaType,
+  MediaUploadResponse,
+  CompleteMediaUploadDto,
 } from '@apartments/shared';
 
 const api = axios.create({
@@ -104,5 +107,23 @@ export function getCurrentUser() {
 export async function getMyListings(filters?: { page?: number; limit?: number; status?: string }): Promise<PaginatedResponse<ListingResponse>> {
   const response = await api.get('/listings/my/listings', { params: filters });
   return response.data;
+}
+
+// Media upload functions
+export async function generateUploadUrl(listingId: string, type: MediaType, mimeType: string): Promise<MediaUploadResponse> {
+  const response = await api.post('/media/upload-url', { listingId, type, mimeType });
+  return response.data;
+}
+
+export async function uploadFileToS3(uploadUrl: string, file: File): Promise<void> {
+  await axios.put(uploadUrl, file, {
+    headers: {
+      'Content-Type': file.type,
+    },
+  });
+}
+
+export async function completeMediaUpload(dto: CompleteMediaUploadDto): Promise<void> {
+  await api.post('/media/complete', dto);
 }
 
