@@ -454,61 +454,28 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       </div>
                     )}
 
-                    {/* Agency Info */}
-                    {listing.owner?.agencyName && (
-                      <div className="mt-6 pt-6 border-t border-gray-200">
-                        <div className="flex items-center gap-3 mb-3">
-                          {listing.owner?.agencyLogoUrl ? (
-                            <img
-                              src={listing.owner.agencyLogoUrl}
-                              alt={listing.owner.agencyName}
-                              className="w-12 h-12 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-12 h-12 bg-gray-300 rounded-full flex items-center justify-center text-xs font-bold text-gray-600">
-                              {listing.owner.agencyName.slice(0, 2).toUpperCase()}
-                            </div>
-                          )}
-                          <div>
-                            <div className="font-bold text-gray-900">{listing.owner.agencyName}</div>
-                            <div className="text-xs text-gray-600">Daşınmaz əmlak agentliyi</div>
-                          </div>
+                    {/* Agency Info - Always show if it's an agency listing */}
+                    <div className="mt-6 pt-6 border-t border-gray-200">
+                      {/* Agency Name */}
+                      <div className="mb-2">
+                        <div className="font-bold text-gray-900 text-base">
+                          Agency Name
                         </div>
-                        {listing.owner.agencyDescription && (
-                          <p className="text-sm text-gray-700 mb-3 line-clamp-3">
-                            {listing.owner.agencyDescription}
-                          </p>
-                        )}
-                        {agencyListingCount !== null && (
-                          <div className="text-sm text-gray-600 mb-3">
-                            {agencyListingCount} elan
-                          </div>
-                        )}
-                        {listing.owner.agencyWorkingHours && (
-                          <div className="flex items-center gap-2 text-sm text-gray-600 mb-3">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            {listing.owner.agencyWorkingHours}
-                          </div>
-                        )}
-                        {listing.owner.agencyAddress && (
-                          <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                            </svg>
-                            {listing.owner.agencyAddress}
-                          </div>
-                        )}
-                        <Link
-                          href={`/account?userId=${listing.ownerId}`}
-                          className="block w-full bg-gray-100 text-gray-700 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors text-center"
-                        >
-                          Agentliyə keç
-                        </Link>
                       </div>
-                    )}
+                      
+                      {/* Agency Description */}
+                      <p className="text-sm text-gray-700 mb-3">
+                        Agency description goes here. This is a temporary static description that will be replaced with dynamic content later.
+                      </p>
+                      
+                      {/* Agency Link */}
+                      <Link
+                        href={`/agency/${listing.ownerId}`}
+                        className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
+                      >
+                        Agentlik səhifəsinə keç
+                      </Link>
+                    </div>
                   </div>
                 )}
 
