@@ -100,25 +100,11 @@ export function Header() {
                       {/* Menu Items */}
                       <div className="py-1">
                         <Link
-                          href="/profile"
+                          href="/cabinet"
                           className="block px-4 py-2 text-sm text-primary-700 hover:bg-gray-50 transition-colors"
                           onClick={() => setShowUserMenu(false)}
                         >
-                          Profil
-                        </Link>
-                        <Link
-                          href="/account"
-                          className="block px-4 py-2 text-sm text-primary-700 hover:bg-gray-50 transition-colors"
-                          onClick={() => setShowUserMenu(false)}
-                        >
-                          Hesabım / Mənim elanlarım
-                        </Link>
-                        <Link
-                          href="/favorites"
-                          className="block px-4 py-2 text-sm text-primary-700 hover:bg-gray-50 transition-colors"
-                          onClick={() => setShowUserMenu(false)}
-                        >
-                          Seçilmişlər
+                          Şəxsi kabinet
                         </Link>
                       </div>
 

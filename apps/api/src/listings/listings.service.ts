@@ -131,8 +131,12 @@ export class ListingsService {
         );
       }
 
-      // Only show published listings for public
-      if (!filters.status) {
+      if (filters.ownerId) {
+        queryBuilder.andWhere('listing.ownerId = :ownerId', { ownerId: filters.ownerId });
+      }
+
+      // Only show published listings for public (unless status filter is explicitly set)
+      if (!filters.status && !filters.ownerId) {
         queryBuilder.andWhere('listing.status = :publishedStatus', {
           publishedStatus: ListingStatus.PUBLISHED,
         });

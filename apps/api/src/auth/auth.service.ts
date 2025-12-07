@@ -66,11 +66,15 @@ export class AuthService {
       customer = await this.customersService.create({
         mobileNumber: normalizedMobile,
         isVerified: true,
+        userType: dto.userType || 'owner',
       });
-    } else if (!customer.isVerified) {
-      customer = await this.customersService.update(customer.id, {
-        isVerified: true,
-      });
+    } else {
+      // Update verification status and userType if provided
+      const updateData: any = { isVerified: true };
+      if (dto.userType && customer.userType !== dto.userType) {
+        updateData.userType = dto.userType;
+      }
+      customer = await this.customersService.update(customer.id, updateData);
     }
 
     // Generate tokens

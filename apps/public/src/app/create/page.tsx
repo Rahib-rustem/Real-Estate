@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload } from '@/lib/api';
+import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, isLoggedIn, requestOtp, verifyOtp } from '@/lib/api';
 import { MediaType } from '@apartments/shared';
 import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
 
@@ -16,6 +16,19 @@ export default function CreateListingPage() {
   const [currentStep, setCurrentStep] = useState<Step>(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loggedIn, setLoggedIn] = useState(false);
+  
+  // OTP flow states
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [mobileNumber, setMobileNumber] = useState('');
+  const [otp, setOtp] = useState('');
+  const [receivedOtp, setReceivedOtp] = useState('');
+  const [otpStep, setOtpStep] = useState<'mobile' | 'otp'>('mobile');
+  const [pendingListingData, setPendingListingData] = useState<any>(null);
+  
+  useEffect(() => {
+    setLoggedIn(isLoggedIn());
+  }, []);
   
   const [listingType, setListingType] = useState<ListingType | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<PropertyCategory | null>(null);
@@ -107,96 +120,73 @@ export default function CreateListingPage() {
     setCurrentStep(4);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Handle OTP request
+  const handleOtpRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError(null);
-
-    // Validate minimum images
-    let minImages = 4;
-    if (isSimplifiedForm) {
-      minImages = 1; // Garage and Land
-    } else if (isOfficeForm || isObjectForm) {
-      minImages = 3; // Office and Object
-    }
-
-    if (!formData.images || formData.images.length < minImages) {
-      setError(`Minimum ${minImages} şəkil tələb olunur`);
-      setLoading(false);
-      return;
-    }
+    setLoading(true);
 
     try {
-      // Prepare payload - exclude File objects (they can't be serialized to JSON)
-      const { images, ...payloadWithoutImages } = formData;
-      
-      // Clean up the payload - remove undefined/null values and ensure strings are trimmed
-      const cleanPayload: any = {};
-      Object.keys(payloadWithoutImages).forEach(key => {
-        const value = payloadWithoutImages[key as keyof typeof payloadWithoutImages];
-        
-        // Skip undefined/null values
-        if (value === undefined || value === null) {
-          return;
-        }
-        
-        // Handle nested objects (like address)
-        if (typeof value === 'object' && !Array.isArray(value) && value.constructor === Object) {
-          const cleanedNested: any = {};
-          Object.keys(value).forEach(nestedKey => {
-            const nestedValue = (value as any)[nestedKey];
-            // For address object, always include city (even if empty) since it's required
-            if (key === 'address' && nestedKey === 'city') {
-              cleanedNested[nestedKey] = typeof nestedValue === 'string' 
-                ? (nestedValue.trim() || '') 
-                : nestedValue || '';
-            } else if (nestedValue !== undefined && nestedValue !== null && nestedValue !== '') {
-              cleanedNested[nestedKey] = typeof nestedValue === 'string' 
-                ? nestedValue.trim() 
-                : nestedValue;
-            }
-          });
-          // Always include address object if it exists (even if fields are empty)
-          if (key === 'address' || Object.keys(cleanedNested).length > 0) {
-            cleanPayload[key] = cleanedNested;
-          }
-        } else {
-          // Skip empty strings, trim non-empty strings, keep other types as-is
-          if (value !== '') {
-            cleanPayload[key] = typeof value === 'string' ? value.trim() : value;
-          }
-        }
-      });
+      const response = await requestOtp(mobileNumber);
+      if (response.otp) {
+        setReceivedOtp(response.otp);
+      }
+      setOtpStep('otp');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'OTP göndərilməsində xəta baş verdi.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
+  // Handle OTP verification and complete listing creation
+  const handleOtpVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      // Use ownerType from the listing form (owner or agent)
+      const listingUserType = ownerType || (formData.ownerType === 'agent' ? 'agent' : 'owner');
+      await verifyOtp(mobileNumber, otp, listingUserType);
+      setLoggedIn(true);
+      setShowOtpModal(false);
+      
+      // Now create the listing with the authenticated user
+      if (pendingListingData) {
+        await completeListingCreation(pendingListingData);
+      }
+    } catch (err: any) {
+      setError('OTP yanlışdır və ya müddəti bitib');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Complete listing creation (called after authentication)
+  const completeListingCreation = async (cleanPayload: any) => {
+    try {
       const listing = await createListing(cleanPayload);
       
       // Upload images after listing is created
       if (formData.images && formData.images.length > 0) {
         try {
-          // Upload images one by one
           for (let i = 0; i < formData.images.length; i++) {
             const imageFile = formData.images[i];
-            
-            // Get upload URL from backend
             const uploadData = await generateUploadUrl(
               listing.id,
               MediaType.IMAGE,
               imageFile.type
             );
-            
-            // Upload file directly to S3 using presigned URL
             await uploadFileToS3(uploadData.uploadUrl, imageFile);
-            
-            // Complete the upload (mark first image as primary)
             await completeMediaUpload({
               listingId: listing.id,
               mediaId: uploadData.id,
-              isPrimary: i === 0, // First image is primary
+              isPrimary: i === 0,
             });
           }
         } catch (uploadError: any) {
           console.error('Error uploading images:', uploadError);
-          // Continue even if image upload fails - listing is already created
         }
       }
       
@@ -207,10 +197,79 @@ export default function CreateListingPage() {
       if (Array.isArray(errorMessage)) {
         setError(errorMessage.join(', '));
       } else {
-        setError(
-          errorMessage ||
-            'Elan yaratmaq mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.'
-        );
+        setError(errorMessage || 'Elan yaratmaq mümkün olmadı.');
+      }
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    // Validate minimum images
+    let minImages = 4;
+    if (isSimplifiedForm) {
+      minImages = 1;
+    } else if (isOfficeForm || isObjectForm) {
+      minImages = 3;
+    }
+
+    if (!formData.images || formData.images.length < minImages) {
+      setError(`Minimum ${minImages} şəkil tələb olunur`);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // Prepare payload
+      const { images, ...payloadWithoutImages } = formData;
+      const cleanPayload: any = {};
+      Object.keys(payloadWithoutImages).forEach(key => {
+        const value = payloadWithoutImages[key as keyof typeof payloadWithoutImages];
+        if (value === undefined || value === null) return;
+        
+        if (typeof value === 'object' && !Array.isArray(value) && value.constructor === Object) {
+          const cleanedNested: any = {};
+          Object.keys(value).forEach(nestedKey => {
+            const nestedValue = (value as any)[nestedKey];
+            if (key === 'address' && nestedKey === 'city') {
+              cleanedNested[nestedKey] = typeof nestedValue === 'string' 
+                ? (nestedValue.trim() || '') 
+                : nestedValue || '';
+            } else if (nestedValue !== undefined && nestedValue !== null && nestedValue !== '') {
+              cleanedNested[nestedKey] = typeof nestedValue === 'string' 
+                ? nestedValue.trim() 
+                : nestedValue;
+            }
+          });
+          if (key === 'address' || Object.keys(cleanedNested).length > 0) {
+            cleanPayload[key] = cleanedNested;
+          }
+        } else {
+          if (value !== '') {
+            cleanPayload[key] = typeof value === 'string' ? value.trim() : value;
+          }
+        }
+      });
+
+      // Check if user is logged in
+      if (!loggedIn) {
+        // Store pending listing data and show OTP modal
+        setPendingListingData(cleanPayload);
+        setShowOtpModal(true);
+        setLoading(false);
+        return;
+      }
+
+      // User is logged in, proceed with creation
+      await completeListingCreation(cleanPayload);
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message;
+      if (Array.isArray(errorMessage)) {
+        setError(errorMessage.join(', '));
+      } else {
+        setError(errorMessage || 'Elan yaratmaq mümkün olmadı.');
       }
     } finally {
       setLoading(false);
@@ -1072,6 +1131,125 @@ export default function CreateListingPage() {
           </form>
         )}
       </div>
+
+      {/* OTP Modal - shown when user tries to create listing without login */}
+      {showOtpModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-8">
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">Daxil ol</h2>
+            <p className="text-gray-600 mb-6">Elan yerləşdirmək üçün daxil olmalısınız</p>
+
+            {otpStep === 'mobile' ? (
+              <form onSubmit={handleOtpRequest} className="space-y-4">
+                {/* Show selected user type info */}
+                {(ownerType || formData.ownerType) && (
+                  <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg text-sm">
+                    <p>
+                      Siz <strong>{ownerType === 'agent' || formData.ownerType === 'agent' ? 'Agentlik' : 'Mülkiyyətçi'}</strong> olaraq giriş edəcəksiniz
+                    </p>
+                  </div>
+                )}
+
+                {/* Mobile Number */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Mobil nömrə
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={mobileNumber}
+                    onChange={(e) => setMobileNumber(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    placeholder="+994501234567"
+                  />
+                </div>
+
+                {error && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                    {error}
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOtpModal(false);
+                      setMobileNumber('');
+                      setOtp('');
+                      setOtpStep('mobile');
+                    }}
+                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
+                    Ləğv et
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
+                  >
+                    {loading ? 'Gözləyin...' : 'OTP göndər'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleOtpVerify} className="space-y-4">
+                <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
+                  <p className="text-sm mb-2">OTP kodu {mobileNumber} nömrəsinə göndərildi.</p>
+                  {receivedOtp && (
+                    <div className="mt-2 pt-2 border-t border-green-300">
+                      <p className="text-xs text-green-600 mb-1">Development - OTP:</p>
+                      <p className="text-2xl font-bold text-green-800 tracking-widest text-center">{receivedOtp}</p>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    OTP Kodu
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-center text-2xl tracking-widest"
+                    placeholder="000000"
+                  />
+                </div>
+
+                {error && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                    {error}
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpStep('mobile');
+                      setOtp('');
+                    }}
+                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
+                    Geri
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
+                  >
+                    {loading ? 'Gözləyin...' : 'Daxil ol'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

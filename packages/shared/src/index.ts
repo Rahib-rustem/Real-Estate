@@ -227,6 +227,7 @@ export interface ListingFilters {
   region?: string;
   country?: string;
   search?: string;
+  ownerId?: string;
   page?: number;
   limit?: number;
   sortBy?: 'price' | 'createdAt' | 'publishedAt';
@@ -241,6 +242,7 @@ export interface OtpRequestDto {
 export interface OtpVerifyDto {
   mobileNumber: string;
   code: string;
+  userType?: 'owner' | 'agent';
 }
 
 export interface LoginDto {

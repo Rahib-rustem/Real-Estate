@@ -63,6 +63,8 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   );
   const currentImage = images[currentImageIndex];
 
+  // Determine if this is an agency listing
+  // Check owner.userType first (account type), then listing.ownerType as fallback
   const isAgency = listing.owner?.userType === 'agent' || listing.ownerType === 'agent';
   const propertyDetails = listing.propertyDetails || {};
   const formattedPrice = formatPrice(listing.price);
@@ -424,6 +426,27 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                         {contactPhone}
                       </div>
                     )}
+
+                    {/* Owner Profile Link */}
+                    <div className="mt-6 pt-6 border-t border-gray-200">
+                      {/* Owner Name */}
+                      <div className="mb-2">
+                        <div className="font-bold text-gray-900 text-base">
+                          {propertyDetails.contactName || 
+                           (listing.owner?.profileData?.firstName 
+                             ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
+                             : listing.owner?.mobileNumber || 'Mülkiyyətçi')}
+                        </div>
+                      </div>
+                      
+                      {/* Owner Link */}
+                      <Link
+                        href={`/profile/${listing.ownerId}`}
+                        className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
+                      >
+                        Mülkiyyətçinin digər elanlarına bax
+                      </Link>
+                    </div>
                   </div>
                 ) : (
                   <div className="mb-4">
@@ -454,27 +477,53 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       </div>
                     )}
 
-                    {/* Agency Info - Always show if it's an agency listing */}
+                    {/* Owner/Agency Info - Show link to profile page */}
                     <div className="mt-6 pt-6 border-t border-gray-200">
-                      {/* Agency Name */}
-                      <div className="mb-2">
-                        <div className="font-bold text-gray-900 text-base">
-                          Agency Name
-                        </div>
-                      </div>
-                      
-                      {/* Agency Description */}
-                      <p className="text-sm text-gray-700 mb-3">
-                        Agency description goes here. This is a temporary static description that will be replaced with dynamic content later.
-                      </p>
-                      
-                      {/* Agency Link */}
-                      <Link
-                        href={`/agency/${listing.ownerId}`}
-                        className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
-                      >
-                        Agentlik səhifəsinə keç
-                      </Link>
+                      {isAgency ? (
+                        <>
+                          {/* Agency Name */}
+                          <div className="mb-2">
+                            <div className="font-bold text-gray-900 text-base">
+                              {listing.owner?.agencyName || listing.owner?.mobileNumber || 'Agentlik'}
+                            </div>
+                          </div>
+                          
+                          {/* Agency Description */}
+                          {listing.owner?.agencyDescription && (
+                            <p className="text-sm text-gray-700 mb-3">
+                              {listing.owner.agencyDescription}
+                            </p>
+                          )}
+                          
+                          {/* Agency Link */}
+                          <Link
+                            href={`/profile/${listing.ownerId}`}
+                            className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
+                          >
+                            Agentlik səhifəsinə keç
+                          </Link>
+                        </>
+                      ) : (
+                        <>
+                          {/* Owner Name */}
+                          <div className="mb-2">
+                            <div className="font-bold text-gray-900 text-base">
+                              {propertyDetails.contactName || 
+                               (listing.owner?.profileData?.firstName 
+                                 ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
+                                 : listing.owner?.mobileNumber || 'Mülkiyyətçi')}
+                            </div>
+                          </div>
+                          
+                          {/* Owner Link */}
+                          <Link
+                            href={`/profile/${listing.ownerId}`}
+                            className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
+                          >
+                            Mülkiyyətçinin digər elanlarına bax
+                          </Link>
+                        </>
+                      )}
                     </div>
                   </div>
                 )}

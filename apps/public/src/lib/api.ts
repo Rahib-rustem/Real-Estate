@@ -60,8 +60,8 @@ export async function requestOtp(mobileNumber: string): Promise<{ message: strin
   return response.data;
 }
 
-export async function verifyOtp(mobileNumber: string, code: string): Promise<AuthResponse> {
-  const response = await api.post('/auth/otp/verify', { mobileNumber, code });
+export async function verifyOtp(mobileNumber: string, code: string, userType?: 'owner' | 'agent'): Promise<AuthResponse> {
+  const response = await api.post('/auth/otp/verify', { mobileNumber, code, userType });
   const authData: AuthResponse = response.data;
 
   // Store tokens in localStorage
@@ -125,5 +125,15 @@ export async function uploadFileToS3(uploadUrl: string, file: File): Promise<voi
 
 export async function completeMediaUpload(dto: CompleteMediaUploadDto): Promise<void> {
   await api.post('/media/complete', dto);
+}
+
+// Profile functions
+export async function updateProfile(profileData: {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+}): Promise<any> {
+  const response = await api.put('/users/me/profile', profileData);
+  return response.data;
 }
 

@@ -16,6 +16,7 @@ export class CustomersService {
     passwordHash?: string;
     isVerified?: boolean;
     profileData?: ProfileData;
+    userType?: 'owner' | 'agent';
   }): Promise<Customer> {
     const customer = this.customersRepository.create(data);
     return this.customersRepository.save(customer);

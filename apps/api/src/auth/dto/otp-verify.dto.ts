@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, Length, Matches } from 'class-validator';
+import { IsString, IsNotEmpty, Length, Matches, IsOptional, IsIn } from 'class-validator';
 import { OtpVerifyDto as OtpVerifyDtoInterface } from '@apartments/shared';
 
 export class OtpVerifyDto implements OtpVerifyDtoInterface {
@@ -16,5 +16,11 @@ export class OtpVerifyDto implements OtpVerifyDtoInterface {
   @IsNotEmpty()
   @Length(6, 6, { message: 'OTP must be 6 digits' })
   code: string;
+
+  @ApiProperty({ example: 'owner', description: 'User type: owner or agent', required: false })
+  @IsString()
+  @IsOptional()
+  @IsIn(['owner', 'agent'], { message: 'userType must be either owner or agent' })
+  userType?: 'owner' | 'agent';
 }
 
