@@ -5,8 +5,10 @@ export interface Customer {
   isVerified: boolean;
   profileData?: ProfileData;
   userType: 'owner' | 'agent'; // Mülkiyyətçi (owner) or Vasitəçi (agent/agency)
-  agencyName?: string; // For agents/agencies
-  agencyDescription?: string; // For agents/agencies
+  // Agency fields (populated if user is an agent who belongs to an agency)
+  agencyId?: string; // ID of the agency the agent belongs to
+  agencyName?: string; // Agency company name
+  agencyDescription?: string; // Agency description
   agencyLogoUrl?: string; // Agency logo image URL
   agencyBannerUrl?: string; // Agency banner image URL
   agencyAddress?: string; // Agency physical address
@@ -180,6 +182,20 @@ export interface AuditLog {
   entityId: string;
   payload?: Record<string, any>;
   timestamp: Date;
+}
+
+// Agency types
+export interface Agency {
+  id: string;
+  name: string;
+  description?: string;
+  logoUrl?: string;
+  bannerUrl?: string;
+  address?: string;
+  workingHours?: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 // API DTOs

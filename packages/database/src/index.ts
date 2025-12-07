@@ -9,4 +9,7 @@ export * from './entities/permission.entity';
 export * from './entities/admin-user.entity';
 export * from './entities/admin.entity';
 export * from './entities/audit-log.entity';
+export * from './entities/agency.entity';
+export * from './entities/agency-member.entity';
+export * from './entities/agency-join-request.entity';
 

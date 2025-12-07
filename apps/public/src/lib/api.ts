@@ -137,3 +137,23 @@ export async function updateProfile(profileData: {
   return response.data;
 }
 
+// Join request functions for agents
+export async function getMyJoinRequests(): Promise<any[]> {
+  const response = await api.get('/users/me/join-requests');
+  return response.data;
+}
+
+export async function approveJoinRequest(requestId: string): Promise<any> {
+  const response = await api.post(`/users/me/join-requests/${requestId}/approve`);
+  return response.data;
+}
+
+export async function rejectJoinRequest(requestId: string): Promise<void> {
+  await api.post(`/users/me/join-requests/${requestId}/reject`);
+}
+
+export async function getMyAgency(): Promise<any | null> {
+  const response = await api.get('/users/me/agency');
+  return response.data;
+}
+

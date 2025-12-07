@@ -320,7 +320,7 @@ export default function CreateListingPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-12">
+    <div className="bg-gradient-to-br from-gray-50 to-gray-100 py-12">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Progress Indicator */}
         <div className="mb-8">
@@ -343,14 +343,14 @@ export default function CreateListingPage() {
                     }`}
                   />
                 )}
-              </div>
+          </div>
             ))}
           </div>
         </div>
 
         {error && (
           <div className="bg-red-50 border-l-4 border-red-500 p-6 rounded-lg mb-8">
-            <p className="text-red-700">{error}</p>
+              <p className="text-red-700">{error}</p>
           </div>
         )}
 
@@ -392,7 +392,7 @@ export default function CreateListingPage() {
             </button>
             <h2 className="text-3xl font-bold text-gray-900 mb-8 text-center">
               Əmlakın növünü seçin
-            </h2>
+              </h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <button
                 onClick={() => handleCategorySelect(PropertyCategory.NEW_CONSTRUCTION, 'Yeni tikili')}
@@ -450,7 +450,7 @@ export default function CreateListingPage() {
         {/* Step 3: Owner Type Selection (only for sale) */}
         {currentStep === 3 && listingType === ListingType.SALE && (
           <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
-            <button
+                    <button
               onClick={() => setCurrentStep(2)}
               className="mb-6 text-blue-600 hover:text-blue-800 flex items-center"
             >
@@ -476,8 +476,8 @@ export default function CreateListingPage() {
                 <div className="font-bold text-xl text-gray-900">Mən vasitəçiyəm</div>
                 <div className="text-sm text-gray-600 mt-2">Mən vasitəçiyəm</div>
               </button>
-            </div>
-          </div>
+                      </div>
+                      </div>
         )}
 
         {/* Step 4: Full Form */}
@@ -489,16 +489,16 @@ export default function CreateListingPage() {
               className="mb-6 text-blue-600 hover:text-blue-800 flex items-center"
             >
               ← Geri
-            </button>
+                    </button>
 
             <h2 className="text-2xl font-bold text-gray-900 mb-6">Yeni elan</h2>
 
             {/* Listing Type Display */}
             <div className="mb-6 flex gap-4">
-              <button
-                type="button"
+                    <button
+                      type="button"
                 className={`px-6 py-3 rounded-lg font-semibold ${
-                  formData.listingType === ListingType.SALE
+                        formData.listingType === ListingType.SALE
                     ? 'bg-blue-600 text-white'
                     : 'bg-gray-200 text-gray-700'
                 }`}
@@ -516,8 +516,8 @@ export default function CreateListingPage() {
                 onClick={() => setFormData((prev) => ({ ...prev, listingType: ListingType.RENT }))}
               >
                 Kirayə verirəm
-              </button>
-            </div>
+                    </button>
+                  </div>
 
             <div className="space-y-6">
               {/* Property Type */}
@@ -577,10 +577,10 @@ export default function CreateListingPage() {
                   <option value="Obyekt">Obyekt</option>
                   <option value="Torpaq">Torpaq</option>
                 </select>
-              </div>
+                </div>
 
               {/* City */}
-              <div>
+                <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Şəhər <span className="text-red-500">*</span>
                 </label>
@@ -606,18 +606,18 @@ export default function CreateListingPage() {
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Rayon <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
+                  </label>
+                  <input
+                    type="text"
                   value={formData.district || ''}
                   onChange={(e) =>
                     setFormData((prev) => ({ ...prev, district: e.target.value }))
                   }
-                  required
+                    required
                   className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   placeholder="Rayon daxil edin"
                 />
-              </div>
+                </div>
 
               {/* Property Details Section */}
               <div className="border-t-2 border-gray-100 pt-6">
@@ -687,7 +687,7 @@ export default function CreateListingPage() {
                     <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-2">
                         Otaq sayı {!isHouseForm && <span className="text-red-500">*</span>}
-                      </label>
+                  </label>
                       <input
                         type="number"
                         min="0"
@@ -701,14 +701,14 @@ export default function CreateListingPage() {
                         required={!isHouseForm}
                         className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       />
-                    </div>
+                </div>
                   )}
 
                   {/* Area - Always shown */}
-                  <div>
+                <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Sahə, m² <span className="text-red-500">*</span>
-                    </label>
+                  </label>
                     <input
                       type="number"
                       min="0"
@@ -733,7 +733,7 @@ export default function CreateListingPage() {
                       </label>
                       <input
                         type="number"
-                        min="0"
+                      min="0"
                         step="0.01"
                         value={formData.landAreaSot || ''}
                         onChange={(e) =>
@@ -767,7 +767,7 @@ export default function CreateListingPage() {
                         required
                         className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       />
-                    </div>
+                  </div>
                   )}
 
                   {/* Total Floors - Hide for Garage, Land, Houses, Office, and Object */}
@@ -789,10 +789,10 @@ export default function CreateListingPage() {
                         required
                         className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       />
-                    </div>
-                  )}
                 </div>
+                  )}
               </div>
+            </div>
 
               {/* Renovation Status - Hide only for Garage and Land */}
               {!isSimplifiedForm && (
@@ -832,7 +832,7 @@ export default function CreateListingPage() {
               )}
 
               {/* Images */}
-              <div>
+                <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Şəkil <span className="text-red-500">*</span>
                 </label>
@@ -916,10 +916,10 @@ export default function CreateListingPage() {
                     </div>
                   </div>
                 )}
-              </div>
+                </div>
 
               {/* Additional Information */}
-              <div>
+                <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Əlavə məlumat
                 </label>
@@ -1009,9 +1009,9 @@ export default function CreateListingPage() {
                         className="w-5 h-5"
                       />
                       <span className="text-gray-700">Çıxarış var</span>
-                    </label>
+                  </label>
                     <label className="flex items-center gap-2 cursor-pointer">
-                      <input
+                  <input
                         type="checkbox"
                         checked={formData.hasMortgage || false}
                         onChange={(e) =>
@@ -1023,7 +1023,7 @@ export default function CreateListingPage() {
                     </label>
                   </div>
                 )}
-              </div>
+                </div>
 
               {/* Contact Information */}
               <div className="border-t-2 border-gray-100 pt-6">
@@ -1066,23 +1066,23 @@ export default function CreateListingPage() {
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Ad <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
+                  </label>
+                  <input
+                    type="text"
                       value={formData.contactName || ''}
                       onChange={(e) =>
                         setFormData((prev) => ({ ...prev, contactName: e.target.value }))
                       }
-                      required
+                    required
                       className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                  </div>
+                  />
+                </div>
 
-                  <div>
+                <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       E-mail <span className="text-red-500">*</span>
-                    </label>
-                    <input
+                  </label>
+                  <input
                       type="email"
                       value={formData.contactEmail || ''}
                       onChange={(e) =>
@@ -1090,45 +1090,45 @@ export default function CreateListingPage() {
                       }
                       required
                       className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                  </div>
+                  />
+                </div>
 
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Telefon nömrəsi <span className="text-red-500">*</span>
-                    </label>
-                    <input
+                  </label>
+                  <input
                       type="tel"
                       value={formData.contactPhone || ''}
                       onChange={(e) =>
                         setFormData((prev) => ({ ...prev, contactPhone: e.target.value }))
                       }
-                      required
+                    required
                       className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                  </div>
+                  />
                 </div>
               </div>
+            </div>
 
-              {/* Submit Button */}
+            {/* Submit Button */}
               <div className="flex gap-4 pt-6 border-t-2 border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => router.back()}
+              <button
+                type="button"
+                onClick={() => router.back()}
                   className="px-8 py-4 border-2 border-gray-300 text-gray-700 font-semibold rounded-xl hover:bg-gray-50"
-                >
-                  Ləğv et
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
+              >
+                Ləğv et
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
                   className="flex-1 bg-blue-600 text-white px-8 py-4 rounded-xl font-semibold hover:bg-blue-700 disabled:opacity-50"
                 >
                   {loading ? 'Yüklənir...' : 'Davam etmək'}
-                </button>
-              </div>
+              </button>
             </div>
-          </form>
+          </div>
+        </form>
         )}
       </div>
 
@@ -1147,7 +1147,7 @@ export default function CreateListingPage() {
                     <p>
                       Siz <strong>{ownerType === 'agent' || formData.ownerType === 'agent' ? 'Agentlik' : 'Mülkiyyətçi'}</strong> olaraq giriş edəcəksiniz
                     </p>
-                  </div>
+            </div>
                 )}
 
                 {/* Mobile Number */}
@@ -1163,12 +1163,12 @@ export default function CreateListingPage() {
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                     placeholder="+994501234567"
                   />
-                </div>
+            </div>
 
                 {error && (
                   <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
                     {error}
-                  </div>
+          </div>
                 )}
 
                 <div className="flex gap-3">
@@ -1191,7 +1191,7 @@ export default function CreateListingPage() {
                   >
                     {loading ? 'Gözləyin...' : 'OTP göndər'}
                   </button>
-                </div>
+        </div>
               </form>
             ) : (
               <form onSubmit={handleOtpVerify} className="space-y-4">
@@ -1201,7 +1201,7 @@ export default function CreateListingPage() {
                     <div className="mt-2 pt-2 border-t border-green-300">
                       <p className="text-xs text-green-600 mb-1">Development - OTP:</p>
                       <p className="text-2xl font-bold text-green-800 tracking-widest text-center">{receivedOtp}</p>
-                    </div>
+      </div>
                   )}
                 </div>
 
@@ -1250,6 +1250,6 @@ export default function CreateListingPage() {
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }

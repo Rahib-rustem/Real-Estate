@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -46,6 +47,9 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
 
+  // Global exception filter to catch all errors
+  app.useGlobalFilters(new AllExceptionsFilter());
+
   const port = process.env.PORT || 9002;
   await app.listen(port);
 
@@ -54,4 +58,3 @@ async function bootstrap() {
 }
 
 bootstrap();
-

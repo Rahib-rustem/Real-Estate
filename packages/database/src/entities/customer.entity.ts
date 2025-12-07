@@ -8,6 +8,8 @@ import {
   Index,
 } from 'typeorm';
 import { Listing } from './listing.entity';
+import { AgencyMember } from './agency-member.entity';
+import { AgencyJoinRequest } from './agency-join-request.entity';
 
 @Entity('customers')
 export class Customer {
@@ -36,25 +38,10 @@ export class Customer {
     default: 'owner',
   })
   @Index()
-  userType: 'owner' | 'agent'; // Mülkiyyətçi (owner) or Vasitəçi (agent/agency)
+  userType: 'owner' | 'agent'; // Mülkiyyətçi (owner) or Vasitəçi (agent)
 
-  @Column({ name: 'agency_name', nullable: true })
-  agencyName?: string; // For agents/agencies
-
-  @Column({ name: 'agency_description', type: 'text', nullable: true })
-  agencyDescription?: string; // For agents/agencies
-
-  @Column({ name: 'agency_logo_url', nullable: true })
-  agencyLogoUrl?: string; // Agency logo image URL
-
-  @Column({ name: 'agency_banner_url', nullable: true })
-  agencyBannerUrl?: string; // Agency banner image URL
-
-  @Column({ name: 'agency_address', nullable: true })
-  agencyAddress?: string; // Agency physical address
-
-  @Column({ name: 'agency_working_hours', nullable: true })
-  agencyWorkingHours?: string; // e.g., "Hər gün: 10:00 - 20:00"
+  // Note: Agency fields (agencyName, agencyDescription, etc.) have been moved to Agency entity
+  // Individual agent users can join an Agency through AgencyMember relationship
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
@@ -64,5 +51,11 @@ export class Customer {
 
   @OneToMany(() => Listing, (listing) => listing.owner)
   listings: Listing[];
+
+  @OneToMany(() => AgencyMember, (member) => member.customer)
+  agencyMemberships: AgencyMember[];
+
+  @OneToMany(() => AgencyJoinRequest, (request) => request.customer)
+  agencyJoinRequests: AgencyJoinRequest[];
 }
 

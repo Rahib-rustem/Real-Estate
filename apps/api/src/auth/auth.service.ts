@@ -88,12 +88,15 @@ export class AuthService {
         isVerified: customer.isVerified,
         profileData: customer.profileData,
         userType: customer.userType || 'owner',
-        agencyName: customer.agencyName,
-        agencyDescription: customer.agencyDescription,
-        agencyLogoUrl: customer.agencyLogoUrl,
-        agencyBannerUrl: customer.agencyBannerUrl,
-        agencyAddress: customer.agencyAddress,
-        agencyWorkingHours: customer.agencyWorkingHours,
+        // Agency fields are now stored in Agency entity, not Customer
+        // These will be populated by ListingsService when fetching listings
+        agencyName: undefined,
+        agencyDescription: undefined,
+        agencyLogoUrl: undefined,
+        agencyBannerUrl: undefined,
+        agencyAddress: undefined,
+        agencyWorkingHours: undefined,
+        agencyId: undefined,
         createdAt: customer.createdAt,
         updatedAt: customer.updatedAt,
       },
@@ -267,55 +270,81 @@ export class AuthService {
   }
 
   async adminLogin(dto: AdminLoginDto): Promise<AuthResponse> {
-    const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
+    try {
+      console.log('Admin login attempt:', { mobileNumber: dto.mobileNumber });
+      const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
+      console.log('Normalized mobile:', normalizedMobile);
 
-    // Find admin user (separate from public users)
-    const adminUser = await this.adminUsersService.findByMobileNumber(normalizedMobile);
-    if (!adminUser) {
-      throw new UnauthorizedException('Invalid credentials');
+      // Find admin user (separate from public users)
+      console.log('Looking up admin user...');
+      const adminUser = await this.adminUsersService.findByMobileNumber(normalizedMobile);
+      console.log('Admin user found:', adminUser ? 'YES' : 'NO');
+      if (!adminUser) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+
+      // Check if admin user is active (if field exists)
+      if (adminUser.isActive !== undefined && !adminUser.isActive) {
+        throw new UnauthorizedException('Admin account is inactive');
+      }
+
+      // Verify password - check if passwordHash exists
+      if (!adminUser.passwordHash) {
+        console.error('Admin user found but passwordHash is missing:', adminUser.id);
+        throw new UnauthorizedException('Invalid credentials');
+      }
+
+      const isPasswordValid = await bcrypt.compare(dto.password, adminUser.passwordHash);
+      if (!isPasswordValid) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+
+      // Check if admin user has admin role
+      const admin = await this.adminsRepository.findOne({
+        where: { adminUserId: adminUser.id },
+      });
+
+      if (!admin) {
+        throw new UnauthorizedException('Access denied. Admin privileges required.');
+      }
+
+      // Generate tokens
+      const tokens = await this.generateTokens(adminUser.id, normalizedMobile);
+
+      return {
+        ...tokens,
+        user: {
+          id: adminUser.id,
+          mobileNumber: adminUser.mobileNumber,
+          isVerified: true, // Admin users are always verified
+          profileData: adminUser.profileData,
+          userType: 'owner' as const, // Admin users don't have userType, use 'owner' as default
+          agencyName: undefined,
+          agencyDescription: undefined,
+          agencyLogoUrl: undefined,
+          agencyBannerUrl: undefined,
+          agencyAddress: undefined,
+          agencyWorkingHours: undefined,
+          createdAt: adminUser.createdAt,
+          updatedAt: adminUser.updatedAt,
+        },
+      };
+    } catch (error: any) {
+      // If it's already an UnauthorizedException, re-throw it
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+
+      // Log the error for debugging
+      console.error('Admin login error:', error);
+      console.error('Error stack:', error?.stack);
+      console.error('Error message:', error?.message);
+
+      // Return a generic error message
+      throw new BadRequestException(
+        error?.message || 'Failed to login. Please check your credentials and try again.',
+      );
     }
-
-    // Check if admin user is active
-    if (!adminUser.isActive) {
-      throw new UnauthorizedException('Admin account is inactive');
-    }
-
-    // Verify password
-    const isPasswordValid = await bcrypt.compare(dto.password, adminUser.passwordHash);
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    // Check if admin user has admin role
-    const admin = await this.adminsRepository.findOne({
-      where: { adminUserId: adminUser.id },
-    });
-
-    if (!admin) {
-      throw new UnauthorizedException('Access denied. Admin privileges required.');
-    }
-
-    // Generate tokens
-    const tokens = await this.generateTokens(adminUser.id, normalizedMobile);
-
-    return {
-      ...tokens,
-      user: {
-        id: adminUser.id,
-        mobileNumber: adminUser.mobileNumber,
-        isVerified: true, // Admin users are always verified
-        profileData: adminUser.profileData,
-        userType: 'owner' as const, // Admin users don't have userType, use 'owner' as default
-        agencyName: undefined,
-        agencyDescription: undefined,
-        agencyLogoUrl: undefined,
-        agencyBannerUrl: undefined,
-        agencyAddress: undefined,
-        agencyWorkingHours: undefined,
-        createdAt: adminUser.createdAt,
-        updatedAt: adminUser.updatedAt,
-      },
-    };
   }
 
   async forgotPassword(mobileNumber: string): Promise<{ message: string; resetCode?: string }> {

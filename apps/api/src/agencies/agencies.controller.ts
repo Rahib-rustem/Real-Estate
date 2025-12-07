@@ -1,0 +1,110 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Param,
+  Body,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { AgenciesService, CreateAgencyDto, UpdateAgencyDto } from './agencies.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AdminGuard } from '../admin/guards/admin.guard';
+
+@ApiTags('agencies')
+@Controller('admin/agencies')
+@UseGuards(JwtAuthGuard, AdminGuard)
+@ApiBearerAuth()
+export class AgenciesController {
+  constructor(private readonly agenciesService: AgenciesService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new agency' })
+  async create(@Body() dto: CreateAgencyDto) {
+    return this.agenciesService.create(dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all agencies' })
+  async findAll(@Query('includeInactive') includeInactive?: string) {
+    return this.agenciesService.findAll(includeInactive === 'true');
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get agency by ID' })
+  async findOne(@Param('id') id: string) {
+    return this.agenciesService.findOne(id);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update agency' })
+  async update(@Param('id') id: string, @Body() dto: UpdateAgencyDto) {
+    return this.agenciesService.update(id, dto);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete agency' })
+  async delete(@Param('id') id: string) {
+    await this.agenciesService.delete(id);
+    return { message: 'Agency deleted successfully' };
+  }
+
+  @Post(':id/members/:customerId')
+  @ApiOperation({ summary: 'Add a member to agency' })
+  async addMember(
+    @Param('id') agencyId: string,
+    @Param('customerId') customerId: string,
+  ) {
+    return this.agenciesService.addMember(agencyId, customerId);
+  }
+
+  @Delete(':id/members/:customerId')
+  @ApiOperation({ summary: 'Remove a member from agency' })
+  async removeMember(
+    @Param('id') agencyId: string,
+    @Param('customerId') customerId: string,
+  ) {
+    await this.agenciesService.removeMember(agencyId, customerId);
+    return { message: 'Member removed successfully' };
+  }
+
+  @Get(':id/members')
+  @ApiOperation({ summary: 'Get all members of an agency' })
+  async getMembers(@Param('id') agencyId: string) {
+    return this.agenciesService.getAgencyMembers(agencyId);
+  }
+
+  @Get('agents/available')
+  @ApiOperation({ summary: 'Get available agent users (not joined to any agency)' })
+  async getAvailableAgents() {
+    return this.agenciesService.getAgentUsers(false);
+  }
+
+  @Get('agents/search')
+  @ApiOperation({ summary: 'Search agent by mobile number' })
+  async searchAgent(@Query('mobileNumber') mobileNumber: string) {
+    if (!mobileNumber) {
+      return null;
+    }
+    return this.agenciesService.searchAgentsByMobile(mobileNumber);
+  }
+
+  @Post(':id/join-requests')
+  @ApiOperation({ summary: 'Send join request to an agent' })
+  async sendJoinRequest(
+    @Param('id') agencyId: string,
+    @Body() body: { customerId: string; message?: string },
+  ) {
+    return this.agenciesService.sendJoinRequest(agencyId, body.customerId, body.message);
+  }
+
+  @Get(':id/join-requests/pending')
+  @ApiOperation({ summary: 'Get pending join requests for an agency' })
+  async getPendingRequests(@Param('id') agencyId: string) {
+    return this.agenciesService.getAgencyPendingRequests(agencyId);
+  }
+}
+

@@ -9,6 +9,7 @@ import { ListingsModule } from './listings/listings.module';
 import { MediaModule } from './media/media.module';
 import { PromotionsModule } from './promotions/promotions.module';
 import { AdminModule } from './admin/admin.module';
+import { AgenciesModule } from './agencies/agencies.module';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
@@ -52,6 +53,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     MediaModule,
     PromotionsModule,
     AdminModule,
+    AgenciesModule,
   ],
   // Global JWT guard is commented out to allow public endpoints
   // Individual routes can use @UseGuards(JwtAuthGuard) or @Public() decorator

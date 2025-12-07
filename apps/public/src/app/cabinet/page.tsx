@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getCurrentUser, isLoggedIn, getMyListings } from '@/lib/api';
+import { getCurrentUser, isLoggedIn, getMyListings, getMyJoinRequests, approveJoinRequest, rejectJoinRequest, getMyAgency } from '@/lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { ListingCard } from '@/components/ListingCard';
 import { useEffect } from 'react';
@@ -16,6 +16,8 @@ export default function CabinetPage() {
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [joinRequests, setJoinRequests] = useState<any[]>([]);
+  const [myAgency, setMyAgency] = useState<any | null>(null);
 
   useEffect(() => {
     if (!isLoggedIn()) {
@@ -31,7 +33,53 @@ export default function CabinetPage() {
 
     setUser(currentUser);
     loadListings();
+    if (currentUser?.userType === 'agent') {
+      loadJoinRequests();
+      loadMyAgency();
+    }
   }, [router]);
+
+  const loadJoinRequests = async () => {
+    try {
+      const data = await getMyJoinRequests();
+      setJoinRequests(data);
+    } catch (err) {
+      console.error('Error loading join requests:', err);
+    }
+  };
+
+  const loadMyAgency = async () => {
+    try {
+      const agency = await getMyAgency();
+      setMyAgency(agency);
+    } catch (err) {
+      console.error('Error loading agency:', err);
+    }
+  };
+
+  const handleApproveRequest = async (requestId: string) => {
+    try {
+      await approveJoinRequest(requestId);
+      await loadJoinRequests();
+      await loadMyAgency();
+      alert('Join request approved! You are now a member of the agency.');
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to approve join request');
+    }
+  };
+
+  const handleRejectRequest = async (requestId: string) => {
+    if (!confirm('Are you sure you want to reject this join request?')) {
+      return;
+    }
+    try {
+      await rejectJoinRequest(requestId);
+      await loadJoinRequests();
+      alert('Join request rejected.');
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to reject join request');
+    }
+  };
 
   useEffect(() => {
     if (activeTab === 'listings') {
@@ -158,6 +206,74 @@ export default function CabinetPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Agency Section (for agents only) */}
+              {user?.userType === 'agent' && (
+                <div className="border-t border-gray-200 pt-6 mt-6">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Agentlik</h3>
+                  {myAgency ? (
+                    <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold text-gray-900">{myAgency.name}</div>
+                          {myAgency.description && (
+                            <div className="text-sm text-gray-600 mt-1">{myAgency.description}</div>
+                          )}
+                          {myAgency.address && (
+                            <div className="text-sm text-gray-600 mt-1">{myAgency.address}</div>
+                          )}
+                        </div>
+                        <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">
+                          Member
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                      <p className="text-gray-600 mb-3">You are not a member of any agency yet.</p>
+                      {joinRequests.length > 0 && (
+                        <div className="space-y-3 mt-4">
+                          <h4 className="font-semibold text-gray-900">Pending Join Requests:</h4>
+                          {joinRequests.map((request) => (
+                            <div key={request.id} className="p-4 bg-white border border-gray-200 rounded-lg">
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <div className="font-medium text-gray-900">{request.agency?.name}</div>
+                                  {request.agency?.description && (
+                                    <div className="text-sm text-gray-600 mt-1">{request.agency.description}</div>
+                                  )}
+                                  {request.message && (
+                                    <div className="text-sm text-gray-700 mt-2 italic">
+                                      "{request.message}"
+                                    </div>
+                                  )}
+                                  <div className="text-xs text-gray-500 mt-2">
+                                    Received: {new Date(request.createdAt).toLocaleDateString()}
+                                  </div>
+                                </div>
+                                <div className="flex space-x-2">
+                                  <button
+                                    onClick={() => handleApproveRequest(request.id)}
+                                    className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm"
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    onClick={() => handleRejectRequest(request.id)}
+                                    className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm"
+                                  >
+                                    Reject
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Əməliyyat tarixçəsi */}
               <div className="border-t border-gray-200 pt-6 mt-6">

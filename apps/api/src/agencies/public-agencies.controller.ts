@@ -1,0 +1,70 @@
+import {
+  Controller,
+  Get,
+  Param,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { AgenciesService } from './agencies.service';
+import { Public } from '../auth/decorators/public.decorator';
+import { ListingsService } from '../listings/listings.service';
+import { ListingStatus } from '@apartments/shared';
+
+@ApiTags('public-agencies')
+@Controller('agencies')
+export class PublicAgenciesController {
+  constructor(
+    private readonly agenciesService: AgenciesService,
+    @Inject(forwardRef(() => ListingsService))
+    private readonly listingsService: ListingsService,
+  ) {}
+
+  @Get(':id')
+  @Public()
+  @ApiOperation({ summary: 'Get agency by ID (public)' })
+  async findOne(@Param('id') id: string) {
+    return this.agenciesService.findOne(id);
+  }
+
+  @Get(':id/listings')
+  @Public()
+  @ApiOperation({ summary: 'Get all listings from an agency (all member agents)' })
+  async getAgencyListings(@Param('id') id: string) {
+    const agency = await this.agenciesService.findOne(id);
+    if (!agency || !agency.isActive) {
+      return { data: [], total: 0, page: 1, limit: 100, totalPages: 0 };
+    }
+
+    // Get all active members of the agency
+    const members = await this.agenciesService.getAgencyMembers(id);
+    const memberIds = members.map((m) => m.customerId);
+
+    if (memberIds.length === 0) {
+      return { data: [], total: 0, page: 1, limit: 100, totalPages: 0 };
+    }
+
+    // Get all published listings from all member agents
+    // Note: We need to modify getListings to support multiple ownerIds
+    // For now, we'll fetch listings for each member and combine
+    const allListings = [];
+    for (const memberId of memberIds) {
+      const response = await this.listingsService.findAll({
+        ownerId: memberId,
+        status: ListingStatus.PUBLISHED,
+        page: 1,
+        limit: 1000,
+      });
+      allListings.push(...response.data);
+    }
+
+    return {
+      data: allListings,
+      total: allListings.length,
+      page: 1,
+      limit: 100,
+      totalPages: 1,
+    };
+  }
+}
+

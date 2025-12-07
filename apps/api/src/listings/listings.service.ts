@@ -3,10 +3,13 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  Inject,
+  forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Listing, Address, Media, Customer } from '@apartments/database';
+import { AgenciesService } from '../agencies/agencies.service';
 import {
   CreateListingDto,
   UpdateListingDto,
@@ -28,6 +31,8 @@ export class ListingsService {
     private mediaRepository: Repository<Media>,
     @InjectRepository(Customer)
     private customersRepository: Repository<Customer>,
+    @Inject(forwardRef(() => AgenciesService))
+    private agenciesService: AgenciesService,
   ) {}
 
   async create(userId: string, dto: any): Promise<ListingResponse> {
@@ -170,7 +175,7 @@ export class ListingsService {
       const [listings, total] = await queryBuilder.getManyAndCount();
 
       return {
-        data: listings.map((listing) => this.toResponse(listing)),
+        data: await Promise.all(listings.map((listing) => this.toResponse(listing))),
         total,
         page,
         limit,
@@ -194,7 +199,7 @@ export class ListingsService {
       throw new NotFoundException('Listing not found');
     }
 
-    return this.toResponse(listing);
+    return await this.toResponse(listing);
   }
 
   async update(
@@ -327,8 +332,8 @@ export class ListingsService {
       .take(limit)
       .getManyAndCount();
 
-    const listingResponses: ListingResponse[] = listings.map((listing) =>
-      this.toResponse(listing),
+    const listingResponses: ListingResponse[] = await Promise.all(
+      listings.map((listing) => this.toResponse(listing)),
     );
 
     return {
@@ -340,8 +345,27 @@ export class ListingsService {
     };
   }
 
-  private toResponse(listing: Listing): ListingResponse {
+  private async toResponse(listing: Listing): Promise<ListingResponse> {
     const owner = listing.owner as any;
+    
+    // Only show agency info if:
+    // 1. Listing was created by an agent (ownerType === 'agent')
+    // 2. Owner user is an agent (userType === 'agent')
+    // 3. Owner has an active, approved agency membership
+    let agency = null;
+    if (listing.ownerType === 'agent' && owner && owner.userType === 'agent') {
+      try {
+        agency = await this.agenciesService.getCustomerAgency(owner.id);
+        // Only show agency if it exists and is active
+        if (agency && !agency.isActive) {
+          agency = null;
+        }
+      } catch (error) {
+        // If agency check fails, continue without agency info
+        console.error('Error fetching agency for customer:', error);
+      }
+    }
+    
     return {
       id: listing.id,
       ownerId: listing.ownerId,
@@ -379,12 +403,14 @@ export class ListingsService {
         isVerified: owner.isVerified,
         profileData: owner.profileData,
         userType: (owner.userType || 'owner') as 'owner' | 'agent',
-        agencyName: owner.agencyName,
-        agencyDescription: owner.agencyDescription,
-        agencyLogoUrl: owner.agencyLogoUrl,
-        agencyBannerUrl: owner.agencyBannerUrl,
-        agencyAddress: owner.agencyAddress,
-        agencyWorkingHours: owner.agencyWorkingHours,
+        // Include agency info if agent belongs to an agency, otherwise individual agent info
+        agencyName: agency ? agency.name : undefined,
+        agencyDescription: agency ? agency.description : undefined,
+        agencyLogoUrl: agency ? agency.logoUrl : undefined,
+        agencyBannerUrl: agency ? agency.bannerUrl : undefined,
+        agencyAddress: agency ? agency.address : undefined,
+        agencyWorkingHours: agency ? agency.workingHours : undefined,
+        agencyId: agency ? agency.id : undefined, // Add agencyId for linking
         createdAt: owner.createdAt,
         updatedAt: owner.updatedAt,
       } : undefined,

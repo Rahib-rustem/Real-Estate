@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { ListingCard } from '@/components/ListingCard';
-import { Header } from '@/components/Header';
 import { PropertyCategoryFilter } from '@/components/PropertyCategoryFilter';
 import { getListings } from '@/lib/api';
 import { ListingResponse, PropertyCategory } from '@apartments/shared';
@@ -40,10 +39,7 @@ export default async function Home({ searchParams }: HomeProps) {
   }
 
   return (
-    <div className="min-h-screen bg-warm">
-      {/* Sticky Header */}
-      <Header />
-
+    <div className="bg-warm min-h-full">
       {/* Search Bar */}
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -142,54 +138,6 @@ export default async function Home({ searchParams }: HomeProps) {
           </>
         )}
       </main>
-
-      {/* Footer */}
-      <footer className="bg-white border-t border-gray-200 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div>
-              <div className="flex items-center space-x-2 mb-4">
-                <div className="w-8 h-8 bg-primary-900 rounded-lg flex items-center justify-center">
-                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                  </svg>
-                </div>
-                <span className="text-lg font-bold text-primary-900">Daşınmaz Əmlak</span>
-              </div>
-              <p className="text-sm text-primary-600">
-                Daşınmaz əmlak alqı-satqısı və icarəsi üzrə etibarlı platformanız
-              </p>
-            </div>
-            <div>
-              <h3 className="font-semibold text-primary-900 mb-4">Alıcılar üçün</h3>
-              <ul className="space-y-2 text-sm text-primary-600">
-                <li><a href="#" className="hover:text-primary-900 transition-colors">Əmlak axtar</a></li>
-                <li><a href="#" className="hover:text-primary-900 transition-colors">Yeni tikililər</a></li>
-                <li><a href="#" className="hover:text-primary-900 transition-colors">İpoteka kalkulyatoru</a></li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="font-semibold text-primary-900 mb-4">Satıcılar üçün</h3>
-              <ul className="space-y-2 text-sm text-primary-600">
-                <li><Link href="/create" className="hover:text-primary-900 transition-colors">Elan yerləşdir</Link></li>
-                <li><a href="#" className="hover:text-primary-900 transition-colors">Qiymət təyin et</a></li>
-                <li><a href="#" className="hover:text-primary-900 transition-colors">Satıcı məlumatları</a></li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="font-semibold text-primary-900 mb-4">Şirkət</h3>
-              <ul className="space-y-2 text-sm text-primary-600">
-                <li><a href="#" className="hover:text-primary-900 transition-colors">Haqqımızda</a></li>
-                <li><a href="#" className="hover:text-primary-900 transition-colors">Əlaqə</a></li>
-                <li><a href="#" className="hover:text-primary-900 transition-colors">Şərtlər və Məxfilik</a></li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-gray-200 mt-8 pt-8 text-center text-sm text-primary-600">
-            <p>&copy; 2024 Daşınmaz Əmlak Platforması. Bütün hüquqlar qorunur.</p>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

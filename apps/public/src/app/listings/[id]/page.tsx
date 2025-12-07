@@ -22,11 +22,11 @@ export default async function ListingPage({
   }
 
   return (
-    <main className="min-h-screen p-8">
+    <div className="p-8">
       <div className="max-w-6xl mx-auto">
         <ListingDetail listing={listing} />
       </div>
-    </main>
+    </div>
   );
 }
 

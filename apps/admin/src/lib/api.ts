@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { ListingResponse, ListingStatus, AuditLog, AuthResponse, OtpRequestDto, OtpVerifyDto, User } from '@apartments/shared';
+import { ListingResponse, ListingStatus, AuditLog, AuthResponse, OtpRequestDto, OtpVerifyDto, User, Agency } from '@apartments/shared';
 
 const api = axios.create({
   baseURL: '/api',
@@ -110,6 +110,94 @@ export async function getAuditLogs(
   const response = await api.get('/admin/audit-logs', {
     params: { entityType, entityId, limit },
   });
+  return response.data;
+}
+
+// Agency endpoints
+export interface CreateAgencyDto {
+  name: string;
+  description?: string;
+  logoUrl?: string;
+  bannerUrl?: string;
+  address?: string;
+  workingHours?: string;
+}
+
+export interface UpdateAgencyDto {
+  name?: string;
+  description?: string;
+  logoUrl?: string;
+  bannerUrl?: string;
+  address?: string;
+  workingHours?: string;
+  isActive?: boolean;
+}
+
+export async function getAgencies(includeInactive?: boolean): Promise<Agency[]> {
+  const response = await api.get('/admin/agencies', {
+    params: includeInactive ? { includeInactive: 'true' } : {},
+  });
+  return response.data;
+}
+
+export async function getAgency(id: string): Promise<Agency> {
+  const response = await api.get(`/admin/agencies/${id}`);
+  return response.data;
+}
+
+export async function createAgency(data: CreateAgencyDto): Promise<Agency> {
+  const response = await api.post('/admin/agencies', data);
+  return response.data;
+}
+
+export async function updateAgency(id: string, data: UpdateAgencyDto): Promise<Agency> {
+  const response = await api.put(`/admin/agencies/${id}`, data);
+  return response.data;
+}
+
+export async function deleteAgency(id: string): Promise<void> {
+  await api.delete(`/admin/agencies/${id}`);
+}
+
+export async function addAgencyMember(agencyId: string, customerId: string): Promise<any> {
+  const response = await api.post(`/admin/agencies/${agencyId}/members/${customerId}`);
+  return response.data;
+}
+
+export async function removeAgencyMember(agencyId: string, customerId: string): Promise<void> {
+  await api.delete(`/admin/agencies/${agencyId}/members/${customerId}`);
+}
+
+export async function getAgencyMembers(agencyId: string): Promise<any[]> {
+  const response = await api.get(`/admin/agencies/${agencyId}/members`);
+  return response.data;
+}
+
+export async function getAvailableAgents(): Promise<User[]> {
+  const response = await api.get('/admin/agencies/agents/available');
+  return response.data;
+}
+
+// Search agent by mobile number
+export async function searchAgent(mobileNumber: string): Promise<User | null> {
+  const response = await api.get('/admin/agencies/agents/search', {
+    params: { mobileNumber },
+  });
+  return response.data;
+}
+
+// Send join request to agent
+export async function sendJoinRequest(agencyId: string, customerId: string, message?: string): Promise<any> {
+  const response = await api.post(`/admin/agencies/${agencyId}/join-requests`, {
+    customerId,
+    message,
+  });
+  return response.data;
+}
+
+// Get pending join requests for an agency
+export async function getAgencyPendingRequests(agencyId: string): Promise<any[]> {
+  const response = await api.get(`/admin/agencies/${agencyId}/join-requests/pending`);
   return response.data;
 }
 
