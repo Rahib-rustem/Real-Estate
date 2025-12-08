@@ -13,3 +13,6 @@ export * from './entities/agency.entity';
 export * from './entities/agency-member.entity';
 export * from './entities/agency-join-request.entity';
 
+// Explicitly export enum and entity for better TypeScript support
+export { JoinRequestStatus, AgencyJoinRequest } from './entities/agency-join-request.entity';
+

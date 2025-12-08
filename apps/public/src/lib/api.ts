@@ -139,8 +139,19 @@ export async function updateProfile(profileData: {
 
 // Join request functions for agents
 export async function getMyJoinRequests(): Promise<any[]> {
-  const response = await api.get('/users/me/join-requests');
-  return response.data;
+  console.log('[API] getMyJoinRequests called');
+  console.log('[API] Auth token exists:', !!localStorage.getItem('authToken'));
+  
+  try {
+    const response = await api.get('/users/me/join-requests');
+    console.log('[API] ✅ Response status:', response.status);
+    console.log('[API] ✅ Response data:', response.data);
+    return response.data;
+  } catch (error: any) {
+    console.error('[API] ❌ Error in getMyJoinRequests:', error);
+    console.error('[API] Error response:', error.response);
+    throw error;
+  }
 }
 
 export async function approveJoinRequest(requestId: string): Promise<any> {
@@ -155,6 +166,25 @@ export async function rejectJoinRequest(requestId: string): Promise<void> {
 export async function getMyAgency(): Promise<any | null> {
   const response = await api.get('/users/me/agency');
   return response.data;
+}
+
+// Get current user data from backend (to refresh localStorage)
+export async function getCurrentUserFromApi(): Promise<any> {
+  const response = await api.get('/users/me');
+  const userData = response.data;
+  
+  // Update localStorage with fresh data
+  if (typeof window !== 'undefined') {
+    const currentUser = getCurrentUser();
+    const updatedUser = {
+      ...currentUser,
+      ...userData,
+      userType: userData.userType || 'owner', // Ensure userType is set
+    };
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+  }
+  
+  return userData;
 }
 
 export async function getAgencyListings(agencyId: string, filters?: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {

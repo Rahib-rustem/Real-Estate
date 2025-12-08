@@ -1,7 +1,13 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Agency, AgencyMember, Customer, AgencyJoinRequest, JoinRequestStatus } from '@apartments/database';
+import {
+  Agency,
+  AgencyMember,
+  Customer,
+  AgencyJoinRequest,
+  JoinRequestStatus,
+} from '@apartments/database';
 
 export interface CreateAgencyDto {
   name: string;
@@ -145,12 +151,14 @@ export class AgenciesService {
   }
 
   async getAgentUsers(includeJoined = false): Promise<Customer[]> {
-    const query = this.customersRepository.createQueryBuilder('customer')
+    const query = this.customersRepository
+      .createQueryBuilder('customer')
       .where('customer.user_type = :userType', { userType: 'agent' });
 
     if (!includeJoined) {
       // Only return agents who haven't joined any agency
-      query.leftJoin('customer.agencyMemberships', 'membership')
+      query
+        .leftJoin('customer.agencyMemberships', 'membership')
         .andWhere('membership.id IS NULL OR membership.is_active = false');
     }
 
@@ -167,7 +175,11 @@ export class AgenciesService {
   }
 
   // Send join request from agency to agent
-  async sendJoinRequest(agencyId: string, customerId: string, message?: string): Promise<AgencyJoinRequest> {
+  async sendJoinRequest(
+    agencyId: string,
+    customerId: string,
+    message?: string,
+  ): Promise<AgencyJoinRequest> {
     const agency = await this.findOne(agencyId);
     if (!agency) {
       throw new NotFoundException('Agency not found');
@@ -211,11 +223,21 @@ export class AgenciesService {
 
   // Get join requests for an agent
   async getAgentJoinRequests(customerId: string): Promise<AgencyJoinRequest[]> {
-    return this.joinRequestsRepository.find({
+    console.log('[AgenciesService] getAgentJoinRequests called for customerId:', customerId);
+
+    const requests = await this.joinRequestsRepository.find({
       where: { customerId, status: JoinRequestStatus.PENDING },
       relations: ['agency'],
       order: { createdAt: 'DESC' },
     });
+
+    console.log(
+      '[AgenciesService] Found',
+      requests.length,
+      'pending join requests for customer',
+      customerId,
+    );
+    return requests;
   }
 
   // Approve join request (agent approves agency's request)
@@ -274,4 +296,3 @@ export class AgenciesService {
     });
   }
 }
-

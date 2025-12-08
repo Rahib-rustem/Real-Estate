@@ -29,10 +29,19 @@ export class UserJoinRequestsController {
   @Get('join-requests')
   @ApiOperation({ summary: 'Get join requests for current agent user' })
   async getMyJoinRequests(@CurrentUser() customer: Customer) {
+    console.log('[UserJoinRequestsController] getMyJoinRequests called for customer:', {
+      id: customer.id,
+      mobileNumber: customer.mobileNumber,
+      userType: customer.userType,
+    });
+
     if (customer.userType !== 'agent') {
       throw new BadRequestException('Only agent users can receive join requests');
     }
-    return this.agenciesService.getAgentJoinRequests(customer.id);
+
+    const requests = await this.agenciesService.getAgentJoinRequests(customer.id);
+    console.log('[UserJoinRequestsController] Found join requests:', requests.length, requests);
+    return requests;
   }
 
   @Post('join-requests/:requestId/approve')
@@ -61,7 +70,7 @@ export class UserJoinRequestsController {
   }
 
   @Get('agency')
-  @ApiOperation({ summary: 'Get current user\'s agency (if agent and member)' })
+  @ApiOperation({ summary: "Get current user's agency (if agent and member)" })
   async getMyAgency(@CurrentUser() customer: Customer) {
     if (customer.userType !== 'agent') {
       return null;
@@ -69,4 +78,3 @@ export class UserJoinRequestsController {
     return this.agenciesService.getCustomerAgency(customer.id);
   }
 }
-

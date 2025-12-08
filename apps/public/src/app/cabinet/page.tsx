@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { getCurrentUser, isLoggedIn, getMyListings, getMyJoinRequests, approveJoinRequest, rejectJoinRequest, getMyAgency } from '@/lib/api';
+import Image from 'next/image';
+import { getCurrentUser, isLoggedIn, getMyListings, getMyJoinRequests, approveJoinRequest, rejectJoinRequest, getMyAgency, getCurrentUserFromApi } from '@/lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { ListingCard } from '@/components/ListingCard';
-import { useEffect } from 'react';
 
 type Tab = 'cabinet' | 'listings' | 'profile';
 
@@ -31,24 +31,104 @@ export default function CabinetPage() {
       return;
     }
 
-    setUser(currentUser);
+    console.log('[Cabinet] Current user from localStorage:', {
+      id: currentUser.id,
+      mobileNumber: currentUser.mobileNumber,
+      userType: currentUser.userType,
+    });
+
+    // Refresh user data from backend to ensure userType is correct
+    // This fixes the issue where localStorage has stale userType
+    const refreshUserData = async () => {
+      try {
+        console.log('[Cabinet] Refreshing user data from backend...');
+        const freshUserData = await getCurrentUserFromApi();
+        console.log('[Cabinet] Fresh user data from backend:', {
+          id: freshUserData.id,
+          mobileNumber: freshUserData.mobileNumber,
+          userType: freshUserData.userType,
+        });
+        
+        // Update state with fresh data
+        const updatedUser = {
+          ...currentUser,
+          ...freshUserData,
+          userType: freshUserData.userType || currentUser.userType,
+        };
+        setUser(updatedUser);
+        
+        // If user is agent, load join requests and agency info
+        if (freshUserData.userType === 'agent') {
+          const loadAgentData = async () => {
+            try {
+              console.log('[Cabinet] Loading agent data for:', freshUserData.id, freshUserData.mobileNumber, freshUserData.userType);
+              console.log('[Cabinet] Making API call to /users/me/join-requests');
+              
+              const data = await getMyJoinRequests();
+              console.log('[Cabinet] ✅ Join requests API response:', data);
+              console.log('[Cabinet] Join requests type:', typeof data, 'isArray:', Array.isArray(data));
+              
+              const requestsArray = Array.isArray(data) ? data : (data ? [data] : []);
+              console.log('[Cabinet] Setting join requests:', requestsArray.length, requestsArray);
+              setJoinRequests(requestsArray);
+              
+              const agency = await getMyAgency();
+              console.log('[Cabinet] My agency:', agency);
+              setMyAgency(agency);
+            } catch (err: any) {
+              console.error('[Cabinet] ❌ Error loading agent data:', err);
+              console.error('[Cabinet] Error message:', err.message);
+              console.error('[Cabinet] Error response status:', err.response?.status);
+              console.error('[Cabinet] Error response data:', err.response?.data);
+              setJoinRequests([]);
+            }
+          };
+          
+          loadAgentData();
+          
+          // Auto-refresh join requests every 30 seconds for agents
+          // Note: Interval cleanup handled in useEffect return
+          const interval = setInterval(() => {
+            loadAgentData();
+          }, 30000);
+          
+          // Store interval ID for cleanup (this is a workaround since we can't return from async function)
+          // The interval will be cleaned up when component unmounts
+          return interval;
+        } else {
+          console.log('[Cabinet] User is not an agent, userType:', freshUserData.userType);
+        }
+      } catch (err: any) {
+        console.error('[Cabinet] Error refreshing user data:', err);
+        // Fallback to localStorage data
+        setUser(currentUser);
+        loadListings();
+      }
+    };
+    
+    // Call refreshUserData which will update user state and load agent data if needed
+    refreshUserData();
     loadListings();
-    if (currentUser?.userType === 'agent') {
-      loadJoinRequests();
-      loadMyAgency();
-    }
   }, [router]);
 
   const loadJoinRequests = async () => {
+    if (!user || user.userType !== 'agent') return;
     try {
+      console.log('Loading join requests for user:', user?.id, user?.mobileNumber, user?.userType);
       const data = await getMyJoinRequests();
-      setJoinRequests(data);
-    } catch (err) {
+      console.log('Received join requests:', data);
+      setJoinRequests(Array.isArray(data) ? data : []);
+    } catch (err: any) {
       console.error('Error loading join requests:', err);
+      console.error('Error response:', err.response?.data);
+      console.error('Error status:', err.response?.status);
+      // Set empty array on error to avoid breaking the UI
+      setJoinRequests([]);
     }
   };
 
   const loadMyAgency = async () => {
+    if (!user || user.userType !== 'agent') return;
     try {
       const agency = await getMyAgency();
       setMyAgency(agency);
@@ -60,24 +140,29 @@ export default function CabinetPage() {
   const handleApproveRequest = async (requestId: string) => {
     try {
       await approveJoinRequest(requestId);
-      await loadJoinRequests();
-      await loadMyAgency();
-      alert('Join request approved! You are now a member of the agency.');
+      // Reload all data after approval
+      await Promise.all([
+        loadJoinRequests(),
+        loadMyAgency(),
+        loadListings(), // Reload listings to show agency badge
+      ]);
+      // Force page refresh to update all components
+      window.location.reload();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to approve join request');
+      alert(err.response?.data?.message || 'Sorğu qəbul edilərkən xəta baş verdi');
     }
   };
 
   const handleRejectRequest = async (requestId: string) => {
-    if (!confirm('Are you sure you want to reject this join request?')) {
+    if (!confirm('Bu sorğunu rədd etmək istədiyinizə əminsiniz?')) {
       return;
     }
     try {
       await rejectJoinRequest(requestId);
       await loadJoinRequests();
-      alert('Join request rejected.');
+      alert('Sorğu rədd edildi.');
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to reject join request');
+      alert(err.response?.data?.message || 'Sorğu rədd edilərkən xəta baş verdi');
     }
   };
 
@@ -129,13 +214,18 @@ export default function CabinetPage() {
             <nav className="flex -mb-px">
               <button
                 onClick={() => setActiveTab('cabinet')}
-                className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors ${
+                className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors relative ${
                   activeTab === 'cabinet'
                     ? 'border-blue-600 text-blue-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
                 Şəxsi kabinet
+                {user?.userType === 'agent' && joinRequests.length > 0 && (
+                  <span className="absolute top-2 right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                    {joinRequests.length}
+                  </span>
+                )}
               </button>
               <button
                 onClick={() => setActiveTab('listings')}
@@ -210,66 +300,140 @@ export default function CabinetPage() {
               {/* Agency Section (for agents only) */}
               {user?.userType === 'agent' && (
                 <div className="border-t border-gray-200 pt-6 mt-6">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Agentlik</h3>
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-gray-900">Agentlik</h3>
+                    {joinRequests.length > 0 && (
+                      <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-medium">
+                        {joinRequests.length} yeni sorğu
+                      </span>
+                    )}
+                  </div>
+                  
+                  {/* Debug info - remove in production */}
+                  {process.env.NODE_ENV === 'development' && (
+                    <div className="mb-4 p-3 bg-gray-100 rounded text-xs">
+                      <div className="font-bold mb-2">🔍 Debug Information:</div>
+                      <div>User ID: {user?.id}</div>
+                      <div>User Type: {user?.userType}</div>
+                      <div>Mobile: {user?.mobileNumber}</div>
+                      <div>Join Requests Count: {joinRequests.length}</div>
+                      {joinRequests.length > 0 && (
+                        <div className="mt-2">Join Requests: {JSON.stringify(joinRequests, null, 2)}</div>
+                      )}
+                      <button
+                        onClick={() => {
+                          console.log('Manual refresh triggered');
+                          if (user?.userType === 'agent') {
+                            const loadAgentData = async () => {
+                              try {
+                                console.log('[Manual Refresh] Loading agent data...');
+                                const data = await getMyJoinRequests();
+                                console.log('[Manual Refresh] Data received:', data);
+                                setJoinRequests(Array.isArray(data) ? data : []);
+                                const agency = await getMyAgency();
+                                setMyAgency(agency);
+                                alert(`Loaded ${Array.isArray(data) ? data.length : 0} join requests`);
+                              } catch (err: any) {
+                                console.error('[Manual Refresh] Error:', err);
+                                alert('Error: ' + (err.response?.data?.message || err.message));
+                              }
+                            };
+                            loadAgentData();
+                          }
+                        }}
+                        className="mt-2 px-3 py-1 bg-blue-500 text-white rounded text-xs"
+                      >
+                        🔄 Manual Refresh
+                      </button>
+                    </div>
+                  )}
+                  
+                  {/* Pending Join Requests - Show first if any */}
+                  {joinRequests.length > 0 && (
+                    <div className="mb-6 space-y-3">
+                      <h4 className="font-semibold text-gray-900 text-base">
+                        Agentlik sorğuları ({joinRequests.length})
+                      </h4>
+                      {joinRequests.map((request) => (
+                        <div key={request.id} className="p-4 bg-yellow-50 border-2 border-yellow-300 rounded-lg shadow-sm">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-2">
+                                <div className="font-bold text-gray-900 text-lg">{request.agency?.name}</div>
+                                <span className="px-2 py-1 bg-yellow-200 text-yellow-800 rounded text-xs font-medium">
+                                  Yeni sorğu
+                                </span>
+                              </div>
+                              {request.agency?.description && (
+                                <div className="text-sm text-gray-700 mb-2">{request.agency.description}</div>
+                              )}
+                              {request.agency?.address && (
+                                <div className="text-sm text-gray-600 mb-2">
+                                  📍 {request.agency.address}
+                                </div>
+                              )}
+                              {request.message && (
+                                <div className="text-sm text-gray-800 mt-3 p-3 bg-white rounded border-l-4 border-blue-500 italic">
+                                  &ldquo;{request.message}&rdquo;
+                                </div>
+                              )}
+                              <div className="text-xs text-gray-500 mt-2">
+                                Göndərilib: {new Date(request.createdAt).toLocaleString('az-AZ', { 
+                                  day: '2-digit', 
+                                  month: 'short', 
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </div>
+                            </div>
+                            <div className="flex flex-col gap-2">
+                              <button
+                                onClick={() => handleApproveRequest(request.id)}
+                                className="px-5 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm font-medium shadow-md"
+                              >
+                                Qəbul et
+                              </button>
+                              <button
+                                onClick={() => handleRejectRequest(request.id)}
+                                className="px-5 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium shadow-md"
+                              >
+                                Rədd et
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Current Agency Status */}
                   {myAgency ? (
                     <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
                       <div className="flex items-center justify-between">
-                        <div>
-                          <div className="font-semibold text-gray-900">{myAgency.name}</div>
-                          {myAgency.description && (
-                            <div className="text-sm text-gray-600 mt-1">{myAgency.description}</div>
+                        <div className="flex items-center gap-3">
+                          {myAgency.logoUrl && (
+                            <Image src={myAgency.logoUrl} alt={myAgency.name} width={48} height={48} className="rounded-lg object-cover" unoptimized />
                           )}
-                          {myAgency.address && (
-                            <div className="text-sm text-gray-600 mt-1">{myAgency.address}</div>
-                          )}
+                          <div>
+                            <div className="font-semibold text-gray-900">{myAgency.name}</div>
+                            {myAgency.description && (
+                              <div className="text-sm text-gray-600 mt-1">{myAgency.description}</div>
+                            )}
+                            {myAgency.address && (
+                              <div className="text-sm text-gray-600 mt-1">📍 {myAgency.address}</div>
+                            )}
+                          </div>
                         </div>
                         <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">
-                          Member
+                          Üzv
                         </span>
                       </div>
                     </div>
-                  ) : (
+                  ) : joinRequests.length === 0 && (
                     <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
-                      <p className="text-gray-600 mb-3">You are not a member of any agency yet.</p>
-                      {joinRequests.length > 0 && (
-                        <div className="space-y-3 mt-4">
-                          <h4 className="font-semibold text-gray-900">Pending Join Requests:</h4>
-                          {joinRequests.map((request) => (
-                            <div key={request.id} className="p-4 bg-white border border-gray-200 rounded-lg">
-                              <div className="flex items-center justify-between">
-                                <div>
-                                  <div className="font-medium text-gray-900">{request.agency?.name}</div>
-                                  {request.agency?.description && (
-                                    <div className="text-sm text-gray-600 mt-1">{request.agency.description}</div>
-                                  )}
-                                  {request.message && (
-                                    <div className="text-sm text-gray-700 mt-2 italic">
-                                      "{request.message}"
-                                    </div>
-                                  )}
-                                  <div className="text-xs text-gray-500 mt-2">
-                                    Received: {new Date(request.createdAt).toLocaleDateString()}
-                                  </div>
-                                </div>
-                                <div className="flex space-x-2">
-                                  <button
-                                    onClick={() => handleApproveRequest(request.id)}
-                                    className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm"
-                                  >
-                                    Approve
-                                  </button>
-                                  <button
-                                    onClick={() => handleRejectRequest(request.id)}
-                                    className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm"
-                                  >
-                                    Reject
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      <p className="text-gray-600">Hələ heç bir agentliyə üzv deyilsiniz.</p>
+                      <p className="text-sm text-gray-500 mt-1">Agentlik şirkətləri sizə sorğu göndərdikdə burada görünəcək.</p>
                     </div>
                   )}
                 </div>

@@ -33,6 +33,21 @@ export class AgenciesController {
     return this.agenciesService.findAll(includeInactive === 'true');
   }
 
+  @Get('agents/available')
+  @ApiOperation({ summary: 'Get available agent users (not joined to any agency)' })
+  async getAvailableAgents() {
+    return this.agenciesService.getAgentUsers(false);
+  }
+
+  @Get('agents/search')
+  @ApiOperation({ summary: 'Search agent by mobile number' })
+  async searchAgent(@Query('mobileNumber') mobileNumber: string) {
+    if (!mobileNumber) {
+      return null;
+    }
+    return this.agenciesService.searchAgentsByMobile(mobileNumber);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get agency by ID' })
   async findOne(@Param('id') id: string) {
@@ -75,21 +90,6 @@ export class AgenciesController {
   @ApiOperation({ summary: 'Get all members of an agency' })
   async getMembers(@Param('id') agencyId: string) {
     return this.agenciesService.getAgencyMembers(agencyId);
-  }
-
-  @Get('agents/available')
-  @ApiOperation({ summary: 'Get available agent users (not joined to any agency)' })
-  async getAvailableAgents() {
-    return this.agenciesService.getAgentUsers(false);
-  }
-
-  @Get('agents/search')
-  @ApiOperation({ summary: 'Search agent by mobile number' })
-  async searchAgent(@Query('mobileNumber') mobileNumber: string) {
-    if (!mobileNumber) {
-      return null;
-    }
-    return this.agenciesService.searchAgentsByMobile(mobileNumber);
   }
 
   @Post(':id/join-requests')
