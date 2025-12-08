@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Put,
-  Delete,
-  Param,
-  Body,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Body, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AgenciesService, CreateAgencyDto, UpdateAgencyDto } from './agencies.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -69,19 +59,13 @@ export class AgenciesController {
 
   @Post(':id/members/:customerId')
   @ApiOperation({ summary: 'Add a member to agency' })
-  async addMember(
-    @Param('id') agencyId: string,
-    @Param('customerId') customerId: string,
-  ) {
+  async addMember(@Param('id') agencyId: string, @Param('customerId') customerId: string) {
     return this.agenciesService.addMember(agencyId, customerId);
   }
 
   @Delete(':id/members/:customerId')
   @ApiOperation({ summary: 'Remove a member from agency' })
-  async removeMember(
-    @Param('id') agencyId: string,
-    @Param('customerId') customerId: string,
-  ) {
+  async removeMember(@Param('id') agencyId: string, @Param('customerId') customerId: string) {
     await this.agenciesService.removeMember(agencyId, customerId);
     return { message: 'Member removed successfully' };
   }
@@ -107,4 +91,3 @@ export class AgenciesController {
     return this.agenciesService.getAgencyPendingRequests(agencyId);
   }
 }
-
