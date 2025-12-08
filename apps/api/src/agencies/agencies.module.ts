@@ -18,4 +18,3 @@ import { AdminGuard } from '../admin/guards/admin.guard';
   exports: [AgenciesService],
 })
 export class AgenciesModule {}
-

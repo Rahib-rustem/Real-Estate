@@ -388,7 +388,11 @@ export class AuthService {
     };
   }
 
-  async resetPassword(mobileNumber: string, code: string, newPassword: string): Promise<{ message: string }> {
+  async resetPassword(
+    mobileNumber: string,
+    code: string,
+    newPassword: string,
+  ): Promise<{ message: string }> {
     const normalizedMobile = mobileNumber.replace(/\D/g, '');
 
     // Verify reset code
@@ -399,11 +403,11 @@ export class AuthService {
 
     // Find admin user
     let adminUser = await this.adminUsersService.findByMobileNumber(normalizedMobile);
-    
+
     // If admin user doesn't exist, check if we can create the first admin
     if (!adminUser) {
       const existingAdminCount = await this.adminsRepository.count();
-      
+
       // For development: if no admins exist, allow creating first admin via password reset
       // In production, this should not be allowed - users must register first
       if (existingAdminCount === 0) {
@@ -454,7 +458,7 @@ export class AuthService {
     // If admin user exists but doesn't have admin role, check if we can make them the first admin
     if (!admin) {
       const existingAdminCount = await this.adminsRepository.count();
-      
+
       // If no admins exist yet, create super_admin role assignment for this user
       if (existingAdminCount === 0) {
         // Get or create super_admin role

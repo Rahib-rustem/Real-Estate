@@ -1,7 +1,15 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Listing, AuditLog, Admin, Role, Permission, Customer, AdminUser } from '@apartments/database';
+import {
+  Listing,
+  AuditLog,
+  Admin,
+  Role,
+  Permission,
+  Customer,
+  AdminUser,
+} from '@apartments/database';
 import { ListingStatus, PermissionKey, ProfileData } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
 
@@ -139,11 +147,7 @@ export class AdminService {
     return this.auditLogsRepository.save(log);
   }
 
-  async getAuditLogs(
-    entityType?: string,
-    entityId?: string,
-    limit = 100,
-  ): Promise<AuditLog[]> {
+  async getAuditLogs(entityType?: string, entityId?: string, limit = 100): Promise<AuditLog[]> {
     try {
       const where: any = {};
       if (entityType) where.entityType = entityType;
@@ -211,7 +215,11 @@ export class AdminService {
     return this.adminUsersRepository.save(adminUser);
   }
 
-  async assignRoleToAdminUser(adminUserId: string, roleId: string, adminId: string): Promise<Admin> {
+  async assignRoleToAdminUser(
+    adminUserId: string,
+    roleId: string,
+    adminId: string,
+  ): Promise<Admin> {
     const adminUser = await this.adminUsersRepository.findOne({ where: { id: adminUserId } });
     if (!adminUser) {
       throw new NotFoundException('Admin user not found');
@@ -280,5 +288,3 @@ export class AdminService {
     return !!admin;
   }
 }
-
-

@@ -1,13 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Put,
-  Param,
-  Body,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -94,7 +85,7 @@ export class AdminController {
     @CurrentUser() admin: Customer | AdminUser,
   ) {
     const adminUser = await this.adminService.createAdminUser(data);
-    
+
     // Log audit
     await this.adminService.logAction(admin.id, 'admin_user.created', 'admin_user', adminUser.id, {
       mobileNumber: adminUser.mobileNumber,
@@ -128,4 +119,3 @@ export class AdminController {
     return this.adminService.getAllPermissions();
   }
 }
-

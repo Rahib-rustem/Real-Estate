@@ -20,7 +20,10 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request OTP for mobile number (Public users)' })
-  @ApiResponse({ status: 200, description: 'OTP sent successfully (includes OTP in response for development)' })
+  @ApiResponse({
+    status: 200,
+    description: 'OTP sent successfully (includes OTP in response for development)',
+  })
   async requestOtp(@Body() dto: OtpRequestDto): Promise<{ message: string; otp?: string }> {
     return this.authService.requestOtp(dto);
   }
@@ -61,7 +64,9 @@ export class AuthController {
     status: 200,
     description: 'Password reset code sent (includes resetCode in response for development)',
   })
-  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ message: string; resetCode?: string }> {
+  async forgotPassword(
+    @Body() dto: ForgotPasswordDto,
+  ): Promise<{ message: string; resetCode?: string }> {
     return this.authService.forgotPassword(dto.mobileNumber);
   }
 
@@ -82,4 +87,3 @@ export class AuthController {
     return this.authService.refreshToken(refreshToken);
   }
 }
-

@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Inject,
-  forwardRef,
-} from '@nestjs/common';
+import { Controller, Get, Param, Inject, forwardRef } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { AgenciesService } from './agencies.service';
 import { Public } from '../auth/decorators/public.decorator';
@@ -67,4 +61,3 @@ export class PublicAgenciesController {
     };
   }
 }
-

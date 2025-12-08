@@ -38,4 +38,3 @@ export class AdminUsersService {
     return this.adminUsersRepository.save(adminUser);
   }
 }
-

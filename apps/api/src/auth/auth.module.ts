@@ -33,4 +33,3 @@ import { Admin, Role } from '@apartments/database';
   exports: [AuthService],
 })
 export class AuthModule {}
-
