@@ -25,10 +25,34 @@ export default function CreateListingPage() {
   const [receivedOtp, setReceivedOtp] = useState('');
   const [otpStep, setOtpStep] = useState<'mobile' | 'otp'>('mobile');
   const [pendingListingData, setPendingListingData] = useState<any>(null);
+  const [otpRequested, setOtpRequested] = useState(false);
   
   useEffect(() => {
     setLoggedIn(isLoggedIn());
   }, []);
+
+  // Automatically request OTP when modal opens with mobile number
+  useEffect(() => {
+    if (showOtpModal && mobileNumber && !otpRequested) {
+      const requestOtpCode = async () => {
+        setError(null);
+        setLoading(true);
+        try {
+          const response = await requestOtp(mobileNumber);
+          if (response.otp) {
+            setReceivedOtp(response.otp);
+          }
+          setOtpStep('otp');
+          setOtpRequested(true);
+        } catch (err: any) {
+          setError(err.response?.data?.message || 'OTP göndərilməsində xəta baş verdi.');
+        } finally {
+          setLoading(false);
+        }
+      };
+      requestOtpCode();
+    }
+  }, [showOtpModal, mobileNumber, otpRequested]);
   
   const [listingType, setListingType] = useState<ListingType | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<PropertyCategory | null>(null);
@@ -120,20 +144,26 @@ export default function CreateListingPage() {
     setCurrentStep(4);
   };
 
-  // Handle OTP request
+  // Handle OTP request (with form event)
   const handleOtpRequest = async (e: React.FormEvent) => {
     e.preventDefault();
+    await handleOtpRequestAutomatically(mobileNumber);
+  };
+
+  // Handle OTP request (without form event - for automatic calls)
+  const handleOtpRequestAutomatically = async (phoneNumber: string) => {
     setError(null);
     setLoading(true);
 
     try {
-      const response = await requestOtp(mobileNumber);
+      const response = await requestOtp(phoneNumber);
       if (response.otp) {
         setReceivedOtp(response.otp);
       }
       setOtpStep('otp');
     } catch (err: any) {
       setError(err.response?.data?.message || 'OTP göndərilməsində xəta baş verdi.');
+      setLoading(false);
     } finally {
       setLoading(false);
     }
@@ -255,8 +285,19 @@ export default function CreateListingPage() {
 
       // Check if user is logged in
       if (!loggedIn) {
+        // Validate that contactPhone is provided
+        if (!formData.contactPhone || !formData.contactPhone.trim()) {
+          setError('Mobil nömrə tələb olunur');
+          setLoading(false);
+          return;
+        }
+        
         // Store pending listing data and show OTP modal
         setPendingListingData(cleanPayload);
+        // Use mobile number from form and go directly to OTP step
+        setMobileNumber(formData.contactPhone.trim());
+        setOtpStep('otp');
+        setOtpRequested(false); // Reset to trigger OTP request
         setShowOtpModal(true);
         setLoading(false);
         return;
@@ -1136,117 +1177,82 @@ export default function CreateListingPage() {
       {showOtpModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">Daxil ol</h2>
-            <p className="text-gray-600 mb-6">Elan yerləşdirmək üçün daxil olmalısınız</p>
+            {/* Show selected user type info */}
+            {(ownerType || formData.ownerType) && (
+              <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg text-sm mb-4">
+                <p>
+                  Siz <strong>{ownerType === 'agent' || formData.ownerType === 'agent' ? 'Vasitəçi (Agent)' : 'Mülkiyyətçi (Owner)'}</strong> olaraq giriş edəcəksiniz
+                </p>
+              </div>
+            )}
 
-            {otpStep === 'mobile' ? (
-              <form onSubmit={handleOtpRequest} className="space-y-4">
-                {/* Show selected user type info */}
-                {(ownerType || formData.ownerType) && (
-                  <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg text-sm">
-                    <p>
-                      Siz <strong>{ownerType === 'agent' || formData.ownerType === 'agent' ? 'Agentlik' : 'Mülkiyyətçi'}</strong> olaraq giriş edəcəksiniz
-                    </p>
-            </div>
-                )}
-
-                {/* Mobile Number */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Mobil nömrə
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={mobileNumber}
-                    onChange={(e) => setMobileNumber(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    placeholder="+994501234567"
-                  />
-            </div>
-
-                {error && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                    {error}
-          </div>
-                )}
-
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowOtpModal(false);
-                      setMobileNumber('');
-                      setOtp('');
-                      setOtpStep('mobile');
-                    }}
-                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-                  >
-                    Ləğv et
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
-                  >
-                    {loading ? 'Gözləyin...' : 'OTP göndər'}
-                  </button>
-        </div>
-              </form>
-            ) : (
-              <form onSubmit={handleOtpVerify} className="space-y-4">
-                <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
-                  <p className="text-sm mb-2">OTP kodu {mobileNumber} nömrəsinə göndərildi.</p>
-                  {receivedOtp && (
-                    <div className="mt-2 pt-2 border-t border-green-300">
-                      <p className="text-xs text-green-600 mb-1">Development - OTP:</p>
-                      <p className="text-2xl font-bold text-green-800 tracking-widest text-center">{receivedOtp}</p>
-      </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    OTP Kodu
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={6}
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-center text-2xl tracking-widest"
-                    placeholder="000000"
-                  />
-                </div>
-
-                {error && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                    {error}
+            <form onSubmit={handleOtpVerify} className="space-y-4">
+              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
+                <p className="text-sm mb-2">OTP kodu {mobileNumber} nömrəsinə göndərildi.</p>
+                {receivedOtp && (
+                  <div className="mt-2 pt-2 border-t border-green-300">
+                    <p className="text-xs text-green-600 mb-1">Development - OTP:</p>
+                    <p className="text-2xl font-bold text-green-800 tracking-widest text-center">{receivedOtp}</p>
                   </div>
                 )}
+              </div>
 
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpStep('mobile');
-                      setOtp('');
-                    }}
-                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-                  >
-                    Geri
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
-                  >
-                    {loading ? 'Gözləyin...' : 'Daxil ol'}
-                  </button>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  OTP Kodu
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-center text-2xl tracking-widest"
+                  placeholder="000000"
+                  autoFocus
+                />
+              </div>
+
+              {error && (
+                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                  {error}
                 </div>
-              </form>
-            )}
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowOtpModal(false);
+                    setMobileNumber('');
+                    setOtp('');
+                    setOtpStep('otp');
+                    setOtpRequested(false);
+                  }}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                >
+                  Ləğv et
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setOtpRequested(false);
+                    await handleOtpRequestAutomatically(mobileNumber);
+                  }}
+                  disabled={loading}
+                  className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Yenidən göndər
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
+                >
+                  {loading ? 'Gözləyin...' : 'Təsdiqlə'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
