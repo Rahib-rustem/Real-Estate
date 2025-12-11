@@ -1,102 +1,99 @@
-import { notFound } from 'next/navigation';
-import { getAgencyListings } from '@/lib/api';
-import { ListingCard } from '@/components/ListingCard';
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { getAgency, getAgencyListings } from '@/lib/api';
 import { ListingResponse } from '@apartments/shared';
+import { AgencyPageClient } from './AgencyPageClient';
 
-async function getAgency(agencyId: string) {
-  try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002'}/api/agencies/${agencyId}`, {
-      cache: 'no-store',
-    });
-    if (!response.ok) return null;
-    return response.json();
-  } catch {
-    return null;
+export default function AgencyPage() {
+  const params = useParams();
+  const router = useRouter();
+  const agencyId = params.agencyId as string;
+  const [agency, setAgency] = useState<any>(null);
+  const [listings, setListings] = useState<ListingResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>('');
+
+  useEffect(() => {
+    if (!agencyId) {
+      setError(true);
+      setErrorMessage('Agentlik ID tapılmadı');
+      setLoading(false);
+      return;
+    }
+
+    async function loadAgencyData() {
+      try {
+        setLoading(true);
+        setError(false);
+        setErrorMessage('');
+
+        // Fetch agency data using the API lib function
+        console.log('[AgencyPage] Fetching agency:', agencyId);
+        
+        const agencyData = await getAgency(agencyId);
+        
+        console.log('[AgencyPage] Agency data received:', agencyData?.name);
+        
+        if (!agencyData) {
+          setError(true);
+          setErrorMessage('Agentlik məlumatı tapılmadı');
+          setLoading(false);
+          return;
+        }
+        
+        setAgency(agencyData);
+
+        // Fetch agency listings
+        try {
+          const listingsResponse = await getAgencyListings(agencyId);
+          setListings(listingsResponse.data || []);
+        } catch (listingsErr) {
+          console.error('Error loading listings:', listingsErr);
+          // Don't fail the whole page if listings fail
+          setListings([]);
+        }
+      } catch (err: any) {
+        console.error('Error loading agency data:', err);
+        setError(true);
+        setErrorMessage(err.response?.data?.message || err.message || 'Agentlik yüklənərkən xəta baş verdi');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadAgencyData();
+  }, [agencyId]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-600">Yüklənir...</div>
+      </div>
+    );
   }
-}
 
-export default async function AgencyPage({
-  params,
-}: {
-  params: { agencyId: string };
-}) {
-  const agency = await getAgency(params.agencyId);
-
-  if (!agency) {
-    notFound();
-  }
-
-  let listings: ListingResponse[] = [];
-  try {
-    const response = await getAgencyListings(params.agencyId);
-    listings = response.data || [];
-  } catch (err) {
-    console.error('Error loading agency listings:', err);
-  }
-
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Agency Header */}
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden mb-6">
-          {agency.bannerUrl && (
-            <div className="h-48 bg-gray-200">
-              <img src={agency.bannerUrl} alt={agency.name} className="w-full h-full object-cover" />
-            </div>
+  if (error || !agency) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Səhifə tapılmadı</h1>
+          <p className="text-gray-600 mb-4">{errorMessage || 'Agentlik tapılmadı'}</p>
+          {agencyId && (
+            <p className="text-sm text-gray-500 mb-4">ID: {agencyId}</p>
           )}
-          <div className="p-6">
-            <div className="flex items-start gap-4">
-              {agency.logoUrl && (
-                <img src={agency.logoUrl} alt={agency.name} className="w-20 h-20 rounded-lg object-cover" />
-              )}
-              <div className="flex-1">
-                <h1 className="text-2xl font-bold text-gray-900 mb-2">{agency.name}</h1>
-                {agency.description && (
-                  <p className="text-gray-700 mb-4">{agency.description}</p>
-                )}
-                <div className="space-y-2">
-                  {agency.address && (
-                    <div className="flex items-center gap-2 text-sm text-gray-600">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                      <span>{agency.address}</span>
-                    </div>
-                  )}
-                  {agency.workingHours && (
-                    <div className="flex items-center gap-2 text-sm text-gray-600">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <span>{agency.workingHours}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Listings */}
-        <div>
-          <h2 className="text-xl font-bold text-gray-900 mb-4">
-            Elanlar ({listings.length})
-          </h2>
-          {listings.length === 0 ? (
-            <div className="bg-white rounded-lg shadow-sm p-12 text-center">
-              <p className="text-gray-600">Bu agentlikdən hələ elan yoxdur.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {listings.map((listing) => (
-                <ListingCard key={listing.id} listing={listing} />
-              ))}
-            </div>
-          )}
+          <button
+            onClick={() => router.push('/')}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            Ana səhifəyə qayıt
+          </button>
         </div>
       </div>
-    </div>
-  );
-}
+    );
+  }
 
+  return <AgencyPageClient agency={agency} initialListings={listings} />;
+}

@@ -187,6 +187,11 @@ export async function getCurrentUserFromApi(): Promise<any> {
   return userData;
 }
 
+export async function getAgency(agencyId: string): Promise<any> {
+  const response = await api.get(`/agencies/${agencyId}`);
+  return response.data;
+}
+
 export async function getAgencyListings(agencyId: string, filters?: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
   const response = await api.get(`/agencies/${agencyId}/listings`, { params: filters });
   return response.data;
