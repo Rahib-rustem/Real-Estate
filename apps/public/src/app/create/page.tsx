@@ -130,14 +130,11 @@ export default function CreateListingPage() {
     setSelectedCategory(category);
     setSelectedCategoryDisplay(displayName);
     setFormData((prev) => ({ ...prev, propertyCategory: category }));
-    if (listingType === ListingType.SALE) {
-      setCurrentStep(3); // Go to owner type for sale
-    } else {
-      setCurrentStep(4); // Go directly to form for rent
-    }
+    // Always go to owner type selection (step 3) for both SALE and RENT
+    setCurrentStep(3);
   };
 
-  // Step 3: Owner Type Selection (only for sale)
+  // Step 3: Owner Type Selection (for both sale and rent)
   const handleOwnerTypeSelect = (type: OwnerType) => {
     setOwnerType(type);
     setFormData((prev) => ({ ...prev, ownerType: type || undefined }));
@@ -363,31 +360,6 @@ export default function CreateListingPage() {
   return (
     <div className="bg-gradient-to-br from-gray-50 to-gray-100 py-12">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Progress Indicator */}
-        <div className="mb-8">
-          <div className="flex items-center justify-center space-x-4">
-            {[1, 2, 3, 4].map((step) => (
-              <div key={step} className="flex items-center">
-                <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${
-                    currentStep >= step
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-200 text-gray-500'
-                  }`}
-                >
-                  {step}
-                </div>
-                {step < 4 && (
-                  <div
-                    className={`w-16 h-1 ${
-                      currentStep > step ? 'bg-blue-600' : 'bg-gray-200'
-                    }`}
-                  />
-                )}
-          </div>
-            ))}
-          </div>
-        </div>
 
         {error && (
           <div className="bg-red-50 border-l-4 border-red-500 p-6 rounded-lg mb-8">
@@ -488,8 +460,8 @@ export default function CreateListingPage() {
           </div>
         )}
 
-        {/* Step 3: Owner Type Selection (only for sale) */}
-        {currentStep === 3 && listingType === ListingType.SALE && (
+        {/* Step 3: Owner Type Selection (for both sale and rent) */}
+        {currentStep === 3 && (
           <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
                     <button
               onClick={() => setCurrentStep(2)}
