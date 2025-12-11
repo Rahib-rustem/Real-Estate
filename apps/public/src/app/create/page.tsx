@@ -63,6 +63,9 @@ export default function CreateListingPage() {
   // Helper to check if category is Garage or Land (simplified forms)
   const isSimplifiedForm = selectedCategoryDisplay === 'Qaraj' || selectedCategoryDisplay === 'Torpaq' || selectedCategory === PropertyCategory.LAND;
   
+  // Helper to check if category is Land (Torpaq)
+  const isLandForm = selectedCategoryDisplay === 'Torpaq' || selectedCategory === PropertyCategory.LAND;
+  
   // Helper to check if category is House (Yard/Garden house) - has special fields
   const isHouseForm = selectedCategoryDisplay === 'Həyət evi/Bağ evi' || selectedCategory === PropertyCategory.HOUSES;
   
@@ -717,26 +720,51 @@ export default function CreateListingPage() {
                 </div>
                   )}
 
-                  {/* Area - Always shown */}
-                <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
-                      Sahə, m² <span className="text-red-500">*</span>
-                  </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={formData.area || ''}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          area: parseFloat(e.target.value) || undefined,
-                        }))
-                      }
-                      required
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                  </div>
+                  {/* Area - Hide for Land (show sot instead) */}
+                  {!isLandForm && (
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        Sahə, m² <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={formData.area || ''}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            area: parseFloat(e.target.value) || undefined,
+                          }))
+                        }
+                        required
+                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                  )}
+
+                  {/* Land Area in Sot - For Land category */}
+                  {isLandForm && (
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        Sahə, sot <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={formData.landAreaSot || ''}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            landAreaSot: parseFloat(e.target.value) || undefined,
+                          }))
+                        }
+                        required
+                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                  )}
 
                   {/* Land Area in Sot - Only for Houses */}
                   {isHouseForm && (
