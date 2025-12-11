@@ -96,6 +96,16 @@ export async function getModerationQueue(
   return response.data;
 }
 
+export async function getPendingListingsCount(): Promise<number> {
+  try {
+    const listings = await getModerationQueue(ListingStatus.PENDING);
+    return listings.length;
+  } catch (error) {
+    console.error('Error fetching pending listings count:', error);
+    return 0;
+  }
+}
+
 export async function approveListing(
   id: string,
   comment?: string,

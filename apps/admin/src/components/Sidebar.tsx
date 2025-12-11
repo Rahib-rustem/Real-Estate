@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { usePendingCount } from '../hooks/usePendingCount';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -9,6 +10,7 @@ interface SidebarProps {
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const location = useLocation();
   const { isSuperAdmin } = useAuth();
+  const { count: pendingCount } = usePendingCount();
 
   const isActive = (path: string) => {
     return location.pathname === path;
@@ -170,7 +172,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                     key={item.path}
                     to={item.path}
                     onClick={onClose}
-                    className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+                    className={`relative flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
                       active
                         ? 'bg-blue-50 text-blue-600 border-l-4 border-blue-600'
                         : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
@@ -180,6 +182,11 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                       {item.icon}
                     </span>
                     <span className="font-medium">{item.label}</span>
+                    {item.path === '/' && pendingCount > 0 && (
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 bg-red-500 text-white text-xs font-bold rounded-full px-2 py-0.5 min-w-[20px] text-center">
+                        {pendingCount > 99 ? '99+' : pendingCount}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
