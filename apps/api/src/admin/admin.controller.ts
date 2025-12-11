@@ -21,6 +21,14 @@ export class AdminController {
     return { isAdmin };
   }
 
+  @Get('me/is-super-admin')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Check if current user is super admin' })
+  async checkIsSuperAdmin(@CurrentUser() user: Customer | AdminUser): Promise<{ isSuperAdmin: boolean }> {
+    const isSuperAdmin = await this.adminService.isUserSuperAdmin(user.id);
+    return { isSuperAdmin };
+  }
+
   @Get('moderation-queue')
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Get moderation queue' })

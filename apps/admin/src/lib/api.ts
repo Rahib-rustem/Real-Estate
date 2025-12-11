@@ -72,6 +72,16 @@ export async function checkIsAdmin(): Promise<{ isAdmin: boolean }> {
   return response.data;
 }
 
+export async function checkIsSuperAdmin(): Promise<{ isSuperAdmin: boolean }> {
+  const response = await api.get('/admin/me/is-super-admin');
+  return response.data;
+}
+
+export async function getAllUsers(): Promise<User[]> {
+  const response = await api.get('/admin/public-users');
+  return response.data;
+}
+
 export async function getCurrentUser(): Promise<User> {
   const response = await api.get('/users/me');
   return response.data;

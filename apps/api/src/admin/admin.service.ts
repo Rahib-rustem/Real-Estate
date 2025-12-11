@@ -287,4 +287,17 @@ export class AdminService {
     });
     return !!admin;
   }
+
+  async isUserSuperAdmin(userId: string): Promise<boolean> {
+    const admin = await this.adminsRepository.findOne({
+      where: { adminUserId: userId },
+      relations: ['role'],
+    });
+
+    if (!admin || !admin.role) {
+      return false;
+    }
+
+    return admin.role.name === 'super_admin';
+  }
 }
