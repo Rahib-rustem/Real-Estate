@@ -495,7 +495,7 @@ export function Locations() {
       <ToastContainer toasts={toasts} onClose={removeToast} />
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('admin.locations')}</h1>
-        <p className="text-gray-600">{t('admin.locations')}</p>
+        <p className="text-gray-600">{t('admin.manageLocations')}</p>
       </div>
 
       {error && (
@@ -721,7 +721,7 @@ export function Locations() {
           {/* City and District selectors for townships */}
           <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectCity')} ({t('common.name')})</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectCity')}</label>
               <select
                 value={selectedCity?.id || ''}
                 onChange={(e) => {
@@ -740,7 +740,7 @@ export function Locations() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectDistrict')} ({t('common.name')})</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectDistrict')}</label>
               <select
                 value={selectedDistrict?.id || ''}
                 onChange={(e) => {
@@ -820,21 +820,21 @@ export function Locations() {
       {showCityModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">{editingCity ? 'Edit City' : 'Create City'}</h3>
+            <h3 className="text-lg font-semibold mb-4">{editingCity ? t('admin.editCity') : t('admin.createCity')}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.cityName')} *</label>
                 <input
                   type="text"
                   value={cityForm.name}
                   onChange={(e) => setCityForm({ ...cityForm, name: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="City name"
+                  placeholder={t('admin.cityNamePlaceholder')}
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.latitude')}</label>
                   <input
                     type="number"
                     step="any"
@@ -845,7 +845,7 @@ export function Locations() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.longitude')}</label>
                   <input
                     type="number"
                     step="any"
@@ -866,13 +866,13 @@ export function Locations() {
                 }}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={editingCity ? handleUpdateCity : handleCreateCity}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                {editingCity ? 'Update' : 'Create'}
+                {editingCity ? t('common.update') : t('common.create')}
               </button>
             </div>
           </div>
@@ -883,17 +883,17 @@ export function Locations() {
       {showDistrictModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">{editingDistrict ? 'Edit District' : 'Create District'}</h3>
+            <h3 className="text-lg font-semibold mb-4">{editingDistrict ? t('admin.editDistrict') : t('admin.createDistrict')}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">City *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.city')} *</label>
                 <select
                   value={districtForm.cityId}
                   onChange={(e) => setDistrictForm({ ...districtForm, cityId: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   disabled={!!editingDistrict}
                 >
-                  <option value="">Select city...</option>
+                  <option value="">{t('admin.selectCity')}...</option>
                   {cities.map((city) => (
                     <option key={city.id} value={city.id}>
                       {city.name}
@@ -902,17 +902,17 @@ export function Locations() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.districtName')} *</label>
                 <input
                   type="text"
                   value={districtForm.name}
                   onChange={(e) => setDistrictForm({ ...districtForm, name: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="District name"
+                  placeholder={t('admin.districtNamePlaceholder')}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Search Location (Google Maps)</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.searchLocation')}</label>
                 <GooglePlacesAutocomplete
                   onPlaceSelect={(place) => {
                     setDistrictForm({
@@ -921,14 +921,14 @@ export function Locations() {
                       longitude: place.lng.toString(),
                     });
                   }}
-                  placeholder="Search for district location..."
+                  placeholder={t('admin.searchDistrictLocationPlaceholder')}
                   className="mb-2"
                 />
-                <p className="text-xs text-gray-500 mb-2">Or enter coordinates manually below</p>
+                <p className="text-xs text-gray-500 mb-2">{t('admin.enterCoordinatesManually')}</p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.latitude')}</label>
                   <input
                     type="number"
                     step="any"
@@ -939,7 +939,7 @@ export function Locations() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.longitude')}</label>
                   <input
                     type="number"
                     step="any"
@@ -960,13 +960,13 @@ export function Locations() {
                 }}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={editingDistrict ? handleUpdateDistrict : handleCreateDistrict}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                {editingDistrict ? 'Update' : 'Create'}
+                {editingDistrict ? t('common.update') : t('common.create')}
               </button>
             </div>
           </div>
@@ -977,10 +977,10 @@ export function Locations() {
       {showTownshipModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">{editingTownship ? 'Edit Township' : 'Create Township'}</h3>
+            <h3 className="text-lg font-semibold mb-4">{editingTownship ? t('admin.editTownship') : t('admin.createTownship')}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">City (optional)</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.city')} ({t('common.optional')})</label>
                 <select
                   value={townshipForm.cityId}
                   onChange={async (e) => {
@@ -1007,7 +1007,7 @@ export function Locations() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   disabled={!!editingTownship}
                 >
-                  <option value="">Select city (optional)...</option>
+                  <option value="">{t('admin.selectCity')} ({t('common.optional')})...</option>
                   {cities.map((city) => (
                     <option key={city.id} value={city.id}>
                       {city.name}
@@ -1016,14 +1016,14 @@ export function Locations() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">District (optional)</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.district')} ({t('common.optional')})</label>
                 <select
                   value={townshipForm.districtId}
                   onChange={(e) => setTownshipForm({ ...townshipForm, districtId: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   disabled={!!editingTownship || !townshipForm.cityId}
                 >
-                  <option value="">Select district (optional)...</option>
+                  <option value="">{t('admin.selectDistrict')} ({t('common.optional')})...</option>
                   {districts
                     .filter(d => !townshipForm.cityId || d.cityId === townshipForm.cityId)
                     .map((district) => (
@@ -1034,23 +1034,23 @@ export function Locations() {
                 </select>
                 <p className="mt-1 text-xs text-gray-500">
                   {townshipForm.cityId 
-                    ? `Select a district for ${cities.find(c => c.id === townshipForm.cityId)?.name || 'the selected city'}`
-                    : 'Select a city first to see districts'}
+                    ? t('admin.selectDistrictForCity', { cityName: cities.find(c => c.id === townshipForm.cityId)?.name || t('admin.selectedCity') })
+                    : t('admin.selectCityFirstForDistricts')}
                 </p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.townshipName')} *</label>
                 <input
                   type="text"
                   value={townshipForm.name}
                   onChange={(e) => setTownshipForm({ ...townshipForm, name: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Township name"
+                  placeholder={t('admin.townshipNamePlaceholder')}
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.latitude')}</label>
                   <input
                     type="number"
                     step="any"
@@ -1061,7 +1061,7 @@ export function Locations() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.longitude')}</label>
                   <input
                     type="number"
                     step="any"
@@ -1082,13 +1082,13 @@ export function Locations() {
                 }}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={editingTownship ? handleUpdateTownship : handleCreateTownship}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                {editingTownship ? 'Update' : 'Create'}
+                {editingTownship ? t('common.update') : t('common.create')}
               </button>
             </div>
           </div>

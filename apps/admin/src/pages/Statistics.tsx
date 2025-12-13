@@ -18,7 +18,7 @@ export function Statistics() {
         setStatistics(data);
       } catch (err: any) {
         console.error('Error loading statistics:', err);
-        setError(err.response?.data?.message || 'Failed to load statistics');
+        setError(err.response?.data?.message || t('errors.generic'));
       } finally {
         setLoading(false);
       }
@@ -89,8 +89,8 @@ export function Statistics() {
       ),
       stats: [
         { label: t('admin.totalUsers'), value: statistics.users.total, color: 'bg-indigo-500' },
-        { label: t('common.name'), value: statistics.users.verified, color: 'bg-green-500' },
-        { label: t('common.name'), value: statistics.users.unverified, color: 'bg-yellow-500' },
+        { label: t('admin.verified'), value: statistics.users.verified, color: 'bg-green-500' },
+        { label: t('admin.unverified'), value: statistics.users.unverified, color: 'bg-yellow-500' },
       ],
       chartData: statistics.users.byVerification,
       chartType: 'pie' as const,
@@ -105,8 +105,8 @@ export function Statistics() {
       ),
       stats: [
         { label: t('admin.totalUsers'), value: statistics.adminUsers.total, color: 'bg-blue-600' },
-        { label: t('admin.activeListings'), value: statistics.adminUsers.active, color: 'bg-green-500' },
-        { label: t('admin.inactiveListings'), value: statistics.adminUsers.inactive, color: 'bg-gray-500' },
+        { label: t('admin.active'), value: statistics.adminUsers.active, color: 'bg-green-500' },
+        { label: t('admin.inactive'), value: statistics.adminUsers.inactive, color: 'bg-gray-500' },
       ],
       chartData: statistics.adminUsers.byStatus,
       chartType: 'pie' as const,
@@ -135,7 +135,7 @@ export function Statistics() {
         </svg>
       ),
       stats: [
-        { label: 'Last 30 Days', value: statistics.auditLogs.recent30Days, color: 'bg-orange-500' },
+        { label: t('admin.last30Days'), value: statistics.auditLogs.recent30Days, color: 'bg-orange-500' },
       ],
       chartData: statistics.auditLogs.byAction.length > 0 ? statistics.auditLogs.byAction : null,
       chartType: statistics.auditLogs.byAction.length > 0 ? ('bar' as const) : null,
@@ -185,7 +185,29 @@ export function Statistics() {
                       cx="50%"
                       cy="50%"
                       labelLine={false}
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      label={({ name, percent }) => {
+                        // Translate chart labels (backend sends English names)
+                        let translatedName = name;
+                        const nameLower = name.toLowerCase();
+                        if (nameLower === 'verified' || name === 'təsdiqlənmiş') {
+                          translatedName = t('admin.verified');
+                        } else if (nameLower === 'unverified' || name === 'təsdiqlənməmiş') {
+                          translatedName = t('admin.unverified');
+                        } else if (nameLower === 'active' || name === 'aktiv') {
+                          translatedName = t('admin.active');
+                        } else if (nameLower === 'inactive' || name === 'qeyri-aktiv') {
+                          translatedName = t('admin.inactive');
+                        } else if (nameLower === 'pending' || name === 'gözləyir') {
+                          translatedName = t('listings.pending');
+                        } else if (nameLower === 'approved' || nameLower === 'published' || name === 'təsdiqləndi') {
+                          translatedName = t('listings.approved');
+                        } else if (nameLower === 'rejected' || name === 'rədd edildi') {
+                          translatedName = t('listings.rejected');
+                        } else if (nameLower === 'draft') {
+                          translatedName = t('listings.draft');
+                        }
+                        return `${translatedName} ${(percent * 100).toFixed(0)}%`;
+                      }}
                       outerRadius={80}
                       fill="#8884d8"
                       dataKey="value"
@@ -206,7 +228,28 @@ export function Statistics() {
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={module.chartData}>
                     <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
+                    <XAxis 
+                      dataKey="name" 
+                      angle={-45} 
+                      textAnchor="end" 
+                      height={80}
+                      tickFormatter={(value) => {
+                        // Translate action names in bar chart
+                        const valueLower = value.toLowerCase();
+                        if (valueLower.includes('approved') || valueLower.includes('published')) {
+                          return t('listings.approved');
+                        } else if (valueLower.includes('rejected')) {
+                          return t('listings.rejected');
+                        } else if (valueLower.includes('created')) {
+                          return t('admin.actionCreated');
+                        } else if (valueLower.includes('updated')) {
+                          return t('admin.actionUpdated');
+                        } else if (valueLower.includes('deleted')) {
+                          return t('admin.actionDeleted');
+                        }
+                        return value;
+                      }}
+                    />
                     <YAxis />
                     <Tooltip />
                     <Bar dataKey="value" fill="#3B82F6" />

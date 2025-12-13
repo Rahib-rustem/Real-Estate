@@ -98,7 +98,7 @@ export function AdminUsers() {
     try {
       setError(null);
       if (!formData.mobileNumber || !formData.password) {
-        setError('Please fill in mobile number and password');
+        setError(t('admin.fillMobileAndPassword'));
         return;
       }
 
@@ -159,10 +159,12 @@ export function AdminUsers() {
       setError(null);
       // This would require a separate endpoint to update admin user role
       // For now, we'll just show a message
-      showToast(t('common.name'), 'info');
+      showToast(t('admin.roleUpdateNotImplemented'), 'info');
       setShowEditModal(false);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to update role');
+      const errorMessage = err.response?.data?.message || t('admin.failedToUpdateRole');
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
       console.error(err);
     }
   }
@@ -180,7 +182,7 @@ export function AdminUsers() {
       <div className="mb-6 flex justify-between items-center">
         <div>
           <h2 className="text-3xl font-bold text-gray-800">{t('admin.adminUsers')}</h2>
-          <p className="text-gray-600 mt-1">{t('admin.adminUsers')}</p>
+          <p className="text-gray-600 mt-1">{t('admin.manageAdminUsers')}</p>
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
@@ -201,7 +203,7 @@ export function AdminUsers() {
           <thead className="bg-gray-50">
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {t('common.name')}
+                {t('admin.user')}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 {t('common.phone')}
@@ -243,7 +245,7 @@ export function AdminUsers() {
                     </span>
                   ) : (
                     <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
-                      {t('common.name')}
+                      {t('admin.noRole')}
                     </span>
                   )}
                 </td>
@@ -270,7 +272,7 @@ export function AdminUsers() {
                         : 'bg-red-100 text-red-800'
                     }`}
                   >
-                    {admin.isActive ? t('admin.activeListings') : t('admin.inactiveListings')}
+                    {admin.isActive ? t('admin.active') : t('admin.inactive')}
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -295,7 +297,7 @@ export function AdminUsers() {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Mobile Number *
+                  {t('common.phone')} *
                 </label>
                 <input
                   type="text"
@@ -307,18 +309,18 @@ export function AdminUsers() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Password *
+                  {t('auth.password')} *
                 </label>
                 <input
                   type="password"
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="Minimum 8 characters"
+                  placeholder={t('auth.passwordMinLength')}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.firstName')}</label>
                 <input
                   type="text"
                   value={formData.profileData?.firstName || ''}
@@ -332,7 +334,7 @@ export function AdminUsers() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.lastName')}</label>
                 <input
                   type="text"
                   value={formData.profileData?.lastName || ''}
@@ -346,7 +348,7 @@ export function AdminUsers() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Role *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.roles')} *</label>
                 <div className="space-y-3">
                   <label className="flex items-center">
                     <input
@@ -355,7 +357,7 @@ export function AdminUsers() {
                       onChange={() => setCreateNewRole(false)}
                       className="mr-2"
                     />
-                    <span>Use existing role</span>
+                    <span>{t('admin.useExistingRole')}</span>
                   </label>
                   {!createNewRole && (
                     <select
@@ -363,7 +365,7 @@ export function AdminUsers() {
                       onChange={(e) => setFormData({ ...formData, roleId: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">Select a role</option>
+                      <option value="">{t('admin.selectRole')}</option>
                       {roles.map((role) => (
                         <option key={role.id} value={role.id}>
                           {role.name}
@@ -378,37 +380,37 @@ export function AdminUsers() {
                       onChange={() => setCreateNewRole(true)}
                       className="mr-2"
                     />
-                    <span>Create new role</span>
+                    <span>{t('admin.createNewRole')}</span>
                   </label>
                   {createNewRole && (
                     <div className="space-y-3 pl-6 border-l-2 border-blue-200">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Role Name *
+                          {t('admin.roleName')} *
                         </label>
                         <input
                           type="text"
                           value={newRoleName}
                           onChange={(e) => setNewRoleName(e.target.value)}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                          placeholder="e.g., Moderator, Agency Manager"
+                          placeholder={t('admin.roleNamePlaceholder')}
                         />
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Description
+                          {t('common.description')}
                         </label>
                         <textarea
                           value={newRoleDescription}
                           onChange={(e) => setNewRoleDescription(e.target.value)}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                           rows={2}
-                          placeholder="Role description..."
+                          placeholder={t('admin.roleDescriptionPlaceholder')}
                         />
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Permissions *
+                          {t('admin.permissions')} *
                         </label>
                         <div className="space-y-3 border border-gray-200 rounded-lg p-4 max-h-64 overflow-y-auto">
                           {Object.entries(groupedPermissions).map(([module, modulePerms]) => {
@@ -460,8 +462,9 @@ export function AdminUsers() {
                           })}
                         </div>
                         <div className="mt-2 text-sm text-gray-600">
-                          Selected: <strong>{selectedPermissions.length}</strong> permission
-                          {selectedPermissions.length !== 1 ? 's' : ''}
+                          {selectedPermissions.length === 1
+                            ? t('admin.selectedPermissions', { count: selectedPermissions.length })
+                            : t('admin.selectedPermissionsPlural', { count: selectedPermissions.length })}
                         </div>
                       </div>
                     </div>
@@ -474,7 +477,7 @@ export function AdminUsers() {
                 onClick={handleCreate}
                 className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                Create
+                {t('common.create')}
               </button>
               <button
                 onClick={() => {
@@ -483,7 +486,7 @@ export function AdminUsers() {
                 }}
                 className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
             </div>
           </div>

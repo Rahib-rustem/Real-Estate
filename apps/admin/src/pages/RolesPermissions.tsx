@@ -166,7 +166,7 @@ export function RolesPermissions() {
       <div className="mb-6 flex justify-between items-center">
         <div>
           <h2 className="text-3xl font-bold text-gray-800">{t('admin.roles')} & {t('admin.permissions')}</h2>
-          <p className="text-gray-600 mt-1">{t('admin.roles')} & {t('admin.permissions')}</p>
+          <p className="text-gray-600 mt-1">{t('admin.manageRolesPermissions')}</p>
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
@@ -217,7 +217,7 @@ export function RolesPermissions() {
                 ))}
                 {(role.permissions?.length || 0) > 5 && (
                   <span className="px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded">
-                    +{(role.permissions?.length || 0) - 5} more
+                    {t('admin.morePermissions', { count: (role.permissions?.length || 0) - 5 })}
                   </span>
                 )}
               </div>
@@ -236,7 +236,7 @@ export function RolesPermissions() {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.roles')} {t('common.name')} *
+                  {t('admin.roleName')} *
                 </label>
                 <input
                   type="text"
@@ -244,7 +244,7 @@ export function RolesPermissions() {
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   disabled={showEditModal && selectedRole?.name === 'super_admin'}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
-                  placeholder="e.g., Moderator, Agency Manager"
+                  placeholder={t('admin.roleNamePlaceholder')}
                 />
               </div>
               <div>
@@ -256,7 +256,7 @@ export function RolesPermissions() {
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                   rows={3}
-                  placeholder="Role description..."
+                  placeholder={t('admin.roleDescriptionPlaceholder')}
                 />
               </div>
 
@@ -324,8 +324,9 @@ export function RolesPermissions() {
                   })}
                 </div>
                 <div className="mt-2 text-sm text-gray-600">
-                  Selected: <strong>{formData.permissionIds.length}</strong> permission
-                  {formData.permissionIds.length !== 1 ? 's' : ''}
+                  {formData.permissionIds.length === 1
+                    ? t('admin.selectedPermissions', { count: formData.permissionIds.length })
+                    : t('admin.selectedPermissionsPlural', { count: formData.permissionIds.length })}
                 </div>
               </div>
             </div>
@@ -334,7 +335,7 @@ export function RolesPermissions() {
                 onClick={showEditModal ? handleUpdate : handleCreate}
                 className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                {showEditModal ? 'Update' : 'Create'}
+                {showEditModal ? t('common.update') : t('common.create')}
               </button>
               <button
                 onClick={() => {
@@ -346,7 +347,7 @@ export function RolesPermissions() {
                 }}
                 className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
             </div>
           </div>
