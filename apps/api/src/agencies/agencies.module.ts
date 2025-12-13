@@ -7,14 +7,16 @@ import { UserJoinRequestsController } from './user-join-requests.controller';
 import { Agency, AgencyMember, Customer, Admin, AgencyJoinRequest } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
 import { AdminGuard } from '../admin/guards/admin.guard';
+import { PermissionGuard } from '../admin/guards/permission.guard';
+import { Role, Permission } from '@apartments/database';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Agency, AgencyMember, Customer, Admin, AgencyJoinRequest]), // Add Admin for AdminGuard, AgencyJoinRequest for join requests
+    TypeOrmModule.forFeature([Agency, AgencyMember, Customer, Admin, AgencyJoinRequest, Role, Permission]), // Add Admin, Role, Permission for guards
     forwardRef(() => ListingsModule), // Import to use ListingsService in PublicAgenciesController
   ],
   controllers: [AgenciesController, PublicAgenciesController, UserJoinRequestsController],
-  providers: [AgenciesService, AdminGuard], // Add AdminGuard provider
+  providers: [AgenciesService, AdminGuard, PermissionGuard], // Add guards
   exports: [AgenciesService],
 })
 export class AgenciesModule {}

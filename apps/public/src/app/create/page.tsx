@@ -722,25 +722,25 @@ export default function CreateListingPage() {
 
                   {/* Area - Hide for Land (show sot instead) */}
                   {!isLandForm && (
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">
-                        Sahə, m² <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={formData.area || ''}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            area: parseFloat(e.target.value) || undefined,
-                          }))
-                        }
-                        required
-                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      />
-                    </div>
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Sahə, m² <span className="text-red-500">*</span>
+                  </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={formData.area || ''}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          area: parseFloat(e.target.value) || undefined,
+                        }))
+                      }
+                      required
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                  </div>
                   )}
 
                   {/* Land Area in Sot - For Land category */}
@@ -1177,60 +1177,60 @@ export default function CreateListingPage() {
       {showOtpModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-8">
-            {/* Show selected user type info */}
-            {(ownerType || formData.ownerType) && (
+                {/* Show selected user type info */}
+                {(ownerType || formData.ownerType) && (
               <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg text-sm mb-4">
-                <p>
+                    <p>
                   Siz <strong>{ownerType === 'agent' || formData.ownerType === 'agent' ? 'Vasitəçi (Agent)' : 'Mülkiyyətçi (Owner)'}</strong> olaraq giriş edəcəksiniz
-                </p>
-              </div>
-            )}
+                    </p>
+            </div>
+                )}
 
-            <form onSubmit={handleOtpVerify} className="space-y-4">
-              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
-                <p className="text-sm mb-2">OTP kodu {mobileNumber} nömrəsinə göndərildi.</p>
-                {receivedOtp && (
-                  <div className="mt-2 pt-2 border-t border-green-300">
-                    <p className="text-xs text-green-600 mb-1">Development - OTP:</p>
-                    <p className="text-2xl font-bold text-green-800 tracking-widest text-center">{receivedOtp}</p>
+              <form onSubmit={handleOtpVerify} className="space-y-4">
+                <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
+                  <p className="text-sm mb-2">OTP kodu {mobileNumber} nömrəsinə göndərildi.</p>
+                  {receivedOtp && (
+                    <div className="mt-2 pt-2 border-t border-green-300">
+                      <p className="text-xs text-green-600 mb-1">Development - OTP:</p>
+                      <p className="text-2xl font-bold text-green-800 tracking-widest text-center">{receivedOtp}</p>
+      </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    OTP Kodu
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-center text-2xl tracking-widest"
+                    placeholder="000000"
+                  autoFocus
+                  />
+                </div>
+
+                {error && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                    {error}
                   </div>
                 )}
-              </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  OTP Kodu
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-center text-2xl tracking-widest"
-                  placeholder="000000"
-                  autoFocus
-                />
-              </div>
-
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                  {error}
-                </div>
-              )}
-
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
                     setShowOtpModal(false);
                     setMobileNumber('');
-                    setOtp('');
+                      setOtp('');
                     setOtpStep('otp');
                     setOtpRequested(false);
-                  }}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-                >
+                    }}
+                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
                   Ləğv et
                 </button>
                 <button
@@ -1243,16 +1243,16 @@ export default function CreateListingPage() {
                   className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
                   Yenidən göndər
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
-                >
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
+                  >
                   {loading ? 'Gözləyin...' : 'Təsdiqlə'}
-                </button>
-              </div>
-            </form>
+                  </button>
+                </div>
+              </form>
           </div>
         </div>
       )}

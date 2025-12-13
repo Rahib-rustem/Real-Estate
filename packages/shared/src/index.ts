@@ -293,7 +293,34 @@ export interface CompleteMediaUploadDto {
 }
 
 // Permission keys (enum-like constants)
+// Format: {module}.{action}
 export const PermissionKeys = {
+  // Moderation Queue permissions
+  MODERATION_QUEUE_READ: 'moderation_queue.read',
+  MODERATION_QUEUE_CREATE: 'moderation_queue.create',
+  MODERATION_QUEUE_UPDATE: 'moderation_queue.update',
+  MODERATION_QUEUE_DELETE: 'moderation_queue.delete',
+  
+  // Agencies permissions
+  AGENCIES_READ: 'agencies.read',
+  AGENCIES_CREATE: 'agencies.create',
+  AGENCIES_UPDATE: 'agencies.update',
+  AGENCIES_DELETE: 'agencies.delete',
+  
+  // Users permissions
+  USERS_READ: 'users.read',
+  USERS_CREATE: 'users.create',
+  USERS_UPDATE: 'users.update',
+  USERS_DELETE: 'users.delete',
+  
+  // Audit Logs permissions (usually read-only)
+  AUDIT_LOGS_READ: 'audit_logs.read',
+  
+  // Super Admin only permissions
+  ADMIN_USERS_MANAGE: 'admin_users.manage', // Create/edit/delete other admins
+  ROLES_MANAGE: 'roles.manage', // Manage roles and permissions
+  
+  // Legacy permissions (for backward compatibility)
   CONTENT_READER: 'content_reader',
   CONTENT_EDITOR: 'content_editor',
   APPROVER: 'approver',

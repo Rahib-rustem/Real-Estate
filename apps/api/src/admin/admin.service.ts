@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import {
   Listing,
   AuditLog,
@@ -299,5 +299,131 @@ export class AdminService {
     }
 
     return admin.role.name === 'super_admin';
+  }
+
+  // Role Management Methods
+  async createRole(name: string, description: string, permissionIds: string[]): Promise<Role> {
+    // Check if role already exists
+    const existing = await this.rolesRepository.findOne({ where: { name } });
+    if (existing) {
+      throw new BadRequestException(`Role with name "${name}" already exists`);
+    }
+
+    // Verify all permissions exist
+    const permissions = await this.permissionsRepository.find({
+      where: { id: In(permissionIds) },
+    });
+    if (permissions.length !== permissionIds.length) {
+      throw new BadRequestException('One or more permissions not found');
+    }
+
+    // Create role
+    const role = this.rolesRepository.create({
+      name,
+      description,
+      permissions,
+    });
+
+    return this.rolesRepository.save(role);
+  }
+
+  async updateRolePermissions(roleId: string, permissionIds: string[]): Promise<Role> {
+    const role = await this.rolesRepository.findOne({
+      where: { id: roleId },
+      relations: ['permissions'],
+    });
+
+    if (!role) {
+      throw new NotFoundException('Role not found');
+    }
+
+    // Prevent modifying super_admin role
+    if (role.name === 'super_admin') {
+      throw new BadRequestException('Cannot modify super_admin role permissions');
+    }
+
+    // Verify all permissions exist
+    const permissions = await this.permissionsRepository.find({
+      where: { id: In(permissionIds) },
+    });
+    if (permissions.length !== permissionIds.length) {
+      throw new BadRequestException('One or more permissions not found');
+    }
+
+    // Update permissions
+    role.permissions = permissions;
+    return this.rolesRepository.save(role);
+  }
+
+  async getRoleWithPermissions(roleId: string): Promise<Role | null> {
+    return this.rolesRepository.findOne({
+      where: { id: roleId },
+      relations: ['permissions'],
+    });
+  }
+
+  // Admin User Management Methods
+  async getAdminUserWithRole(adminUserId: string): Promise<any> {
+    const admin = await this.adminsRepository.findOne({
+      where: { adminUserId },
+      relations: ['role', 'role.permissions', 'adminUser'],
+    });
+
+    if (!admin) {
+      return null;
+    }
+
+    return {
+      id: admin.adminUser.id,
+      mobileNumber: admin.adminUser.mobileNumber,
+      profileData: admin.adminUser.profileData,
+      isActive: admin.adminUser.isActive,
+      role: {
+        id: admin.role.id,
+        name: admin.role.name,
+        description: admin.role.description,
+        permissions: admin.role.permissions || [],
+      },
+      createdAt: admin.adminUser.createdAt,
+      updatedAt: admin.adminUser.updatedAt,
+    };
+  }
+
+  async getAllAdminUsersWithRoles(): Promise<any[]> {
+    const admins = await this.adminsRepository.find({
+      relations: ['role', 'role.permissions', 'adminUser'],
+    });
+
+    return admins.map((admin) => ({
+      id: admin.adminUser.id,
+      mobileNumber: admin.adminUser.mobileNumber,
+      profileData: admin.adminUser.profileData,
+      isActive: admin.adminUser.isActive,
+      role: {
+        id: admin.role.id,
+        name: admin.role.name,
+        description: admin.role.description,
+        permissions: admin.role.permissions || [],
+      },
+      createdAt: admin.adminUser.createdAt,
+      updatedAt: admin.adminUser.updatedAt,
+    }));
+  }
+
+  async createAdminUserWithRole(
+    data: {
+      mobileNumber: string;
+      password: string;
+      profileData?: ProfileData;
+    },
+    roleId: string,
+  ): Promise<AdminUser> {
+    // Create admin user
+    const adminUser = await this.createAdminUser(data);
+
+    // Assign role
+    await this.assignRoleToAdminUser(adminUser.id, roleId, adminUser.id);
+
+    return adminUser;
   }
 }

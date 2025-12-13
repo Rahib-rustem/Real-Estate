@@ -47,19 +47,94 @@ export class AgenciesService {
   }
 
   async findAll(includeInactive = false): Promise<Agency[]> {
-    const where = includeInactive ? {} : { isActive: true };
-    return this.agenciesRepository.find({
-      where,
-      relations: ['members', 'members.customer'],
-      order: { createdAt: 'DESC' },
+    // Use raw SQL query to completely avoid TypeORM metadata cache issues with slug column
+    const whereClause = includeInactive ? '' : 'WHERE a.is_active = true';
+
+    const agenciesData = await this.agenciesRepository.manager.query(`
+      SELECT 
+        a.id,
+        a.name,
+        a.description,
+        a.logo_url as "logoUrl",
+        a.banner_url as "bannerUrl",
+        a.address,
+        a.working_hours as "workingHours",
+        a.is_active as "isActive",
+        a.created_at as "createdAt",
+        a.updated_at as "updatedAt"
+      FROM agencies a
+      ${whereClause}
+      ORDER BY a.created_at DESC
+    `);
+
+    // Load members separately using raw query to avoid slug issue
+    const agencyIds = agenciesData.map((a: any) => a.id);
+    let membersData: any[] = [];
+    if (agencyIds.length > 0) {
+      membersData = await this.agenciesRepository.manager.query(
+        `
+        SELECT 
+          m.id,
+          m.agency_id as "agencyId",
+          m.customer_id as "customerId",
+          m.is_active as "isActive",
+          c.id as "customer_id",
+          c.mobile_number as "customer_mobileNumber",
+          c.is_verified as "customer_isVerified",
+          c.profile_data as "customer_profileData",
+          c.user_type as "customer_userType"
+        FROM agency_members m
+        LEFT JOIN customers c ON m.customer_id = c.id
+        WHERE m.agency_id = ANY($1) AND m.is_active = true
+      `,
+        [agencyIds],
+      );
+    }
+
+    // Map data to Agency entities manually
+    const result: Agency[] = agenciesData.map((agencyRow: any) => {
+      const agency = this.agenciesRepository.create({
+        id: agencyRow.id,
+        name: agencyRow.name,
+        description: agencyRow.description,
+        logoUrl: agencyRow.logoUrl,
+        bannerUrl: agencyRow.bannerUrl,
+        address: agencyRow.address,
+        workingHours: agencyRow.workingHours,
+        isActive: agencyRow.isActive,
+        createdAt: agencyRow.createdAt,
+        updatedAt: agencyRow.updatedAt,
+        members: membersData
+          .filter((m: any) => m.agencyId === agencyRow.id)
+          .map((m: any) => ({
+            id: m.id,
+            agencyId: m.agencyId,
+            customerId: m.customerId,
+            isActive: m.isActive,
+            customer: m.customer_id
+              ? {
+                  id: m.customer_id,
+                  mobileNumber: m.customer_mobileNumber,
+                  isVerified: m.customer_isVerified,
+                  profileData: m.customer_profileData,
+                  userType: m.customer_userType,
+                }
+              : null,
+          })),
+      });
+      return agency;
     });
+
+    return result;
   }
 
   async findOne(id: string): Promise<Agency | null> {
-    return this.agenciesRepository.findOne({
-      where: { id },
-      relations: ['members', 'members.customer'],
-    });
+    return this.agenciesRepository
+      .createQueryBuilder('agency')
+      .leftJoinAndSelect('agency.members', 'members')
+      .leftJoinAndSelect('members.customer', 'customer')
+      .where('agency.id = :id', { id })
+      .getOne();
   }
 
   async update(id: string, dto: UpdateAgencyDto): Promise<Agency> {
@@ -142,10 +217,12 @@ export class AgenciesService {
   }
 
   async getCustomerAgency(customerId: string): Promise<Agency | null> {
-    const member = await this.agencyMembersRepository.findOne({
-      where: { customerId, isActive: true },
-      relations: ['agency'],
-    });
+    const member = await this.agencyMembersRepository
+      .createQueryBuilder('member')
+      .leftJoinAndSelect('member.agency', 'agency')
+      .where('member.customerId = :customerId', { customerId })
+      .andWhere('member.isActive = :isActive', { isActive: true })
+      .getOne();
 
     return member?.agency || null;
   }
@@ -225,11 +302,13 @@ export class AgenciesService {
   async getAgentJoinRequests(customerId: string): Promise<AgencyJoinRequest[]> {
     console.log('[AgenciesService] getAgentJoinRequests called for customerId:', customerId);
 
-    const requests = await this.joinRequestsRepository.find({
-      where: { customerId, status: JoinRequestStatus.PENDING },
-      relations: ['agency'],
-      order: { createdAt: 'DESC' },
-    });
+    const requests = await this.joinRequestsRepository
+      .createQueryBuilder('request')
+      .leftJoinAndSelect('request.agency', 'agency')
+      .where('request.customerId = :customerId', { customerId })
+      .andWhere('request.status = :status', { status: JoinRequestStatus.PENDING })
+      .orderBy('request.createdAt', 'DESC')
+      .getMany();
 
     console.log(
       '[AgenciesService] Found',
@@ -242,10 +321,12 @@ export class AgenciesService {
 
   // Approve join request (agent approves agency's request)
   async approveJoinRequest(requestId: string, customerId: string): Promise<AgencyMember> {
-    const request = await this.joinRequestsRepository.findOne({
-      where: { id: requestId, customerId },
-      relations: ['agency'],
-    });
+    const request = await this.joinRequestsRepository
+      .createQueryBuilder('request')
+      .leftJoinAndSelect('request.agency', 'agency')
+      .where('request.id = :requestId', { requestId })
+      .andWhere('request.customerId = :customerId', { customerId })
+      .getOne();
 
     if (!request) {
       throw new NotFoundException('Join request not found');

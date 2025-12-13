@@ -3,21 +3,24 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AgenciesService, CreateAgencyDto, UpdateAgencyDto } from './agencies.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
+import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
 
 @ApiTags('agencies')
 @Controller('admin/agencies')
-@UseGuards(JwtAuthGuard, AdminGuard)
+@UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
 @ApiBearerAuth()
 export class AgenciesController {
   constructor(private readonly agenciesService: AgenciesService) {}
 
   @Post()
+  @RequirePermission('agencies.create')
   @ApiOperation({ summary: 'Create a new agency' })
   async create(@Body() dto: CreateAgencyDto) {
     return this.agenciesService.create(dto);
   }
 
   @Get()
+  @RequirePermission('agencies.read')
   @ApiOperation({ summary: 'Get all agencies' })
   async findAll(@Query('includeInactive') includeInactive?: string) {
     return this.agenciesService.findAll(includeInactive === 'true');
@@ -39,18 +42,21 @@ export class AgenciesController {
   }
 
   @Get(':id')
+  @RequirePermission('agencies.read')
   @ApiOperation({ summary: 'Get agency by ID' })
   async findOne(@Param('id') id: string) {
     return this.agenciesService.findOne(id);
   }
 
   @Put(':id')
+  @RequirePermission('agencies.update')
   @ApiOperation({ summary: 'Update agency' })
   async update(@Param('id') id: string, @Body() dto: UpdateAgencyDto) {
     return this.agenciesService.update(id, dto);
   }
 
   @Delete(':id')
+  @RequirePermission('agencies.delete')
   @ApiOperation({ summary: 'Delete agency' })
   async delete(@Param('id') id: string) {
     await this.agenciesService.delete(id);

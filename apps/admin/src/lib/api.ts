@@ -225,3 +225,89 @@ export async function getAgencyPendingRequests(agencyId: string): Promise<any[]>
   return response.data;
 }
 
+// Role & Permission Management
+export interface CreateRoleDto {
+  name: string;
+  description: string;
+  permissionIds: string[];
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  description?: string;
+  permissions: Permission[];
+}
+
+export interface Permission {
+  id: string;
+  key: string;
+  description?: string;
+}
+
+export interface AdminUserWithRole {
+  id: string;
+  mobileNumber: string;
+  profileData?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    avatarUrl?: string;
+  };
+  isActive: boolean;
+  role: Role;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getAllRoles(): Promise<Role[]> {
+  const response = await api.get('/admin/roles');
+  return response.data;
+}
+
+export async function getAllPermissions(): Promise<Permission[]> {
+  const response = await api.get('/admin/permissions');
+  return response.data;
+}
+
+export async function createRole(data: CreateRoleDto): Promise<Role> {
+  const response = await api.post('/admin/roles', data);
+  return response.data;
+}
+
+export async function updateRolePermissions(roleId: string, permissionIds: string[]): Promise<Role> {
+  const response = await api.put(`/admin/roles/${roleId}/permissions`, { permissionIds });
+  return response.data;
+}
+
+export async function getRoleWithPermissions(roleId: string): Promise<Role> {
+  const response = await api.get(`/admin/roles/${roleId}`);
+  return response.data;
+}
+
+export async function getAllAdminUsersWithRoles(): Promise<AdminUserWithRole[]> {
+  const response = await api.get('/admin/admin-users');
+  return response.data;
+}
+
+export async function getAdminUserWithRole(adminUserId: string): Promise<AdminUserWithRole> {
+  const response = await api.get(`/admin/admin-users/${adminUserId}`);
+  return response.data;
+}
+
+export interface CreateAdminUserWithRoleDto {
+  mobileNumber: string;
+  password: string;
+  profileData?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+  };
+  roleId: string;
+}
+
+export async function createAdminUserWithRole(data: CreateAdminUserWithRoleDto): Promise<any> {
+  const response = await api.post('/admin/admin-users/with-role', data);
+  return response.data;
+}
+

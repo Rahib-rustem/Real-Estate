@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getModerationQueue, approveListing, rejectListing } from '../lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
+import { usePermissions } from '../hooks/usePermissions';
 
 export function ModerationQueue() {
   const [listings, setListings] = useState<ListingResponse[]>([]);
@@ -8,6 +9,7 @@ export function ModerationQueue() {
   const [error, setError] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>('all');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const { hasPermission } = usePermissions();
 
   useEffect(() => {
     loadListings();
@@ -157,20 +159,29 @@ export function ModerationQueue() {
 
                 {listing.status === ListingStatus.PENDING && (
                   <div className="flex gap-2 pt-3 border-t">
-                    <button
-                      onClick={() => handleApprove(listing.id)}
-                      disabled={actionLoading === listing.id}
-                      className="flex-1 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                    >
-                      {actionLoading === listing.id ? 'Approving...' : '✓ Approve'}
-                    </button>
-                    <button
-                      onClick={() => handleReject(listing.id)}
-                      disabled={actionLoading === listing.id}
-                      className="flex-1 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                    >
-                      {actionLoading === listing.id ? 'Rejecting...' : '✕ Reject'}
-                    </button>
+                    {hasPermission('moderation_queue.update') && (
+                      <>
+                        <button
+                          onClick={() => handleApprove(listing.id)}
+                          disabled={actionLoading === listing.id}
+                          className="flex-1 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                        >
+                          {actionLoading === listing.id ? 'Approving...' : '✓ Approve'}
+                        </button>
+                        <button
+                          onClick={() => handleReject(listing.id)}
+                          disabled={actionLoading === listing.id}
+                          className="flex-1 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                        >
+                          {actionLoading === listing.id ? 'Rejecting...' : '✕ Reject'}
+                        </button>
+                      </>
+                    )}
+                    {!hasPermission('moderation_queue.update') && (
+                      <div className="text-sm text-gray-500 italic">
+                        No permission to approve/reject listings
+                      </div>
+                    )}
                   </div>
                 )}
 

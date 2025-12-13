@@ -36,7 +36,7 @@ export default function AgencyPage() {
         const agencyData = await getAgency(agencyId);
         
         console.log('[AgencyPage] Agency data received:', agencyData?.name);
-        
+
         if (!agencyData) {
           setError(true);
           setErrorMessage('Agentlik məlumatı tapılmadı');
@@ -47,7 +47,7 @@ export default function AgencyPage() {
         setAgency(agencyData);
 
         // Fetch agency listings
-        try {
+  try {
           const listingsResponse = await getAgencyListings(agencyId);
           setListings(listingsResponse.data || []);
         } catch (listingsErr) {
@@ -76,24 +76,24 @@ export default function AgencyPage() {
   }
 
   if (error || !agency) {
-    return (
+  return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Səhifə tapılmadı</h1>
           <p className="text-gray-600 mb-4">{errorMessage || 'Agentlik tapılmadı'}</p>
           {agencyId && (
             <p className="text-sm text-gray-500 mb-4">ID: {agencyId}</p>
-          )}
+                  )}
           <button
             onClick={() => router.push('/')}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
           >
             Ana səhifəyə qayıt
           </button>
-        </div>
       </div>
-    );
-  }
+    </div>
+  );
+}
 
   return <AgencyPageClient agency={agency} initialListings={listings} />;
 }

@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { usePendingCount } from '../hooks/usePendingCount';
+import { usePermissions } from '../hooks/usePermissions';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const location = useLocation();
   const { isSuperAdmin } = useAuth();
   const { count: pendingCount } = usePendingCount();
+  const { hasPermission } = usePermissions();
 
   const isActive = (path: string) => {
     return location.pathname === path;
@@ -20,6 +22,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     {
       path: '/',
       label: 'Moderation Queue',
+      permission: 'moderation_queue.read',
       icon: (
         <svg
           className="w-5 h-5"
@@ -39,6 +42,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     {
       path: '/agencies',
       label: 'Agencies',
+      permission: 'agencies.read',
       icon: (
         <svg
           className="w-5 h-5"
@@ -58,6 +62,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     {
       path: '/users',
       label: 'Users',
+      permission: 'users.read',
       icon: (
         <svg
           className="w-5 h-5"
@@ -73,11 +78,11 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           />
         </svg>
       ),
-      superAdminOnly: true,
     },
     {
       path: '/audit-logs',
       label: 'Audit Logs',
+      permission: 'audit_logs.read',
       icon: (
         <svg
           className="w-5 h-5"
@@ -94,12 +99,58 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         </svg>
       ),
     },
+    {
+      path: '/admin-users',
+      label: 'Admin Users',
+      permission: 'admin_users.manage',
+      superAdminOnly: true,
+      icon: (
+        <svg
+          className="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+          />
+        </svg>
+      ),
+    },
+    {
+      path: '/roles-permissions',
+      label: 'Roles & Permissions',
+      permission: 'roles.manage',
+      superAdminOnly: true,
+      icon: (
+        <svg
+          className="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+          />
+        </svg>
+      ),
+    },
   ];
 
-  // Filter menu items based on super admin status
-  const visibleMenuItems = menuItems.filter(
-    (item) => !item.superAdminOnly || isSuperAdmin
-  );
+  // Filter menu items based on permissions and super admin status
+  const visibleMenuItems = menuItems.filter((item) => {
+    // Super admin only items
+    if (item.superAdminOnly && !isSuperAdmin) return false;
+    // Permission-based items
+    if (item.permission && !hasPermission(item.permission)) return false;
+    return true;
+  });
 
   return (
     <>
