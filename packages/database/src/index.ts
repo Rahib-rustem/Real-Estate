@@ -12,6 +12,9 @@ export * from './entities/audit-log.entity';
 export * from './entities/agency.entity';
 export * from './entities/agency-member.entity';
 export * from './entities/agency-join-request.entity';
+export * from './entities/city.entity';
+export * from './entities/district.entity';
+export * from './entities/township.entity';
 
 // Explicitly export enum and entity for better TypeScript support
 export { JoinRequestStatus, AgencyJoinRequest } from './entities/agency-join-request.entity';

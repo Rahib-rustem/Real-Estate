@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, isLoggedIn, requestOtp, verifyOtp } from '@/lib/api';
+import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, isLoggedIn, requestOtp, verifyOtp, getAllCities, getDistrictsByCity, getTownshipsByDistrict, getTownshipsByCity, City, District, Township } from '@/lib/api';
 import { MediaType } from '@apartments/shared';
 import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
 
@@ -27,9 +27,95 @@ export default function CreateListingPage() {
   const [pendingListingData, setPendingListingData] = useState<any>(null);
   const [otpRequested, setOtpRequested] = useState(false);
   
+  const [listingType, setListingType] = useState<ListingType | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<PropertyCategory | null>(null);
+  const [selectedCategoryDisplay, setSelectedCategoryDisplay] = useState<string | null>(null); // For tracking "Ofis" vs "Qaraj"
+  const [ownerType, setOwnerType] = useState<OwnerType>(null);
+  const [rentalType, setRentalType] = useState<RentalType>(null);
+
+  // Location states
+  const [cities, setCities] = useState<City[]>([]);
+  const [districts, setDistricts] = useState<District[]>([]);
+  const [townships, setTownships] = useState<Township[]>([]);
+  const [selectedCityId, setSelectedCityId] = useState<string>('');
+  const [selectedDistrictId, setSelectedDistrictId] = useState<string>('');
+  const [selectedTownshipId, setSelectedTownshipId] = useState<string>('');
+  const [showMap, setShowMap] = useState(false);
+
   useEffect(() => {
     setLoggedIn(isLoggedIn());
   }, []);
+
+  // Load cities on mount
+  useEffect(() => {
+    const loadCities = async () => {
+      try {
+        const citiesData = await getAllCities();
+        setCities(citiesData);
+      } catch (error) {
+        console.error('Error loading cities:', error);
+      }
+    };
+    loadCities();
+  }, []);
+
+  // Load districts when city is selected
+  useEffect(() => {
+    if (selectedCityId) {
+      const loadDistricts = async () => {
+        try {
+          const districtsData = await getDistrictsByCity(selectedCityId);
+          setDistricts(districtsData);
+          // Reset district and township when city changes
+          setSelectedDistrictId('');
+          setSelectedTownshipId('');
+          setTownships([]);
+        } catch (error) {
+          console.error('Error loading districts:', error);
+          setDistricts([]);
+        }
+      };
+      loadDistricts();
+    } else {
+      setDistricts([]);
+      setSelectedDistrictId('');
+      setTownships([]);
+      setSelectedTownshipId('');
+    }
+  }, [selectedCityId]);
+
+  // Load townships when district is selected OR when city is selected (if no districts)
+  useEffect(() => {
+    if (selectedDistrictId) {
+      const loadTownships = async () => {
+        try {
+          const townshipsData = await getTownshipsByDistrict(selectedDistrictId);
+          setTownships(townshipsData);
+          setSelectedTownshipId('');
+        } catch (error) {
+          console.error('Error loading townships:', error);
+          setTownships([]);
+        }
+      };
+      loadTownships();
+    } else if (selectedCityId && districts.length === 0) {
+      // If city has no districts, load townships directly for the city
+      const loadTownships = async () => {
+        try {
+          const townshipsData = await getTownshipsByCity(selectedCityId);
+          setTownships(townshipsData);
+          setSelectedTownshipId('');
+        } catch (error) {
+          console.error('Error loading townships:', error);
+          setTownships([]);
+        }
+      };
+      loadTownships();
+    } else {
+      setTownships([]);
+      setSelectedTownshipId('');
+    }
+  }, [selectedDistrictId, selectedCityId, districts.length]);
 
   // Automatically request OTP when modal opens with mobile number
   useEffect(() => {
@@ -53,12 +139,6 @@ export default function CreateListingPage() {
       requestOtpCode();
     }
   }, [showOtpModal, mobileNumber, otpRequested]);
-  
-  const [listingType, setListingType] = useState<ListingType | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<PropertyCategory | null>(null);
-  const [selectedCategoryDisplay, setSelectedCategoryDisplay] = useState<string | null>(null); // For tracking "Ofis" vs "Qaraj"
-  const [ownerType, setOwnerType] = useState<OwnerType>(null);
-  const [rentalType, setRentalType] = useState<RentalType>(null);
   
   // Helper to check if category is Garage or Land (simplified forms)
   const isSimplifiedForm = selectedCategoryDisplay === 'Qaraj' || selectedCategoryDisplay === 'Torpaq' || selectedCategory === PropertyCategory.LAND;
@@ -596,44 +676,138 @@ export default function CreateListingPage() {
                 </div>
 
               {/* City */}
-                <div>
+              <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Şəhər <span className="text-red-500">*</span>
                 </label>
                 <select
-                  value={formData.address.city}
+                  value={selectedCityId}
+                  onChange={(e) => {
+                    const cityId = e.target.value;
+                    setSelectedCityId(cityId);
+                    const selectedCity = cities.find(c => c.id === cityId);
+                    setFormData((prev) => ({
+                      ...prev,
+                      address: { ...prev.address, city: selectedCity?.name || '' },
+                    }));
+                  }}
+                  required
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none bg-white"
+                >
+                  <option value="">Seçin</option>
+                  {cities.map((city) => (
+                    <option key={city.id} value={city.id}>
+                      {city.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* District - Show only if city has districts */}
+              {districts.length > 0 && (
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Rayon <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={selectedDistrictId}
+                    onChange={(e) => {
+                      const districtId = e.target.value;
+                      setSelectedDistrictId(districtId);
+                      const selectedDistrict = districts.find(d => d.id === districtId);
+                      setFormData((prev) => ({
+                        ...prev,
+                        district: selectedDistrict?.name || '',
+                      }));
+                    }}
+                    required
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none bg-white"
+                  >
+                    <option value="">Seçin</option>
+                    {districts.map((district) => (
+                      <option key={district.id} value={district.id}>
+                        {district.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Township - Show only if a district is selected AND that district has townships */}
+              {selectedDistrictId && townships.length > 0 && (
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Qəsəbə
+                  </label>
+                  <select
+                    value={selectedTownshipId}
+                    onChange={(e) => {
+                      setSelectedTownshipId(e.target.value);
+                    }}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none bg-white"
+                  >
+                    <option value="">Seçin</option>
+                    {townships.map((township) => (
+                      <option key={township.id} value={township.id}>
+                        {township.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Address */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Ünvan (dəqiq yerləşmə) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.address.street || ''}
                   onChange={(e) =>
                     setFormData((prev) => ({
                       ...prev,
-                      address: { ...prev.address, city: e.target.value },
+                      address: { ...prev.address, street: e.target.value },
                     }))
                   }
                   required
                   className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="">Seçin</option>
-                  <option value="Bakı">Bakı</option>
-                  <option value="Gəncə">Gəncə</option>
-                  <option value="Sumqayıt">Sumqayıt</option>
-                </select>
+                  placeholder="Ünvan daxil edin"
+                />
               </div>
 
-              {/* District */}
+              {/* Map */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Rayon <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                  value={formData.district || ''}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, district: e.target.value }))
-                  }
-                    required
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Rayon daxil edin"
-                />
+                <div className="relative w-full h-64 border-2 border-gray-200 rounded-xl overflow-hidden bg-gray-100">
+                  {showMap ? (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <iframe
+                        src={`https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3039.0!2d49.8671!3d40.4093!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNDDCsDI0JzMzLjUiTiA0OcKwNTInMDEuNiJF!5e0!3m2!1sen!2s!4v1234567890`}
+                        width="100%"
+                        height="100%"
+                        style={{ border: 0 }}
+                        allowFullScreen
+                        loading="lazy"
+                        referrerPolicy="no-referrer-when-downgrade"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowMap(true)}
+                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        Xəritədə göstər
+                      </button>
+                    </div>
+                  )}
                 </div>
+              </div>
 
               {/* Property Details Section */}
               <div className="border-t-2 border-gray-100 pt-6">

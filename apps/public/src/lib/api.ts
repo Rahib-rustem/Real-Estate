@@ -54,6 +54,51 @@ export async function createListing(dto: CreateListingDto): Promise<ListingRespo
   return listing;
 }
 
+// Location API functions
+export interface City {
+  id: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface District {
+  id: string;
+  cityId: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface Township {
+  id: string;
+  cityId?: string;
+  districtId?: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export async function getAllCities(): Promise<City[]> {
+  const response = await api.get('/locations/cities');
+  return response.data;
+}
+
+export async function getDistrictsByCity(cityId: string): Promise<District[]> {
+  const response = await api.get(`/locations/cities/${cityId}/districts`);
+  return response.data;
+}
+
+export async function getTownshipsByDistrict(districtId: string): Promise<Township[]> {
+  const response = await api.get(`/locations/districts/${districtId}/townships`);
+  return response.data;
+}
+
+export async function getTownshipsByCity(cityId: string): Promise<Township[]> {
+  const response = await api.get(`/locations/cities/${cityId}/townships`);
+  return response.data;
+}
+
 // Auth functions
 export async function requestOtp(mobileNumber: string): Promise<{ message: string; otp?: string }> {
   const response = await api.post('/auth/otp/request', { mobileNumber });

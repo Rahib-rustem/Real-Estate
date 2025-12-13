@@ -46,7 +46,7 @@ function AppContent() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:ml-64">
-        {/* Header */}
+      {/* Header */}
         <header className="bg-white shadow-sm border-b sticky top-0 z-30">
           <div className="px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
