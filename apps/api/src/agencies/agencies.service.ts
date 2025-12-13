@@ -129,12 +129,82 @@ export class AgenciesService {
   }
 
   async findOne(id: string): Promise<Agency | null> {
-    return this.agenciesRepository
-      .createQueryBuilder('agency')
-      .leftJoinAndSelect('agency.members', 'members')
-      .leftJoinAndSelect('members.customer', 'customer')
-      .where('agency.id = :id', { id })
-      .getOne();
+    // Use raw SQL query to avoid TypeORM metadata cache issues with slug column
+    const agencyData = await this.agenciesRepository.manager.query(
+      `
+      SELECT
+        a.id,
+        a.name,
+        a.description,
+        a.logo_url as "logoUrl",
+        a.banner_url as "bannerUrl",
+        a.address,
+        a.working_hours as "workingHours",
+        a.is_active as "isActive",
+        a.created_at as "createdAt",
+        a.updated_at as "updatedAt"
+      FROM agencies a
+      WHERE a.id = $1
+    `,
+      [id],
+    );
+
+    if (agencyData.length === 0) {
+      return null;
+    }
+
+    const agencyRow = agencyData[0];
+
+    // Load members separately using raw query to avoid slug issue
+    const membersData = await this.agenciesRepository.manager.query(
+      `
+      SELECT
+        m.id,
+        m.agency_id as "agencyId",
+        m.customer_id as "customerId",
+        m.is_active as "isActive",
+        c.id as "customer_id",
+        c.mobile_number as "customer_mobileNumber",
+        c.is_verified as "customer_isVerified",
+        c.profile_data as "customer_profileData",
+        c.user_type as "customer_userType"
+      FROM agency_members m
+      LEFT JOIN customers c ON m.customer_id = c.id
+      WHERE m.agency_id = $1 AND m.is_active = true
+    `,
+      [id],
+    );
+
+    // Map data to Agency entity manually
+    const agency = this.agenciesRepository.create({
+      id: agencyRow.id,
+      name: agencyRow.name,
+      description: agencyRow.description,
+      logoUrl: agencyRow.logoUrl,
+      bannerUrl: agencyRow.bannerUrl,
+      address: agencyRow.address,
+      workingHours: agencyRow.workingHours,
+      isActive: agencyRow.isActive,
+      createdAt: agencyRow.createdAt,
+      updatedAt: agencyRow.updatedAt,
+      members: membersData.map((m: any) => ({
+        id: m.id,
+        agencyId: m.agencyId,
+        customerId: m.customerId,
+        isActive: m.isActive,
+        customer: m.customer_id
+          ? {
+              id: m.customer_id,
+              mobileNumber: m.customer_mobileNumber,
+              isVerified: m.customer_isVerified,
+              profileData: m.customer_profileData,
+              userType: m.customer_userType,
+            }
+          : null,
+      })),
+    });
+
+    return agency;
   }
 
   async update(id: string, dto: UpdateAgencyDto): Promise<Agency> {
@@ -217,14 +287,49 @@ export class AgenciesService {
   }
 
   async getCustomerAgency(customerId: string): Promise<Agency | null> {
-    const member = await this.agencyMembersRepository
-      .createQueryBuilder('member')
-      .leftJoinAndSelect('member.agency', 'agency')
-      .where('member.customerId = :customerId', { customerId })
-      .andWhere('member.isActive = :isActive', { isActive: true })
-      .getOne();
+    try {
+      const member = await this.agencyMembersRepository
+        .createQueryBuilder('member')
+        .leftJoinAndSelect('member.agency', 'agency')
+        .select([
+          'member.id',
+          'member.agencyId',
+          'member.customerId',
+          'member.isActive',
+          'agency.id',
+          'agency.name',
+          'agency.description',
+          'agency.logoUrl',
+          'agency.bannerUrl',
+          'agency.address',
+          'agency.workingHours',
+          'agency.isActive',
+        ])
+        .where('member.customerId = :customerId', { customerId })
+        .andWhere('member.isActive = :isActive', { isActive: true })
+        .getOne();
 
-    return member?.agency || null;
+      if (!member || !member.agency) {
+        console.log(
+          '[AgenciesService] No active agency membership found for customer:',
+          customerId,
+        );
+        return null;
+      }
+
+      console.log(
+        '[AgenciesService] Found agency for customer:',
+        customerId,
+        'Agency:',
+        member.agency.name,
+        'Active:',
+        member.agency.isActive,
+      );
+      return member.agency;
+    } catch (error) {
+      console.error('[AgenciesService] Error fetching customer agency:', customerId, error);
+      return null;
+    }
   }
 
   async getAgentUsers(includeJoined = false): Promise<Customer[]> {

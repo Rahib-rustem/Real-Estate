@@ -360,9 +360,15 @@ export class ListingsService {
         if (agency && !agency.isActive) {
           agency = null;
         }
+        // Debug log to see if agency is being fetched
+        if (agency) {
+          console.log('[ListingsService] Found agency for customer:', owner.id, 'Agency:', agency.name, 'Active:', agency.isActive);
+        } else {
+          console.log('[ListingsService] No agency found for customer:', owner.id);
+        }
       } catch (error) {
         // If agency check fails, continue without agency info
-        console.error('Error fetching agency for customer:', error);
+        console.error('Error fetching agency for customer:', owner.id, error);
       }
     }
     
