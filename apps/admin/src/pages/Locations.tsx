@@ -1,0 +1,870 @@
+import { useState, useEffect } from 'react';
+import {
+  getAllCities,
+  getDistrictsByCity,
+  getTownshipsByDistrict,
+  getTownshipsByCity,
+  createCity,
+  updateCity,
+  deleteCity,
+  createDistrict,
+  updateDistrict,
+  deleteDistrict,
+  createTownship,
+  updateTownship,
+  deleteTownship,
+  City,
+  District,
+  Township,
+} from '../lib/api';
+import { usePermissions } from '../hooks/usePermissions';
+
+export function Locations() {
+  const { hasPermission } = usePermissions();
+  const [activeTab, setActiveTab] = useState<'cities' | 'districts' | 'townships'>('cities');
+  
+  // Cities state
+  const [cities, setCities] = useState<City[]>([]);
+  const [selectedCity, setSelectedCity] = useState<City | null>(null);
+  const [showCityModal, setShowCityModal] = useState(false);
+  const [cityForm, setCityForm] = useState({ name: '', latitude: '', longitude: '' });
+  const [editingCity, setEditingCity] = useState<City | null>(null);
+
+  // Districts state
+  const [districts, setDistricts] = useState<District[]>([]);
+  const [selectedDistrict, setSelectedDistrict] = useState<District | null>(null);
+  const [showDistrictModal, setShowDistrictModal] = useState(false);
+  const [districtForm, setDistrictForm] = useState({ cityId: '', name: '', latitude: '', longitude: '' });
+  const [editingDistrict, setEditingDistrict] = useState<District | null>(null);
+
+  // Townships state
+  const [townships, setTownships] = useState<Township[]>([]);
+  const [selectedTownship, setSelectedTownship] = useState<Township | null>(null);
+  const [showTownshipModal, setShowTownshipModal] = useState(false);
+  const [townshipForm, setTownshipForm] = useState({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
+  const [editingTownship, setEditingTownship] = useState<Township | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Load cities on mount
+  useEffect(() => {
+    loadCities();
+  }, []);
+
+  // Load districts when city is selected or cities change
+  useEffect(() => {
+    if (activeTab === 'districts' && cities.length > 0) {
+      loadDistricts();
+    }
+  }, [activeTab, cities]);
+
+  // Load townships when district is selected or districts change
+  useEffect(() => {
+    if (activeTab === 'townships' && districts.length > 0) {
+      loadTownships();
+    }
+  }, [activeTab, districts, selectedDistrict]);
+
+  const loadCities = async () => {
+    try {
+      setLoading(true);
+      const data = await getAllCities();
+      setCities(data);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to load cities');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadDistricts = async () => {
+    try {
+      setLoading(true);
+      if (selectedCity) {
+        const data = await getDistrictsByCity(selectedCity.id);
+        setDistricts(data);
+      } else {
+        setDistricts([]);
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to load districts');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadTownships = async () => {
+    try {
+      setLoading(true);
+      if (selectedDistrict) {
+        const data = await getTownshipsByDistrict(selectedDistrict.id);
+        setTownships(data);
+      } else if (selectedCity) {
+        const data = await getTownshipsByCity(selectedCity.id);
+        setTownships(data);
+      } else {
+        setTownships([]);
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to load townships');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateCity = async () => {
+    try {
+      setError(null);
+      await createCity({
+        name: cityForm.name,
+        latitude: cityForm.latitude ? parseFloat(cityForm.latitude) : undefined,
+        longitude: cityForm.longitude ? parseFloat(cityForm.longitude) : undefined,
+      });
+      setShowCityModal(false);
+      setCityForm({ name: '', latitude: '', longitude: '' });
+      await loadCities();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to create city');
+    }
+  };
+
+  const handleUpdateCity = async () => {
+    if (!editingCity) return;
+    try {
+      setError(null);
+      await updateCity(editingCity.id, {
+        name: cityForm.name,
+        latitude: cityForm.latitude ? parseFloat(cityForm.latitude) : undefined,
+        longitude: cityForm.longitude ? parseFloat(cityForm.longitude) : undefined,
+      });
+      setShowCityModal(false);
+      setEditingCity(null);
+      setCityForm({ name: '', latitude: '', longitude: '' });
+      await loadCities();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to update city');
+    }
+  };
+
+  const handleDeleteCity = async (cityId: string) => {
+    if (!confirm('Are you sure you want to delete this city? This will also delete all districts and townships.')) {
+      return;
+    }
+    try {
+      setError(null);
+      await deleteCity(cityId);
+      await loadCities();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to delete city');
+    }
+  };
+
+  const handleCreateDistrict = async () => {
+    if (!districtForm.cityId) {
+      setError('Please select a city');
+      return;
+    }
+    try {
+      setError(null);
+      await createDistrict({
+        cityId: districtForm.cityId,
+        name: districtForm.name,
+        latitude: districtForm.latitude ? parseFloat(districtForm.latitude) : undefined,
+        longitude: districtForm.longitude ? parseFloat(districtForm.longitude) : undefined,
+      });
+      setShowDistrictModal(false);
+      setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
+      await loadDistricts();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to create district');
+    }
+  };
+
+  const handleUpdateDistrict = async () => {
+    if (!editingDistrict) return;
+    try {
+      setError(null);
+      await updateDistrict(editingDistrict.id, {
+        name: districtForm.name,
+        latitude: districtForm.latitude ? parseFloat(districtForm.latitude) : undefined,
+        longitude: districtForm.longitude ? parseFloat(districtForm.longitude) : undefined,
+      });
+      setShowDistrictModal(false);
+      setEditingDistrict(null);
+      setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
+      await loadDistricts();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to update district');
+    }
+  };
+
+  const handleDeleteDistrict = async (districtId: string) => {
+    if (!confirm('Are you sure you want to delete this district? This will also delete all townships.')) {
+      return;
+    }
+    try {
+      setError(null);
+      await deleteDistrict(districtId);
+      await loadDistricts();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to delete district');
+    }
+  };
+
+  const handleCreateTownship = async () => {
+    if (!townshipForm.districtId && !townshipForm.cityId) {
+      setError('Please select either a city or district');
+      return;
+    }
+    try {
+      setError(null);
+      await createTownship({
+        cityId: townshipForm.cityId || undefined,
+        districtId: townshipForm.districtId || undefined,
+        name: townshipForm.name,
+        latitude: townshipForm.latitude ? parseFloat(townshipForm.latitude) : undefined,
+        longitude: townshipForm.longitude ? parseFloat(townshipForm.longitude) : undefined,
+      });
+      setShowTownshipModal(false);
+      setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
+      await loadTownships();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to create township');
+    }
+  };
+
+  const handleUpdateTownship = async () => {
+    if (!editingTownship) return;
+    try {
+      setError(null);
+      await updateTownship(editingTownship.id, {
+        name: townshipForm.name,
+        latitude: townshipForm.latitude ? parseFloat(townshipForm.latitude) : undefined,
+        longitude: townshipForm.longitude ? parseFloat(townshipForm.longitude) : undefined,
+        cityId: townshipForm.cityId || undefined,
+        districtId: townshipForm.districtId || undefined,
+      });
+      setShowTownshipModal(false);
+      setEditingTownship(null);
+      setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
+      await loadTownships();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to update township');
+    }
+  };
+
+  const handleDeleteTownship = async (townshipId: string) => {
+    if (!confirm('Are you sure you want to delete this township?')) {
+      return;
+    }
+    try {
+      setError(null);
+      await deleteTownship(townshipId);
+      await loadTownships();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to delete township');
+    }
+  };
+
+  const openEditCity = (city: City) => {
+    setEditingCity(city);
+    setCityForm({
+      name: city.name,
+      latitude: city.latitude?.toString() || '',
+      longitude: city.longitude?.toString() || '',
+    });
+    setShowCityModal(true);
+  };
+
+  const openEditDistrict = (district: District) => {
+    setEditingDistrict(district);
+    setDistrictForm({
+      cityId: district.cityId,
+      name: district.name,
+      latitude: district.latitude?.toString() || '',
+      longitude: district.longitude?.toString() || '',
+    });
+    setShowDistrictModal(true);
+  };
+
+  const openEditTownship = (township: Township) => {
+    setEditingTownship(township);
+    setTownshipForm({
+      cityId: township.cityId || '',
+      districtId: township.districtId || '',
+      name: township.name,
+      latitude: township.latitude?.toString() || '',
+      longitude: township.longitude?.toString() || '',
+    });
+    setShowTownshipModal(true);
+  };
+
+  return (
+    <div className="p-6">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">Locations Management</h1>
+        <p className="text-gray-600">Manage Cities, Districts, and Townships</p>
+      </div>
+
+      {error && (
+        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
+          {error}
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="mb-6 border-b border-gray-200">
+        <nav className="-mb-px flex space-x-8">
+          <button
+            onClick={() => setActiveTab('cities')}
+            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+              activeTab === 'cities'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            }`}
+          >
+            Cities
+          </button>
+          <button
+            onClick={() => setActiveTab('districts')}
+            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+              activeTab === 'districts'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            }`}
+          >
+            Districts
+          </button>
+          <button
+            onClick={() => setActiveTab('townships')}
+            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+              activeTab === 'townships'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            }`}
+          >
+            Townships
+          </button>
+        </nav>
+      </div>
+
+      {/* Cities Tab */}
+      {activeTab === 'cities' && (
+        <div>
+          <div className="mb-4 flex justify-between items-center">
+            <h2 className="text-xl font-semibold text-gray-900">Cities</h2>
+            {hasPermission('locations.create') && (
+              <button
+                onClick={() => {
+                  setEditingCity(null);
+                  setCityForm({ name: '', latitude: '', longitude: '' });
+                  setShowCityModal(true);
+                }}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                + Create City
+              </button>
+            )}
+          </div>
+
+          {loading ? (
+            <div className="text-center py-8">Loading...</div>
+          ) : (
+            <div className="bg-white rounded-lg shadow overflow-hidden">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Latitude</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Longitude</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {cities.map((city) => (
+                    <tr key={city.id}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{city.name}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{city.latitude || '-'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{city.longitude || '-'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        {hasPermission('locations.update') && (
+                          <button
+                            onClick={() => openEditCity(city)}
+                            className="text-blue-600 hover:text-blue-900 mr-4"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {hasPermission('locations.delete') && (
+                          <button
+                            onClick={() => handleDeleteCity(city.id)}
+                            className="text-red-600 hover:text-red-900"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Districts Tab */}
+      {activeTab === 'districts' && (
+        <div>
+          <div className="mb-4 flex justify-between items-center">
+            <h2 className="text-xl font-semibold text-gray-900">Districts</h2>
+            {hasPermission('locations.create') && (
+              <button
+                onClick={() => {
+                  setEditingDistrict(null);
+                  setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
+                  setShowDistrictModal(true);
+                }}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                + Create District
+              </button>
+            )}
+          </div>
+
+          {/* City selector for districts */}
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 mb-2">Select City</label>
+            <select
+              value={selectedCity?.id || ''}
+              onChange={(e) => {
+                const city = cities.find(c => c.id === e.target.value);
+                setSelectedCity(city || null);
+                if (city) {
+                  loadDistricts();
+                }
+              }}
+              className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="">Select a city...</option>
+              {cities.map((city) => (
+                <option key={city.id} value={city.id}>
+                  {city.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {loading ? (
+            <div className="text-center py-8">Loading...</div>
+          ) : (
+            <div className="bg-white rounded-lg shadow overflow-hidden">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">City</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Latitude</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Longitude</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {districts.map((district) => (
+                    <tr key={district.id}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{district.name}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {cities.find(c => c.id === district.cityId)?.name || '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{district.latitude || '-'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{district.longitude || '-'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        {hasPermission('locations.update') && (
+                          <button
+                            onClick={() => openEditDistrict(district)}
+                            className="text-blue-600 hover:text-blue-900 mr-4"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {hasPermission('locations.delete') && (
+                          <button
+                            onClick={() => handleDeleteDistrict(district.id)}
+                            className="text-red-600 hover:text-red-900"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Townships Tab */}
+      {activeTab === 'townships' && (
+        <div>
+          <div className="mb-4 flex justify-between items-center">
+            <h2 className="text-xl font-semibold text-gray-900">Townships</h2>
+            {hasPermission('locations.create') && (
+              <button
+                onClick={() => {
+                  setEditingTownship(null);
+                  setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
+                  setShowTownshipModal(true);
+                }}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                + Create Township
+              </button>
+            )}
+          </div>
+
+          {/* City and District selectors for townships */}
+          <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Select City (optional)</label>
+              <select
+                value={selectedCity?.id || ''}
+                onChange={(e) => {
+                  const city = cities.find(c => c.id === e.target.value);
+                  setSelectedCity(city || null);
+                  setSelectedDistrict(null);
+                  if (city) {
+                    loadTownships();
+                  }
+                }}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              >
+                <option value="">Select a city...</option>
+                {cities.map((city) => (
+                  <option key={city.id} value={city.id}>
+                    {city.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Select District (optional)</label>
+              <select
+                value={selectedDistrict?.id || ''}
+                onChange={(e) => {
+                  const district = districts.find(d => d.id === e.target.value);
+                  setSelectedDistrict(district || null);
+                  if (district) {
+                    loadTownships();
+                  }
+                }}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                disabled={!selectedCity}
+              >
+                <option value="">Select a district...</option>
+                {districts
+                  .filter(d => !selectedCity || d.cityId === selectedCity.id)
+                  .map((district) => (
+                    <option key={district.id} value={district.id}>
+                      {district.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="text-center py-8">Loading...</div>
+          ) : (
+            <div className="bg-white rounded-lg shadow overflow-hidden">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">City</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">District</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Latitude</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Longitude</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {townships.map((township) => (
+                    <tr key={township.id}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{township.name}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {township.cityId ? cities.find(c => c.id === township.cityId)?.name || '-' : '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {township.districtId ? districts.find(d => d.id === township.districtId)?.name || '-' : '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{township.latitude || '-'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{township.longitude || '-'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        {hasPermission('locations.update') && (
+                          <button
+                            onClick={() => openEditTownship(township)}
+                            className="text-blue-600 hover:text-blue-900 mr-4"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {hasPermission('locations.delete') && (
+                          <button
+                            onClick={() => handleDeleteTownship(township.id)}
+                            className="text-red-600 hover:text-red-900"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* City Modal */}
+      {showCityModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-lg font-semibold mb-4">{editingCity ? 'Edit City' : 'Create City'}</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+                <input
+                  type="text"
+                  value={cityForm.name}
+                  onChange={(e) => setCityForm({ ...cityForm, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="City name"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={cityForm.latitude}
+                  onChange={(e) => setCityForm({ ...cityForm, latitude: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="40.4093"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={cityForm.longitude}
+                  onChange={(e) => setCityForm({ ...cityForm, longitude: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="49.8671"
+                />
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  setShowCityModal(false);
+                  setEditingCity(null);
+                  setCityForm({ name: '', latitude: '', longitude: '' });
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={editingCity ? handleUpdateCity : handleCreateCity}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                {editingCity ? 'Update' : 'Create'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* District Modal */}
+      {showDistrictModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-lg font-semibold mb-4">{editingDistrict ? 'Edit District' : 'Create District'}</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">City *</label>
+                <select
+                  value={districtForm.cityId}
+                  onChange={(e) => setDistrictForm({ ...districtForm, cityId: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  disabled={!!editingDistrict}
+                >
+                  <option value="">Select city...</option>
+                  {cities.map((city) => (
+                    <option key={city.id} value={city.id}>
+                      {city.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+                <input
+                  type="text"
+                  value={districtForm.name}
+                  onChange={(e) => setDistrictForm({ ...districtForm, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="District name"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={districtForm.latitude}
+                  onChange={(e) => setDistrictForm({ ...districtForm, latitude: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="40.4093"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={districtForm.longitude}
+                  onChange={(e) => setDistrictForm({ ...districtForm, longitude: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="49.8671"
+                />
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  setShowDistrictModal(false);
+                  setEditingDistrict(null);
+                  setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={editingDistrict ? handleUpdateDistrict : handleCreateDistrict}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                {editingDistrict ? 'Update' : 'Create'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Township Modal */}
+      {showTownshipModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <h3 className="text-lg font-semibold mb-4">{editingTownship ? 'Edit Township' : 'Create Township'}</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">City (optional)</label>
+                <select
+                  value={townshipForm.cityId}
+                  onChange={(e) => {
+                    setTownshipForm({ ...townshipForm, cityId: e.target.value, districtId: '' });
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  disabled={!!editingTownship}
+                >
+                  <option value="">Select city (optional)...</option>
+                  {cities.map((city) => (
+                    <option key={city.id} value={city.id}>
+                      {city.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">District (optional)</label>
+                <select
+                  value={townshipForm.districtId}
+                  onChange={(e) => setTownshipForm({ ...townshipForm, districtId: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  disabled={!!editingTownship}
+                >
+                  <option value="">Select district (optional)...</option>
+                  {districts
+                    .filter(d => !townshipForm.cityId || d.cityId === townshipForm.cityId)
+                    .map((district) => (
+                      <option key={district.id} value={district.id}>
+                        {district.name}
+                      </option>
+                    ))}
+                </select>
+                <p className="mt-1 text-xs text-gray-500">Select either City or District (or both)</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+                <input
+                  type="text"
+                  value={townshipForm.name}
+                  onChange={(e) => setTownshipForm({ ...townshipForm, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="Township name"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={townshipForm.latitude}
+                  onChange={(e) => setTownshipForm({ ...townshipForm, latitude: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="40.4093"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={townshipForm.longitude}
+                  onChange={(e) => setTownshipForm({ ...townshipForm, longitude: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="49.8671"
+                />
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  setShowTownshipModal(false);
+                  setEditingTownship(null);
+                  setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={editingTownship ? handleUpdateTownship : handleCreateTownship}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                {editingTownship ? 'Update' : 'Create'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+

@@ -351,3 +351,106 @@ export async function getStatistics(): Promise<Statistics> {
   return response.data;
 }
 
+// Locations API functions
+export interface City {
+  id: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface District {
+  id: string;
+  cityId: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Township {
+  id: string;
+  cityId?: string;
+  districtId?: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export async function getAllCities(): Promise<City[]> {
+  const response = await api.get('/locations/cities');
+  return response.data;
+}
+
+export async function getCityById(cityId: string): Promise<City> {
+  const response = await api.get(`/locations/cities/${cityId}`);
+  return response.data;
+}
+
+export async function createCity(data: { name: string; latitude?: number; longitude?: number }): Promise<City> {
+  const response = await api.post('/locations/admin/cities', data);
+  return response.data;
+}
+
+export async function updateCity(cityId: string, data: { name?: string; latitude?: number; longitude?: number }): Promise<City> {
+  const response = await api.put(`/locations/admin/cities/${cityId}`, data);
+  return response.data;
+}
+
+export async function deleteCity(cityId: string): Promise<void> {
+  await api.delete(`/locations/admin/cities/${cityId}`);
+}
+
+export async function getDistrictsByCity(cityId: string): Promise<District[]> {
+  const response = await api.get(`/locations/cities/${cityId}/districts`);
+  return response.data;
+}
+
+export async function getDistrictById(districtId: string): Promise<District> {
+  const response = await api.get(`/locations/districts/${districtId}`);
+  return response.data;
+}
+
+export async function createDistrict(data: { cityId: string; name: string; latitude?: number; longitude?: number }): Promise<District> {
+  const response = await api.post('/locations/admin/districts', data);
+  return response.data;
+}
+
+export async function updateDistrict(districtId: string, data: { name?: string; latitude?: number; longitude?: number }): Promise<District> {
+  const response = await api.put(`/locations/admin/districts/${districtId}`, data);
+  return response.data;
+}
+
+export async function deleteDistrict(districtId: string): Promise<void> {
+  await api.delete(`/locations/admin/districts/${districtId}`);
+}
+
+export async function getTownshipsByDistrict(districtId: string): Promise<Township[]> {
+  const response = await api.get(`/locations/districts/${districtId}/townships`);
+  return response.data;
+}
+
+export async function getTownshipsByCity(cityId: string): Promise<Township[]> {
+  const response = await api.get(`/locations/cities/${cityId}/townships`);
+  return response.data;
+}
+
+export async function createTownship(data: { cityId?: string; districtId?: string; name: string; latitude?: number; longitude?: number }): Promise<Township> {
+  const response = await api.post('/locations/admin/townships', data);
+  return response.data;
+}
+
+export async function updateTownship(townshipId: string, data: { name?: string; latitude?: number; longitude?: number; cityId?: string; districtId?: string }): Promise<Township> {
+  const response = await api.put(`/locations/admin/townships/${townshipId}`, data);
+  return response.data;
+}
+
+export async function deleteTownship(townshipId: string): Promise<void> {
+  await api.delete(`/locations/admin/townships/${townshipId}`);
+}
+

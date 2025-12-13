@@ -316,6 +316,12 @@ export const PermissionKeys = {
   // Audit Logs permissions (usually read-only)
   AUDIT_LOGS_READ: 'audit_logs.read',
   
+  // Locations permissions (Cities, Districts, Townships)
+  LOCATIONS_READ: 'locations.read',
+  LOCATIONS_CREATE: 'locations.create',
+  LOCATIONS_UPDATE: 'locations.update',
+  LOCATIONS_DELETE: 'locations.delete',
+  
   // Super Admin only permissions
   ADMIN_USERS_MANAGE: 'admin_users.manage', // Create/edit/delete other admins
   ROLES_MANAGE: 'roles.manage', // Manage roles and permissions

@@ -1,13 +1,18 @@
-import { Controller, Get, Param } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import { LocationsService } from './locations.service';
+import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { LocationsService, CreateCityDto, UpdateCityDto, CreateDistrictDto, UpdateDistrictDto, CreateTownshipDto, UpdateTownshipDto } from './locations.service';
 import { Public } from '../auth/decorators/public.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AdminGuard } from '../admin/guards/admin.guard';
+import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
+import { PermissionKey } from '@apartments/shared';
 
 @ApiTags('locations')
 @Controller('locations')
 export class LocationsController {
   constructor(private readonly locationsService: LocationsService) {}
 
+  // Public read endpoints
   @Get('cities')
   @Public()
   @ApiOperation({ summary: 'Get all cities' })
@@ -48,6 +53,93 @@ export class LocationsController {
   @ApiOperation({ summary: 'Get all townships for a city (when city has no districts)' })
   async getTownshipsByCity(@Param('cityId') cityId: string) {
     return this.locationsService.getTownshipsByCity(cityId);
+  }
+
+  // Admin CRUD endpoints for Cities
+  @Post('admin/cities')
+  @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
+  @RequirePermission(PermissionKey.LOCATIONS_CREATE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a new city (Admin only)' })
+  async createCity(@Body() dto: CreateCityDto) {
+    return this.locationsService.createCity(dto);
+  }
+
+  @Put('admin/cities/:id')
+  @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
+  @RequirePermission(PermissionKey.LOCATIONS_UPDATE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update a city (Admin only)' })
+  async updateCity(@Param('id') id: string, @Body() dto: UpdateCityDto) {
+    return this.locationsService.updateCity(id, dto);
+  }
+
+  @Delete('admin/cities/:id')
+  @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
+  @RequirePermission(PermissionKey.LOCATIONS_DELETE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete a city (Admin only)' })
+  async deleteCity(@Param('id') id: string) {
+    await this.locationsService.deleteCity(id);
+    return { message: 'City deleted successfully' };
+  }
+
+  // Admin CRUD endpoints for Districts
+  @Post('admin/districts')
+  @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
+  @RequirePermission(PermissionKey.LOCATIONS_CREATE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a new district (Admin only)' })
+  async createDistrict(@Body() dto: CreateDistrictDto) {
+    return this.locationsService.createDistrict(dto);
+  }
+
+  @Put('admin/districts/:id')
+  @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
+  @RequirePermission(PermissionKey.LOCATIONS_UPDATE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update a district (Admin only)' })
+  async updateDistrict(@Param('id') id: string, @Body() dto: UpdateDistrictDto) {
+    return this.locationsService.updateDistrict(id, dto);
+  }
+
+  @Delete('admin/districts/:id')
+  @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
+  @RequirePermission(PermissionKey.LOCATIONS_DELETE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete a district (Admin only)' })
+  async deleteDistrict(@Param('id') id: string) {
+    await this.locationsService.deleteDistrict(id);
+    return { message: 'District deleted successfully' };
+  }
+
+  // Admin CRUD endpoints for Townships
+  @Post('admin/townships')
+  @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
+  @RequirePermission(PermissionKey.LOCATIONS_CREATE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a new township (Admin only)' })
+  async createTownship(@Body() dto: CreateTownshipDto) {
+    return this.locationsService.createTownship(dto);
+  }
+
+  @Put('admin/townships/:id')
+  @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
+  @RequirePermission(PermissionKey.LOCATIONS_UPDATE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update a township (Admin only)' })
+  async updateTownship(@Param('id') id: string, @Body() dto: UpdateTownshipDto) {
+    return this.locationsService.updateTownship(id, dto);
+  }
+
+  @Delete('admin/townships/:id')
+  @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
+  @RequirePermission(PermissionKey.LOCATIONS_DELETE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete a township (Admin only)' })
+  async deleteTownship(@Param('id') id: string) {
+    await this.locationsService.deleteTownship(id);
+    return { message: 'Township deleted successfully' };
   }
 }
 

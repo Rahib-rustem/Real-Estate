@@ -12,6 +12,7 @@ import { Agencies } from './pages/Agencies';
 import { Users } from './pages/Users';
 import { AdminUsers } from './pages/AdminUsers';
 import { RolesPermissions } from './pages/RolesPermissions';
+import { Locations } from './pages/Locations';
 
 function AppContent() {
   const navigate = useNavigate();
@@ -182,6 +183,14 @@ function AppContent() {
             element={
               <ProtectedRoute requireSuperAdmin>
                 <RolesPermissions />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/locations"
+            element={
+              <ProtectedRoute>
+                <Locations />
               </ProtectedRoute>
             }
           />

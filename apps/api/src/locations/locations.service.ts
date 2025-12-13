@@ -1,7 +1,48 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { City, District, Township } from '@apartments/database';
+
+export interface CreateCityDto {
+  name: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface UpdateCityDto {
+  name?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface CreateDistrictDto {
+  cityId: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface UpdateDistrictDto {
+  name?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface CreateTownshipDto {
+  cityId?: string;
+  districtId?: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface UpdateTownshipDto {
+  name?: string;
+  latitude?: number;
+  longitude?: number;
+  cityId?: string;
+  districtId?: string;
+}
 
 @Injectable()
 export class LocationsService {
@@ -14,6 +55,7 @@ export class LocationsService {
     private townshipsRepository: Repository<Township>,
   ) {}
 
+  // Public read methods
   async getAllCities(): Promise<City[]> {
     return this.citiesRepository.find({
       order: { name: 'ASC' },
@@ -23,7 +65,7 @@ export class LocationsService {
   async getCityById(id: string): Promise<City | null> {
     return this.citiesRepository.findOne({
       where: { id },
-      relations: ['districts'],
+      relations: ['districts', 'townships'],
     });
   }
 
@@ -37,7 +79,7 @@ export class LocationsService {
   async getDistrictById(id: string): Promise<District | null> {
     return this.districtsRepository.findOne({
       where: { id },
-      relations: ['townships'],
+      relations: ['townships', 'city'],
     });
   }
 
@@ -53,6 +95,118 @@ export class LocationsService {
       where: { cityId },
       order: { name: 'ASC' },
     });
+  }
+
+  // Admin CRUD methods for Cities
+  async createCity(dto: CreateCityDto): Promise<City> {
+    const city = this.citiesRepository.create(dto);
+    return this.citiesRepository.save(city);
+  }
+
+  async updateCity(id: string, dto: UpdateCityDto): Promise<City> {
+    const city = await this.citiesRepository.findOne({ where: { id } });
+    if (!city) {
+      throw new NotFoundException(`City with ID ${id} not found`);
+    }
+    Object.assign(city, dto);
+    return this.citiesRepository.save(city);
+  }
+
+  async deleteCity(id: string): Promise<void> {
+    const city = await this.citiesRepository.findOne({ where: { id } });
+    if (!city) {
+      throw new NotFoundException(`City with ID ${id} not found`);
+    }
+    await this.citiesRepository.remove(city);
+  }
+
+  // Admin CRUD methods for Districts
+  async createDistrict(dto: CreateDistrictDto): Promise<District> {
+    // Verify city exists
+    const city = await this.citiesRepository.findOne({ where: { id: dto.cityId } });
+    if (!city) {
+      throw new NotFoundException(`City with ID ${dto.cityId} not found`);
+    }
+    const district = this.districtsRepository.create(dto);
+    return this.districtsRepository.save(district);
+  }
+
+  async updateDistrict(id: string, dto: UpdateDistrictDto): Promise<District> {
+    const district = await this.districtsRepository.findOne({ where: { id } });
+    if (!district) {
+      throw new NotFoundException(`District with ID ${id} not found`);
+    }
+    Object.assign(district, dto);
+    return this.districtsRepository.save(district);
+  }
+
+  async deleteDistrict(id: string): Promise<void> {
+    const district = await this.districtsRepository.findOne({ where: { id } });
+    if (!district) {
+      throw new NotFoundException(`District with ID ${id} not found`);
+    }
+    await this.districtsRepository.remove(district);
+  }
+
+  // Admin CRUD methods for Townships
+  async createTownship(dto: CreateTownshipDto): Promise<Township> {
+    // Validate that either cityId or districtId is provided
+    if (!dto.cityId && !dto.districtId) {
+      throw new BadRequestException('Either cityId or districtId must be provided');
+    }
+
+    // If districtId is provided, verify district exists
+    if (dto.districtId) {
+      const district = await this.districtsRepository.findOne({ where: { id: dto.districtId } });
+      if (!district) {
+        throw new NotFoundException(`District with ID ${dto.districtId} not found`);
+      }
+    }
+
+    // If cityId is provided, verify city exists
+    if (dto.cityId) {
+      const city = await this.citiesRepository.findOne({ where: { id: dto.cityId } });
+      if (!city) {
+        throw new NotFoundException(`City with ID ${dto.cityId} not found`);
+      }
+    }
+
+    const township = this.townshipsRepository.create(dto);
+    return this.townshipsRepository.save(township);
+  }
+
+  async updateTownship(id: string, dto: UpdateTownshipDto): Promise<Township> {
+    const township = await this.townshipsRepository.findOne({ where: { id } });
+    if (!township) {
+      throw new NotFoundException(`Township with ID ${id} not found`);
+    }
+
+    // If districtId is being updated, verify district exists
+    if (dto.districtId) {
+      const district = await this.districtsRepository.findOne({ where: { id: dto.districtId } });
+      if (!district) {
+        throw new NotFoundException(`District with ID ${dto.districtId} not found`);
+      }
+    }
+
+    // If cityId is being updated, verify city exists
+    if (dto.cityId) {
+      const city = await this.citiesRepository.findOne({ where: { id: dto.cityId } });
+      if (!city) {
+        throw new NotFoundException(`City with ID ${dto.cityId} not found`);
+      }
+    }
+
+    Object.assign(township, dto);
+    return this.townshipsRepository.save(township);
+  }
+
+  async deleteTownship(id: string): Promise<void> {
+    const township = await this.townshipsRepository.findOne({ where: { id } });
+    if (!township) {
+      throw new NotFoundException(`Township with ID ${id} not found`);
+    }
+    await this.townshipsRepository.remove(township);
   }
 }
 
