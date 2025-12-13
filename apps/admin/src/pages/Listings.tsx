@@ -1,0 +1,584 @@
+import { useState, useEffect } from 'react';
+import {
+  getAllListings,
+  getListingById,
+  createListing,
+  updateListing,
+  deleteListing,
+} from '../lib/api';
+import {
+  ListingResponse,
+  CreateListingDto,
+  UpdateListingDto,
+  ListingStatus,
+  ListingType,
+  PropertyCategory,
+} from '@apartments/shared';
+import { usePermissions } from '../hooks/usePermissions';
+import { useToast } from '../contexts/ToastContext';
+
+export function Listings() {
+  const { hasPermission } = usePermissions();
+  const { showToast } = useToast();
+  const [listings, setListings] = useState<ListingResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingListing, setEditingListing] = useState<ListingResponse | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Form state
+  const [formData, setFormData] = useState<Partial<CreateListingDto>>({
+    title: '',
+    description: '',
+    price: 0,
+    listingType: ListingType.SALE,
+    propertyCategory: PropertyCategory.APARTMENTS,
+    ownerType: 'owner',
+    address: {
+      city: '',
+      street: '',
+      district: '',
+    },
+  });
+
+  useEffect(() => {
+    loadListings();
+  }, [selectedStatus]);
+
+  async function loadListings() {
+    try {
+      setLoading(true);
+      setError(null);
+      const filters: any = {};
+      if (selectedStatus !== 'all') {
+        filters.status = selectedStatus;
+      }
+      if (searchTerm) {
+        filters.search = searchTerm;
+      }
+      const response = await getAllListings(filters);
+      setListings(response.data || []);
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || 'Failed to load listings';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleCreate() {
+    setFormData({
+      title: '',
+      description: '',
+      price: 0,
+      listingType: ListingType.SALE,
+      propertyCategory: PropertyCategory.APARTMENTS,
+      ownerType: 'owner',
+      address: {
+        city: '',
+        street: '',
+        district: '',
+      },
+    });
+    setShowCreateModal(true);
+  }
+
+  function handleEdit(listing: ListingResponse) {
+    setEditingListing(listing);
+    setFormData({
+      title: listing.title,
+      description: listing.description,
+      price: listing.price,
+      listingType: listing.listingType,
+      propertyCategory: listing.propertyCategory,
+      ownerType: listing.ownerType,
+      address: {
+        city: listing.address.city,
+        street: listing.address.street,
+        district: listing.address.district,
+      },
+    });
+    setShowEditModal(true);
+  }
+
+  async function handleSubmitCreate() {
+    try {
+      if (!formData.title || !formData.price || !formData.address?.city) {
+        showToast('Please fill in all required fields', 'warning');
+        return;
+      }
+      await createListing(formData as CreateListingDto);
+      showToast('Listing created successfully', 'success');
+      setShowCreateModal(false);
+      await loadListings();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || 'Failed to create listing';
+      showToast(errorMessage, 'error');
+    }
+  }
+
+  async function handleSubmitUpdate() {
+    if (!editingListing) return;
+    try {
+      await updateListing(editingListing.id, formData as UpdateListingDto);
+      showToast('Listing updated successfully', 'success');
+      setShowEditModal(false);
+      setEditingListing(null);
+      await loadListings();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || 'Failed to update listing';
+      showToast(errorMessage, 'error');
+    }
+  }
+
+  async function handleDelete(id: string) {
+    const listing = listings.find(l => l.id === id);
+    if (!confirm(`Are you sure you want to delete "${listing?.title || 'this listing'}"?`)) {
+      return;
+    }
+    try {
+      await deleteListing(id);
+      showToast('Listing deleted successfully', 'success');
+      await loadListings();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || 'Failed to delete listing';
+      showToast(errorMessage, 'error');
+    }
+  }
+
+  const getStatusBadge = (status: ListingStatus) => {
+    const badges = {
+      [ListingStatus.DRAFT]: 'bg-gray-200 text-gray-800',
+      [ListingStatus.PENDING]: 'bg-yellow-200 text-yellow-800',
+      [ListingStatus.APPROVED]: 'bg-green-200 text-green-800',
+      [ListingStatus.REJECTED]: 'bg-red-200 text-red-800',
+      [ListingStatus.PUBLISHED]: 'bg-blue-200 text-blue-800',
+      [ListingStatus.EXPIRED]: 'bg-gray-300 text-gray-700',
+      [ListingStatus.ARCHIVED]: 'bg-gray-400 text-gray-900',
+    };
+    return badges[status] || 'bg-gray-200 text-gray-800';
+  };
+
+  const filteredListings = listings.filter((listing) => {
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase();
+      return (
+        listing.title.toLowerCase().includes(searchLower) ||
+        listing.description.toLowerCase().includes(searchLower) ||
+        listing.address.city.toLowerCase().includes(searchLower)
+      );
+    }
+    return true;
+  });
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-lg text-gray-600">Loading listings...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <div className="mb-6 flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Listings</h1>
+          <p className="text-gray-600 mt-1">Manage all property listings</p>
+        </div>
+        {hasPermission('listings.create') && (
+          <button
+            onClick={handleCreate}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+          >
+            + Create Listing
+          </button>
+        )}
+      </div>
+
+      {/* Filters */}
+      <div className="mb-6 bg-white rounded-lg shadow p-4 flex gap-4">
+        <div className="flex-1">
+          <input
+            type="text"
+            placeholder="Search by title, description, or city..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          />
+        </div>
+        <select
+          value={selectedStatus}
+          onChange={(e) => setSelectedStatus(e.target.value as ListingStatus | 'all')}
+          className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        >
+          <option value="all">All Statuses</option>
+          <option value={ListingStatus.DRAFT}>Draft</option>
+          <option value={ListingStatus.PENDING}>Pending</option>
+          <option value={ListingStatus.APPROVED}>Approved</option>
+          <option value={ListingStatus.REJECTED}>Rejected</option>
+          <option value={ListingStatus.PUBLISHED}>Published</option>
+          <option value={ListingStatus.EXPIRED}>Expired</option>
+          <option value={ListingStatus.ARCHIVED}>Archived</option>
+        </select>
+        <button
+          onClick={loadListings}
+          className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition"
+        >
+          Refresh
+        </button>
+      </div>
+
+      {error && (
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+          {error}
+        </div>
+      )}
+
+      {/* Listings Table */}
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Title
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Price
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Type
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Category
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Location
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Owner
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {filteredListings.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
+                    No listings found
+                  </td>
+                </tr>
+              ) : (
+                filteredListings.map((listing) => (
+                  <tr key={listing.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4">
+                      <div className="text-sm font-medium text-gray-900">{listing.title}</div>
+                      <div className="text-sm text-gray-500 line-clamp-2">{listing.description}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm font-semibold text-gray-900">
+                        ${listing.price.toLocaleString()}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                        listing.listingType === ListingType.SALE
+                          ? 'bg-green-100 text-green-800'
+                          : 'bg-blue-100 text-blue-800'
+                      }`}>
+                        {listing.listingType === ListingType.SALE ? 'Sale' : 'Rent'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {listing.propertyCategory || 'N/A'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {listing.address.city}
+                      {listing.address.district && `, ${listing.address.district}`}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusBadge(listing.status)}`}>
+                        {listing.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {listing.owner?.profileData?.firstName || listing.owner?.mobileNumber || 'N/A'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <div className="flex gap-2">
+                        {hasPermission('listings.update') && (
+                          <button
+                            onClick={() => handleEdit(listing)}
+                            className="text-blue-600 hover:text-blue-900"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {hasPermission('listings.delete') && (
+                          <button
+                            onClick={() => handleDelete(listing.id)}
+                            className="text-red-600 hover:text-red-900"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Create Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-lg font-semibold mb-4">Create Listing</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Title *</label>
+                <input
+                  type="text"
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  rows={4}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Price *</label>
+                  <input
+                    type="number"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Type</label>
+                  <select
+                    value={formData.listingType}
+                    onChange={(e) => setFormData({ ...formData, listingType: e.target.value as ListingType })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  >
+                    <option value={ListingType.SALE}>Sale</option>
+                    <option value={ListingType.RENT}>Rent</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
+                <select
+                  value={formData.propertyCategory}
+                  onChange={(e) => setFormData({ ...formData, propertyCategory: e.target.value as PropertyCategory })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value={PropertyCategory.APARTMENTS}>Apartments</option>
+                  <option value={PropertyCategory.HOUSES}>Houses</option>
+                  <option value={PropertyCategory.NEW_CONSTRUCTION}>New Construction</option>
+                  <option value={PropertyCategory.COMMERCIAL}>Commercial</option>
+                  <option value={PropertyCategory.LAND}>Land</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">City *</label>
+                <input
+                  type="text"
+                  value={formData.address?.city || ''}
+                  onChange={(e) => setFormData({
+                    ...formData,
+                    address: { ...formData.address, city: e.target.value },
+                  })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Street</label>
+                  <input
+                    type="text"
+                    value={formData.address?.street || ''}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      address: { ...formData.address, street: e.target.value },
+                    })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">District</label>
+                  <input
+                    type="text"
+                    value={formData.address?.district || ''}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      address: { ...formData.address, district: e.target.value },
+                    })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end space-x-3 mt-6">
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSubmitCreate}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                Create
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {showEditModal && editingListing && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-lg font-semibold mb-4">Edit Listing</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Title *</label>
+                <input
+                  type="text"
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  rows={4}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Price *</label>
+                  <input
+                    type="number"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Type</label>
+                  <select
+                    value={formData.listingType}
+                    onChange={(e) => setFormData({ ...formData, listingType: e.target.value as ListingType })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  >
+                    <option value={ListingType.SALE}>Sale</option>
+                    <option value={ListingType.RENT}>Rent</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
+                <select
+                  value={formData.propertyCategory}
+                  onChange={(e) => setFormData({ ...formData, propertyCategory: e.target.value as PropertyCategory })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value={PropertyCategory.APARTMENTS}>Apartments</option>
+                  <option value={PropertyCategory.HOUSES}>Houses</option>
+                  <option value={PropertyCategory.NEW_CONSTRUCTION}>New Construction</option>
+                  <option value={PropertyCategory.COMMERCIAL}>Commercial</option>
+                  <option value={PropertyCategory.LAND}>Land</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">City *</label>
+                <input
+                  type="text"
+                  value={formData.address?.city || ''}
+                  onChange={(e) => setFormData({
+                    ...formData,
+                    address: { ...formData.address, city: e.target.value },
+                  })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Street</label>
+                  <input
+                    type="text"
+                    value={formData.address?.street || ''}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      address: { ...formData.address, street: e.target.value },
+                    })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">District</label>
+                  <input
+                    type="text"
+                    value={formData.address?.district || ''}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      address: { ...formData.address, district: e.target.value },
+                    })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end space-x-3 mt-6">
+              <button
+                onClick={() => {
+                  setShowEditModal(false);
+                  setEditingListing(null);
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSubmitUpdate}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                Update
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+

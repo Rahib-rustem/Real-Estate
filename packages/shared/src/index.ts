@@ -322,6 +322,12 @@ export const PermissionKeys = {
   LOCATIONS_UPDATE: 'locations.update',
   LOCATIONS_DELETE: 'locations.delete',
   
+  // Listings permissions
+  LISTINGS_READ: 'listings.read',
+  LISTINGS_CREATE: 'listings.create',
+  LISTINGS_UPDATE: 'listings.update',
+  LISTINGS_DELETE: 'listings.delete',
+  
   // Super Admin only permissions
   ADMIN_USERS_MANAGE: 'admin_users.manage', // Create/edit/delete other admins
   ROLES_MANAGE: 'roles.manage', // Manage roles and permissions

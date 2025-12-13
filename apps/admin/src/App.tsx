@@ -14,6 +14,7 @@ import { Users } from './pages/Users';
 import { AdminUsers } from './pages/AdminUsers';
 import { RolesPermissions } from './pages/RolesPermissions';
 import { Locations } from './pages/Locations';
+import { Listings } from './pages/Listings';
 
 function AppContent() {
   const navigate = useNavigate();
@@ -192,6 +193,14 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <Locations />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/listings"
+            element={
+              <ProtectedRoute>
+                <Listings />
               </ProtectedRoute>
             }
           />

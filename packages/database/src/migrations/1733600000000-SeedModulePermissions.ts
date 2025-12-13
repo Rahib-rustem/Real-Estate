@@ -33,6 +33,12 @@ export class SeedModulePermissions1733600000000 implements MigrationInterface {
       { key: 'locations.update', description: 'Update locations' },
       { key: 'locations.delete', description: 'Delete locations' },
       
+      // Listings
+      { key: 'listings.read', description: 'Read listings' },
+      { key: 'listings.create', description: 'Create listings' },
+      { key: 'listings.update', description: 'Update listings' },
+      { key: 'listings.delete', description: 'Delete listings' },
+      
       // Super Admin only
       { key: 'admin_users.manage', description: 'Manage admin users (create, edit, delete)' },
       { key: 'roles.manage', description: 'Manage roles and permissions' },
@@ -98,6 +104,10 @@ export class SeedModulePermissions1733600000000 implements MigrationInterface {
       'locations.create',
       'locations.update',
       'locations.delete',
+      'listings.read',
+      'listings.create',
+      'listings.update',
+      'listings.delete',
       'admin_users.manage',
       'roles.manage',
     ];

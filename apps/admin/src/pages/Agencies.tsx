@@ -493,6 +493,7 @@ function MembersModal({
   onRemoveMember: (agencyId: string, customerId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
+  const { showToast } = useToast();
   const [searchMobile, setSearchMobile] = useState('');
   const [searchedAgent, setSearchedAgent] = useState<User | null>(null);
   const [searching, setSearching] = useState(false);

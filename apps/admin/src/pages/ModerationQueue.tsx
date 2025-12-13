@@ -15,6 +15,8 @@ export function ModerationQueue() {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectingListingId, setRejectingListingId] = useState<string | null>(null);
+  const [showApproveModal, setShowApproveModal] = useState(false);
+  const [approvingListingId, setApprovingListingId] = useState<string | null>(null);
 
   useEffect(() => {
     loadListings();
@@ -35,13 +37,20 @@ export function ModerationQueue() {
     }
   }
 
-  async function handleApprove(id: string) {
-    if (!confirm('Are you sure you want to approve this listing?')) return;
+  function openApproveModal(id: string) {
+    setApprovingListingId(id);
+    setShowApproveModal(true);
+  }
+
+  async function handleApprove() {
+    if (!approvingListingId) return;
 
     try {
-      setActionLoading(id);
-      await approveListing(id);
+      setActionLoading(approvingListingId);
+      await approveListing(approvingListingId);
       showToast('Listing approved successfully', 'success');
+      setShowApproveModal(false);
+      setApprovingListingId(null);
       await loadListings();
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || 'Failed to approve listing';
@@ -182,11 +191,11 @@ export function ModerationQueue() {
                     {hasPermission('moderation_queue.update') && (
                       <>
                         <button
-                          onClick={() => handleApprove(listing.id)}
+                          onClick={() => openApproveModal(listing.id)}
                           disabled={actionLoading === listing.id}
                           className="flex-1 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
                         >
-                          {actionLoading === listing.id ? 'Approving...' : '✓ Approve'}
+                          ✓ Approve
                         </button>
                         <button
                           onClick={() => openRejectModal(listing.id)}
@@ -221,6 +230,36 @@ export function ModerationQueue() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Approve Modal */}
+      {showApproveModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-lg font-semibold mb-4">Approve Listing</h3>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to approve this listing? It will be published and visible to all users.
+            </p>
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  setShowApproveModal(false);
+                  setApprovingListingId(null);
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleApprove}
+                disabled={actionLoading === approvingListingId}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {actionLoading === approvingListingId ? 'Approving...' : 'Approve'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

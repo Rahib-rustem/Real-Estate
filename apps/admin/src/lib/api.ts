@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { ListingResponse, ListingStatus, AuditLog, AuthResponse, OtpRequestDto, OtpVerifyDto, User, Agency } from '@apartments/shared';
+import { ListingResponse, ListingStatus, AuditLog, AuthResponse, OtpRequestDto, OtpVerifyDto, User, Agency, CreateListingDto, UpdateListingDto, ListingFilters, PaginatedResponse } from '@apartments/shared';
 
 const api = axios.create({
   baseURL: '/api',
@@ -462,5 +462,30 @@ export async function updateTownship(townshipId: string, data: { name?: string; 
 
 export async function deleteTownship(townshipId: string): Promise<void> {
   await api.delete(`/locations/admin/townships/${townshipId}`);
+}
+
+// Listings endpoints
+export async function getAllListings(filters?: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
+  const response = await api.get('/listings', { params: filters });
+  return response.data;
+}
+
+export async function getListingById(id: string): Promise<ListingResponse> {
+  const response = await api.get(`/listings/${id}`);
+  return response.data;
+}
+
+export async function createListing(data: CreateListingDto): Promise<ListingResponse> {
+  const response = await api.post('/listings', data);
+  return response.data;
+}
+
+export async function updateListing(id: string, data: UpdateListingDto): Promise<ListingResponse> {
+  const response = await api.put(`/listings/${id}`, data);
+  return response.data;
+}
+
+export async function deleteListing(id: string): Promise<void> {
+  await api.delete(`/listings/${id}`);
 }
 
