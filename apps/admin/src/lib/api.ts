@@ -311,3 +311,43 @@ export async function createAdminUserWithRole(data: CreateAdminUserWithRoleDto):
   return response.data;
 }
 
+export interface Statistics {
+  listings: {
+    total: number;
+    pending: number;
+    approved: number;
+    published: number;
+    rejected: number;
+    draft: number;
+    byStatus: Array<{ name: string; value: number; color: string }>;
+  };
+  agencies: {
+    total: number;
+  };
+  users: {
+    total: number;
+    verified: number;
+    unverified: number;
+    byVerification: Array<{ name: string; value: number; color: string }>;
+  };
+  adminUsers: {
+    total: number;
+    active: number;
+    inactive: number;
+    byStatus: Array<{ name: string; value: number; color: string }>;
+  };
+  roles: {
+    total: number;
+    withPermissions: number;
+  };
+  auditLogs: {
+    recent30Days: number;
+    byAction: Array<{ name: string; value: number }>;
+  };
+}
+
+export async function getStatistics(): Promise<Statistics> {
+  const response = await api.get('/admin/statistics');
+  return response.data;
+}
+

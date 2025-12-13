@@ -22,6 +22,26 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
   const menuItems = [
     {
       path: '/',
+      label: 'Statistics',
+      permission: null, // Statistics is accessible to all admins
+      icon: (
+        <svg
+          className="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+          />
+        </svg>
+      ),
+    },
+    {
+      path: '/moderation-queue',
       label: 'Moderation Queue',
       permission: 'moderation_queue.read',
       icon: (
@@ -146,6 +166,8 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
 
   // Filter menu items based on permissions and super admin status
   const visibleMenuItems = menuItems.filter((item) => {
+    // Statistics is accessible to all admins (no permission check)
+    if (item.path === '/' && !item.permission) return true;
     // Super admin only items
     if (item.superAdminOnly && !isSuperAdmin) return false;
     // Permission-based items
@@ -234,7 +256,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
                       {item.icon}
                     </span>
                     <span className="font-medium">{item.label}</span>
-                    {item.path === '/' && pendingCount > 0 && (
+                    {item.path === '/moderation-queue' && pendingCount > 0 && (
                       <span className="absolute right-2 top-1/2 -translate-y-1/2 bg-red-500 text-white text-xs font-bold rounded-full px-2 py-0.5 min-w-[20px] text-center">
                         {pendingCount > 99 ? '99+' : pendingCount}
                       </span>

@@ -216,4 +216,11 @@ export class AdminController {
 
     return adminUser;
   }
+
+  @Get('statistics')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Get statistics for all modules' })
+  async getStatistics() {
+    return this.adminService.getStatistics();
+  }
 }

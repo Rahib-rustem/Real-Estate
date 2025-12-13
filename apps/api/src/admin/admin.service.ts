@@ -426,4 +426,139 @@ export class AdminService {
 
     return adminUser;
   }
+
+  // Statistics Methods
+  async getStatistics(): Promise<any> {
+    try {
+      // Listings Statistics
+      const totalListings = await this.listingsRepository.count();
+      const pendingListings = await this.listingsRepository.count({
+        where: { status: ListingStatus.PENDING },
+      });
+      const approvedListings = await this.listingsRepository.count({
+        where: { status: ListingStatus.APPROVED },
+      });
+      const publishedListings = await this.listingsRepository.count({
+        where: { status: ListingStatus.PUBLISHED },
+      });
+      const rejectedListings = await this.listingsRepository.count({
+        where: { status: ListingStatus.REJECTED },
+      });
+      const draftListings = await this.listingsRepository.count({
+        where: { status: ListingStatus.DRAFT },
+      });
+
+      // Listings by status (for chart)
+      const listingsByStatus = [
+        { name: 'Pending', value: pendingListings, color: '#F59E0B' },
+        { name: 'Approved', value: approvedListings, color: '#10B981' },
+        { name: 'Published', value: publishedListings, color: '#3B82F6' },
+        { name: 'Rejected', value: rejectedListings, color: '#EF4444' },
+        { name: 'Draft', value: draftListings, color: '#6B7280' },
+      ];
+
+      // Agencies Statistics
+      const totalAgencies = await this.adminsRepository.manager.query(
+        `SELECT COUNT(*) as count FROM agencies WHERE is_active = true`,
+      );
+      const agenciesCount = parseInt(totalAgencies[0]?.count || '0', 10);
+
+      // Users Statistics (Public Customers)
+      const totalUsers = await this.customersRepository.count();
+      const verifiedUsers = await this.customersRepository.count({
+        where: { isVerified: true },
+      });
+      const unverifiedUsers = totalUsers - verifiedUsers;
+
+      // Users by verification status (for chart)
+      const usersByVerification = [
+        { name: 'Verified', value: verifiedUsers, color: '#10B981' },
+        { name: 'Unverified', value: unverifiedUsers, color: '#F59E0B' },
+      ];
+
+      // Admin Users Statistics
+      const totalAdminUsers = await this.adminUsersRepository.count();
+      const activeAdminUsers = await this.adminUsersRepository.count({
+        where: { isActive: true },
+      });
+      const inactiveAdminUsers = totalAdminUsers - activeAdminUsers;
+
+      // Admin users by status (for chart)
+      const adminUsersByStatus = [
+        { name: 'Active', value: activeAdminUsers, color: '#10B981' },
+        { name: 'Inactive', value: inactiveAdminUsers, color: '#6B7280' },
+      ];
+
+      // Roles Statistics
+      const totalRoles = await this.rolesRepository.count();
+      const rolesWithPermissions = await this.rolesRepository
+        .createQueryBuilder('role')
+        .leftJoin('role.permissions', 'permission')
+        .groupBy('role.id')
+        .having('COUNT(permission.id) > 0')
+        .getCount();
+
+      // Audit Logs Statistics (last 30 days)
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const recentAuditLogs = await this.auditLogsRepository
+        .createQueryBuilder('audit')
+        .where('audit.timestamp >= :date', { date: thirtyDaysAgo })
+        .getCount();
+
+      // Audit logs by action type (last 30 days)
+      const auditLogsByAction = await this.auditLogsRepository
+        .createQueryBuilder('audit')
+        .select('audit.action', 'action')
+        .addSelect('COUNT(*)', 'count')
+        .where('audit.timestamp >= :date', { date: thirtyDaysAgo })
+        .groupBy('audit.action')
+        .orderBy('count', 'DESC')
+        .limit(10)
+        .getRawMany();
+
+      const auditLogsByActionChart = auditLogsByAction.map((item) => ({
+        name: item.action || 'Unknown',
+        value: parseInt(item.count, 10),
+      }));
+
+      return {
+        listings: {
+          total: totalListings,
+          pending: pendingListings,
+          approved: approvedListings,
+          published: publishedListings,
+          rejected: rejectedListings,
+          draft: draftListings,
+          byStatus: listingsByStatus,
+        },
+        agencies: {
+          total: agenciesCount,
+        },
+        users: {
+          total: totalUsers,
+          verified: verifiedUsers,
+          unverified: unverifiedUsers,
+          byVerification: usersByVerification,
+        },
+        adminUsers: {
+          total: totalAdminUsers,
+          active: activeAdminUsers,
+          inactive: inactiveAdminUsers,
+          byStatus: adminUsersByStatus,
+        },
+        roles: {
+          total: totalRoles,
+          withPermissions: rolesWithPermissions,
+        },
+        auditLogs: {
+          recent30Days: recentAuditLogs,
+          byAction: auditLogsByActionChart,
+        },
+      };
+    } catch (error: any) {
+      console.error('Error fetching statistics:', error);
+      throw new BadRequestException(`Failed to fetch statistics: ${error.message || 'Unknown error'}`);
+    }
+  }
 }

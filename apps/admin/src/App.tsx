@@ -5,6 +5,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { Sidebar } from './components/Sidebar';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
+import { Statistics } from './pages/Statistics';
 import { ModerationQueue } from './pages/ModerationQueue';
 import { AuditLogs } from './pages/AuditLogs';
 import { Agencies } from './pages/Agencies';
@@ -130,6 +131,14 @@ function AppContent() {
         <Routes>
           <Route
             path="/"
+            element={
+              <ProtectedRoute>
+                <Statistics />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/moderation-queue"
             element={
               <ProtectedRoute>
                 <ModerationQueue />

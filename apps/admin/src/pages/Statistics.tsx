@@ -1,0 +1,221 @@
+import { useEffect, useState } from 'react';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { getStatistics, Statistics as StatisticsData } from '../lib/api';
+
+export function Statistics() {
+  const [statistics, setStatistics] = useState<StatisticsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadStatistics() {
+      try {
+        setLoading(true);
+        setError(null);
+        const data = await getStatistics();
+        setStatistics(data);
+      } catch (err: any) {
+        console.error('Error loading statistics:', err);
+        setError(err.response?.data?.message || 'Failed to load statistics');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadStatistics();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-600">Loading statistics...</div>
+      </div>
+    );
+  }
+
+  if (error || !statistics) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-red-600 mb-2">Error</h2>
+          <p className="text-gray-600">{error || 'Failed to load statistics'}</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Extendable module configuration
+  const modules = [
+    {
+      id: 'listings',
+      title: 'Listings',
+      icon: (
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+      ),
+      stats: [
+        { label: 'Total Listings', value: statistics.listings.total, color: 'bg-blue-500' },
+        { label: 'Pending', value: statistics.listings.pending, color: 'bg-yellow-500' },
+        { label: 'Published', value: statistics.listings.published, color: 'bg-green-500' },
+        { label: 'Rejected', value: statistics.listings.rejected, color: 'bg-red-500' },
+      ],
+      chartData: statistics.listings.byStatus,
+      chartType: 'pie' as const,
+    },
+    {
+      id: 'agencies',
+      title: 'Agencies',
+      icon: (
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+        </svg>
+      ),
+      stats: [
+        { label: 'Total Agencies', value: statistics.agencies.total, color: 'bg-purple-500' },
+      ],
+      chartData: null,
+      chartType: null,
+    },
+    {
+      id: 'users',
+      title: 'Users',
+      icon: (
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+      ),
+      stats: [
+        { label: 'Total Users', value: statistics.users.total, color: 'bg-indigo-500' },
+        { label: 'Verified', value: statistics.users.verified, color: 'bg-green-500' },
+        { label: 'Unverified', value: statistics.users.unverified, color: 'bg-yellow-500' },
+      ],
+      chartData: statistics.users.byVerification,
+      chartType: 'pie' as const,
+    },
+    {
+      id: 'adminUsers',
+      title: 'Admin Users',
+      icon: (
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+      ),
+      stats: [
+        { label: 'Total Admins', value: statistics.adminUsers.total, color: 'bg-blue-600' },
+        { label: 'Active', value: statistics.adminUsers.active, color: 'bg-green-500' },
+        { label: 'Inactive', value: statistics.adminUsers.inactive, color: 'bg-gray-500' },
+      ],
+      chartData: statistics.adminUsers.byStatus,
+      chartType: 'pie' as const,
+    },
+    {
+      id: 'roles',
+      title: 'Roles & Permissions',
+      icon: (
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      ),
+      stats: [
+        { label: 'Total Roles', value: statistics.roles.total, color: 'bg-purple-600' },
+        { label: 'With Permissions', value: statistics.roles.withPermissions, color: 'bg-green-500' },
+      ],
+      chartData: null,
+      chartType: null,
+    },
+    {
+      id: 'auditLogs',
+      title: 'Audit Logs',
+      icon: (
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      ),
+      stats: [
+        { label: 'Last 30 Days', value: statistics.auditLogs.recent30Days, color: 'bg-orange-500' },
+      ],
+      chartData: statistics.auditLogs.byAction.length > 0 ? statistics.auditLogs.byAction : null,
+      chartType: statistics.auditLogs.byAction.length > 0 ? ('bar' as const) : null,
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Statistics</h1>
+          <p className="text-gray-600 mt-1">Overview of all modules</p>
+        </div>
+      </div>
+
+      {/* Module Statistics Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {modules.map((module) => (
+          <div
+            key={module.id}
+            className="bg-white rounded-xl shadow-lg p-6 border border-gray-200 hover:shadow-xl transition-shadow"
+          >
+            {/* Module Header */}
+            <div className="flex items-center space-x-3 mb-4">
+              <div className="p-2 bg-blue-50 rounded-lg text-blue-600">{module.icon}</div>
+              <h2 className="text-xl font-bold text-gray-900">{module.title}</h2>
+            </div>
+
+            {/* Stats Cards */}
+            <div className="space-y-2 mb-4">
+              {module.stats.map((stat, idx) => (
+                <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <span className="text-sm font-medium text-gray-700">{stat.label}</span>
+                  <span className="text-lg font-bold text-gray-900">{stat.value.toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Charts */}
+            {module.chartData && module.chartType === 'pie' && (
+              <div className="mt-4">
+                <h3 className="text-sm font-semibold text-gray-700 mb-2">Distribution</h3>
+                <ResponsiveContainer width="100%" height={200}>
+                  <PieChart>
+                    <Pie
+                      data={module.chartData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {module.chartData.map((entry: any, index: number) => (
+                        <Cell key={`cell-${index}`} fill={entry.color || '#8884d8'} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+
+            {module.chartData && module.chartType === 'bar' && (
+              <div className="mt-4">
+                <h3 className="text-sm font-semibold text-gray-700 mb-2">Activity</h3>
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart data={module.chartData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
+                    <YAxis />
+                    <Tooltip />
+                    <Bar dataKey="value" fill="#3B82F6" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
