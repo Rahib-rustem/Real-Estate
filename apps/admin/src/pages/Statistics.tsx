@@ -146,8 +146,10 @@ export function Statistics() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">{t('admin.statistics')}</h1>
-          <p className="text-gray-600 mt-1">{t('admin.dashboard')}</p>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 bg-clip-text text-transparent">
+            {t('admin.statistics')}
+          </h1>
+          <p className="text-gray-600 mt-2 font-medium">{t('admin.dashboard')}</p>
         </div>
       </div>
 
@@ -156,28 +158,40 @@ export function Statistics() {
         {modules.map((module) => (
           <div
             key={module.id}
-            className="bg-white rounded-xl shadow-lg p-6 border border-gray-200 hover:shadow-xl transition-shadow"
+            className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-gray-200/50 p-6 border border-gray-200/50 hover:shadow-2xl hover:shadow-gray-300/50 transition-all duration-300 card-hover"
           >
             {/* Module Header */}
-            <div className="flex items-center space-x-3 mb-4">
-              <div className="p-2 bg-blue-50 rounded-lg text-blue-600">{module.icon}</div>
-              <h2 className="text-xl font-bold text-gray-900">{module.title}</h2>
+            <div className="flex items-center space-x-3 mb-6">
+              <div className="p-3 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl text-blue-600 shadow-sm ring-1 ring-blue-100">
+                {module.icon}
+              </div>
+              <h2 className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                {module.title}
+              </h2>
             </div>
 
             {/* Stats Cards */}
-            <div className="space-y-2 mb-4">
+            <div className="space-y-3 mb-6">
               {module.stats.map((stat, idx) => (
-                <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <span className="text-sm font-medium text-gray-700">{stat.label}</span>
-                  <span className="text-lg font-bold text-gray-900">{stat.value.toLocaleString()}</span>
+                <div 
+                  key={idx} 
+                  className={`flex items-center justify-between p-4 rounded-xl bg-gradient-to-r ${stat.color} bg-opacity-10 border border-${stat.color.replace('bg-', '')}/20 hover:shadow-md transition-all duration-200`}
+                >
+                  <span className="text-sm font-semibold text-gray-700">{stat.label}</span>
+                  <span className={`text-xl font-bold ${stat.color.replace('bg-', 'text-')}`}>
+                    {stat.value.toLocaleString()}
+                  </span>
                 </div>
               ))}
             </div>
 
             {/* Charts */}
             {module.chartData && module.chartType === 'pie' && (
-              <div className="mt-4">
-                <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('common.status')}</h3>
+              <div className="mt-6 pt-6 border-t border-gray-200/50">
+                <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center">
+                  <span className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-2"></span>
+                  {t('common.status')}
+                </h3>
                 <ResponsiveContainer width="100%" height={200}>
                   <PieChart>
                     <Pie
@@ -223,8 +237,11 @@ export function Statistics() {
             )}
 
             {module.chartData && module.chartType === 'bar' && (
-              <div className="mt-4">
-                <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('common.actions')}</h3>
+              <div className="mt-6 pt-6 border-t border-gray-200/50">
+                <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center">
+                  <span className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-2"></span>
+                  {t('common.actions')}
+                </h3>
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={module.chartData}>
                     <CartesianGrid strokeDasharray="3 3" />

@@ -68,7 +68,7 @@ export function Listings() {
       const response = await getAllListings(filters);
       setListings(response.data || []);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to load listings';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
     } finally {
@@ -174,6 +174,30 @@ export function Listings() {
     return badges[status] || 'bg-gray-200 text-gray-800';
   };
 
+  const getStatusLabel = (status: ListingStatus) => {
+    const labels = {
+      [ListingStatus.DRAFT]: t('listings.draft'),
+      [ListingStatus.PENDING]: t('listings.pending'),
+      [ListingStatus.APPROVED]: t('listings.approved'),
+      [ListingStatus.REJECTED]: t('listings.rejected'),
+      [ListingStatus.PUBLISHED]: t('listings.published'),
+      [ListingStatus.EXPIRED]: t('listings.expired'),
+      [ListingStatus.ARCHIVED]: t('listings.archived'),
+    };
+    return labels[status] || status;
+  };
+
+  const getCategoryLabel = (category: PropertyCategory) => {
+    const labels = {
+      [PropertyCategory.APARTMENTS]: t('listings.categoryApartments'),
+      [PropertyCategory.HOUSES]: t('listings.categoryHouses'),
+      [PropertyCategory.NEW_CONSTRUCTION]: t('listings.categoryNewConstruction'),
+      [PropertyCategory.COMMERCIAL]: t('listings.categoryCommercial'),
+      [PropertyCategory.LAND]: t('listings.categoryLand'),
+    };
+    return labels[category] || category;
+  };
+
   const filteredListings = listings.filter((listing) => {
     if (searchTerm) {
       const searchLower = searchTerm.toLowerCase();
@@ -198,8 +222,10 @@ export function Listings() {
     <div className="p-6">
       <div className="mb-6 flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">{t('listings.title')}</h1>
-          <p className="text-gray-600 mt-1">{t('listings.title')}</p>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 bg-clip-text text-transparent">
+            {t('listings.title')}
+          </h1>
+          <p className="text-gray-600 mt-2 font-medium">{t('admin.manageListings')}</p>
         </div>
         {(isSuperAdmin || hasPermission('listings.create')) && (
           <button
@@ -233,8 +259,8 @@ export function Listings() {
           <option value={ListingStatus.APPROVED}>{t('listings.approved')}</option>
           <option value={ListingStatus.REJECTED}>{t('listings.rejected')}</option>
           <option value={ListingStatus.PUBLISHED}>{t('listings.approved')}</option>
-          <option value={ListingStatus.EXPIRED}>{t('common.name')}</option>
-          <option value={ListingStatus.ARCHIVED}>{t('common.name')}</option>
+          <option value={ListingStatus.EXPIRED}>{t('listings.expired')}</option>
+          <option value={ListingStatus.ARCHIVED}>{t('listings.archived')}</option>
         </select>
         <button
           onClick={loadListings}
@@ -257,16 +283,16 @@ export function Listings() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('common.name')}
+                  {t('listings.title')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   {t('common.price')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('common.name')}
+                  {t('listings.type')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('common.name')}
+                  {t('listings.category')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   {t('common.address')}
@@ -311,7 +337,7 @@ export function Listings() {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {listing.propertyCategory || 'N/A'}
+                      {listing.propertyCategory ? getCategoryLabel(listing.propertyCategory) : t('common.notAvailable')}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {listing.address.city}
@@ -319,11 +345,11 @@ export function Listings() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusBadge(listing.status)}`}>
-                        {listing.status}
+                        {getStatusLabel(listing.status)}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {listing.owner?.profileData?.firstName || listing.owner?.mobileNumber || 'N/A'}
+                      {listing.owner?.profileData?.firstName || listing.owner?.mobileNumber || t('common.notAvailable')}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex gap-2">
@@ -360,7 +386,7 @@ export function Listings() {
             <h3 className="text-lg font-semibold mb-4">{t('listings.createListing')}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">{t('common.name')} *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.title')} <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   value={formData.title}
@@ -369,7 +395,7 @@ export function Listings() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.description')}</label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -379,7 +405,7 @@ export function Listings() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Price *</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.price')} <span className="text-red-500">*</span></label>
                   <input
                     type="number"
                     value={formData.price}
@@ -388,33 +414,33 @@ export function Listings() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Type</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.type')}</label>
                   <select
                     value={formData.listingType}
                     onChange={(e) => setFormData({ ...formData, listingType: e.target.value as ListingType })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
-                    <option value={ListingType.SALE}>Sale</option>
-                    <option value={ListingType.RENT}>Rent</option>
+                    <option value={ListingType.SALE}>{t('listings.sale')}</option>
+                    <option value={ListingType.RENT}>{t('listings.rent')}</option>
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.category')}</label>
                 <select
                   value={formData.propertyCategory}
                   onChange={(e) => setFormData({ ...formData, propertyCategory: e.target.value as PropertyCategory })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 >
-                  <option value={PropertyCategory.APARTMENTS}>Apartments</option>
-                  <option value={PropertyCategory.HOUSES}>Houses</option>
-                  <option value={PropertyCategory.NEW_CONSTRUCTION}>New Construction</option>
-                  <option value={PropertyCategory.COMMERCIAL}>Commercial</option>
-                  <option value={PropertyCategory.LAND}>Land</option>
+                  <option value={PropertyCategory.APARTMENTS}>{t('listings.categoryApartments')}</option>
+                  <option value={PropertyCategory.HOUSES}>{t('listings.categoryHouses')}</option>
+                  <option value={PropertyCategory.NEW_CONSTRUCTION}>{t('listings.categoryNewConstruction')}</option>
+                  <option value={PropertyCategory.COMMERCIAL}>{t('listings.categoryCommercial')}</option>
+                  <option value={PropertyCategory.LAND}>{t('listings.categoryLand')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">City *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.city')} <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   value={formData.address?.city || ''}
@@ -427,7 +453,7 @@ export function Listings() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Street</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.street')}</label>
                   <input
                     type="text"
                     value={formData.address?.street || ''}
@@ -439,7 +465,7 @@ export function Listings() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">District</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.district')}</label>
                   <input
                     type="text"
                     value={formData.address?.district || ''}
@@ -477,7 +503,7 @@ export function Listings() {
             <h3 className="text-lg font-semibold mb-4">{t('listings.editListing')}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Title *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.title')} <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   value={formData.title}
@@ -486,7 +512,7 @@ export function Listings() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.description')}</label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -496,7 +522,7 @@ export function Listings() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Price *</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.price')} <span className="text-red-500">*</span></label>
                   <input
                     type="number"
                     value={formData.price}
@@ -505,33 +531,33 @@ export function Listings() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Type</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.type')}</label>
                   <select
                     value={formData.listingType}
                     onChange={(e) => setFormData({ ...formData, listingType: e.target.value as ListingType })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
-                    <option value={ListingType.SALE}>Sale</option>
-                    <option value={ListingType.RENT}>Rent</option>
+                    <option value={ListingType.SALE}>{t('listings.sale')}</option>
+                    <option value={ListingType.RENT}>{t('listings.rent')}</option>
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.category')}</label>
                 <select
                   value={formData.propertyCategory}
                   onChange={(e) => setFormData({ ...formData, propertyCategory: e.target.value as PropertyCategory })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 >
-                  <option value={PropertyCategory.APARTMENTS}>Apartments</option>
-                  <option value={PropertyCategory.HOUSES}>Houses</option>
-                  <option value={PropertyCategory.NEW_CONSTRUCTION}>New Construction</option>
-                  <option value={PropertyCategory.COMMERCIAL}>Commercial</option>
-                  <option value={PropertyCategory.LAND}>Land</option>
+                  <option value={PropertyCategory.APARTMENTS}>{t('listings.categoryApartments')}</option>
+                  <option value={PropertyCategory.HOUSES}>{t('listings.categoryHouses')}</option>
+                  <option value={PropertyCategory.NEW_CONSTRUCTION}>{t('listings.categoryNewConstruction')}</option>
+                  <option value={PropertyCategory.COMMERCIAL}>{t('listings.categoryCommercial')}</option>
+                  <option value={PropertyCategory.LAND}>{t('listings.categoryLand')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">City *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.city')} <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   value={formData.address?.city || ''}
@@ -544,7 +570,7 @@ export function Listings() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Street</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.street')}</label>
                   <input
                     type="text"
                     value={formData.address?.street || ''}
@@ -556,7 +582,7 @@ export function Listings() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">District</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.district')}</label>
                   <input
                     type="text"
                     value={formData.address?.district || ''}
@@ -596,7 +622,7 @@ export function Listings() {
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-lg font-semibold mb-4 text-red-600">{t('listings.deleteListing')}</h3>
             <p className="text-gray-700 mb-6">
-              {t('common.confirm')}
+              {t('listings.confirmDelete', { title: deletingListing.title })}
             </p>
             <div className="flex justify-end space-x-3">
               <button

@@ -46,23 +46,24 @@ function AppContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 flex">
       {/* Sidebar */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={handleLogout} />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:ml-64">
       {/* Header */}
-        <header className="bg-white shadow-sm border-b sticky top-0 z-30">
+        <header className="bg-white/80 backdrop-blur-lg shadow-sm border-b border-gray-200/50 sticky top-0 z-30">
           <div className="px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
               {/* Mobile menu button */}
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="lg:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                className="lg:hidden p-2.5 hover:bg-gray-100 active:bg-gray-200 rounded-xl transition-all duration-200 hover:scale-105 active:scale-95"
+                aria-label="Open menu"
               >
                 <svg
-                  className="w-6 h-6 text-gray-600"
+                  className="w-6 h-6 text-gray-700"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -78,17 +79,38 @@ function AppContent() {
 
               {/* Desktop title - hidden on mobile since sidebar has it */}
               <div className="hidden lg:flex items-center space-x-3">
-                <h1 className="text-xl font-bold text-gray-900">
-                  {t('admin.title')}
-                </h1>
+                <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                  <svg
+                    className="w-6 h-6 text-white"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                    />
+                  </svg>
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                    {t('admin.title')}
+                  </h1>
+                  <p className="text-xs text-gray-500 mt-0.5">{t('admin.dashboard')}</p>
+                </div>
             </div>
 
               {/* Right side actions */}
-              <div className="flex items-center space-x-4 ml-auto">
+              <div className="flex items-center space-x-3 ml-auto">
               <LanguageSwitcher />
-              <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+              <button 
+                className="relative p-2.5 hover:bg-gray-100 active:bg-gray-200 rounded-xl transition-all duration-200 hover:scale-105 active:scale-95 group"
+                aria-label="Notifications"
+              >
                 <svg
-                  className="w-6 h-6 text-gray-600"
+                  className="w-6 h-6 text-gray-600 group-hover:text-blue-600 transition-colors"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -100,11 +122,12 @@ function AppContent() {
                     d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
                   />
                 </svg>
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>
               </button>
-              <div className="flex items-center space-x-3 pl-4 border-l">
-                <div className="w-9 h-9 bg-gray-200 rounded-full flex items-center justify-center">
+              <div className="flex items-center space-x-3 pl-4 border-l border-gray-200">
+                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-md ring-2 ring-blue-100">
                   <svg
-                    className="w-5 h-5 text-gray-600"
+                    className="w-5 h-5 text-white"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -134,7 +157,7 @@ function AppContent() {
       </header>
 
       {/* Main Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 bg-gradient-to-br from-gray-50/50 to-white">
         <Routes>
           <Route
             path="/"
