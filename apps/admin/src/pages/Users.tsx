@@ -68,7 +68,7 @@ export function Users() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">{t('admin.users')}</h1>
-          <p className="text-gray-600 mt-1">{t('admin.users')}</p>
+          <p className="text-gray-600 mt-1">{t('admin.manageAllUsers')}</p>
         </div>
       </div>
 
@@ -96,19 +96,19 @@ export function Users() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('common.name')}
+                  {t('admin.user')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   {t('common.phone')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('common.name')}
+                  {t('admin.userType')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   {t('common.status')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('common.name')}
+                  {t('admin.joined')}
                 </th>
               </tr>
             </thead>
@@ -145,7 +145,7 @@ export function Users() {
                           <div className="text-sm font-medium text-gray-900">
                             {user.profileData?.firstName || user.profileData?.lastName
                               ? `${user.profileData.firstName || ''} ${user.profileData.lastName || ''}`.trim()
-                              : t('common.name')}
+                              : t('admin.noName')}
                           </div>
                           {user.profileData?.email && (
                             <div className="text-sm text-gray-500">{user.profileData.email}</div>
@@ -162,7 +162,7 @@ export function Users() {
                           ? 'bg-blue-100 text-blue-800'
                           : 'bg-green-100 text-green-800'
                       }`}>
-                        {user.userType === 'agent' ? t('common.name') : t('common.name')}
+                        {user.userType === 'agent' ? t('listings.agent') : t('listings.owner')}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -171,7 +171,7 @@ export function Users() {
                           ? 'bg-green-100 text-green-800'
                           : 'bg-yellow-100 text-yellow-800'
                       }`}>
-                        {user.isVerified ? t('common.name') : t('common.name')}
+                        {user.isVerified ? t('admin.verified') : t('admin.unverified')}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -187,8 +187,7 @@ export function Users() {
         {filteredUsers.length > 0 && (
           <div className="bg-gray-50 px-6 py-3 border-t border-gray-200">
             <div className="text-sm text-gray-700">
-              {t('common.name')} <span className="font-medium">{filteredUsers.length}</span> {t('common.name')}{' '}
-              <span className="font-medium">{users.length}</span> {t('admin.users')}
+              {t('admin.showingUsers', { filtered: filteredUsers.length, total: users.length })}
             </div>
           </div>
         )}

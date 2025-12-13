@@ -29,6 +29,28 @@ export function AuditLogs() {
     }
   }
 
+  const translateAction = (action: string): string => {
+    if (action.includes('approved')) return t('admin.actionApproved');
+    if (action.includes('rejected')) return t('admin.actionRejected');
+    if (action.includes('created')) return t('admin.actionCreated');
+    if (action.includes('updated')) return t('admin.actionUpdated');
+    if (action.includes('deleted')) return t('admin.actionDeleted');
+    return action;
+  };
+
+  const translateEntityType = (entityType: string): string => {
+    const entityMap: Record<string, string> = {
+      listing: t('admin.entityListing'),
+      agency: t('admin.entityAgency'),
+      user: t('admin.entityUser'),
+      admin: t('admin.entityAdmin'),
+      admin_user: t('admin.entityAdminUser'),
+      role: t('admin.entityRole'),
+      permission: t('admin.entityPermission'),
+    };
+    return entityMap[entityType] || entityType;
+  };
+
   const getActionBadge = (action: string) => {
     if (action.includes('approved')) return 'bg-green-100 text-green-800 border-green-200';
     if (action.includes('rejected')) return 'bg-red-100 text-red-800 border-red-200';
@@ -113,7 +135,7 @@ export function AuditLogs() {
           <h2 className="text-3xl font-bold text-gray-900">{t('admin.auditLogs')}</h2>
         </div>
         <p className="text-gray-600 ml-11">
-          {t('admin.auditLogs')}
+          {t('admin.auditLogDescription')}
         </p>
       </div>
 
@@ -167,7 +189,7 @@ export function AuditLogs() {
               <option value="all">{t('common.all')}</option>
               {uniqueActions.map((action) => (
                 <option key={action} value={action}>
-                  {action}
+                  {translateAction(action)}
                 </option>
               ))}
             </select>
@@ -177,8 +199,7 @@ export function AuditLogs() {
         {/* Results Count */}
         <div className="mt-4 flex items-center justify-between text-sm">
           <span className="text-gray-600">
-            Showing <span className="font-semibold text-gray-900">{filteredLogs.length}</span> of{' '}
-            <span className="font-semibold text-gray-900">{logs.length}</span> logs
+            {t('admin.ofLogs', { filtered: filteredLogs.length, total: logs.length })}
           </span>
           {(searchTerm || filterAction !== 'all') && (
             <button
@@ -196,7 +217,7 @@ export function AuditLogs() {
                   d="M6 18L18 6M6 6l12 12"
                 />
               </svg>
-              {t('common.name')}
+              {t('admin.clearFilters')}
             </button>
           )}
         </div>
@@ -256,19 +277,19 @@ export function AuditLogs() {
               <thead className="bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-gray-200">
                 <tr>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    {t('common.name')}
+                    {t('admin.timestamp')}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
                     {t('common.actions')}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    {t('common.name')}
+                    {t('admin.entityType')}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    {t('common.name')}
+                    {t('admin.entityId')}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    {t('common.name')}
+                    {t('admin.actor')}
                   </th>
                 </tr>
               </thead>
@@ -312,12 +333,12 @@ export function AuditLogs() {
                         )}`}
                       >
                         <span className="mr-1.5">{getActionIcon(log.action)}</span>
-                        {log.action}
+                        {translateAction(log.action)}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="text-sm font-medium text-gray-900 bg-gray-100 px-3 py-1 rounded-md">
-                        {log.entityType}
+                        {translateEntityType(log.entityType)}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">

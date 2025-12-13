@@ -4,7 +4,7 @@ import { Language, getTranslation, t as translate, defaultLanguage, supportedLan
 interface I18nContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
-  t: (key: string) => string;
+  t: (key: string, params?: Record<string, string | number>) => string;
   translations: ReturnType<typeof getTranslation>;
 }
 
@@ -36,7 +36,35 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const t = (key: string) => translate(key, language);
+  const t = (key: string, params?: Record<string, string | number>): string => {
+    const keys = key.split('.');
+    let text: any = getTranslation(language);
+
+    for (const k of keys) {
+      if (text && typeof text === 'object' && k in text) {
+        text = text[k];
+      } else {
+        // Fallback to default language if key not found in current language
+        text = getTranslation(defaultLanguage);
+        for (const defaultK of keys) {
+          if (text && typeof text === 'object' && defaultK in text) {
+            text = text[defaultK];
+          } else {
+            return key; // Return key if not found in default language either
+          }
+        }
+        break;
+      }
+    }
+
+    if (typeof text === 'string' && params) {
+      return Object.keys(params).reduce((acc, paramKey) => {
+        return acc.replace(`{{${paramKey}}}`, String(params[paramKey]));
+      }, text);
+    }
+
+    return typeof text === 'string' ? text : key;
+  };
   const translations = getTranslation(language);
 
   return (
