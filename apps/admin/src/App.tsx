@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Routes, Route, useNavigate } from 'react-router-dom';
+import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Sidebar } from './components/Sidebar';
@@ -14,22 +14,38 @@ import { RolesPermissions } from './pages/RolesPermissions';
 
 function AppContent() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout, isAdmin } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Check if we're on an auth page (login, register)
+  const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
+  // If on auth page, render without sidebar and header
+  if (isAuthPage) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+        </Routes>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 flex">
       {/* Sidebar */}
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={handleLogout} />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:ml-64">
-      {/* Header */}
+        {/* Header */}
         <header className="bg-white shadow-sm border-b sticky top-0 z-30">
           <div className="px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
@@ -103,12 +119,6 @@ function AppContent() {
                     {isAdmin ? 'Admin' : 'User'}
                   </div>
                 </div>
-                <button
-                  onClick={handleLogout}
-                  className="ml-4 px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition"
-                >
-                  Logout
-                </button>
               </div>
             </div>
           </div>
@@ -118,8 +128,6 @@ function AppContent() {
       {/* Main Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
         <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
           <Route
             path="/"
             element={
