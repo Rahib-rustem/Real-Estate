@@ -1,6 +1,7 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
 import * as api from '../lib/api';
 
 export function Login() {
@@ -17,6 +18,7 @@ export function Login() {
   const [resetPasswordLoading, setResetPasswordLoading] = useState(false);
 
   const { login, isAuthenticated, isLoading } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -96,7 +98,7 @@ export function Login() {
 
     try {
       await api.resetPassword(mobileNumber, resetCode, newPassword);
-      alert('Password has been reset successfully. You can now login with your new password.');
+      showToast('Password has been reset successfully. You can now login with your new password.', 'success');
       // Reset form and go back to login
       setShowForgotPassword(false);
       setResetCodeSent(false);

@@ -8,6 +8,7 @@ import {
   Permission,
   CreateRoleDto,
 } from '../lib/api';
+import { useToast } from '../contexts/ToastContext';
 
 export function RolesPermissions() {
   const [roles, setRoles] = useState<Role[]>([]);
@@ -22,6 +23,7 @@ export function RolesPermissions() {
     permissionIds: [],
   });
   const [error, setError] = useState<string | null>(null);
+  const { showToast } = useToast();
 
   // Group permissions by module
   const groupedPermissions = permissions.reduce((acc, perm) => {
@@ -47,7 +49,9 @@ export function RolesPermissions() {
       setRoles(rolesData);
       setPermissions(permissionsData);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load data');
+      const errorMessage = err.response?.data?.message || 'Failed to load data';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
       console.error(err);
     } finally {
       setLoading(false);
@@ -100,10 +104,14 @@ export function RolesPermissions() {
 
       await createRole(formData);
       setShowCreateModal(false);
+      const roleName = formData.name;
       setFormData({ name: '', description: '', permissionIds: [] });
+      showToast(`Role "${roleName}" created successfully`, 'success');
       await loadData();
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create role');
+      const errorMessage = err.response?.data?.message || 'Failed to create role';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
       console.error(err);
     }
   }
@@ -130,11 +138,15 @@ export function RolesPermissions() {
 
       await updateRolePermissions(selectedRole.id, formData.permissionIds);
       setShowEditModal(false);
+      const roleName = selectedRole.name;
       setSelectedRole(null);
       setFormData({ name: '', description: '', permissionIds: [] });
+      showToast(`Role "${roleName}" permissions updated successfully`, 'success');
       await loadData();
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to update role');
+      const errorMessage = err.response?.data?.message || 'Failed to update role';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
       console.error(err);
     }
   }

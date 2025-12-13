@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { getModerationQueue, approveListing, rejectListing } from '../lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
+import { useToast } from '../contexts/ToastContext';
 
 export function ModerationQueue() {
   const [listings, setListings] = useState<ListingResponse[]>([]);
@@ -10,6 +11,10 @@ export function ModerationQueue() {
   const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>('all');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const { hasPermission } = usePermissions();
+  const { showToast } = useToast();
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectingListingId, setRejectingListingId] = useState<string | null>(null);
 
   useEffect(() => {
     loadListings();
@@ -36,25 +41,40 @@ export function ModerationQueue() {
     try {
       setActionLoading(id);
       await approveListing(id);
+      showToast('Listing approved successfully', 'success');
       await loadListings();
-    } catch (err) {
-      alert('Failed to approve listing');
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || 'Failed to approve listing';
+      showToast(errorMessage, 'error');
       console.error(err);
     } finally {
       setActionLoading(null);
     }
   }
 
-  async function handleReject(id: string) {
-    const reason = prompt('Please provide a reason for rejection:');
-    if (!reason) return;
+  function openRejectModal(id: string) {
+    setRejectingListingId(id);
+    setRejectReason('');
+    setShowRejectModal(true);
+  }
+
+  async function handleReject() {
+    if (!rejectingListingId || !rejectReason.trim()) {
+      showToast('Please provide a reason for rejection', 'warning');
+      return;
+    }
 
     try {
-      setActionLoading(id);
-      await rejectListing(id, reason);
+      setActionLoading(rejectingListingId);
+      await rejectListing(rejectingListingId, rejectReason.trim());
+      showToast('Listing rejected successfully', 'success');
+      setShowRejectModal(false);
+      setRejectReason('');
+      setRejectingListingId(null);
       await loadListings();
-    } catch (err) {
-      alert('Failed to reject listing');
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || 'Failed to reject listing';
+      showToast(errorMessage, 'error');
       console.error(err);
     } finally {
       setActionLoading(null);
@@ -169,11 +189,11 @@ export function ModerationQueue() {
                           {actionLoading === listing.id ? 'Approving...' : '✓ Approve'}
                         </button>
                         <button
-                          onClick={() => handleReject(listing.id)}
+                          onClick={() => openRejectModal(listing.id)}
                           disabled={actionLoading === listing.id}
                           className="flex-1 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
                         >
-                          {actionLoading === listing.id ? 'Rejecting...' : '✕ Reject'}
+                          ✕ Reject
                         </button>
                       </>
                     )}
@@ -201,6 +221,46 @@ export function ModerationQueue() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Reject Modal */}
+      {showRejectModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-lg font-semibold mb-4">Reject Listing</h3>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Reason for Rejection *
+              </label>
+              <textarea
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                rows={4}
+                placeholder="Please provide a reason for rejecting this listing..."
+              />
+            </div>
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  setShowRejectModal(false);
+                  setRejectReason('');
+                  setRejectingListingId(null);
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleReject}
+                disabled={!rejectReason.trim() || actionLoading === rejectingListingId}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {actionLoading === rejectingListingId ? 'Rejecting...' : 'Reject'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

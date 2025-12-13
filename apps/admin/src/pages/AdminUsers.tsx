@@ -61,7 +61,9 @@ export function AdminUsers() {
       setRoles(rolesData);
       setPermissions(permissionsData);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load admin users');
+      const errorMessage = err.response?.data?.message || 'Failed to load admin users';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
       console.error(err);
     } finally {
       setLoading(false);
@@ -122,6 +124,7 @@ export function AdminUsers() {
         roleId,
       });
       setShowCreateModal(false);
+      const userName = formData.profileData?.firstName || formData.mobileNumber;
       setFormData({
         mobileNumber: '',
         password: '',
@@ -132,9 +135,12 @@ export function AdminUsers() {
       setNewRoleName('');
       setNewRoleDescription('');
       setSelectedPermissions([]);
+      showToast(`Admin user "${userName}" created successfully`, 'success');
       await loadData();
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create admin user');
+      const errorMessage = err.response?.data?.message || 'Failed to create admin user';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
       console.error(err);
     }
   }
@@ -149,7 +155,7 @@ export function AdminUsers() {
       setError(null);
       // This would require a separate endpoint to update admin user role
       // For now, we'll just show a message
-      alert('Role update functionality will be implemented');
+      showToast('Role update functionality will be implemented', 'info');
       setShowEditModal(false);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to update role');

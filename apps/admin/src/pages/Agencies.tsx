@@ -16,12 +16,14 @@ import {
 } from '../lib/api';
 import { Agency, User } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
+import { useToast } from '../contexts/ToastContext';
 
 export function Agencies() {
   const [agencies, setAgencies] = useState<Agency[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { hasPermission } = usePermissions();
+  const { showToast } = useToast();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingAgency, setEditingAgency] = useState<Agency | null>(null);
   const [selectedAgency, setSelectedAgency] = useState<Agency | null>(null);
@@ -53,9 +55,11 @@ export function Agencies() {
     try {
       await createAgency(data);
       setShowCreateModal(false);
+      showToast(`Agency "${data.name}" created successfully`, 'success');
       await loadAgencies();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to create agency');
+      const errorMessage = err.response?.data?.message || 'Failed to create agency';
+      showToast(errorMessage, 'error');
     }
   }
 
@@ -63,22 +67,27 @@ export function Agencies() {
     try {
       await updateAgency(id, data);
       setEditingAgency(null);
+      showToast(`Agency "${data.name || agencies.find(a => a.id === id)?.name}" updated successfully`, 'success');
       await loadAgencies();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to update agency');
+      const errorMessage = err.response?.data?.message || 'Failed to update agency';
+      showToast(errorMessage, 'error');
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Are you sure you want to delete this agency? This action cannot be undone.')) {
+    const agencyName = agencies.find(a => a.id === id)?.name || 'agency';
+    if (!confirm(`Are you sure you want to delete "${agencyName}"? This action cannot be undone.`)) {
       return;
     }
 
     try {
       await deleteAgency(id);
+      showToast(`Agency "${agencyName}" deleted successfully`, 'success');
       await loadAgencies();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to delete agency');
+      const errorMessage = err.response?.data?.message || 'Failed to delete agency';
+      showToast(errorMessage, 'error');
     }
   }
 
@@ -87,7 +96,8 @@ export function Agencies() {
       const data = await getAgencyMembers(agencyId);
       setMembers(data);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to load members');
+      const errorMessage = err.response?.data?.message || 'Failed to load members';
+      showToast(errorMessage, 'error');
     }
   }
 
@@ -96,7 +106,8 @@ export function Agencies() {
       const data = await getAvailableAgents();
       setAvailableAgents(data);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to load available agents');
+      const errorMessage = err.response?.data?.message || 'Failed to load available agents';
+      showToast(errorMessage, 'error');
     }
   }
 
@@ -121,9 +132,10 @@ export function Agencies() {
       await addAgencyMember(agencyId, customerId);
       await loadAgencyMembers(agencyId);
       await loadAvailableAgents();
-      alert('Member added successfully');
+      showToast('Member added successfully', 'success');
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to add member');
+      const errorMessage = err.response?.data?.message || 'Failed to add member';
+      showToast(errorMessage, 'error');
     }
   }
 
@@ -134,10 +146,12 @@ export function Agencies() {
 
     try {
       await removeAgencyMember(agencyId, customerId);
+      showToast('Member removed successfully', 'success');
       await loadAgencyMembers(agencyId);
       await loadAvailableAgents();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to remove member');
+      const errorMessage = err.response?.data?.message || 'Failed to remove member';
+      showToast(errorMessage, 'error');
     }
   }
 
@@ -497,7 +511,8 @@ function MembersModal({
         setShowJoinRequestForm(true);
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to search agent');
+      const errorMessage = err.response?.data?.message || 'Failed to search agent';
+      showToast(errorMessage, 'error');
       setSearchedAgent(null);
     } finally {
       setSearching(false);
@@ -509,14 +524,15 @@ function MembersModal({
     setSendingRequest(true);
     try {
       await onSendJoinRequest(searchedAgent.id, joinRequestMessage || undefined);
-      alert('Join request sent successfully!');
+      showToast('Join request sent successfully!', 'success');
       setShowJoinRequestForm(false);
       setSearchedAgent(null);
       setSearchMobile('');
       setJoinRequestMessage('');
       await onRefresh();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to send join request');
+      const errorMessage = err.response?.data?.message || 'Failed to send join request';
+      showToast(errorMessage, 'error');
     } finally {
       setSendingRequest(false);
     }

@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { User } from '@apartments/shared';
 import * as api from '../lib/api';
+import { useToast } from '../contexts/ToastContext';
 
 export function Users() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
@@ -19,7 +21,9 @@ export function Users() {
       const data = await api.getAllUsers();
       setUsers(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load users');
+      const errorMessage = err.response?.data?.message || 'Failed to load users';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
       console.error('Error loading users:', err);
     } finally {
       setLoading(false);
