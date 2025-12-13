@@ -69,6 +69,13 @@ export class LocationsService {
     });
   }
 
+  async getAllDistricts(): Promise<District[]> {
+    return this.districtsRepository.find({
+      order: { name: 'ASC' },
+      relations: ['city'],
+    });
+  }
+
   async getDistrictsByCity(cityId: string): Promise<District[]> {
     return this.districtsRepository.find({
       where: { cityId },
@@ -87,6 +94,13 @@ export class LocationsService {
     return this.townshipsRepository.find({
       where: { districtId },
       order: { name: 'ASC' },
+    });
+  }
+
+  async getAllTownships(): Promise<Township[]> {
+    return this.townshipsRepository.find({
+      order: { name: 'ASC' },
+      relations: ['city', 'district'],
     });
   }
 

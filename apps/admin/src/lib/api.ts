@@ -406,6 +406,11 @@ export async function deleteCity(cityId: string): Promise<void> {
   await api.delete(`/locations/admin/cities/${cityId}`);
 }
 
+export async function getAllDistricts(): Promise<District[]> {
+  const response = await api.get('/locations/districts');
+  return response.data;
+}
+
 export async function getDistrictsByCity(cityId: string): Promise<District[]> {
   const response = await api.get(`/locations/cities/${cityId}/districts`);
   return response.data;
@@ -432,6 +437,11 @@ export async function deleteDistrict(districtId: string): Promise<void> {
 
 export async function getTownshipsByDistrict(districtId: string): Promise<Township[]> {
   const response = await api.get(`/locations/districts/${districtId}/townships`);
+  return response.data;
+}
+
+export async function getAllTownships(): Promise<Township[]> {
+  const response = await api.get('/locations/townships');
   return response.data;
 }
 

@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import {
   getAllCities,
+  getAllDistricts,
   getDistrictsByCity,
+  getAllTownships,
   getTownshipsByDistrict,
   getTownshipsByCity,
   createCity,
@@ -18,6 +20,7 @@ import {
   Township,
 } from '../lib/api';
 import { usePermissions } from '../hooks/usePermissions';
+import { GooglePlacesAutocomplete } from '../components/GooglePlacesAutocomplete';
 
 export function Locations() {
   const { hasPermission } = usePermissions();
@@ -52,19 +55,38 @@ export function Locations() {
     loadCities();
   }, []);
 
-  // Load districts when city is selected or cities change
+  // Load districts when districts tab is opened or city is selected
   useEffect(() => {
-    if (activeTab === 'districts' && cities.length > 0) {
-      loadDistricts();
+    if (activeTab === 'districts') {
+      if (selectedCity) {
+        loadDistrictsByCity();
+      } else {
+        loadAllDistricts();
+      }
     }
-  }, [activeTab, cities]);
+  }, [activeTab, selectedCity]);
 
-  // Load townships when district is selected or districts change
+  // Load townships when townships tab is opened or filters change
   useEffect(() => {
-    if (activeTab === 'townships' && districts.length > 0) {
-      loadTownships();
+    if (activeTab === 'townships') {
+      // Load districts if we have a selected city (needed for district dropdown)
+      if (selectedCity) {
+        loadDistrictsByCity();
+      }
+      
+      // Load townships based on selection
+      if (selectedDistrict) {
+        loadTownshipsByDistrict();
+      } else if (selectedCity) {
+        loadTownshipsByCity();
+      } else {
+        loadAllTownships();
+      }
+    } else {
+      // Reset townships when switching away from townships tab
+      setTownships([]);
     }
-  }, [activeTab, districts, selectedDistrict]);
+  }, [activeTab, selectedCity, selectedDistrict]);
 
   const loadCities = async () => {
     try {
@@ -78,15 +100,11 @@ export function Locations() {
     }
   };
 
-  const loadDistricts = async () => {
+  const loadAllDistricts = async () => {
     try {
       setLoading(true);
-      if (selectedCity) {
-        const data = await getDistrictsByCity(selectedCity.id);
-        setDistricts(data);
-      } else {
-        setDistricts([]);
-      }
+      const data = await getAllDistricts();
+      setDistricts(data);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to load districts');
     } finally {
@@ -94,18 +112,50 @@ export function Locations() {
     }
   };
 
-  const loadTownships = async () => {
+  const loadDistrictsByCity = async () => {
+    if (!selectedCity) return;
     try {
       setLoading(true);
-      if (selectedDistrict) {
-        const data = await getTownshipsByDistrict(selectedDistrict.id);
-        setTownships(data);
-      } else if (selectedCity) {
-        const data = await getTownshipsByCity(selectedCity.id);
-        setTownships(data);
-      } else {
-        setTownships([]);
-      }
+      const data = await getDistrictsByCity(selectedCity.id);
+      setDistricts(data);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to load districts');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadAllTownships = async () => {
+    try {
+      setLoading(true);
+      const data = await getAllTownships();
+      setTownships(data);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to load townships');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadTownshipsByDistrict = async () => {
+    if (!selectedDistrict) return;
+    try {
+      setLoading(true);
+      const data = await getTownshipsByDistrict(selectedDistrict.id);
+      setTownships(data);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to load townships');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadTownshipsByCity = async () => {
+    if (!selectedCity) return;
+    try {
+      setLoading(true);
+      const data = await getTownshipsByCity(selectedCity.id);
+      setTownships(data);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to load townships');
     } finally {
@@ -175,7 +225,11 @@ export function Locations() {
       });
       setShowDistrictModal(false);
       setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
-      await loadDistricts();
+      if (selectedCity) {
+        await loadDistrictsByCity();
+      } else {
+        await loadAllDistricts();
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to create district');
     }
@@ -228,7 +282,13 @@ export function Locations() {
       });
       setShowTownshipModal(false);
       setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
-      await loadTownships();
+      if (selectedDistrict) {
+        await loadTownshipsByDistrict();
+      } else if (selectedCity) {
+        await loadTownshipsByCity();
+      } else {
+        await loadAllTownships();
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to create township');
     }
@@ -423,7 +483,12 @@ export function Locations() {
               <button
                 onClick={() => {
                   setEditingDistrict(null);
-                  setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
+                  setDistrictForm({ 
+                    cityId: selectedCity?.id || '', 
+                    name: '', 
+                    latitude: '', 
+                    longitude: '' 
+                  });
                   setShowDistrictModal(true);
                 }}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
@@ -441,9 +506,6 @@ export function Locations() {
               onChange={(e) => {
                 const city = cities.find(c => c.id === e.target.value);
                 setSelectedCity(city || null);
-                if (city) {
-                  loadDistricts();
-                }
               }}
               className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
@@ -535,9 +597,6 @@ export function Locations() {
                   const city = cities.find(c => c.id === e.target.value);
                   setSelectedCity(city || null);
                   setSelectedDistrict(null);
-                  if (city) {
-                    loadTownships();
-                  }
                 }}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
@@ -556,9 +615,6 @@ export function Locations() {
                 onChange={(e) => {
                   const district = districts.find(d => d.id === e.target.value);
                   setSelectedDistrict(district || null);
-                  if (district) {
-                    loadTownships();
-                  }
                 }}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 disabled={!selectedCity}
@@ -646,26 +702,43 @@ export function Locations() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={cityForm.latitude}
-                  onChange={(e) => setCityForm({ ...cityForm, latitude: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="40.4093"
+                <label className="block text-sm font-medium text-gray-700 mb-1">Search Location (Google Maps)</label>
+                <GooglePlacesAutocomplete
+                  onPlaceSelect={(place) => {
+                    setCityForm({
+                      ...cityForm,
+                      latitude: place.lat.toString(),
+                      longitude: place.lng.toString(),
+                    });
+                  }}
+                  placeholder="Search for city location..."
+                  className="mb-2"
                 />
+                <p className="text-xs text-gray-500 mb-2">Or enter coordinates manually below</p>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={cityForm.longitude}
-                  onChange={(e) => setCityForm({ ...cityForm, longitude: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="49.8671"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={cityForm.latitude}
+                    onChange={(e) => setCityForm({ ...cityForm, latitude: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="40.4093"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={cityForm.longitude}
+                    onChange={(e) => setCityForm({ ...cityForm, longitude: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="49.8671"
+                  />
+                </div>
               </div>
             </div>
             <div className="mt-6 flex justify-end space-x-3">
@@ -723,26 +796,43 @@ export function Locations() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={districtForm.latitude}
-                  onChange={(e) => setDistrictForm({ ...districtForm, latitude: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="40.4093"
+                <label className="block text-sm font-medium text-gray-700 mb-1">Search Location (Google Maps)</label>
+                <GooglePlacesAutocomplete
+                  onPlaceSelect={(place) => {
+                    setDistrictForm({
+                      ...districtForm,
+                      latitude: place.lat.toString(),
+                      longitude: place.lng.toString(),
+                    });
+                  }}
+                  placeholder="Search for district location..."
+                  className="mb-2"
                 />
+                <p className="text-xs text-gray-500 mb-2">Or enter coordinates manually below</p>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={districtForm.longitude}
-                  onChange={(e) => setDistrictForm({ ...districtForm, longitude: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="49.8671"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={districtForm.latitude}
+                    onChange={(e) => setDistrictForm({ ...districtForm, latitude: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="40.4093"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={districtForm.longitude}
+                    onChange={(e) => setDistrictForm({ ...districtForm, longitude: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="49.8671"
+                  />
+                </div>
               </div>
             </div>
             <div className="mt-6 flex justify-end space-x-3">
@@ -821,26 +911,43 @@ export function Locations() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={townshipForm.latitude}
-                  onChange={(e) => setTownshipForm({ ...townshipForm, latitude: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="40.4093"
+                <label className="block text-sm font-medium text-gray-700 mb-1">Search Location (Google Maps)</label>
+                <GooglePlacesAutocomplete
+                  onPlaceSelect={(place) => {
+                    setTownshipForm({
+                      ...townshipForm,
+                      latitude: place.lat.toString(),
+                      longitude: place.lng.toString(),
+                    });
+                  }}
+                  placeholder="Search for township location..."
+                  className="mb-2"
                 />
+                <p className="text-xs text-gray-500 mb-2">Or enter coordinates manually below</p>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={townshipForm.longitude}
-                  onChange={(e) => setTownshipForm({ ...townshipForm, longitude: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="49.8671"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={townshipForm.latitude}
+                    onChange={(e) => setTownshipForm({ ...townshipForm, latitude: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="40.4093"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={townshipForm.longitude}
+                    onChange={(e) => setTownshipForm({ ...townshipForm, longitude: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="49.8671"
+                  />
+                </div>
               </div>
             </div>
             <div className="mt-6 flex justify-end space-x-3">

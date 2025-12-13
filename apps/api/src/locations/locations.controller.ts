@@ -5,7 +5,6 @@ import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
-import { PermissionKey } from '@apartments/shared';
 
 @ApiTags('locations')
 @Controller('locations')
@@ -25,6 +24,13 @@ export class LocationsController {
   @ApiOperation({ summary: 'Get city by ID' })
   async getCityById(@Param('cityId') cityId: string) {
     return this.locationsService.getCityById(cityId);
+  }
+
+  @Get('districts')
+  @Public()
+  @ApiOperation({ summary: 'Get all districts' })
+  async getAllDistricts() {
+    return this.locationsService.getAllDistricts();
   }
 
   @Get('cities/:cityId/districts')
@@ -48,6 +54,13 @@ export class LocationsController {
     return this.locationsService.getTownshipsByDistrict(districtId);
   }
 
+  @Get('townships')
+  @Public()
+  @ApiOperation({ summary: 'Get all townships' })
+  async getAllTownships() {
+    return this.locationsService.getAllTownships();
+  }
+
   @Get('cities/:cityId/townships')
   @Public()
   @ApiOperation({ summary: 'Get all townships for a city (when city has no districts)' })
@@ -58,7 +71,7 @@ export class LocationsController {
   // Admin CRUD endpoints for Cities
   @Post('admin/cities')
   @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
-  @RequirePermission(PermissionKey.LOCATIONS_CREATE)
+  @RequirePermission('locations.create')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new city (Admin only)' })
   async createCity(@Body() dto: CreateCityDto) {
@@ -67,7 +80,7 @@ export class LocationsController {
 
   @Put('admin/cities/:id')
   @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
-  @RequirePermission(PermissionKey.LOCATIONS_UPDATE)
+  @RequirePermission('locations.update')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a city (Admin only)' })
   async updateCity(@Param('id') id: string, @Body() dto: UpdateCityDto) {
@@ -76,7 +89,7 @@ export class LocationsController {
 
   @Delete('admin/cities/:id')
   @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
-  @RequirePermission(PermissionKey.LOCATIONS_DELETE)
+  @RequirePermission('locations.delete')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a city (Admin only)' })
   async deleteCity(@Param('id') id: string) {
@@ -87,7 +100,7 @@ export class LocationsController {
   // Admin CRUD endpoints for Districts
   @Post('admin/districts')
   @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
-  @RequirePermission(PermissionKey.LOCATIONS_CREATE)
+  @RequirePermission('locations.create')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new district (Admin only)' })
   async createDistrict(@Body() dto: CreateDistrictDto) {
@@ -96,7 +109,7 @@ export class LocationsController {
 
   @Put('admin/districts/:id')
   @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
-  @RequirePermission(PermissionKey.LOCATIONS_UPDATE)
+  @RequirePermission('locations.update')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a district (Admin only)' })
   async updateDistrict(@Param('id') id: string, @Body() dto: UpdateDistrictDto) {
@@ -105,7 +118,7 @@ export class LocationsController {
 
   @Delete('admin/districts/:id')
   @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
-  @RequirePermission(PermissionKey.LOCATIONS_DELETE)
+  @RequirePermission('locations.delete')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a district (Admin only)' })
   async deleteDistrict(@Param('id') id: string) {
@@ -116,7 +129,7 @@ export class LocationsController {
   // Admin CRUD endpoints for Townships
   @Post('admin/townships')
   @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
-  @RequirePermission(PermissionKey.LOCATIONS_CREATE)
+  @RequirePermission('locations.create')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new township (Admin only)' })
   async createTownship(@Body() dto: CreateTownshipDto) {
@@ -125,7 +138,7 @@ export class LocationsController {
 
   @Put('admin/townships/:id')
   @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
-  @RequirePermission(PermissionKey.LOCATIONS_UPDATE)
+  @RequirePermission('locations.update')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a township (Admin only)' })
   async updateTownship(@Param('id') id: string, @Body() dto: UpdateTownshipDto) {
@@ -134,7 +147,7 @@ export class LocationsController {
 
   @Delete('admin/townships/:id')
   @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
-  @RequirePermission(PermissionKey.LOCATIONS_DELETE)
+  @RequirePermission('locations.delete')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a township (Admin only)' })
   async deleteTownship(@Param('id') id: string) {
