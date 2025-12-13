@@ -177,8 +177,14 @@ export class AuthService {
         throw new ConflictException('Admin user with this mobile number already exists');
       }
 
+      // Trim password to avoid whitespace issues
+      const trimmedPassword = dto.password?.trim();
+      if (!trimmedPassword || trimmedPassword.length < 8) {
+        throw new BadRequestException('Password must be at least 8 characters long');
+      }
+
       // Hash password
-      const passwordHash = await bcrypt.hash(dto.password, 10);
+      const passwordHash = await bcrypt.hash(trimmedPassword, 10);
 
       // Create admin user (separate from public users)
       const adminUser = await this.adminUsersService.create({
@@ -190,6 +196,13 @@ export class AuthService {
         },
         isActive: true,
       });
+
+      // Verify passwordHash was saved correctly
+      const savedUser = await this.adminUsersService.findOne(adminUser.id);
+      if (!savedUser?.passwordHash || savedUser.passwordHash.trim() === '') {
+        console.error('Password hash was not saved correctly during registration');
+        throw new BadRequestException('Failed to save password. Please try again.');
+      }
 
       // Get or create super_admin role
       let superAdminRole = await this.rolesRepository.findOne({
@@ -275,6 +288,12 @@ export class AuthService {
       const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
       console.log('Normalized mobile:', normalizedMobile);
 
+      // Trim password to avoid whitespace issues
+      const trimmedPassword = dto.password?.trim();
+      if (!trimmedPassword) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+
       // Find admin user (separate from public users)
       console.log('Looking up admin user...');
       const adminUser = await this.adminUsersService.findByMobileNumber(normalizedMobile);
@@ -289,14 +308,45 @@ export class AuthService {
       }
 
       // Verify password - check if passwordHash exists
-      if (!adminUser.passwordHash) {
-        console.error('Admin user found but passwordHash is missing:', adminUser.id);
+      if (!adminUser.passwordHash || adminUser.passwordHash.trim() === '') {
+        console.error('Admin user found but passwordHash is missing or empty:', adminUser.id);
         throw new UnauthorizedException('Invalid credentials');
       }
 
-      const isPasswordValid = await bcrypt.compare(dto.password, adminUser.passwordHash);
+      // Debug logging for password comparison
+      console.log('Password comparison debug:', {
+        passwordLength: trimmedPassword?.length,
+        passwordHashLength: adminUser.passwordHash?.length,
+        passwordHashPrefix: adminUser.passwordHash?.substring(0, 20),
+        passwordHashIsEmpty: !adminUser.passwordHash || adminUser.passwordHash.trim() === '',
+      });
+
+      // Check if passwordHash is valid
+      if (!adminUser.passwordHash || adminUser.passwordHash.trim() === '') {
+        console.error('Admin user has empty or null passwordHash:', adminUser.id);
+        throw new UnauthorizedException('Account password not set. Please use password reset.');
+      }
+
+      const trimmedHash = adminUser.passwordHash.trim();
+      const isPasswordValid = await bcrypt.compare(trimmedPassword, trimmedHash);
+      console.log('Password comparison result:', isPasswordValid);
+      
       if (!isPasswordValid) {
-        throw new UnauthorizedException('Invalid credentials');
+        console.error('Password comparison failed for admin user:', {
+          userId: adminUser.id,
+          mobileNumber: normalizedMobile,
+          passwordProvided: !!trimmedPassword,
+          passwordHashExists: !!adminUser.passwordHash,
+          passwordHashLength: adminUser.passwordHash?.length,
+        });
+        
+        // Try comparing without trimming the hash (in case it was stored with spaces)
+        const isPasswordValidNoTrim = await bcrypt.compare(trimmedPassword, adminUser.passwordHash);
+        console.log('Password comparison (no hash trim) result:', isPasswordValidNoTrim);
+        
+        if (!isPasswordValidNoTrim) {
+          throw new UnauthorizedException('Invalid credentials');
+        }
       }
 
       // Check if admin user has admin role
@@ -455,45 +505,57 @@ export class AuthService {
       where: { adminUserId: adminUser.id },
     });
 
-    // If admin user exists but doesn't have admin role, check if we can make them the first admin
+    // If admin user exists but doesn't have admin role, create one for them
     if (!admin) {
-      const existingAdminCount = await this.adminsRepository.count();
+      // Get or create super_admin role
+      let superAdminRole = await this.rolesRepository.findOne({
+        where: { name: 'super_admin' },
+      });
 
-      // If no admins exist yet, create super_admin role assignment for this user
-      if (existingAdminCount === 0) {
-        // Get or create super_admin role
-        let superAdminRole = await this.rolesRepository.findOne({
-          where: { name: 'super_admin' },
+      if (!superAdminRole) {
+        superAdminRole = this.rolesRepository.create({
+          name: 'super_admin',
+          description: 'Super Administrator with all permissions',
         });
-
-        if (!superAdminRole) {
-          superAdminRole = this.rolesRepository.create({
-            name: 'super_admin',
-            description: 'Super Administrator with all permissions',
-          });
-          superAdminRole = await this.rolesRepository.save(superAdminRole);
-        }
-
-        // Create admin entry linking admin user to super_admin role
-        admin = this.adminsRepository.create({
-          adminUserId: adminUser.id,
-          roleId: superAdminRole.id,
-        });
-        await this.adminsRepository.save(admin);
-      } else {
-        throw new BadRequestException(
-          'Admin user exists but does not have admin privileges. Please contact support.',
-        );
+        superAdminRole = await this.rolesRepository.save(superAdminRole);
       }
+
+      // Create admin entry linking admin user to super_admin role
+      admin = this.adminsRepository.create({
+        adminUserId: adminUser.id,
+        roleId: superAdminRole.id,
+      });
+      await this.adminsRepository.save(admin);
+      console.log('Created admin role entry for user:', adminUser.id);
+    }
+
+    // Trim password to avoid whitespace issues
+    const trimmedPassword = newPassword?.trim();
+    if (!trimmedPassword || trimmedPassword.length < 8) {
+      throw new BadRequestException('Password must be at least 8 characters long');
     }
 
     // Hash new password
-    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const passwordHash = await bcrypt.hash(trimmedPassword, 10);
 
     // Update admin user password
     await this.adminUsersService.update(adminUser.id, {
       passwordHash,
     });
+
+    // Verify passwordHash was saved correctly
+    const updatedUser = await this.adminUsersService.findOne(adminUser.id);
+    if (!updatedUser?.passwordHash || updatedUser.passwordHash.trim() === '') {
+      console.error('Password hash was not saved correctly during password reset');
+      throw new BadRequestException('Failed to save password. Please try again.');
+    }
+
+    // Verify the new password works by comparing it
+    const verifyHash = await bcrypt.compare(trimmedPassword, updatedUser.passwordHash);
+    if (!verifyHash) {
+      console.error('Password hash verification failed after reset');
+      throw new BadRequestException('Password reset failed verification. Please try again.');
+    }
 
     // Invalidate reset code after successful password reset
     this.otpService.invalidatePasswordResetCode(normalizedMobile);
