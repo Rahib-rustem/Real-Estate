@@ -16,15 +16,21 @@ import {
 } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
+import { useAuth } from '../contexts/AuthContext';
+import { useI18n } from '../contexts/I18nContext';
 
 export function Listings() {
+  const { t } = useI18n();
   const { hasPermission } = usePermissions();
   const { showToast } = useToast();
+  const { isSuperAdmin } = useAuth();
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletingListing, setDeletingListing] = useState<ListingResponse | null>(null);
   const [editingListing, setEditingListing] = useState<ListingResponse | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -108,15 +114,15 @@ export function Listings() {
   async function handleSubmitCreate() {
     try {
       if (!formData.title || !formData.price || !formData.address?.city) {
-        showToast('Please fill in all required fields', 'warning');
+        showToast(t('errors.required'), 'warning');
         return;
       }
       await createListing(formData as CreateListingDto);
-      showToast('Listing created successfully', 'success');
+      showToast(t('listings.listingCreated'), 'success');
       setShowCreateModal(false);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to create listing';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
@@ -125,27 +131,32 @@ export function Listings() {
     if (!editingListing) return;
     try {
       await updateListing(editingListing.id, formData as UpdateListingDto);
-      showToast('Listing updated successfully', 'success');
+      showToast(t('listings.listingUpdated'), 'success');
       setShowEditModal(false);
       setEditingListing(null);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to update listing';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
 
-  async function handleDelete(id: string) {
-    const listing = listings.find(l => l.id === id);
-    if (!confirm(`Are you sure you want to delete "${listing?.title || 'this listing'}"?`)) {
-      return;
-    }
+  function openDeleteModal(listing: ListingResponse) {
+    setDeletingListing(listing);
+    setShowDeleteModal(true);
+  }
+
+  async function handleDelete() {
+    if (!deletingListing) return;
+    
     try {
-      await deleteListing(id);
-      showToast('Listing deleted successfully', 'success');
+      await deleteListing(deletingListing.id);
+      showToast(t('listings.listingDeleted'), 'success');
+      setShowDeleteModal(false);
+      setDeletingListing(null);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to delete listing';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
@@ -178,7 +189,7 @@ export function Listings() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">Loading listings...</div>
+        <div className="text-lg text-gray-600">{t('common.loading')}</div>
       </div>
     );
   }
@@ -187,15 +198,15 @@ export function Listings() {
     <div className="p-6">
       <div className="mb-6 flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Listings</h1>
-          <p className="text-gray-600 mt-1">Manage all property listings</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('listings.title')}</h1>
+          <p className="text-gray-600 mt-1">{t('listings.title')}</p>
         </div>
-        {hasPermission('listings.create') && (
+        {(isSuperAdmin || hasPermission('listings.create')) && (
           <button
             onClick={handleCreate}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
           >
-            + Create Listing
+            + {t('listings.createListing')}
           </button>
         )}
       </div>
@@ -205,7 +216,7 @@ export function Listings() {
         <div className="flex-1">
           <input
             type="text"
-            placeholder="Search by title, description, or city..."
+            placeholder={t('common.search')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -216,20 +227,20 @@ export function Listings() {
           onChange={(e) => setSelectedStatus(e.target.value as ListingStatus | 'all')}
           className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         >
-          <option value="all">All Statuses</option>
-          <option value={ListingStatus.DRAFT}>Draft</option>
-          <option value={ListingStatus.PENDING}>Pending</option>
-          <option value={ListingStatus.APPROVED}>Approved</option>
-          <option value={ListingStatus.REJECTED}>Rejected</option>
-          <option value={ListingStatus.PUBLISHED}>Published</option>
-          <option value={ListingStatus.EXPIRED}>Expired</option>
-          <option value={ListingStatus.ARCHIVED}>Archived</option>
+          <option value="all">{t('common.all')}</option>
+          <option value={ListingStatus.DRAFT}>{t('listings.draft')}</option>
+          <option value={ListingStatus.PENDING}>{t('listings.pending')}</option>
+          <option value={ListingStatus.APPROVED}>{t('listings.approved')}</option>
+          <option value={ListingStatus.REJECTED}>{t('listings.rejected')}</option>
+          <option value={ListingStatus.PUBLISHED}>{t('listings.approved')}</option>
+          <option value={ListingStatus.EXPIRED}>{t('common.name')}</option>
+          <option value={ListingStatus.ARCHIVED}>{t('common.name')}</option>
         </select>
         <button
           onClick={loadListings}
           className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition"
         >
-          Refresh
+          {t('common.update')}
         </button>
       </div>
 
@@ -246,28 +257,28 @@ export function Listings() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Title
+                  {t('common.name')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Price
+                  {t('common.price')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Type
+                  {t('common.name')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Category
+                  {t('common.name')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Location
+                  {t('common.address')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
+                  {t('common.status')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Owner
+                  {t('listings.owner')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
+                  {t('common.actions')}
                 </th>
               </tr>
             </thead>
@@ -275,7 +286,7 @@ export function Listings() {
               {filteredListings.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
-                    No listings found
+                    {t('listings.noListingsFound')}
                   </td>
                 </tr>
               ) : (
@@ -296,7 +307,7 @@ export function Listings() {
                           ? 'bg-green-100 text-green-800'
                           : 'bg-blue-100 text-blue-800'
                       }`}>
-                        {listing.listingType === ListingType.SALE ? 'Sale' : 'Rent'}
+                        {listing.listingType === ListingType.SALE ? t('listings.sale') : t('listings.rent')}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -316,20 +327,20 @@ export function Listings() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex gap-2">
-                        {hasPermission('listings.update') && (
+                        {(isSuperAdmin || hasPermission('listings.update')) && (
                           <button
                             onClick={() => handleEdit(listing)}
                             className="text-blue-600 hover:text-blue-900"
                           >
-                            Edit
+                            {t('common.edit')}
                           </button>
                         )}
-                        {hasPermission('listings.delete') && (
+                        {(isSuperAdmin || hasPermission('listings.delete')) && (
                           <button
-                            onClick={() => handleDelete(listing.id)}
+                            onClick={() => openDeleteModal(listing)}
                             className="text-red-600 hover:text-red-900"
                           >
-                            Delete
+                            {t('common.delete')}
                           </button>
                         )}
                       </div>
@@ -346,10 +357,10 @@ export function Listings() {
       {showCreateModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">Create Listing</h3>
+            <h3 className="text-lg font-semibold mb-4">{t('listings.createListing')}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Title *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('common.name')} *</label>
                 <input
                   type="text"
                   value={formData.title}
@@ -446,13 +457,13 @@ export function Listings() {
                 onClick={() => setShowCreateModal(false)}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={handleSubmitCreate}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                Create
+                {t('common.create')}
               </button>
             </div>
           </div>
@@ -463,7 +474,7 @@ export function Listings() {
       {showEditModal && editingListing && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">Edit Listing</h3>
+            <h3 className="text-lg font-semibold mb-4">{t('listings.editListing')}</h3>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Title *</label>
@@ -566,13 +577,42 @@ export function Listings() {
                 }}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={handleSubmitUpdate}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                Update
+                {t('common.update')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && deletingListing && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-lg font-semibold mb-4 text-red-600">{t('listings.deleteListing')}</h3>
+            <p className="text-gray-700 mb-6">
+              {t('common.confirm')}
+            </p>
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setDeletingListing(null);
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                onClick={handleDelete}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+              >
+                {t('common.delete')}
               </button>
             </div>
           </div>

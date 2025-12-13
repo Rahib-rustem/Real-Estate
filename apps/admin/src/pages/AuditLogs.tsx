@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { getAuditLogs } from '../lib/api';
 import { AuditLog } from '@apartments/shared';
+import { useI18n } from '../contexts/I18nContext';
 
 export function AuditLogs() {
+  const { t } = useI18n();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +22,7 @@ export function AuditLogs() {
       const data = await getAuditLogs();
       setLogs(data);
     } catch (err) {
-      setError('Failed to load audit logs');
+      setError(t('errors.generic'));
       console.error(err);
     } finally {
       setLoading(false);
@@ -84,7 +86,7 @@ export function AuditLogs() {
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
             ></path>
           </svg>
-          <div className="text-lg font-medium text-gray-700">Loading audit logs...</div>
+          <div className="text-lg font-medium text-gray-700">{t('common.loading')}</div>
         </div>
       </div>
     );
@@ -108,10 +110,10 @@ export function AuditLogs() {
               d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
             />
           </svg>
-          <h2 className="text-3xl font-bold text-gray-900">Audit Logs</h2>
+          <h2 className="text-3xl font-bold text-gray-900">{t('admin.auditLogs')}</h2>
         </div>
         <p className="text-gray-600 ml-11">
-          Complete history of all administrative actions and system events
+          {t('admin.auditLogs')}
         </p>
       </div>
 
@@ -135,7 +137,7 @@ export function AuditLogs() {
             </svg>
             <input
               type="text"
-              placeholder="Search logs by action, entity, or actor..."
+              placeholder={t('common.search')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
@@ -162,7 +164,7 @@ export function AuditLogs() {
               onChange={(e) => setFilterAction(e.target.value)}
               className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors appearance-none bg-white"
             >
-              <option value="all">All Actions</option>
+              <option value="all">{t('common.all')}</option>
               {uniqueActions.map((action) => (
                 <option key={action} value={action}>
                   {action}
@@ -194,7 +196,7 @@ export function AuditLogs() {
                   d="M6 18L18 6M6 6l12 12"
                 />
               </svg>
-              Clear Filters
+              {t('common.name')}
             </button>
           )}
         </div>
@@ -215,7 +217,7 @@ export function AuditLogs() {
             />
           </svg>
           <div>
-            <h3 className="font-semibold text-red-800 mb-1">Error</h3>
+            <h3 className="font-semibold text-red-800 mb-1">{t('common.error')}</h3>
             <p className="text-red-700">{error}</p>
           </div>
         </div>
@@ -240,11 +242,9 @@ export function AuditLogs() {
                 />
               </svg>
             </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2">No Audit Logs Found</h3>
+            <h3 className="text-xl font-bold text-gray-900 mb-2">{t('common.noData')}</h3>
             <p className="text-gray-600">
-              {searchTerm || filterAction !== 'all'
-                ? 'Try adjusting your search or filter criteria'
-                : 'No administrative actions have been logged yet'}
+              {t('common.noData')}
             </p>
           </div>
         </div>
@@ -256,19 +256,19 @@ export function AuditLogs() {
               <thead className="bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-gray-200">
                 <tr>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    Timestamp
+                    {t('common.name')}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    Action
+                    {t('common.actions')}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    Entity
+                    {t('common.name')}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    Entity ID
+                    {t('common.name')}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    Actor
+                    {t('common.name')}
                   </th>
                 </tr>
               </thead>

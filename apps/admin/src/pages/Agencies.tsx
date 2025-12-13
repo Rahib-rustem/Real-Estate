@@ -17,8 +17,10 @@ import {
 import { Agency, User } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
+import { useI18n } from '../contexts/I18nContext';
 
 export function Agencies() {
+  const { t } = useI18n();
   const [agencies, setAgencies] = useState<Agency[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function Agencies() {
       const data = await getAgencies(true);
       setAgencies(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load agencies');
+      setError(err.response?.data?.message || t('errors.generic'));
       console.error(err);
     } finally {
       setLoading(false);
@@ -55,10 +57,10 @@ export function Agencies() {
     try {
       await createAgency(data);
       setShowCreateModal(false);
-      showToast(`Agency "${data.name}" created successfully`, 'success');
+      showToast(t('success.created'), 'success');
       await loadAgencies();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to create agency';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
@@ -67,26 +69,26 @@ export function Agencies() {
     try {
       await updateAgency(id, data);
       setEditingAgency(null);
-      showToast(`Agency "${data.name || agencies.find(a => a.id === id)?.name}" updated successfully`, 'success');
+      showToast(t('success.updated'), 'success');
       await loadAgencies();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to update agency';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
 
   async function handleDelete(id: string) {
     const agencyName = agencies.find(a => a.id === id)?.name || 'agency';
-    if (!confirm(`Are you sure you want to delete "${agencyName}"? This action cannot be undone.`)) {
+    if (!confirm(t('common.confirm'))) {
       return;
     }
 
     try {
       await deleteAgency(id);
-      showToast(`Agency "${agencyName}" deleted successfully`, 'success');
+      showToast(t('success.deleted'), 'success');
       await loadAgencies();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to delete agency';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
@@ -96,7 +98,7 @@ export function Agencies() {
       const data = await getAgencyMembers(agencyId);
       setMembers(data);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to load members';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
@@ -106,7 +108,7 @@ export function Agencies() {
       const data = await getAvailableAgents();
       setAvailableAgents(data);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to load available agents';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
@@ -132,25 +134,25 @@ export function Agencies() {
       await addAgencyMember(agencyId, customerId);
       await loadAgencyMembers(agencyId);
       await loadAvailableAgents();
-      showToast('Member added successfully', 'success');
+      showToast(t('success.created'), 'success');
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to add member';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
 
   async function handleRemoveMember(agencyId: string, customerId: string) {
-    if (!confirm('Are you sure you want to remove this member from the agency?')) {
+    if (!confirm(t('common.confirm'))) {
       return;
     }
 
     try {
       await removeAgencyMember(agencyId, customerId);
-      showToast('Member removed successfully', 'success');
+      showToast(t('success.deleted'), 'success');
       await loadAgencyMembers(agencyId);
       await loadAvailableAgents();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to remove member';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     }
   }
@@ -158,7 +160,7 @@ export function Agencies() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-lg text-gray-600">Loading agencies...</div>
+        <div className="text-lg text-gray-600">{t('common.loading')}</div>
       </div>
     );
   }
@@ -167,8 +169,8 @@ export function Agencies() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Agencies (Agentlik)</h1>
-          <p className="text-gray-600 mt-1">Manage real estate agencies and their members</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('agencies.title')}</h1>
+          <p className="text-gray-600 mt-1">{t('agencies.title')}</p>
         </div>
         {hasPermission('agencies.create') && (
           <button
@@ -178,7 +180,7 @@ export function Agencies() {
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            <span>Create Agency</span>
+            <span>{t('agencies.createAgency')}</span>
           </button>
         )}
       </div>
@@ -194,14 +196,14 @@ export function Agencies() {
           <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
           </svg>
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">No agencies yet</h3>
-          <p className="text-gray-600 mb-4">Create your first agency to get started</p>
+          <h3 className="text-xl font-semibold text-gray-900 mb-2">{t('common.noData')}</h3>
+          <p className="text-gray-600 mb-4">{t('agencies.createAgency')}</p>
           {hasPermission('agencies.create') && (
             <button
               onClick={() => setShowCreateModal(true)}
               className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
             >
-              Create Agency
+              {t('agencies.createAgency')}
             </button>
           )}
         </div>
@@ -231,7 +233,7 @@ export function Agencies() {
                       <span className={`inline-block px-2 py-1 text-xs rounded-full ${
                         agency.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
                       }`}>
-                        {agency.isActive ? 'Active' : 'Inactive'}
+                        {agency.isActive ? t('admin.activeListings') : t('admin.inactiveListings')}
                       </span>
                     </div>
                   </div>
@@ -256,14 +258,14 @@ export function Agencies() {
                     onClick={() => handleViewMembers(agency)}
                     className="flex-1 px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
                   >
-                    Members
+                    {t('agencies.members')}
                   </button>
                   {hasPermission('agencies.update') && (
                     <button
                       onClick={() => setEditingAgency(agency)}
                       className="px-3 py-2 text-sm bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors"
                     >
-                      Edit
+                      {t('common.edit')}
                     </button>
                   )}
                   {hasPermission('agencies.delete') && (
@@ -271,7 +273,7 @@ export function Agencies() {
                       onClick={() => handleDelete(agency.id)}
                       className="px-3 py-2 text-sm bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
                     >
-                      Delete
+                      {t('common.delete')}
                     </button>
                   )}
                 </div>
@@ -335,6 +337,7 @@ function AgencyFormModal({
   onClose: () => void;
   onSubmit: (data: CreateAgencyDto | UpdateAgencyDto) => Promise<void>;
 }) {
+  const { t } = useI18n();
   const [formData, setFormData] = useState<CreateAgencyDto & { isActive?: boolean }>({
     name: agency?.name || '',
     description: agency?.description || '',
@@ -364,37 +367,37 @@ function AgencyFormModal({
       <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="p-6 border-b">
           <h2 className="text-2xl font-bold text-gray-900">
-            {agency ? 'Edit Agency' : 'Create Agency'}
+            {agency ? t('agencies.editAgency') : t('agencies.createAgency')}
           </h2>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Name *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{t('agencies.agencyName')} *</label>
             <input
               type="text"
               required
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="Agency name"
+              placeholder={t('agencies.agencyName')}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{t('agencies.agencyDescription')}</label>
             <textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               rows={4}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="Agency description"
+              placeholder={t('agencies.agencyDescription')}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Logo URL</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('agencies.agencyLogo')}</label>
               <input
                 type="url"
                 value={formData.logoUrl}
@@ -405,7 +408,7 @@ function AgencyFormModal({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Banner URL</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('common.name')}</label>
               <input
                 type="url"
                 value={formData.bannerUrl}
@@ -417,24 +420,24 @@ function AgencyFormModal({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{t('common.address')}</label>
             <input
               type="text"
               value={formData.address}
               onChange={(e) => setFormData({ ...formData, address: e.target.value })}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="Location/Area"
+              placeholder={t('common.address')}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Working Hours</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{t('common.name')}</label>
             <input
               type="text"
               value={formData.workingHours}
               onChange={(e) => setFormData({ ...formData, workingHours: e.target.value })}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="e.g., Monday-Friday: 9:00-18:00"
+              placeholder={t('common.name')}
             />
           </div>
 
@@ -447,7 +450,7 @@ function AgencyFormModal({
                   onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
                   className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                 />
-                <span className="text-sm font-medium text-gray-700">Active</span>
+                <span className="text-sm font-medium text-gray-700">{t('admin.activeListings')}</span>
               </label>
             </div>
           )}
@@ -458,14 +461,14 @@ function AgencyFormModal({
               onClick={onClose}
               className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={loading}
               className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
             >
-              {loading ? 'Saving...' : agency ? 'Update' : 'Create'}
+              {loading ? t('common.loading') : agency ? t('common.update') : t('common.create')}
             </button>
           </div>
         </form>
@@ -493,6 +496,7 @@ function MembersModal({
   onRemoveMember: (agencyId: string, customerId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
+  const { t } = useI18n();
   const { showToast } = useToast();
   const [searchMobile, setSearchMobile] = useState('');
   const [searchedAgent, setSearchedAgent] = useState<User | null>(null);
@@ -512,7 +516,7 @@ function MembersModal({
         setShowJoinRequestForm(true);
       }
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to search agent';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
       setSearchedAgent(null);
     } finally {
@@ -525,14 +529,14 @@ function MembersModal({
     setSendingRequest(true);
     try {
       await onSendJoinRequest(searchedAgent.id, joinRequestMessage || undefined);
-      showToast('Join request sent successfully!', 'success');
+      showToast(t('success.created'), 'success');
       setShowJoinRequestForm(false);
       setSearchedAgent(null);
       setSearchMobile('');
       setJoinRequestMessage('');
       await onRefresh();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to send join request';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
     } finally {
       setSendingRequest(false);
@@ -545,9 +549,9 @@ function MembersModal({
         <div className="p-6 border-b">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">{agency.name} - Members</h2>
+              <h2 className="text-2xl font-bold text-gray-900">{agency.name} - {t('agencies.members')}</h2>
               <p className="text-sm text-gray-600 mt-1">
-                {activeTab === 'members' ? `${members.length} member(s)` : `${pendingRequests.length} pending request(s)`}
+                {activeTab === 'members' ? `${members.length} ${t('agencies.members')}` : `${pendingRequests.length} ${t('agencies.pendingRequests')}`}
               </p>
             </div>
             <button
@@ -564,7 +568,7 @@ function MembersModal({
         <div className="p-6">
           {/* Search Agent Section */}
           <div className="mb-6 p-4 bg-gray-50 rounded-lg">
-            <h3 className="font-semibold text-gray-900 mb-3">Search Agent by Mobile Number</h3>
+            <h3 className="font-semibold text-gray-900 mb-3">{t('agencies.searchAgent')}</h3>
             <div className="flex space-x-2">
               <input
                 type="text"
@@ -579,7 +583,7 @@ function MembersModal({
                 disabled={searching || !searchMobile.trim()}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
               >
-                {searching ? 'Searching...' : 'Search'}
+                {searching ? t('common.loading') : t('common.search')}
               </button>
             </div>
 
@@ -595,12 +599,12 @@ function MembersModal({
                 </div>
                 <div className="mb-3">
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Message (Optional)
+                    {t('common.description')} ({t('common.name')})
                   </label>
                   <textarea
                     value={joinRequestMessage}
                     onChange={(e) => setJoinRequestMessage(e.target.value)}
-                    placeholder="Add a personal message to the join request..."
+                    placeholder={t('agencies.sendJoinRequest')}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     rows={2}
                   />
@@ -611,7 +615,7 @@ function MembersModal({
                     disabled={sendingRequest}
                     className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
                   >
-                    {sendingRequest ? 'Sending...' : 'Send Join Request'}
+                    {sendingRequest ? t('common.loading') : t('agencies.sendJoinRequest')}
                   </button>
                   <button
                     onClick={() => {
@@ -620,7 +624,7 @@ function MembersModal({
                     }}
                     className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                 </div>
               </div>
@@ -643,7 +647,7 @@ function MembersModal({
                   : 'text-gray-600 hover:text-gray-900'
               }`}
             >
-              Members ({members.length})
+              {t('agencies.members')} ({members.length})
             </button>
             <button
               onClick={() => setActiveTab('pending')}
@@ -653,7 +657,7 @@ function MembersModal({
                   : 'text-gray-600 hover:text-gray-900'
               }`}
             >
-              Pending Requests ({pendingRequests.length})
+              {t('agencies.pendingRequests')} ({pendingRequests.length})
             </button>
           </div>
 
@@ -662,7 +666,7 @@ function MembersModal({
             <>
               {members.length === 0 ? (
                 <div className="text-center py-8 text-gray-600">
-                  No members yet. Search for an agent above and send them a join request.
+                  {t('common.noData')}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -690,7 +694,7 @@ function MembersModal({
                         onClick={() => onRemoveMember(agency.id, member.customerId)}
                         className="px-3 py-1 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                       >
-                        Remove
+                        {t('agencies.removeMember')}
                       </button>
                     </div>
                   ))}
@@ -704,7 +708,7 @@ function MembersModal({
             <>
               {pendingRequests.length === 0 ? (
                 <div className="text-center py-8 text-gray-600">
-                  No pending join requests. Search for an agent above and send them a join request.
+                  {t('common.noData')}
                 </div>
               ) : (
                 <div className="space-y-3">

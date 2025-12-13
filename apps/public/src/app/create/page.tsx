@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, isLoggedIn, requestOtp, verifyOtp, getAllCities, getDistrictsByCity, getTownshipsByDistrict, getTownshipsByCity, City, District, Township } from '@/lib/api';
 import { MediaType } from '@apartments/shared';
 import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
+import { useToast } from '@/contexts/ToastContext';
+import { useI18n } from '@/contexts/I18nContext';
 
 type Step = 1 | 2 | 3 | 4;
 type OwnerType = 'owner' | 'agent' | null;
@@ -13,6 +15,8 @@ type RentalType = 'long_term' | 'daily' | null;
 
 export default function CreateListingPage() {
   const router = useRouter();
+  const { showToast } = useToast();
+  const { t } = useI18n();
   const [currentStep, setCurrentStep] = useState<Step>(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -300,14 +304,21 @@ export default function CreateListingPage() {
         }
       }
       
-      alert('Elan yaradıldı və yoxlanmaq üçün göndəriləcək!');
-      router.push('/');
+      showToast(t('listings.listingCreated'), 'success');
+      // Delay navigation to show the toast
+      setTimeout(() => {
+        router.push('/');
+      }, 1500);
     } catch (err: any) {
       const errorMessage = err.response?.data?.message;
       if (Array.isArray(errorMessage)) {
-        setError(errorMessage.join(', '));
+        const errorText = errorMessage.join(', ');
+        setError(errorText);
+        showToast(errorText, 'error');
       } else {
-        setError(errorMessage || 'Elan yaratmaq mümkün olmadı.');
+        const errorText = errorMessage || 'Elan yaratmaq mümkün olmadı.';
+        setError(errorText);
+        showToast(errorText, 'error');
       }
     }
   };
@@ -388,9 +399,13 @@ export default function CreateListingPage() {
     } catch (err: any) {
       const errorMessage = err.response?.data?.message;
       if (Array.isArray(errorMessage)) {
-        setError(errorMessage.join(', '));
+        const errorText = errorMessage.join(', ');
+        setError(errorText);
+        showToast(errorText, 'error');
       } else {
-        setError(errorMessage || 'Elan yaratmaq mümkün olmadı.');
+        const errorText = errorMessage || 'Elan yaratmaq mümkün olmadı.';
+        setError(errorText);
+        showToast(errorText, 'error');
       }
     } finally {
       setLoading(false);

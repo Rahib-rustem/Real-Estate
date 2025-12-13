@@ -10,8 +10,12 @@ import {
   Permission,
   CreateAdminUserWithRoleDto,
 } from '../lib/api';
+import { useI18n } from '../contexts/I18nContext';
+import { useToast } from '../contexts/ToastContext';
 
 export function AdminUsers() {
+  const { t } = useI18n();
+  const { showToast } = useToast();
   const [adminUsers, setAdminUsers] = useState<AdminUserWithRole[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -61,7 +65,7 @@ export function AdminUsers() {
       setRoles(rolesData);
       setPermissions(permissionsData);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to load admin users';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -103,7 +107,7 @@ export function AdminUsers() {
       // If creating new role, create it first
       if (createNewRole) {
         if (!newRoleName || selectedPermissions.length === 0) {
-          setError('Please provide role name and select at least one permission');
+          setError(t('errors.required'));
           return;
         }
         const newRole = await createRole({
@@ -115,7 +119,7 @@ export function AdminUsers() {
       }
 
       if (!roleId) {
-        setError('Please select or create a role');
+        setError(t('errors.required'));
         return;
       }
 
@@ -135,10 +139,10 @@ export function AdminUsers() {
       setNewRoleName('');
       setNewRoleDescription('');
       setSelectedPermissions([]);
-      showToast(`Admin user "${userName}" created successfully`, 'success');
+      showToast(t('success.created'), 'success');
       await loadData();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to create admin user';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -155,7 +159,7 @@ export function AdminUsers() {
       setError(null);
       // This would require a separate endpoint to update admin user role
       // For now, we'll just show a message
-      showToast('Role update functionality will be implemented', 'info');
+      showToast(t('common.name'), 'info');
       setShowEditModal(false);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to update role');
@@ -166,7 +170,7 @@ export function AdminUsers() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">Loading admin users...</div>
+        <div className="text-lg text-gray-600">{t('common.loading')}</div>
       </div>
     );
   }
@@ -175,14 +179,14 @@ export function AdminUsers() {
     <div className="p-6">
       <div className="mb-6 flex justify-between items-center">
         <div>
-          <h2 className="text-3xl font-bold text-gray-800">Admin Users</h2>
-          <p className="text-gray-600 mt-1">Manage admin users and their permissions</p>
+          <h2 className="text-3xl font-bold text-gray-800">{t('admin.adminUsers')}</h2>
+          <p className="text-gray-600 mt-1">{t('admin.adminUsers')}</p>
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
           className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
         >
-          + Create Admin User
+          + {t('admin.createAdmin')}
         </button>
       </div>
 
@@ -197,22 +201,22 @@ export function AdminUsers() {
           <thead className="bg-gray-50">
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                User
+                {t('common.name')}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Mobile Number
+                {t('common.phone')}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Role
+                {t('admin.roles')}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Permissions
+                {t('admin.permissions')}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Status
+                {t('common.status')}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Actions
+                {t('common.actions')}
               </th>
             </tr>
           </thead>
@@ -239,7 +243,7 @@ export function AdminUsers() {
                     </span>
                   ) : (
                     <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
-                      No Role
+                      {t('common.name')}
                     </span>
                   )}
                 </td>
@@ -247,7 +251,7 @@ export function AdminUsers() {
                   {admin.role ? (
                     <>
                       <div className="text-sm text-gray-900">
-                        {admin.role.permissions?.length || 0} permission{(admin.role.permissions?.length || 0) !== 1 ? 's' : ''}
+                        {admin.role.permissions?.length || 0} {t('admin.permissions')}
                       </div>
                       <div className="text-xs text-gray-500 mt-1">
                         {admin.role.permissions?.slice(0, 3).map((p) => p.key).join(', ')}
@@ -255,7 +259,7 @@ export function AdminUsers() {
                       </div>
                     </>
                   ) : (
-                    <div className="text-sm text-gray-500">No permissions</div>
+                    <div className="text-sm text-gray-500">{t('admin.noPermission')}</div>
                   )}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -266,7 +270,7 @@ export function AdminUsers() {
                         : 'bg-red-100 text-red-800'
                     }`}
                   >
-                    {admin.isActive ? 'Active' : 'Inactive'}
+                    {admin.isActive ? t('admin.activeListings') : t('admin.inactiveListings')}
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -274,7 +278,7 @@ export function AdminUsers() {
                     onClick={() => handleEdit(admin)}
                     className="text-blue-600 hover:text-blue-900 mr-4"
                   >
-                    Edit
+                    {t('common.edit')}
                   </button>
                 </td>
               </tr>
@@ -287,7 +291,7 @@ export function AdminUsers() {
       {showCreateModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-bold mb-4">Create Admin User</h3>
+            <h3 className="text-xl font-bold mb-4">{t('admin.createAdmin')}</h3>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">

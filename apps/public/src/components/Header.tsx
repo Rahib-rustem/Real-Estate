@@ -4,9 +4,12 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { isLoggedIn, getCurrentUser, logout } from '@/lib/api';
+import { useI18n } from '@/contexts/I18nContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export function Header() {
   const router = useRouter();
+  const { t } = useI18n();
   const [loggedIn, setLoggedIn] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -54,6 +57,7 @@ export function Header() {
 
           {/* Actions */}
           <div className="flex items-center space-x-3">
+            <LanguageSwitcher />
             <Link
               href="/create"
               className="hidden sm:inline-flex items-center px-5 py-2.5 bg-accent-green text-white font-semibold rounded-lg hover:bg-green-600 transition-all shadow-sm hover:shadow-md"
@@ -61,7 +65,7 @@ export function Header() {
               <svg className="w-5 h-5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
-              Elan yerləşdir
+              {t('listings.createListing')}
             </Link>
 
             {/* User Menu or Login Link */}
@@ -104,7 +108,7 @@ export function Header() {
                           className="block px-4 py-2 text-sm text-primary-700 hover:bg-gray-50 transition-colors"
                           onClick={() => setShowUserMenu(false)}
                         >
-                          Şəxsi kabinet
+                          {t('profile.myProfile')}
                         </Link>
                       </div>
 
@@ -114,7 +118,7 @@ export function Header() {
                           onClick={handleLogout}
                           className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-50 transition-colors"
                         >
-                          Çıxış
+                          {t('auth.logout')}
                         </button>
                       </div>
                     </div>
@@ -126,7 +130,7 @@ export function Header() {
                 href="/login"
                 className="inline-flex items-center px-4 py-2.5 text-primary-900 hover:bg-gray-100 font-semibold rounded-lg transition-colors"
               >
-                Daxil ol
+                {t('auth.login')}
               </Link>
             )}
           </div>

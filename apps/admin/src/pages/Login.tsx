@@ -2,9 +2,11 @@ import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { useI18n } from '../contexts/I18nContext';
 import * as api from '../lib/api';
 
 export function Login() {
+  const { t } = useI18n();
   const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,7 +37,7 @@ export function Login() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-gray-600">Loading...</div>
+        <div className="text-gray-600">{t('common.loading')}</div>
       </div>
     );
   }
@@ -49,7 +51,7 @@ export function Login() {
       await login(mobileNumber, password);
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid username or password');
+      setError(err.response?.data?.message || t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -69,7 +71,7 @@ export function Login() {
         setError(null);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to send password reset');
+      setError(err.response?.data?.message || t('errors.generic'));
     } finally {
       setForgotPasswordLoading(false);
     }
@@ -80,17 +82,17 @@ export function Login() {
     setError(null);
 
     if (newPassword !== confirmNewPassword) {
-      setError('New passwords do not match');
+      setError(t('errors.passwordsDoNotMatch'));
       return;
     }
 
     if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters long');
+      setError(t('errors.passwordTooShort'));
       return;
     }
 
     if (!resetCode) {
-      setError('Please enter the reset code');
+      setError(t('errors.required'));
       return;
     }
 
@@ -107,7 +109,7 @@ export function Login() {
       setConfirmNewPassword('');
       setError(null);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to reset password');
+      setError(err.response?.data?.message || t('errors.generic'));
     } finally {
       setResetPasswordLoading(false);
     }
@@ -132,8 +134,8 @@ export function Login() {
               />
             </svg>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">Admin Login</h1>
-          <p className="text-gray-600 mt-2">Enter your credentials to continue</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('admin.title')}</h1>
+          <p className="text-gray-600 mt-2">{t('common.name')}</p>
         </div>
 
         {error && (
@@ -147,7 +149,7 @@ export function Login() {
             <form onSubmit={handleForgotPassword}>
               <div className="mb-6">
                 <label htmlFor="forgot-mobile" className="block text-sm font-medium text-gray-700 mb-2">
-                  Mobile Number
+                  {t('common.phone')}
                 </label>
                 <input
                   id="forgot-mobile"
@@ -164,7 +166,7 @@ export function Login() {
                 disabled={forgotPasswordLoading}
                 className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
               >
-                {forgotPasswordLoading ? 'Sending...' : 'Send Reset Code'}
+                {forgotPasswordLoading ? t('common.loading') : t('common.name')}
               </button>
               <button
                 type="button"
@@ -174,14 +176,14 @@ export function Login() {
                 }}
                 className="w-full text-gray-600 hover:text-gray-900 py-2"
               >
-                Back to login
+                {t('common.name')}
               </button>
             </form>
           ) : (
             <form onSubmit={handleResetPassword}>
               <div className="mb-4">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Mobile Number
+                  {t('common.phone')}
                 </label>
                 <input
                   type="tel"
@@ -200,7 +202,7 @@ export function Login() {
 
               <div className="mb-4">
                 <label htmlFor="reset-code" className="block text-sm font-medium text-gray-700 mb-2">
-                  Enter Reset Code
+                  {t('common.name')}
                 </label>
                 <input
                   id="reset-code"
@@ -216,7 +218,7 @@ export function Login() {
 
               <div className="mb-4">
                 <label htmlFor="new-password" className="block text-sm font-medium text-gray-700 mb-2">
-                  New Password
+                  {t('profile.newPassword')}
                 </label>
                 <input
                   id="new-password"
@@ -232,7 +234,7 @@ export function Login() {
 
               <div className="mb-6">
                 <label htmlFor="confirm-new-password" className="block text-sm font-medium text-gray-700 mb-2">
-                  Confirm New Password
+                  {t('profile.confirmNewPassword')}
                 </label>
                 <input
                   id="confirm-new-password"

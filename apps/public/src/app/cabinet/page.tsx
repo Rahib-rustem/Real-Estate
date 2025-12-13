@@ -6,11 +6,13 @@ import Image from 'next/image';
 import { getCurrentUser, isLoggedIn, getMyListings, getMyJoinRequests, approveJoinRequest, rejectJoinRequest, getMyAgency, getCurrentUserFromApi } from '@/lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { ListingCard } from '@/components/ListingCard';
+import { useToast } from '@/contexts/ToastContext';
 
 type Tab = 'cabinet' | 'listings' | 'profile';
 
 export default function CabinetPage() {
   const router = useRouter();
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<Tab>('cabinet');
   const [user, setUser] = useState<any>(null);
   const [listings, setListings] = useState<ListingResponse[]>([]);
@@ -149,7 +151,8 @@ export default function CabinetPage() {
       // Force page refresh to update all components
       window.location.reload();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Sorğu qəbul edilərkən xəta baş verdi');
+      const errorMessage = err.response?.data?.message || 'Sorğu qəbul edilərkən xəta baş verdi';
+      showToast(errorMessage, 'error');
     }
   };
 
@@ -160,9 +163,10 @@ export default function CabinetPage() {
     try {
       await rejectJoinRequest(requestId);
       await loadJoinRequests();
-      alert('Sorğu rədd edildi.');
+      showToast('Sorğu rədd edildi.', 'success');
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Sorğu rədd edilərkən xəta baş verdi');
+      const errorMessage = err.response?.data?.message || 'Sorğu rədd edilərkən xəta baş verdi';
+      showToast(errorMessage, 'error');
     }
   };
 

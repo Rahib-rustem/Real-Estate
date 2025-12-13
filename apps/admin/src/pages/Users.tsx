@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { User } from '@apartments/shared';
 import * as api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
+import { useI18n } from '../contexts/I18nContext';
 
 export function Users() {
+  const { t } = useI18n();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export function Users() {
       const data = await api.getAllUsers();
       setUsers(data);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to load users';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error('Error loading users:', err);
@@ -56,7 +58,7 @@ export function Users() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-gray-500">Loading users...</div>
+        <div className="text-gray-500">{t('common.loading')}</div>
       </div>
     );
   }
@@ -65,8 +67,8 @@ export function Users() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Users</h1>
-          <p className="text-gray-600 mt-1">Manage all platform users</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('admin.users')}</h1>
+          <p className="text-gray-600 mt-1">{t('admin.users')}</p>
         </div>
       </div>
 
@@ -74,7 +76,7 @@ export function Users() {
       <div className="bg-white rounded-lg shadow p-4">
         <input
           type="text"
-          placeholder="Search by name, mobile number, or email..."
+          placeholder={t('common.search')}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -94,19 +96,19 @@ export function Users() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  User
+                  {t('common.name')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Mobile Number
+                  {t('common.phone')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Type
+                  {t('common.name')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
+                  {t('common.status')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Joined
+                  {t('common.name')}
                 </th>
               </tr>
             </thead>
@@ -114,7 +116,7 @@ export function Users() {
               {filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-4 text-center text-gray-500">
-                    {searchTerm ? 'No users found matching your search' : 'No users found'}
+                    {t('common.noData')}
                   </td>
                 </tr>
               ) : (
@@ -143,7 +145,7 @@ export function Users() {
                           <div className="text-sm font-medium text-gray-900">
                             {user.profileData?.firstName || user.profileData?.lastName
                               ? `${user.profileData.firstName || ''} ${user.profileData.lastName || ''}`.trim()
-                              : 'No name'}
+                              : t('common.name')}
                           </div>
                           {user.profileData?.email && (
                             <div className="text-sm text-gray-500">{user.profileData.email}</div>
@@ -160,7 +162,7 @@ export function Users() {
                           ? 'bg-blue-100 text-blue-800'
                           : 'bg-green-100 text-green-800'
                       }`}>
-                        {user.userType === 'agent' ? 'Agent' : 'Owner'}
+                        {user.userType === 'agent' ? t('common.name') : t('common.name')}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -169,7 +171,7 @@ export function Users() {
                           ? 'bg-green-100 text-green-800'
                           : 'bg-yellow-100 text-yellow-800'
                       }`}>
-                        {user.isVerified ? 'Verified' : 'Unverified'}
+                        {user.isVerified ? t('common.name') : t('common.name')}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -185,8 +187,8 @@ export function Users() {
         {filteredUsers.length > 0 && (
           <div className="bg-gray-50 px-6 py-3 border-t border-gray-200">
             <div className="text-sm text-gray-700">
-              Showing <span className="font-medium">{filteredUsers.length}</span> of{' '}
-              <span className="font-medium">{users.length}</span> users
+              {t('common.name')} <span className="font-medium">{filteredUsers.length}</span> {t('common.name')}{' '}
+              <span className="font-medium">{users.length}</span> {t('admin.users')}
             </div>
           </div>
         )}

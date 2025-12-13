@@ -6,11 +6,13 @@ import Link from 'next/link';
 import { getMyListings, getCurrentUser, isLoggedIn } from '@/lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { ListingCard } from '@/components/ListingCard';
+import { useToast } from '@/contexts/ToastContext';
 
 type Tab = 'dashboard' | 'listings' | 'profile';
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { showToast } = useToast();
   const [user, setUser] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [allListings, setAllListings] = useState<ListingResponse[]>([]);
@@ -301,7 +303,7 @@ function ProfileTab({ user, onUpdate }: { user: any; onUpdate: () => void }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // TODO: Implement profile update API call
-    alert('Profil yenilənəcək (funksionallıq əlavə ediləcək)');
+    showToast('Profil yenilənəcək (funksionallıq əlavə ediləcək)', 'info');
     setIsEditing(false);
   };
 

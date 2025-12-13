@@ -3,8 +3,10 @@ import { getModerationQueue, approveListing, rejectListing } from '../lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
+import { useI18n } from '../contexts/I18nContext';
 
 export function ModerationQueue() {
+  const { t } = useI18n();
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function ModerationQueue() {
       const data = await getModerationQueue(status);
       setListings(data);
     } catch (err) {
-      setError('Failed to load moderation queue');
+      setError(t('errors.generic'));
       console.error(err);
     } finally {
       setLoading(false);
@@ -48,12 +50,12 @@ export function ModerationQueue() {
     try {
       setActionLoading(approvingListingId);
       await approveListing(approvingListingId);
-      showToast('Listing approved successfully', 'success');
+      showToast(t('listings.listingUpdated'), 'success');
       setShowApproveModal(false);
       setApprovingListingId(null);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to approve listing';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
       console.error(err);
     } finally {
@@ -69,20 +71,20 @@ export function ModerationQueue() {
 
   async function handleReject() {
     if (!rejectingListingId || !rejectReason.trim()) {
-      showToast('Please provide a reason for rejection', 'warning');
+      showToast(t('listings.rejectReason'), 'warning');
       return;
     }
 
     try {
       setActionLoading(rejectingListingId);
       await rejectListing(rejectingListingId, rejectReason.trim());
-      showToast('Listing rejected successfully', 'success');
+      showToast(t('listings.listingUpdated'), 'success');
       setShowRejectModal(false);
       setRejectReason('');
       setRejectingListingId(null);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to reject listing';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
       console.error(err);
     } finally {
@@ -106,7 +108,7 @@ export function ModerationQueue() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">Loading moderation queue...</div>
+        <div className="text-lg text-gray-600">{t('common.loading')}</div>
       </div>
     );
   }
@@ -115,19 +117,19 @@ export function ModerationQueue() {
     <div className="p-6">
       <div className="mb-6 flex justify-between items-center">
         <div>
-          <h2 className="text-3xl font-bold text-gray-800">Moderation Queue</h2>
-          <p className="text-gray-600 mt-1">Review and manage pending apartment listings</p>
+          <h2 className="text-3xl font-bold text-gray-800">{t('listings.moderationQueue')}</h2>
+          <p className="text-gray-600 mt-1">{t('listings.moderationQueue')}</p>
         </div>
         <select
           value={selectedStatus}
           onChange={(e) => setSelectedStatus(e.target.value as ListingStatus | 'all')}
           className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         >
-          <option value="all">All Statuses</option>
-          <option value={ListingStatus.PENDING}>Pending</option>
-          <option value={ListingStatus.APPROVED}>Approved</option>
-          <option value={ListingStatus.REJECTED}>Rejected</option>
-          <option value={ListingStatus.PUBLISHED}>Published</option>
+          <option value="all">{t('common.all')}</option>
+          <option value={ListingStatus.PENDING}>{t('listings.pending')}</option>
+          <option value={ListingStatus.APPROVED}>{t('listings.approved')}</option>
+          <option value={ListingStatus.REJECTED}>{t('listings.rejected')}</option>
+          <option value={ListingStatus.PUBLISHED}>{t('listings.approved')}</option>
         </select>
       </div>
 
@@ -139,11 +141,11 @@ export function ModerationQueue() {
 
       {listings.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-lg shadow">
-          <p className="text-gray-500 text-lg">No listings found</p>
+          <p className="text-gray-500 text-lg">{t('listings.noListingsFound')}</p>
           <p className="text-gray-400 text-sm mt-2">
             {selectedStatus === 'all'
-              ? 'There are no listings in the system yet.'
-              : `There are no ${selectedStatus} listings.`}
+              ? t('listings.noListingsFound')
+              : t('listings.noListingsFound')}
           </p>
         </div>
       ) : (
@@ -195,20 +197,20 @@ export function ModerationQueue() {
                           disabled={actionLoading === listing.id}
                           className="flex-1 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
                         >
-                          ✓ Approve
+                          {t('listings.approve')}
                         </button>
                         <button
                           onClick={() => openRejectModal(listing.id)}
                           disabled={actionLoading === listing.id}
                           className="flex-1 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
                         >
-                          ✕ Reject
+                          {t('listings.reject')}
                         </button>
                       </>
                     )}
                     {!hasPermission('moderation_queue.update') && (
                       <div className="text-sm text-gray-500 italic">
-                        No permission to approve/reject listings
+                        {t('admin.noPermission')}
                       </div>
                     )}
                   </div>
@@ -217,14 +219,14 @@ export function ModerationQueue() {
                 {listing.status === ListingStatus.APPROVED && (
                   <div className="pt-3 border-t">
                     <p className="text-sm text-green-600 font-medium">
-                      ✓ Approved and Published
+                      {t('listings.approved')}
                     </p>
                   </div>
                 )}
 
                 {listing.status === ListingStatus.REJECTED && (
                   <div className="pt-3 border-t">
-                    <p className="text-sm text-red-600 font-medium">✕ Rejected</p>
+                    <p className="text-sm text-red-600 font-medium">{t('listings.rejected')}</p>
                   </div>
                 )}
               </div>
@@ -237,9 +239,9 @@ export function ModerationQueue() {
       {showApproveModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">Approve Listing</h3>
+            <h3 className="text-lg font-semibold mb-4">{t('listings.approve')}</h3>
             <p className="text-gray-600 mb-6">
-              Are you sure you want to approve this listing? It will be published and visible to all users.
+              {t('listings.approve')}
             </p>
             <div className="flex justify-end space-x-3">
               <button
@@ -249,14 +251,14 @@ export function ModerationQueue() {
                 }}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={handleApprove}
                 disabled={actionLoading === approvingListingId}
                 className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {actionLoading === approvingListingId ? 'Approving...' : 'Approve'}
+                {actionLoading === approvingListingId ? t('common.loading') : t('listings.approve')}
               </button>
             </div>
           </div>
@@ -267,17 +269,17 @@ export function ModerationQueue() {
       {showRejectModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">Reject Listing</h3>
+            <h3 className="text-lg font-semibold mb-4">{t('listings.reject')}</h3>
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Reason for Rejection *
+                {t('listings.rejectReason')} *
               </label>
               <textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
                 rows={4}
-                placeholder="Please provide a reason for rejecting this listing..."
+                placeholder={t('listings.rejectReason')}
               />
             </div>
             <div className="flex justify-end space-x-3">
@@ -289,14 +291,14 @@ export function ModerationQueue() {
                 }}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={handleReject}
                 disabled={!rejectReason.trim() || actionLoading === rejectingListingId}
                 className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {actionLoading === rejectingListingId ? 'Rejecting...' : 'Reject'}
+                {actionLoading === rejectingListingId ? t('common.loading') : t('listings.reject')}
               </button>
             </div>
           </div>

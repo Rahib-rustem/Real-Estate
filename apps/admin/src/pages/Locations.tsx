@@ -20,10 +20,12 @@ import {
   Township,
 } from '../lib/api';
 import { usePermissions } from '../hooks/usePermissions';
+import { useI18n } from '../contexts/I18nContext';
 import { GooglePlacesAutocomplete } from '../components/GooglePlacesAutocomplete';
 import { ToastContainer, Toast, ToastType } from '../components/Toast';
 
 export function Locations() {
+  const { t } = useI18n();
   const { hasPermission } = usePermissions();
   const [activeTab, setActiveTab] = useState<'cities' | 'districts' | 'townships'>('cities');
   
@@ -105,7 +107,7 @@ export function Locations() {
       const data = await getAllCities();
       setCities(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load cities');
+      setError(err.response?.data?.message || t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -117,7 +119,7 @@ export function Locations() {
       const data = await getAllDistricts();
       setDistricts(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load districts');
+      setError(err.response?.data?.message || t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -130,7 +132,7 @@ export function Locations() {
       const data = await getDistrictsByCity(selectedCity.id);
       setDistricts(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load districts');
+      setError(err.response?.data?.message || t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -142,7 +144,7 @@ export function Locations() {
       const data = await getAllTownships();
       setTownships(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load townships');
+      setError(err.response?.data?.message || t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -155,7 +157,7 @@ export function Locations() {
       const data = await getTownshipsByDistrict(selectedDistrict.id);
       setTownships(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load townships');
+      setError(err.response?.data?.message || t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -168,7 +170,7 @@ export function Locations() {
       const data = await getTownshipsByCity(selectedCity.id);
       setTownships(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load townships');
+      setError(err.response?.data?.message || t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -184,13 +186,13 @@ export function Locations() {
       });
       setShowCityModal(false);
       setCityForm({ name: '', latitude: '', longitude: '' });
-      showToast(`City "${cityForm.name}" created successfully`, 'success');
+      showToast(t('success.created'), 'success');
       // Reload all lists
       await loadCities();
       await loadAllDistricts();
       await loadAllTownships();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to create city';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -208,7 +210,7 @@ export function Locations() {
       setShowCityModal(false);
       setEditingCity(null);
       setCityForm({ name: '', latitude: '', longitude: '' });
-      showToast(`City "${cityForm.name}" updated successfully`, 'success');
+      showToast(t('success.updated'), 'success');
       await loadCities();
       // Reload districts and townships in case they reference this city
       if (activeTab === 'districts' || activeTab === 'townships') {
@@ -219,7 +221,7 @@ export function Locations() {
       }
     } catch (err: any) {
       console.error('Update city error:', err);
-      const errorMessage = err.response?.data?.message || err.message || 'Failed to update city';
+        const errorMessage = err.response?.data?.message || err.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -227,18 +229,18 @@ export function Locations() {
 
   const handleDeleteCity = async (cityId: string) => {
     const cityName = cities.find(c => c.id === cityId)?.name || 'city';
-    if (!confirm(`Are you sure you want to delete "${cityName}"? This will also delete all districts and townships.`)) {
+    if (!confirm(t('common.confirm'))) {
       return;
     }
     try {
       setError(null);
       await deleteCity(cityId);
-      showToast(`City "${cityName}" deleted successfully`, 'success');
+      showToast(t('success.deleted'), 'success');
       await loadCities();
       await loadAllDistricts();
       await loadAllTownships();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to delete city';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -246,7 +248,7 @@ export function Locations() {
 
   const handleCreateDistrict = async () => {
     if (!districtForm.cityId) {
-      const errorMessage = 'Please select a city';
+      const errorMessage = t('admin.selectCity');
       setError(errorMessage);
       showToast(errorMessage, 'warning');
       return;
@@ -262,7 +264,7 @@ export function Locations() {
       setShowDistrictModal(false);
       const districtName = districtForm.name;
       setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
-      showToast(`District "${districtName}" created successfully`, 'success');
+      showToast(t('success.created'), 'success');
       // Reload all lists
       await loadCities();
       // Reload districts based on current filter
@@ -274,7 +276,7 @@ export function Locations() {
       // Reload townships
       await loadAllTownships();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to create district';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -293,7 +295,7 @@ export function Locations() {
       setEditingDistrict(null);
       const districtName = districtForm.name;
       setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
-      showToast(`District "${districtName}" updated successfully`, 'success');
+      showToast(t('success.updated'), 'success');
       // Reload based on current filter
       if (selectedCity) {
         await loadDistrictsByCity();
@@ -312,7 +314,7 @@ export function Locations() {
       }
     } catch (err: any) {
       console.error('Update district error:', err);
-      const errorMessage = err.response?.data?.message || err.message || 'Failed to update district';
+        const errorMessage = err.response?.data?.message || err.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -320,13 +322,13 @@ export function Locations() {
 
   const handleDeleteDistrict = async (districtId: string) => {
     const districtName = districts.find(d => d.id === districtId)?.name || 'district';
-    if (!confirm(`Are you sure you want to delete "${districtName}"? This will also delete all townships.`)) {
+    if (!confirm(t('common.confirm'))) {
       return;
     }
     try {
       setError(null);
       await deleteDistrict(districtId);
-      showToast(`District "${districtName}" deleted successfully`, 'success');
+      showToast(t('success.deleted'), 'success');
       // Reload all lists
       await loadCities();
       if (selectedCity) {
@@ -336,7 +338,7 @@ export function Locations() {
       }
       await loadAllTownships();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to delete district';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -344,7 +346,7 @@ export function Locations() {
 
   const handleCreateTownship = async () => {
     if (!townshipForm.districtId && !townshipForm.cityId) {
-      const errorMessage = 'Please select either a city or district';
+      const errorMessage = t('errors.required');
       setError(errorMessage);
       showToast(errorMessage, 'warning');
       return;
@@ -361,7 +363,7 @@ export function Locations() {
       setShowTownshipModal(false);
       const townshipName = townshipForm.name;
       setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
-      showToast(`Township "${townshipName}" created successfully`, 'success');
+      showToast(t('success.created'), 'success');
       // Reload all lists
       await loadCities();
       await loadAllDistricts();
@@ -374,7 +376,7 @@ export function Locations() {
         await loadAllTownships();
       }
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to create township';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -395,7 +397,7 @@ export function Locations() {
       setEditingTownship(null);
       const townshipName = townshipForm.name;
       setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
-      showToast(`Township "${townshipName}" updated successfully`, 'success');
+      showToast(t('success.updated'), 'success');
       // Reload townships based on current filter
       if (selectedDistrict) {
         await loadTownshipsByDistrict();
@@ -416,12 +418,12 @@ export function Locations() {
       console.error('Update township error:', err);
       // Only show error for actual HTTP errors (4xx, 5xx)
       if (err.response?.status && err.response.status >= 400) {
-        const errorMessage = err.response?.data?.message || err.message || 'Failed to update township';
+        const errorMessage = err.response?.data?.message || err.message || t('errors.generic');
         setError(errorMessage);
         showToast(errorMessage, 'error');
       } else {
         // For network errors or other issues, show the error
-        const errorMessage = err.message || 'Failed to update township';
+        const errorMessage = err.message || t('errors.generic');
         setError(errorMessage);
         showToast(errorMessage, 'error');
       }
@@ -430,13 +432,13 @@ export function Locations() {
 
   const handleDeleteTownship = async (townshipId: string) => {
     const townshipName = townships.find(t => t.id === townshipId)?.name || 'township';
-    if (!confirm(`Are you sure you want to delete "${townshipName}"?`)) {
+    if (!confirm(t('common.confirm'))) {
       return;
     }
     try {
       setError(null);
       await deleteTownship(townshipId);
-      showToast(`Township "${townshipName}" deleted successfully`, 'success');
+      showToast(t('success.deleted'), 'success');
       // Reload all lists
       await loadCities();
       await loadAllDistricts();
@@ -449,7 +451,7 @@ export function Locations() {
         await loadAllTownships();
       }
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to delete township';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -492,8 +494,8 @@ export function Locations() {
     <div className="p-6">
       <ToastContainer toasts={toasts} onClose={removeToast} />
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">Locations Management</h1>
-        <p className="text-gray-600">Manage Cities, Districts, and Townships</p>
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('admin.locations')}</h1>
+        <p className="text-gray-600">{t('admin.locations')}</p>
       </div>
 
       {error && (
@@ -513,7 +515,7 @@ export function Locations() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Cities
+            {t('admin.cities')}
           </button>
           <button
             onClick={() => setActiveTab('districts')}
@@ -523,7 +525,7 @@ export function Locations() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Districts
+            {t('admin.districts')}
           </button>
           <button
             onClick={() => setActiveTab('townships')}
@@ -533,7 +535,7 @@ export function Locations() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Townships
+            {t('admin.townships')}
           </button>
         </nav>
       </div>
@@ -542,7 +544,7 @@ export function Locations() {
       {activeTab === 'cities' && (
         <div>
           <div className="mb-4 flex justify-between items-center">
-            <h2 className="text-xl font-semibold text-gray-900">Cities</h2>
+            <h2 className="text-xl font-semibold text-gray-900">{t('admin.cities')}</h2>
             {hasPermission('locations.create') && (
               <button
                 onClick={() => {
@@ -552,22 +554,22 @@ export function Locations() {
                 }}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
-                + Create City
+                + {t('admin.createCity')}
               </button>
             )}
           </div>
 
           {loading ? (
-            <div className="text-center py-8">Loading...</div>
+            <div className="text-center py-8">{t('common.loading')}</div>
           ) : (
             <div className="bg-white rounded-lg shadow overflow-hidden">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Latitude</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Longitude</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.name')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.latitude')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.longitude')}</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -582,7 +584,7 @@ export function Locations() {
                             onClick={() => openEditCity(city)}
                             className="text-blue-600 hover:text-blue-900 mr-4"
                           >
-                            Edit
+                            {t('common.edit')}
                           </button>
                         )}
                         {hasPermission('locations.delete') && (
@@ -590,7 +592,7 @@ export function Locations() {
                             onClick={() => handleDeleteCity(city.id)}
                             className="text-red-600 hover:text-red-900"
                           >
-                            Delete
+                            {t('common.delete')}
                           </button>
                         )}
                       </td>
@@ -607,7 +609,7 @@ export function Locations() {
       {activeTab === 'districts' && (
         <div>
           <div className="mb-4 flex justify-between items-center">
-            <h2 className="text-xl font-semibold text-gray-900">Districts</h2>
+            <h2 className="text-xl font-semibold text-gray-900">{t('admin.districts')}</h2>
             {hasPermission('locations.create') && (
               <button
                 onClick={() => {
@@ -622,14 +624,14 @@ export function Locations() {
                 }}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
-                + Create District
+                + {t('admin.createDistrict')}
               </button>
             )}
           </div>
 
           {/* City selector for districts */}
           <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Select City</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectCity')}</label>
             <select
               value={selectedCity?.id || ''}
               onChange={(e) => {
@@ -638,7 +640,7 @@ export function Locations() {
               }}
               className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
-              <option value="">Select a city...</option>
+              <option value="">{t('admin.selectCity')}</option>
               {cities.map((city) => (
                 <option key={city.id} value={city.id}>
                   {city.name}
@@ -648,17 +650,17 @@ export function Locations() {
           </div>
 
           {loading ? (
-            <div className="text-center py-8">Loading...</div>
+            <div className="text-center py-8">{t('common.loading')}</div>
           ) : (
             <div className="bg-white rounded-lg shadow overflow-hidden">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">City</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Latitude</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Longitude</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.name')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.city')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.latitude')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.longitude')}</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -676,7 +678,7 @@ export function Locations() {
                             onClick={() => openEditDistrict(district)}
                             className="text-blue-600 hover:text-blue-900 mr-4"
                           >
-                            Edit
+                            {t('common.edit')}
                           </button>
                         )}
                         {hasPermission('locations.delete') && (
@@ -684,7 +686,7 @@ export function Locations() {
                             onClick={() => handleDeleteDistrict(district.id)}
                             className="text-red-600 hover:text-red-900"
                           >
-                            Delete
+                            {t('common.delete')}
                           </button>
                         )}
                       </td>
@@ -701,7 +703,7 @@ export function Locations() {
       {activeTab === 'townships' && (
         <div>
           <div className="mb-4 flex justify-between items-center">
-            <h2 className="text-xl font-semibold text-gray-900">Townships</h2>
+            <h2 className="text-xl font-semibold text-gray-900">{t('admin.townships')}</h2>
             {hasPermission('locations.create') && (
               <button
                 onClick={() => {
@@ -711,7 +713,7 @@ export function Locations() {
                 }}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
-                + Create Township
+                + {t('admin.createTownship')}
               </button>
             )}
           </div>
@@ -719,7 +721,7 @@ export function Locations() {
           {/* City and District selectors for townships */}
           <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Select City (optional)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectCity')} ({t('common.name')})</label>
               <select
                 value={selectedCity?.id || ''}
                 onChange={(e) => {
@@ -729,7 +731,7 @@ export function Locations() {
                 }}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
-                <option value="">Select a city...</option>
+                <option value="">{t('admin.selectCity')}</option>
                 {cities.map((city) => (
                   <option key={city.id} value={city.id}>
                     {city.name}
@@ -738,7 +740,7 @@ export function Locations() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Select District (optional)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectDistrict')} ({t('common.name')})</label>
               <select
                 value={selectedDistrict?.id || ''}
                 onChange={(e) => {
@@ -748,7 +750,7 @@ export function Locations() {
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 disabled={!selectedCity}
               >
-                <option value="">Select a district...</option>
+                <option value="">{t('admin.selectDistrict')}</option>
                 {districts
                   .filter(d => !selectedCity || d.cityId === selectedCity.id)
                   .map((district) => (
@@ -761,18 +763,18 @@ export function Locations() {
           </div>
 
           {loading ? (
-            <div className="text-center py-8">Loading...</div>
+            <div className="text-center py-8">{t('common.loading')}</div>
           ) : (
             <div className="bg-white rounded-lg shadow overflow-hidden">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">City</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">District</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Latitude</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Longitude</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.name')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.city')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.district')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.latitude')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.longitude')}</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -793,7 +795,7 @@ export function Locations() {
                             onClick={() => openEditTownship(township)}
                             className="text-blue-600 hover:text-blue-900 mr-4"
                           >
-                            Edit
+                            {t('common.edit')}
                           </button>
                         )}
                         {hasPermission('locations.delete') && (
@@ -801,7 +803,7 @@ export function Locations() {
                             onClick={() => handleDeleteTownship(township.id)}
                             className="text-red-600 hover:text-red-900"
                           >
-                            Delete
+                            {t('common.delete')}
                           </button>
                         )}
                       </td>

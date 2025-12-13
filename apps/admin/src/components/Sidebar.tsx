@@ -2,6 +2,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { usePendingCount } from '../hooks/usePendingCount';
 import { usePermissions } from '../hooks/usePermissions';
+import { useI18n } from '../contexts/I18nContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -14,6 +16,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
   const { isSuperAdmin } = useAuth();
   const { count: pendingCount } = usePendingCount();
   const { hasPermission } = usePermissions();
+  const { t } = useI18n();
 
   const isActive = (path: string) => {
     return location.pathname === path;
@@ -22,7 +25,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
   const menuItems = [
     {
       path: '/',
-      label: 'Statistics',
+      label: t('admin.statistics'),
       permission: null, // Statistics is accessible to all admins
       icon: (
         <svg
@@ -42,7 +45,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/moderation-queue',
-      label: 'Moderation Queue',
+      label: t('listings.moderationQueue'),
       permission: 'moderation_queue.read',
       icon: (
         <svg
@@ -62,7 +65,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/agencies',
-      label: 'Agencies',
+      label: t('agencies.title'),
       permission: 'agencies.read',
       icon: (
         <svg
@@ -82,7 +85,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/users',
-      label: 'Users',
+      label: t('admin.users'),
       permission: 'users.read',
       icon: (
         <svg
@@ -102,7 +105,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/audit-logs',
-      label: 'Audit Logs',
+      label: t('admin.auditLogs'),
       permission: 'audit_logs.read',
       icon: (
         <svg
@@ -122,7 +125,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/admin-users',
-      label: 'Admin Users',
+      label: t('admin.adminUsers'),
       permission: 'admin_users.manage',
       superAdminOnly: true,
       icon: (
@@ -143,7 +146,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/roles-permissions',
-      label: 'Roles & Permissions',
+      label: `${t('admin.roles')} & ${t('admin.permissions')}`,
       permission: 'roles.manage',
       superAdminOnly: true,
       icon: (
@@ -164,7 +167,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/locations',
-      label: 'Locations',
+      label: t('admin.locations'),
       permission: 'locations.read',
       icon: (
         <svg
@@ -190,7 +193,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/listings',
-      label: 'Listings',
+      label: t('listings.title'),
       permission: 'listings.read',
       icon: (
         <svg
@@ -335,7 +338,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
                   d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
                 />
               </svg>
-              <span className="font-medium">Logout</span>
+              <span className="font-medium">{t('auth.logout')}</span>
             </button>
           </div>
         </div>

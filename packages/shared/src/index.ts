@@ -343,3 +343,7 @@ export const PermissionKeys = {
 
 export type PermissionKey = typeof PermissionKeys[keyof typeof PermissionKeys];
 
+// i18n exports
+export * from './i18n';
+export type { Language, TranslationKey } from './i18n';
+

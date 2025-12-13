@@ -9,8 +9,10 @@ import {
   CreateRoleDto,
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
+import { useI18n } from '../contexts/I18nContext';
 
 export function RolesPermissions() {
+  const { t } = useI18n();
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,7 +51,7 @@ export function RolesPermissions() {
       setRoles(rolesData);
       setPermissions(permissionsData);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to load data';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -98,7 +100,7 @@ export function RolesPermissions() {
     try {
       setError(null);
       if (!formData.name || formData.permissionIds.length === 0) {
-        setError('Please provide role name and select at least one permission');
+        setError(t('errors.required'));
         return;
       }
 
@@ -106,10 +108,10 @@ export function RolesPermissions() {
       setShowCreateModal(false);
       const roleName = formData.name;
       setFormData({ name: '', description: '', permissionIds: [] });
-      showToast(`Role "${roleName}" created successfully`, 'success');
+      showToast(t('success.created'), 'success');
       await loadData();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to create role';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -132,7 +134,7 @@ export function RolesPermissions() {
     try {
       setError(null);
       if (formData.permissionIds.length === 0) {
-        setError('Please select at least one permission');
+        setError(t('errors.required'));
         return;
       }
 
@@ -141,10 +143,10 @@ export function RolesPermissions() {
       const roleName = selectedRole.name;
       setSelectedRole(null);
       setFormData({ name: '', description: '', permissionIds: [] });
-      showToast(`Role "${roleName}" permissions updated successfully`, 'success');
+      showToast(t('success.updated'), 'success');
       await loadData();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to update role';
+      const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -154,7 +156,7 @@ export function RolesPermissions() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">Loading roles and permissions...</div>
+        <div className="text-lg text-gray-600">{t('common.loading')}</div>
       </div>
     );
   }
@@ -163,14 +165,14 @@ export function RolesPermissions() {
     <div className="p-6">
       <div className="mb-6 flex justify-between items-center">
         <div>
-          <h2 className="text-3xl font-bold text-gray-800">Roles & Permissions</h2>
-          <p className="text-gray-600 mt-1">Manage roles and their permissions</p>
+          <h2 className="text-3xl font-bold text-gray-800">{t('admin.roles')} & {t('admin.permissions')}</h2>
+          <p className="text-gray-600 mt-1">{t('admin.roles')} & {t('admin.permissions')}</p>
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
           className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
         >
-          + Create Role
+          + {t('admin.createRole')}
         </button>
       </div>
 
@@ -196,14 +198,13 @@ export function RolesPermissions() {
                   onClick={() => handleEdit(role)}
                   className="text-blue-600 hover:text-blue-800 text-sm font-medium"
                 >
-                  Edit
+                  {t('common.edit')}
                 </button>
               )}
             </div>
             <div className="mt-4">
               <div className="text-sm text-gray-700 mb-2">
-                <strong>{role.permissions?.length || 0}</strong> permission
-                {(role.permissions?.length || 0) !== 1 ? 's' : ''}
+                <strong>{role.permissions?.length || 0}</strong> {t('admin.permissions')}
               </div>
               <div className="flex flex-wrap gap-2">
                 {role.permissions?.slice(0, 5).map((perm) => (
@@ -230,12 +231,12 @@ export function RolesPermissions() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-xl font-bold mb-4">
-              {showEditModal ? 'Edit Role' : 'Create Role'}
+              {showEditModal ? t('admin.updateRole') : t('admin.createRole')}
             </h3>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Role Name *
+                  {t('admin.roles')} {t('common.name')} *
                 </label>
                 <input
                   type="text"
@@ -248,7 +249,7 @@ export function RolesPermissions() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Description
+                  {t('common.description')}
                 </label>
                 <textarea
                   value={formData.description}
@@ -262,7 +263,7 @@ export function RolesPermissions() {
               {/* Permissions Selection */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-3">
-                  Permissions *
+                  {t('admin.permissions')} *
                 </label>
                 <div className="space-y-4 border border-gray-200 rounded-lg p-4 max-h-96 overflow-y-auto">
                   {Object.entries(groupedPermissions).map(([module, modulePerms]) => {

@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { I18nProvider, useI18n } from './contexts/I18nContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Sidebar } from './components/Sidebar';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Statistics } from './pages/Statistics';
@@ -20,6 +22,7 @@ function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout, isAdmin } = useAuth();
+  const { t } = useI18n();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Check if we're on an auth page (login, register)
@@ -76,12 +79,13 @@ function AppContent() {
               {/* Desktop title - hidden on mobile since sidebar has it */}
               <div className="hidden lg:flex items-center space-x-3">
                 <h1 className="text-xl font-bold text-gray-900">
-                  Admin Panel
+                  {t('admin.title')}
                 </h1>
             </div>
 
               {/* Right side actions */}
               <div className="flex items-center space-x-4 ml-auto">
+              <LanguageSwitcher />
               <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
                 <svg
                   className="w-6 h-6 text-gray-600"
@@ -120,7 +124,7 @@ function AppContent() {
                       : user?.mobileNumber || 'Admin User'}
                   </div>
                   <div className="text-xs text-gray-500">
-                    {isAdmin ? 'Admin' : 'User'}
+                    {isAdmin ? t('admin.regularAdmin') : t('common.name')}
                   </div>
                 </div>
               </div>
@@ -213,11 +217,13 @@ function AppContent() {
 
 function App() {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <AppContent />
-      </ToastProvider>
-    </AuthProvider>
+    <I18nProvider>
+      <AuthProvider>
+        <ToastProvider>
+          <AppContent />
+        </ToastProvider>
+      </AuthProvider>
+    </I18nProvider>
   );
 }
 

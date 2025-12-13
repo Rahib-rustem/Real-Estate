@@ -10,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Listing, Address, Media, Customer } from '@apartments/database';
 import { AgenciesService } from '../agencies/agencies.service';
+import { AdminService } from '../admin/admin.service';
 import {
   CreateListingDto,
   UpdateListingDto,
@@ -33,6 +34,8 @@ export class ListingsService {
     private customersRepository: Repository<Customer>,
     @Inject(forwardRef(() => AgenciesService))
     private agenciesService: AgenciesService,
+    @Inject(forwardRef(() => AdminService))
+    private adminService: AdminService,
   ) {}
 
   async create(userId: string, dto: any): Promise<ListingResponse> {
@@ -216,8 +219,11 @@ export class ListingsService {
       throw new NotFoundException('Listing not found');
     }
 
-    // Check ownership
-    if (listing.ownerId !== userId) {
+    // Check if user is super admin - super admins can update any listing
+    const isSuperAdmin = await this.adminService.isUserSuperAdmin(userId);
+    
+    // Check ownership (unless super admin)
+    if (!isSuperAdmin && listing.ownerId !== userId) {
       throw new ForbiddenException('You can only update your own listings');
     }
 
@@ -245,7 +251,11 @@ export class ListingsService {
       throw new NotFoundException('Listing not found');
     }
 
-    if (listing.ownerId !== userId) {
+    // Check if user is super admin - super admins can submit any listing
+    const isSuperAdmin = await this.adminService.isUserSuperAdmin(userId);
+    
+    // Check ownership (unless super admin)
+    if (!isSuperAdmin && listing.ownerId !== userId) {
       throw new ForbiddenException('You can only submit your own listings');
     }
 
@@ -300,7 +310,11 @@ export class ListingsService {
       throw new NotFoundException('Listing not found');
     }
 
-    if (listing.ownerId !== userId) {
+    // Check if user is super admin - super admins can delete any listing
+    const isSuperAdmin = await this.adminService.isUserSuperAdmin(userId);
+    
+    // Check ownership (unless super admin)
+    if (!isSuperAdmin && listing.ownerId !== userId) {
       throw new ForbiddenException('You can only delete your own listings');
     }
 

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { getStatistics, Statistics as StatisticsData } from '../lib/api';
+import { useI18n } from '../contexts/I18nContext';
 
 export function Statistics() {
+  const { t } = useI18n();
   const [statistics, setStatistics] = useState<StatisticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export function Statistics() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-gray-600">Loading statistics...</div>
+        <div className="text-gray-600">{t('common.loading')}</div>
       </div>
     );
   }
@@ -37,8 +39,8 @@ export function Statistics() {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-red-600 mb-2">Error</h2>
-          <p className="text-gray-600">{error || 'Failed to load statistics'}</p>
+          <h2 className="text-2xl font-bold text-red-600 mb-2">{t('common.error')}</h2>
+          <p className="text-gray-600">{error || t('errors.generic')}</p>
         </div>
       </div>
     );
@@ -48,85 +50,85 @@ export function Statistics() {
   const modules = [
     {
       id: 'listings',
-      title: 'Listings',
+      title: t('listings.title'),
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
         </svg>
       ),
       stats: [
-        { label: 'Total Listings', value: statistics.listings.total, color: 'bg-blue-500' },
-        { label: 'Pending', value: statistics.listings.pending, color: 'bg-yellow-500' },
-        { label: 'Published', value: statistics.listings.published, color: 'bg-green-500' },
-        { label: 'Rejected', value: statistics.listings.rejected, color: 'bg-red-500' },
+        { label: t('admin.totalListings'), value: statistics.listings.total, color: 'bg-blue-500' },
+        { label: t('listings.pending'), value: statistics.listings.pending, color: 'bg-yellow-500' },
+        { label: t('listings.approved'), value: statistics.listings.published, color: 'bg-green-500' },
+        { label: t('listings.rejected'), value: statistics.listings.rejected, color: 'bg-red-500' },
       ],
       chartData: statistics.listings.byStatus,
       chartType: 'pie' as const,
     },
     {
       id: 'agencies',
-      title: 'Agencies',
+      title: t('agencies.title'),
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
         </svg>
       ),
       stats: [
-        { label: 'Total Agencies', value: statistics.agencies.total, color: 'bg-purple-500' },
+        { label: t('admin.totalAgencies'), value: statistics.agencies.total, color: 'bg-purple-500' },
       ],
       chartData: null,
       chartType: null,
     },
     {
       id: 'users',
-      title: 'Users',
+      title: t('admin.users'),
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
         </svg>
       ),
       stats: [
-        { label: 'Total Users', value: statistics.users.total, color: 'bg-indigo-500' },
-        { label: 'Verified', value: statistics.users.verified, color: 'bg-green-500' },
-        { label: 'Unverified', value: statistics.users.unverified, color: 'bg-yellow-500' },
+        { label: t('admin.totalUsers'), value: statistics.users.total, color: 'bg-indigo-500' },
+        { label: t('common.name'), value: statistics.users.verified, color: 'bg-green-500' },
+        { label: t('common.name'), value: statistics.users.unverified, color: 'bg-yellow-500' },
       ],
       chartData: statistics.users.byVerification,
       chartType: 'pie' as const,
     },
     {
       id: 'adminUsers',
-      title: 'Admin Users',
+      title: t('admin.adminUsers'),
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
         </svg>
       ),
       stats: [
-        { label: 'Total Admins', value: statistics.adminUsers.total, color: 'bg-blue-600' },
-        { label: 'Active', value: statistics.adminUsers.active, color: 'bg-green-500' },
-        { label: 'Inactive', value: statistics.adminUsers.inactive, color: 'bg-gray-500' },
+        { label: t('admin.totalUsers'), value: statistics.adminUsers.total, color: 'bg-blue-600' },
+        { label: t('admin.activeListings'), value: statistics.adminUsers.active, color: 'bg-green-500' },
+        { label: t('admin.inactiveListings'), value: statistics.adminUsers.inactive, color: 'bg-gray-500' },
       ],
       chartData: statistics.adminUsers.byStatus,
       chartType: 'pie' as const,
     },
     {
       id: 'roles',
-      title: 'Roles & Permissions',
+      title: `${t('admin.roles')} & ${t('admin.permissions')}`,
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
         </svg>
       ),
       stats: [
-        { label: 'Total Roles', value: statistics.roles.total, color: 'bg-purple-600' },
-        { label: 'With Permissions', value: statistics.roles.withPermissions, color: 'bg-green-500' },
+        { label: t('admin.roles'), value: statistics.roles.total, color: 'bg-purple-600' },
+        { label: t('admin.permissions'), value: statistics.roles.withPermissions, color: 'bg-green-500' },
       ],
       chartData: null,
       chartType: null,
     },
     {
       id: 'auditLogs',
-      title: 'Audit Logs',
+      title: t('admin.auditLogs'),
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -144,8 +146,8 @@ export function Statistics() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Statistics</h1>
-          <p className="text-gray-600 mt-1">Overview of all modules</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('admin.statistics')}</h1>
+          <p className="text-gray-600 mt-1">{t('admin.dashboard')}</p>
         </div>
       </div>
 
@@ -175,7 +177,7 @@ export function Statistics() {
             {/* Charts */}
             {module.chartData && module.chartType === 'pie' && (
               <div className="mt-4">
-                <h3 className="text-sm font-semibold text-gray-700 mb-2">Distribution</h3>
+                <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('common.status')}</h3>
                 <ResponsiveContainer width="100%" height={200}>
                   <PieChart>
                     <Pie
@@ -200,7 +202,7 @@ export function Statistics() {
 
             {module.chartData && module.chartType === 'bar' && (
               <div className="mt-4">
-                <h3 className="text-sm font-semibold text-gray-700 mb-2">Activity</h3>
+                <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('common.actions')}</h3>
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={module.chartData}>
                     <CartesianGrid strokeDasharray="3 3" />
