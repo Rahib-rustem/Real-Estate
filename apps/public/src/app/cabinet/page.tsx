@@ -309,45 +309,6 @@ export default function CabinetPage() {
                     )}
                   </div>
                   
-                  {/* Debug info - remove in production */}
-                  {process.env.NODE_ENV === 'development' && (
-                    <div className="mb-4 p-3 bg-gray-100 rounded text-xs">
-                      <div className="font-bold mb-2">🔍 Debug Information:</div>
-                      <div>User ID: {user?.id}</div>
-                      <div>User Type: {user?.userType}</div>
-                      <div>Mobile: {user?.mobileNumber}</div>
-                      <div>Join Requests Count: {joinRequests.length}</div>
-                      {joinRequests.length > 0 && (
-                        <div className="mt-2">Join Requests: {JSON.stringify(joinRequests, null, 2)}</div>
-                      )}
-                      <button
-                        onClick={() => {
-                          console.log('Manual refresh triggered');
-                          if (user?.userType === 'agent') {
-                            const loadAgentData = async () => {
-                              try {
-                                console.log('[Manual Refresh] Loading agent data...');
-                                const data = await getMyJoinRequests();
-                                console.log('[Manual Refresh] Data received:', data);
-                                setJoinRequests(Array.isArray(data) ? data : []);
-                                const agency = await getMyAgency();
-                                setMyAgency(agency);
-                                alert(`Loaded ${Array.isArray(data) ? data.length : 0} join requests`);
-                              } catch (err: any) {
-                                console.error('[Manual Refresh] Error:', err);
-                                alert('Error: ' + (err.response?.data?.message || err.message));
-                              }
-                            };
-                            loadAgentData();
-                          }
-                        }}
-                        className="mt-2 px-3 py-1 bg-blue-500 text-white rounded text-xs"
-                      >
-                        🔄 Manual Refresh
-                      </button>
-                    </div>
-                  )}
-                  
                   {/* Pending Join Requests - Show first if any */}
                   {joinRequests.length > 0 && (
                     <div className="mb-6 space-y-3">

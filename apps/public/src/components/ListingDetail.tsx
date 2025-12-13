@@ -464,14 +464,10 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   // Agent Listing WITH Agency
                   <div className="mb-4">
                     <div className="flex items-center gap-3 mb-3">
-                      <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center overflow-hidden">
-                        {listing.owner?.agencyLogoUrl ? (
-                          <img src={listing.owner.agencyLogoUrl} alt={listing.owner.agencyName || 'Agency'} className="w-full h-full object-cover" />
-                        ) : (
-                          <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
-                          </svg>
-                        )}
+                      <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center">
+                        <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                        </svg>
                       </div>
                       <div>
                         <div className="font-medium text-gray-900">
