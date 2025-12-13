@@ -266,7 +266,7 @@ export default function CabinetPage() {
                 {/* Şəxsi hesab */}
                 <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-6">
                   <div className="text-sm text-gray-600 mb-2">Şəxsi hesab</div>
-                  <div className="text-3xl font-bold text-gray-900">0,00 AZN</div>
+                  <div className="text-3xl font-bold text-gray-900">₼0,00</div>
                 </div>
 
                 {/* Ödənişli elan balansı */}

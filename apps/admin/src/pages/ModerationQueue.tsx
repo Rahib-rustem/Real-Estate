@@ -170,7 +170,7 @@ export function ModerationQueue() {
                 </div>
 
                 <p className="text-2xl font-bold text-blue-600 mb-2">
-                  ${listing.price.toLocaleString()}
+                  ₼{listing.price.toLocaleString()}
                 </p>
 
                 <p className="text-gray-600 text-sm mb-3">

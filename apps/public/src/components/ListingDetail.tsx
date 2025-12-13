@@ -369,7 +369,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   )}
                   {listing.listingType === ListingType.SALE && propertyDetails.area && (
                     <div className="text-sm text-gray-600">
-                      {Math.round(listing.price / propertyDetails.area).toLocaleString()} AZN/m²
+                      ₼{Math.round(listing.price / propertyDetails.area).toLocaleString()}/m²
                   </div>
                   )}
                 </div>
@@ -614,14 +614,14 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     </svg>
                       <span className="text-sm font-medium">İrəli çək</span>
                     </div>
-                    <span className="text-xs text-gray-600">3 AZN-dən</span>
+                    <span className="text-xs text-gray-600">₼3-dən</span>
                   </button>
                   <button className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-blue-600">V</span>
                       <span className="text-sm font-medium">VIP et</span>
                     </div>
-                    <span className="text-xs text-gray-600">5 AZN-dən</span>
+                    <span className="text-xs text-gray-600">₼5-dən</span>
                   </button>
                   <button className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
                     <div className="flex items-center gap-2">
@@ -630,7 +630,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     </svg>
                       <span className="text-sm font-medium">Premium</span>
                     </div>
-                    <span className="text-xs text-gray-600">7 AZN-dən</span>
+                    <span className="text-xs text-gray-600">₼7-dən</span>
                   </button>
                 </div>
               </div>

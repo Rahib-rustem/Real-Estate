@@ -62,10 +62,10 @@ export default async function Home({ searchParams }: HomeProps) {
             </select>
             <select className="px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
               <option>Qiymət aralığı</option>
-              <option>$500-dən aşağı</option>
-              <option>$500 - $1000</option>
-              <option>$1000 - $2000</option>
-              <option>$2000-dən yuxarı</option>
+              <option>₼500-dən aşağı</option>
+              <option>₼500 - ₼1000</option>
+              <option>₼1000 - ₼2000</option>
+              <option>₼2000-dən yuxarı</option>
             </select>
             <button className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800 transition-colors">
               Axtar

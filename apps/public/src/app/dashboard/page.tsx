@@ -127,7 +127,7 @@ export default function DashboardPage() {
               {/* Şəxsi hesab */}
               <div className="mb-6 pb-6 border-b border-gray-200">
                 <h3 className="text-lg font-semibold text-gray-700 mb-4">Şəxsi hesab</h3>
-                <div className="text-3xl font-bold text-blue-600">0,00 AZN</div>
+                <div className="text-3xl font-bold text-blue-600">₼0,00</div>
               </div>
 
               {/* Ödənişli elan balansı */}
