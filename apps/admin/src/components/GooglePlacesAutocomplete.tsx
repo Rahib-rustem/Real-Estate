@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface GooglePlacesAutocompleteProps {
   onPlaceSelect: (place: { lat: number; lng: number; name: string }) => void;
@@ -11,9 +11,13 @@ interface GooglePlacesAutocompleteProps {
 declare global {
   interface Window {
     google: any;
-    initGooglePlaces: () => void;
+    googleMapsScriptLoaded?: boolean;
   }
 }
+
+// Track if script is already loading/loaded globally
+let scriptLoading = false;
+let scriptLoaded = false;
 
 export function GooglePlacesAutocomplete({
   onPlaceSelect,
@@ -24,58 +28,116 @@ export function GooglePlacesAutocomplete({
 }: GooglePlacesAutocompleteProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const autocompleteRef = useRef<any>(null);
+  const [apiKeyMissing, setApiKeyMissing] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
-    // Load Google Maps Places API script
-    if (!window.google) {
-      // TODO: Replace with your Google Maps API key
-      // Get your API key from: https://console.cloud.google.com/google/maps-apis
-      const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || 'YOUR_API_KEY_HERE';
-      
-      const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places`;
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
+    const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    
+    // Check if API key is configured
+    if (!GOOGLE_MAPS_API_KEY || GOOGLE_MAPS_API_KEY === 'YOUR_API_KEY_HERE') {
+      setApiKeyMissing(true);
+      return;
+    }
 
-      script.onload = () => {
-        initializeAutocomplete();
-      };
-    } else {
+    // Load Google Maps Places API script only once
+    if (window.google && window.google.maps && window.google.maps.places) {
+      // Already loaded, initialize immediately
       initializeAutocomplete();
+    } else if (!scriptLoading && !scriptLoaded) {
+      // Check if script tag already exists
+      const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
+      if (existingScript) {
+        // Script exists, wait for it to load
+        const checkGoogle = setInterval(() => {
+          if (window.google && window.google.maps && window.google.maps.places) {
+            clearInterval(checkGoogle);
+            scriptLoaded = true;
+            initializeAutocomplete();
+          }
+        }, 100);
+        
+        // Timeout after 10 seconds
+        setTimeout(() => {
+          clearInterval(checkGoogle);
+        }, 10000);
+      } else {
+        // Load script
+        scriptLoading = true;
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places`;
+        script.async = true;
+        script.defer = true;
+        script.id = 'google-maps-places-script';
+        
+        script.onload = () => {
+          scriptLoading = false;
+          scriptLoaded = true;
+          window.googleMapsScriptLoaded = true;
+          initializeAutocomplete();
+        };
+        
+        script.onerror = () => {
+          scriptLoading = false;
+          setApiKeyMissing(true);
+        };
+        
+        document.head.appendChild(script);
+      }
     }
 
     return () => {
-      if (autocompleteRef.current) {
-        window.google?.maps?.event?.clearInstanceListeners?.(autocompleteRef.current);
+      if (autocompleteRef.current && window.google?.maps?.event) {
+        try {
+          window.google.maps.event.clearInstanceListeners(autocompleteRef.current);
+        } catch (e) {
+          // Ignore cleanup errors
+        }
       }
     };
   }, []);
 
   const initializeAutocomplete = () => {
-    if (!inputRef.current || !window.google) return;
+    if (!inputRef.current || !window.google?.maps?.places || isInitialized) return;
 
-    autocompleteRef.current = new window.google.maps.places.Autocomplete(inputRef.current, {
-      types: ['geocode'],
-      fields: ['geometry', 'name', 'formatted_address'],
-    });
+    try {
+      autocompleteRef.current = new window.google.maps.places.Autocomplete(inputRef.current, {
+        types: ['geocode'],
+        fields: ['geometry', 'name', 'formatted_address'],
+      });
 
-    autocompleteRef.current.addListener('place_changed', () => {
-      const place = autocompleteRef.current.getPlace();
-      if (place.geometry) {
-        const lat = place.geometry.location.lat();
-        const lng = place.geometry.location.lng();
-        onPlaceSelect({
-          lat,
-          lng,
-          name: place.name || place.formatted_address || '',
-        });
-        if (onChange) {
-          onChange(place.name || place.formatted_address || '');
+      autocompleteRef.current.addListener('place_changed', () => {
+        const place = autocompleteRef.current.getPlace();
+        if (place.geometry) {
+          const lat = place.geometry.location.lat();
+          const lng = place.geometry.location.lng();
+          onPlaceSelect({
+            lat,
+            lng,
+            name: place.name || place.formatted_address || '',
+          });
+          if (onChange) {
+            onChange(place.name || place.formatted_address || '');
+          }
         }
-      }
-    });
+      });
+      
+      setIsInitialized(true);
+    } catch (error) {
+      console.error('Failed to initialize Google Places Autocomplete:', error);
+      setApiKeyMissing(true);
+    }
   };
+
+  if (apiKeyMissing) {
+    return (
+      <div className="text-sm text-gray-500 italic">
+        Google Maps API key not configured. Please add VITE_GOOGLE_MAPS_API_KEY to your .env file.
+        <br />
+        <span className="text-xs">You can still enter coordinates manually below.</span>
+      </div>
+    );
+  }
 
   return (
     <div className="relative">
@@ -89,7 +151,7 @@ export function GooglePlacesAutocomplete({
         placeholder={placeholder}
         className={`w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${className}`}
       />
-      <div className="absolute right-3 top-1/2 -translate-y-1/2">
+      <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
         <svg
           className="w-5 h-5 text-gray-400"
           fill="none"

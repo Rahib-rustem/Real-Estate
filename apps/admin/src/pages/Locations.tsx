@@ -21,6 +21,7 @@ import {
 } from '../lib/api';
 import { usePermissions } from '../hooks/usePermissions';
 import { GooglePlacesAutocomplete } from '../components/GooglePlacesAutocomplete';
+import { ToastContainer, Toast, ToastType } from '../components/Toast';
 
 export function Locations() {
   const { hasPermission } = usePermissions();
@@ -49,6 +50,16 @@ export function Locations() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
+  const showToast = (message: string, type: ToastType) => {
+    const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
+    setToasts((prev) => [...prev, { id, message, type }]);
+  };
+
+  const removeToast = (id: string) => {
+    setToasts((prev) => prev.filter((toast) => toast.id !== id));
+  };
 
   // Load cities on mount
   useEffect(() => {
@@ -173,9 +184,15 @@ export function Locations() {
       });
       setShowCityModal(false);
       setCityForm({ name: '', latitude: '', longitude: '' });
+      showToast(`City "${cityForm.name}" created successfully`, 'success');
+      // Reload all lists
       await loadCities();
+      await loadAllDistricts();
+      await loadAllTownships();
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create city');
+      const errorMessage = err.response?.data?.message || 'Failed to create city';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
     }
   };
 
@@ -191,28 +208,47 @@ export function Locations() {
       setShowCityModal(false);
       setEditingCity(null);
       setCityForm({ name: '', latitude: '', longitude: '' });
+      showToast(`City "${cityForm.name}" updated successfully`, 'success');
       await loadCities();
+      // Reload districts and townships in case they reference this city
+      if (activeTab === 'districts' || activeTab === 'townships') {
+        await loadAllDistricts();
+        if (activeTab === 'townships') {
+          await loadAllTownships();
+        }
+      }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to update city');
+      console.error('Update city error:', err);
+      const errorMessage = err.response?.data?.message || err.message || 'Failed to update city';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
     }
   };
 
   const handleDeleteCity = async (cityId: string) => {
-    if (!confirm('Are you sure you want to delete this city? This will also delete all districts and townships.')) {
+    const cityName = cities.find(c => c.id === cityId)?.name || 'city';
+    if (!confirm(`Are you sure you want to delete "${cityName}"? This will also delete all districts and townships.`)) {
       return;
     }
     try {
       setError(null);
       await deleteCity(cityId);
+      showToast(`City "${cityName}" deleted successfully`, 'success');
       await loadCities();
+      await loadAllDistricts();
+      await loadAllTownships();
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to delete city');
+      const errorMessage = err.response?.data?.message || 'Failed to delete city';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
     }
   };
 
   const handleCreateDistrict = async () => {
     if (!districtForm.cityId) {
-      setError('Please select a city');
+      const errorMessage = 'Please select a city';
+      setError(errorMessage);
+      showToast(errorMessage, 'warning');
       return;
     }
     try {
@@ -224,14 +260,23 @@ export function Locations() {
         longitude: districtForm.longitude ? parseFloat(districtForm.longitude) : undefined,
       });
       setShowDistrictModal(false);
+      const districtName = districtForm.name;
       setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
+      showToast(`District "${districtName}" created successfully`, 'success');
+      // Reload all lists
+      await loadCities();
+      // Reload districts based on current filter
       if (selectedCity) {
         await loadDistrictsByCity();
       } else {
         await loadAllDistricts();
       }
+      // Reload townships
+      await loadAllTownships();
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create district');
+      const errorMessage = err.response?.data?.message || 'Failed to create district';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
     }
   };
 
@@ -246,29 +291,62 @@ export function Locations() {
       });
       setShowDistrictModal(false);
       setEditingDistrict(null);
+      const districtName = districtForm.name;
       setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
-      await loadDistricts();
+      showToast(`District "${districtName}" updated successfully`, 'success');
+      // Reload based on current filter
+      if (selectedCity) {
+        await loadDistrictsByCity();
+      } else {
+        await loadAllDistricts();
+      }
+      // Reload townships if on townships tab
+      if (activeTab === 'townships') {
+        if (selectedDistrict) {
+          await loadTownshipsByDistrict();
+        } else if (selectedCity) {
+          await loadTownshipsByCity();
+        } else {
+          await loadAllTownships();
+        }
+      }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to update district');
+      console.error('Update district error:', err);
+      const errorMessage = err.response?.data?.message || err.message || 'Failed to update district';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
     }
   };
 
   const handleDeleteDistrict = async (districtId: string) => {
-    if (!confirm('Are you sure you want to delete this district? This will also delete all townships.')) {
+    const districtName = districts.find(d => d.id === districtId)?.name || 'district';
+    if (!confirm(`Are you sure you want to delete "${districtName}"? This will also delete all townships.`)) {
       return;
     }
     try {
       setError(null);
       await deleteDistrict(districtId);
-      await loadDistricts();
+      showToast(`District "${districtName}" deleted successfully`, 'success');
+      // Reload all lists
+      await loadCities();
+      if (selectedCity) {
+        await loadDistrictsByCity();
+      } else {
+        await loadAllDistricts();
+      }
+      await loadAllTownships();
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to delete district');
+      const errorMessage = err.response?.data?.message || 'Failed to delete district';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
     }
   };
 
   const handleCreateTownship = async () => {
     if (!townshipForm.districtId && !townshipForm.cityId) {
-      setError('Please select either a city or district');
+      const errorMessage = 'Please select either a city or district';
+      setError(errorMessage);
+      showToast(errorMessage, 'warning');
       return;
     }
     try {
@@ -281,7 +359,13 @@ export function Locations() {
         longitude: townshipForm.longitude ? parseFloat(townshipForm.longitude) : undefined,
       });
       setShowTownshipModal(false);
+      const townshipName = townshipForm.name;
       setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
+      showToast(`Township "${townshipName}" created successfully`, 'success');
+      // Reload all lists
+      await loadCities();
+      await loadAllDistricts();
+      // Reload townships based on current filter
       if (selectedDistrict) {
         await loadTownshipsByDistrict();
       } else if (selectedCity) {
@@ -290,7 +374,9 @@ export function Locations() {
         await loadAllTownships();
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create township');
+      const errorMessage = err.response?.data?.message || 'Failed to create township';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
     }
   };
 
@@ -307,23 +393,65 @@ export function Locations() {
       });
       setShowTownshipModal(false);
       setEditingTownship(null);
+      const townshipName = townshipForm.name;
       setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
-      await loadTownships();
+      showToast(`Township "${townshipName}" updated successfully`, 'success');
+      // Reload townships based on current filter
+      if (selectedDistrict) {
+        await loadTownshipsByDistrict();
+      } else if (selectedCity) {
+        await loadTownshipsByCity();
+      } else {
+        await loadAllTownships();
+      }
+      // Also reload districts in case township's city/district changed
+      if (selectedCity) {
+        await loadDistrictsByCity();
+      } else {
+        await loadAllDistricts();
+      }
+      // Reload cities list as well
+      await loadCities();
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to update township');
+      console.error('Update township error:', err);
+      // Only show error for actual HTTP errors (4xx, 5xx)
+      if (err.response?.status && err.response.status >= 400) {
+        const errorMessage = err.response?.data?.message || err.message || 'Failed to update township';
+        setError(errorMessage);
+        showToast(errorMessage, 'error');
+      } else {
+        // For network errors or other issues, show the error
+        const errorMessage = err.message || 'Failed to update township';
+        setError(errorMessage);
+        showToast(errorMessage, 'error');
+      }
     }
   };
 
   const handleDeleteTownship = async (townshipId: string) => {
-    if (!confirm('Are you sure you want to delete this township?')) {
+    const townshipName = townships.find(t => t.id === townshipId)?.name || 'township';
+    if (!confirm(`Are you sure you want to delete "${townshipName}"?`)) {
       return;
     }
     try {
       setError(null);
       await deleteTownship(townshipId);
-      await loadTownships();
+      showToast(`Township "${townshipName}" deleted successfully`, 'success');
+      // Reload all lists
+      await loadCities();
+      await loadAllDistricts();
+      // Reload townships based on current filter
+      if (selectedDistrict) {
+        await loadTownshipsByDistrict();
+      } else if (selectedCity) {
+        await loadTownshipsByCity();
+      } else {
+        await loadAllTownships();
+      }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to delete township');
+      const errorMessage = err.response?.data?.message || 'Failed to delete township';
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
     }
   };
 
@@ -362,6 +490,7 @@ export function Locations() {
 
   return (
     <div className="p-6">
+      <ToastContainer toasts={toasts} onClose={removeToast} />
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">Locations Management</h1>
         <p className="text-gray-600">Manage Cities, Districts, and Townships</p>
@@ -701,21 +830,6 @@ export function Locations() {
                   placeholder="City name"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Search Location (Google Maps)</label>
-                <GooglePlacesAutocomplete
-                  onPlaceSelect={(place) => {
-                    setCityForm({
-                      ...cityForm,
-                      latitude: place.lat.toString(),
-                      longitude: place.lng.toString(),
-                    });
-                  }}
-                  placeholder="Search for city location..."
-                  className="mb-2"
-                />
-                <p className="text-xs text-gray-500 mb-2">Or enter coordinates manually below</p>
-              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
@@ -867,8 +981,26 @@ export function Locations() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">City (optional)</label>
                 <select
                   value={townshipForm.cityId}
-                  onChange={(e) => {
-                    setTownshipForm({ ...townshipForm, cityId: e.target.value, districtId: '' });
+                  onChange={async (e) => {
+                    const cityId = e.target.value;
+                    setTownshipForm({ ...townshipForm, cityId, districtId: '' });
+                    // Load districts for the selected city
+                    if (cityId) {
+                      try {
+                        const cityDistricts = await getDistrictsByCity(cityId);
+                        setDistricts(cityDistricts);
+                      } catch (err) {
+                        console.error('Failed to load districts:', err);
+                      }
+                    } else {
+                      // If no city selected, load all districts
+                      try {
+                        const allDistricts = await getAllDistricts();
+                        setDistricts(allDistricts);
+                      } catch (err) {
+                        console.error('Failed to load districts:', err);
+                      }
+                    }
                   }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   disabled={!!editingTownship}
@@ -887,7 +1019,7 @@ export function Locations() {
                   value={townshipForm.districtId}
                   onChange={(e) => setTownshipForm({ ...townshipForm, districtId: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  disabled={!!editingTownship}
+                  disabled={!!editingTownship || !townshipForm.cityId}
                 >
                   <option value="">Select district (optional)...</option>
                   {districts
@@ -898,7 +1030,11 @@ export function Locations() {
                       </option>
                     ))}
                 </select>
-                <p className="mt-1 text-xs text-gray-500">Select either City or District (or both)</p>
+                <p className="mt-1 text-xs text-gray-500">
+                  {townshipForm.cityId 
+                    ? `Select a district for ${cities.find(c => c.id === townshipForm.cityId)?.name || 'the selected city'}`
+                    : 'Select a city first to see districts'}
+                </p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
@@ -909,21 +1045,6 @@ export function Locations() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   placeholder="Township name"
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Search Location (Google Maps)</label>
-                <GooglePlacesAutocomplete
-                  onPlaceSelect={(place) => {
-                    setTownshipForm({
-                      ...townshipForm,
-                      latitude: place.lat.toString(),
-                      longitude: place.lng.toString(),
-                    });
-                  }}
-                  placeholder="Search for township location..."
-                  className="mb-2"
-                />
-                <p className="text-xs text-gray-500 mb-2">Or enter coordinates manually below</p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
