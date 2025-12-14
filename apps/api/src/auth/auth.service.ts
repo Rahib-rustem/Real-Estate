@@ -62,18 +62,50 @@ export class AuthService {
     // Get or create customer
     let customer = await this.customersService.findByMobileNumber(normalizedMobile);
 
+    // Prepare profile data from name and email if provided
+    const profileData: any = {};
+    if (dto.firstName || dto.lastName) {
+      if (dto.firstName) profileData.firstName = dto.firstName.trim();
+      if (dto.lastName) profileData.lastName = dto.lastName.trim();
+    }
+    if (dto.email) {
+      profileData.email = dto.email.trim();
+    }
+
     if (!customer) {
+      // Create new customer with profile data
       customer = await this.customersService.create({
         mobileNumber: normalizedMobile,
         isVerified: true,
         userType: dto.userType || 'owner',
+        profileData: Object.keys(profileData).length > 0 ? profileData : undefined,
       });
     } else {
-      // Update verification status and userType if provided
+      // Update existing customer - merge profile data if provided
       const updateData: any = { isVerified: true };
       if (dto.userType && customer.userType !== dto.userType) {
         updateData.userType = dto.userType;
       }
+      
+      // Update profile data if provided and not already set
+      if (Object.keys(profileData).length > 0) {
+        const existingProfileData = customer.profileData || {};
+        const mergedProfileData = { ...existingProfileData };
+        
+        // Only update fields that are not already set
+        if (profileData.firstName && !mergedProfileData.firstName) {
+          mergedProfileData.firstName = profileData.firstName;
+        }
+        if (profileData.lastName && !mergedProfileData.lastName) {
+          mergedProfileData.lastName = profileData.lastName;
+        }
+        if (profileData.email && !mergedProfileData.email) {
+          mergedProfileData.email = profileData.email;
+        }
+        
+        updateData.profileData = mergedProfileData;
+      }
+      
       customer = await this.customersService.update(customer.id, updateData);
     }
 

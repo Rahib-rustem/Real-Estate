@@ -691,6 +691,20 @@ function ProfileTab({ user }: { user: any }) {
               </div>
 
               <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Telefon nömrəsi</label>
+                <input
+                  type="tel"
+                  value={formData.phone}
+                  readOnly
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 cursor-not-allowed"
+                  placeholder="Telefon nömrəsi"
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  Telefon nömrəsi dəyişdirilə bilməz
+                </p>
+              </div>
+
+              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Hazırkı şifrə</label>
                 <input
                   type="password"

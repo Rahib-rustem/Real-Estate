@@ -259,6 +259,9 @@ export interface OtpVerifyDto {
   mobileNumber: string;
   code: string;
   userType?: 'owner' | 'agent';
+  firstName?: string;
+  lastName?: string;
+  email?: string;
 }
 
 export interface LoginDto {

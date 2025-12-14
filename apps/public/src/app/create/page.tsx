@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, isLoggedIn, requestOtp, verifyOtp, getAllCities, getDistrictsByCity, getTownshipsByDistrict, getTownshipsByCity, City, District, Township } from '@/lib/api';
+import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, isLoggedIn, getCurrentUser, getCurrentUserFromApi, requestOtp, verifyOtp, getAllCities, getDistrictsByCity, getTownshipsByDistrict, getTownshipsByCity, City, District, Township } from '@/lib/api';
 import { MediaType } from '@apartments/shared';
 import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
 import { useToast } from '@/contexts/ToastContext';
@@ -21,6 +21,7 @@ export default function CreateListingPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loggedIn, setLoggedIn] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
   
   // OTP flow states
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -47,7 +48,31 @@ export default function CreateListingPage() {
   const [showMap, setShowMap] = useState(false);
 
   useEffect(() => {
-    setLoggedIn(isLoggedIn());
+    const loggedInStatus = isLoggedIn();
+    setLoggedIn(loggedInStatus);
+    
+    if (loggedInStatus) {
+      const user = getCurrentUser();
+      setCurrentUser(user);
+      
+      // Pre-fill contact information from user profile
+      if (user) {
+        const firstName = user.profileData?.firstName || '';
+        const lastName = user.profileData?.lastName || '';
+        const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
+        const userMobile = user.mobileNumber || '';
+        const userEmail = user.profileData?.email || '';
+        
+        setFormData((prev) => ({
+          ...prev,
+          // Only pre-fill name if user has a name
+          contactName: fullName || prev.contactName,
+          // Always pre-fill and lock mobile number for logged-in users
+          contactPhone: userMobile || prev.contactPhone,
+          contactEmail: userEmail || prev.contactEmail,
+        }));
+      }
+    }
   }, []);
 
   // Load cities on mount
@@ -262,9 +287,42 @@ export default function CreateListingPage() {
     try {
       // Use ownerType from the listing form (owner or agent)
       const listingUserType = ownerType || (formData.ownerType === 'agent' ? 'agent' : 'owner');
-      await verifyOtp(mobileNumber, otp, listingUserType);
+      
+      // Extract name from contactName (split into firstName and lastName)
+      let firstName: string | undefined;
+      let lastName: string | undefined;
+      if (pendingListingData?.contactName) {
+        const nameParts = pendingListingData.contactName.trim().split(/\s+/);
+        if (nameParts.length > 0) {
+          firstName = nameParts[0];
+          if (nameParts.length > 1) {
+            lastName = nameParts.slice(1).join(' ');
+          }
+        }
+      }
+      
+      // Send name and email during OTP verification to save to user profile
+      await verifyOtp(
+        mobileNumber,
+        otp,
+        listingUserType,
+        firstName,
+        lastName,
+        pendingListingData?.contactEmail,
+      );
       setLoggedIn(true);
       setShowOtpModal(false);
+      
+      // Refresh user data to get updated profile
+      try {
+        const updatedUser = await getCurrentUserFromApi();
+        if (updatedUser && typeof window !== 'undefined') {
+          localStorage.setItem('user', JSON.stringify(updatedUser));
+          setCurrentUser(updatedUser);
+        }
+      } catch (error) {
+        console.error('Error refreshing user data:', error);
+      }
       
       // Now create the listing with the authenticated user
       if (pendingListingData) {
@@ -301,6 +359,19 @@ export default function CreateListingPage() {
           }
         } catch (uploadError: any) {
           console.error('Error uploading images:', uploadError);
+        }
+      }
+      
+      // Refresh user data from API to get updated profile (name, email) if they were saved
+      if (loggedIn) {
+        try {
+          const updatedUser = await getCurrentUserFromApi();
+          if (updatedUser && typeof window !== 'undefined') {
+            localStorage.setItem('user', JSON.stringify(updatedUser));
+            setCurrentUser(updatedUser);
+          }
+        } catch (error) {
+          console.error('Error refreshing user data:', error);
         }
       }
       
@@ -1304,8 +1375,17 @@ export default function CreateListingPage() {
                         setFormData((prev) => ({ ...prev, contactName: e.target.value }))
                       }
                     required
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      readOnly={loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName)}
+                      className={`w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                        loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName) ? 'bg-gray-100 cursor-not-allowed' : ''
+                      }`}
+                      title={loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName) ? 'Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür' : ''}
                   />
+                  {loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName) && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -1319,8 +1399,17 @@ export default function CreateListingPage() {
                         setFormData((prev) => ({ ...prev, contactEmail: e.target.value }))
                       }
                       required
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      readOnly={loggedIn && currentUser && currentUser.profileData?.email}
+                      className={`w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                        loggedIn && currentUser && currentUser.profileData?.email ? 'bg-gray-100 cursor-not-allowed' : ''
+                      }`}
+                      title={loggedIn && currentUser && currentUser.profileData?.email ? 'Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür' : ''}
                   />
+                  {loggedIn && currentUser && currentUser.profileData?.email && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür
+                    </p>
+                  )}
                 </div>
 
                   <div>
@@ -1334,8 +1423,17 @@ export default function CreateListingPage() {
                         setFormData((prev) => ({ ...prev, contactPhone: e.target.value }))
                       }
                     required
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      readOnly={loggedIn}
+                      className={`w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                        loggedIn ? 'bg-gray-100 cursor-not-allowed' : ''
+                      }`}
+                      title={loggedIn ? 'Giriş etdiyiniz üçün bu sahə dəyişdirilə bilməz' : ''}
                   />
+                  {loggedIn && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

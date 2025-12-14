@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Listing, Address, Media, Customer } from '@apartments/database';
+import { Listing, Address, Media, Customer, AdminUser } from '@apartments/database';
 import { AgenciesService } from '../agencies/agencies.service';
 import { AdminService } from '../admin/admin.service';
 import {
@@ -32,6 +32,8 @@ export class ListingsService {
     private mediaRepository: Repository<Media>,
     @InjectRepository(Customer)
     private customersRepository: Repository<Customer>,
+    @InjectRepository(AdminUser)
+    private adminUsersRepository: Repository<AdminUser>,
     @Inject(forwardRef(() => AgenciesService))
     private agenciesService: AgenciesService,
     @Inject(forwardRef(() => AdminService))
@@ -39,6 +41,32 @@ export class ListingsService {
   ) {}
 
   async create(userId: string, dto: any): Promise<ListingResponse> {
+    // Validate that logged-in users can only use their own mobile number
+    if (userId && dto.contactPhone) {
+      // Normalize mobile numbers (remove all non-digits)
+      const normalizedProvidedPhone = dto.contactPhone.replace(/\D/g, '');
+      
+      // Try to find user as Customer first
+      let userMobileNumber: string | null = null;
+      const customer = await this.customersRepository.findOne({ where: { id: userId } });
+      if (customer) {
+        userMobileNumber = customer.mobileNumber.replace(/\D/g, '');
+      } else {
+        // If not a customer, try AdminUser
+        const adminUser = await this.adminUsersRepository.findOne({ where: { id: userId } });
+        if (adminUser) {
+          userMobileNumber = adminUser.mobileNumber.replace(/\D/g, '');
+        }
+      }
+
+      // If user exists and has a mobile number, validate it matches
+      if (userMobileNumber && normalizedProvidedPhone !== userMobileNumber) {
+        throw new BadRequestException(
+          'Giriş etdiyiniz üçün yalnız öz mobil nömrənizi istifadə edə bilərsiniz. Logged-in users can only use their own mobile number.',
+        );
+      }
+    }
+
     // Extract property details from DTO
     const propertyDetails: any = {};
     if (dto.roomCount !== undefined) propertyDetails.roomCount = dto.roomCount;
@@ -107,6 +135,43 @@ export class ListingsService {
       } catch (error) {
         // Log error but don't fail the listing creation
         console.error('Error updating customer userType:', error);
+      }
+    }
+
+    // Save contact information (name and email) to user profile if not already set
+    if (userId && (dto.contactName || dto.contactEmail)) {
+      try {
+        const customer = await this.customersRepository.findOne({ where: { id: userId } });
+        if (customer) {
+          let shouldUpdate = false;
+          const updatedProfileData = { ...customer.profileData };
+
+          // Save contact name if provided and user doesn't have a name
+          if (dto.contactName && !updatedProfileData?.firstName && !updatedProfileData?.lastName) {
+            const nameParts = dto.contactName.trim().split(/\s+/);
+            if (nameParts.length > 0) {
+              updatedProfileData.firstName = nameParts[0];
+              if (nameParts.length > 1) {
+                updatedProfileData.lastName = nameParts.slice(1).join(' ');
+              }
+              shouldUpdate = true;
+            }
+          }
+
+          // Save email if provided and user doesn't have an email
+          if (dto.contactEmail && !updatedProfileData?.email) {
+            updatedProfileData.email = dto.contactEmail.trim();
+            shouldUpdate = true;
+          }
+
+          if (shouldUpdate) {
+            customer.profileData = updatedProfileData;
+            await this.customersRepository.save(customer);
+          }
+        }
+      } catch (error) {
+        // Log error but don't fail the listing creation
+        console.error('Error updating customer profile:', error);
       }
     }
 

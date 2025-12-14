@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, Length, Matches, IsOptional, IsIn } from 'class-validator';
+import { IsString, IsNotEmpty, Length, Matches, IsOptional, IsIn, IsEmail } from 'class-validator';
 import { OtpVerifyDto as OtpVerifyDtoInterface } from '@apartments/shared';
 
 export class OtpVerifyDto implements OtpVerifyDtoInterface {
@@ -22,5 +22,20 @@ export class OtpVerifyDto implements OtpVerifyDtoInterface {
   @IsOptional()
   @IsIn(['owner', 'agent'], { message: 'userType must be either owner or agent' })
   userType?: 'owner' | 'agent';
+
+  @ApiProperty({ example: 'John', description: 'First name', required: false })
+  @IsString()
+  @IsOptional()
+  firstName?: string;
+
+  @ApiProperty({ example: 'Doe', description: 'Last name', required: false })
+  @IsString()
+  @IsOptional()
+  lastName?: string;
+
+  @ApiProperty({ example: 'john@example.com', description: 'Email address', required: false })
+  @IsEmail()
+  @IsOptional()
+  email?: string;
 }
 

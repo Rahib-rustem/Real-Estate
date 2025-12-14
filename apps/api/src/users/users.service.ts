@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Customer } from '@apartments/database';
@@ -35,7 +35,16 @@ export class CustomersService {
     if (!customer) {
       throw new NotFoundException('Customer not found');
     }
-    Object.assign(customer, data);
+    
+    // Prevent mobile number updates - mobile number can never be changed
+    if (data.mobileNumber !== undefined && data.mobileNumber !== customer.mobileNumber) {
+      throw new BadRequestException('Mobile number cannot be updated');
+    }
+    
+    // Remove mobileNumber from update data to ensure it's never changed
+    const { mobileNumber, ...updateData } = data;
+    
+    Object.assign(customer, updateData);
     return this.customersRepository.save(customer);
   }
 
@@ -44,7 +53,15 @@ export class CustomersService {
     if (!customer) {
       throw new NotFoundException('Customer not found');
     }
-    customer.profileData = { ...customer.profileData, ...profileData };
+    
+    // Ensure mobileNumber is never updated through profile update
+    // Remove any mobileNumber field if it exists in profileData
+    const { mobileNumber, ...safeProfileData } = profileData as any;
+    if (mobileNumber !== undefined) {
+      console.warn('Attempt to update mobileNumber through profile update was blocked');
+    }
+    
+    customer.profileData = { ...customer.profileData, ...safeProfileData };
     return this.customersRepository.save(customer);
   }
 }

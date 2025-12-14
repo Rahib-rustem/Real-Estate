@@ -105,8 +105,22 @@ export async function requestOtp(mobileNumber: string): Promise<{ message: strin
   return response.data;
 }
 
-export async function verifyOtp(mobileNumber: string, code: string, userType?: 'owner' | 'agent'): Promise<AuthResponse> {
-  const response = await api.post('/auth/otp/verify', { mobileNumber, code, userType });
+export async function verifyOtp(
+  mobileNumber: string,
+  code: string,
+  userType?: 'owner' | 'agent',
+  firstName?: string,
+  lastName?: string,
+  email?: string,
+): Promise<AuthResponse> {
+  const response = await api.post('/auth/otp/verify', {
+    mobileNumber,
+    code,
+    userType,
+    firstName,
+    lastName,
+    email,
+  });
   const authData: AuthResponse = response.data;
 
   // Store tokens in localStorage
