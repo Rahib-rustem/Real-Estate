@@ -91,6 +91,26 @@ export class AdminController {
     return this.adminService.getAllPublicUsers();
   }
 
+  @Put('public-users/:userId')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('users.update')
+  @ApiOperation({ summary: 'Update a public user (customer)' })
+  async updatePublicUser(
+    @Param('userId') userId: string,
+    @Body() updateData: { profileData?: ProfileData; userType?: 'owner' | 'agent'; isVerified?: boolean },
+  ) {
+    return this.adminService.updatePublicUser(userId, updateData);
+  }
+
+  @Delete('public-users/:userId')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('users.delete')
+  @ApiOperation({ summary: 'Delete a public user (customer)' })
+  async deletePublicUser(@Param('userId') userId: string) {
+    await this.adminService.deletePublicUser(userId);
+    return { message: 'User deleted successfully' };
+  }
+
   // Admin User Management Endpoints - Order matters! More specific routes first
   @Get('admin-users')
   @UseGuards(AdminGuard, PermissionGuard)

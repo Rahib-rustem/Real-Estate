@@ -188,6 +188,76 @@ export class AdminService {
     });
   }
 
+  async updatePublicUser(
+    userId: string,
+    updateData: { profileData?: ProfileData; userType?: 'owner' | 'agent'; isVerified?: boolean },
+  ): Promise<Customer> {
+    const customer = await this.customersRepository.findOne({ where: { id: userId } });
+    if (!customer) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Update profile data if provided
+    if (updateData.profileData) {
+      customer.profileData = { ...customer.profileData, ...updateData.profileData };
+    }
+
+    // Update user type if provided
+    if (updateData.userType !== undefined) {
+      customer.userType = updateData.userType;
+    }
+
+    // Update verification status if provided
+    if (updateData.isVerified !== undefined) {
+      customer.isVerified = updateData.isVerified;
+    }
+
+    return this.customersRepository.save(customer);
+  }
+
+  async deletePublicUser(userId: string): Promise<void> {
+    const customer = await this.customersRepository.findOne({ where: { id: userId } });
+    if (!customer) {
+      throw new NotFoundException('User not found');
+    }
+
+    try {
+      // Delete the user using delete() method which is more reliable than remove()
+      // This will cascade delete listings, agency memberships, and join requests
+      // due to ON DELETE CASCADE constraints in the database
+      const result = await this.customersRepository.delete(userId);
+      
+      // Verify deletion was successful
+      if (result.affected === 0) {
+        throw new BadRequestException('Failed to delete user. No rows were affected.');
+      }
+      
+      // Double-check: verify the user no longer exists
+      const deletedCustomer = await this.customersRepository.findOne({ where: { id: userId } });
+      if (deletedCustomer) {
+        console.error('User still exists after deletion attempt:', userId);
+        throw new BadRequestException('Failed to delete user. User still exists after deletion attempt.');
+      }
+      
+      console.log(`Successfully deleted user: ${userId} (${customer.mobileNumber})`);
+    } catch (error: any) {
+      // If it's already a known exception, re-throw it
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      // Log the error for debugging
+      console.error('Error deleting public user:', error);
+      console.error('User ID:', userId);
+      console.error('Error details:', error.message, error.stack);
+      
+      // Re-throw with a more user-friendly message
+      throw new BadRequestException(
+        `Failed to delete user: ${error.message || 'Unknown error occurred'}`,
+      );
+    }
+  }
+
   async createAdminUser(data: {
     mobileNumber: string;
     password: string;

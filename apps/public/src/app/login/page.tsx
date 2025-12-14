@@ -13,7 +13,6 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState<'mobile' | 'otp'>('mobile');
-  const [userType, setUserType] = useState<'owner' | 'agent'>('owner');
 
   const handleMobileSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -43,7 +42,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await verifyOtp(mobileNumber, otp, userType);
+      await verifyOtp(mobileNumber, otp);
       router.push('/');
     } catch (err: any) {
       if (err.response?.status === 401) {
@@ -149,37 +148,6 @@ export default function LoginPage() {
                 )}
               </div>
 
-              {/* User Type Selection */}
-              <div>
-                <label className="block text-sm font-medium text-primary-900 mb-2">
-                  Hesab növü
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setUserType('owner')}
-                    className={`py-3 px-4 rounded-lg border-2 transition-all ${
-                      userType === 'owner'
-                        ? 'border-accent-green bg-green-50 text-accent-green font-semibold'
-                        : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'
-                    }`}
-                  >
-                    Mülkiyyətçi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setUserType('agent')}
-                    className={`py-3 px-4 rounded-lg border-2 transition-all ${
-                      userType === 'agent'
-                        ? 'border-accent-green bg-green-50 text-accent-green font-semibold'
-                        : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'
-                    }`}
-                  >
-                    Vasitəçi (Agent)
-                  </button>
-                </div>
-              </div>
-
               {/* OTP Field */}
               <div>
                 <label htmlFor="otp" className="block text-sm font-medium text-primary-900 mb-2">
@@ -232,7 +200,6 @@ export default function LoginPage() {
                   setOtp('');
                   setReceivedOtp('');
                   setError('');
-                  setUserType('owner');
                 }}
                 className="w-full text-sm text-primary-600 hover:text-primary-900 transition-colors"
               >

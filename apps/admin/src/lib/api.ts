@@ -86,6 +86,18 @@ export async function getAllUsers(): Promise<User[]> {
   return response.data;
 }
 
+export async function updatePublicUser(
+  userId: string,
+  updateData: { profileData?: { firstName?: string; lastName?: string; email?: string }; userType?: 'owner' | 'agent'; isVerified?: boolean },
+): Promise<User> {
+  const response = await api.put(`/admin/public-users/${userId}`, updateData);
+  return response.data;
+}
+
+export async function deletePublicUser(userId: string): Promise<void> {
+  await api.delete(`/admin/public-users/${userId}`);
+}
+
 export async function getCurrentUser(): Promise<User> {
   const response = await api.get('/users/me');
   return response.data;
