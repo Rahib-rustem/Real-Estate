@@ -318,23 +318,23 @@ export function AdminUsers() {
                   value={formData.mobileNumber}
                   onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
                   className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder="+994501234567"
+                  placeholder={t('admin.phonePlaceholder')}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('auth.password')} *
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  {t('auth.password')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="password"
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('auth.passwordMinLength')}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.firstName')}</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.firstName')}</label>
                 <input
                   type="text"
                   value={formData.profileData?.firstName || ''}
@@ -344,11 +344,12 @@ export function AdminUsers() {
                       profileData: { ...formData.profileData, firstName: e.target.value },
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  placeholder={t('common.firstNamePlaceholder')}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.lastName')}</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.lastName')}</label>
                 <input
                   type="text"
                   value={formData.profileData?.lastName || ''}
@@ -358,7 +359,23 @@ export function AdminUsers() {
                       profileData: { ...formData.profileData, lastName: e.target.value },
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  placeholder={t('common.lastNamePlaceholder')}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.email')}</label>
+                <input
+                  type="email"
+                  value={formData.profileData?.email || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      profileData: { ...formData.profileData, email: e.target.value },
+                    })
+                  }
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  placeholder={t('common.emailPlaceholder')}
                 />
               </div>
               <div>
@@ -448,8 +465,8 @@ export function AdminUsers() {
                                     onChange={() => handleModuleToggle(module)}
                                     className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                                   />
-                                  <span className="font-semibold text-gray-900 capitalize">
-                                    {module.replace('_', ' ')}
+                                  <span className="font-semibold text-gray-900">
+                                    {t(`admin.module.${module}`) || module.replace('_', ' ')}
                                   </span>
                                 </label>
                                 <div className="ml-6 grid grid-cols-2 gap-2">
@@ -466,7 +483,7 @@ export function AdminUsers() {
                                           onChange={() => handlePermissionToggle(perm.id)}
                                           className="mr-2 h-3 w-3 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                                         />
-                                        <span className="text-gray-700 capitalize">{action}</span>
+                                        <span className="text-gray-700">{t(`admin.action.${action}`) || action}</span>
                                       </label>
                                     );
                                   })}
