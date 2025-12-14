@@ -18,6 +18,9 @@ export class Address {
   @OneToOne(() => Listing, (listing) => listing.address)
   listing: Listing;
 
+  @Column({ nullable: true })
+  country?: string;
+
   @Column()
   city: string;
 

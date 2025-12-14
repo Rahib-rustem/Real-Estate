@@ -193,9 +193,12 @@ export class AdminService {
     password: string;
     profileData?: ProfileData;
   }): Promise<AdminUser> {
+    // Normalize mobile number - remove all non-digits
+    const normalizedMobile = data.mobileNumber.replace(/\D/g, '');
+
     // Check if admin user already exists
     const existing = await this.adminUsersRepository.findOne({
-      where: { mobileNumber: data.mobileNumber },
+      where: { mobileNumber: normalizedMobile },
     });
 
     if (existing) {
@@ -206,13 +209,72 @@ export class AdminService {
     const passwordHash = await bcrypt.hash(data.password, 10);
 
     const adminUser = this.adminUsersRepository.create({
-      mobileNumber: data.mobileNumber,
+      mobileNumber: normalizedMobile,
       passwordHash,
       profileData: data.profileData,
       isActive: true,
     });
 
     return this.adminUsersRepository.save(adminUser);
+  }
+
+  async updateAdminUser(
+    adminUserId: string,
+    data: {
+      profileData?: ProfileData;
+      password?: string;
+      isActive?: boolean;
+    },
+  ): Promise<AdminUser> {
+    const adminUser = await this.adminUsersRepository.findOne({ where: { id: adminUserId } });
+    if (!adminUser) {
+      throw new NotFoundException('Admin user not found');
+    }
+
+    // Check if trying to update super admin
+    const admin = await this.adminsRepository.findOne({
+      where: { adminUserId },
+      relations: ['role'],
+    });
+    if (admin && admin.role?.name === 'super_admin') {
+      throw new BadRequestException('Cannot modify super admin user');
+    }
+
+    if (data.profileData) {
+      adminUser.profileData = { ...adminUser.profileData, ...data.profileData };
+    }
+
+    if (data.password) {
+      adminUser.passwordHash = await bcrypt.hash(data.password, 10);
+    }
+
+    if (data.isActive !== undefined) {
+      adminUser.isActive = data.isActive;
+    }
+
+    return await this.adminUsersRepository.save(adminUser);
+  }
+
+  async deleteAdminUser(adminUserId: string): Promise<void> {
+    const adminUser = await this.adminUsersRepository.findOne({ where: { id: adminUserId } });
+    if (!adminUser) {
+      throw new NotFoundException('Admin user not found');
+    }
+
+    // Check if trying to delete super admin
+    const admin = await this.adminsRepository.findOne({
+      where: { adminUserId },
+      relations: ['role'],
+    });
+    if (admin && admin.role?.name === 'super_admin') {
+      throw new BadRequestException('Cannot delete super admin user');
+    }
+
+    // Delete admin role assignments first
+    await this.adminsRepository.delete({ adminUserId });
+
+    // Delete admin user
+    await this.adminUsersRepository.remove(adminUser);
   }
 
   async assignRoleToAdminUser(
@@ -228,6 +290,11 @@ export class AdminService {
     const role = await this.rolesRepository.findOne({ where: { id: roleId } });
     if (!role) {
       throw new NotFoundException('Role not found');
+    }
+
+    // Prevent assigning super_admin role
+    if (role.name === 'super_admin') {
+      throw new BadRequestException('Cannot assign super_admin role. Super admin can only be the first registered user.');
     }
 
     // Check if admin user already has an admin role

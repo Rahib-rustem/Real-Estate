@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Param, Body, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Body, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -28,6 +28,13 @@ export class AdminController {
   async checkIsSuperAdmin(@CurrentUser() user: Customer | AdminUser): Promise<{ isSuperAdmin: boolean }> {
     const isSuperAdmin = await this.adminService.isUserSuperAdmin(user.id);
     return { isSuperAdmin };
+  }
+
+  @Get('me/permissions')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Get current admin user with role and permissions' })
+  async getMyAdminUserWithRole(@CurrentUser() user: Customer | AdminUser) {
+    return this.adminService.getAdminUserWithRole(user.id);
   }
 
   @Get('moderation-queue')
@@ -84,12 +91,45 @@ export class AdminController {
     return this.adminService.getAllPublicUsers();
   }
 
+  // Admin User Management Endpoints - Order matters! More specific routes first
   @Get('admin-users')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('admin_users.manage')
-  @ApiOperation({ summary: 'Get all admin users' })
-  async getAllAdminUsers() {
-    return this.adminService.getAllAdminUsers();
+  @ApiOperation({ summary: 'Get all admin users with roles and permissions' })
+  async getAllAdminUsersWithRoles() {
+    return this.adminService.getAllAdminUsersWithRoles();
+  }
+
+  @Post('admin-users/with-role')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('admin_users.manage')
+  @ApiOperation({ summary: 'Create admin user and assign role' })
+  async createAdminUserWithRole(
+    @Body()
+    data: {
+      mobileNumber: string;
+      password: string;
+      profileData?: ProfileData;
+      roleId: string;
+    },
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    const adminUser = await this.adminService.createAdminUserWithRole(
+      {
+        mobileNumber: data.mobileNumber,
+        password: data.password,
+        profileData: data.profileData,
+      },
+      data.roleId,
+    );
+
+    // Log audit
+    await this.adminService.logAction(admin.id, 'admin_user.created', 'admin_user', adminUser.id, {
+      mobileNumber: adminUser.mobileNumber,
+      roleId: data.roleId,
+    });
+
+    return adminUser;
   }
 
   @Post('admin-users')
@@ -120,6 +160,50 @@ export class AdminController {
     @CurrentUser() admin: Customer | AdminUser,
   ) {
     return this.adminService.assignRoleToAdminUser(adminUserId, roleId, admin.id);
+  }
+
+  @Put('admin-users/:adminUserId')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('admin_users.manage')
+  @ApiOperation({ summary: 'Update an admin user' })
+  async updateAdminUser(
+    @Param('adminUserId') adminUserId: string,
+    @Body() data: { profileData?: ProfileData; password?: string; isActive?: boolean },
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    const updated = await this.adminService.updateAdminUser(adminUserId, data);
+
+    // Log audit
+    await this.adminService.logAction(admin.id, 'admin_user.updated', 'admin_user', updated.id, {
+      adminUserId,
+    });
+
+    return updated;
+  }
+
+  @Delete('admin-users/:adminUserId')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('admin_users.manage')
+  @ApiOperation({ summary: 'Delete an admin user' })
+  async deleteAdminUser(
+    @Param('adminUserId') adminUserId: string,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    // Log audit before deletion
+    await this.adminService.logAction(admin.id, 'admin_user.deleted', 'admin_user', adminUserId, {
+      adminUserId,
+    });
+
+    await this.adminService.deleteAdminUser(adminUserId);
+    return { message: 'Admin user deleted successfully' };
+  }
+
+  @Get('admin-users/:adminUserId')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('admin_users.manage')
+  @ApiOperation({ summary: 'Get admin user with role and permissions' })
+  async getAdminUserWithRole(@Param('adminUserId') adminUserId: string) {
+    return this.adminService.getAdminUserWithRole(adminUserId);
   }
 
   @Get('roles')
@@ -168,54 +252,6 @@ export class AdminController {
     return this.adminService.getRoleWithPermissions(roleId);
   }
 
-  // Admin User Management Endpoints
-  @Get('admin-users/:adminUserId')
-  @UseGuards(AdminGuard, PermissionGuard)
-  @RequirePermission('admin_users.manage')
-  @ApiOperation({ summary: 'Get admin user with role and permissions' })
-  async getAdminUserWithRole(@Param('adminUserId') adminUserId: string) {
-    return this.adminService.getAdminUserWithRole(adminUserId);
-  }
-
-  @Get('admin-users')
-  @UseGuards(AdminGuard, PermissionGuard)
-  @RequirePermission('admin_users.manage')
-  @ApiOperation({ summary: 'Get all admin users with roles and permissions' })
-  async getAllAdminUsersWithRoles() {
-    return this.adminService.getAllAdminUsersWithRoles();
-  }
-
-  @Post('admin-users/with-role')
-  @UseGuards(AdminGuard, PermissionGuard)
-  @RequirePermission('admin_users.manage')
-  @ApiOperation({ summary: 'Create admin user and assign role' })
-  async createAdminUserWithRole(
-    @Body()
-    data: {
-      mobileNumber: string;
-      password: string;
-      profileData?: ProfileData;
-      roleId: string;
-    },
-    @CurrentUser() admin: Customer | AdminUser,
-  ) {
-    const adminUser = await this.adminService.createAdminUserWithRole(
-      {
-        mobileNumber: data.mobileNumber,
-        password: data.password,
-        profileData: data.profileData,
-      },
-      data.roleId,
-    );
-
-    // Log audit
-    await this.adminService.logAction(admin.id, 'admin_user.created', 'admin_user', adminUser.id, {
-      mobileNumber: adminUser.mobileNumber,
-      roleId: data.roleId,
-    });
-
-    return adminUser;
-  }
 
   @Get('statistics')
   @UseGuards(AdminGuard)

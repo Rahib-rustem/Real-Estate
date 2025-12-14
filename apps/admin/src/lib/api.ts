@@ -291,8 +291,16 @@ export async function getAllAdminUsersWithRoles(): Promise<AdminUserWithRole[]> 
 }
 
 export async function getAdminUserWithRole(adminUserId: string): Promise<AdminUserWithRole> {
-  const response = await api.get(`/admin/admin-users/${adminUserId}`);
-  return response.data;
+  // Try to get own permissions first (doesn't require admin_users.manage)
+  try {
+    const response = await api.get('/admin/me/permissions');
+    return response.data;
+  } catch (error: any) {
+    // Fallback to the admin-users endpoint if me/permissions doesn't work
+    // This requires admin_users.manage permission
+    const response = await api.get(`/admin/admin-users/${adminUserId}`);
+    return response.data;
+  }
 }
 
 export interface CreateAdminUserWithRoleDto {
@@ -308,6 +316,27 @@ export interface CreateAdminUserWithRoleDto {
 
 export async function createAdminUserWithRole(data: CreateAdminUserWithRoleDto): Promise<any> {
   const response = await api.post('/admin/admin-users/with-role', data);
+  return response.data;
+}
+
+export async function updateAdminUser(
+  adminUserId: string,
+  data: {
+    profileData?: { firstName?: string; lastName?: string; email?: string };
+    password?: string;
+    isActive?: boolean;
+  },
+): Promise<AdminUserWithRole> {
+  const response = await api.put(`/admin/admin-users/${adminUserId}`, data);
+  return response.data;
+}
+
+export async function deleteAdminUser(adminUserId: string): Promise<void> {
+  await api.delete(`/admin/admin-users/${adminUserId}`);
+}
+
+export async function assignRoleToAdminUser(adminUserId: string, roleId: string): Promise<any> {
+  const response = await api.post(`/admin/admin-users/${adminUserId}/assign-role`, { roleId });
   return response.data;
 }
 
