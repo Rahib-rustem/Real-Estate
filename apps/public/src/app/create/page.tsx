@@ -52,26 +52,55 @@ export default function CreateListingPage() {
     setLoggedIn(loggedInStatus);
     
     if (loggedInStatus) {
-      const user = getCurrentUser();
-      setCurrentUser(user);
+      // First, get user from localStorage for immediate display
+      const cachedUser = getCurrentUser();
+      setCurrentUser(cachedUser);
       
-      // Pre-fill contact information from user profile
-      if (user) {
-        const firstName = user.profileData?.firstName || '';
-        const lastName = user.profileData?.lastName || '';
-        const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
-        const userMobile = user.mobileNumber || '';
-        const userEmail = user.profileData?.email || '';
-        
-        setFormData((prev) => ({
-          ...prev,
-          // Only pre-fill name if user has a name
-          contactName: fullName || prev.contactName,
-          // Always pre-fill and lock mobile number for logged-in users
-          contactPhone: userMobile || prev.contactPhone,
-          contactEmail: userEmail || prev.contactEmail,
-        }));
-      }
+      // Then fetch fresh user data from API to ensure we have the latest profile data
+      const loadUserData = async () => {
+        try {
+          const freshUser = await getCurrentUserFromApi();
+          if (freshUser) {
+            setCurrentUser(freshUser);
+            
+            // Pre-fill contact information from fresh user profile
+            const firstName = freshUser.profileData?.firstName || '';
+            const lastName = freshUser.profileData?.lastName || '';
+            const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
+            const userMobile = freshUser.mobileNumber || '';
+            const userEmail = freshUser.profileData?.email || '';
+            
+            setFormData((prev) => ({
+              ...prev,
+              // Pre-fill name if user has it in profile
+              contactName: fullName || prev.contactName,
+              // Always pre-fill and lock mobile number for logged-in users
+              contactPhone: userMobile || prev.contactPhone,
+              // Pre-fill email if user has it in profile
+              contactEmail: userEmail || prev.contactEmail,
+            }));
+          }
+        } catch (error) {
+          console.error('Error loading user data:', error);
+          // Fallback to cached user data if API call fails
+          if (cachedUser) {
+            const firstName = cachedUser.profileData?.firstName || '';
+            const lastName = cachedUser.profileData?.lastName || '';
+            const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
+            const userMobile = cachedUser.mobileNumber || '';
+            const userEmail = cachedUser.profileData?.email || '';
+            
+            setFormData((prev) => ({
+              ...prev,
+              contactName: fullName || prev.contactName,
+              contactPhone: userMobile || prev.contactPhone,
+              contactEmail: userEmail || prev.contactEmail,
+            }));
+          }
+        }
+      };
+      
+      loadUserData();
     }
   }, []);
 

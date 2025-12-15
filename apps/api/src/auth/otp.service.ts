@@ -14,8 +14,11 @@ export class OtpService {
    * In production, this should integrate with SMS service (Twilio, AWS SNS, etc.)
    */
   async generateOtp(mobileNumber: string): Promise<string> {
+    // Normalize mobile number (remove all non-digits) to ensure consistent storage
+    const normalizedMobile = mobileNumber.replace(/\D/g, '');
+
     // Rate limiting check (simple in-memory, use Redis in production)
-    const existing = this.otpStore.get(mobileNumber);
+    const existing = this.otpStore.get(normalizedMobile);
     if (existing && existing.expiresAt > Date.now()) {
       const timeLeft = Math.ceil((existing.expiresAt - Date.now()) / 1000);
       throw new BadRequestException(
@@ -29,8 +32,8 @@ export class OtpService {
     const randomValue = randomBytes.readUIntBE(0, 4);
     const code = String(100000 + (randomValue % 900000));
 
-    // Store OTP with expiry
-    this.otpStore.set(mobileNumber, {
+    // Store OTP with expiry using normalized mobile number
+    this.otpStore.set(normalizedMobile, {
       code,
       expiresAt: Date.now() + this.otpExpiry,
     });
@@ -52,14 +55,16 @@ export class OtpService {
    * Verify OTP code
    */
   async verifyOtp(mobileNumber: string, code: string): Promise<boolean> {
-    const stored = this.otpStore.get(mobileNumber);
+    // Normalize mobile number (remove all non-digits) to ensure consistent lookup
+    const normalizedMobile = mobileNumber.replace(/\D/g, '');
+    const stored = this.otpStore.get(normalizedMobile);
 
     if (!stored) {
       return false;
     }
 
     if (stored.expiresAt < Date.now()) {
-      this.otpStore.delete(mobileNumber);
+      this.otpStore.delete(normalizedMobile);
       return false;
     }
 
@@ -68,7 +73,7 @@ export class OtpService {
     }
 
     // OTP verified, remove it
-    this.otpStore.delete(mobileNumber);
+    this.otpStore.delete(normalizedMobile);
     return true;
   }
 
