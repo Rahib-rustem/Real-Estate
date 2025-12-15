@@ -1,12 +1,17 @@
+ 'use client';
+
 import Link from 'next/link';
 import Image from 'next/image';
 import { ListingResponse, ListingType } from '@apartments/shared';
+import { useFavorites } from '@/hooks/useFavorites';
 
 interface ListingCardProps {
   listing: ListingResponse;
 }
 
 export function ListingCard({ listing }: ListingCardProps) {
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const favorite = isFavorite(listing.id);
   const primaryMedia = listing.media?.find((m) => m.isPrimary) || listing.media?.[0];
   // Format price like "2 400₼" or "172 000₼" with space for thousands
   const formattedPrice = Math.round(listing.price)
@@ -66,7 +71,7 @@ export function ListingCard({ listing }: ListingCardProps) {
       <div className="bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
         {/* Image Container */}
         <div className="relative w-full aspect-[4/3] bg-gray-100 overflow-hidden">
-          {primaryMedia ? (
+        {primaryMedia ? (
             <Image
               src={primaryMedia.url}
               alt={listing.title || 'Listing image'}
@@ -92,6 +97,28 @@ export function ListingCard({ listing }: ListingCardProps) {
               </svg>
             </div>
           )}
+        <button
+          onClick={(e) => {
+            e.preventDefault();
+            toggleFavorite(listing);
+          }}
+          className="absolute top-2 left-2 p-2 rounded-full bg-white/90 hover:bg-white shadow"
+          aria-label="Favoritə əlavə et"
+        >
+          <svg
+            className="w-5 h-5"
+            fill={favorite ? '#ef4444' : 'none'}
+            stroke={favorite ? '#ef4444' : 'currentColor'}
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 21.682 4.318 12.682a4.5 4.5 0 010-6.364z"
+            />
+          </svg>
+        </button>
           {/* Agency Badge - Top Right Corner */}
           {isAgencyListing && (
             <div className="absolute top-2 right-2 bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium">

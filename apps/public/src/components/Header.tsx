@@ -59,6 +59,20 @@ export function Header() {
           <div className="flex items-center space-x-3">
             <LanguageSwitcher />
             <Link
+              href="/favorites"
+              className="p-2.5 text-primary-600 hover:bg-gray-100 rounded-lg transition-colors"
+              title="Seçilmişlər"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 21.682 4.318 12.682a4.5 4.5 0 010-6.364z"
+                />
+              </svg>
+            </Link>
+            <Link
               href="/create"
               className="hidden sm:inline-flex items-center px-5 py-2.5 bg-accent-green text-white font-semibold rounded-lg hover:bg-green-600 transition-all shadow-sm hover:shadow-md"
             >
