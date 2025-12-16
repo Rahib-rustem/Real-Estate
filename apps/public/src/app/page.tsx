@@ -154,7 +154,15 @@ export default function Home() {
         result = result.filter((l) => l.propertyCategory === PropertyCategory.APARTMENTS);
       }
     } else if (filter.propertyCategory) {
-      result = result.filter((l) => l.propertyCategory === filter.propertyCategory);
+      // If APARTMENTS is selected, also include NEW_CONSTRUCTION (since "Yeni tikili" is a sub-category)
+      if (filter.propertyCategory === PropertyCategory.APARTMENTS) {
+        result = result.filter((l) => 
+          l.propertyCategory === PropertyCategory.APARTMENTS || 
+          l.propertyCategory === PropertyCategory.NEW_CONSTRUCTION
+        );
+      } else {
+        result = result.filter((l) => l.propertyCategory === filter.propertyCategory);
+      }
     }
 
     if (filter.minPrice !== undefined) result = result.filter((l) => l.price >= (filter.minPrice as number));
