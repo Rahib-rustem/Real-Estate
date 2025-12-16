@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
 import { ListingCard } from '@/components/ListingCard';
 import { getListings, getAllCities, getDistrictsByCity, getTownshipsByCity, getAllMetroStations, getAllLandmarks, cityHasDistrictsOrTownships, City, District, Township, MetroStation, Landmark } from '@/lib/api';
@@ -42,6 +42,8 @@ export default function Home() {
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const listingsLoadedRef = useRef(false);
+  const locationsLoadedRef = useRef(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showLocation, setShowLocation] = useState(false);
   const [showCityModal, setShowCityModal] = useState(false);
@@ -92,6 +94,10 @@ export default function Home() {
   });
 
   useEffect(() => {
+    // Prevent duplicate calls in React StrictMode
+    if (listingsLoadedRef.current) return;
+    listingsLoadedRef.current = true;
+
     async function load() {
       try {
         setLoading(true);
@@ -113,6 +119,10 @@ export default function Home() {
 
   // Load cities, districts, townships, metro stations, and landmarks
   useEffect(() => {
+    // Prevent duplicate calls in React StrictMode
+    if (locationsLoadedRef.current) return;
+    locationsLoadedRef.current = true;
+
     async function loadLocations() {
       try {
         const [citiesData, metroStationsData, landmarksData] = await Promise.all([

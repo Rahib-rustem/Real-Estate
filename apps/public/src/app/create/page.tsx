@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, isLoggedIn, getCurrentUser, getCurrentUserFromApi, requestOtp, verifyOtp, getAllCities, getDistrictsByCity, getTownshipsByDistrict, getTownshipsByCity, City, District, Township } from '@/lib/api';
 import { MediaType } from '@apartments/shared';
@@ -46,8 +46,15 @@ export default function CreateListingPage() {
   const [selectedDistrictId, setSelectedDistrictId] = useState<string>('');
   const [selectedTownshipId, setSelectedTownshipId] = useState<string>('');
   const [showMap, setShowMap] = useState(false);
+  
+  const userDataLoadedRef = useRef(false);
+  const citiesLoadedRef = useRef(false);
 
   useEffect(() => {
+    // Prevent duplicate calls in React StrictMode
+    if (userDataLoadedRef.current) return;
+    userDataLoadedRef.current = true;
+
     const loggedInStatus = isLoggedIn();
     setLoggedIn(loggedInStatus);
     
@@ -106,6 +113,10 @@ export default function CreateListingPage() {
 
   // Load cities on mount
   useEffect(() => {
+    // Prevent duplicate calls in React StrictMode
+    if (citiesLoadedRef.current) return;
+    citiesLoadedRef.current = true;
+
     const loadCities = async () => {
       try {
         const citiesData = await getAllCities();
