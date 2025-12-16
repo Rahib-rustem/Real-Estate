@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ListingCard } from '@/components/ListingCard';
-import { getListings } from '@/lib/api';
+import { getListings, getAllCities, getDistrictsByCity, getTownshipsByCity, City, District, Township } from '@/lib/api';
 import { ListingResponse, ListingType, PropertyCategory } from '@apartments/shared';
 
 type FilterState = {
   search: string;
-  city: string;
+  cities: string[]; // Changed from city: string to cities: string[] for multiple selection
   listingType: 'sale' | 'rent';
   propertyCategory: PropertyCategory | null;
   commercialType?: 'office' | 'garage' | 'object' | null;
@@ -37,14 +37,135 @@ type FilterState = {
   listingId?: string;
 };
 
-const bakuDistricts = [
-  'Abşeron', 'Aşağı Güzdək', 'Atalı', 'Ceyranbatan', 'Çiçək', 'Digah', 'Fatmayı', 'Görədil', 'Güzdək', 'Hökməli', 'Köhnə Corat',
-  'Xutor', 'M.Ə.Rəsulzadə', 'Sulutəpə', 'Ağ şəhər', 'Əhmədli', 'Həzi Aslanov', 'Köhnə Günəşli', 'NZS', 'Xəzər',
-  'Səngəçal', 'Şüvəlan', 'Zabrat', '20-ci sahə', 'Badamdar', 'Bayıl', 'Bibiheybət', 'Şıxov', 'Bahar', 'Bülbülə',
-  'Nərimanov', 'Böyükşor',
-  'Nəsimi', '1-ci mikrorayon', '2-ci mikrorayon', '3-cü mikrorayon', '4-cü mikrorayon', '5-ci mikrorayon',
-  'Səbail',
-  'Suraxanı',
+// Metro stations
+const metroStations = [
+  '28 May',
+  '8 Noyabr',
+  'Avtovağzal',
+  'Azadlıq Prospekti',
+  'Bakmil',
+  'Dərnəgül',
+  'Elmlər Akademiyası',
+  'Əhmədli',
+  'Gənclik',
+  'Həzi Aslanov',
+  'Xalqlar Dostluğu',
+  'Xocəsən',
+  'İçəri Şəhər',
+  'İnşaatçılar',
+  'Koroğlu',
+  'Qara Qarayev',
+  'Memar Əcəmi',
+  'Neftçilər',
+  'Nəriman Nərimanov',
+  'Nəsimi',
+  'Nizami',
+  'Sahil',
+  'Şah İsmayıl Xətai',
+  'Ulduz',
+];
+
+// Landmarks
+const landmarks = [
+  'Abşeron Ticarət Mərkəzi',
+  'Ağ şəhər',
+  'Axundov bağı',
+  'ASAN Xidmət №1',
+  'ASAN Xidmət №2',
+  'ASAN Xidmət №3',
+  'ASAN Xidmət №5',
+  'Ayna Sultanova heykəli',
+  'Azadlıq meydanı',
+  'Azərbaycan Dillər Universiteti',
+  'Azərbaycan Dövlət Neft və Sənaye Universiteti',
+  'Azərbaycan kinoteatrı',
+  'Azərbaycan turizm institutu',
+  'Azneft meydanı',
+  'Bakı Asiya Universiteti',
+  'Bakı Dövlət Universiteti',
+  'Bakı Musiqi Akademiyası',
+  'Bakı Slavyan Universiteti',
+  'Bayıl parkı',
+  'Beşmərtəbə',
+  'Binə atçılıq mərkəzi',
+  'Binə Ticarət Mərkəzi',
+  'Cavanşir körpüsü',
+  'Circus Sea Breeze',
+  'Crescent Bay',
+  'Dağüstü parkı',
+  'DİM',
+  'Dostluq kinoteatrı',
+  'Dövlət İdarəçilik Akademiyası',
+  'Dövlət Statistika Komitəsi',
+  'Elit Ticarət Mərkəzi',
+  'Eurohome Biləcəri Ticarət Mərkəzi',
+  'Fəvvarələr meydanı',
+  'Filarmoniya bağı',
+  'Grand Hayat Residence',
+  'Heydər Əliyev adına İdman Kompleksi',
+  'Hüseyn Cavid parkı',
+  'Xaqani bağı',
+  'Xaqani Ticarət Mərkəzi',
+  'Xalça Muzeyi',
+  'İçəri Şəhər',
+  'İqtisad Universiteti',
+  'İncəsənət və Mədəniyyət Un.',
+  'İzmir parkı',
+  'Keşlə bazarı',
+  'Koala parkı',
+  'Qış parkı',
+  'Qurtuluş 93 YK',
+  'Laçın Ticarət Mərkəzi',
+  'Landau Məktəbi (Sea Breeze)',
+  'M.Ə.Sabir parkı',
+  'M.Hüseynzadə parkı',
+  'Melissa Park',
+  'Memarlıq və İnşaat Universiteti',
+  'Meyvəli Ticarət Mərkəzi',
+  'Mərkəzi Nəbatat bağı',
+  'Mərkəzi Park',
+  'Mərkəzi Univermaq',
+  'Milli Konservatoriya',
+  'Montin bazarı',
+  'Neapol dairəsi',
+  'Neftçi bazası',
+  'Nəriman Nərimanov parkı',
+  'Nərimanov heykəli',
+  'Nəsimi bazarı',
+  'Nizami kinoteatrı',
+  'Park Zorge',
+  'Pedaqoji Universiteti',
+  'Port Baku',
+  'Prezident parkı',
+  'Respublika stadionu',
+  'Rəssamlıq Akademiyası',
+  'Riyad Ticarət Mərkəzi',
+  'Rusiya səfirliyi',
+  'Sahil bağı',
+  'Sea Breeze Event Hall',
+  'Sevil Qazıyeva parkı',
+  'Sədərək "Elit"',
+  'Sədərək xalça bazarı',
+  'Sədərək şirniyyat bazarı',
+  'Sədərək tekstil bazarı',
+  'Sədərək təsərrüfat bazarı',
+  'Sədərək Ticarət Mərkəzi',
+  'Səməd Vurğun parkı',
+  'Sirk',
+  'Sovetski',
+  'Space TV',
+  'Şəfa stadionu',
+  'Şəhidlər xiyabanı',
+  'Şəlalə parkı',
+  'Şərq bazarı',
+  'Texniki Universiteti',
+  'Təhsil Nazirliyi',
+  'Tibb Universiteti',
+  'Ukrayna dairəsi',
+  'Yasamal bazarı',
+  'Zabitlər parkı',
+  'Zərifə Əliyeva adına park',
+  'Zoopark',
 ];
 
 export default function Home() {
@@ -53,13 +174,23 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
   const [showLocation, setShowLocation] = useState(false);
+  const [showCityModal, setShowCityModal] = useState(false);
   const [showRooms, setShowRooms] = useState(false);
   const [showPrice, setShowPrice] = useState(false);
   const [showListingType, setShowListingType] = useState(false);
   const [showCategory, setShowCategory] = useState(false);
+  const [locationTab, setLocationTab] = useState<'rayon' | 'metro' | 'nisangah'>('rayon');
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  const [districts, setDistricts] = useState<District[]>([]);
+  const [townships, setTownships] = useState<Township[]>([]);
+  const [cities, setCities] = useState<City[]>([]);
+  const [selectedCities, setSelectedCities] = useState<City[]>([]);
+  const [bakuCityId, setBakuCityId] = useState<string>('');
+  const [locationSearch, setLocationSearch] = useState('');
+  const [citySearch, setCitySearch] = useState('');
   const [filter, setFilter] = useState<FilterState>({
     search: '',
-    city: 'Bakı',
+    cities: ['Bakı'], // Changed to array
     listingType: 'sale',
     propertyCategory: PropertyCategory.APARTMENTS,
     commercialType: null,
@@ -108,6 +239,28 @@ export default function Home() {
     load();
   }, []);
 
+  // Load cities, districts, and townships
+  useEffect(() => {
+    async function loadLocations() {
+      try {
+        const citiesData = await getAllCities();
+        setCities(citiesData);
+        const baku = citiesData.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
+        if (baku) {
+          setSelectedCities([baku]);
+          setBakuCityId(baku.id);
+          const districtsData = await getDistrictsByCity(baku.id);
+          setDistricts(districtsData);
+          const townshipsData = await getTownshipsByCity(baku.id);
+          setTownships(townshipsData);
+        }
+      } catch (err) {
+        console.error('Failed to load locations:', err);
+      }
+    }
+    loadLocations();
+  }, []);
+
   const filteredListings = useMemo(() => {
     let result = [...listings];
 
@@ -147,6 +300,14 @@ export default function Home() {
         (l.title || '').toLowerCase().includes(term) ||
         (l.description || '').toLowerCase().includes(term),
       );
+    }
+
+    // Filter by cities (multiple selection)
+    if (filter.cities && filter.cities.length > 0) {
+      result = result.filter((l) => {
+        const listingCity = (l.address?.city || '').toLowerCase();
+        return filter.cities!.some((city) => city.toLowerCase() === listingCity);
+      });
     }
 
     if (filter.district) {
@@ -283,7 +444,7 @@ export default function Home() {
                     >
                       Kirayə
                     </button>
-                  </div>
+            </div>
                 </>
               )}
             </div>
@@ -319,7 +480,7 @@ export default function Home() {
                   ? 'Torpaq'
                   : 'Mənzil'}
                 <span className={`text-gray-500 transition-transform ${showCategory ? 'rotate-180' : ''}`}>⌄</span>
-              </button>
+            </button>
               {showCategory && (
                 <>
                   <div
@@ -374,16 +535,16 @@ export default function Home() {
                             {isSelected && (
                               <div className="w-2 h-2 rounded-full bg-primary-900" />
                             )}
-                          </div>
+          </div>
                           {item.isSub && <span className="text-gray-400 text-xs">•</span>}
                           <span className={item.isSub ? 'pl-2' : ''}>{item.label}</span>
                         </button>
                       );
                     })}
-                  </div>
+        </div>
                 </>
               )}
-            </div>
+      </div>
 
             {/* Rooms dropdown */}
             <div className="relative">
@@ -463,7 +624,7 @@ export default function Home() {
                     onClick={() => setShowPrice(false)}
                   />
                   <div className="absolute mt-2 bg-white shadow-lg rounded-2xl border border-gray-100 p-3 z-30">
-                    <div className="flex gap-2">
+            <div className="flex gap-2">
                       <input
                         type="number"
                         placeholder="min."
@@ -478,19 +639,76 @@ export default function Home() {
                         onChange={(e) => setFilter((p) => ({ ...p, maxPrice: e.target.value ? Number(e.target.value) : undefined }))}
                         className="w-24 px-3 py-2 border rounded-lg"
                       />
-                    </div>
-                  </div>
+            </div>
+          </div>
                 </>
               )}
-            </div>
+        </div>
 
             {/* Location trigger */}
-            <button
-              onClick={() => setShowLocation(true)}
-              className="flex-1 min-w-[220px] px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold text-left"
-            >
-              Rayon, metro, nişangah
-            </button>
+            <div className="flex-1 min-w-[220px] flex flex-wrap gap-2 items-center">
+              <button
+                onClick={() => {
+                  setShowLocation(true);
+                  setLocationTab('rayon');
+                  setLocationSearch('');
+                  setSelectedLocations(filter.district ? filter.district.split(', ') : []);
+                }}
+                className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold text-left"
+              >
+                Rayon, metro, nişangah
+              </button>
+              {/* Selected cities in header */}
+              {filter.cities && filter.cities.length > 0 && filter.cities.map((city) => (
+                <div
+                  key={city}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium"
+                >
+                  <span>{city}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const updated = filter.cities?.filter((c) => c !== city) || [];
+                      setFilter((p) => ({ ...p, cities: updated.length > 0 ? updated : ['Bakı'] }));
+                      // Also update selectedCities state
+                      setSelectedCities(selectedCities.filter((c) => c.name !== city));
+                    }}
+                    className="ml-1 hover:bg-blue-700 rounded-full p-0.5"
+                    aria-label={`Remove ${city}`}
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+              {/* Selected locations in header */}
+              {filter.district && filter.district.split(', ').filter(Boolean).map((location) => (
+                <div
+                  key={location}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-900 text-white rounded-lg text-sm font-medium"
+                >
+                  <span>{location}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const updated = filter.district?.split(', ').filter((l) => l !== location && l.trim() !== '') || [];
+                      setFilter((p) => ({ ...p, district: updated.length > 0 ? updated.join(', ') : undefined }));
+                      // Also update selectedLocations if modal is open
+                      if (showLocation) {
+                        setSelectedLocations(updated);
+                      }
+                    }}
+                    className="ml-1 hover:bg-primary-800 rounded-full p-0.5"
+                    aria-label={`Remove ${location}`}
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+            </div>
 
             {/* City pill */}
             <div className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold">
@@ -563,49 +781,515 @@ export default function Home() {
 
       {/* Location modal */}
       {showLocation && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center px-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center px-4">
           <div className="bg-white rounded-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-primary-900">Rayon, metro, nişangah</h2>
-              <button onClick={() => setShowLocation(false)} className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg">
+              <button
+                onClick={() => {
+                  setShowLocation(false);
+                  setLocationSearch('');
+                  // Preserve selectedLocations when closing - don't clear them
+                }}
+                className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg"
+              >
                 ✕
               </button>
-            </div>
-            <div className="mb-4">
+    </div>
+
+            {/* Selected locations and cities display */}
+            {(selectedLocations.length > 0 || (filter.cities && filter.cities.length > 0)) && (
+              <div className="mb-4 p-4 bg-gray-50 rounded-lg">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-semibold text-primary-800 mr-2">Seçilmiş:</span>
+                  {/* Selected cities */}
+                  {filter.cities && filter.cities.length > 0 && filter.cities.map((city) => (
+                    <div
+                      key={city}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium"
+                    >
+                      <span>{city}</span>
+                      <button
+                        onClick={() => {
+                          const updated = filter.cities?.filter((c) => c !== city) || [];
+                          setFilter((p) => ({ ...p, cities: updated.length > 0 ? updated : ['Bakı'] }));
+                          // Also update selectedCities state
+                          setSelectedCities(selectedCities.filter((c) => c.name !== city));
+                        }}
+                        className="ml-1 hover:bg-blue-700 rounded-full p-0.5"
+                        aria-label={`Remove ${city}`}
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                  {/* Selected locations */}
+                  {selectedLocations.map((location) => (
+                    <div
+                      key={location}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-900 text-white rounded-lg text-sm font-medium"
+                    >
+                      <span>{location}</span>
+                      <button
+                        onClick={() => {
+                          const updated = selectedLocations.filter((l) => l !== location);
+                          setSelectedLocations(updated);
+                          // Update filter if this location was in the filter
+                          if (filter.district) {
+                            const filterLocations = filter.district.split(', ').filter((l) => l !== location);
+                            setFilter((p) => ({ ...p, district: filterLocations.length > 0 ? filterLocations.join(', ') : undefined }));
+                          }
+                        }}
+                        className="ml-1 hover:bg-primary-800 rounded-full p-0.5"
+                        aria-label={`Remove ${location}`}
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* City selector and tabs */}
+            <div className="mb-4 flex items-center gap-2">
+              <button
+                onClick={() => {
+                  // Ensure selectedCities is set before opening modal
+                  if (selectedCities.length === 0 && cities.length > 0) {
+                    const baku = cities.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
+                    if (baku) setSelectedCities([baku]);
+                  }
+                  setShowCityModal(true);
+                }}
+                className="px-4 py-2 rounded-lg border border-gray-300 bg-gray-50 font-semibold flex items-center gap-2 hover:bg-gray-100"
+              >
+                Şəhər: {selectedCities.length > 0 ? (selectedCities.length === 1 ? selectedCities[0].name : `${selectedCities.length} şəhər`) : 'Bakı'}
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+              <div className="flex gap-2 flex-1">
+                {(() => {
+                  // Count selected locations for each tab
+                  const rayonCount = selectedLocations.filter((loc) => {
+                    // Check if it's a district or township (not metro or landmark)
+                    return !metroStations.includes(loc) && !landmarks.includes(loc);
+                  }).length;
+                  
+                  const metroCount = selectedLocations.filter((loc) => metroStations.includes(loc)).length;
+                  const nisangahCount = selectedLocations.filter((loc) => landmarks.includes(loc)).length;
+
+                  return (
+                    <>
+                      <button
+                        onClick={() => setLocationTab('rayon')}
+                        className={`px-4 py-2 rounded-lg border font-semibold ${
+                          locationTab === 'rayon' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                        }`}
+                      >
+                        Rayon{rayonCount > 0 ? ` (${rayonCount})` : ''}
+                      </button>
+                      <button
+                        onClick={() => setLocationTab('metro')}
+                        className={`px-4 py-2 rounded-lg border font-semibold ${
+                          locationTab === 'metro' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                        }`}
+                      >
+                        Metro{metroCount > 0 ? ` (${metroCount})` : ''}
+                      </button>
+                      <button
+                        onClick={() => setLocationTab('nisangah')}
+                        className={`px-4 py-2 rounded-lg border font-semibold ${
+                          locationTab === 'nisangah' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                        }`}
+                      >
+                        Nişangah{nisangahCount > 0 ? ` (${nisangahCount})` : ''}
+                      </button>
+                    </>
+                  );
+                })()}
+              </div>
               <input
                 type="text"
                 placeholder="Rayon, metro, nişangah"
-                value={filter.district || ''}
-                onChange={(e) => setFilter((p) => ({ ...p, district: e.target.value }))}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl"
+                value={locationSearch}
+                onChange={(e) => setLocationSearch(e.target.value)}
+                className="flex-1 px-4 py-3 border border-gray-300 rounded-xl"
               />
             </div>
-            <div className="grid grid-cols-4 gap-3">
-              {bakuDistricts.map((d) => (
-                <button
-                  key={d}
-                  onClick={() => {
-                    setFilter((p) => ({ ...p, district: d }));
-                    setShowLocation(false);
-                  }}
-                  className={`text-left px-3 py-2 rounded-lg border ${filter.district === d ? 'border-primary-800 text-primary-900 font-semibold' : 'border-gray-200 text-primary-800'}`}
-                >
-                  {d}
-                </button>
-              ))}
+
+            {/* Content based on active tab */}
+            <div className="mb-6">
+              {locationTab === 'rayon' && (
+                <div>
+                  {/* Group districts by region */}
+                  {(() => {
+                    // Separate regions (ending with " r.") and regular districts/townships
+                    const regionDistricts = districts.filter((d) => d.name.endsWith(' r.'));
+                    const regularDistricts = districts.filter((d) => !d.name.endsWith(' r.'));
+
+                    const allItems: Array<{ name: string; isRegion: boolean }> = [];
+
+                    // Add regions first, then their townships
+                    regionDistricts.forEach((region) => {
+                      allItems.push({ name: region.name, isRegion: true });
+                      const regionTownships = townships.filter((t) => t.districtId === region.id);
+                      regionTownships.forEach((township) => {
+                        allItems.push({ name: township.name, isRegion: false });
+                      });
+                    });
+
+                    // Add regular districts and their townships
+                    regularDistricts.forEach((district) => {
+                      const districtTownships = townships.filter((t) => t.districtId === district.id);
+                      if (districtTownships.length > 0) {
+                        districtTownships.forEach((township) => {
+                          allItems.push({ name: township.name, isRegion: false });
+                        });
+                      } else {
+                        allItems.push({ name: district.name, isRegion: false });
+                      }
+                    });
+
+                    const filteredItems = allItems.filter((item) =>
+                      locationSearch ? item.name.toLowerCase().includes(locationSearch.toLowerCase()) : true,
+                    );
+
+                    return (
+                      <div className="grid grid-cols-4 gap-3">
+                        {filteredItems.map((item, idx) => {
+                          const isSelected = selectedLocations.includes(item.name);
+                          if (item.isRegion) {
+                            return (
+                              <div key={`region-${idx}`} className="col-span-4 font-semibold text-primary-900 py-2 border-b border-gray-200 mb-2">
+                                {item.name}
+                              </div>
+                            );
+                          }
+                          return (
+                            <button
+                              key={`item-${idx}`}
+                              onClick={() => {
+                                if (isSelected) {
+                                  setSelectedLocations(selectedLocations.filter((l) => l !== item.name));
+                                } else {
+                                  setSelectedLocations([...selectedLocations, item.name]);
+                                }
+                              }}
+                              className={`text-left px-3 py-2 rounded-lg border ${
+                                isSelected ? 'border-primary-800 text-primary-900 font-semibold bg-primary-50' : 'border-gray-200 text-primary-800'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => {}}
+                                  className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
+                                />
+                                {item.name}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {locationTab === 'metro' && (
+                <div className="grid grid-cols-4 gap-3">
+                  {metroStations
+                    .filter((station) => (locationSearch ? station.toLowerCase().includes(locationSearch.toLowerCase()) : true))
+                    .map((station) => {
+                      const isSelected = selectedLocations.includes(station);
+                      return (
+                        <button
+                          key={station}
+                          onClick={() => {
+                            if (isSelected) {
+                              setSelectedLocations(selectedLocations.filter((l) => l !== station));
+                            } else {
+                              setSelectedLocations([...selectedLocations, station]);
+                            }
+                          }}
+                          className={`text-left px-3 py-2 rounded-lg border ${
+                            isSelected ? 'border-primary-800 text-primary-900 font-semibold bg-primary-50' : 'border-gray-200 text-primary-800'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => {}}
+                              className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
+                            />
+                            {station}
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              )}
+
+              {locationTab === 'nisangah' && (
+                <div className="grid grid-cols-4 gap-3">
+                  {landmarks
+                    .filter((landmark) => (locationSearch ? landmark.toLowerCase().includes(locationSearch.toLowerCase()) : true))
+                    .map((landmark) => {
+                      const isSelected = selectedLocations.includes(landmark);
+                      return (
+                        <button
+                          key={landmark}
+                          onClick={() => {
+                            if (isSelected) {
+                              setSelectedLocations(selectedLocations.filter((l) => l !== landmark));
+                            } else {
+                              setSelectedLocations([...selectedLocations, landmark]);
+                            }
+                          }}
+                          className={`text-left px-3 py-2 rounded-lg border ${
+                            isSelected ? 'border-primary-800 text-primary-900 font-semibold bg-primary-50' : 'border-gray-200 text-primary-800'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => {}}
+                              className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
+                            />
+                            {landmark}
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              )}
             </div>
-            <div className="flex justify-between mt-6">
+
+            <div className="flex justify-between mt-6 pt-6 border-t">
               <button
-                onClick={() => setFilter((p) => ({ ...p, district: undefined }))}
-                className="px-6 py-3 rounded-lg border bg-gray-100"
+                onClick={() => {
+                  setSelectedLocations([]);
+                  setFilter((p) => ({ ...p, district: undefined }));
+                  setLocationSearch('');
+                }}
+                className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold"
               >
                 Sıfırla
               </button>
               <button
-                onClick={() => setShowLocation(false)}
+                onClick={() => {
+                  // Combine selected cities and selected locations
+                  const cityNames = filter.cities && filter.cities.length > 0 ? filter.cities : [];
+                  const locationNames = selectedLocations.length > 0 ? selectedLocations : [];
+                  const allNames = [...cityNames, ...locationNames];
+                  
+                  if (allNames.length > 0) {
+                    setFilter((p) => ({ ...p, district: locationNames.join(', ') }));
+                  } else {
+                    setFilter((p) => ({ ...p, district: undefined }));
+                  }
+                  setShowLocation(false);
+                  setLocationSearch('');
+                  // Don't clear selectedLocations here - keep them for next time modal opens
+                }}
                 className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg"
               >
-                Tətbiq et
+                Axtarışa əlavə et
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* City selection modal */}
+      {showCityModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[70] flex items-center justify-center px-4">
+          <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold text-primary-900">Şəhər</h2>
+              <button
+                onClick={() => {
+                  setShowCityModal(false);
+                  setCitySearch('');
+                }}
+                className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Search bar */}
+            <div className="mb-6">
+              <input
+                type="text"
+                placeholder="Şəhəri qeyd edin"
+                value={citySearch}
+                onChange={(e) => setCitySearch(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+
+            {/* Popular cities */}
+            <div className="mb-6">
+              <h3 className="text-lg font-bold text-primary-900 mb-4">Populyar</h3>
+              <div className="grid grid-cols-3 gap-3">
+                {['Bakı', 'Xırdalan', 'Sumqayıt', 'Qəbələ', 'Qusar', 'Gəncə', 'Quba', 'Şamaxı', 'İsmayıllı', 'Xaçmaz']
+                  .filter((cityName) => !citySearch || cityName.toLowerCase().includes(citySearch.toLowerCase()))
+                  .map((cityName) => {
+                    const city = cities.find((c) => c.name === cityName);
+                    if (!city) return null;
+                    const isSelected = selectedCities.some((c) => c.id === city.id);
+                    return (
+                      <button
+                        key={city.id}
+                        onClick={() => {
+                          if (isSelected) {
+                            setSelectedCities(selectedCities.filter((c) => c.id !== city.id));
+                          } else {
+                            setSelectedCities([...selectedCities, city]);
+                          }
+                        }}
+                        className={`text-left px-4 py-3 rounded-lg border flex items-center gap-3 ${
+                          isSelected ? 'border-primary-900 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => {}}
+                          className="w-5 h-5 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
+                        />
+                        <span className={isSelected ? 'font-semibold text-primary-900' : 'text-primary-800'}>{city.name}</span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+
+            {/* All cities */}
+            <div className="mb-6">
+              <h3 className="text-lg font-bold text-primary-900 mb-4">Bütün şəhərlər</h3>
+              <div className="grid grid-cols-5 gap-3">
+                {cities
+                  .filter((city) => !citySearch || city.name.toLowerCase().includes(citySearch.toLowerCase()))
+                  .map((city) => {
+                    const isSelected = selectedCities.some((c) => c.id === city.id);
+                    return (
+                      <button
+                        key={city.id}
+                        onClick={() => {
+                          if (isSelected) {
+                            setSelectedCities(selectedCities.filter((c) => c.id !== city.id));
+                          } else {
+                            setSelectedCities([...selectedCities, city]);
+                          }
+                        }}
+                        className={`text-left px-3 py-2 rounded-lg border flex items-center gap-2 ${
+                          isSelected ? 'border-primary-900 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => {}}
+                          className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
+                        />
+                        <span className={`text-sm ${isSelected ? 'font-semibold text-primary-900' : 'text-primary-800'}`}>{city.name}</span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+
+            {/* Action buttons */}
+            <div className="flex justify-between mt-6 pt-6 border-t">
+              <button
+                onClick={() => {
+                  const baku = cities.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
+                  if (baku) {
+                    setSelectedCities([baku]);
+                  } else {
+                    setSelectedCities([]);
+                  }
+                  setCitySearch('');
+                }}
+                className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold text-primary-800"
+              >
+                Sıfırla
+              </button>
+              <button
+                onClick={async () => {
+                  if (selectedCities.length > 0) {
+                    // Check if Bakı is selected
+                    const hasBaku = selectedCities.some((c) => {
+                      const cityLower = c.name.toLowerCase();
+                      return cityLower === 'bakı' || cityLower === 'baku';
+                    });
+                    const nonBakuCities = selectedCities.filter((c) => {
+                      const cityLower = c.name.toLowerCase();
+                      return cityLower !== 'bakı' && cityLower !== 'baku';
+                    });
+                    
+                    // Update filter with selected city names
+                    setFilter((p) => ({ ...p, cities: selectedCities.map((c) => c.name) }));
+                    
+                    // If only non-Baku cities are selected, close modal and don't open location modal
+                    if (nonBakuCities.length > 0 && !hasBaku) {
+                      setShowCityModal(false);
+                      setCitySearch('');
+                      return;
+                    }
+                    
+                    // If Bakı is selected, load districts/townships and open location modal
+                    if (hasBaku) {
+                      const bakuCity = selectedCities.find((c) => {
+                        const cityLower = c.name.toLowerCase();
+                        return cityLower === 'bakı' || cityLower === 'baku';
+                      });
+                      
+                      if (bakuCity) {
+                        setBakuCityId(bakuCity.id);
+                        try {
+                          const districtsData = await getDistrictsByCity(bakuCity.id);
+                          setDistricts(districtsData);
+                          const townshipsData = await getTownshipsByCity(bakuCity.id);
+                          setTownships(townshipsData);
+                        } catch (err) {
+                          console.error('Failed to load locations for city:', err);
+                        }
+                      }
+                      
+                      // Close city modal and open location modal
+                      setShowCityModal(false);
+                      setCitySearch('');
+                      setShowLocation(true);
+                      setLocationTab('rayon');
+                      // Initialize selectedLocations from filter.district if exists
+                      if (filter.district) {
+                        setSelectedLocations(filter.district.split(', ').filter(Boolean));
+                      } else {
+                        setSelectedLocations([]);
+                      }
+                      return;
+                    }
+                  } else {
+                    setFilter((p) => ({ ...p, cities: [] }));
+                  }
+                  setShowCityModal(false);
+                  setCitySearch('');
+                }}
+                className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800"
+              >
+                Hazırdır
               </button>
             </div>
           </div>
@@ -631,11 +1315,101 @@ export default function Home() {
                   <input
                     type="text"
                     placeholder="Rayon, metro, nişangah"
-                    value={filter.district || ''}
-                    onChange={(e) => setFilter((p) => ({ ...p, district: e.target.value }))}
-                    className="flex-1 px-4 py-2 border rounded-lg"
+                    value={(() => {
+                      // Show selected districts/townships first, then city name at the end
+                      const locationNames = filter.district ? filter.district.split(', ').filter(Boolean) : [];
+                      const cityNames = filter.cities && filter.cities.length > 0 ? filter.cities : [];
+                      
+                      // Separate Bakı and other cities
+                      const bakuCities = cityNames.filter((city) => {
+                        const cityLower = city.toLowerCase();
+                        return cityLower === 'bakı' || cityLower === 'baku';
+                      });
+                      const nonBakuCities = cityNames.filter((city) => {
+                        const cityLower = city.toLowerCase();
+                        return cityLower !== 'bakı' && cityLower !== 'baku';
+                      });
+                      
+                      // Build display: locations first, then non-Baku cities, then Bakı at the end
+                      const allNames = [...locationNames, ...nonBakuCities];
+                      // Add Bakı at the end if it's selected and there are selected locations
+                      if (bakuCities.length > 0 && locationNames.length > 0) {
+                        allNames.push(...bakuCities);
+                      }
+                      
+                      return allNames.length > 0 ? allNames.join(', ') : '';
+                    })()}
+                    readOnly
+                    onClick={() => {
+                      // Check if Bakı is selected
+                      const hasBaku = filter.cities && filter.cities.some((c) => {
+                        const cityLower = c.toLowerCase();
+                        return cityLower === 'bakı' || cityLower === 'baku';
+                      });
+                      
+                      if (hasBaku) {
+                        // Bakı is selected, open location modal directly
+                        setShowLocation(true);
+                        setLocationTab('rayon');
+                        // Initialize selectedLocations from filter.district
+                        if (filter.district) {
+                          setSelectedLocations(filter.district.split(', ').filter(Boolean));
+                        } else {
+                          setSelectedLocations([]);
+                        }
+                      } else {
+                        // No city selected or other city selected, open city modal
+                        // Ensure selectedCities is set before opening modal
+                        if (selectedCities.length === 0 && cities.length > 0) {
+                          const baku = cities.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
+                          if (baku) setSelectedCities([baku]);
+                        }
+                        setShowCityModal(true);
+                      }
+                    }}
+                    className="flex-1 px-4 py-2 border rounded-lg cursor-pointer bg-white"
                   />
-                  <button className="px-4 py-2 border rounded-lg bg-gray-50 font-semibold">Bakı</button>
+                  {(() => {
+                    // Show "İstənilən şəhər" if no city selected or only Bakı is selected
+                    const hasNonBakuCity = filter.cities && filter.cities.some((c) => {
+                      const cityLower = c.toLowerCase();
+                      return cityLower !== 'bakı' && cityLower !== 'baku';
+                    });
+                    const hasBaku = filter.cities && filter.cities.some((c) => {
+                      const cityLower = c.toLowerCase();
+                      return cityLower === 'bakı' || cityLower === 'baku';
+                    });
+                    
+                    // If there's a non-Baku city, show it and hide "İstənilən şəhər"
+                    if (hasNonBakuCity) {
+                      const nonBakuCities = filter.cities.filter((c) => {
+                        const cityLower = c.toLowerCase();
+                        return cityLower !== 'bakı' && cityLower !== 'baku';
+                      });
+                      return (
+                        <div className="px-4 py-2 border rounded-lg bg-gray-50 font-semibold">
+                          {nonBakuCities.join(', ')}
+                        </div>
+                      );
+                    }
+                    
+                    // Otherwise show "İstənilən şəhər" button
+                    return (
+                      <button
+                        onClick={() => {
+                          // Ensure selectedCities is set before opening modal
+                          if (selectedCities.length === 0 && cities.length > 0) {
+                            const baku = cities.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
+                            if (baku) setSelectedCities([baku]);
+                          }
+                          setShowCityModal(true);
+                        }}
+                        className="px-4 py-2 border rounded-lg bg-gray-50 font-semibold hover:bg-gray-100"
+                      >
+                        İstənilən şəhər
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -1051,10 +1825,10 @@ export default function Home() {
 
             <div className="flex justify-between mt-6 pt-6 border-t">
               <button
-                onClick={() =>
+                onClick={() => {
                   setFilter({
                     search: '',
-                    city: 'Bakı',
+                    cities: [], // Clear cities to show "İstənilən şəhər"
                     listingType: 'sale',
                     propertyCategory: PropertyCategory.APARTMENTS,
                     commercialType: null,
@@ -1065,7 +1839,7 @@ export default function Home() {
                     rooms: [],
                     sortBy: 'createdAt',
                     sortOrder: 'desc',
-                    district: undefined,
+                    district: undefined, // Clear district selections
                     hasTitleDeed: false,
                     hasMortgage: false,
                     renovation: 'any',
@@ -1081,8 +1855,11 @@ export default function Home() {
                     onlyTopFloor: false,
                     onlyDevelopers: false,
                     listingId: undefined,
-                  })
-                }
+                  });
+                  // Also clear selectedCities state
+                  setSelectedCities([]);
+                  setSelectedLocations([]);
+                }}
                 className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold"
               >
                 Sıfırla
