@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { City, District, Township } from '@apartments/database';
+import { City, District, Township, MetroStation, Landmark } from '@apartments/database';
 
 export interface CreateCityDto {
   name: string;
@@ -53,6 +53,10 @@ export class LocationsService {
     private districtsRepository: Repository<District>,
     @InjectRepository(Township)
     private townshipsRepository: Repository<Township>,
+    @InjectRepository(MetroStation)
+    private metroStationsRepository: Repository<MetroStation>,
+    @InjectRepository(Landmark)
+    private landmarksRepository: Repository<Landmark>,
   ) {}
 
   // Public read methods
@@ -221,6 +225,27 @@ export class LocationsService {
       throw new NotFoundException(`Township with ID ${id} not found`);
     }
     await this.townshipsRepository.remove(township);
+  }
+
+  // Metro Stations methods
+  async getAllMetroStations(): Promise<MetroStation[]> {
+    return this.metroStationsRepository.find({
+      order: { name: 'ASC' },
+    });
+  }
+
+  // Landmarks methods
+  async getAllLandmarks(): Promise<Landmark[]> {
+    return this.landmarksRepository.find({
+      order: { name: 'ASC' },
+    });
+  }
+
+  // Helper method to check if city has districts or townships
+  async cityHasDistrictsOrTownships(cityId: string): Promise<boolean> {
+    const districts = await this.districtsRepository.count({ where: { cityId } });
+    const townships = await this.townshipsRepository.count({ where: { cityId } });
+    return districts > 0 || townships > 0;
   }
 }
 

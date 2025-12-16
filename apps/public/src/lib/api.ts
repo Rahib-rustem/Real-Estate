@@ -99,6 +99,35 @@ export async function getTownshipsByCity(cityId: string): Promise<Township[]> {
   return response.data;
 }
 
+export interface MetroStation {
+  id: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface Landmark {
+  id: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export async function getAllMetroStations(): Promise<MetroStation[]> {
+  const response = await api.get('/locations/metro-stations');
+  return response.data;
+}
+
+export async function getAllLandmarks(): Promise<Landmark[]> {
+  const response = await api.get('/locations/landmarks');
+  return response.data;
+}
+
+export async function cityHasDistrictsOrTownships(cityId: string): Promise<boolean> {
+  const response = await api.get(`/locations/cities/${cityId}/has-locations`);
+  return response.data.hasLocations;
+}
+
 // Auth functions
 export async function requestOtp(mobileNumber: string): Promise<{ message: string; otp?: string }> {
   const response = await api.post('/auth/otp/request', { mobileNumber });

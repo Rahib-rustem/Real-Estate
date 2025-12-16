@@ -15,6 +15,8 @@ export * from './entities/agency-join-request.entity';
 export * from './entities/city.entity';
 export * from './entities/district.entity';
 export * from './entities/township.entity';
+export * from './entities/metro-station.entity';
+export * from './entities/landmark.entity';
 
 // Explicitly export enum and entity for better TypeScript support
 export { JoinRequestStatus, AgencyJoinRequest } from './entities/agency-join-request.entity';

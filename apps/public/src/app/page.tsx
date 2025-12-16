@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ListingCard } from '@/components/ListingCard';
-import { getListings, getAllCities, getDistrictsByCity, getTownshipsByCity, City, District, Township } from '@/lib/api';
+import { getListings, getAllCities, getDistrictsByCity, getTownshipsByCity, getAllMetroStations, getAllLandmarks, cityHasDistrictsOrTownships, City, District, Township, MetroStation, Landmark } from '@/lib/api';
 import { ListingResponse, ListingType, PropertyCategory } from '@apartments/shared';
 
 type FilterState = {
@@ -37,136 +37,6 @@ type FilterState = {
   listingId?: string;
 };
 
-// Metro stations
-const metroStations = [
-  '28 May',
-  '8 Noyabr',
-  'Avtovağzal',
-  'Azadlıq Prospekti',
-  'Bakmil',
-  'Dərnəgül',
-  'Elmlər Akademiyası',
-  'Əhmədli',
-  'Gənclik',
-  'Həzi Aslanov',
-  'Xalqlar Dostluğu',
-  'Xocəsən',
-  'İçəri Şəhər',
-  'İnşaatçılar',
-  'Koroğlu',
-  'Qara Qarayev',
-  'Memar Əcəmi',
-  'Neftçilər',
-  'Nəriman Nərimanov',
-  'Nəsimi',
-  'Nizami',
-  'Sahil',
-  'Şah İsmayıl Xətai',
-  'Ulduz',
-];
-
-// Landmarks
-const landmarks = [
-  'Abşeron Ticarət Mərkəzi',
-  'Ağ şəhər',
-  'Axundov bağı',
-  'ASAN Xidmət №1',
-  'ASAN Xidmət №2',
-  'ASAN Xidmət №3',
-  'ASAN Xidmət №5',
-  'Ayna Sultanova heykəli',
-  'Azadlıq meydanı',
-  'Azərbaycan Dillər Universiteti',
-  'Azərbaycan Dövlət Neft və Sənaye Universiteti',
-  'Azərbaycan kinoteatrı',
-  'Azərbaycan turizm institutu',
-  'Azneft meydanı',
-  'Bakı Asiya Universiteti',
-  'Bakı Dövlət Universiteti',
-  'Bakı Musiqi Akademiyası',
-  'Bakı Slavyan Universiteti',
-  'Bayıl parkı',
-  'Beşmərtəbə',
-  'Binə atçılıq mərkəzi',
-  'Binə Ticarət Mərkəzi',
-  'Cavanşir körpüsü',
-  'Circus Sea Breeze',
-  'Crescent Bay',
-  'Dağüstü parkı',
-  'DİM',
-  'Dostluq kinoteatrı',
-  'Dövlət İdarəçilik Akademiyası',
-  'Dövlət Statistika Komitəsi',
-  'Elit Ticarət Mərkəzi',
-  'Eurohome Biləcəri Ticarət Mərkəzi',
-  'Fəvvarələr meydanı',
-  'Filarmoniya bağı',
-  'Grand Hayat Residence',
-  'Heydər Əliyev adına İdman Kompleksi',
-  'Hüseyn Cavid parkı',
-  'Xaqani bağı',
-  'Xaqani Ticarət Mərkəzi',
-  'Xalça Muzeyi',
-  'İçəri Şəhər',
-  'İqtisad Universiteti',
-  'İncəsənət və Mədəniyyət Un.',
-  'İzmir parkı',
-  'Keşlə bazarı',
-  'Koala parkı',
-  'Qış parkı',
-  'Qurtuluş 93 YK',
-  'Laçın Ticarət Mərkəzi',
-  'Landau Məktəbi (Sea Breeze)',
-  'M.Ə.Sabir parkı',
-  'M.Hüseynzadə parkı',
-  'Melissa Park',
-  'Memarlıq və İnşaat Universiteti',
-  'Meyvəli Ticarət Mərkəzi',
-  'Mərkəzi Nəbatat bağı',
-  'Mərkəzi Park',
-  'Mərkəzi Univermaq',
-  'Milli Konservatoriya',
-  'Montin bazarı',
-  'Neapol dairəsi',
-  'Neftçi bazası',
-  'Nəriman Nərimanov parkı',
-  'Nərimanov heykəli',
-  'Nəsimi bazarı',
-  'Nizami kinoteatrı',
-  'Park Zorge',
-  'Pedaqoji Universiteti',
-  'Port Baku',
-  'Prezident parkı',
-  'Respublika stadionu',
-  'Rəssamlıq Akademiyası',
-  'Riyad Ticarət Mərkəzi',
-  'Rusiya səfirliyi',
-  'Sahil bağı',
-  'Sea Breeze Event Hall',
-  'Sevil Qazıyeva parkı',
-  'Sədərək "Elit"',
-  'Sədərək xalça bazarı',
-  'Sədərək şirniyyat bazarı',
-  'Sədərək tekstil bazarı',
-  'Sədərək təsərrüfat bazarı',
-  'Sədərək Ticarət Mərkəzi',
-  'Səməd Vurğun parkı',
-  'Sirk',
-  'Sovetski',
-  'Space TV',
-  'Şəfa stadionu',
-  'Şəhidlər xiyabanı',
-  'Şəlalə parkı',
-  'Şərq bazarı',
-  'Texniki Universiteti',
-  'Təhsil Nazirliyi',
-  'Tibb Universiteti',
-  'Ukrayna dairəsi',
-  'Yasamal bazarı',
-  'Zabitlər parkı',
-  'Zərifə Əliyeva adına park',
-  'Zoopark',
-];
 
 export default function Home() {
   const [listings, setListings] = useState<ListingResponse[]>([]);
@@ -188,9 +58,11 @@ export default function Home() {
   const [bakuCityId, setBakuCityId] = useState<string>('');
   const [locationSearch, setLocationSearch] = useState('');
   const [citySearch, setCitySearch] = useState('');
+  const [metroStations, setMetroStations] = useState<MetroStation[]>([]);
+  const [landmarks, setLandmarks] = useState<Landmark[]>([]);
   const [filter, setFilter] = useState<FilterState>({
     search: '',
-    cities: ['Bakı'], // Changed to array
+    cities: [], // No default city selected
     listingType: 'sale',
     propertyCategory: PropertyCategory.APARTMENTS,
     commercialType: null,
@@ -239,15 +111,21 @@ export default function Home() {
     load();
   }, []);
 
-  // Load cities, districts, and townships
+  // Load cities, districts, townships, metro stations, and landmarks
   useEffect(() => {
     async function loadLocations() {
       try {
-        const citiesData = await getAllCities();
+        const [citiesData, metroStationsData, landmarksData] = await Promise.all([
+          getAllCities(),
+          getAllMetroStations(),
+          getAllLandmarks(),
+        ]);
         setCities(citiesData);
+        setMetroStations(metroStationsData);
+        setLandmarks(landmarksData);
         const baku = citiesData.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
         if (baku) {
-          setSelectedCities([baku]);
+          // Don't pre-select Bakı, but load districts/townships for when user selects it
           setBakuCityId(baku.id);
           const districtsData = await getDistrictsByCity(baku.id);
           setDistricts(districtsData);
@@ -648,11 +526,35 @@ export default function Home() {
             {/* Location trigger */}
             <div className="flex-1 min-w-[220px] flex flex-wrap gap-2 items-center">
               <button
-                onClick={() => {
-                  setShowLocation(true);
-                  setLocationTab('rayon');
-                  setLocationSearch('');
-                  setSelectedLocations(filter.district ? filter.district.split(', ') : []);
+                onClick={async () => {
+                  // Check if a city is selected and if it has districts/townships
+                  const hasCity = filter.cities && filter.cities.length > 0;
+                  
+                  if (hasCity) {
+                    const selectedCityName = filter.cities[0];
+                    const selectedCityObj = cities.find((c) => c.name === selectedCityName);
+                    
+                    if (selectedCityObj) {
+                      try {
+                        // Check if city has districts or townships
+                        const cityDistricts = await getDistrictsByCity(selectedCityObj.id);
+                        const cityTownships = await getTownshipsByCity(selectedCityObj.id);
+                        
+                        // Only open location modal if city has districts or townships
+                        if (cityDistricts.length > 0 || cityTownships.length > 0) {
+                          setBakuCityId(selectedCityObj.id);
+                          setDistricts(cityDistricts);
+                          setTownships(cityTownships);
+                          setShowLocation(true);
+                          setLocationTab('rayon');
+                          setLocationSearch('');
+                          setSelectedLocations(filter.district ? filter.district.split(', ') : []);
+                        }
+                      } catch (err) {
+                        console.error('Failed to check city locations:', err);
+                      }
+                    }
+                  }
                 }}
                 className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold text-left"
               >
@@ -662,18 +564,18 @@ export default function Home() {
               {filter.cities && filter.cities.length > 0 && filter.cities.map((city) => (
                 <div
                   key={city}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-300 text-primary-800 rounded-lg text-sm font-medium"
                 >
                   <span>{city}</span>
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       const updated = filter.cities?.filter((c) => c !== city) || [];
-                      setFilter((p) => ({ ...p, cities: updated.length > 0 ? updated : ['Bakı'] }));
+                      setFilter((p) => ({ ...p, cities: updated.length > 0 ? updated : [] }));
                       // Also update selectedCities state
                       setSelectedCities(selectedCities.filter((c) => c.name !== city));
                     }}
-                    className="ml-1 hover:bg-blue-700 rounded-full p-0.5"
+                    className="ml-1 hover:bg-gray-100 rounded-full p-0.5"
                     aria-label={`Remove ${city}`}
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -710,10 +612,6 @@ export default function Home() {
               ))}
             </div>
 
-            {/* City pill */}
-            <div className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold">
-              Bakı
-            </div>
 
             {/* Filters */}
             <button
@@ -797,34 +695,11 @@ export default function Home() {
               </button>
     </div>
 
-            {/* Selected locations and cities display */}
-            {(selectedLocations.length > 0 || (filter.cities && filter.cities.length > 0)) && (
+            {/* Selected locations display */}
+            {selectedLocations.length > 0 && (
               <div className="mb-4 p-4 bg-gray-50 rounded-lg">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-semibold text-primary-800 mr-2">Seçilmiş:</span>
-                  {/* Selected cities */}
-                  {filter.cities && filter.cities.length > 0 && filter.cities.map((city) => (
-                    <div
-                      key={city}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium"
-                    >
-                      <span>{city}</span>
-                      <button
-                        onClick={() => {
-                          const updated = filter.cities?.filter((c) => c !== city) || [];
-                          setFilter((p) => ({ ...p, cities: updated.length > 0 ? updated : ['Bakı'] }));
-                          // Also update selectedCities state
-                          setSelectedCities(selectedCities.filter((c) => c.name !== city));
-                        }}
-                        className="ml-1 hover:bg-blue-700 rounded-full p-0.5"
-                        aria-label={`Remove ${city}`}
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
-                    </div>
-                  ))}
                   {/* Selected locations */}
                   {selectedLocations.map((location) => (
                     <div
@@ -859,16 +734,19 @@ export default function Home() {
             <div className="mb-4 flex items-center gap-2">
               <button
                 onClick={() => {
-                  // Ensure selectedCities is set before opening modal
-                  if (selectedCities.length === 0 && cities.length > 0) {
-                    const baku = cities.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
-                    if (baku) setSelectedCities([baku]);
+                  // Initialize selectedCities from filter.cities if they exist, otherwise clear selection
+                  if (filter.cities && filter.cities.length > 0) {
+                    const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                    setSelectedCities(selectedCityObjects);
+                  } else {
+                    // No cities in filter, clear selection (no default Bakı)
+                    setSelectedCities([]);
                   }
                   setShowCityModal(true);
                 }}
                 className="px-4 py-2 rounded-lg border border-gray-300 bg-gray-50 font-semibold flex items-center gap-2 hover:bg-gray-100"
               >
-                Şəhər: {selectedCities.length > 0 ? (selectedCities.length === 1 ? selectedCities[0].name : `${selectedCities.length} şəhər`) : 'Bakı'}
+                Şəhər: {selectedCities.length > 0 ? (selectedCities.length === 1 ? selectedCities[0].name : `${selectedCities.length} şəhər`) : 'İstənilən şəhər'}
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
@@ -876,13 +754,16 @@ export default function Home() {
               <div className="flex gap-2 flex-1">
                 {(() => {
                   // Count selected locations for each tab
+                  const metroStationNames = metroStations.map((m) => m.name);
+                  const landmarkNames = landmarks.map((l) => l.name);
+                  
                   const rayonCount = selectedLocations.filter((loc) => {
                     // Check if it's a district or township (not metro or landmark)
-                    return !metroStations.includes(loc) && !landmarks.includes(loc);
+                    return !metroStationNames.includes(loc) && !landmarkNames.includes(loc);
                   }).length;
                   
-                  const metroCount = selectedLocations.filter((loc) => metroStations.includes(loc)).length;
-                  const nisangahCount = selectedLocations.filter((loc) => landmarks.includes(loc)).length;
+                  const metroCount = selectedLocations.filter((loc) => metroStationNames.includes(loc)).length;
+                  const nisangahCount = selectedLocations.filter((loc) => landmarkNames.includes(loc)).length;
 
                   return (
                     <>
@@ -1006,17 +887,17 @@ export default function Home() {
               {locationTab === 'metro' && (
                 <div className="grid grid-cols-4 gap-3">
                   {metroStations
-                    .filter((station) => (locationSearch ? station.toLowerCase().includes(locationSearch.toLowerCase()) : true))
+                    .filter((station) => (locationSearch ? station.name.toLowerCase().includes(locationSearch.toLowerCase()) : true))
                     .map((station) => {
-                      const isSelected = selectedLocations.includes(station);
+                      const isSelected = selectedLocations.includes(station.name);
                       return (
                         <button
-                          key={station}
+                          key={station.id}
                           onClick={() => {
                             if (isSelected) {
-                              setSelectedLocations(selectedLocations.filter((l) => l !== station));
+                              setSelectedLocations(selectedLocations.filter((l) => l !== station.name));
                             } else {
-                              setSelectedLocations([...selectedLocations, station]);
+                              setSelectedLocations([...selectedLocations, station.name]);
                             }
                           }}
                           className={`text-left px-3 py-2 rounded-lg border ${
@@ -1030,7 +911,7 @@ export default function Home() {
                               onChange={() => {}}
                               className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
                             />
-                            {station}
+                            {station.name}
                           </div>
                         </button>
                       );
@@ -1041,17 +922,17 @@ export default function Home() {
               {locationTab === 'nisangah' && (
                 <div className="grid grid-cols-4 gap-3">
                   {landmarks
-                    .filter((landmark) => (locationSearch ? landmark.toLowerCase().includes(locationSearch.toLowerCase()) : true))
+                    .filter((landmark) => (locationSearch ? landmark.name.toLowerCase().includes(locationSearch.toLowerCase()) : true))
                     .map((landmark) => {
-                      const isSelected = selectedLocations.includes(landmark);
+                      const isSelected = selectedLocations.includes(landmark.name);
                       return (
                         <button
-                          key={landmark}
+                          key={landmark.id}
                           onClick={() => {
                             if (isSelected) {
-                              setSelectedLocations(selectedLocations.filter((l) => l !== landmark));
+                              setSelectedLocations(selectedLocations.filter((l) => l !== landmark.name));
                             } else {
-                              setSelectedLocations([...selectedLocations, landmark]);
+                              setSelectedLocations([...selectedLocations, landmark.name]);
                             }
                           }}
                           className={`text-left px-3 py-2 rounded-lg border ${
@@ -1065,7 +946,7 @@ export default function Home() {
                               onChange={() => {}}
                               className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
                             />
-                            {landmark}
+                            {landmark.name}
                           </div>
                         </button>
                       );
@@ -1147,27 +1028,72 @@ export default function Home() {
                   .map((cityName) => {
                     const city = cities.find((c) => c.name === cityName);
                     if (!city) return null;
-                    const isSelected = selectedCities.some((c) => c.id === city.id);
+                    const isSelected = selectedCities.length > 0 && selectedCities[0].id === city.id;
                     return (
                       <button
                         key={city.id}
-                        onClick={() => {
-                          if (isSelected) {
-                            setSelectedCities(selectedCities.filter((c) => c.id !== city.id));
-                          } else {
-                            setSelectedCities([...selectedCities, city]);
+                        onClick={async () => {
+                          // Single selection - set only this city
+                          setSelectedCities([city]);
+                          
+                          // Update filter with selected city
+                          setFilter((p) => ({ ...p, cities: [city.name] }));
+                          
+                          // Load districts for the city first - only check districts, not townships
+                          try {
+                            const cityDistricts = await getDistrictsByCity(city.id);
+                            
+                            // Only open location modal if city has DISTRICTS (not townships)
+                            // Townships without districts should not trigger location modal
+                            if (cityDistricts.length > 0) {
+                              // Load townships only if we have districts
+                              const cityTownships = await getTownshipsByCity(city.id);
+                              
+                              setBakuCityId(city.id);
+                              setDistricts(cityDistricts);
+                              setTownships(cityTownships);
+                              
+                              // Close city modal and open location modal
+                              setShowCityModal(false);
+                              setCitySearch('');
+                              setShowLocation(true);
+                              setLocationTab('rayon');
+                              // Initialize selectedLocations from filter.district if exists
+                              if (filter.district) {
+                                setSelectedLocations(filter.district.split(', ').filter(Boolean));
+                              } else {
+                                setSelectedLocations([]);
+                              }
+                              return;
+                            }
+                            
+                            // City has no districts, clear district filter and close both modals
+                            setFilter((p) => ({ ...p, district: undefined }));
+                            setSelectedLocations([]);
+                            setShowCityModal(false);
+                            setCitySearch('');
+                            setShowLocation(false);
+                            return;
+                          } catch (err) {
+                            console.error('Failed to load city districts:', err);
+                            // On error, clear district filter and close both modals
+                            setFilter((p) => ({ ...p, district: undefined }));
+                            setSelectedLocations([]);
+                            setShowCityModal(false);
+                            setCitySearch('');
+                            setShowLocation(false);
+                            return;
                           }
                         }}
                         className={`text-left px-4 py-3 rounded-lg border flex items-center gap-3 ${
                           isSelected ? 'border-primary-900 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => {}}
-                          className="w-5 h-5 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
-                        />
+                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                          isSelected ? 'border-primary-900' : 'border-gray-300'
+                        }`}>
+                          {isSelected && <div className="w-3 h-3 rounded-full bg-primary-900" />}
+                        </div>
                         <span className={isSelected ? 'font-semibold text-primary-900' : 'text-primary-800'}>{city.name}</span>
                       </button>
                     );
@@ -1182,27 +1108,72 @@ export default function Home() {
                 {cities
                   .filter((city) => !citySearch || city.name.toLowerCase().includes(citySearch.toLowerCase()))
                   .map((city) => {
-                    const isSelected = selectedCities.some((c) => c.id === city.id);
+                    const isSelected = selectedCities.length > 0 && selectedCities[0].id === city.id;
                     return (
                       <button
                         key={city.id}
-                        onClick={() => {
-                          if (isSelected) {
-                            setSelectedCities(selectedCities.filter((c) => c.id !== city.id));
-                          } else {
-                            setSelectedCities([...selectedCities, city]);
+                        onClick={async () => {
+                          // Single selection - set only this city
+                          setSelectedCities([city]);
+                          
+                          // Update filter with selected city
+                          setFilter((p) => ({ ...p, cities: [city.name] }));
+                          
+                          // Load districts for the city first - only check districts, not townships
+                          try {
+                            const cityDistricts = await getDistrictsByCity(city.id);
+                            
+                            // Only open location modal if city has DISTRICTS (not townships)
+                            // Townships without districts should not trigger location modal
+                            if (cityDistricts.length > 0) {
+                              // Load townships only if we have districts
+                              const cityTownships = await getTownshipsByCity(city.id);
+                              
+                              setBakuCityId(city.id);
+                              setDistricts(cityDistricts);
+                              setTownships(cityTownships);
+                              
+                              // Close city modal and open location modal
+                              setShowCityModal(false);
+                              setCitySearch('');
+                              setShowLocation(true);
+                              setLocationTab('rayon');
+                              // Initialize selectedLocations from filter.district if exists
+                              if (filter.district) {
+                                setSelectedLocations(filter.district.split(', ').filter(Boolean));
+                              } else {
+                                setSelectedLocations([]);
+                              }
+                              return;
+                            }
+                            
+                            // City has no districts, clear district filter and close both modals
+                            setFilter((p) => ({ ...p, district: undefined }));
+                            setSelectedLocations([]);
+                            setShowCityModal(false);
+                            setCitySearch('');
+                            setShowLocation(false);
+                            return;
+                          } catch (err) {
+                            console.error('Failed to load city districts:', err);
+                            // On error, clear district filter and close both modals
+                            setFilter((p) => ({ ...p, district: undefined }));
+                            setSelectedLocations([]);
+                            setShowCityModal(false);
+                            setCitySearch('');
+                            setShowLocation(false);
+                            return;
                           }
                         }}
                         className={`text-left px-3 py-2 rounded-lg border flex items-center gap-2 ${
                           isSelected ? 'border-primary-900 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => {}}
-                          className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
-                        />
+                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                          isSelected ? 'border-primary-900' : 'border-gray-300'
+                        }`}>
+                          {isSelected && <div className="w-2 h-2 rounded-full bg-primary-900" />}
+                        </div>
                         <span className={`text-sm ${isSelected ? 'font-semibold text-primary-900' : 'text-primary-800'}`}>{city.name}</span>
                       </button>
                     );
@@ -1214,12 +1185,8 @@ export default function Home() {
             <div className="flex justify-between mt-6 pt-6 border-t">
               <button
                 onClick={() => {
-                  const baku = cities.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
-                  if (baku) {
-                    setSelectedCities([baku]);
-                  } else {
-                    setSelectedCities([]);
-                  }
+                  // Reset to empty selection (no default Bakı)
+                  setSelectedCities([]);
                   setCitySearch('');
                 }}
                 className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold text-primary-800"
@@ -1227,65 +1194,18 @@ export default function Home() {
                 Sıfırla
               </button>
               <button
-                onClick={async () => {
+                onClick={() => {
+                  // Since city selection happens on click, this button just closes the modal
+                  // If a city is selected, it's already handled in the onClick handler
                   if (selectedCities.length > 0) {
-                    // Check if Bakı is selected
-                    const hasBaku = selectedCities.some((c) => {
-                      const cityLower = c.name.toLowerCase();
-                      return cityLower === 'bakı' || cityLower === 'baku';
-                    });
-                    const nonBakuCities = selectedCities.filter((c) => {
-                      const cityLower = c.name.toLowerCase();
-                      return cityLower !== 'bakı' && cityLower !== 'baku';
-                    });
-                    
-                    // Update filter with selected city names
-                    setFilter((p) => ({ ...p, cities: selectedCities.map((c) => c.name) }));
-                    
-                    // If only non-Baku cities are selected, close modal and don't open location modal
-                    if (nonBakuCities.length > 0 && !hasBaku) {
-                      setShowCityModal(false);
-                      setCitySearch('');
-                      return;
-                    }
-                    
-                    // If Bakı is selected, load districts/townships and open location modal
-                    if (hasBaku) {
-                      const bakuCity = selectedCities.find((c) => {
-                        const cityLower = c.name.toLowerCase();
-                        return cityLower === 'bakı' || cityLower === 'baku';
-                      });
-                      
-                      if (bakuCity) {
-                        setBakuCityId(bakuCity.id);
-                        try {
-                          const districtsData = await getDistrictsByCity(bakuCity.id);
-                          setDistricts(districtsData);
-                          const townshipsData = await getTownshipsByCity(bakuCity.id);
-                          setTownships(townshipsData);
-                        } catch (err) {
-                          console.error('Failed to load locations for city:', err);
-                        }
-                      }
-                      
-                      // Close city modal and open location modal
-                      setShowCityModal(false);
-                      setCitySearch('');
-                      setShowLocation(true);
-                      setLocationTab('rayon');
-                      // Initialize selectedLocations from filter.district if exists
-                      if (filter.district) {
-                        setSelectedLocations(filter.district.split(', ').filter(Boolean));
-                      } else {
-                        setSelectedLocations([]);
-                      }
-                      return;
-                    }
+                    // City is already selected and processed, just close
+                    setShowCityModal(false);
+                    setCitySearch('');
                   } else {
-                    setFilter((p) => ({ ...p, cities: [] }));
+                    // No city selected, just close
+                    setShowCityModal(false);
+                    setCitySearch('');
                   }
-                  setShowCityModal(false);
-                  setCitySearch('');
                 }}
                 className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800"
               >
@@ -1340,32 +1260,74 @@ export default function Home() {
                       return allNames.length > 0 ? allNames.join(', ') : '';
                     })()}
                     readOnly
-                    onClick={() => {
-                      // Check if Bakı is selected
-                      const hasBaku = filter.cities && filter.cities.some((c) => {
-                        const cityLower = c.toLowerCase();
-                        return cityLower === 'bakı' || cityLower === 'baku';
-                      });
+                    onClick={async () => {
+                      // Check if a city is selected and if it has districts/townships
+                      const hasCity = filter.cities && filter.cities.length > 0;
                       
-                      if (hasBaku) {
-                        // Bakı is selected, open location modal directly
-                        setShowLocation(true);
-                        setLocationTab('rayon');
-                        // Initialize selectedLocations from filter.district
-                        if (filter.district) {
-                          setSelectedLocations(filter.district.split(', ').filter(Boolean));
-                        } else {
-                          setSelectedLocations([]);
+                      if (hasCity) {
+                        const selectedCityName = filter.cities[0];
+                        const selectedCityObj = cities.find((c) => c.name === selectedCityName);
+                        
+                        if (selectedCityObj) {
+                          try {
+                            // Load districts for the city first - only check districts, not townships
+                            const cityDistricts = await getDistrictsByCity(selectedCityObj.id);
+                            
+                            // Only open location modal if city has DISTRICTS (not townships)
+                            // Townships without districts should not trigger location modal
+                            if (cityDistricts.length > 0) {
+                              // Load townships only if we have districts
+                              const cityTownships = await getTownshipsByCity(selectedCityObj.id);
+                              
+                              setBakuCityId(selectedCityObj.id);
+                              setDistricts(cityDistricts);
+                              setTownships(cityTownships);
+                              // Explicitly close city modal and open location modal
+                              setShowCityModal(false);
+                              setShowLocation(true);
+                              setLocationTab('rayon');
+                              // Initialize selectedLocations from filter.district
+                              if (filter.district) {
+                                setSelectedLocations(filter.district.split(', ').filter(Boolean));
+                              } else {
+                                setSelectedLocations([]);
+                              }
+                              return;
+                            }
+                            
+                            // City has no districts, do NOT open location modal
+                            // Just close location modal if it's open and stay in filter modal
+                            setShowLocation(false);
+                            setShowCityModal(false);
+                            // Clear district filter since city has no districts
+                            setFilter((p) => ({ ...p, district: undefined }));
+                            setSelectedLocations([]);
+                            return;
+                          } catch (err) {
+                            console.error('Failed to load city districts:', err);
+                            // On error, do NOT open location modal - stay in filter modal
+                            setShowLocation(false);
+                            setShowCityModal(false);
+                            // Clear district filter on error
+                            setFilter((p) => ({ ...p, district: undefined }));
+                            setSelectedLocations([]);
+                            return;
+                          }
                         }
-                      } else {
-                        // No city selected or other city selected, open city modal
-                        // Ensure selectedCities is set before opening modal
-                        if (selectedCities.length === 0 && cities.length > 0) {
-                          const baku = cities.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
-                          if (baku) setSelectedCities([baku]);
-                        }
-                        setShowCityModal(true);
                       }
+                      
+                      // No city selected, open city modal
+                      // Explicitly close location modal first
+                      setShowLocation(false);
+                      // Initialize selectedCities from filter.cities if they exist, otherwise clear selection
+                      if (filter.cities && filter.cities.length > 0) {
+                        const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                        setSelectedCities(selectedCityObjects);
+                      } else {
+                        // No cities in filter, clear selection (no default Bakı)
+                        setSelectedCities([]);
+                      }
+                      setShowCityModal(true);
                     }}
                     className="flex-1 px-4 py-2 border rounded-lg cursor-pointer bg-white"
                   />
@@ -1397,10 +1359,13 @@ export default function Home() {
                     return (
                       <button
                         onClick={() => {
-                          // Ensure selectedCities is set before opening modal
-                          if (selectedCities.length === 0 && cities.length > 0) {
-                            const baku = cities.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
-                            if (baku) setSelectedCities([baku]);
+                          // Initialize selectedCities from filter.cities if they exist, otherwise clear selection
+                          if (filter.cities && filter.cities.length > 0) {
+                            const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                            setSelectedCities(selectedCityObjects);
+                          } else {
+                            // No cities in filter, clear selection (no default Bakı)
+                            setSelectedCities([]);
                           }
                           setShowCityModal(true);
                         }}

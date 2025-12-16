@@ -12,18 +12,26 @@ export class LocationsController {
   constructor(private readonly locationsService: LocationsService) {}
 
   // Public read endpoints
+  // Specific routes must come before parameterized routes
+  @Get('metro-stations')
+  @Public()
+  @ApiOperation({ summary: 'Get all metro stations' })
+  async getAllMetroStations() {
+    return this.locationsService.getAllMetroStations();
+  }
+
+  @Get('landmarks')
+  @Public()
+  @ApiOperation({ summary: 'Get all landmarks' })
+  async getAllLandmarks() {
+    return this.locationsService.getAllLandmarks();
+  }
+
   @Get('cities')
   @Public()
   @ApiOperation({ summary: 'Get all cities' })
   async getAllCities() {
     return this.locationsService.getAllCities();
-  }
-
-  @Get('cities/:cityId')
-  @Public()
-  @ApiOperation({ summary: 'Get city by ID' })
-  async getCityById(@Param('cityId') cityId: string) {
-    return this.locationsService.getCityById(cityId);
   }
 
   @Get('districts')
@@ -33,6 +41,13 @@ export class LocationsController {
     return this.locationsService.getAllDistricts();
   }
 
+  @Get('townships')
+  @Public()
+  @ApiOperation({ summary: 'Get all townships' })
+  async getAllTownships() {
+    return this.locationsService.getAllTownships();
+  }
+
   @Get('cities/:cityId/districts')
   @Public()
   @ApiOperation({ summary: 'Get all districts for a city' })
@@ -40,11 +55,26 @@ export class LocationsController {
     return this.locationsService.getDistrictsByCity(cityId);
   }
 
-  @Get('districts/:districtId')
+  @Get('cities/:cityId/townships')
   @Public()
-  @ApiOperation({ summary: 'Get district by ID' })
-  async getDistrictById(@Param('districtId') districtId: string) {
-    return this.locationsService.getDistrictById(districtId);
+  @ApiOperation({ summary: 'Get all townships for a city (when city has no districts)' })
+  async getTownshipsByCity(@Param('cityId') cityId: string) {
+    return this.locationsService.getTownshipsByCity(cityId);
+  }
+
+  @Get('cities/:cityId/has-locations')
+  @Public()
+  @ApiOperation({ summary: 'Check if city has districts or townships' })
+  async cityHasDistrictsOrTownships(@Param('cityId') cityId: string) {
+    const hasLocations = await this.locationsService.cityHasDistrictsOrTownships(cityId);
+    return { hasLocations };
+  }
+
+  @Get('cities/:cityId')
+  @Public()
+  @ApiOperation({ summary: 'Get city by ID' })
+  async getCityById(@Param('cityId') cityId: string) {
+    return this.locationsService.getCityById(cityId);
   }
 
   @Get('districts/:districtId/townships')
@@ -54,18 +84,11 @@ export class LocationsController {
     return this.locationsService.getTownshipsByDistrict(districtId);
   }
 
-  @Get('townships')
+  @Get('districts/:districtId')
   @Public()
-  @ApiOperation({ summary: 'Get all townships' })
-  async getAllTownships() {
-    return this.locationsService.getAllTownships();
-  }
-
-  @Get('cities/:cityId/townships')
-  @Public()
-  @ApiOperation({ summary: 'Get all townships for a city (when city has no districts)' })
-  async getTownshipsByCity(@Param('cityId') cityId: string) {
-    return this.locationsService.getTownshipsByCity(cityId);
+  @ApiOperation({ summary: 'Get district by ID' })
+  async getDistrictById(@Param('districtId') districtId: string) {
+    return this.locationsService.getDistrictById(districtId);
   }
 
   // Admin CRUD endpoints for Cities
