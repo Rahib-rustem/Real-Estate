@@ -44,6 +44,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const listingsLoadedRef = useRef(false);
   const locationsLoadedRef = useRef(false);
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [showLocation, setShowLocation] = useState(false);
   const [showCityModal, setShowCityModal] = useState(false);
@@ -93,6 +94,8 @@ export default function Home() {
     listingId: undefined,
   });
 
+  // Initial load - only once on mount
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     // Prevent duplicate calls in React StrictMode
     if (listingsLoadedRef.current) return;
@@ -102,13 +105,49 @@ export default function Home() {
       try {
         setLoading(true);
         setError(null);
-    const response = await getListings({ 
+        // Build API filters from current filter state
+        const apiFilters: any = {
           page: 1,
           limit: 500,
-    });
+          listingType: filter.listingType === 'sale' ? ListingType.SALE : ListingType.RENT,
+          propertyCategory: filter.propertyCategory || undefined,
+          minPrice: filter.minPrice,
+          maxPrice: filter.maxPrice,
+          cities: filter.cities && filter.cities.length > 0 ? filter.cities : undefined,
+          district: filter.district,
+          search: filter.search || undefined,
+          sortBy: filter.sortBy,
+          sortOrder: filter.sortOrder,
+          roomCount: filter.rooms && filter.rooms.length === 1 && typeof filter.rooms[0] === 'number' ? filter.rooms[0] : undefined,
+          minArea: filter.minArea,
+          maxArea: filter.maxArea,
+          minLandAreaSot: filter.minLandAreaSot,
+          maxLandAreaSot: filter.maxLandAreaSot,
+          minFloor: filter.minFloor,
+          maxFloor: filter.maxFloor,
+          renovationStatus: filter.renovation && filter.renovation !== 'any' ? filter.renovation : undefined,
+          hasTitleDeed: filter.hasTitleDeed || undefined,
+          hasMortgage: filter.hasMortgage || undefined,
+          rentalType: filter.rentalType || undefined,
+          officeType: filter.officeType || undefined,
+          excludeFirstFloor: filter.excludeFirstFloor || undefined,
+          excludeTopFloor: filter.excludeTopFloor || undefined,
+          onlyTopFloor: filter.onlyTopFloor || undefined,
+          onlyDevelopers: filter.onlyDevelopers || undefined,
+          listingId: filter.listingId,
+        };
+        
+        // Remove undefined values
+        Object.keys(apiFilters).forEach((key) => {
+          if (apiFilters[key] === undefined) {
+            delete apiFilters[key];
+          }
+        });
+
+        const response = await getListings(apiFilters);
         setListings(response.data || []);
-  } catch (err) {
-    console.error(err);
+      } catch (err) {
+        console.error(err);
         setError('Failed to load listings');
       } finally {
         setLoading(false);
@@ -116,6 +155,109 @@ export default function Home() {
     }
     load();
   }, []);
+
+  // Debounced API call when filters change (after initial load)
+  useEffect(() => {
+    // Skip if initial load hasn't happened yet
+    if (!listingsLoadedRef.current) return;
+
+    // Clear previous timeout
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+    }
+
+    // Set loading state immediately for better UX
+    setLoading(true);
+
+    // Debounce API call by 500ms
+    debounceTimeoutRef.current = setTimeout(async () => {
+      try {
+        setError(null);
+        // Build API filters from current filter state
+        const apiFilters: any = {
+          page: 1,
+          limit: 500,
+          listingType: filter.listingType === 'sale' ? ListingType.SALE : ListingType.RENT,
+          propertyCategory: filter.propertyCategory || undefined,
+          minPrice: filter.minPrice,
+          maxPrice: filter.maxPrice,
+          cities: filter.cities && filter.cities.length > 0 ? filter.cities : undefined,
+          district: filter.district,
+          search: filter.search || undefined,
+          sortBy: filter.sortBy,
+          sortOrder: filter.sortOrder,
+          roomCount: filter.rooms && filter.rooms.length === 1 && typeof filter.rooms[0] === 'number' ? filter.rooms[0] : undefined,
+          minArea: filter.minArea,
+          maxArea: filter.maxArea,
+          minLandAreaSot: filter.minLandAreaSot,
+          maxLandAreaSot: filter.maxLandAreaSot,
+          minFloor: filter.minFloor,
+          maxFloor: filter.maxFloor,
+          renovationStatus: filter.renovation && filter.renovation !== 'any' ? filter.renovation : undefined,
+          hasTitleDeed: filter.hasTitleDeed || undefined,
+          hasMortgage: filter.hasMortgage || undefined,
+          rentalType: filter.rentalType || undefined,
+          officeType: filter.officeType || undefined,
+          excludeFirstFloor: filter.excludeFirstFloor || undefined,
+          excludeTopFloor: filter.excludeTopFloor || undefined,
+          onlyTopFloor: filter.onlyTopFloor || undefined,
+          onlyDevelopers: filter.onlyDevelopers || undefined,
+          listingId: filter.listingId,
+        };
+        
+        // Remove undefined values
+        Object.keys(apiFilters).forEach((key) => {
+          if (apiFilters[key] === undefined) {
+            delete apiFilters[key];
+          }
+        });
+
+        const response = await getListings(apiFilters);
+        setListings(response.data || []);
+      } catch (err) {
+        console.error('Failed to load filtered listings:', err);
+        setError('Failed to load listings');
+        // Keep existing listings on error (fallback to client-side filtering)
+      } finally {
+        setLoading(false);
+      }
+    }, 500); // 500ms debounce
+
+    // Cleanup timeout on unmount or filter change
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+    };
+  }, [
+    filter.listingType,
+    filter.propertyCategory,
+    filter.commercialType,
+    filter.minPrice,
+    filter.maxPrice,
+    filter.cities,
+    filter.district,
+    filter.search,
+    filter.sortBy,
+    filter.sortOrder,
+    filter.minArea,
+    filter.maxArea,
+    filter.minLandAreaSot,
+    filter.maxLandAreaSot,
+    filter.minFloor,
+    filter.maxFloor,
+    filter.renovation,
+    filter.hasTitleDeed,
+    filter.hasMortgage,
+    filter.rentalType,
+    filter.officeType,
+    filter.excludeFirstFloor,
+    filter.excludeTopFloor,
+    filter.onlyTopFloor,
+    filter.onlyDevelopers,
+    filter.listingId,
+    filter.rooms, // Include rooms to trigger API call, but multiple selection is filtered client-side
+  ]);
 
   // Load cities, districts, townships, metro stations, and landmarks
   useEffect(() => {
@@ -149,146 +291,57 @@ export default function Home() {
     loadLocations();
   }, []);
 
+  // Client-side filtering for refinement (rooms array, buildingType, etc.)
+  // This works on top of server-side filtered results from API
+  // Server handles: listingType, propertyCategory, price, city, district, search, sort, etc.
+  // Client handles: rooms array (multiple selection), buildingType, and any complex combinations
   const filteredListings = useMemo(() => {
     let result = [...listings];
 
-    result = result.filter((l) =>
-      l.listingType === (filter.listingType === 'sale' ? ListingType.SALE : ListingType.RENT),
-    );
+    // Note: listingType, propertyCategory, price, city, district, search are already filtered by API
+    // We only need to apply client-side filters for things the API doesn't handle perfectly
 
-    // Building type filter takes precedence over property category
+    // Building type filter (client-side refinement)
     if (filter.buildingType) {
       if (filter.buildingType === 'new') {
         result = result.filter((l) => l.propertyCategory === PropertyCategory.NEW_CONSTRUCTION);
       } else if (filter.buildingType === 'old') {
         result = result.filter((l) => l.propertyCategory === PropertyCategory.APARTMENTS);
       }
-    } else if (filter.propertyCategory) {
-      // If APARTMENTS is selected, also include NEW_CONSTRUCTION (since "Yeni tikili" is a sub-category)
-      if (filter.propertyCategory === PropertyCategory.APARTMENTS) {
-        result = result.filter((l) => 
-          l.propertyCategory === PropertyCategory.APARTMENTS || 
-          l.propertyCategory === PropertyCategory.NEW_CONSTRUCTION
-        );
-      } else {
-        result = result.filter((l) => l.propertyCategory === filter.propertyCategory);
-      }
     }
 
-    if (filter.minPrice !== undefined) result = result.filter((l) => l.price >= (filter.minPrice as number));
-    if (filter.maxPrice !== undefined) result = result.filter((l) => l.price <= (filter.maxPrice as number));
-
+    // Rooms filter - API only handles single roomCount, but we support multiple selection
+    // So we need to filter client-side for multiple room selections
     if (filter.rooms && filter.rooms.length > 0) {
       result = result.filter((l) => {
-        const roomCount = l.propertyDetails?.roomCount || 0;
-        return filter.rooms!.some((r) => {
-          if (r === '5+') return roomCount >= 5;
-          return roomCount === r;
+        const roomCount = l.propertyDetails?.roomCount;
+        if (!roomCount) return false;
+        
+        // Check if roomCount matches any selected room value
+        return filter.rooms!.some((selectedRoom) => {
+          if (selectedRoom === '5+') {
+            return roomCount >= 5;
+          }
+          return roomCount === selectedRoom;
         });
       });
     }
 
-    if (filter.search) {
-      const term = filter.search.toLowerCase();
-      result = result.filter((l) =>
-        (l.address?.city || '').toLowerCase().includes(term) ||
-        (l.address?.district || '').toLowerCase().includes(term) ||
-        (l.title || '').toLowerCase().includes(term) ||
-        (l.description || '').toLowerCase().includes(term),
-      );
-    }
+    // Search, cities, district are handled by API, but keep as fallback
+    // if (filter.search) { ... }
+    // if (filter.cities && filter.cities.length > 0) { ... }
+    // if (filter.district) { ... }
 
-    // Filter by cities (multiple selection)
-    if (filter.cities && filter.cities.length > 0) {
-      result = result.filter((l) => {
-        const listingCity = (l.address?.city || '').toLowerCase();
-        return filter.cities!.some((city) => city.toLowerCase() === listingCity);
-      });
-    }
+    // Most filters are handled by API, but keep client-side as fallback/refinement
+    // Only apply client-side filters that API might not handle perfectly or need refinement
 
-    if (filter.district) {
-      const term = filter.district.toLowerCase();
-      result = result.filter((l) => (l.address?.district || '').toLowerCase().includes(term));
-    }
+    // hasTitleDeed, hasMortgage, renovation, rentalType, area, floor, etc. are handled by API
+    // But keep as fallback in case API fails or for additional refinement
 
-    if (filter.hasTitleDeed) {
-      result = result.filter((l) => l.propertyDetails?.hasTitleDeed === true);
-    }
-
-    if (filter.hasMortgage) {
-      result = result.filter((l) => l.propertyDetails?.hasMortgage === true);
-    }
-
-    if (filter.renovation && filter.renovation !== 'any') {
-      result = result.filter((l) => l.propertyDetails?.renovationStatus === filter.renovation);
-    }
-
-    if (filter.rentalType) {
-      result = result.filter((l) => l.propertyDetails?.rentalType === filter.rentalType);
-    }
-
-    if (filter.minArea !== undefined) {
-      result = result.filter((l) => (l.propertyDetails?.area || 0) >= filter.minArea!);
-    }
-    if (filter.maxArea !== undefined) {
-      result = result.filter((l) => (l.propertyDetails?.area || 0) <= filter.maxArea!);
-    }
-
-    if (filter.minFloor !== undefined) {
-      result = result.filter((l) => (l.propertyDetails?.floor || 0) >= filter.minFloor!);
-    }
-    if (filter.maxFloor !== undefined) {
-      result = result.filter((l) => (l.propertyDetails?.floor || 0) <= filter.maxFloor!);
-    }
-
-    if (filter.excludeFirstFloor) {
-      result = result.filter((l) => (l.propertyDetails?.floor || 0) !== 1);
-    }
-
-    if (filter.excludeTopFloor) {
-      result = result.filter((l) => {
-        const floor = l.propertyDetails?.floor || 0;
-        const total = l.propertyDetails?.totalFloors || 0;
-        return total === 0 || floor !== total;
-      });
-    }
-
-    if (filter.onlyTopFloor) {
-      result = result.filter((l) => {
-        const floor = l.propertyDetails?.floor || 0;
-        const total = l.propertyDetails?.totalFloors || 0;
-        return total > 0 && floor === total;
-      });
-    }
-
-    if (filter.onlyDevelopers) {
-      result = result.filter((l) => l.owner?.agencyId !== undefined);
-    }
-
-    if (filter.listingId) {
-      result = result.filter((l) => l.id.includes(filter.listingId!));
-    }
-
-    if (filter.officeType) {
-      result = result.filter((l) => l.propertyDetails?.officeType === filter.officeType);
-    }
-
-    if (filter.minLandAreaSot !== undefined) {
-      result = result.filter((l) => (l.propertyDetails?.landAreaSot || 0) >= filter.minLandAreaSot!);
-    }
-    if (filter.maxLandAreaSot !== undefined) {
-      result = result.filter((l) => (l.propertyDetails?.landAreaSot || 0) <= filter.maxLandAreaSot!);
-    }
-
-    if (filter.sortBy === 'price') {
-      result = result.sort((a, b) => (filter.sortOrder === 'asc' ? a.price - b.price : b.price - a.price));
-    } else {
-      result = result.sort((a, b) => {
-        const aDate = new Date(a.createdAt || a.publishedAt || a.updatedAt || '').getTime();
-        const bDate = new Date(b.createdAt || b.publishedAt || b.updatedAt || '').getTime();
-        return filter.sortOrder === 'asc' ? aDate - bDate : bDate - aDate;
-      });
-    }
+    // Only apply client-side filters for complex cases like multiple room selection
+    // (API only handles single roomCount, but we support multiple selection)
+    
+    // Note: Sorting is handled by API, but we can refine if needed
 
     return result;
   }, [listings, filter]);

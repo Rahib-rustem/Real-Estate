@@ -237,9 +237,12 @@ export interface PaginatedResponse<T> {
 export interface ListingFilters {
   status?: ListingStatus;
   propertyCategory?: PropertyCategory;
+  listingType?: ListingType;
   minPrice?: number;
   maxPrice?: number;
   city?: string;
+  cities?: string[]; // Multiple cities support
+  district?: string;
   region?: string;
   country?: string;
   search?: string;
@@ -248,6 +251,24 @@ export interface ListingFilters {
   limit?: number;
   sortBy?: 'price' | 'createdAt' | 'publishedAt';
   sortOrder?: 'asc' | 'desc';
+  // Property details filters
+  roomCount?: number;
+  minArea?: number;
+  maxArea?: number;
+  minLandAreaSot?: number;
+  maxLandAreaSot?: number;
+  minFloor?: number;
+  maxFloor?: number;
+  renovationStatus?: 'renovated' | 'not_renovated';
+  hasTitleDeed?: boolean;
+  hasMortgage?: boolean;
+  rentalType?: 'daily' | 'long_term';
+  officeType?: 'business_center' | 'house_apartment' | 'villa';
+  excludeFirstFloor?: boolean;
+  excludeTopFloor?: boolean;
+  onlyTopFloor?: boolean;
+  onlyDevelopers?: boolean;
+  listingId?: string;
 }
 
 // Auth types
