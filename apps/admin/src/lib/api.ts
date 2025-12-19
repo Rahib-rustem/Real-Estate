@@ -81,8 +81,8 @@ export async function checkIsSuperAdmin(): Promise<{ isSuperAdmin: boolean }> {
   return response.data;
 }
 
-export async function getAllUsers(): Promise<User[]> {
-  const response = await api.get('/admin/public-users');
+export async function getAllUsers(filters?: { page?: number; limit?: number; search?: string }): Promise<PaginatedResponse<User>> {
+  const response = await api.get('/admin/public-users', { params: filters });
   return response.data;
 }
 
@@ -96,6 +96,11 @@ export async function updatePublicUser(
 
 export async function deletePublicUser(userId: string): Promise<void> {
   await api.delete(`/admin/public-users/${userId}`);
+}
+
+export async function bulkDeleteUsers(ids: string[]): Promise<{ deleted: number }> {
+  const response = await api.post('/admin/public-users/bulk-delete', { ids });
+  return response.data;
 }
 
 export async function getCurrentUser(): Promise<User> {
@@ -528,5 +533,10 @@ export async function updateListing(id: string, data: UpdateListingDto): Promise
 
 export async function deleteListing(id: string): Promise<void> {
   await api.delete(`/listings/${id}`);
+}
+
+export async function bulkDeleteListings(ids: string[]): Promise<{ deleted: number }> {
+  const response = await api.post('/admin/listings/bulk-delete', { ids });
+  return response.data;
 }
 

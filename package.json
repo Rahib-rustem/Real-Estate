@@ -7,24 +7,28 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "turbo run dev",
-    "start": "turbo run start",
-    "build": "turbo run build",
-    "test": "turbo run test",
-    "lint": "turbo run lint",
-    "clean": "turbo run clean",
+    "dev": "npx --yes turbo@1.13.4 run dev",
+    "start": "npx --yes turbo@1.13.4 run start",
+    "build": "npx --yes turbo@1.13.4 run build",
+    "test": "npx --yes turbo@1.13.4 run test",
+    "lint": "npx --yes turbo@1.13.4 run lint",
+    "clean": "npx --yes turbo@1.13.4 run clean",
     "db:migrate": "cd packages/database && npm run migrate",
     "db:generate": "cd packages/database && npm run generate"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
+    "@types/cheerio": "^1.0.0",
     "@vitejs/plugin-react": "^5.1.2",
     "bcrypt": "^6.0.0",
-    "turbo": "^1.10.16",
+    "cheerio": "^1.1.2",
+    "puppeteer": "^24.33.0",
+    "turbo": "^1.13.4",
     "typescript": "^5.3.3"
   },
   "engines": {
     "node": ">=18.0.0",
     "npm": ">=9.0.0"
-  }
+  },
+  "packageManager": "npm@9.0.0"
 }

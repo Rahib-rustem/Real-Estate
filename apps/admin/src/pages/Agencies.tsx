@@ -34,6 +34,7 @@ export function Agencies() {
   const [showMembersModal, setShowMembersModal] = useState(false);
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
+  const [viewingAgency, setViewingAgency] = useState<Agency | null>(null);
 
   useEffect(() => {
     loadAgencies();
@@ -210,7 +211,11 @@ export function Agencies() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {agencies.map((agency) => (
-            <div key={agency.id} className="bg-white rounded-lg shadow-md overflow-hidden">
+            <div 
+              key={agency.id} 
+              className="bg-white rounded-lg shadow-md overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
+              onClick={() => setViewingAgency(agency)}
+            >
               {agency.bannerUrl && (
                 <div className="h-32 bg-gray-200">
                   <img src={agency.bannerUrl} alt={agency.name} className="w-full h-full object-cover" />
@@ -255,22 +260,40 @@ export function Agencies() {
 
                 <div className="flex space-x-2 mt-4">
                   <button
-                    onClick={() => handleViewMembers(agency)}
-                    className="flex-1 px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setViewingAgency(agency);
+                    }}
+                    className="flex-1 px-3 py-2 text-sm bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors"
+                  >
+                    {t('common.view')}
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleViewMembers(agency);
+                    }}
+                    className="px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
                   >
                     {t('agencies.members')}
                   </button>
                   {hasPermission('agencies.update') && (
                     <button
-                      onClick={() => setEditingAgency(agency)}
-                      className="px-3 py-2 text-sm bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingAgency(agency);
+                      }}
+                      className="px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
                     >
                       {t('common.edit')}
                     </button>
                   )}
                   {hasPermission('agencies.delete') && (
                     <button
-                      onClick={() => handleDelete(agency.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDelete(agency.id);
+                      }}
                       className="px-3 py-2 text-sm bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
                     >
                       {t('common.delete')}
@@ -280,6 +303,141 @@ export function Agencies() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Agency Detail Modal */}
+      {viewingAgency && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={() => setViewingAgency(null)}>
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <h2 className="text-2xl font-bold text-gray-900">{viewingAgency.name}</h2>
+              <button
+                onClick={() => setViewingAgency(null)}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            <div className="p-6">
+              {/* Banner Image */}
+              {viewingAgency.bannerUrl && (
+                <div className="mb-6 rounded-lg overflow-hidden">
+                  <img 
+                    src={viewingAgency.bannerUrl} 
+                    alt={viewingAgency.name} 
+                    className="w-full h-64 object-cover"
+                  />
+                </div>
+              )}
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {/* Left Column - Logo and Basic Info */}
+                <div className="md:col-span-1">
+                  {viewingAgency.logoUrl ? (
+                    <div className="mb-4">
+                      <img 
+                        src={viewingAgency.logoUrl} 
+                        alt={viewingAgency.name} 
+                        className="w-full max-w-48 h-48 object-contain bg-gray-50 rounded-lg p-4"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-full max-w-48 h-48 bg-gray-100 rounded-lg flex items-center justify-center mb-4">
+                      <svg className="w-16 h-16 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                      </svg>
+                    </div>
+                  )}
+                  
+                  <div className="mb-4">
+                    <span className={`inline-block px-3 py-1 text-sm rounded-full ${
+                      viewingAgency.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+                    }`}>
+                      {viewingAgency.isActive ? t('admin.activeListings') : t('admin.inactiveListings')}
+                    </span>
+                  </div>
+                  
+                  {viewingAgency.members && viewingAgency.members.length > 0 && (
+                    <div className="mb-4">
+                      <p className="text-sm text-gray-600 mb-2">{t('agencies.members')}:</p>
+                      <p className="text-lg font-semibold text-gray-900">{viewingAgency.members.length}</p>
+                    </div>
+                  )}
+                </div>
+                
+                {/* Right Column - Details */}
+                <div className="md:col-span-2 space-y-4">
+                  {viewingAgency.description && (
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('common.description')}</h3>
+                      <p className="text-gray-600 whitespace-pre-wrap">{viewingAgency.description}</p>
+                    </div>
+                  )}
+                  
+                  {viewingAgency.address && (
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-700 mb-2 flex items-center">
+                        <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        {t('common.address')}
+                      </h3>
+                      <p className="text-gray-600">{viewingAgency.address}</p>
+                    </div>
+                  )}
+                  
+                  {viewingAgency.workingHours && (
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-700 mb-2 flex items-center">
+                        <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Working Hours
+                      </h3>
+                      <p className="text-gray-600">{viewingAgency.workingHours}</p>
+                    </div>
+                  )}
+                  
+                  <div className="pt-4 border-t border-gray-200">
+                    <div className="flex items-center text-sm text-gray-500">
+                      <span>Created: {new Date(viewingAgency.createdAt).toLocaleDateString()}</span>
+                      {viewingAgency.updatedAt && (
+                        <span className="ml-4">Updated: {new Date(viewingAgency.updatedAt).toLocaleDateString()}</span>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="flex space-x-3 pt-4">
+                    <button
+                      onClick={() => {
+                        setViewingAgency(null);
+                        handleViewMembers(viewingAgency);
+                      }}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                    >
+                      {t('agencies.members')}
+                    </button>
+                    {hasPermission('agencies.update') && (
+                      <button
+                        onClick={() => {
+                          setViewingAgency(null);
+                          setEditingAgency(viewingAgency);
+                        }}
+                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                      >
+                        {t('common.edit')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

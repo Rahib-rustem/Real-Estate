@@ -5,6 +5,7 @@ import {
   createListing,
   updateListing,
   deleteListing,
+  bulkDeleteListings,
 } from '../lib/api';
 import {
   ListingResponse,
@@ -34,6 +35,12 @@ export function Listings() {
   const [editingListing, setEditingListing] = useState<ListingResponse | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(1);
+  const [limit] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState<Partial<CreateListingDto>>({
@@ -52,13 +59,16 @@ export function Listings() {
 
   useEffect(() => {
     loadListings();
-  }, [selectedStatus]);
+  }, [selectedStatus, page]);
 
   async function loadListings() {
     try {
       setLoading(true);
       setError(null);
-      const filters: any = {};
+      const filters: any = {
+        page,
+        limit,
+      };
       if (selectedStatus !== 'all') {
         filters.status = selectedStatus;
       }
@@ -67,6 +77,8 @@ export function Listings() {
       }
       const response = await getAllListings(filters);
       setListings(response.data || []);
+      setTotal(response.total || 0);
+      setTotalPages(response.totalPages || 0);
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
@@ -161,6 +173,48 @@ export function Listings() {
     }
   }
 
+  function handleSelectAll() {
+    if (selectedIds.size === listings.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(listings.map(l => l.id)));
+    }
+  }
+
+  function handleSelectListing(id: string) {
+    const newSelected = new Set(selectedIds);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedIds(newSelected);
+  }
+
+  async function handleBulkDelete() {
+    if (selectedIds.size === 0) {
+      showToast(t('listings.noListingsSelected'), 'warning');
+      return;
+    }
+
+    if (!confirm(t('listings.confirmBulkDelete', { count: selectedIds.size }))) {
+      return;
+    }
+
+    try {
+      setBulkDeleting(true);
+      await bulkDeleteListings(Array.from(selectedIds));
+      showToast(t('listings.listingsDeleted', { count: selectedIds.size }), 'success');
+      setSelectedIds(new Set());
+      await loadListings();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || t('errors.generic');
+      showToast(errorMessage, 'error');
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   const getStatusBadge = (status: ListingStatus) => {
     const badges = {
       [ListingStatus.DRAFT]: 'bg-gray-200 text-gray-800',
@@ -198,17 +252,6 @@ export function Listings() {
     return labels[category] || category;
   };
 
-  const filteredListings = listings.filter((listing) => {
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
-      return (
-        listing.title.toLowerCase().includes(searchLower) ||
-        listing.description.toLowerCase().includes(searchLower) ||
-        listing.address.city.toLowerCase().includes(searchLower)
-      );
-    }
-    return true;
-  });
 
   if (loading) {
     return (
@@ -238,19 +281,23 @@ export function Listings() {
       </div>
 
       {/* Filters */}
-      <div className="mb-6 bg-white rounded-lg shadow p-4 flex gap-4">
+      <div className="mb-6 bg-white rounded-lg shadow p-4 flex gap-4 items-center">
         <div className="flex-1">
           <input
             type="text"
             placeholder={t('common.search')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && loadListings()}
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
         <select
           value={selectedStatus}
-          onChange={(e) => setSelectedStatus(e.target.value as ListingStatus | 'all')}
+          onChange={(e) => {
+            setSelectedStatus(e.target.value as ListingStatus | 'all');
+            setPage(1);
+          }}
           className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         >
           <option value="all">{t('common.all')}</option>
@@ -268,6 +315,15 @@ export function Listings() {
         >
           {t('common.update')}
         </button>
+        {selectedIds.size > 0 && (
+          <button
+            onClick={handleBulkDelete}
+            disabled={bulkDeleting}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50"
+          >
+            {bulkDeleting ? t('common.deleting') : `${t('common.delete')} (${selectedIds.size})`}
+          </button>
+        )}
       </div>
 
       {error && (
@@ -282,6 +338,14 @@ export function Listings() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
+                <th className="px-6 py-3 text-left">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.size === listings.length && listings.length > 0}
+                    onChange={handleSelectAll}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   {t('listings.title')}
                 </th>
@@ -309,15 +373,23 @@ export function Listings() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredListings.length === 0 ? (
+              {listings.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={9} className="px-6 py-4 text-center text-gray-500">
                     {t('listings.noListingsFound')}
                   </td>
                 </tr>
               ) : (
-                filteredListings.map((listing) => (
+                listings.map((listing) => (
                   <tr key={listing.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(listing.id)}
+                        onChange={() => handleSelectListing(listing.id)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                    </td>
                     <td className="px-6 py-4">
                       <div className="text-sm font-medium text-gray-900">{listing.title}</div>
                       <div className="text-sm text-gray-500 line-clamp-2">{listing.description}</div>
@@ -378,6 +450,58 @@ export function Listings() {
           </table>
         </div>
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="mt-6 flex items-center justify-between bg-white rounded-lg shadow p-4">
+          <div className="text-sm text-gray-700">
+            {t('common.showing')} {(page - 1) * limit + 1} {t('common.to')} {Math.min(page * limit, total)} {t('common.of')} {total} {t('common.results')}
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {t('common.previous')}
+            </button>
+            <div className="flex gap-1">
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                let pageNum;
+                if (totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (page <= 3) {
+                  pageNum = i + 1;
+                } else if (page >= totalPages - 2) {
+                  pageNum = totalPages - 4 + i;
+                } else {
+                  pageNum = page - 2 + i;
+                }
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setPage(pageNum)}
+                    className={`px-4 py-2 border rounded-lg ${
+                      page === pageNum
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'border-gray-300 hover:bg-gray-50'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={page === totalPages}
+              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {t('common.next')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Create Modal */}
       {showCreateModal && (

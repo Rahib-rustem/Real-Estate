@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { User } from '@apartments/shared';
+import { User, PaginatedResponse } from '@apartments/shared';
 import * as api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
@@ -14,6 +14,12 @@ export function Users() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(1);
+  const [limit] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [editFormData, setEditFormData] = useState<{
     firstName: string;
     lastName: string;
@@ -30,14 +36,44 @@ export function Users() {
 
   useEffect(() => {
     loadUsers();
-  }, []);
+  }, [page]);
 
   const loadUsers = async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.getAllUsers();
-      setUsers(data);
+      const response = await api.getAllUsers({ page, limit, search: searchTerm || undefined });
+      console.log('API Response:', response);
+      console.log('Response data:', response.data);
+      console.log('Response type:', typeof response.data);
+      console.log('Is array:', Array.isArray(response.data));
+      
+      // Handle both array and paginated response formats
+      let usersData = [];
+      let totalCount = 0;
+      let totalPagesCount = 0;
+      
+      if (Array.isArray(response)) {
+        // If response is directly an array
+        usersData = response;
+        totalCount = response.length;
+        totalPagesCount = 1;
+      } else if (response && response.data) {
+        // If response has data property (paginated)
+        usersData = Array.isArray(response.data) ? response.data : [];
+        totalCount = response.total || usersData.length;
+        totalPagesCount = response.totalPages || Math.ceil(totalCount / limit);
+      } else if (response && typeof response === 'object') {
+        // If response is an object, try to convert to array
+        usersData = Object.values(response).filter(item => item && typeof item === 'object' && item.id);
+        totalCount = usersData.length;
+        totalPagesCount = Math.ceil(totalCount / limit);
+      }
+      
+      console.log('Setting users:', usersData);
+      setUsers(usersData);
+      setTotal(totalCount);
+      setTotalPages(totalPagesCount);
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
@@ -48,20 +84,47 @@ export function Users() {
     }
   };
 
-  const filteredUsers = users.filter((user) => {
-    const searchLower = searchTerm.toLowerCase();
-    const mobileNumber = user.mobileNumber?.toLowerCase() || '';
-    const firstName = user.profileData?.firstName?.toLowerCase() || '';
-    const lastName = user.profileData?.lastName?.toLowerCase() || '';
-    const email = user.profileData?.email?.toLowerCase() || '';
-    
-    return (
-      mobileNumber.includes(searchLower) ||
-      firstName.includes(searchLower) ||
-      lastName.includes(searchLower) ||
-      email.includes(searchLower)
-    );
-  });
+  function handleSelectAll() {
+    if (selectedIds.size === users.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(users.map(u => u.id)));
+    }
+  }
+
+  function handleSelectUser(id: string) {
+    const newSelected = new Set(selectedIds);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedIds(newSelected);
+  }
+
+  async function handleBulkDelete() {
+    if (selectedIds.size === 0) {
+      showToast(t('admin.noUsersSelected'), 'warning');
+      return;
+    }
+
+    if (!confirm(t('admin.confirmBulkDeleteUsers', { count: selectedIds.size }))) {
+      return;
+    }
+
+    try {
+      setBulkDeleting(true);
+      await api.bulkDeleteUsers(Array.from(selectedIds));
+      showToast(t('admin.usersDeleted', { count: selectedIds.size }), 'success');
+      setSelectedIds(new Set());
+      await loadUsers();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || t('errors.generic');
+      showToast(errorMessage, 'error');
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
 
   const formatDate = (date: Date | string) => {
     return new Date(date).toLocaleDateString('en-US', {
@@ -148,9 +211,9 @@ export function Users() {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-gray-200/50 p-4 border border-gray-200/50">
-        <div className="relative">
+      {/* Search and Filters */}
+      <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-gray-200/50 p-4 border border-gray-200/50 flex gap-4 items-center">
+        <div className="flex-1 relative">
           <svg
             className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"
             fill="none"
@@ -169,9 +232,28 @@ export function Users() {
             placeholder={t('common.search')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && (setPage(1), loadUsers())}
             className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
           />
         </div>
+        <button
+          onClick={() => {
+            setPage(1);
+            loadUsers();
+          }}
+          className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition"
+        >
+          {t('common.update')}
+        </button>
+        {selectedIds.size > 0 && (
+          <button
+            onClick={handleBulkDelete}
+            disabled={bulkDeleting}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50"
+          >
+            {bulkDeleting ? t('common.deleting') : `${t('common.delete')} (${selectedIds.size})`}
+          </button>
+        )}
       </div>
 
       {error && (
@@ -186,6 +268,14 @@ export function Users() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gradient-to-r from-gray-50 to-gray-50/50">
               <tr>
+                <th className="px-6 py-4 text-left">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.size === users.length && users.length > 0}
+                    onChange={handleSelectAll}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                </th>
                 <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
                   {t('admin.user')}
                 </th>
@@ -207,15 +297,23 @@ export function Users() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200/50">
-              {filteredUsers.length === 0 ? (
+              {users.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
                     {t('common.noData')}
                   </td>
                 </tr>
               ) : (
-                filteredUsers.map((user) => (
+                users.map((user) => (
                   <tr key={user.id} className="hover:bg-blue-50/30 transition-colors duration-150">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(user.id)}
+                        onChange={() => handleSelectUser(user.id)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="flex-shrink-0 h-10 w-10">
@@ -300,14 +398,59 @@ export function Users() {
           </table>
         </div>
 
-        {filteredUsers.length > 0 && (
-          <div className="bg-gradient-to-r from-gray-50 to-gray-50/50 px-6 py-4 border-t border-gray-200/50">
-            <div className="text-sm font-medium text-gray-700">
-              {t('admin.showingUsers', { filtered: filteredUsers.length, total: users.length })}
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="mt-6 flex items-center justify-between bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-gray-200/50 p-4 border border-gray-200/50">
+          <div className="text-sm text-gray-700">
+            {t('common.showing')} {(page - 1) * limit + 1} {t('common.to')} {Math.min(page * limit, total)} {t('common.of')} {total} {t('common.results')}
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {t('common.previous')}
+            </button>
+            <div className="flex gap-1">
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                let pageNum;
+                if (totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (page <= 3) {
+                  pageNum = i + 1;
+                } else if (page >= totalPages - 2) {
+                  pageNum = totalPages - 4 + i;
+                } else {
+                  pageNum = page - 2 + i;
+                }
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setPage(pageNum)}
+                    className={`px-4 py-2 border rounded-lg ${
+                      page === pageNum
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'border-gray-300 hover:bg-gray-50'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={page === totalPages}
+              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {t('common.next')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Edit Modal */}
       {showEditModal && selectedUser && (
