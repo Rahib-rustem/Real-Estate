@@ -25,7 +25,9 @@ export class AdminController {
   @Get('me/is-super-admin')
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Check if current user is super admin' })
-  async checkIsSuperAdmin(@CurrentUser() user: Customer | AdminUser): Promise<{ isSuperAdmin: boolean }> {
+  async checkIsSuperAdmin(
+    @CurrentUser() user: Customer | AdminUser,
+  ): Promise<{ isSuperAdmin: boolean }> {
     const isSuperAdmin = await this.adminService.isUserSuperAdmin(user.id);
     return { isSuperAdmin };
   }
@@ -73,10 +75,7 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('listings.delete')
   @ApiOperation({ summary: 'Bulk delete listings' })
-  async bulkDeleteListings(
-    @CurrentUser() user: Customer | AdminUser,
-    @Body('ids') ids: string[],
-  ) {
+  async bulkDeleteListings(@CurrentUser() user: Customer | AdminUser, @Body('ids') ids: string[]) {
     return this.adminService.bulkDeleteListings(ids, user.id);
   }
 
@@ -92,7 +91,6 @@ export class AdminController {
     const limitNum = limit ? parseInt(limit, 10) || 100 : 100;
     return this.adminService.getAuditLogs(entityType, entityId, limitNum);
   }
-
 
   @Get('public-users')
   @UseGuards(AdminGuard, PermissionGuard)
@@ -114,7 +112,8 @@ export class AdminController {
   @ApiOperation({ summary: 'Update a public user (customer)' })
   async updatePublicUser(
     @Param('userId') userId: string,
-    @Body() updateData: { profileData?: ProfileData; userType?: 'owner' | 'agent'; isVerified?: boolean },
+    @Body()
+    updateData: { profileData?: ProfileData; userType?: 'owner' | 'agent'; isVerified?: boolean },
   ) {
     return this.adminService.updatePublicUser(userId, updateData);
   }
@@ -123,10 +122,7 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('users.delete')
   @ApiOperation({ summary: 'Bulk delete public users (customers)' })
-  async bulkDeleteUsers(
-    @CurrentUser() user: Customer | AdminUser,
-    @Body('ids') ids: string[],
-  ) {
+  async bulkDeleteUsers(@CurrentUser() user: Customer | AdminUser, @Body('ids') ids: string[]) {
     return this.adminService.bulkDeleteUsers(ids, user.id);
   }
 
@@ -275,9 +271,7 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Create a new role with permissions' })
-  async createRole(
-    @Body() data: { name: string; description: string; permissionIds: string[] },
-  ) {
+  async createRole(@Body() data: { name: string; description: string; permissionIds: string[] }) {
     return this.adminService.createRole(data.name, data.description, data.permissionIds);
   }
 
@@ -299,7 +293,6 @@ export class AdminController {
   async getRoleWithPermissions(@Param('roleId') roleId: string) {
     return this.adminService.getRoleWithPermissions(roleId);
   }
-
 
   @Get('statistics')
   @UseGuards(AdminGuard)
