@@ -14,6 +14,13 @@ export class PublicAgenciesController {
     private readonly listingsService: ListingsService,
   ) {}
 
+  @Get()
+  @Public()
+  @ApiOperation({ summary: 'Get all active agencies (public)' })
+  async findAll() {
+    return this.agenciesService.findAll(false); // Only active agencies
+  }
+
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Get agency by ID (public)' })

@@ -69,6 +69,17 @@ export class AdminController {
     return this.adminService.rejectListing(id, user.id, reason);
   }
 
+  @Post('listings/bulk-delete')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('listings.delete')
+  @ApiOperation({ summary: 'Bulk delete listings' })
+  async bulkDeleteListings(
+    @CurrentUser() user: Customer | AdminUser,
+    @Body('ids') ids: string[],
+  ) {
+    return this.adminService.bulkDeleteListings(ids, user.id);
+  }
+
   @Get('audit-logs')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('audit_logs.read')
@@ -87,8 +98,14 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('users.read')
   @ApiOperation({ summary: 'Get all public users (customers)' })
-  async getAllPublicUsers() {
-    return this.adminService.getAllPublicUsers();
+  async getAllPublicUsers(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    const pageNum = page ? parseInt(page, 10) || 1 : 1;
+    const limitNum = limit ? Math.min(parseInt(limit, 10) || 20, 100) : 20;
+    return this.adminService.getAllPublicUsers(pageNum, limitNum, search);
   }
 
   @Put('public-users/:userId')
@@ -100,6 +117,17 @@ export class AdminController {
     @Body() updateData: { profileData?: ProfileData; userType?: 'owner' | 'agent'; isVerified?: boolean },
   ) {
     return this.adminService.updatePublicUser(userId, updateData);
+  }
+
+  @Post('public-users/bulk-delete')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('users.delete')
+  @ApiOperation({ summary: 'Bulk delete public users (customers)' })
+  async bulkDeleteUsers(
+    @CurrentUser() user: Customer | AdminUser,
+    @Body('ids') ids: string[],
+  ) {
+    return this.adminService.bulkDeleteUsers(ids, user.id);
   }
 
   @Delete('public-users/:userId')

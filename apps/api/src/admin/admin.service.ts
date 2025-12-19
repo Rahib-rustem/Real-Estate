@@ -10,7 +10,7 @@ import {
   Customer,
   AdminUser,
 } from '@apartments/database';
-import { ListingStatus, PermissionKey, ProfileData } from '@apartments/shared';
+import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -74,6 +74,33 @@ export class AdminService {
     });
 
     return updated;
+  }
+
+  async bulkDeleteListings(listingIds: string[], adminId: string): Promise<{ deleted: number }> {
+    if (!listingIds || listingIds.length === 0) {
+      throw new BadRequestException('No listing IDs provided');
+    }
+
+    const listings = await this.listingsRepository.find({
+      where: { id: In(listingIds) },
+    });
+
+    if (listings.length === 0) {
+      throw new NotFoundException('No listings found');
+    }
+
+    // Delete listings
+    await this.listingsRepository.delete({ id: In(listingIds) });
+
+    // Log audit for each deleted listing
+    for (const listing of listings) {
+      await this.logAction(adminId, 'listing.bulk_deleted', 'listing', listing.id, {
+        title: listing.title,
+        status: listing.status,
+      });
+    }
+
+    return { deleted: listings.length };
   }
 
   async getModerationQueue(status?: ListingStatus): Promise<Listing[]> {
@@ -182,10 +209,31 @@ export class AdminService {
     });
   }
 
-  async getAllPublicUsers(): Promise<Customer[]> {
-    return this.customersRepository.find({
-      order: { createdAt: 'DESC' },
-    });
+  async getAllPublicUsers(page: number = 1, limit: number = 20, search?: string): Promise<PaginatedResponse<Customer>> {
+    const skip = (page - 1) * limit;
+    
+    const queryBuilder = this.customersRepository.createQueryBuilder('customer');
+    
+    if (search) {
+      queryBuilder.where(
+        '(customer.mobileNumber ILIKE :search OR customer.profileData::text ILIKE :search)',
+        { search: `%${search}%` }
+      );
+    }
+    
+    const [data, total] = await queryBuilder
+      .orderBy('customer.createdAt', 'DESC')
+      .skip(skip)
+      .take(limit)
+      .getManyAndCount();
+    
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async updatePublicUser(
@@ -256,6 +304,33 @@ export class AdminService {
         `Failed to delete user: ${error.message || 'Unknown error occurred'}`,
       );
     }
+  }
+
+  async bulkDeleteUsers(userIds: string[], adminId: string): Promise<{ deleted: number }> {
+    if (!userIds || userIds.length === 0) {
+      throw new BadRequestException('No user IDs provided');
+    }
+
+    const users = await this.customersRepository.find({
+      where: { id: In(userIds) },
+    });
+
+    if (users.length === 0) {
+      throw new NotFoundException('No users found');
+    }
+
+    // Delete users
+    await this.customersRepository.delete({ id: In(userIds) });
+
+    // Log audit for each deleted user
+    for (const user of users) {
+      await this.logAction(adminId, 'user.bulk_deleted', 'user', user.id, {
+        mobileNumber: user.mobileNumber,
+        userType: user.userType,
+      });
+    }
+
+    return { deleted: users.length };
   }
 
   async createAdminUser(data: {

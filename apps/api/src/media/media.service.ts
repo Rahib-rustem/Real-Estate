@@ -5,6 +5,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import * as AWS from 'aws-sdk';
 import { v4 as uuidv4 } from 'uuid';
+import axios from 'axios';
 import { Media } from '@apartments/database';
 import {
   MediaType,
@@ -203,6 +204,62 @@ export class MediaService {
       `Fetching media ${mediaId}, stored URL: ${media.url}, listingId: ${media.listingId}`,
     );
 
+    // Check if this is a circular proxy URL (our own API endpoint)
+    // This happens when media was created with a proxy URL instead of original URL
+    const isProxyUrl = media.url.includes('/api/media/') && media.url.includes(process.env.API_URL || 'localhost:9002');
+    
+    // Check if this is an external URL (not from our S3/MinIO)
+    const s3Endpoint = process.env.S3_ENDPOINT || 'localhost:9000';
+    const isExternalUrl = 
+      (media.url.startsWith('http://') || media.url.startsWith('https://')) &&
+      !media.url.includes(s3Endpoint) &&
+      !isProxyUrl &&
+      !media.url.includes('apartments-media'); // Our bucket name
+
+    // If it's a proxy URL (circular reference), we can't fetch it - this is a data issue
+    if (isProxyUrl) {
+      console.error(`[getMediaStream] Circular reference detected: media ${mediaId} has proxy URL ${media.url}`);
+      throw new NotFoundException(
+        `Media has invalid URL format. This media was created with a proxy URL instead of the original image URL.`,
+      );
+    }
+
+    if (isExternalUrl) {
+      // This is an external URL (e.g., from bina.az), proxy it directly
+      try {
+        const response = await axios.get(media.url, {
+          responseType: 'arraybuffer',
+          timeout: 10000,
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          },
+        });
+
+        // Determine content type from response or URL
+        let contentType = response.headers['content-type'] || 'image/jpeg';
+        if (!contentType.startsWith('image/') && !contentType.startsWith('video/')) {
+          // Try to determine from URL extension
+          if (media.url.match(/\.(jpg|jpeg)/i)) contentType = 'image/jpeg';
+          else if (media.url.match(/\.png/i)) contentType = 'image/png';
+          else if (media.url.match(/\.webp/i)) contentType = 'image/webp';
+          else if (media.url.match(/\.gif/i)) contentType = 'image/gif';
+          else contentType = 'image/jpeg'; // Default fallback
+        }
+
+        return {
+          stream: Buffer.from(response.data),
+          contentType,
+          contentLength: response.headers['content-length'] || response.data.length,
+        };
+      } catch (error: any) {
+        console.error(`Error fetching external media from ${media.url}:`, error.message);
+        throw new NotFoundException(
+          `Failed to fetch external media: ${error.message || 'Unable to fetch image'}`,
+        );
+      }
+    }
+
+    // Handle S3/MinIO URLs
     // Extract key from URL (handle both s3:// and http:// formats)
     let key: string;
     if (media.url.startsWith('s3://')) {
