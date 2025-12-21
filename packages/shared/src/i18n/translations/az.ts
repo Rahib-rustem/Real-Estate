@@ -50,7 +50,7 @@ export const az = {
     all: 'Hamısı',
     optional: 'İstəyə bağlı',
     notAvailable: 'Məlumat yoxdur',
-    loadMore: 'Daha çox yüklə',
+    loadMore: 'Data çox yüklə',
     loadingMore: 'Daha çox yüklənir...',
     allLoaded: 'Bütün elanlar göstərildi',
     showing: 'Göstərilir',

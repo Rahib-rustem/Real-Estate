@@ -52,7 +52,6 @@ export default function Home() {
   const listingsLoadedRef = useRef(false);
   const locationsLoadedRef = useRef(false);
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const observerTarget = useRef<HTMLDivElement | null>(null);
   const ITEMS_PER_PAGE = 20;
   const [showFilters, setShowFilters] = useState(false);
   const [showLocation, setShowLocation] = useState(false);
@@ -109,7 +108,7 @@ export default function Home() {
   // Build API filters helper function
   const buildApiFilters = (page: number) => {
     const apiFilters: any = {
-      page,
+      page, 
       limit: ITEMS_PER_PAGE,
       // Don't send listingType by default - show all listings (sale + rent)
       // Only send listingType if user explicitly selects a tab (not the default 'sale')
@@ -222,31 +221,7 @@ export default function Home() {
     };
   }, [filter, loadListings]);
 
-  // Intersection Observer for infinite scroll
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loadingMore && !loading) {
-          const nextPage = currentPage + 1;
-          if (nextPage <= totalPages) {
-            loadListings(nextPage, true);
-          }
-        }
-      },
-      { threshold: 0.1, rootMargin: '100px' }
-    );
-
-    const currentTarget = observerTarget.current;
-    if (currentTarget && hasMore) {
-      observer.observe(currentTarget);
-    }
-
-    return () => {
-      if (currentTarget) {
-        observer.unobserve(currentTarget);
-      }
-    };
-  }, [hasMore, loadingMore, loading, currentPage, totalPages, loadListings]);
+  // Removed Intersection Observer - using "Load more" button instead
 
   // Load cities, districts, townships, metro stations, and landmarks
   useEffect(() => {
@@ -737,28 +712,20 @@ export default function Home() {
             </div>
 
             {/* Load More Button and Intersection Observer target */}
-            <div ref={observerTarget} className="h-20 flex flex-col items-center justify-center gap-4 py-8">
-              {hasMore && !loadingMore && (
+            <div className="flex flex-col items-center justify-center gap-4 py-8">
+              {hasMore && (
                 <button
                   onClick={() => {
                     const nextPage = currentPage + 1;
-                    if (nextPage <= totalPages) {
+                    if (nextPage <= totalPages && !loadingMore) {
                       loadListings(nextPage, true);
                     }
                   }}
-                  className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800 transition-colors shadow-sm"
+                  disabled={loadingMore}
+                  className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {t('common.loadMore')}
+                  {loadingMore ? t('common.loadingMore') : t('common.loadMore')}
                 </button>
-              )}
-              {loadingMore && (
-                <div className="flex items-center gap-2 text-primary-700">
-                  <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  <span>{t('common.loadingMore')}</span>
-                </div>
               )}
               {!hasMore && listings.length > 0 && (
                 <div className="text-center text-primary-600 py-4">
