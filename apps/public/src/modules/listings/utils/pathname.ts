@@ -97,18 +97,32 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
   return { pathname, query };
 };
 
-// Parse pathname to filters
-export const parsePathname = (pathname: string): Partial<FilterState> & { listingTypeFilter?: 'sale' | 'rent' | null } => {
+// Parse pathname and query params to filters
+export const parsePathname = (pathname: string, search?: string): Partial<FilterState> & { listingTypeFilter?: 'sale' | 'rent' | null } => {
   const parts = pathname.split('/').filter(Boolean);
   const result: Partial<FilterState> & { listingTypeFilter?: 'sale' | 'rent' | null } = {};
   
   if (parts.length < 3) {
     // Default: /baki/alqi-satqi/menziller
-    return {
+    const defaultResult: Partial<FilterState> & { listingTypeFilter?: 'sale' | 'rent' | null } = {
       listingType: 'sale',
       propertyCategory: PropertyCategory.APARTMENTS,
       listingTypeFilter: 'sale',
     };
+    
+    // Parse query params for rooms even on default path
+    if (search) {
+      const urlParams = new URLSearchParams(search);
+      const roomIds = urlParams.getAll('room_ids[]');
+      if (roomIds.length > 0) {
+        defaultResult.rooms = roomIds.map(id => {
+          const num = parseInt(id);
+          return isNaN(num) ? null : num;
+        }).filter((r): r is number => r !== null);
+      }
+    }
+    
+    return defaultResult;
   }
   
   // Parse listing type
@@ -146,6 +160,7 @@ export const parsePathname = (pathname: string): Partial<FilterState> & { listin
   }
   
   // Parse additional parts
+  const roomsFromPath: number[] = [];
   if (parts.length > 3) {
     for (let i = 3; i < parts.length; i++) {
       const part = parts[i];
@@ -160,10 +175,35 @@ export const parsePathname = (pathname: string): Partial<FilterState> & { listin
       else if (part.includes('-otaqli')) {
         const roomCount = parseInt(part.split('-')[0]);
         if (!isNaN(roomCount)) {
-          result.rooms = [roomCount];
+          roomsFromPath.push(roomCount);
         }
       }
     }
+  }
+  
+  // Parse query params for multiple room selections
+  if (search) {
+    const urlParams = new URLSearchParams(search);
+    const roomIds = urlParams.getAll('room_ids[]');
+    if (roomIds.length > 0) {
+      // Combine rooms from pathname and query params
+      const roomsFromQuery = roomIds.map(id => {
+        const num = parseInt(id);
+        return isNaN(num) ? null : num;
+      }).filter((r): r is number => r !== null);
+      
+      // Merge with rooms from pathname (avoid duplicates)
+      const allRooms = [...new Set([...roomsFromPath, ...roomsFromQuery])];
+      if (allRooms.length > 0) {
+        result.rooms = allRooms;
+      }
+    } else if (roomsFromPath.length > 0) {
+      // Only rooms from pathname
+      result.rooms = roomsFromPath;
+    }
+  } else if (roomsFromPath.length > 0) {
+    // Only rooms from pathname, no query params
+    result.rooms = roomsFromPath;
   }
   
   // Filter out any UUIDs from cities array

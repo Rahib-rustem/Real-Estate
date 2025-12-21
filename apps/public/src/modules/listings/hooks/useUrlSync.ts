@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { PropertyCategory } from '@apartments/shared';
 import { FilterState } from '../types';
 import { buildPathname, parsePathname } from '../utils/pathname';
@@ -13,6 +13,7 @@ export const useUrlSync = (
 ) => {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [urlParsed, setUrlParsed] = useState(false);
   const isUpdatingFromFilterRef = useRef(false);
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -42,7 +43,9 @@ export const useUrlSync = (
 
     // Parse dynamic pathname like /baki/alqi-satqi/menziller/yeni-tikili/2-otaqli
     if (pathname && pathname.startsWith('/baki/')) {
-      const parsed = parsePathname(pathname);
+      // Get query params from searchParams (Next.js hook) or window.location.search as fallback
+      const search = searchParams ? `?${searchParams.toString()}` : (typeof window !== 'undefined' ? window.location.search : '');
+      const parsed = parsePathname(pathname, search);
       if (parsed.listingTypeFilter !== undefined) {
         setListingTypeFilter(parsed.listingTypeFilter);
       }
@@ -60,7 +63,7 @@ export const useUrlSync = (
       isInitialFilterSetRef.current = true;
       setUrlParsed(true);
     }
-  }, [pathname, setFilter, setListingTypeFilter, isInitialFilterSetRef]);
+  }, [pathname, searchParams, setFilter, setListingTypeFilter, isInitialFilterSetRef]);
 
   // Function to update URL immediately when filters change
   const updateUrl = useCallback((newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null) => {
