@@ -91,27 +91,78 @@ export default function HomeView() {
     setBakuCityId(locationBakuCityId);
   }, [locationDistricts, locationTownships, locationBakuCityId]);
   
+  // Track if initial load has been triggered (using a more robust approach)
+  const initialLoadTriggeredRef = useRef(false);
+  const previousFilterRef = useRef<string | null>(null);
+  const loadListingsRef = useRef(loadListings);
+  const initialLoadRequestIdRef = useRef<string | null>(null);
+  const isInitialLoadInProgressRef = useRef(false);
+  
+  // Keep loadListings ref in sync
+  useEffect(() => {
+    loadListingsRef.current = loadListings;
+  }, [loadListings]);
+  
   // Initial load - wait for URL to be parsed first
+  // Only depends on urlParsed, not filter, to prevent duplicate calls
   useEffect(() => {
     if (!urlParsed) return;
     if (listingsLoadedRef.current) return;
+    if (initialLoadTriggeredRef.current) return; // Prevent duplicate initial loads
+    if (isInitialLoadInProgressRef.current) return; // Prevent concurrent initial loads
+    
+    // Mark initial load as in progress
+    isInitialLoadInProgressRef.current = true;
+    initialLoadTriggeredRef.current = true;
     listingsLoadedRef.current = true;
-    loadListings(1, false);
-  }, [urlParsed, loadListings, listingsLoadedRef]);
+    
+    // Generate a unique request ID for this initial load
+    const requestId = `initial-${Date.now()}-${Math.random()}`;
+    initialLoadRequestIdRef.current = requestId;
+    
+    // Store initial filter state as JSON string for comparison
+    previousFilterRef.current = JSON.stringify(filter);
+    
+    // Use the request ID to ensure we only process this specific request
+    loadListingsRef.current(1, false)
+      .then(() => {
+        // Only clear the request ID if this is still the current initial load
+        if (initialLoadRequestIdRef.current === requestId) {
+          initialLoadRequestIdRef.current = null;
+        }
+        isInitialLoadInProgressRef.current = false;
+      })
+      .catch(() => {
+        isInitialLoadInProgressRef.current = false;
+      });
+  }, [urlParsed]); // Removed filter from dependencies
   
   // Debounced API call when filters change (after initial load)
   // Allow API calls while modal is open (filters update in real-time)
   // Skip API call only when modal is being closed
   useEffect(() => {
-    if (isInitialFilterSetRef.current && !listingsLoadedRef.current) {
-      return;
-    }
+    // Don't run if initial load hasn't completed yet
     if (!listingsLoadedRef.current || !urlParsed) return;
+    
+    // Don't run if this is the initial load (it's handled by the initial load effect)
+    if (!initialLoadTriggeredRef.current) return;
+    
+    // Don't run if initial load request is still in progress
+    if (initialLoadRequestIdRef.current !== null) return;
     
     // Don't trigger API call if modal is being closed
     if (isModalClosingRef.current) {
       return;
     }
+    
+    // Check if filter actually changed (compare with previous filter)
+    const currentFilterString = JSON.stringify(filter);
+    if (previousFilterRef.current === currentFilterString) {
+      return; // Filter hasn't changed, no need to reload
+    }
+    
+    // Update previous filter
+    previousFilterRef.current = currentFilterString;
     
     if (debounceTimeoutRef.current) {
       clearTimeout(debounceTimeoutRef.current);
@@ -119,7 +170,7 @@ export default function HomeView() {
     
     debounceTimeoutRef.current = setTimeout(() => {
       // Double check the flag before making the API call
-      if (!isModalClosingRef.current) {
+      if (!isModalClosingRef.current && initialLoadRequestIdRef.current === null) {
         loadListings(1, false);
       }
     }, 500);
@@ -129,7 +180,7 @@ export default function HomeView() {
         clearTimeout(debounceTimeoutRef.current);
       }
     };
-  }, [filter, loadListings, listingsLoadedRef, urlParsed, isInitialFilterSetRef]);
+  }, [filter, loadListings, urlParsed]);
   
   // Client-side filtering for refinement
   const filteredListings = useMemo(() => {
