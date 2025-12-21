@@ -43,8 +43,14 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('moderation_queue.read')
   @ApiOperation({ summary: 'Get moderation queue' })
-  async getModerationQueue(@Query('status') status?: ListingStatus) {
-    return this.adminService.getModerationQueue(status);
+  async getModerationQueue(
+    @Query('status') status?: ListingStatus,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const pageNum = page ? parseInt(page, 10) || 1 : 1;
+    const limitNum = limit ? Math.min(parseInt(limit, 10) || 20, 100) : 20;
+    return this.adminService.getModerationQueue(status, pageNum, limitNum);
   }
 
   @Post('listings/:id/approve')

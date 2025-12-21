@@ -110,17 +110,21 @@ export async function getCurrentUser(): Promise<User> {
 
 export async function getModerationQueue(
   status?: ListingStatus,
-): Promise<ListingResponse[]> {
-  const response = await api.get('/admin/moderation-queue', {
-    params: status ? { status } : {},
-  });
+  page?: number,
+  limit?: number,
+): Promise<PaginatedResponse<ListingResponse>> {
+  const params: any = {};
+  if (status) params.status = status;
+  if (page) params.page = page;
+  if (limit) params.limit = limit;
+  const response = await api.get('/admin/moderation-queue', { params });
   return response.data;
 }
 
 export async function getPendingListingsCount(): Promise<number> {
   try {
-    const listings = await getModerationQueue(ListingStatus.PENDING);
-    return listings.length;
+    const response = await getModerationQueue(ListingStatus.PENDING, 1, 1);
+    return response.total || 0;
   } catch (error) {
     console.error('Error fetching pending listings count:', error);
     return 0;

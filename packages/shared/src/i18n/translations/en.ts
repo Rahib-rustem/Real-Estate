@@ -50,6 +50,13 @@ export const en = {
     all: 'All',
     optional: 'Optional',
     notAvailable: 'N/A',
+    loadMore: 'Load More',
+    loadingMore: 'Loading more...',
+    allLoaded: 'All listings shown',
+    showing: 'Showing',
+    to: 'to',
+    of: 'of',
+    results: 'results',
   },
   auth: {
     login: 'Login',

@@ -83,23 +83,26 @@ interface ScrapedListingWithImages {
 }
 
 // Bina.az URL configurations for different property types
+// Köhnə tikili (Old construction) is typically in "menziller" category, we'll scrape both new and old
 const SCRAPE_CONFIGS = [
-  // Sale listings
-  { url: 'https://bina.az/alqi-satqi/menziller', listingType: ListingType.SALE, propertyCategory: PropertyCategory.APARTMENTS, name: 'Satıram - Mənzil' },
-  { url: 'https://bina.az/alqi-satqi/yeni-tikili', listingType: ListingType.SALE, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, name: 'Satıram - Yeni tikili' },
-  { url: 'https://bina.az/alqi-satqi/heyet-evi', listingType: ListingType.SALE, propertyCategory: PropertyCategory.HOUSES, name: 'Satıram - Həyət evi' },
-  { url: 'https://bina.az/alqi-satqi/ofis', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Satıram - Ofis' },
-  { url: 'https://bina.az/alqi-satqi/qaraj', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Satıram - Qaraj' },
-  { url: 'https://bina.az/alqi-satqi/obyekt', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Satıram - Obyekt' },
-  { url: 'https://bina.az/alqi-satqi/torpaq', listingType: ListingType.SALE, propertyCategory: PropertyCategory.LAND, name: 'Satıram - Torpaq' },
+  // Sale listings - Satıram
+  // Pattern: https://bina.az/{location}/{sale or rent}/{category}
+  { url: 'https://bina.az/baki/alqi-satqi/menziller', listingType: ListingType.SALE, propertyCategory: PropertyCategory.APARTMENTS, name: 'Satıram - Köhnə tikili (Mənzil)' },
+  { url: 'https://bina.az/baki/alqi-satqi/menziller/yeni-tikili', listingType: ListingType.SALE, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, name: 'Satıram - Yeni tikili' },
+  { url: 'https://bina.az/baki/alqi-satqi/heyet-evleri', listingType: ListingType.SALE, propertyCategory: PropertyCategory.HOUSES, name: 'Satıram - Həyət evi/Bağ evi' },
+  { url: 'https://bina.az/baki/alqi-satqi/ofisler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Satıram - Ofis' },
+  { url: 'https://bina.az/baki/alqi-satqi/qarajlar', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Satıram - Qaraj' },
+  { url: 'https://bina.az/baki/alqi-satqi/obyektler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Satıram - Obyekt' },
+  { url: 'https://bina.az/baki/alqi-satqi/torpaq', listingType: ListingType.SALE, propertyCategory: PropertyCategory.LAND, name: 'Satıram - Torpaq' },
   
-  // Rent listings
-  { url: 'https://bina.az/kiraye/menziller', listingType: ListingType.RENT, propertyCategory: PropertyCategory.APARTMENTS, name: 'Kirayə verirəm - Mənzil' },
-  { url: 'https://bina.az/kiraye/yeni-tikili', listingType: ListingType.RENT, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, name: 'Kirayə verirəm - Yeni tikili' },
-  { url: 'https://bina.az/kiraye/heyet-evi', listingType: ListingType.RENT, propertyCategory: PropertyCategory.HOUSES, name: 'Kirayə verirəm - Həyət evi' },
-  { url: 'https://bina.az/kiraye/ofis', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Kirayə verirəm - Ofis' },
-  { url: 'https://bina.az/kiraye/qaraj', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Kirayə verirəm - Qaraj' },
-  { url: 'https://bina.az/kiraye/obyekt', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Kirayə verirəm - Obyekt' },
+  // Rent listings - Kirayə verirəm
+  { url: 'https://bina.az/baki/kiraye/menziller', listingType: ListingType.RENT, propertyCategory: PropertyCategory.APARTMENTS, name: 'Kirayə verirəm - Köhnə tikili (Mənzil)' },
+  { url: 'https://bina.az/baki/kiraye/menziller/yeni-tikili', listingType: ListingType.RENT, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, name: 'Kirayə verirəm - Yeni tikili' },
+  { url: 'https://bina.az/baki/kiraye/heyet-evleri', listingType: ListingType.RENT, propertyCategory: PropertyCategory.HOUSES, name: 'Kirayə verirəm - Həyət evi/Bağ evi' },
+  { url: 'https://bina.az/baki/kiraye/ofisler', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Kirayə verirəm - Ofis' },
+  { url: 'https://bina.az/baki/kiraye/qarajlar', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Kirayə verirəm - Qaraj' },
+  { url: 'https://bina.az/baki/kiraye/obyektler', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Kirayə verirəm - Obyekt' },
+  { url: 'https://bina.az/baki/kiraye/torpaq', listingType: ListingType.RENT, propertyCategory: PropertyCategory.LAND, name: 'Kirayə verirəm - Torpaq' },
 ];
 
 function generateUniqueMobileNumber(existingNumbers: Set<string>): string {
@@ -118,8 +121,15 @@ async function scrapeListingDetails(page: any, listingUrl: string): Promise<Scra
   const images: ScrapedImage[] = [];
   
   try {
-    await page.goto(listingUrl, { waitUntil: 'networkidle2', timeout: 30000 });
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    // Check if page is still valid
+    try {
+      await page.url();
+    } catch (e) {
+      throw new Error('Page is detached');
+    }
+    
+    await page.goto(listingUrl, { waitUntil: 'networkidle2', timeout: 20000 });
+    await new Promise(resolve => setTimeout(resolve, 1500)); // Reduced delay for faster scraping
     
     const content = await page.content();
     const cheerioModule = cheerio.default || cheerio;
@@ -214,49 +224,123 @@ function parsePrice(priceText: string): number {
 
 async function scrapeFromUrl(
   page: any,
+  browser: any,
   config: typeof SCRAPE_CONFIGS[0],
   countPerType: number
 ): Promise<ScrapedListingWithImages[]> {
   const listings: ScrapedListingWithImages[] = [];
   let pageNum = 1;
-  const maxPages = 3; // Limit pages per type
+  const maxPages = 200; // Maximum pages to scrape per category (increased for 1000+ listings)
+  let consecutiveEmptyPages = 0; // Track consecutive empty pages
+  let consecutiveErrors = 0; // Track consecutive errors
+  let currentPage = page; // Use local variable for page
   
   console.log(`\n📋 Scraping: ${config.name} (target: ${countPerType} listings)`);
   
+  // Helper to recreate page if detached
+  const getValidPage = async (): Promise<any> => {
+    try {
+      await currentPage.url(); // Test if page is still valid
+      return currentPage;
+    } catch (e) {
+      console.log(`   🔄 Page detached, recreating...`);
+      try {
+        if (currentPage && !currentPage.isClosed()) {
+          await currentPage.close().catch(() => {});
+        }
+        currentPage = await browser.newPage();
+        await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+        return currentPage;
+      } catch (recreateError) {
+        console.log(`   ❌ Failed to recreate page: ${recreateError}`);
+        throw recreateError;
+      }
+    }
+  };
+  
   try {
     while (listings.length < countPerType && pageNum <= maxPages) {
+      // Stop if too many consecutive errors
+      if (consecutiveErrors >= 10) {
+        console.log(`   ⚠️  Too many consecutive errors (${consecutiveErrors}), stopping this category`);
+        break;
+      }
+      
       const url = `${config.url}?page=${pageNum}`;
       console.log(`   📄 Page ${pageNum}...`);
       
       try {
-        await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
-        await new Promise(resolve => setTimeout(resolve, 3000));
+        // Ensure page is valid before using
+        currentPage = await getValidPage();
         
-        await page.waitForSelector('a[href*="/items/"]', { timeout: 10000 }).catch(() => {});
-      } catch (error) {
-        console.log(`   ⚠️  Error loading page: ${error}`);
-        break;
+        await currentPage.goto(url, { waitUntil: 'networkidle2', timeout: 25000 });
+        await new Promise(resolve => setTimeout(resolve, 2000)); // Reduced delay
+        
+        // Wait for content to load, but don't fail if selector not found immediately
+        await currentPage.waitForSelector('a[href*="/items/"]', { timeout: 8000 }).catch(() => {
+          // Continue anyway, we'll check in the parsing step
+        });
+        
+        consecutiveErrors = 0; // Reset on success
+      } catch (error: any) {
+        consecutiveErrors++;
+        const errorMsg = error?.message || String(error);
+        console.log(`   ⚠️  Error loading page ${pageNum}: ${errorMsg}`);
+        
+        // If detached, try to recreate
+        if (errorMsg.includes('detached') || errorMsg.includes('Frame')) {
+          try {
+            currentPage = await getValidPage();
+          } catch (recreateError) {
+            // If recreation fails, skip this page
+            pageNum++;
+            continue;
+          }
+        }
+        
+        // Don't break, try next page
+        pageNum++;
+        continue;
       }
       
-      const content = await page.content();
+      const content = await currentPage.content();
       const cheerioModule = cheerio.default || cheerio;
       const $ = cheerioModule.load(content);
       
-      const itemSelectors = ['.items-i', '.item', '[data-item-id]', 'article'];
+      // Try multiple selectors to find listings
+      const itemSelectors = [
+        '.items-i', 
+        '.item', 
+        '[data-item-id]', 
+        'article',
+        'a[href*="/items/"]',
+        '.product-item',
+        '[class*="item"]',
+        '[class*="product"]'
+      ];
       let items: any = null;
       
       for (const selector of itemSelectors) {
         items = $(selector);
-        if (items.length > 0) break;
+        if (items.length > 0) {
+          console.log(`   📌 Found ${items.length} items using selector: ${selector}`);
+          break;
+        }
+      }
+      
+      // If still no items, try finding by link and getting parent containers
+      if (!items || items.length === 0) {
+        const links = $('a[href*="/items/"]');
+        if (links.length > 0) {
+          items = links.map((_, el) => $(el).closest('div').parent().get(0) || el).filter((_, el) => el);
+          console.log(`   📌 Found ${items.length} items via links`);
+        }
       }
       
       if (!items || items.length === 0) {
-        items = $('a[href*="/items/"]').closest('div').parent();
-      }
-      
-      if (!items || items.length === 0) {
-        console.log('   ⚠️  No listings found');
-        break;
+        console.log(`   ⚠️  No listings found on page ${pageNum}, trying next page...`);
+        pageNum++;
+        continue;
       }
       
       const pageListings: ScrapedListingWithImages[] = [];
@@ -266,18 +350,52 @@ async function scrapeFromUrl(
         
         try {
           const $el = $(element);
-          const link = $el.find('a[href*="/items/"]').first();
+          
+          // Determine if element is the link itself or contains a link
+          let link: any;
+          let $container: any;
+          
+          if ($el.is('a[href*="/items/"]')) {
+            // Element is the link itself
+            link = $el;
+            // Try to find a good container, but if not found, use the link itself
+            const closestContainer = $el.closest('.items-i, .item, article, [class*="item"], [class*="product"]');
+            $container = closestContainer.length > 0 ? closestContainer : $el.parent().length > 0 ? $el.parent() : $el;
+          } else {
+            // Element contains a link
+            link = $el.find('a[href*="/items/"]').first();
+            if (link.length === 0) {
+              link = $el.closest('a[href*="/items/"]');
+            }
+            // Use the element as container
+            $container = $el;
+          }
+          
+          if (link.length === 0) return;
+          
           const href = link.attr('href') || '';
           const listingIdMatch = href.match(/\/items\/(\d+)/);
           const listingId = listingIdMatch ? listingIdMatch[1] : null;
           
-          if (!listingId) return;
-          
-          let title = link.text().trim();
-          if (!title || title.length < 10) {
-            title = link.find('img').attr('alt') || '';
+          if (!listingId) {
+            console.log(`   ⚠️  No listing ID found for href: ${href.substring(0, 50)}`);
+            return;
           }
-          if (!title) {
+          
+          // Skip if we already have this listing
+          if (listings.some(l => l.listingUrl && l.listingUrl.includes(listingId))) return;
+          
+          // Extract title - try multiple methods
+          let title = link.text().trim() || 
+                     link.find('img').attr('alt') || 
+                     $container.find('[class*="title"]').text().trim() ||
+                     $container.find('h1, h2, h3, h4').first().text().trim() ||
+                     '';
+          
+          // Clean title
+          title = title.replace(/\s+/g, ' ').trim();
+          
+          if (!title || title.length < 5) {
             title = `${config.propertyCategory === PropertyCategory.APARTMENTS ? 'Mənzil' : 
                      config.propertyCategory === PropertyCategory.HOUSES ? 'Həyət evi' :
                      config.propertyCategory === PropertyCategory.NEW_CONSTRUCTION ? 'Yeni tikili' :
@@ -285,35 +403,93 @@ async function scrapeFromUrl(
                      config.propertyCategory === PropertyCategory.LAND ? 'Torpaq' : 'Əmlak'} №${listingId}`;
           }
           
-          const priceText = $el.find('[class*="price"]').first().text().trim() ||
-                           $el.text().match(/(\d+\s*\d+)\s*₼?/)?.[1] ||
-                           '0';
-          const price = parsePrice(priceText);
+          // Extract price - try multiple methods
+          const priceSelectors = [
+            '[class*="price"]',
+            '[class*="qiymet"]',
+            '[class*="cost"]',
+            '.price',
+            '.qiymet'
+          ];
           
-          if (price === 0 || price < 100) return;
-          
-          let district = '';
-          const locationText = $el.find('[class*="location"]').text().trim() ||
-                             $el.text().match(/([A-Za-zəğıöüçşƏĞIÖÜÇŞ\s]+(?:m\.|q\.|r\.))/)?.[1] ||
-                             '';
-          
-          if (locationText) {
-            district = locationText.trim();
+          let priceText = '';
+          for (const selector of priceSelectors) {
+            priceText = $container.find(selector).first().text().trim();
+            if (priceText) break;
           }
           
-          const fullText = $el.text();
-          const roomMatch = fullText.match(/(\d+)\s*otaqlı/i);
+          // If no price found with selectors, try regex on container text
+          if (!priceText) {
+            const priceMatch = $container.text().match(/(\d{1,3}(?:\s*\d{3})*)\s*₼/);
+            if (priceMatch) {
+              priceText = priceMatch[1].replace(/\s+/g, '');
+            }
+          }
+          
+          // If still no price, try link text
+          if (!priceText) {
+            const linkPriceMatch = link.text().match(/(\d{1,3}(?:\s*\d{3})*)\s*₼/);
+            if (linkPriceMatch) {
+              priceText = linkPriceMatch[1].replace(/\s+/g, '');
+            }
+          }
+          
+          const price = parsePrice(priceText || '0');
+          
+          // Only skip if price is 0 (not found) - be more lenient with price validation
+          if (price === 0) {
+            // Debug: log first few failures to understand the issue
+            if (listings.length < 3) {
+              console.log(`   🔍 Debug - Listing ${listingId}: priceText="${priceText}", container text length=${$container.text().length}`);
+            }
+            return;
+          }
+          
+          // Extract location/district
+          let district = '';
+          const locationSelectors = [
+            '[class*="location"]',
+            '[class*="yer"]',
+            '[class*="address"]',
+            '.location',
+            '.yer'
+          ];
+          
+          for (const selector of locationSelectors) {
+            const locText = $container.find(selector).first().text().trim();
+            if (locText) {
+              district = locText;
+              break;
+            }
+          }
+          
+          // If no location found, try regex
+          if (!district) {
+            const locationMatch = $container.text().match(/([A-Za-zəğıöüçşƏĞIÖÜÇŞ\s]+(?:m\.|q\.|r\.|məhəllə|rayon))/i);
+            if (locationMatch) {
+              district = locationMatch[1].trim();
+            }
+          }
+          
+          // Extract property details from container text
+          const fullText = $container.text();
+          
+          // Room count
+          const roomMatch = fullText.match(/(\d+)\s*otaqlı/i) || fullText.match(/(\d+)\s*otaq/i);
           const roomCount = roomMatch ? parseInt(roomMatch[1]) : undefined;
           
-          const areaMatch = fullText.match(/(\d+(?:[.,]\d+)?)\s*m[²2]/i);
+          // Area
+          const areaMatch = fullText.match(/(\d+(?:[.,]\d+)?)\s*m[²2]/i) || fullText.match(/(\d+(?:[.,]\d+)?)\s*m\s*²/i);
           const area = areaMatch ? parseFloat(areaMatch[1].replace(',', '.')) : undefined;
           
-          const floorMatch = fullText.match(/(\d+)\/(\d+)\s*mərtəbə/i);
+          // Floor
+          const floorMatch = fullText.match(/(\d+)\/(\d+)\s*mərtəbə/i) || fullText.match(/(\d+)\s*\/\s*(\d+)/);
           const floor = floorMatch ? parseInt(floorMatch[1]) : undefined;
           const totalFloors = floorMatch ? parseInt(floorMatch[2]) : undefined;
           
+          // Extract thumbnail image
           let thumbnailUrl: string | undefined = undefined;
-          const imgElement = $el.find('img').first();
+          const imgElement = $container.find('img').first();
           if (imgElement.length > 0) {
             thumbnailUrl = imgElement.attr('src') ||
                           imgElement.attr('data-src') ||
@@ -364,26 +540,47 @@ async function scrapeFromUrl(
         }
       });
       
-      // Scrape images for listings from this page
-      for (const listing of pageListings) {
+      // Scrape images for listings from this page (batch process)
+      console.log(`   🖼️  Scraping images for ${pageListings.length} listings...`);
+      for (let i = 0; i < pageListings.length; i++) {
+        const listing = pageListings[i];
         if (listing.listingUrl) {
           try {
-            const allImages = await scrapeListingDetails(page, listing.listingUrl);
+            // Ensure page is still valid before scraping images
+            currentPage = await getValidPage();
+            const allImages = await scrapeListingDetails(currentPage, listing.listingUrl);
             if (allImages.length > 0) {
               listing.imageUrls = allImages;
               if (listing.imageUrls.length > 0) {
                 listing.imageUrls[0].isPrimary = true;
               }
             }
-            await new Promise(resolve => setTimeout(resolve, 500));
+            // Reduced delay for faster scraping
+            if (i < pageListings.length - 1) {
+              await new Promise(resolve => setTimeout(resolve, 300));
+            }
           } catch (error) {
             // If image scraping fails, listing will have empty imageUrls
+            console.log(`   ⚠️  Failed to scrape images for listing: ${listing.title.substring(0, 30)}...`);
           }
         }
       }
       
+      console.log(`   ✅ Page ${pageNum}: Found ${pageListings.length} listings (Total: ${listings.length}/${countPerType})`);
+      
+      // Track consecutive empty pages
+      if (pageListings.length === 0) {
+        consecutiveEmptyPages++;
+        if (consecutiveEmptyPages >= 5) {
+          console.log(`   ⚠️  No listings found for 5 consecutive pages, moving to next category`);
+          break;
+        }
+      } else {
+        consecutiveEmptyPages = 0; // Reset counter if we found listings
+      }
+      
       pageNum++;
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise(resolve => setTimeout(resolve, 1500)); // Reduced delay
     }
   } catch (error) {
     console.error(`   ❌ Error scraping ${config.name}: ${error}`);
@@ -598,10 +795,17 @@ async function main() {
   await loadDependencies();
   console.log('🚀 Starting comprehensive test data scraper...\n');
   
-  // Scrape 5-8 listings per type to cover all cases
-  const countPerType = 6;
+  // Scrape at least 15 listings per type to reach 200+ total
+  // 14 types * 15 = 210 listings minimum
+  // Target: 1000+ listings total
+  // 14 types (7 sale + 7 rent) * 75 per type = 1050 listings
+  const countPerType = 75;
   const totalTarget = SCRAPE_CONFIGS.length * countPerType;
-  console.log(`📊 Target: ${totalTarget} listings across ${SCRAPE_CONFIGS.length} types\n`);
+  console.log(`📊 Target: ${totalTarget}+ listings across ${SCRAPE_CONFIGS.length} types\n`);
+  console.log(`📋 Coverage:`);
+  console.log(`   - Sale (Satıram) & Rent (Kirayə verirəm)`);
+  console.log(`   - Yeni tikili, Köhnə tikili, Həyət evi/Bağ evi, Ofis, Qaraj, Obyekt, Torpaq`);
+  console.log(`   - Different locations (Bakı and districts)\n`);
   
   const puppeteerModule = puppeteer.default || puppeteer;
   const browser = await puppeteerModule.launch({
@@ -617,7 +821,7 @@ async function main() {
   try {
     // Scrape from all URL configurations
     for (const config of SCRAPE_CONFIGS) {
-      const listings = await scrapeFromUrl(page, config, countPerType);
+      const listings = await scrapeFromUrl(page, browser, config, countPerType);
       allListings.push(...listings);
       
       // Delay between different types
@@ -655,4 +859,5 @@ async function main() {
 }
 
 main();
+
 

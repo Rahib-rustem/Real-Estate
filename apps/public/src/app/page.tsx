@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { ListingCard } from '@/components/ListingCard';
 import { getListings, getAllCities, getDistrictsByCity, getTownshipsByCity, getAllMetroStations, getAllLandmarks, cityHasDistrictsOrTownships, City, District, Township, MetroStation, Landmark } from '@/lib/api';
 import { ListingResponse, ListingType, PropertyCategory } from '@apartments/shared';
+import { useI18n } from '@/contexts/I18nContext';
 
 type FilterState = {
   search: string;
@@ -39,12 +40,20 @@ type FilterState = {
 
 
 export default function Home() {
+  const { t } = useI18n();
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const listingsLoadedRef = useRef(false);
   const locationsLoadedRef = useRef(false);
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const observerTarget = useRef<HTMLDivElement | null>(null);
+  const ITEMS_PER_PAGE = 20;
   const [showFilters, setShowFilters] = useState(false);
   const [showLocation, setShowLocation] = useState(false);
   const [showCityModal, setShowCityModal] = useState(false);
@@ -63,11 +72,14 @@ export default function Home() {
   const [citySearch, setCitySearch] = useState('');
   const [metroStations, setMetroStations] = useState<MetroStation[]>([]);
   const [landmarks, setLandmarks] = useState<Landmark[]>([]);
+  // Track if user has explicitly selected a listing type (for filtering)
+  const [listingTypeFilter, setListingTypeFilter] = useState<'sale' | 'rent' | null>(null);
+  
   const [filter, setFilter] = useState<FilterState>({
     search: '',
     cities: [], // No default city selected
-    listingType: 'sale',
-    propertyCategory: PropertyCategory.APARTMENTS,
+    listingType: 'sale', // UI default for tab display only
+    propertyCategory: null, // Show all property categories by default
     commercialType: null,
     buildingType: null,
     officeType: null,
@@ -94,66 +106,94 @@ export default function Home() {
     listingId: undefined,
   });
 
+  // Build API filters helper function
+  const buildApiFilters = (page: number) => {
+    const apiFilters: any = {
+      page,
+      limit: ITEMS_PER_PAGE,
+      // Don't send listingType by default - show all listings (sale + rent)
+      // Only send listingType if user explicitly selects a tab (not the default 'sale')
+      // For now, we'll keep the UI default as 'sale' but not filter by it in API
+      // This way users see all listings by default
+      propertyCategory: filter.propertyCategory || undefined,
+      minPrice: filter.minPrice,
+      maxPrice: filter.maxPrice,
+      cities: filter.cities && filter.cities.length > 0 ? filter.cities : undefined,
+      district: filter.district,
+      search: filter.search || undefined,
+      sortBy: filter.sortBy,
+      sortOrder: filter.sortOrder,
+      // Only send listingType if user explicitly selected a tab
+      listingType: listingTypeFilter ? (listingTypeFilter === 'sale' ? ListingType.SALE : ListingType.RENT) : undefined,
+      roomCount: filter.rooms && filter.rooms.length === 1 && typeof filter.rooms[0] === 'number' ? filter.rooms[0] : undefined,
+      minArea: filter.minArea,
+      maxArea: filter.maxArea,
+      minLandAreaSot: filter.minLandAreaSot,
+      maxLandAreaSot: filter.maxLandAreaSot,
+      minFloor: filter.minFloor,
+      maxFloor: filter.maxFloor,
+      renovationStatus: filter.renovation && filter.renovation !== 'any' ? filter.renovation : undefined,
+      hasTitleDeed: filter.hasTitleDeed || undefined,
+      hasMortgage: filter.hasMortgage || undefined,
+      rentalType: filter.rentalType || undefined,
+      officeType: filter.officeType || undefined,
+      excludeFirstFloor: filter.excludeFirstFloor || undefined,
+      excludeTopFloor: filter.excludeTopFloor || undefined,
+      onlyTopFloor: filter.onlyTopFloor || undefined,
+      onlyDevelopers: filter.onlyDevelopers || undefined,
+      listingId: filter.listingId,
+    };
+    
+    // Remove undefined values
+    Object.keys(apiFilters).forEach((key) => {
+      if (apiFilters[key] === undefined) {
+        delete apiFilters[key];
+      }
+    });
+    
+    return apiFilters;
+  };
+
+  // Load listings function - wrapped in useCallback to avoid stale closures
+  const loadListings = useCallback(async (page: number, append: boolean = false) => {
+    try {
+      if (!append) {
+        setLoading(true);
+      } else {
+        setLoadingMore(true);
+      }
+      setError(null);
+      
+      const apiFilters = buildApiFilters(page);
+      const response = await getListings(apiFilters);
+      
+      if (append) {
+        setListings(prev => [...prev, ...(response.data || [])]);
+      } else {
+        setListings(response.data || []);
+        setCurrentPage(1);
+      }
+      
+      setTotalPages(response.totalPages || 1);
+      setTotalCount(response.total || 0);
+      setHasMore(page < (response.totalPages || 1));
+      setCurrentPage(page);
+  } catch (err) {
+    console.error(err);
+      setError('Failed to load listings');
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  }, [filter]);
+
   // Initial load - only once on mount
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     // Prevent duplicate calls in React StrictMode
     if (listingsLoadedRef.current) return;
     listingsLoadedRef.current = true;
-
-    async function load() {
-      try {
-        setLoading(true);
-        setError(null);
-        // Build API filters from current filter state
-        const apiFilters: any = {
-          page: 1,
-          limit: 500,
-          listingType: filter.listingType === 'sale' ? ListingType.SALE : ListingType.RENT,
-          propertyCategory: filter.propertyCategory || undefined,
-          minPrice: filter.minPrice,
-          maxPrice: filter.maxPrice,
-          cities: filter.cities && filter.cities.length > 0 ? filter.cities : undefined,
-          district: filter.district,
-          search: filter.search || undefined,
-          sortBy: filter.sortBy,
-          sortOrder: filter.sortOrder,
-          roomCount: filter.rooms && filter.rooms.length === 1 && typeof filter.rooms[0] === 'number' ? filter.rooms[0] : undefined,
-          minArea: filter.minArea,
-          maxArea: filter.maxArea,
-          minLandAreaSot: filter.minLandAreaSot,
-          maxLandAreaSot: filter.maxLandAreaSot,
-          minFloor: filter.minFloor,
-          maxFloor: filter.maxFloor,
-          renovationStatus: filter.renovation && filter.renovation !== 'any' ? filter.renovation : undefined,
-          hasTitleDeed: filter.hasTitleDeed || undefined,
-          hasMortgage: filter.hasMortgage || undefined,
-          rentalType: filter.rentalType || undefined,
-          officeType: filter.officeType || undefined,
-          excludeFirstFloor: filter.excludeFirstFloor || undefined,
-          excludeTopFloor: filter.excludeTopFloor || undefined,
-          onlyTopFloor: filter.onlyTopFloor || undefined,
-          onlyDevelopers: filter.onlyDevelopers || undefined,
-          listingId: filter.listingId,
-        };
-        
-        // Remove undefined values
-        Object.keys(apiFilters).forEach((key) => {
-          if (apiFilters[key] === undefined) {
-            delete apiFilters[key];
-          }
-        });
-
-        const response = await getListings(apiFilters);
-        setListings(response.data || []);
-      } catch (err) {
-        console.error(err);
-        setError('Failed to load listings');
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
+    loadListings(1, false);
   }, []);
 
   // Debounced API call when filters change (after initial load)
@@ -170,57 +210,8 @@ export default function Home() {
     setLoading(true);
 
     // Debounce API call by 500ms
-    debounceTimeoutRef.current = setTimeout(async () => {
-      try {
-        setError(null);
-        // Build API filters from current filter state
-        const apiFilters: any = {
-          page: 1,
-          limit: 500,
-          listingType: filter.listingType === 'sale' ? ListingType.SALE : ListingType.RENT,
-          propertyCategory: filter.propertyCategory || undefined,
-          minPrice: filter.minPrice,
-          maxPrice: filter.maxPrice,
-          cities: filter.cities && filter.cities.length > 0 ? filter.cities : undefined,
-          district: filter.district,
-          search: filter.search || undefined,
-          sortBy: filter.sortBy,
-          sortOrder: filter.sortOrder,
-          roomCount: filter.rooms && filter.rooms.length === 1 && typeof filter.rooms[0] === 'number' ? filter.rooms[0] : undefined,
-          minArea: filter.minArea,
-          maxArea: filter.maxArea,
-          minLandAreaSot: filter.minLandAreaSot,
-          maxLandAreaSot: filter.maxLandAreaSot,
-          minFloor: filter.minFloor,
-          maxFloor: filter.maxFloor,
-          renovationStatus: filter.renovation && filter.renovation !== 'any' ? filter.renovation : undefined,
-          hasTitleDeed: filter.hasTitleDeed || undefined,
-          hasMortgage: filter.hasMortgage || undefined,
-          rentalType: filter.rentalType || undefined,
-          officeType: filter.officeType || undefined,
-          excludeFirstFloor: filter.excludeFirstFloor || undefined,
-          excludeTopFloor: filter.excludeTopFloor || undefined,
-          onlyTopFloor: filter.onlyTopFloor || undefined,
-          onlyDevelopers: filter.onlyDevelopers || undefined,
-          listingId: filter.listingId,
-        };
-        
-        // Remove undefined values
-        Object.keys(apiFilters).forEach((key) => {
-          if (apiFilters[key] === undefined) {
-            delete apiFilters[key];
-          }
-        });
-
-        const response = await getListings(apiFilters);
-        setListings(response.data || []);
-      } catch (err) {
-        console.error('Failed to load filtered listings:', err);
-        setError('Failed to load listings');
-        // Keep existing listings on error (fallback to client-side filtering)
-      } finally {
-        setLoading(false);
-      }
+    debounceTimeoutRef.current = setTimeout(() => {
+      loadListings(1, false);
     }, 500); // 500ms debounce
 
     // Cleanup timeout on unmount or filter change
@@ -229,35 +220,33 @@ export default function Home() {
         clearTimeout(debounceTimeoutRef.current);
       }
     };
-  }, [
-    filter.listingType,
-    filter.propertyCategory,
-    filter.commercialType,
-    filter.minPrice,
-    filter.maxPrice,
-    filter.cities,
-    filter.district,
-    filter.search,
-    filter.sortBy,
-    filter.sortOrder,
-    filter.minArea,
-    filter.maxArea,
-    filter.minLandAreaSot,
-    filter.maxLandAreaSot,
-    filter.minFloor,
-    filter.maxFloor,
-    filter.renovation,
-    filter.hasTitleDeed,
-    filter.hasMortgage,
-    filter.rentalType,
-    filter.officeType,
-    filter.excludeFirstFloor,
-    filter.excludeTopFloor,
-    filter.onlyTopFloor,
-    filter.onlyDevelopers,
-    filter.listingId,
-    filter.rooms, // Include rooms to trigger API call, but multiple selection is filtered client-side
-  ]);
+  }, [filter, loadListings]);
+
+  // Intersection Observer for infinite scroll
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loadingMore && !loading) {
+          const nextPage = currentPage + 1;
+          if (nextPage <= totalPages) {
+            loadListings(nextPage, true);
+          }
+        }
+      },
+      { threshold: 0.1, rootMargin: '100px' }
+    );
+
+    const currentTarget = observerTarget.current;
+    if (currentTarget && hasMore) {
+      observer.observe(currentTarget);
+    }
+
+    return () => {
+      if (currentTarget) {
+        observer.unobserve(currentTarget);
+      }
+    };
+  }, [hasMore, loadingMore, loading, currentPage, totalPages, loadListings]);
 
   // Load cities, districts, townships, metro stations, and landmarks
   useEffect(() => {
@@ -379,6 +368,7 @@ export default function Home() {
                       className={`w-full text-left px-4 py-3 hover:bg-gray-50 ${filter.listingType === 'sale' ? 'text-primary-900 font-semibold' : ''}`}
                       onClick={() => {
                         setFilter((p) => ({ ...p, listingType: 'sale' }));
+                        setListingTypeFilter('sale'); // Enable filtering
                         setShowListingType(false);
                       }}
                     >
@@ -388,6 +378,7 @@ export default function Home() {
                       className={`w-full text-left px-4 py-3 hover:bg-gray-50 ${filter.listingType === 'rent' ? 'text-primary-900 font-semibold' : ''}`}
                       onClick={() => {
                         setFilter((p) => ({ ...p, listingType: 'rent' }));
+                        setListingTypeFilter('rent'); // Enable filtering
                         setShowListingType(false);
                       }}
                     >
@@ -712,7 +703,7 @@ export default function Home() {
 
         {loading ? (
           <div className="text-center py-20 text-primary-700">Yüklənir...</div>
-        ) : filteredListings.length === 0 ? (
+        ) : listings.length === 0 ? (
           <div className="text-center py-20">
             <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -735,14 +726,45 @@ export default function Home() {
           <>
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-bold text-primary-900">
-                {filteredListings.length} elan mövcuddur
+                {t('common.showing')} {listings.length} {t('common.of')} {totalCount} {t('common.results')}{totalPages > 1 ? ` (${currentPage}/${totalPages})` : ''}
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {filteredListings.map((listing) => (
+              {listings.map((listing) => (
                 <ListingCard key={listing.id} listing={listing} />
               ))}
+            </div>
+
+            {/* Load More Button and Intersection Observer target */}
+            <div ref={observerTarget} className="h-20 flex flex-col items-center justify-center gap-4 py-8">
+              {hasMore && !loadingMore && (
+                <button
+                  onClick={() => {
+                    const nextPage = currentPage + 1;
+                    if (nextPage <= totalPages) {
+                      loadListings(nextPage, true);
+                    }
+                  }}
+                  className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800 transition-colors shadow-sm"
+                >
+                  {t('common.loadMore')}
+                </button>
+              )}
+              {loadingMore && (
+                <div className="flex items-center gap-2 text-primary-700">
+                  <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  <span>{t('common.loadingMore')}</span>
+                </div>
+              )}
+              {!hasMore && listings.length > 0 && (
+                <div className="text-center text-primary-600 py-4">
+                  <p>{t('common.allLoaded')}</p>
+                </div>
+              )}
             </div>
           </>
         )}
@@ -1454,7 +1476,10 @@ export default function Home() {
                 <label className="block text-sm font-semibold text-primary-800 mb-2">Alqı-satqı növü</label>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => setFilter((p) => ({ ...p, listingType: 'sale' }))}
+                    onClick={() => {
+                      setFilter((p) => ({ ...p, listingType: 'sale' }));
+                      setListingTypeFilter('sale'); // Enable filtering
+                    }}
                     className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
                       filter.listingType === 'sale' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                     }`}
@@ -1462,7 +1487,10 @@ export default function Home() {
                     Alış
                   </button>
                   <button
-                    onClick={() => setFilter((p) => ({ ...p, listingType: 'rent' }))}
+                    onClick={() => {
+                      setFilter((p) => ({ ...p, listingType: 'rent' }));
+                      setListingTypeFilter('rent'); // Enable filtering
+                    }}
                     className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
                       filter.listingType === 'rent' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                     }`}
@@ -1862,11 +1890,12 @@ export default function Home() {
             <div className="flex justify-between mt-6 pt-6 border-t">
               <button
                 onClick={() => {
+                  setListingTypeFilter(null); // Clear listing type filter to show all
                   setFilter({
                     search: '',
                     cities: [], // Clear cities to show "İstənilən şəhər"
                     listingType: 'sale',
-                    propertyCategory: PropertyCategory.APARTMENTS,
+                    propertyCategory: null, // Show all property categories
                     commercialType: null,
                     buildingType: null,
                     officeType: null,
@@ -1904,7 +1933,7 @@ export default function Home() {
                 onClick={() => setShowFilters(false)}
                 className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg"
               >
-                {filteredListings.length} elanı göstər
+                Elanları göstər
               </button>
             </div>
           </div>

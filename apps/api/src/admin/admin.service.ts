@@ -103,22 +103,38 @@ export class AdminService {
     return { deleted: listings.length };
   }
 
-  async getModerationQueue(status?: ListingStatus): Promise<Listing[]> {
+  async getModerationQueue(
+    status?: ListingStatus,
+    page: number = 1,
+    limit: number = 20,
+  ): Promise<PaginatedResponse<Listing>> {
     try {
       const where: any = {};
+      // Only filter by status if explicitly provided
+      // If status is undefined (when "all" is selected), return ALL listings
       if (status) {
         where.status = status;
-      } else {
-        where.status = ListingStatus.PENDING;
       }
+      // No else clause - when status is undefined, where is empty, so all listings are returned
 
-      const listings = await this.listingsRepository.find({
+      const skip = (page - 1) * limit;
+      const take = Math.min(limit, 100); // Max 100 per page
+
+      const [listings, total] = await this.listingsRepository.findAndCount({
         where,
         relations: ['address', 'media', 'owner'],
         order: { createdAt: 'ASC' },
+        skip,
+        take,
       });
 
-      return listings;
+      return {
+        data: listings,
+        total,
+        page,
+        limit: take,
+        totalPages: Math.ceil(total / take),
+      };
     } catch (error: any) {
       console.error('Error in getModerationQueue:', error);
       console.error('Error details:', {

@@ -19,18 +19,24 @@ export function ModerationQueue() {
   const [rejectingListingId, setRejectingListingId] = useState<string | null>(null);
   const [showApproveModal, setShowApproveModal] = useState(false);
   const [approvingListingId, setApprovingListingId] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(20);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
 
   useEffect(() => {
     loadListings();
-  }, [selectedStatus]);
+  }, [selectedStatus, currentPage]);
 
   async function loadListings() {
     try {
       setLoading(true);
       setError(null);
       const status = selectedStatus === 'all' ? undefined : selectedStatus;
-      const data = await getModerationQueue(status);
-      setListings(data);
+      const response = await getModerationQueue(status, currentPage, itemsPerPage);
+      setListings(response.data || []);
+      setTotalItems(response.total || 0);
+      setTotalPages(response.totalPages || 0);
     } catch (err) {
       setError(t('errors.generic'));
       console.error(err);
@@ -53,7 +59,12 @@ export function ModerationQueue() {
       showToast(t('listings.listingUpdated'), 'success');
       setShowApproveModal(false);
       setApprovingListingId(null);
-      await loadListings();
+      // Reset to first page if current page becomes empty
+      if (listings.length === 1 && currentPage > 1) {
+        setCurrentPage(1);
+      } else {
+        await loadListings();
+      }
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
@@ -82,7 +93,12 @@ export function ModerationQueue() {
       setShowRejectModal(false);
       setRejectReason('');
       setRejectingListingId(null);
-      await loadListings();
+      // Reset to first page if current page becomes empty
+      if (listings.length === 1 && currentPage > 1) {
+        setCurrentPage(1);
+      } else {
+        await loadListings();
+      }
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || t('errors.generic');
       showToast(errorMessage, 'error');
@@ -122,14 +138,16 @@ export function ModerationQueue() {
         </div>
         <select
           value={selectedStatus}
-          onChange={(e) => setSelectedStatus(e.target.value as ListingStatus | 'all')}
+          onChange={(e) => {
+            setSelectedStatus(e.target.value as ListingStatus | 'all');
+            setCurrentPage(1);
+          }}
           className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         >
           <option value="all">{t('common.all')}</option>
           <option value={ListingStatus.PENDING}>{t('listings.pending')}</option>
-          <option value={ListingStatus.APPROVED}>{t('listings.approved')}</option>
-          <option value={ListingStatus.REJECTED}>{t('listings.rejected')}</option>
           <option value={ListingStatus.PUBLISHED}>{t('listings.approved')}</option>
+          <option value={ListingStatus.REJECTED}>{t('listings.rejected')}</option>
         </select>
       </div>
 
@@ -174,7 +192,7 @@ export function ModerationQueue() {
                 </p>
 
                 <p className="text-gray-600 text-sm mb-3">
-                  📍 {listing.address.city}, {listing.address.country}
+                  📍 {listing.address.city}{listing.address.district ? `, ${listing.address.district}` : ''}
                 </p>
 
                 <p className="text-gray-700 text-sm line-clamp-3 mb-4">
@@ -232,6 +250,59 @@ export function ModerationQueue() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="mt-6 flex items-center justify-between bg-white rounded-lg shadow p-4">
+          <div className="text-sm text-gray-600">
+            {t('common.showing')} {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, totalItems)} {t('common.of')} {totalItems} {t('common.results')}
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage === 1 || loading}
+              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {t('common.previous')}
+            </button>
+            <div className="flex gap-1">
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                let pageNum: number;
+                if (totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (currentPage <= 3) {
+                  pageNum = i + 1;
+                } else if (currentPage >= totalPages - 2) {
+                  pageNum = totalPages - 4 + i;
+                } else {
+                  pageNum = currentPage - 2 + i;
+                }
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setCurrentPage(pageNum)}
+                    disabled={loading}
+                    className={`px-4 py-2 border rounded-lg ${
+                      currentPage === pageNum
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'border-gray-300 hover:bg-gray-50'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages || loading}
+              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {t('common.next')}
+            </button>
+          </div>
         </div>
       )}
 

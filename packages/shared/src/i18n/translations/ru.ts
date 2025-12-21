@@ -50,6 +50,13 @@ export const ru = {
     all: 'Все',
     optional: 'Необязательно',
     notAvailable: 'Н/Д',
+    loadMore: 'Загрузить еще',
+    loadingMore: 'Загрузка...',
+    allLoaded: 'Все объявления показаны',
+    showing: 'Показано',
+    to: 'до',
+    of: 'из',
+    results: 'результатов',
   },
   auth: {
     login: 'Вход',
