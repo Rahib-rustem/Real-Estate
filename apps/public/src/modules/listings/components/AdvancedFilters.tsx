@@ -45,16 +45,40 @@ export const AdvancedFilters = ({
   if (!showFilters) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center px-4">
-      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6">
-        <div className="flex items-center justify-between mb-6">
+    <div 
+      className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[150] flex items-center justify-center px-4"
+      onClick={(e) => {
+        // Close modal when clicking on backdrop (outside the modal content)
+        if (e.target === e.currentTarget) {
+          setShowFilters(false);
+        }
+      }}
+    >
+      <div 
+        className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col"
+        onClick={(e) => {
+          // Prevent closing when clicking inside the modal content
+          e.stopPropagation();
+        }}
+      >
+        {/* Header - Fixed */}
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
           <h2 className="text-xl font-bold text-primary-900">Ətraflı axtarış</h2>
-          <button onClick={() => setShowFilters(false)} className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg">
+          <button 
+            onClick={() => {
+              setShowFilters(false);
+              // URL will be updated automatically when showFilters becomes false
+            }}
+            className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg"
+            aria-label="Close modal"
+          >
             ✕
           </button>
         </div>
 
-        <div className="space-y-6">
+        {/* Body - Scrollable */}
+        <div className="flex-1 overflow-y-auto p-6">
+          <div className="space-y-6">
           {/* Yerləşmə */}
           <div>
             <label className="block text-sm font-semibold text-primary-800 mb-2">Yerləşmə</label>
@@ -83,7 +107,9 @@ export const AdvancedFilters = ({
                   return allNames.length > 0 ? allNames.join(', ') : '';
                 })()}
                 readOnly
-                onClick={async () => {
+                onClick={async (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
                   const hasCity = filter.cities && filter.cities.length > 0;
                   
                   if (hasCity) {
@@ -158,7 +184,9 @@ export const AdvancedFilters = ({
                 
                 return (
                   <button
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
                       if (filter.cities && filter.cities.length > 0) {
                         const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
                         setSelectedCities(selectedCityObjects);
@@ -590,9 +618,11 @@ export const AdvancedFilters = ({
               className="w-full px-4 py-2 border rounded-lg"
             />
           </div>
+          </div>
         </div>
 
-        <div className="flex justify-between mt-6 pt-6 border-t">
+        {/* Footer - Fixed */}
+        <div className="flex justify-between p-6 border-t border-gray-200 flex-shrink-0">
           <button
             onClick={() => {
               setListingTypeFilter(null);
@@ -634,7 +664,10 @@ export const AdvancedFilters = ({
             Sıfırla
           </button>
           <button
-            onClick={() => setShowFilters(false)}
+            onClick={() => {
+              setShowFilters(false);
+              // URL will be updated automatically when showFilters becomes false
+            }}
             className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg"
           >
             Elanları göstər

@@ -94,9 +94,10 @@ export const CityModal = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[70] flex items-center justify-center px-4">
-      <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6">
-        <div className="flex items-center justify-between mb-6">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[160] flex items-center justify-center px-4">
+      <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+        {/* Header - Fixed */}
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
           <h2 className="text-xl font-bold text-primary-900">Şəhər</h2>
           <button
             onClick={() => {
@@ -109,8 +110,10 @@ export const CityModal = ({
           </button>
         </div>
 
-        {/* Search bar */}
-        <div className="mb-6">
+        {/* Body - Scrollable */}
+        <div className="flex-1 overflow-y-auto p-6">
+          {/* Search bar */}
+          <div className="mb-6">
           <input
             type="text"
             placeholder="Şəhəri qeyd edin"
@@ -177,9 +180,10 @@ export const CityModal = ({
               })}
           </div>
         </div>
+        </div>
 
-        {/* Action buttons */}
-        <div className="flex justify-between mt-6 pt-6 border-t">
+        {/* Footer - Fixed */}
+        <div className="flex justify-between p-6 border-t border-gray-200 flex-shrink-0">
           <button
             onClick={() => {
               // Reset to empty selection (no default Bakı)

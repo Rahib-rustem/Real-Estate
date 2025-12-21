@@ -9,7 +9,8 @@ export const useUrlSync = (
   setFilter: (updater: (prev: FilterState) => FilterState) => void,
   listingTypeFilter: 'sale' | 'rent' | null,
   setListingTypeFilter: (value: 'sale' | 'rent' | null) => void,
-  isInitialFilterSetRef: React.MutableRefObject<boolean>
+  isInitialFilterSetRef: React.MutableRefObject<boolean>,
+  isFilterModalOpen?: boolean
 ) => {
   const router = useRouter();
   const pathname = usePathname();
@@ -82,7 +83,13 @@ export const useUrlSync = (
   }, [router, pathname]);
 
   // Update URL when filters change (debounced for search input, immediate for dropdowns)
+  // Skip URL updates if filter modal is open
   useEffect(() => {
+    // Don't update URL if filter modal is open
+    if (isFilterModalOpen) {
+      return;
+    }
+
     // Only debounce if it's a search input change (not dropdown selection)
     // For dropdown changes, we update immediately via updateUrl() called from handlers
     if (debounceTimeoutRef.current) {
@@ -99,7 +106,7 @@ export const useUrlSync = (
         clearTimeout(debounceTimeoutRef.current);
       }
     };
-  }, [filter.search, updateUrl, filter, listingTypeFilter]);
+  }, [filter.search, updateUrl, filter, listingTypeFilter, isFilterModalOpen]);
 
   return {
     urlParsed,

@@ -66,7 +66,8 @@ export default function HomeView() {
     setFilter,
     listingTypeFilter,
     setListingTypeFilter,
-    isInitialFilterSetRef
+    isInitialFilterSetRef,
+    showFilters // Pass showFilters state to prevent URL updates when modal is open
   );
   
   const {
