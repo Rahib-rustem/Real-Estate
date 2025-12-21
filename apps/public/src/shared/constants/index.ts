@@ -1,3 +1,5 @@
-// Shared constants
-// Add common constants here
-
+// Shared constants - organized by domain
+// Add constants here as needed:
+// export * from './listings';
+// export * from './api';
+// export * from './routes';

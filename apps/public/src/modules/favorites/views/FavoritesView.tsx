@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useFavorites } from '../hooks/useFavorites';
-import { ListingCard } from '@/shared/components';
+import { useFavorites } from '@/shared/hooks/favorites';
+import { ListingCard } from '@/shared/components/listings';
 
 export default function FavoritesView() {
   const { favorites } = useFavorites();

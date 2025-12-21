@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
-import { Header, Footer } from '@/shared/components';
-import { ToastProvider } from '@/contexts/ToastContext';
-import { I18nProvider } from '@/contexts/I18nContext';
+import { Header, Footer } from '@/shared/components/layouts';
+import { ToastProvider } from '@/shared/contexts/ToastContext';
+import { I18nProvider } from '@/shared/contexts/I18nContext';
 
 const inter = Inter({ subsets: ['latin'] });
 

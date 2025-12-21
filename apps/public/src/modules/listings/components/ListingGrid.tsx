@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { ListingCard } from '@/shared/components';
+import { ListingCard } from '@/shared/components/listings';
 import { ListingResponse } from '@apartments/shared';
-import { useI18n } from '@/contexts/I18nContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface ListingGridProps {
   listings: ListingResponse[];

@@ -3,10 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { getCurrentUser, isLoggedIn, getMyListings, getMyJoinRequests, approveJoinRequest, rejectJoinRequest, getMyAgency, getCurrentUserFromApi } from '@/lib/api';
+import { getCurrentUser, isLoggedIn, getMyListings, getMyJoinRequests, approveJoinRequest, rejectJoinRequest, getMyAgency, getCurrentUserFromApi } from '@/shared/libs/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
-import { ListingCard } from '@/components/ListingCard';
-import { useToast } from '@/contexts/ToastContext';
+import { ListingCard } from '@/shared/components/ListingCard';
+import { useToast } from '@/shared/contexts/ToastContext';
 
 type Tab = 'cabinet' | 'listings' | 'profile';
 

@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next';
-import { getListings } from '@/lib/api';
+import { getListings } from '@/shared/libs/api';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';

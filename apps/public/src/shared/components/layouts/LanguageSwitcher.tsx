@@ -1,6 +1,6 @@
 'use client';
 
-import { useI18n } from '@/contexts/I18nContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { supportedLanguages, Language } from '@apartments/shared';
 
 export function LanguageSwitcher() {
@@ -29,4 +29,3 @@ export function LanguageSwitcher() {
     </div>
   );
 }
-

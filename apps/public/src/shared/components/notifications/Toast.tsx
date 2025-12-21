@@ -1,15 +1,17 @@
+'use client';
+
 import { useEffect } from 'react';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
-export interface Toast {
+export interface ToastItem {
   id: string;
   message: string;
   type: ToastType;
 }
 
 interface ToastProps {
-  toast: Toast;
+  toast: ToastItem;
   onClose: (id: string) => void;
 }
 
@@ -103,7 +105,7 @@ export function Toast({ toast, onClose }: ToastProps) {
 }
 
 interface ToastContainerProps {
-  toasts: Toast[];
+  toasts: ToastItem[];
   onClose: (id: string) => void;
 }
 
@@ -133,4 +135,3 @@ export function ToastContainer({ toasts, onClose }: ToastContainerProps) {
     </div>
   );
 }
-

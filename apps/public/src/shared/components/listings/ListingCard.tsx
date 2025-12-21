@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { ListingResponse, ListingType } from '@apartments/shared';
-import { useFavorites } from '@/shared/hooks/useFavorites';
+import { useFavorites } from '@/shared/hooks/favorites';
 
 interface ListingCardProps {
   listing: ListingResponse;

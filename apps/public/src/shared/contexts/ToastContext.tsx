@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, ReactNode } from 'react';
-import { ToastContainer, Toast, ToastType } from '../components/Toast';
+import { ToastContainer, ToastItem, ToastType } from '../components/notifications';
 
 interface ToastContextType {
   showToast: (message: string, type: ToastType) => void;
@@ -10,7 +10,7 @@ interface ToastContextType {
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const showToast = (message: string, type: ToastType) => {
     const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);

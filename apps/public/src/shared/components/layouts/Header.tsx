@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { isLoggedIn, getCurrentUser, logout } from '@/shared/libs/api';
-import { useI18n } from '@/contexts/I18nContext';
-import { LanguageSwitcher } from '@/shared/components';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export function Header() {
   const router = useRouter();
@@ -84,10 +84,10 @@ export function Header() {
 
             {/* User Menu or Login Link */}
             {loggedIn ? (
-              <div className="relative">
+              <div className="relative z-[110]">
                 <button
                   onClick={() => setShowUserMenu(!showUserMenu)}
-                  className="p-2.5 text-primary-600 hover:bg-gray-100 rounded-lg transition-colors"
+                  className="p-2.5 text-primary-600 hover:bg-gray-100 rounded-lg transition-colors relative z-[110]"
                 >
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -99,12 +99,12 @@ export function Header() {
                   <>
                     {/* Backdrop */}
                     <div
-                      className="fixed inset-0 z-10"
+                      className="fixed inset-0 z-[100]"
                       onClick={() => setShowUserMenu(false)}
                     />
 
                     {/* Menu */}
-                    <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-20">
+                    <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-[110]">
                       {/* User Info */}
                       <div className="px-4 py-3 border-b border-gray-100">
                         <p className="text-sm font-semibold text-primary-900">

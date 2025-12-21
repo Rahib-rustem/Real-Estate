@@ -1,3 +1,4 @@
-// Shared utility functions
-// Add common utilities here
-
+// Shared utility functions - organized by purpose
+// export * from './formatting';
+// export * from './validation';
+// export * from './helpers';
