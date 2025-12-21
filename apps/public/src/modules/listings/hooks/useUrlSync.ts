@@ -1,0 +1,107 @@
+import { useEffect, useState, useRef, useCallback } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
+import { PropertyCategory } from '@apartments/shared';
+import { FilterState } from '../types';
+import { buildPathname, parsePathname } from '../utils/pathname';
+
+export const useUrlSync = (
+  filter: FilterState,
+  setFilter: (updater: (prev: FilterState) => FilterState) => void,
+  listingTypeFilter: 'sale' | 'rent' | null,
+  setListingTypeFilter: (value: 'sale' | 'rent' | null) => void,
+  isInitialFilterSetRef: React.MutableRefObject<boolean>
+) => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [urlParsed, setUrlParsed] = useState(false);
+  const isUpdatingFromFilterRef = useRef(false);
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Parse URL on mount and when pathname changes
+  useEffect(() => {
+    // Skip if we're updating from a filter change (to prevent infinite loop)
+    if (isUpdatingFromFilterRef.current) {
+      isUpdatingFromFilterRef.current = false;
+      return;
+    }
+
+    if (pathname === '/') {
+      // Root path - use default filters (already set in state)
+      setListingTypeFilter('sale');
+      setFilter(prev => ({
+        ...prev,
+        listingType: 'sale',
+        propertyCategory: PropertyCategory.APARTMENTS,
+        buildingType: null,
+        rooms: undefined,
+      }));
+      isInitialFilterSetRef.current = true;
+      setUrlParsed(true);
+      return;
+    }
+
+    // Parse dynamic pathname like /baki/alqi-satqi/menziller/yeni-tikili/2-otaqli
+    if (pathname && pathname.startsWith('/baki/')) {
+      const parsed = parsePathname(pathname);
+      if (parsed.listingTypeFilter !== undefined) {
+        setListingTypeFilter(parsed.listingTypeFilter);
+      }
+      // Clean cities array - remove any UUIDs that might have been added
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const cleanedParsed = { ...parsed };
+      if (cleanedParsed.cities) {
+        cleanedParsed.cities = cleanedParsed.cities.filter((city: string) => !uuidPattern.test(city));
+      }
+      setFilter(prev => {
+        // Also clean existing cities array
+        const cleanPrevCities = (prev.cities || []).filter((c) => !uuidPattern.test(c));
+        return { ...prev, ...cleanedParsed, cities: cleanedParsed.cities || cleanPrevCities };
+      });
+      isInitialFilterSetRef.current = true;
+      setUrlParsed(true);
+    }
+  }, [pathname, setFilter, setListingTypeFilter, isInitialFilterSetRef]);
+
+  // Function to update URL immediately when filters change
+  const updateUrl = useCallback((newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null) => {
+    const { pathname: newPathname, query } = buildPathname(newFilter, newListingTypeFilter);
+    const newPath = query ? `${newPathname}${query}` : newPathname;
+    const currentPath = pathname + (typeof window !== 'undefined' ? window.location.search : '');
+
+    // Only update URL if pathname actually changed
+    if (newPath !== currentPath) {
+      console.log('[URL Update] Changing route from', currentPath, 'to', newPath);
+      // Set flag to prevent infinite loop when pathname changes
+      isUpdatingFromFilterRef.current = true;
+      // Use Next.js router.push() to update the URL immediately
+      router.push(newPath);
+    }
+  }, [router, pathname]);
+
+  // Update URL when filters change (debounced for search input, immediate for dropdowns)
+  useEffect(() => {
+    // Only debounce if it's a search input change (not dropdown selection)
+    // For dropdown changes, we update immediately via updateUrl() called from handlers
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+    }
+
+    // Debounce URL update by 300ms for search input
+    debounceTimeoutRef.current = setTimeout(() => {
+      updateUrl(filter, listingTypeFilter);
+    }, 300);
+
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+    };
+  }, [filter.search, updateUrl, filter, listingTypeFilter]);
+
+  return {
+    urlParsed,
+    updateUrl,
+    isUpdatingFromFilterRef,
+  };
+};
+

@@ -1,0 +1,341 @@
+'use client';
+
+import { useEffect, useState, useRef, useMemo } from 'react';
+import { usePathname } from 'next/navigation';
+import { PropertyCategory } from '@apartments/shared';
+import { getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';
+import { useListings, useUrlSync, useLocations } from '../hooks';
+import { DEFAULT_FILTERS } from '../constants';
+import { FilterState } from '../types';
+import {
+  ListingTypeDropdown,
+  CategoryDropdown,
+  RoomsDropdown,
+  PriceDropdown,
+  FilterChips,
+  LocationModal,
+  CityModal,
+  ListingGrid,
+  AdvancedFilters,
+} from '../components';
+
+export default function HomeView() {
+  const pathname = usePathname();
+  
+  // Filter state
+  const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTERS);
+  const [listingTypeFilter, setListingTypeFilter] = useState<'sale' | 'rent' | null>('sale');
+  
+  // UI state
+  const [showFilters, setShowFilters] = useState(false);
+  const [showLocation, setShowLocation] = useState(false);
+  const [showCityModal, setShowCityModal] = useState(false);
+  const [showRooms, setShowRooms] = useState(false);
+  const [showPrice, setShowPrice] = useState(false);
+  const [showListingType, setShowListingType] = useState(false);
+  const [showCategory, setShowCategory] = useState(false);
+  const [locationTab, setLocationTab] = useState<'rayon' | 'metro' | 'nisangah'>('rayon');
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  
+  // Location state
+  const [districts, setDistricts] = useState<any[]>([]);
+  const [townships, setTownships] = useState<any[]>([]);
+  const [bakuCityId, setBakuCityId] = useState<string>('');
+  
+  // Refs
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isInitialFilterSetRef = useRef(false);
+  
+  // Hooks
+  const {
+    listings,
+    error,
+    loading,
+    loadingMore,
+    hasMore,
+    currentPage,
+    totalPages,
+    totalCount,
+    loadListings,
+    listingsLoadedRef,
+    isInitialFilterSetRef: listingsInitialFilterRef,
+  } = useListings(filter, listingTypeFilter);
+  
+  const { urlParsed, updateUrl } = useUrlSync(
+    filter,
+    setFilter,
+    listingTypeFilter,
+    setListingTypeFilter,
+    isInitialFilterSetRef
+  );
+  
+  const {
+    districts: locationDistricts,
+    setDistricts: setLocationDistricts,
+    townships: locationTownships,
+    setTownships: setLocationTownships,
+    cities,
+    selectedCities,
+    setSelectedCities,
+    bakuCityId: locationBakuCityId,
+    metroStations,
+    landmarks,
+  } = useLocations(filter, setFilter, urlParsed, pathname);
+  
+  // Sync location state
+  useEffect(() => {
+    setDistricts(locationDistricts);
+    setTownships(locationTownships);
+    setBakuCityId(locationBakuCityId);
+  }, [locationDistricts, locationTownships, locationBakuCityId]);
+  
+  // Initial load - wait for URL to be parsed first
+  useEffect(() => {
+    if (!urlParsed) return;
+    if (listingsLoadedRef.current) return;
+    listingsLoadedRef.current = true;
+    loadListings(1, false);
+  }, [urlParsed, loadListings, listingsLoadedRef]);
+  
+  // Debounced API call when filters change (after initial load)
+  useEffect(() => {
+    if (isInitialFilterSetRef.current && !listingsLoadedRef.current) {
+      return;
+    }
+    if (!listingsLoadedRef.current || !urlParsed) return;
+    
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+    }
+    
+    debounceTimeoutRef.current = setTimeout(() => {
+      loadListings(1, false);
+    }, 500);
+    
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+    };
+  }, [filter, loadListings, listingsLoadedRef, urlParsed, isInitialFilterSetRef]);
+  
+  // Client-side filtering for refinement
+  const filteredListings = useMemo(() => {
+    let result = [...listings];
+    
+    if (filter.buildingType) {
+      if (filter.buildingType === 'new') {
+        result = result.filter((l) => l.propertyCategory === PropertyCategory.NEW_CONSTRUCTION);
+      } else if (filter.buildingType === 'old') {
+        result = result.filter((l) => l.propertyCategory === PropertyCategory.APARTMENTS);
+      }
+    }
+    
+    if (filter.rooms && filter.rooms.length > 0) {
+      result = result.filter((l) => {
+        const roomCount = l.propertyDetails?.roomCount;
+        if (!roomCount) return false;
+        return filter.rooms!.some((selectedRoom) => {
+          if (selectedRoom === '5+') {
+            return roomCount >= 5;
+          }
+          return roomCount === selectedRoom;
+        });
+      });
+    }
+    
+    return result;
+  }, [listings, filter]);
+  
+  const handleLoadMore = () => {
+    const nextPage = currentPage + 1;
+    if (nextPage <= totalPages && !loadingMore) {
+      loadListings(nextPage, true);
+    }
+  };
+  
+  const handleLocationClick = async () => {
+    const hasCity = filter.cities && filter.cities.length > 0;
+    
+    if (hasCity) {
+      const selectedCityName = filter.cities[0];
+      const selectedCityObj = cities.find((c) => c.name === selectedCityName);
+      
+      if (selectedCityObj) {
+        try {
+          const cityDistricts = await getDistrictsByCity(selectedCityObj.id);
+          const cityTownships = await getTownshipsByCity(selectedCityObj.id);
+          
+          if (cityDistricts.length > 0 || cityTownships.length > 0) {
+            setBakuCityId(selectedCityObj.id);
+            setDistricts(cityDistricts);
+            setTownships(cityTownships);
+            setShowLocation(true);
+            setLocationTab('rayon');
+            setSelectedLocations(filter.district ? filter.district.split(', ') : []);
+          }
+        } catch (err) {
+          console.error('Failed to check city locations:', err);
+        }
+      }
+    }
+  };
+  
+  return (
+    <div className="bg-warm min-h-full">
+      {/* Top bar */}
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+          <div className="flex flex-wrap gap-2 items-center">
+            <ListingTypeDropdown
+              filter={filter}
+              setFilter={setFilter}
+              listingTypeFilter={listingTypeFilter}
+              setListingTypeFilter={setListingTypeFilter}
+              showListingType={showListingType}
+              setShowListingType={setShowListingType}
+              setShowCategory={setShowCategory}
+              setShowRooms={setShowRooms}
+              setShowPrice={setShowPrice}
+              updateUrl={updateUrl}
+            />
+            
+            <CategoryDropdown
+              filter={filter}
+              setFilter={setFilter}
+              listingTypeFilter={listingTypeFilter}
+              showCategory={showCategory}
+              setShowCategory={setShowCategory}
+              setShowListingType={setShowListingType}
+              setShowRooms={setShowRooms}
+              setShowPrice={setShowPrice}
+              updateUrl={updateUrl}
+            />
+            
+            <RoomsDropdown
+              filter={filter}
+              setFilter={setFilter}
+              listingTypeFilter={listingTypeFilter}
+              showRooms={showRooms}
+              setShowRooms={setShowRooms}
+              setShowPrice={setShowPrice}
+              updateUrl={updateUrl}
+            />
+            
+            <PriceDropdown
+              filter={filter}
+              setFilter={setFilter}
+              showPrice={showPrice}
+              setShowPrice={setShowPrice}
+              setShowRooms={setShowRooms}
+            />
+            
+            <div className="flex-1 min-w-[220px] flex flex-wrap gap-2 items-center">
+              <button
+                onClick={handleLocationClick}
+                className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold text-left"
+              >
+                Rayon, metro, nişangah
+              </button>
+              
+              <FilterChips
+                filter={filter}
+                setFilter={setFilter}
+                selectedCities={selectedCities}
+                setSelectedCities={setSelectedCities}
+                showLocation={showLocation}
+                setShowLocation={setShowLocation}
+                setSelectedLocations={setSelectedLocations}
+                listingsLoadedRef={listingsLoadedRef}
+                loadListings={loadListings}
+              />
+            </div>
+            
+            <button
+              onClick={() => setShowFilters(true)}
+              className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold flex items-center gap-2"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h10m-4 6h8" />
+              </svg>
+              Filtrlər
+            </button>
+            
+            <button className="px-6 py-3 rounded-xl bg-primary-900 text-white font-semibold">
+              Axtar
+            </button>
+          </div>
+        </div>
+      </div>
+      
+      <ListingGrid
+        listings={filteredListings}
+        loading={loading}
+        loadingMore={loadingMore}
+        error={error}
+        hasMore={hasMore}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        onLoadMore={handleLoadMore}
+      />
+      
+      <LocationModal
+        showLocation={showLocation}
+        setShowLocation={setShowLocation}
+        filter={filter}
+        setFilter={setFilter}
+        selectedLocations={selectedLocations}
+        setSelectedLocations={setSelectedLocations}
+        districts={districts}
+        townships={townships}
+        metroStations={metroStations}
+        landmarks={landmarks}
+        cities={cities}
+        selectedCities={selectedCities}
+        setSelectedCities={setSelectedCities}
+        setShowCityModal={setShowCityModal}
+        setBakuCityId={setBakuCityId}
+        setDistricts={setDistricts}
+        setTownships={setTownships}
+        getDistrictsByCity={getDistrictsByCity}
+        getTownshipsByCity={getTownshipsByCity}
+      />
+      
+      <CityModal
+        showCityModal={showCityModal}
+        setShowCityModal={setShowCityModal}
+        filter={filter}
+        setFilter={setFilter}
+        cities={cities}
+        selectedCities={selectedCities}
+        setSelectedCities={setSelectedCities}
+        setShowLocation={setShowLocation}
+        setLocationTab={setLocationTab}
+        setSelectedLocations={setSelectedLocations}
+        setBakuCityId={setBakuCityId}
+        setDistricts={setDistricts}
+        setTownships={setTownships}
+      />
+      
+      <AdvancedFilters
+        showFilters={showFilters}
+        setShowFilters={setShowFilters}
+        filter={filter}
+        setFilter={setFilter}
+        listingTypeFilter={listingTypeFilter}
+        setListingTypeFilter={setListingTypeFilter}
+        cities={cities}
+        selectedCities={selectedCities}
+        setSelectedCities={setSelectedCities}
+        setShowCityModal={setShowCityModal}
+        setShowLocation={setShowLocation}
+        setLocationTab={setLocationTab}
+        setSelectedLocations={setSelectedLocations}
+        setBakuCityId={setBakuCityId}
+        setDistricts={setDistricts}
+        setTownships={setTownships}
+      />
+    </div>
+  );
+}

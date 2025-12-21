@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@apartments/shared';
-import { getListings } from '@/lib/api';
+import { getListings } from '@/shared/libs/api';
 
 interface ListingDetailProps {
   listing: ListingResponse;

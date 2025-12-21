@@ -3,9 +3,9 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { isLoggedIn, getCurrentUser, logout } from '@/lib/api';
+import { isLoggedIn, getCurrentUser, logout } from '@/shared/libs/api';
 import { useI18n } from '@/contexts/I18nContext';
-import { LanguageSwitcher } from './LanguageSwitcher';
+import { LanguageSwitcher } from '@/shared/components';
 
 export function Header() {
   const router = useRouter();

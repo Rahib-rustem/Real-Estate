@@ -1,0 +1,98 @@
+'use client';
+
+import Link from 'next/link';
+import { ListingCard } from '@/shared/components';
+import { ListingResponse } from '@apartments/shared';
+import { useI18n } from '@/contexts/I18nContext';
+
+interface ListingGridProps {
+  listings: ListingResponse[];
+  loading: boolean;
+  loadingMore: boolean;
+  error: string | null;
+  hasMore: boolean;
+  currentPage: number;
+  totalPages: number;
+  totalCount: number;
+  onLoadMore: () => void;
+}
+
+export const ListingGrid = ({
+  listings,
+  loading,
+  loadingMore,
+  error,
+  hasMore,
+  currentPage,
+  totalPages,
+  totalCount,
+  onLoadMore,
+}: ListingGridProps) => {
+  const { t } = useI18n();
+
+  return (
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-lg mb-6">
+          Elanlar yüklənərkən xəta baş verdi
+        </div>
+      )}
+
+      {loading ? (
+        <div className="text-center py-20 text-primary-700">Yüklənir...</div>
+      ) : listings.length === 0 ? (
+        <div className="text-center py-20">
+          <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
+            <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+            </svg>
+          </div>
+          <h3 className="text-2xl font-bold text-primary-900 mb-3">Heç bir elan tapılmadı</h3>
+          <p className="text-primary-600 mb-6">İlk elanı siz yerləşdirin</p>
+          <Link
+            href="/create"
+            className="inline-flex items-center px-6 py-3 bg-accent-green text-white font-semibold rounded-lg hover:bg-green-600 transition-colors shadow-sm"
+          >
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            İlk elanı əlavə et
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold text-primary-900">
+              {t('common.showing')} {listings.length} {t('common.of')} {totalCount} {t('common.results')}{totalPages > 1 ? ` (${currentPage}/${totalPages})` : ''}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {listings.map((listing) => (
+              <ListingCard key={listing.id} listing={listing} />
+            ))}
+          </div>
+
+          {/* Load More Button */}
+          <div className="flex flex-col items-center justify-center gap-4 py-8">
+            {hasMore && (
+              <button
+                onClick={onLoadMore}
+                disabled={loadingMore}
+                className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loadingMore ? t('common.loadingMore') : t('common.loadMore')}
+              </button>
+            )}
+            {!hasMore && listings.length > 0 && (
+              <div className="text-center text-primary-600 py-4">
+                <p>{t('common.allLoaded')}</p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </main>
+  );
+};
+

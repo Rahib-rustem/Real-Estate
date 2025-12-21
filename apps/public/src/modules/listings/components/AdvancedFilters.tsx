@@ -1,0 +1,647 @@
+'use client';
+
+import { PropertyCategory } from '@apartments/shared';
+import { FilterState } from '../types';
+import { ROOM_OPTIONS } from '../constants';
+import { City, District, Township, getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';
+
+interface AdvancedFiltersProps {
+  showFilters: boolean;
+  setShowFilters: (value: boolean) => void;
+  filter: FilterState;
+  setFilter: (updater: (prev: FilterState) => FilterState) => void;
+  listingTypeFilter: 'sale' | 'rent' | null;
+  setListingTypeFilter: (value: 'sale' | 'rent' | null) => void;
+  cities: City[];
+  selectedCities: City[];
+  setSelectedCities: (cities: City[]) => void;
+  setShowCityModal: (value: boolean) => void;
+  setShowLocation: (value: boolean) => void;
+  setLocationTab: (tab: 'rayon' | 'metro' | 'nisangah') => void;
+  setSelectedLocations: (locations: string[]) => void;
+  setBakuCityId: (id: string) => void;
+  setDistricts: (districts: District[]) => void;
+  setTownships: (townships: Township[]) => void;
+}
+
+export const AdvancedFilters = ({
+  showFilters,
+  setShowFilters,
+  filter,
+  setFilter,
+  listingTypeFilter,
+  setListingTypeFilter,
+  cities,
+  selectedCities,
+  setSelectedCities,
+  setShowCityModal,
+  setShowLocation,
+  setLocationTab,
+  setSelectedLocations,
+  setBakuCityId,
+  setDistricts,
+  setTownships,
+}: AdvancedFiltersProps) => {
+  if (!showFilters) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center px-4">
+      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-xl font-bold text-primary-900">Ətraflı axtarış</h2>
+          <button onClick={() => setShowFilters(false)} className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg">
+            ✕
+          </button>
+        </div>
+
+        <div className="space-y-6">
+          {/* Yerləşmə */}
+          <div>
+            <label className="block text-sm font-semibold text-primary-800 mb-2">Yerləşmə</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Rayon, metro, nişangah"
+                value={(() => {
+                  const locationNames = filter.district ? filter.district.split(', ').filter(Boolean) : [];
+                  const cityNames = filter.cities && filter.cities.length > 0 ? filter.cities : [];
+                  
+                  const bakuCities = cityNames.filter((city) => {
+                    const cityLower = city.toLowerCase();
+                    return cityLower === 'bakı' || cityLower === 'baku';
+                  });
+                  const nonBakuCities = cityNames.filter((city) => {
+                    const cityLower = city.toLowerCase();
+                    return cityLower !== 'bakı' && cityLower !== 'baku';
+                  });
+                  
+                  const allNames = [...locationNames, ...nonBakuCities];
+                  if (bakuCities.length > 0 && locationNames.length > 0) {
+                    allNames.push(...bakuCities);
+                  }
+                  
+                  return allNames.length > 0 ? allNames.join(', ') : '';
+                })()}
+                readOnly
+                onClick={async () => {
+                  const hasCity = filter.cities && filter.cities.length > 0;
+                  
+                  if (hasCity) {
+                    const selectedCityName = filter.cities[0];
+                    const selectedCityObj = cities.find((c) => c.name === selectedCityName);
+                    
+                    if (selectedCityObj) {
+                      try {
+                        const cityDistricts = await getDistrictsByCity(selectedCityObj.id);
+                        
+                        if (cityDistricts.length > 0) {
+                          const cityTownships = await getTownshipsByCity(selectedCityObj.id);
+                          
+                          setBakuCityId(selectedCityObj.id);
+                          setDistricts(cityDistricts);
+                          setTownships(cityTownships);
+                          setShowCityModal(false);
+                          setShowLocation(true);
+                          setLocationTab('rayon');
+                          if (filter.district) {
+                            setSelectedLocations(filter.district.split(', ').filter(Boolean));
+                          } else {
+                            setSelectedLocations([]);
+                          }
+                          return;
+                        }
+                        
+                        setShowLocation(false);
+                        setShowCityModal(false);
+                        setFilter((p) => ({ ...p, district: undefined }));
+                        setSelectedLocations([]);
+                        return;
+                      } catch (err) {
+                        console.error('Failed to load city districts:', err);
+                        setShowLocation(false);
+                        setShowCityModal(false);
+                        setFilter((p) => ({ ...p, district: undefined }));
+                        setSelectedLocations([]);
+                        return;
+                      }
+                    }
+                  }
+                  
+                  setShowLocation(false);
+                  if (filter.cities && filter.cities.length > 0) {
+                    const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                    setSelectedCities(selectedCityObjects);
+                  } else {
+                    setSelectedCities([]);
+                  }
+                  setShowCityModal(true);
+                }}
+                className="flex-1 px-4 py-2 border rounded-lg cursor-pointer bg-white"
+              />
+              {(() => {
+                const hasNonBakuCity = filter.cities && filter.cities.some((c) => {
+                  const cityLower = c.toLowerCase();
+                  return cityLower !== 'bakı' && cityLower !== 'baku';
+                });
+                
+                if (hasNonBakuCity) {
+                  const nonBakuCities = filter.cities.filter((c) => {
+                    const cityLower = c.toLowerCase();
+                    return cityLower !== 'bakı' && cityLower !== 'baku';
+                  });
+                  return (
+                    <div className="px-4 py-2 border rounded-lg bg-gray-50 font-semibold">
+                      {nonBakuCities.join(', ')}
+                    </div>
+                  );
+                }
+                
+                return (
+                  <button
+                    onClick={() => {
+                      if (filter.cities && filter.cities.length > 0) {
+                        const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                        setSelectedCities(selectedCityObjects);
+                      } else {
+                        setSelectedCities([]);
+                      }
+                      setShowCityModal(true);
+                    }}
+                    className="px-4 py-2 border rounded-lg bg-gray-50 font-semibold hover:bg-gray-100"
+                  >
+                    İstənilən şəhər
+                  </button>
+                );
+              })()}
+            </div>
+          </div>
+
+          {/* Alqı-satqı növü */}
+          <div>
+            <label className="block text-sm font-semibold text-primary-800 mb-2">Alqı-satqı növü</label>
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  setFilter((p) => ({ ...p, listingType: 'sale' }));
+                  setListingTypeFilter('sale');
+                }}
+                className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                  filter.listingType === 'sale' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                }`}
+              >
+                Alış
+              </button>
+              <button
+                onClick={() => {
+                  setFilter((p) => ({ ...p, listingType: 'rent' }));
+                  setListingTypeFilter('rent');
+                }}
+                className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                  filter.listingType === 'rent' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                }`}
+              >
+                Kirayə
+              </button>
+            </div>
+          </div>
+
+          {/* Əmlakın növü */}
+          <div>
+            <label className="block text-sm font-semibold text-primary-800 mb-2">Əmlakın növü</label>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: 'Mənzil', value: PropertyCategory.APARTMENTS, commercialType: null },
+                { label: 'Həyət evi/Bağ evi', value: PropertyCategory.HOUSES, commercialType: null },
+                { label: 'Ofis', value: PropertyCategory.COMMERCIAL, commercialType: 'office' as const },
+                { label: 'Qaraj', value: PropertyCategory.COMMERCIAL, commercialType: 'garage' as const },
+                { label: 'Torpaq', value: PropertyCategory.LAND, commercialType: null },
+                { label: 'Obyekt', value: PropertyCategory.COMMERCIAL, commercialType: 'object' as const },
+              ].map((item) => {
+                const isSelected = filter.propertyCategory === item.value && 
+                  (item.commercialType === null ? filter.commercialType === null : filter.commercialType === item.commercialType);
+                return (
+                  <button
+                    key={item.label}
+                    onClick={() => setFilter((p) => ({ 
+                      ...p, 
+                      propertyCategory: item.value, 
+                      commercialType: item.commercialType,
+                      buildingType: null,
+                      officeType: null,
+                    }))}
+                    className={`px-4 py-2 rounded-lg border font-semibold ${
+                      isSelected ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Tikilinin növü - Only for Mənzil */}
+          {filter.propertyCategory === PropertyCategory.APARTMENTS && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Tikilinin növü</label>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, buildingType: p.buildingType === 'new' ? null : 'new' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.buildingType === 'new' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Yeni tikili
+                </button>
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, buildingType: p.buildingType === 'old' ? null : 'old' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.buildingType === 'old' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Köhnə tikili
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Ofis növü - Only for Ofis */}
+          {filter.commercialType === 'office' && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Tikilinin növü</label>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, officeType: p.officeType === 'business_center' ? null : 'business_center' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.officeType === 'business_center' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Biznes mərkəzi
+                </button>
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, officeType: p.officeType === 'house_apartment' ? null : 'house_apartment' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.officeType === 'house_apartment' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Ev / Mənzil
+                </button>
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, officeType: p.officeType === 'villa' ? null : 'villa' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.officeType === 'villa' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Villa
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Qiymət */}
+          <div>
+            <label className="block text-sm font-semibold text-primary-800 mb-2">Qiymət, ₼</label>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                placeholder="min."
+                value={filter.minPrice ?? ''}
+                onChange={(e) => setFilter((p) => ({ ...p, minPrice: e.target.value ? Number(e.target.value) : undefined }))}
+                className="flex-1 px-4 py-2 border rounded-lg"
+              />
+              <input
+                type="number"
+                placeholder="maks."
+                value={filter.maxPrice ?? ''}
+                onChange={(e) => setFilter((p) => ({ ...p, maxPrice: e.target.value ? Number(e.target.value) : undefined }))}
+                className="flex-1 px-4 py-2 border rounded-lg"
+              />
+            </div>
+            {/* Çıxarış var / İpoteka var - Only for Sale */}
+            {filter.listingType === 'sale' && (
+              <div className="flex gap-2 mt-2">
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, hasTitleDeed: !p.hasTitleDeed }))}
+                  className={`px-4 py-2 rounded-lg border font-semibold ${
+                    filter.hasTitleDeed ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Çıxarış var
+                </button>
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, hasMortgage: !p.hasMortgage }))}
+                  className={`px-4 py-2 rounded-lg border font-semibold ${
+                    filter.hasMortgage ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  İpoteka var
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Otaq sayı - Not for Qaraj, Torpaq, and Obyekt */}
+          {filter.commercialType !== 'garage' && filter.propertyCategory !== PropertyCategory.LAND && filter.commercialType !== 'object' && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Otaq sayı</label>
+              <div className="flex gap-2">
+                {ROOM_OPTIONS.map((r) => {
+                  const isSelected = filter.rooms?.includes(r) || false;
+                  return (
+                    <button
+                      key={r}
+                      onClick={() => {
+                        setFilter((p) => {
+                          const currentRooms: (number | '5+')[] = p.rooms || [];
+                          const newRooms: (number | '5+')[] = isSelected
+                            ? currentRooms.filter((room) => room !== r)
+                            : [...currentRooms, r];
+                          return { ...p, rooms: newRooms.length > 0 ? newRooms : [] };
+                        });
+                      }}
+                      className={`w-12 h-12 rounded-full border-2 font-semibold ${
+                        isSelected ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={() => {
+                    setFilter((p) => {
+                      const currentRooms: (number | '5+')[] = p.rooms || [];
+                      const isSelected = currentRooms.includes('5+');
+                      const newRooms: (number | '5+')[] = isSelected
+                        ? currentRooms.filter((room) => room !== '5+')
+                        : [...currentRooms, '5+'];
+                      return { ...p, rooms: newRooms.length > 0 ? newRooms : [] };
+                    });
+                  }}
+                  className={`px-4 h-12 rounded-full border-2 font-semibold ${
+                    filter.rooms?.includes('5+') ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  5+
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Təmir - Not for Qaraj and Torpaq */}
+          {filter.commercialType !== 'garage' && filter.propertyCategory !== PropertyCategory.LAND && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Təmir</label>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, renovation: 'any' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.renovation === 'any' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Fərqi yoxdur
+                </button>
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, renovation: 'renovated' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.renovation === 'renovated' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Təmirli
+                </button>
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, renovation: 'not_renovated' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.renovation === 'not_renovated' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Təmirsiz
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Kirayə növü - Only for rent */}
+          {filter.listingType === 'rent' && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Kirayə növü</label>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, rentalType: p.rentalType === 'daily' ? null : 'daily' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.rentalType === 'daily' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Günlük
+                </button>
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, rentalType: p.rentalType === 'long_term' ? null : 'long_term' }))}
+                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
+                    filter.rentalType === 'long_term' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Uzunmüddətli
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Sahə (m²) - Not for Torpaq */}
+          {filter.propertyCategory !== PropertyCategory.LAND && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Sahə (m²)</label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  placeholder="min."
+                  value={filter.minArea ?? ''}
+                  onChange={(e) => setFilter((p) => ({ ...p, minArea: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="flex-1 px-4 py-2 border rounded-lg"
+                />
+                <input
+                  type="number"
+                  placeholder="maks."
+                  value={filter.maxArea ?? ''}
+                  onChange={(e) => setFilter((p) => ({ ...p, maxArea: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="flex-1 px-4 py-2 border rounded-lg"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Sahə (sot) - Only for Torpaq */}
+          {filter.propertyCategory === PropertyCategory.LAND && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Sahə (sot)</label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  placeholder="min."
+                  value={filter.minLandAreaSot ?? ''}
+                  onChange={(e) => setFilter((p) => ({ ...p, minLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="flex-1 px-4 py-2 border rounded-lg"
+                />
+                <input
+                  type="number"
+                  placeholder="maks."
+                  value={filter.maxLandAreaSot ?? ''}
+                  onChange={(e) => setFilter((p) => ({ ...p, maxLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="flex-1 px-4 py-2 border rounded-lg"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Torpağın sahəsi (sot) - Only for Həyət evi/Bağ evi */}
+          {filter.propertyCategory === PropertyCategory.HOUSES && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Torpağın sahəsi, sot</label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  placeholder="min."
+                  value={filter.minLandAreaSot ?? ''}
+                  onChange={(e) => setFilter((p) => ({ ...p, minLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="flex-1 px-4 py-2 border rounded-lg"
+                />
+                <input
+                  type="number"
+                  placeholder="maks."
+                  value={filter.maxLandAreaSot ?? ''}
+                  onChange={(e) => setFilter((p) => ({ ...p, maxLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="flex-1 px-4 py-2 border rounded-lg"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Mərtəbə - Only for Mənzil */}
+          {filter.propertyCategory === PropertyCategory.APARTMENTS && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Mərtəbə</label>
+              <div className="flex gap-2 mb-2">
+                <input
+                  type="number"
+                  placeholder="min."
+                  value={filter.minFloor ?? ''}
+                  onChange={(e) => setFilter((p) => ({ ...p, minFloor: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="flex-1 px-4 py-2 border rounded-lg"
+                />
+                <input
+                  type="number"
+                  placeholder="maks."
+                  value={filter.maxFloor ?? ''}
+                  onChange={(e) => setFilter((p) => ({ ...p, maxFloor: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="flex-1 px-4 py-2 border rounded-lg"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, excludeFirstFloor: !p.excludeFirstFloor }))}
+                  className={`px-4 py-2 rounded-lg border font-semibold ${
+                    filter.excludeFirstFloor ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  1-ci olmasın
+                </button>
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, excludeTopFloor: !p.excludeTopFloor }))}
+                  className={`px-4 py-2 rounded-lg border font-semibold ${
+                    filter.excludeTopFloor ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Ən üst olmasın
+                </button>
+                <button
+                  onClick={() => setFilter((p) => ({ ...p, onlyTopFloor: !p.onlyTopFloor }))}
+                  className={`px-4 py-2 rounded-lg border font-semibold ${
+                    filter.onlyTopFloor ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                  }`}
+                >
+                  Yalnız ən üst
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Satıcı - Only for sale: Mənzil, Ofis, Qaraj, Obyekt */}
+          {filter.listingType === 'sale' && filter.propertyCategory !== PropertyCategory.HOUSES && filter.propertyCategory !== PropertyCategory.LAND && (
+            <div>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">Satıcı</label>
+              <button
+                onClick={() => setFilter((p) => ({ ...p, onlyDevelopers: !p.onlyDevelopers }))}
+                className={`px-4 py-2 rounded-lg border font-semibold ${
+                  filter.onlyDevelopers ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                }`}
+              >
+                Yalnız tikinti şirkətləri
+              </button>
+            </div>
+          )}
+
+          {/* Elanın nömrəsi */}
+          <div>
+            <label className="block text-sm font-semibold text-primary-800 mb-2">Elanın nömrəsi</label>
+            <input
+              type="text"
+              placeholder="123456"
+              value={filter.listingId || ''}
+              onChange={(e) => setFilter((p) => ({ ...p, listingId: e.target.value || undefined }))}
+              className="w-full px-4 py-2 border rounded-lg"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-between mt-6 pt-6 border-t">
+          <button
+            onClick={() => {
+              setListingTypeFilter(null);
+              setFilter({
+                search: '',
+                cities: [],
+                listingType: 'sale',
+                propertyCategory: null,
+                commercialType: null,
+                buildingType: null,
+                officeType: null,
+                minPrice: undefined,
+                maxPrice: undefined,
+                rooms: [],
+                sortBy: 'createdAt',
+                sortOrder: 'desc',
+                district: undefined,
+                hasTitleDeed: false,
+                hasMortgage: false,
+                renovation: 'any',
+                rentalType: null,
+                minArea: undefined,
+                maxArea: undefined,
+                minLandAreaSot: undefined,
+                maxLandAreaSot: undefined,
+                minFloor: undefined,
+                maxFloor: undefined,
+                excludeFirstFloor: false,
+                excludeTopFloor: false,
+                onlyTopFloor: false,
+                onlyDevelopers: false,
+                listingId: undefined,
+              });
+              setSelectedCities([]);
+              setSelectedLocations([]);
+            }}
+            className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold"
+          >
+            Sıfırla
+          </button>
+          <button
+            onClick={() => setShowFilters(false)}
+            className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg"
+          >
+            Elanları göstər
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
