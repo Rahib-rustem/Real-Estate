@@ -1,46 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { ListingCard } from '@/components/ListingCard';
 import { getListings, getAllCities, getDistrictsByCity, getTownshipsByCity, getAllMetroStations, getAllLandmarks, cityHasDistrictsOrTownships, City, District, Township, MetroStation, Landmark } from '@/lib/api';
 import { ListingResponse, ListingType, PropertyCategory } from '@apartments/shared';
 import { useI18n } from '@/contexts/I18nContext';
-
-type FilterState = {
-  search: string;
-  cities: string[]; // Changed from city: string to cities: string[] for multiple selection
-  listingType: 'sale' | 'rent';
-  propertyCategory: PropertyCategory | null;
-  commercialType?: 'office' | 'garage' | 'object' | null;
-  buildingType?: 'new' | 'old' | null;
-  officeType?: 'business_center' | 'house_apartment' | 'villa' | null;
-  minPrice?: number;
-  maxPrice?: number;
-  rooms?: (number | '5+')[];
-  sortBy?: 'createdAt' | 'price';
-  sortOrder?: 'asc' | 'desc';
-  district?: string;
-  hasTitleDeed?: boolean;
-  hasMortgage?: boolean;
-  renovation?: 'any' | 'renovated' | 'not_renovated';
-  rentalType?: 'daily' | 'long_term' | null;
-  minArea?: number;
-  maxArea?: number;
-  minLandAreaSot?: number;
-  maxLandAreaSot?: number;
-  minFloor?: number;
-  maxFloor?: number;
-  excludeFirstFloor?: boolean;
-  excludeTopFloor?: boolean;
-  onlyTopFloor?: boolean;
-  onlyDevelopers?: boolean;
-  listingId?: string;
-};
-
+import { buildPathname, parsePathname } from '@/modules/listings/utils/pathname';
+import { FilterState } from '@/modules/listings/types';
 
 export default function Home() {
   const { t } = useI18n();
+  const router = useRouter();
+  const pathname = usePathname();
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,6 +25,9 @@ export default function Home() {
   const listingsLoadedRef = useRef(false);
   const locationsLoadedRef = useRef(false);
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isUpdatingFromFilterRef = useRef(false);
+  const [urlParsed, setUrlParsed] = useState(false);
+  const isInitialFilterSetRef = useRef(false);
   const ITEMS_PER_PAGE = 20;
   const [showFilters, setShowFilters] = useState(false);
   const [showLocation, setShowLocation] = useState(false);
@@ -72,15 +48,17 @@ export default function Home() {
   const [metroStations, setMetroStations] = useState<MetroStation[]>([]);
   const [landmarks, setLandmarks] = useState<Landmark[]>([]);
   // Track if user has explicitly selected a listing type (for filtering)
-  const [listingTypeFilter, setListingTypeFilter] = useState<'sale' | 'rent' | null>(null);
+  // Default: sale (Alış)
+  const [listingTypeFilter, setListingTypeFilter] = useState<'sale' | 'rent' | null>('sale');
   
+  // Default filters: Alış (sale), Mənzil (apartments), Bakı
   const [filter, setFilter] = useState<FilterState>({
     search: '',
-    cities: [], // No default city selected
-    listingType: 'sale', // UI default for tab display only
-    propertyCategory: null, // Show all property categories by default
+    cities: [], // Will be set to Bakı after cities load
+    listingType: 'sale', // Default: Alış
+    propertyCategory: PropertyCategory.APARTMENTS, // Default: Mənzil
     commercialType: null,
-    buildingType: null,
+    buildingType: null, // Both Yeni tikili and Köhnə tikili together (no filter)
     officeType: null,
     minPrice: undefined,
     maxPrice: undefined,
@@ -102,7 +80,7 @@ export default function Home() {
     excludeTopFloor: false,
     onlyTopFloor: false,
     onlyDevelopers: false,
-    listingId: undefined,
+    listingId: undefined, // No default listingId - should be empty
   });
 
   // Build API filters helper function
@@ -124,7 +102,12 @@ export default function Home() {
       sortOrder: filter.sortOrder,
       // Only send listingType if user explicitly selected a tab
       listingType: listingTypeFilter ? (listingTypeFilter === 'sale' ? ListingType.SALE : ListingType.RENT) : undefined,
+      // Add buildingType filter
+      buildingType: filter.buildingType || undefined,
+      // Handle room count: single value or multiple
       roomCount: filter.rooms && filter.rooms.length === 1 && typeof filter.rooms[0] === 'number' ? filter.rooms[0] : undefined,
+      // Multiple room counts
+      roomCounts: filter.rooms && filter.rooms.length > 1 ? filter.rooms.filter((r): r is number => typeof r === 'number') : undefined,
       minArea: filter.minArea,
       maxArea: filter.maxArea,
       minLandAreaSot: filter.minLandAreaSot,
@@ -177,6 +160,11 @@ export default function Home() {
       setTotalCount(response.total || 0);
       setHasMore(page < (response.totalPages || 1));
       setCurrentPage(page);
+      
+      // After initial load completes, allow filter changes to trigger new loads
+      if (isInitialFilterSetRef.current) {
+        isInitialFilterSetRef.current = false;
+      }
   } catch (err) {
     console.error(err);
       setError('Failed to load listings');
@@ -186,19 +174,111 @@ export default function Home() {
     }
   }, [filter]);
 
-  // Initial load - only once on mount
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Parse URL on mount and when pathname changes
   useEffect(() => {
-    // Prevent duplicate calls in React StrictMode
+    // Skip if we're updating from a filter change (to prevent infinite loop)
+    if (isUpdatingFromFilterRef.current) {
+      isUpdatingFromFilterRef.current = false;
+      return;
+    }
+    
+    if (pathname === '/') {
+      // Root path - use default filters (already set in state)
+      setListingTypeFilter('sale');
+      setFilter(prev => ({
+        ...prev,
+        listingType: 'sale',
+        propertyCategory: PropertyCategory.APARTMENTS,
+        buildingType: null,
+        rooms: undefined,
+      }));
+      isInitialFilterSetRef.current = true;
+      setUrlParsed(true);
+      return;
+    }
+    
+    // Parse dynamic pathname like /baki/alqi-satqi/menziller/yeni-tikili/2-otaqli
+    if (pathname && pathname.startsWith('/baki/')) {
+      const parsed = parsePathname(pathname);
+      if (parsed.listingTypeFilter !== undefined) {
+        setListingTypeFilter(parsed.listingTypeFilter);
+      }
+      // Clean cities array - remove any UUIDs that might have been added
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const cleanedParsed = { ...parsed };
+      if (cleanedParsed.cities) {
+        cleanedParsed.cities = cleanedParsed.cities.filter((city: string) => !uuidPattern.test(city));
+      }
+      setFilter(prev => {
+        // Also clean existing cities array
+        const cleanPrevCities = (prev.cities || []).filter((c) => !uuidPattern.test(c));
+        return { ...prev, ...cleanedParsed, cities: cleanedParsed.cities || cleanPrevCities };
+      });
+      isInitialFilterSetRef.current = true;
+      setUrlParsed(true);
+    }
+  }, [pathname]);
+
+  // Function to update URL immediately when filters change
+  const updateUrl = useCallback((newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null) => {
+    const { pathname: newPathname, query } = buildPathname(newFilter, newListingTypeFilter);
+    const newPath = query ? `${newPathname}${query}` : newPathname;
+    const currentPath = pathname + (typeof window !== 'undefined' ? window.location.search : '');
+    
+    // Only update URL if pathname actually changed
+    if (newPath !== currentPath) {
+      console.log('[URL Update] Changing route from', currentPath, 'to', newPath);
+      // Set flag to prevent infinite loop when pathname changes
+      isUpdatingFromFilterRef.current = true;
+      // Use Next.js router.push() to update the URL immediately
+      // In Next.js 15, router.push() updates the URL and triggers navigation
+      router.push(newPath);
+    }
+  }, [router, pathname]);
+
+  // Update URL when filters change (debounced for search input, immediate for dropdowns)
+  useEffect(() => {
+    // Only debounce if it's a search input change (not dropdown selection)
+    // For dropdown changes, we update immediately via updateUrl() called from handlers
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+    }
+    
+    // Debounce URL update by 300ms for search input
+    debounceTimeoutRef.current = setTimeout(() => {
+      updateUrl(filter, listingTypeFilter);
+    }, 300);
+    
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+    };
+  }, [filter.search, updateUrl]);
+
+  // Initial load - wait for URL to be parsed first
+  useEffect(() => {
+    // Wait for URL to be parsed before loading
+    if (!urlParsed) return;
+    
+    // Prevent duplicate calls
     if (listingsLoadedRef.current) return;
     listingsLoadedRef.current = true;
+    
+    // Load listings with the filters from URL (or defaults if root path)
     loadListings(1, false);
-  }, []);
+  }, [urlParsed, loadListings]);
 
   // Debounced API call when filters change (after initial load)
   useEffect(() => {
-    // Skip if initial load hasn't happened yet
-    if (!listingsLoadedRef.current) return;
+    // Skip if this is the initial filter set from URL parsing
+    if (isInitialFilterSetRef.current && !listingsLoadedRef.current) {
+      // Initial filters are being set, let the initial load handle it
+      return;
+    }
+    
+    // Skip if initial load hasn't happened yet or URL hasn't been parsed
+    if (!listingsLoadedRef.current || !urlParsed) return;
 
     // Clear previous timeout
     if (debounceTimeoutRef.current) {
@@ -241,14 +321,25 @@ export default function Home() {
         setLandmarks(landmarksData);
         const baku = citiesData.find((c) => c.name.toLowerCase() === 'bakı' || c.name.toLowerCase() === 'baku');
         if (baku) {
-          // Don't pre-select Bakı, but load districts/townships for when user selects it
+          // Set Bakı as default city - use city NAME, not ID
           setBakuCityId(baku.id);
+          setSelectedCities([baku]);
+          // Clean any existing UUIDs and set Bakı name (not ID)
+          setFilter(prev => {
+            const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            const cleanedCities = (prev.cities || []).filter((c) => !uuidPattern.test(c));
+            // Only add Bakı name if it's not already there
+            if (!cleanedCities.includes(baku.name)) {
+              cleanedCities.push(baku.name);
+            }
+            return { ...prev, cities: cleanedCities };
+          });
           const districtsData = await getDistrictsByCity(baku.id);
           setDistricts(districtsData);
           const townshipsData = await getTownshipsByCity(baku.id);
           setTownships(townshipsData);
         }
-      } catch (err) {
+  } catch (err) {
         console.error('Failed to load locations:', err);
       }
     }
@@ -342,9 +433,12 @@ export default function Home() {
                     <button
                       className={`w-full text-left px-4 py-3 hover:bg-gray-50 ${filter.listingType === 'sale' ? 'text-primary-900 font-semibold' : ''}`}
                       onClick={() => {
-                        setFilter((p) => ({ ...p, listingType: 'sale' }));
-                        setListingTypeFilter('sale'); // Enable filtering
+                        const newFilter = { ...filter, listingType: 'sale' };
+                        setFilter(newFilter);
+                        setListingTypeFilter('sale');
                         setShowListingType(false);
+                        // Update URL immediately
+                        updateUrl(newFilter, 'sale');
                       }}
                     >
                       Alış
@@ -352,9 +446,12 @@ export default function Home() {
                     <button
                       className={`w-full text-left px-4 py-3 hover:bg-gray-50 ${filter.listingType === 'rent' ? 'text-primary-900 font-semibold' : ''}`}
                       onClick={() => {
-                        setFilter((p) => ({ ...p, listingType: 'rent' }));
-                        setListingTypeFilter('rent'); // Enable filtering
+                        const newFilter = { ...filter, listingType: 'rent' };
+                        setFilter(newFilter);
+                        setListingTypeFilter('rent');
                         setShowListingType(false);
+                        // Update URL immediately
+                        updateUrl(newFilter, 'rent');
                       }}
                     >
                       Kirayə
@@ -421,24 +518,28 @@ export default function Home() {
                         <button
                           key={`${item.label}-${item.value}`}
                           onClick={() => {
+                            let newFilter: FilterState;
                             if (item.isSub) {
-                              setFilter((p) => ({
-                                ...p,
+                              newFilter = {
+                                ...filter,
                                 propertyCategory: PropertyCategory.APARTMENTS,
                                 buildingType: item.label === 'Yeni tikili' ? 'new' : 'old',
                                 commercialType: null,
                                 officeType: null,
-                              }));
+                              };
                             } else {
-                              setFilter((p) => ({
-                                ...p,
+                              newFilter = {
+                                ...filter,
                                 propertyCategory: item.value,
                                 commercialType: item.commercialType,
                                 buildingType: null,
                                 officeType: null,
-                              }));
+                              };
                             }
+                            setFilter(newFilter);
                             setShowCategory(false);
+                            // Update URL immediately
+                            updateUrl(newFilter, listingTypeFilter);
                           }}
                           className={`w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 flex items-center gap-2 ${
                             isSelected ? 'text-primary-900 font-semibold' : 'text-primary-800'
@@ -486,13 +587,14 @@ export default function Home() {
                         <button
                           key={r}
                           onClick={() => {
-                            setFilter((p) => {
-                              const currentRooms = p.rooms || [];
-                              const newRooms = isSelected
-                                ? currentRooms.filter((room) => room !== r)
-                                : [...currentRooms, r];
-                              return { ...p, rooms: newRooms.length > 0 ? newRooms : [] };
-                            });
+                            const currentRooms = filter.rooms || [];
+                            const newRooms = isSelected
+                              ? currentRooms.filter((room) => room !== r)
+                              : [...currentRooms, r];
+                            const newFilter = { ...filter, rooms: newRooms.length > 0 ? newRooms : [] };
+                            setFilter(newFilter);
+                            // Update URL immediately
+                            updateUrl(newFilter, listingTypeFilter);
                           }}
                           className={`w-12 h-12 rounded-full border ${isSelected ? 'bg-primary-900 text-white' : 'bg-gray-100 text-primary-900'}`}
                         >
@@ -502,14 +604,15 @@ export default function Home() {
                     })}
                     <button
                       onClick={() => {
-                        setFilter((p) => {
-                          const currentRooms: (number | '5+')[] = p.rooms || [];
-                          const isSelected = currentRooms.includes('5+');
-                          const newRooms: (number | '5+')[] = isSelected
-                            ? currentRooms.filter((room) => room !== '5+')
-                            : [...currentRooms, '5+'];
-                          return { ...p, rooms: newRooms.length > 0 ? newRooms : [] };
-                        });
+                        const currentRooms: (number | '5+')[] = filter.rooms || [];
+                        const isSelected = currentRooms.includes('5+');
+                        const newRooms: (number | '5+')[] = isSelected
+                          ? currentRooms.filter((room) => room !== '5+')
+                          : [...currentRooms, '5+'];
+                        const newFilter = { ...filter, rooms: newRooms.length > 0 ? newRooms : [] };
+                        setFilter(newFilter);
+                        // Update URL immediately
+                        updateUrl(newFilter, listingTypeFilter);
                       }}
                       className={`w-12 h-12 rounded-full border ${filter.rooms?.includes('5+') ? 'bg-primary-900 text-white' : 'bg-gray-100 text-primary-900'}`}
                     >
@@ -597,30 +700,40 @@ export default function Home() {
               >
                 Rayon, metro, nişangah
               </button>
-              {/* Selected cities in header */}
-              {filter.cities && filter.cities.length > 0 && filter.cities.map((city) => (
-                <div
-                  key={city}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-300 text-primary-800 rounded-lg text-sm font-medium"
-                >
-                  <span>{city}</span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const updated = filter.cities?.filter((c) => c !== city) || [];
-                      setFilter((p) => ({ ...p, cities: updated.length > 0 ? updated : [] }));
-                      // Also update selectedCities state
-                      setSelectedCities(selectedCities.filter((c) => c.name !== city));
-                    }}
-                    className="ml-1 hover:bg-gray-100 rounded-full p-0.5"
-                    aria-label={`Remove ${city}`}
+              {/* Selected cities in header - filter out UUIDs */}
+              {filter.cities && filter.cities.length > 0 && filter.cities
+                .filter((city) => {
+                  // Filter out UUIDs (format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)
+                  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+                  return !uuidPattern.test(city);
+                })
+                .map((city) => (
+                  <div
+                    key={city}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-300 text-primary-800 rounded-lg text-sm font-medium"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
-              ))}
+                    <span>{city}</span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const updated = filter.cities?.filter((c) => c !== city) || [];
+                        setFilter((p) => ({ ...p, cities: updated.length > 0 ? updated : [] }));
+                        // Also update selectedCities state
+                        setSelectedCities(selectedCities.filter((c) => c.name !== city));
+                        // Trigger listing fetch when city is removed
+                        if (listingsLoadedRef.current) {
+                          loadListings(1, false);
+                        }
+                      }}
+                      className="ml-1 hover:bg-gray-100 rounded-full p-0.5"
+                      aria-label={`Remove ${city}`}
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
               {/* Selected locations in header */}
               {filter.district && filter.district.split(', ').filter(Boolean).map((location) => (
                 <div
@@ -647,6 +760,31 @@ export default function Home() {
                   </button>
                 </div>
               ))}
+              {/* Selected listingId in header - show only if set, allow removal */}
+              {filter.listingId && (
+                <div
+                  key={filter.listingId}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-900 text-white rounded-lg text-sm font-medium"
+                >
+                  <span>Elan: {filter.listingId}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFilter((p) => ({ ...p, listingId: undefined }));
+                      // Trigger listing fetch when listingId is removed
+                      if (listingsLoadedRef.current) {
+                        loadListings(1, false);
+                      }
+                    }}
+                    className="ml-1 hover:bg-primary-800 rounded-full p-0.5"
+                    aria-label="Remove listing ID"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              )}
             </div>
 
 

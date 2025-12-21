@@ -202,15 +202,30 @@ export class ListingsService {
 
       // Filter by property category (skip if 'all' or undefined)
       if (filters.propertyCategory && filters.propertyCategory !== PropertyCategory.ALL) {
-        // If APARTMENTS is selected, also include NEW_CONSTRUCTION
+        // If APARTMENTS is selected, check buildingType filter
         if (filters.propertyCategory === PropertyCategory.APARTMENTS) {
-          queryBuilder.andWhere(
-            '(listing.propertyCategory = :apartments OR listing.propertyCategory = :newConstruction)',
-            {
+          // If buildingType is 'old', only show APARTMENTS (exclude NEW_CONSTRUCTION)
+          if ((filters as any).buildingType === 'old') {
+            queryBuilder.andWhere('listing.propertyCategory = :apartments', {
               apartments: PropertyCategory.APARTMENTS,
+            });
+          }
+          // If buildingType is 'new', only show NEW_CONSTRUCTION
+          else if ((filters as any).buildingType === 'new') {
+            queryBuilder.andWhere('listing.propertyCategory = :newConstruction', {
               newConstruction: PropertyCategory.NEW_CONSTRUCTION,
-            },
-          );
+            });
+          }
+          // If no buildingType filter, show both APARTMENTS and NEW_CONSTRUCTION
+          else {
+            queryBuilder.andWhere(
+              '(listing.propertyCategory = :apartments OR listing.propertyCategory = :newConstruction)',
+              {
+                apartments: PropertyCategory.APARTMENTS,
+                newConstruction: PropertyCategory.NEW_CONSTRUCTION,
+              },
+            );
+          }
         } else {
           queryBuilder.andWhere('listing.propertyCategory = :propertyCategory', {
             propertyCategory: filters.propertyCategory,
@@ -249,92 +264,99 @@ export class ListingsService {
         queryBuilder.andWhere('listing.ownerId = :ownerId', { ownerId: filters.ownerId });
       }
 
-      // Property details filters (from JSONB propertyDetails column)
+      // Property details filters (from JSONB property_details column - use snake_case for database column)
       if (filters.roomCount !== undefined) {
-        queryBuilder.andWhere("listing.propertyDetails->>'roomCount' = :roomCount", {
+        queryBuilder.andWhere("listing.property_details->>'roomCount' = :roomCount", {
           roomCount: filters.roomCount.toString(),
         });
       }
 
+      // Handle multiple room counts
+      if (filters.roomCounts && filters.roomCounts.length > 0) {
+        queryBuilder.andWhere("listing.property_details->>'roomCount' IN (:...roomCounts)", {
+          roomCounts: filters.roomCounts.map(rc => rc.toString()),
+        });
+      }
+
       if (filters.minArea !== undefined) {
-        queryBuilder.andWhere("CAST(listing.propertyDetails->>'area' AS DECIMAL) >= :minArea", {
+        queryBuilder.andWhere("CAST(listing.property_details->>'area' AS DECIMAL) >= :minArea", {
           minArea: filters.minArea,
         });
       }
 
       if (filters.maxArea !== undefined) {
-        queryBuilder.andWhere("CAST(listing.propertyDetails->>'area' AS DECIMAL) <= :maxArea", {
+        queryBuilder.andWhere("CAST(listing.property_details->>'area' AS DECIMAL) <= :maxArea", {
           maxArea: filters.maxArea,
         });
       }
 
       if (filters.minLandAreaSot !== undefined) {
-        queryBuilder.andWhere("CAST(listing.propertyDetails->>'landAreaSot' AS DECIMAL) >= :minLandAreaSot", {
+        queryBuilder.andWhere("CAST(listing.property_details->>'landAreaSot' AS DECIMAL) >= :minLandAreaSot", {
           minLandAreaSot: filters.minLandAreaSot,
         });
       }
 
       if (filters.maxLandAreaSot !== undefined) {
-        queryBuilder.andWhere("CAST(listing.propertyDetails->>'landAreaSot' AS DECIMAL) <= :maxLandAreaSot", {
+        queryBuilder.andWhere("CAST(listing.property_details->>'landAreaSot' AS DECIMAL) <= :maxLandAreaSot", {
           maxLandAreaSot: filters.maxLandAreaSot,
         });
       }
 
       if (filters.minFloor !== undefined) {
-        queryBuilder.andWhere("CAST(listing.propertyDetails->>'floor' AS INTEGER) >= :minFloor", {
+        queryBuilder.andWhere("CAST(listing.property_details->>'floor' AS INTEGER) >= :minFloor", {
           minFloor: filters.minFloor,
         });
       }
 
       if (filters.maxFloor !== undefined) {
-        queryBuilder.andWhere("CAST(listing.propertyDetails->>'floor' AS INTEGER) <= :maxFloor", {
+        queryBuilder.andWhere("CAST(listing.property_details->>'floor' AS INTEGER) <= :maxFloor", {
           maxFloor: filters.maxFloor,
         });
       }
 
       if (filters.renovationStatus) {
-        queryBuilder.andWhere("listing.propertyDetails->>'renovationStatus' = :renovationStatus", {
+        queryBuilder.andWhere("listing.property_details->>'renovationStatus' = :renovationStatus", {
           renovationStatus: filters.renovationStatus,
         });
       }
 
       if (filters.hasTitleDeed !== undefined) {
-        queryBuilder.andWhere("listing.propertyDetails->>'hasTitleDeed' = :hasTitleDeed", {
+        queryBuilder.andWhere("listing.property_details->>'hasTitleDeed' = :hasTitleDeed", {
           hasTitleDeed: filters.hasTitleDeed.toString(),
         });
       }
 
       if (filters.hasMortgage !== undefined) {
-        queryBuilder.andWhere("listing.propertyDetails->>'hasMortgage' = :hasMortgage", {
+        queryBuilder.andWhere("listing.property_details->>'hasMortgage' = :hasMortgage", {
           hasMortgage: filters.hasMortgage.toString(),
         });
       }
 
       if (filters.rentalType) {
-        queryBuilder.andWhere("listing.propertyDetails->>'rentalType' = :rentalType", {
+        queryBuilder.andWhere("listing.property_details->>'rentalType' = :rentalType", {
           rentalType: filters.rentalType,
         });
       }
 
       if (filters.officeType) {
-        queryBuilder.andWhere("listing.propertyDetails->>'officeType' = :officeType", {
+        queryBuilder.andWhere("listing.property_details->>'officeType' = :officeType", {
           officeType: filters.officeType,
         });
       }
 
       if (filters.excludeFirstFloor) {
-        queryBuilder.andWhere("CAST(listing.propertyDetails->>'floor' AS INTEGER) != 1");
+        queryBuilder.andWhere("CAST(listing.property_details->>'floor' AS INTEGER) != 1");
       }
 
       if (filters.excludeTopFloor) {
         queryBuilder.andWhere(
-          "(CAST(listing.propertyDetails->>'floor' AS INTEGER) != CAST(listing.propertyDetails->>'totalFloors' AS INTEGER) OR listing.propertyDetails->>'totalFloors' IS NULL)",
+          "(CAST(listing.property_details->>'floor' AS INTEGER) != CAST(listing.property_details->>'totalFloors' AS INTEGER) OR listing.property_details->>'totalFloors' IS NULL)",
         );
       }
 
       if (filters.onlyTopFloor) {
         queryBuilder.andWhere(
-          "CAST(listing.propertyDetails->>'floor' AS INTEGER) = CAST(listing.propertyDetails->>'totalFloors' AS INTEGER) AND listing.propertyDetails->>'totalFloors' IS NOT NULL",
+          "CAST(listing.property_details->>'floor' AS INTEGER) = CAST(listing.property_details->>'totalFloors' AS INTEGER) AND listing.property_details->>'totalFloors' IS NOT NULL",
         );
       }
 

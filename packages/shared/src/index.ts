@@ -253,6 +253,8 @@ export interface ListingFilters {
   sortOrder?: 'asc' | 'desc';
   // Property details filters
   roomCount?: number;
+  roomCounts?: number[]; // Multiple room counts support
+  buildingType?: 'new' | 'old'; // Building type filter (new construction vs old)
   minArea?: number;
   maxArea?: number;
   minLandAreaSot?: number;
