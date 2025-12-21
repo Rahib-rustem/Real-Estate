@@ -165,34 +165,74 @@ export const AdvancedFilters = ({
                 className="flex-1 px-4 py-2 border rounded-lg cursor-pointer bg-white"
               />
               {(() => {
-                const hasNonBakuCity = filter.cities && filter.cities.some((c) => {
-                  const cityLower = c.toLowerCase();
-                  return cityLower !== 'bakı' && cityLower !== 'baku';
-                });
-                
-                if (hasNonBakuCity) {
-                  const nonBakuCities = filter.cities.filter((c) => {
-                    const cityLower = c.toLowerCase();
-                    return cityLower !== 'bakı' && cityLower !== 'baku';
-                  });
+                // Show selected cities if any are selected
+                if (filter.cities && filter.cities.length > 0) {
+                  const allSelectedCities = filter.cities;
                   return (
-                    <div className="px-4 py-2 border rounded-lg bg-gray-50 font-semibold">
-                      {nonBakuCities.join(', ')}
-                    </div>
+                    <button
+                      onClick={async (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const selectedCityName = filter.cities[0];
+                        const selectedCityObj = cities.find((c) => c.name === selectedCityName);
+                        
+                        if (selectedCityObj) {
+                          try {
+                            const cityDistricts = await getDistrictsByCity(selectedCityObj.id);
+                            
+                            if (cityDistricts.length > 0) {
+                              const cityTownships = await getTownshipsByCity(selectedCityObj.id);
+                              
+                              setBakuCityId(selectedCityObj.id);
+                              setDistricts(cityDistricts);
+                              setTownships(cityTownships);
+                              setShowCityModal(false);
+                              setShowLocation(true);
+                              setLocationTab('rayon');
+                              if (filter.district) {
+                                setSelectedLocations(filter.district.split(', ').filter(Boolean));
+                              } else {
+                                setSelectedLocations([]);
+                              }
+                              return;
+                            }
+                            
+                            // City has no districts, open city modal to change city
+                            const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                            setSelectedCities(selectedCityObjects);
+                            setShowLocation(false);
+                            setShowCityModal(true);
+                            return;
+                          } catch (err) {
+                            console.error('Failed to load city districts:', err);
+                            // On error, open city modal
+                            const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                            setSelectedCities(selectedCityObjects);
+                            setShowLocation(false);
+                            setShowCityModal(true);
+                            return;
+                          }
+                        }
+                        
+                        // City object not found, open city modal
+                        const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                        setSelectedCities(selectedCityObjects);
+                        setShowCityModal(true);
+                      }}
+                      className="px-4 py-2 border rounded-lg bg-gray-50 font-semibold hover:bg-gray-100"
+                    >
+                      {allSelectedCities.join(', ')}
+                    </button>
                   );
                 }
                 
+                // No city selected - show "İstənilən şəhər" button
                 return (
                   <button
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      if (filter.cities && filter.cities.length > 0) {
-                        const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
-                        setSelectedCities(selectedCityObjects);
-                      } else {
-                        setSelectedCities([]);
-                      }
+                      setSelectedCities([]);
                       setShowCityModal(true);
                     }}
                     className="px-4 py-2 border rounded-lg bg-gray-50 font-semibold hover:bg-gray-100"
