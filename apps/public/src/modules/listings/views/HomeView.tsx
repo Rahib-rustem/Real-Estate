@@ -45,6 +45,7 @@ export default function HomeView() {
   // Refs
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isInitialFilterSetRef = useRef(false);
+  const isModalClosingRef = useRef(false);
   
   // Hooks
   const {
@@ -61,7 +62,7 @@ export default function HomeView() {
     isInitialFilterSetRef: listingsInitialFilterRef,
   } = useListings(filter, listingTypeFilter);
   
-  const { urlParsed, updateUrl } = useUrlSync(
+  const { urlParsed, updateUrl, setIsClosingModal } = useUrlSync(
     filter,
     setFilter,
     listingTypeFilter,
@@ -99,18 +100,28 @@ export default function HomeView() {
   }, [urlParsed, loadListings, listingsLoadedRef]);
   
   // Debounced API call when filters change (after initial load)
+  // Allow API calls while modal is open (filters update in real-time)
+  // Skip API call only when modal is being closed
   useEffect(() => {
     if (isInitialFilterSetRef.current && !listingsLoadedRef.current) {
       return;
     }
     if (!listingsLoadedRef.current || !urlParsed) return;
     
+    // Don't trigger API call if modal is being closed
+    if (isModalClosingRef.current) {
+      return;
+    }
+    
     if (debounceTimeoutRef.current) {
       clearTimeout(debounceTimeoutRef.current);
     }
     
     debounceTimeoutRef.current = setTimeout(() => {
-      loadListings(1, false);
+      // Double check the flag before making the API call
+      if (!isModalClosingRef.current) {
+        loadListings(1, false);
+      }
     }, 500);
     
     return () => {
@@ -336,6 +347,17 @@ export default function HomeView() {
         setBakuCityId={setBakuCityId}
         setDistricts={setDistricts}
         setTownships={setTownships}
+        onModalClose={() => {
+          // Set flag to prevent API calls when modal closes
+          isModalClosingRef.current = true;
+          // Set flag to use replaceState instead of push (to avoid navigation/reload)
+          setIsClosingModal(true);
+          // Reset flags after URL update completes (2 seconds should be enough)
+          setTimeout(() => {
+            isModalClosingRef.current = false;
+            setIsClosingModal(false);
+          }, 2000);
+        }}
       />
     </div>
   );

@@ -22,6 +22,7 @@ interface AdvancedFiltersProps {
   setBakuCityId: (id: string) => void;
   setDistricts: (districts: District[]) => void;
   setTownships: (townships: Township[]) => void;
+  onModalClose?: () => void;
 }
 
 export const AdvancedFilters = ({
@@ -41,6 +42,7 @@ export const AdvancedFilters = ({
   setBakuCityId,
   setDistricts,
   setTownships,
+  onModalClose,
 }: AdvancedFiltersProps) => {
   if (!showFilters) return null;
 
@@ -50,6 +52,10 @@ export const AdvancedFilters = ({
       onClick={(e) => {
         // Close modal when clicking on backdrop (outside the modal content)
         if (e.target === e.currentTarget) {
+          // Notify parent that modal is closing to prevent API calls
+          if (onModalClose) {
+            onModalClose();
+          }
           setShowFilters(false);
         }
       }}
@@ -66,8 +72,11 @@ export const AdvancedFilters = ({
           <h2 className="text-xl font-bold text-primary-900">Ətraflı axtarış</h2>
           <button 
             onClick={() => {
+              // Notify parent that modal is closing to prevent API calls
+              if (onModalClose) {
+                onModalClose();
+              }
               setShowFilters(false);
-              // URL will be updated automatically when showFilters becomes false
             }}
             className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg"
             aria-label="Close modal"
@@ -666,7 +675,7 @@ export const AdvancedFilters = ({
           <button
             onClick={() => {
               setListingTypeFilter(null);
-              setFilter({
+              setFilter(() => ({
                 search: '',
                 cities: [],
                 listingType: 'sale',
@@ -695,7 +704,7 @@ export const AdvancedFilters = ({
                 onlyTopFloor: false,
                 onlyDevelopers: false,
                 listingId: undefined,
-              });
+              }));
               setSelectedCities([]);
               setSelectedLocations([]);
             }}
@@ -705,8 +714,11 @@ export const AdvancedFilters = ({
           </button>
           <button
             onClick={() => {
+              // Notify parent that modal is closing to prevent API calls
+              if (onModalClose) {
+                onModalClose();
+              }
               setShowFilters(false);
-              // URL will be updated automatically when showFilters becomes false
             }}
             className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg"
           >

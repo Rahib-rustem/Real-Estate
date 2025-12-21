@@ -27,6 +27,11 @@ export const useUrlSync = (
       return;
     }
 
+    // Skip URL parsing if filter modal is open (filters are being managed in the modal)
+    if (isFilterModalOpen) {
+      return;
+    }
+
     if (pathname === '/') {
       // Root path - use default filters (already set in state)
       setListingTypeFilter('sale');
@@ -67,7 +72,7 @@ export const useUrlSync = (
   }, [pathname, searchParams, setFilter, setListingTypeFilter, isInitialFilterSetRef]);
 
   // Function to update URL immediately when filters change
-  const updateUrl = useCallback((newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null) => {
+  const updateUrl = useCallback((newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null, skipNavigation = false) => {
     const { pathname: newPathname, query } = buildPathname(newFilter, newListingTypeFilter);
     const newPath = query ? `${newPathname}${query}` : newPathname;
     const currentPath = pathname + (typeof window !== 'undefined' ? window.location.search : '');
@@ -77,11 +82,22 @@ export const useUrlSync = (
       console.log('[URL Update] Changing route from', currentPath, 'to', newPath);
       // Set flag to prevent infinite loop when pathname changes
       isUpdatingFromFilterRef.current = true;
-      // Use Next.js router.push() to update the URL immediately
-      router.push(newPath);
+      
+      if (skipNavigation) {
+        // Use replaceState to update URL without triggering navigation/reload
+        if (typeof window !== 'undefined') {
+          window.history.replaceState({ ...window.history.state, as: newPath, url: newPath }, '', newPath);
+        }
+      } else {
+        // Use Next.js router.push() to update the URL immediately
+        router.push(newPath);
+      }
     }
   }, [router, pathname]);
 
+  // Track if we're just closing the modal (to use replaceState instead of push)
+  const isClosingModalRef = useRef(false);
+  
   // Update URL when filters change (debounced for search input, immediate for dropdowns)
   // Skip URL updates if filter modal is open
   useEffect(() => {
@@ -98,7 +114,14 @@ export const useUrlSync = (
 
     // Debounce URL update by 300ms for search input
     debounceTimeoutRef.current = setTimeout(() => {
-      updateUrl(filter, listingTypeFilter);
+      // Use replaceState if we're just closing the modal (to avoid navigation/reload)
+      updateUrl(filter, listingTypeFilter, isClosingModalRef.current);
+      // Reset flag after URL update
+      if (isClosingModalRef.current) {
+        setTimeout(() => {
+          isClosingModalRef.current = false;
+        }, 100);
+      }
     }, 300);
 
     return () => {
@@ -107,11 +130,14 @@ export const useUrlSync = (
       }
     };
   }, [filter.search, updateUrl, filter, listingTypeFilter, isFilterModalOpen]);
-
+  
   return {
     urlParsed,
     updateUrl,
     isUpdatingFromFilterRef,
+    setIsClosingModal: (value: boolean) => {
+      isClosingModalRef.current = value;
+    },
   };
 };
 
