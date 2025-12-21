@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ListingCard } from '@/shared/components/listings';
+import { ListingCard, ListingCardSkeleton } from '@/shared/components/listings';
 import { ListingResponse } from '@apartments/shared';
 import { useI18n } from '@/shared/contexts/I18nContext';
 
@@ -39,7 +39,16 @@ export const ListingGrid = ({
       )}
 
       {loading ? (
-        <div className="text-center py-20 text-primary-700">Yüklənir...</div>
+        <>
+          <div className="flex items-center justify-between mb-6">
+            <div className="h-8 w-48 bg-gray-200 rounded animate-pulse" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {Array.from({ length: 20 }).map((_, index) => (
+              <ListingCardSkeleton key={`skeleton-${index}`} />
+            ))}
+          </div>
+        </>
       ) : listings.length === 0 ? (
         <div className="text-center py-20">
           <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -71,6 +80,13 @@ export const ListingGrid = ({
             {listings.map((listing) => (
               <ListingCard key={listing.id} listing={listing} />
             ))}
+            {loadingMore && (
+              <>
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <ListingCardSkeleton key={`skeleton-more-${index}`} />
+                ))}
+              </>
+            )}
           </div>
 
           {/* Load More Button */}
