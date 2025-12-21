@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { ListingCard } from '@/shared/components/ListingCard';
+import { ListingCard } from '@/shared/components/listings';
 import { ListingResponse, ListingType, PropertyCategory } from '@apartments/shared';
 
 interface AgencyPageClientProps {

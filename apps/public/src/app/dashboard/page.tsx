@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getMyListings, getCurrentUser, isLoggedIn } from '@/shared/libs/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
-import { ListingCard } from '@/shared/components/ListingCard';
+import { ListingCard } from '@/shared/components/listings';
 import { useToast } from '@/shared/contexts/ToastContext';
 
 type Tab = 'dashboard' | 'listings' | 'profile';

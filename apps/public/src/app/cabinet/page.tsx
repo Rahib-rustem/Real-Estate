@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { getCurrentUser, isLoggedIn, getMyListings, getMyJoinRequests, approveJoinRequest, rejectJoinRequest, getMyAgency, getCurrentUserFromApi } from '@/shared/libs/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
-import { ListingCard } from '@/shared/components/ListingCard';
+import { ListingCard } from '@/shared/components/listings';
 import { useToast } from '@/shared/contexts/ToastContext';
 
 type Tab = 'cabinet' | 'listings' | 'profile';
@@ -583,7 +583,7 @@ function ProfileTab({ user }: { user: any }) {
       if (formData.email) profileUpdate.email = formData.email;
 
       if (Object.keys(profileUpdate).length > 0) {
-        const { updateProfile } = await import('@/lib/api');
+        const { updateProfile } = await import('@/shared/libs/api');
         await updateProfile(profileUpdate);
         
         // Update local storage user

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getListing } from '@/shared/libs/api';
-import { ListingDetail } from '@/shared/components/ListingDetail';
+import { ListingDetail } from '@/shared/components/listings';
 import { ListingResponse } from '@apartments/shared';
 
 export default async function ListingPage({
