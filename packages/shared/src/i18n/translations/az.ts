@@ -161,7 +161,7 @@ export const az = {
     noAgencyFound: 'Agentlik tapılmadı',
   },
   admin: {
-    title: 'Admin Paneli',
+    title: 'Admin Panel',
     dashboard: 'İdarəetmə Paneli',
     statistics: 'Statistika',
     users: 'İstifadəçilər',

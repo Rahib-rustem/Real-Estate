@@ -92,30 +92,8 @@ export const AdvancedFilters = ({
           <div>
             <label className="block text-sm font-semibold text-primary-800 mb-2">Yerləşmə</label>
             <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Rayon, metro, nişangah"
-                value={(() => {
-                  const locationNames = filter.district ? filter.district.split(', ').filter(Boolean) : [];
-                  const cityNames = filter.cities && filter.cities.length > 0 ? filter.cities : [];
-                  
-                  const bakuCities = cityNames.filter((city) => {
-                    const cityLower = city.toLowerCase();
-                    return cityLower === 'bakı' || cityLower === 'baku';
-                  });
-                  const nonBakuCities = cityNames.filter((city) => {
-                    const cityLower = city.toLowerCase();
-                    return cityLower !== 'bakı' && cityLower !== 'baku';
-                  });
-                  
-                  const allNames = [...locationNames, ...nonBakuCities];
-                  if (bakuCities.length > 0 && locationNames.length > 0) {
-                    allNames.push(...bakuCities);
-                  }
-                  
-                  return allNames.length > 0 ? allNames.join(', ') : '';
-                })()}
-                readOnly
+              <div
+                className="flex-1 px-4 py-3 border border-gray-300 rounded-xl bg-white min-h-[48px] flex items-center flex-wrap gap-2 cursor-pointer"
                 onClick={async (e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -171,8 +149,40 @@ export const AdvancedFilters = ({
                   }
                   setShowCityModal(true);
                 }}
-                className="flex-1 px-4 py-2 border rounded-lg cursor-pointer bg-white"
-              />
+                className="flex-1 px-4 py-3 border border-gray-300 rounded-xl bg-white min-h-[48px] flex items-center flex-wrap gap-2 cursor-pointer"
+              >
+                {(() => {
+                  const locationNames = filter.district ? filter.district.split(', ').filter(Boolean) : [];
+                  const cityNames = filter.cities && filter.cities.length > 0 ? filter.cities : [];
+                  
+                  const bakuCities = cityNames.filter((city) => {
+                    const cityLower = city.toLowerCase();
+                    return cityLower === 'bakı' || cityLower === 'baku';
+                  });
+                  const nonBakuCities = cityNames.filter((city) => {
+                    const cityLower = city.toLowerCase();
+                    return cityLower !== 'bakı' && cityLower !== 'baku';
+                  });
+                  
+                  if (locationNames.length === 0 && cityNames.length === 0) {
+                    return <span className="text-gray-400">Rayon, metro, nişangah</span>;
+                  }
+                  
+                  return (
+                    <>
+                      {locationNames.length > 0 && (
+                        <span className="text-gray-700">{locationNames.join(', ')}</span>
+                      )}
+                      {bakuCities.length > 0 && (
+                        <span className="text-blue-600 font-medium">{bakuCities[0]}</span>
+                      )}
+                      {nonBakuCities.length > 0 && (
+                        <span className="text-gray-700">{nonBakuCities.join(', ')}</span>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
               {(() => {
                 // Show selected cities if any are selected
                 if (filter.cities && filter.cities.length > 0) {

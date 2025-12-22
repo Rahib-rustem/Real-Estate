@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { PropertyCategory } from '@apartments/shared';
-import { getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';
+import { getDistrictsByCity, getTownshipsByCity, getTownshipsByDistrict } from '@/shared/libs/api';
 import { useListings, useUrlSync, useLocations } from '../hooks';
 import { DEFAULT_FILTERS } from '../constants';
 import { FilterState } from '../types';
@@ -363,6 +363,7 @@ export default function HomeView() {
         setTownships={setTownships}
         getDistrictsByCity={getDistrictsByCity}
         getTownshipsByCity={getTownshipsByCity}
+        getTownshipsByDistrict={getTownshipsByDistrict}
       />
       
       <CityModal
