@@ -242,7 +242,43 @@ export const LocationModal = ({
           </div>
           <input
             type="text"
-            placeholder="Rayon, metro, nişangah"
+            placeholder={(() => {
+              if (selectedLocations.length === 0) {
+                return 'Rayon, metro, nişangah';
+              }
+              
+              // Get selected districts, townships, metro stations, and landmarks
+              const metroStationNames = metroStations.map((m) => m.name);
+              const landmarkNames = landmarks.map((l) => l.name);
+              const districtNames = districts.map((d) => d.name);
+              const townshipNames = townships.map((t) => t.name);
+              
+              const selectedDistricts = selectedLocations.filter((loc) => 
+                districtNames.includes(loc) && !townshipNames.includes(loc)
+              );
+              const selectedTownships = selectedLocations.filter((loc) => 
+                townshipNames.includes(loc)
+              );
+              const selectedMetro = selectedLocations.filter((loc) => 
+                metroStationNames.includes(loc)
+              );
+              const selectedLandmarks = selectedLocations.filter((loc) => 
+                landmarkNames.includes(loc)
+              );
+              
+              const parts: string[] = [];
+              if (selectedDistricts.length > 0 || selectedTownships.length > 0) {
+                parts.push([...selectedDistricts, ...selectedTownships].join(', '));
+              }
+              if (selectedMetro.length > 0) {
+                parts.push(selectedMetro.join(', '));
+              }
+              if (selectedLandmarks.length > 0) {
+                parts.push(selectedLandmarks.join(', '));
+              }
+              
+              return parts.length > 0 ? parts.join(', ') : 'Rayon, metro, nişangah';
+            })()}
             value={locationSearch}
             onChange={(e) => setLocationSearch(e.target.value)}
             className="flex-1 px-4 py-3 border border-gray-300 rounded-xl"
