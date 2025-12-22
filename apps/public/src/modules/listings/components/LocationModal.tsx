@@ -54,6 +54,22 @@ export const LocationModal = ({
   const [loadedTownshipsByDistrict, setLoadedTownshipsByDistrict] = useState<Map<string, Township[]>>(new Map());
   const [loadingTownships, setLoadingTownships] = useState<Set<string>>(new Set());
 
+  // Check if selected city is Bakı (only Bakı has Metro and Nişangah)
+  const selectedCityName = filter.cities && filter.cities.length > 0 ? filter.cities[0] : null;
+  const selectedCity = selectedCityName 
+    ? cities.find((c) => c.name === selectedCityName)
+    : null;
+  const isBaku = selectedCityName 
+    ? (selectedCityName.toLowerCase() === 'bakı' || selectedCityName.toLowerCase() === 'baku')
+    : false;
+
+  // Reset tab to 'rayon' if non-Bakı city is selected and current tab is metro or nisangah
+  useEffect(() => {
+    if (!isBaku && (locationTab === 'metro' || locationTab === 'nisangah')) {
+      setLocationTab('rayon');
+    }
+  }, [isBaku, locationTab]);
+
   // Load townships for districts that don't have townships yet
   useEffect(() => {
     if (locationTab !== 'rayon' || !showLocation) return;
@@ -114,7 +130,9 @@ export const LocationModal = ({
       <div className="bg-white rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col">
         {/* Header - Fixed */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
-          <h2 className="text-xl font-bold text-primary-900">Rayon, metro, nişangah</h2>
+          <h2 className="text-xl font-bold text-primary-900">
+            {isBaku ? 'Rayon, metro, nişangah' : 'Rayon'}
+          </h2>
           <button
             onClick={() => {
               setShowLocation(false);
@@ -215,27 +233,34 @@ export const LocationModal = ({
                   <button
                     onClick={() => setLocationTab('rayon')}
                     className={`px-4 py-2 rounded-lg border font-semibold ${
-                      locationTab === 'rayon' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                      locationTab === 'rayon' 
+                        ? (isBaku ? 'bg-primary-900 text-white border-primary-900' : 'bg-transparent text-primary-800 border-primary-800')
+                        : (isBaku ? 'bg-white text-primary-800 border-gray-300' : 'bg-transparent text-primary-800 border-gray-300')
                     }`}
                   >
                     Rayon{rayonCount > 0 ? ` (${rayonCount})` : ''}
                   </button>
-                  <button
-                    onClick={() => setLocationTab('metro')}
-                    className={`px-4 py-2 rounded-lg border font-semibold ${
-                      locationTab === 'metro' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                    }`}
-                  >
-                    Metro{metroCount > 0 ? ` (${metroCount})` : ''}
-                  </button>
-                  <button
-                    onClick={() => setLocationTab('nisangah')}
-                    className={`px-4 py-2 rounded-lg border font-semibold ${
-                      locationTab === 'nisangah' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                    }`}
-                  >
-                    Nişangah{nisangahCount > 0 ? ` (${nisangahCount})` : ''}
-                  </button>
+                  {/* Only show Metro and Nişangah tabs for Bakı */}
+                  {isBaku && (
+                    <>
+                      <button
+                        onClick={() => setLocationTab('metro')}
+                        className={`px-4 py-2 rounded-lg border font-semibold ${
+                          locationTab === 'metro' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                        }`}
+                      >
+                        Metro{metroCount > 0 ? ` (${metroCount})` : ''}
+                      </button>
+                      <button
+                        onClick={() => setLocationTab('nisangah')}
+                        className={`px-4 py-2 rounded-lg border font-semibold ${
+                          locationTab === 'nisangah' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
+                        }`}
+                      >
+                        Nişangah{nisangahCount > 0 ? ` (${nisangahCount})` : ''}
+                      </button>
+                    </>
+                  )}
                 </>
               );
             })()}
@@ -244,7 +269,7 @@ export const LocationModal = ({
             type="text"
             placeholder={(() => {
               if (selectedLocations.length === 0) {
-                return 'Rayon, metro, nişangah';
+                return isBaku ? 'Rayon, metro, nişangah' : 'Rayon';
               }
               
               // Get selected districts, townships, metro stations, and landmarks
@@ -277,7 +302,7 @@ export const LocationModal = ({
                 parts.push(selectedLandmarks.join(', '));
               }
               
-              return parts.length > 0 ? parts.join(', ') : 'Rayon, metro, nişangah';
+              return parts.length > 0 ? parts.join(', ') : (isBaku ? 'Rayon, metro, nişangah' : 'Rayon');
             })()}
             value={locationSearch}
             onChange={(e) => setLocationSearch(e.target.value)}

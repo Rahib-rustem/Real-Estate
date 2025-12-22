@@ -109,6 +109,9 @@ export class Listing {
   @Column({ name: 'expires_at', nullable: true })
   expiresAt?: Date;
 
+  @Column({ name: 'view_count', type: 'int', default: 0 })
+  viewCount: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

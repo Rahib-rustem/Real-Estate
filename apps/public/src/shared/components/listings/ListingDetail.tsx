@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@apartments/shared';
-import { getListings } from '@/shared/libs/api';
+import { getListings, getListing } from '@/shared/libs/api';
 
 interface ListingDetailProps {
   listing: ListingResponse;
@@ -30,18 +30,30 @@ const getCategoryName = (category?: PropertyCategory): string => {
   return categoryNames[category || ''] || 'Mənzil';
 };
 
-// Helper function to format date
-const formatDate = (date: Date): string => {
+// Helper function to format date (converts to local timezone)
+const formatDate = (date: Date | string): string => {
+  // Ensure we have a Date object and convert to local timezone
+  const listingDate = typeof date === 'string' ? new Date(date) : date;
+  
+  // Get current date in local timezone
   const now = new Date();
-  const listingDate = new Date(date);
+  
+  // Create date objects for comparison (local timezone)
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const listingDay = new Date(listingDate.getFullYear(), listingDate.getMonth(), listingDate.getDate());
+  const listingDay = new Date(
+    listingDate.getFullYear(),
+    listingDate.getMonth(),
+    listingDate.getDate()
+  );
 
+  // Check if the listing was updated today (in local timezone)
   if (listingDay.getTime() === today.getTime()) {
+    // Get hours and minutes in local timezone
     const hours = listingDate.getHours().toString().padStart(2, '0');
     const minutes = listingDate.getMinutes().toString().padStart(2, '0');
     return `bugün ${hours}:${minutes}`;
   } else {
+    // Format as DD.MM.YYYY in local timezone
     const day = listingDate.getDate().toString().padStart(2, '0');
     const month = (listingDate.getMonth() + 1).toString().padStart(2, '0');
     const year = listingDate.getFullYear();
@@ -55,52 +67,75 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   const [agencyListingCount, setAgencyListingCount] = useState<number | null>(null);
   const [showPhone, setShowPhone] = useState(false);
   const [loadingCounts, setLoadingCounts] = useState(true);
+  const [currentListing] = useState<ListingResponse>(listing);
+  const countsFetchedRef = useRef<string | null>(null); // Track which ownerId we've fetched for
 
-  const images = listing.media?.filter((m) => m.type === 'image') || [];
+  const images = currentListing.media?.filter((m) => m.type === 'image') || [];
   const initialPrimaryIndex = images.findIndex((m) => m.isPrimary);
   const [currentImageIndex, setCurrentImageIndex] = useState(
     initialPrimaryIndex >= 0 ? initialPrimaryIndex : 0
   );
   const currentImage = images[currentImageIndex];
 
-  // Determine listing type
-  const isAgentListing = listing.ownerType === 'agent' && listing.owner?.userType === 'agent';
-  const isOwnerListing = listing.ownerType === 'owner' || !listing.ownerType;
-  const hasAgency = isAgentListing && listing.owner?.agencyId;
+  // Determine listing type (memoize to prevent unnecessary re-renders)
+  const isAgentListing = currentListing.ownerType === 'agent' && currentListing.owner?.userType === 'agent';
+  const isOwnerListing = currentListing.ownerType === 'owner' || !currentListing.ownerType;
+  const hasAgency = isAgentListing && currentListing.owner?.agencyId;
   
-  const propertyDetails = listing.propertyDetails || {};
-  const formattedPrice = formatPrice(listing.price);
+  // Memoize ownerId and agencyId to prevent unnecessary effect re-runs
+  const ownerId = currentListing.ownerId;
+  const agencyId = currentListing.owner?.agencyId;
+  
+  const propertyDetails = currentListing.propertyDetails || {};
+  const formattedPrice = formatPrice(currentListing.price);
+
+  // Note: View count is incremented server-side in the page component
+  // We don't increment on client-side to avoid duplicate increments
+  // The listing data is already fresh from the server with the incremented count
 
   // Fetch listing counts for owner/agent/agency
   useEffect(() => {
+    // Only fetch if we have an ownerId
+    if (!ownerId) {
+      setLoadingCounts(false);
+      return;
+    }
+
+    // Prevent duplicate calls - only fetch once per ownerId
+    if (countsFetchedRef.current === ownerId) {
+      return;
+    }
+
     const fetchCounts = async () => {
+      // Mark as fetched immediately to prevent duplicate calls
+      countsFetchedRef.current = ownerId;
+      
       setLoadingCounts(true);
       try {
         // Fetch owner's listing count (only published listings)
-        if (listing.ownerId) {
-          const response = await getListings({ 
-            ownerId: listing.ownerId, 
-            status: ListingStatus.PUBLISHED,
-            page: 1, 
-            limit: 100 
-          });
-          setOwnerListingCount(response.data.length);
-        }
+        const response = await getListings({ 
+          ownerId: ownerId, 
+          status: ListingStatus.PUBLISHED,
+          page: 1, 
+          limit: 100 
+        });
+        setOwnerListingCount(response.data.length);
 
         // For agency listing count, we can fetch from agency endpoint
         // But for now, we'll just show the link if agency exists
-        if (hasAgency && listing.owner?.agencyId) {
+        if (hasAgency && agencyId) {
           setAgencyListingCount(1); // Show link if agency exists
         }
       } catch (error) {
         console.error('Error fetching listing counts:', error);
+        countsFetchedRef.current = null; // Reset on error so it can retry
       } finally {
         setLoadingCounts(false);
       }
     };
 
     fetchCounts();
-  }, [listing.ownerId, listing.owner?.agencyId, hasAgency]);
+  }, [ownerId, agencyId, hasAgency]);
 
   const goToNext = () => {
     if (images.length > 0) {
@@ -119,23 +154,23 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   };
 
   // Get listing type text
-  const listingTypeText = listing.listingType === ListingType.SALE ? 'Satış' : 'Kirayə';
+  const listingTypeText = currentListing.listingType === ListingType.SALE ? 'Satış' : 'Kirayə';
   
   // Build breadcrumb category text
-  const categoryText = listing.propertyCategory === PropertyCategory.HOUSES
+  const categoryText = currentListing.propertyCategory === PropertyCategory.HOUSES
     ? `${propertyDetails.roomCount || ''} otaqlı həyət evi/bağ evi`.trim()
-    : listing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION
+    : currentListing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION
     ? `${propertyDetails.roomCount || ''} otaqlı yeni tikili`.trim()
-    : listing.propertyCategory === PropertyCategory.APARTMENTS
+    : currentListing.propertyCategory === PropertyCategory.APARTMENTS
     ? `${propertyDetails.roomCount || ''} otaqlı köhnə tikili`.trim()
-    : `${propertyDetails.roomCount || ''} otaqlı ${getCategoryName(listing.propertyCategory)}`.trim();
+    : `${propertyDetails.roomCount || ''} otaqlı ${getCategoryName(currentListing.propertyCategory)}`.trim();
 
   // Build title
-  const titleText = listing.listingType === ListingType.SALE ? 'Satılır' : 'Kirayə verilir';
-  const title = `${titleText} ${categoryText} ${propertyDetails.area ? propertyDetails.area + ' m²' : ''}${listing.address.district ? ', ' + listing.address.district : ''}`;
+  const titleText = currentListing.listingType === ListingType.SALE ? 'Satılır' : 'Kirayə verilir';
+  const title = `${titleText} ${categoryText} ${propertyDetails.area ? propertyDetails.area + ' m²' : ''}${currentListing.address.district ? ', ' + currentListing.address.district : ''}`;
 
   // Get contact phone
-  const contactPhone = propertyDetails.contactPhone || listing.owner?.mobileNumber || '';
+  const contactPhone = propertyDetails.contactPhone || currentListing.owner?.mobileNumber || '';
   const maskedPhone = contactPhone ? contactPhone.slice(0, -2) + '..' : '';
 
   return (
@@ -249,8 +284,8 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
             {/* Stats */}
             <div className="bg-white rounded-lg shadow-sm p-4 flex items-center justify-between text-sm text-gray-600">
-              <span>Baxışların sayı: {Math.floor(Math.random() * 2000) + 100}</span>
-              <span>Yeniləndi: {formatDate(new Date(listing.updatedAt))}</span>
+              <span>Baxışların sayı: {currentListing.viewCount?.toLocaleString('az-AZ') || '0'}</span>
+              <span>Yeniləndi: {formatDate(currentListing.updatedAt)}</span>
             </div>
 
             {/* Property Details Table */}
@@ -259,16 +294,16 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                 <tbody className="divide-y divide-gray-200">
                   <tr>
                     <td className="px-6 py-4 text-sm font-medium text-gray-900 w-1/3">Kateqoriya</td>
-                    <td className="px-6 py-4 text-sm text-gray-700">{getCategoryName(listing.propertyCategory)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-700">{getCategoryName(currentListing.propertyCategory)}</td>
                   </tr>
-                  {listing.propertyCategory === PropertyCategory.HOUSES && propertyDetails.landAreaSot && (
+                  {currentListing.propertyCategory === PropertyCategory.HOUSES && propertyDetails.landAreaSot && (
                     <tr>
                       <td className="px-6 py-4 text-sm font-medium text-gray-900">Torpaq sahəsi</td>
                       <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.landAreaSot} sot</td>
                     </tr>
                   )}
-                  {(listing.propertyCategory === PropertyCategory.APARTMENTS || 
-                    listing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) && 
+                  {(currentListing.propertyCategory === PropertyCategory.APARTMENTS || 
+                    currentListing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) && 
                     propertyDetails.floor && propertyDetails.totalFloors && (
                     <tr>
                       <td className="px-6 py-4 text-sm font-medium text-gray-900">Mərtəbə</td>
@@ -295,7 +330,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.roomCount}</td>
                     </tr>
                   )}
-                  {listing.listingType === ListingType.SALE && propertyDetails.hasMortgage !== undefined && (
+                  {currentListing.listingType === ListingType.SALE && propertyDetails.hasMortgage !== undefined && (
                     <tr>
                       <td className="px-6 py-4 text-sm font-medium text-gray-900">İpoteka</td>
                       <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.hasMortgage ? 'var' : 'yoxdur'}</td>
@@ -314,11 +349,11 @@ export function ListingDetail({ listing }: ListingDetailProps) {
             </div>
 
             {/* Description */}
-            {listing.description && (
+            {currentListing.description && (
               <div className="bg-white rounded-lg shadow-sm p-6 md:p-8">
                 <h2 className="text-xl font-bold text-gray-900 mb-4">Təsvir</h2>
               <div className="prose max-w-none text-gray-700 leading-relaxed">
-                  <p className="whitespace-pre-wrap">{listing.description || propertyDetails.additionalInfo}</p>
+                  <p className="whitespace-pre-wrap">{currentListing.description || propertyDetails.additionalInfo}</p>
                 </div>
               </div>
             )}
@@ -331,19 +366,19 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
                 <span className="text-sm font-medium text-gray-900">
-                  {listing.address.district || listing.address.city}
+                  {currentListing.address.district || currentListing.address.city}
                 </span>
                 </div>
               <button className="text-sm text-blue-600 hover:text-blue-700">Xəritədə bax</button>
               <div className="mt-2 flex gap-2">
-                {listing.address.city && (
+                {currentListing.address.city && (
                   <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
-                    {listing.address.city}
+                    {currentListing.address.city}
                   </span>
                 )}
-                {listing.address.district && (
+                {currentListing.address.district && (
                   <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
-                    {listing.address.district}
+                    {currentListing.address.district}
                   </span>
                 )}
               </div>
@@ -351,7 +386,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
             {/* Listing Number */}
             <div className="text-sm text-gray-500">
-              Elanın nömrəsi: {listing.id.slice(0, 7)}
+              Elanın nömrəsi: {currentListing.id.slice(0, 7)}
             </div>
           </div>
 
@@ -362,14 +397,14 @@ export function ListingDetail({ listing }: ListingDetailProps) {
               <div className="bg-white rounded-lg shadow-lg p-6">
                 <div className="mb-6">
                   <div className="text-3xl font-bold text-gray-900 mb-2">{formattedPrice}</div>
-                  {listing.listingType === ListingType.RENT && propertyDetails.rentalType && (
+                  {currentListing.listingType === ListingType.RENT && propertyDetails.rentalType && (
                     <div className="text-sm text-gray-600">
                       {propertyDetails.rentalType === 'daily' ? 'Günlük' : 'Aylıq'}
                     </div>
                   )}
-                  {listing.listingType === ListingType.SALE && propertyDetails.area && (
+                  {currentListing.listingType === ListingType.SALE && propertyDetails.area && (
                     <div className="text-sm text-gray-600">
-                      ₼{Math.round(listing.price / propertyDetails.area).toLocaleString()}/m²
+                      ₼{Math.round(currentListing.price / propertyDetails.area).toLocaleString()}/m²
                   </div>
                   )}
                 </div>
@@ -384,7 +419,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       Çıxarış var
                     </span>
                   )}
-                  {listing.listingType === ListingType.SALE && propertyDetails.hasMortgage && (
+                  {currentListing.listingType === ListingType.SALE && propertyDetails.hasMortgage && (
                     <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 text-blue-700 text-sm rounded-full">
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
@@ -402,7 +437,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   )}
                 </div>
 
-                {listing.listingType === ListingType.SALE && (
+                {currentListing.listingType === ListingType.SALE && (
                   <button className="w-full bg-red-600 text-white py-3 rounded-lg font-semibold hover:bg-red-700 transition-colors mb-3">
                     İPOTEKA İLƏ AL
                   </button>
@@ -421,9 +456,9 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       <div>
                         <div className="font-medium text-gray-900">
                           {propertyDetails.contactName || 
-                           (listing.owner?.profileData?.firstName 
-                             ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
-                             : listing.owner?.mobileNumber || 'Sahib')}
+                           (currentListing.owner?.profileData?.firstName 
+                             ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
+                             : currentListing.owner?.mobileNumber || 'Sahib')}
                         </div>
                         <div className="text-sm text-gray-600">Mülkiyyətçi</div>
                       </div>
@@ -446,13 +481,13 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                         <div className="mb-2">
                           <div className="font-bold text-gray-900 text-base">
                             {propertyDetails.contactName || 
-                             (listing.owner?.profileData?.firstName 
-                               ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
-                               : listing.owner?.mobileNumber || 'Mülkiyyətçi')}
+                             (currentListing.owner?.profileData?.firstName 
+                               ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
+                               : currentListing.owner?.mobileNumber || 'Mülkiyyətçi')}
                           </div>
                         </div>
                         <Link
-                          href={`/profile/${listing.ownerId}`}
+                          href={`/profile/${currentListing.ownerId}`}
                           className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
                         >
                           Mülkiyyətçinin digər elanlarını gör
@@ -472,8 +507,8 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       <div>
                         <div className="font-medium text-gray-900">
                           {propertyDetails.contactName || 
-                           (listing.owner?.profileData?.firstName 
-                             ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
+                           (currentListing.owner?.profileData?.firstName 
+                             ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
                              : 'Vasitəçi')}
                         </div>
                         <div className="text-sm text-gray-600">Vasitəçi (agent)</div>
@@ -495,52 +530,52 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     <div className="mt-6 pt-6 border-t border-gray-200">
                       {/* Agency Logo and Name */}
                       <div className="flex items-center gap-3 mb-3">
-                        {listing.owner?.agencyLogoUrl && (
+                        {currentListing.owner?.agencyLogoUrl && (
                           <img 
-                            src={listing.owner.agencyLogoUrl} 
-                            alt={listing.owner.agencyName || 'Agency'} 
+                            src={currentListing.owner.agencyLogoUrl} 
+                            alt={currentListing.owner.agencyName || 'Agency'} 
                             className="w-12 h-12 rounded-lg object-cover"
                           />
                         )}
                         <div>
                           <div className="font-bold text-gray-900 text-base">
-                            {listing.owner?.agencyName || 'Agentlik'}
+                            {currentListing.owner?.agencyName || 'Agentlik'}
                           </div>
                 </div>
               </div>
 
                       {/* Agency Description */}
-                      {listing.owner?.agencyDescription && (
+                      {currentListing.owner?.agencyDescription && (
                         <p className="text-sm text-gray-700 mb-3">
-                          {listing.owner.agencyDescription}
+                          {currentListing.owner.agencyDescription}
                         </p>
                       )}
 
                       {/* Agency Location */}
-                      {listing.owner?.agencyAddress && (
+                      {currentListing.owner?.agencyAddress && (
                         <div className="flex items-start gap-2 mb-2 text-sm text-gray-600">
                           <svg className="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                           </svg>
-                          <span>{listing.owner.agencyAddress}</span>
+                          <span>{currentListing.owner.agencyAddress}</span>
                         </div>
                       )}
 
                       {/* Agency Working Hours */}
-                      {listing.owner?.agencyWorkingHours && (
+                      {currentListing.owner?.agencyWorkingHours && (
                         <div className="flex items-start gap-2 mb-3 text-sm text-gray-600">
                           <svg className="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
-                          <span>{listing.owner.agencyWorkingHours}</span>
+                          <span>{currentListing.owner.agencyWorkingHours}</span>
                         </div>
                       )}
 
                       {/* Agency Link - Show link to agency page */}
-                      {listing.owner?.agencyId && (
+                      {currentListing.owner?.agencyId && (
                         <Link
-                          href={`/agencies/${listing.owner.agencyId}`}
+                          href={`/agencies/${currentListing.owner.agencyId}`}
                           className="inline-flex items-center gap-2 mt-3 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -564,8 +599,8 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       <div>
                         <div className="font-medium text-gray-900">
                           {propertyDetails.contactName || 
-                           (listing.owner?.profileData?.firstName 
-                             ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
+                           (currentListing.owner?.profileData?.firstName 
+                             ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
                              : 'Vasitəçi')}
                         </div>
                         <div className="text-sm text-gray-600">Vasitəçi (agent)</div>
@@ -589,13 +624,13 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                         <div className="mb-2">
                           <div className="font-bold text-gray-900 text-base">
                             {propertyDetails.contactName || 
-                             (listing.owner?.profileData?.firstName 
-                               ? `${listing.owner.profileData.firstName} ${listing.owner?.profileData?.lastName || ''}`.trim()
-                               : listing.owner?.mobileNumber || 'Vasitəçi')}
+                             (currentListing.owner?.profileData?.firstName 
+                               ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
+                               : currentListing.owner?.mobileNumber || 'Vasitəçi')}
                           </div>
                         </div>
                         <Link
-                          href={`/profile/${listing.ownerId}`}
+                          href={`/profile/${currentListing.ownerId}`}
                           className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
                         >
                           Vasitəçinin digər elanlarını gör

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { City, District, Township, MetroStation, Landmark } from '@apartments/database';
 
 export interface CreateCityDto {
@@ -109,8 +109,27 @@ export class LocationsService {
   }
 
   async getTownshipsByCity(cityId: string): Promise<Township[]> {
+    // First check if city has districts
+    const districtsCount = await this.districtsRepository.count({ where: { cityId } });
+    
+    // If city has no districts, return empty array
+    // Townships belong to districts, not directly to cities
+    if (districtsCount === 0) {
+      return [];
+    }
+    
+    // If city has districts, return townships that belong to those districts
+    // (townships should have districtId, not cityId)
+    const districts = await this.districtsRepository.find({ where: { cityId } });
+    const districtIds = districts.map(d => d.id);
+    
+    if (districtIds.length === 0) {
+      return [];
+    }
+    
+    // Return townships that belong to any of the city's districts
     return this.townshipsRepository.find({
-      where: { cityId },
+      where: { districtId: In(districtIds) },
       order: { name: 'ASC' },
     });
   }
@@ -242,10 +261,23 @@ export class LocationsService {
   }
 
   // Helper method to check if city has districts or townships
+  // Note: Townships belong to districts, so we check districts first
+  // If city has districts, it may have townships within those districts
   async cityHasDistrictsOrTownships(cityId: string): Promise<boolean> {
     const districts = await this.districtsRepository.count({ where: { cityId } });
-    const townships = await this.townshipsRepository.count({ where: { cityId } });
-    return districts > 0 || townships > 0;
+    
+    // If city has districts, it may have townships within those districts
+    if (districts > 0) {
+      const districtList = await this.districtsRepository.find({ where: { cityId } });
+      const districtIds = districtList.map(d => d.id);
+      const townships = await this.townshipsRepository.count({ 
+        where: { districtId: In(districtIds) } 
+      });
+      return districts > 0 || townships > 0;
+    }
+    
+    // If city has no districts, it cannot have townships (townships belong to districts)
+    return false;
   }
 }
 

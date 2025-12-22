@@ -400,7 +400,7 @@ export class ListingsService {
     }
   }
 
-  async findOne(id: string): Promise<ListingResponse> {
+  async findOne(id: string, skipViewCount: boolean = false): Promise<ListingResponse> {
     const listing = await this.listingsRepository.findOne({
       where: { id },
       relations: ['address', 'media', 'owner', 'promotions'],
@@ -410,14 +410,19 @@ export class ListingsService {
       throw new NotFoundException('Listing not found');
     }
 
+    // Increment view count when listing is viewed (unless skipped for metadata)
+    if (!skipViewCount) {
+      if (listing.viewCount === undefined || listing.viewCount === null) {
+        listing.viewCount = 0;
+      }
+      listing.viewCount += 1;
+      await this.listingsRepository.save(listing);
+    }
+
     return await this.toResponse(listing);
   }
 
-  async update(
-    id: string,
-    userId: string,
-    dto: UpdateListingDto,
-  ): Promise<ListingResponse> {
+  async update(id: string, userId: string, dto: UpdateListingDto): Promise<ListingResponse> {
     const listing = await this.listingsRepository.findOne({
       where: { id },
       relations: ['address'],
@@ -608,6 +613,7 @@ export class ListingsService {
       status: listing.status,
       publishedAt: listing.publishedAt,
       expiresAt: listing.expiresAt,
+      viewCount: listing.viewCount || 0,
       createdAt: listing.createdAt,
       updatedAt: listing.updatedAt,
       version: listing.version,

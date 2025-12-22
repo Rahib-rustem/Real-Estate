@@ -1,30 +1,64 @@
 'use client';
 
 import { createContext, useContext, useState, ReactNode } from 'react';
-import { ToastContainer, ToastItem, ToastType } from '../components/notifications';
+import { NotificationModal, NotificationType } from '../components/modals';
+
+interface NotificationItem {
+  id: string;
+  message: string;
+  type: NotificationType;
+  title?: string;
+}
 
 interface ToastContextType {
-  showToast: (message: string, type: ToastType) => void;
+  showToast: (message: string, type: NotificationType, title?: string) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [currentNotification, setCurrentNotification] = useState<NotificationItem | null>(null);
 
-  const showToast = (message: string, type: ToastType) => {
+  const showToast = (message: string, type: NotificationType, title?: string) => {
     const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
-    setToasts((prev) => [...prev, { id, message, type }]);
+    const notification: NotificationItem = { id, message, type, title };
+    
+    // If there's already a notification showing, queue this one
+    if (currentNotification) {
+      setNotifications((prev) => [...prev, notification]);
+    } else {
+      setCurrentNotification(notification);
+    }
   };
 
-  const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((toast) => toast.id !== id));
+  const handleClose = () => {
+    setCurrentNotification(null);
+    // Show next notification in queue after a short delay
+    setTimeout(() => {
+      setNotifications((prev) => {
+        if (prev.length > 0) {
+          const next = prev[0];
+          setCurrentNotification(next);
+          return prev.slice(1);
+        }
+        return prev;
+      });
+    }, 300);
   };
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <ToastContainer toasts={toasts} onClose={removeToast} />
+      {currentNotification && (
+        <NotificationModal
+          isOpen={true}
+          onClose={handleClose}
+          type={currentNotification.type}
+          title={currentNotification.title}
+          message={currentNotification.message}
+        />
+      )}
     </ToastContext.Provider>
   );
 }

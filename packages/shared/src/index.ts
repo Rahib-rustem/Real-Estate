@@ -81,6 +81,7 @@ export interface Listing {
   status: ListingStatus;
   publishedAt?: Date;
   expiresAt?: Date;
+  viewCount?: number;
   createdAt: Date;
   updatedAt: Date;
   version: number; // For optimistic concurrency

@@ -3,6 +3,10 @@ import { getListing } from '@/shared/libs/api';
 import { ListingDetail } from '@/shared/components/listings';
 import { ListingResponse } from '@apartments/shared';
 
+// Disable caching to ensure view count increments on every visit
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export default async function ListingPage({
   params,
 }: {
@@ -34,9 +38,10 @@ export async function generateMetadata({
   params,
 }: {
   params: { id: string };
-}) {
+}): Promise<Metadata> {
+  // Use skipViewCount to prevent incrementing view count for metadata generation
   try {
-    const listing = await getListing(params.id);
+    const listing = await getListing(params.id, true); // Skip view count increment
     return {
       title: `${listing.title} - Apartments`,
       description: listing.description.substring(0, 160),

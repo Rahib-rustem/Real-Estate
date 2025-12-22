@@ -93,63 +93,107 @@ export const AdvancedFilters = ({
             <label className="block text-sm font-semibold text-primary-800 mb-2">Yerləşmə</label>
             <div className="flex gap-2">
               <div
-                className="flex-1 px-4 py-3 border border-gray-300 rounded-xl bg-white min-h-[48px] flex items-center flex-wrap gap-2 cursor-pointer"
+                className="flex-1 px-4 py-3 border border-gray-300 rounded-xl bg-white min-h-[48px] flex items-center justify-between cursor-pointer"
                 onClick={async (e) => {
                   e.preventDefault();
                   e.stopPropagation();
                   const hasCity = filter.cities && filter.cities.length > 0;
                   
-                  if (hasCity) {
-                    const selectedCityName = filter.cities[0];
-                    const selectedCityObj = cities.find((c) => c.name === selectedCityName);
-                    
-                    if (selectedCityObj) {
-                      try {
-                        const cityDistricts = await getDistrictsByCity(selectedCityObj.id);
-                        
-                        if (cityDistricts.length > 0) {
-                          const cityTownships = await getTownshipsByCity(selectedCityObj.id);
-                          
-                          setBakuCityId(selectedCityObj.id);
-                          setDistricts(cityDistricts);
-                          setTownships(cityTownships);
-                          setShowCityModal(false);
-                          setShowLocation(true);
-                          setLocationTab('rayon');
-                          if (filter.district) {
-                            setSelectedLocations(filter.district.split(', ').filter(Boolean));
-                          } else {
-                            setSelectedLocations([]);
-                          }
-                          return;
-                        }
-                        
-                        setShowLocation(false);
-                        setShowCityModal(false);
-                        setFilter((p) => ({ ...p, district: undefined }));
-                        setSelectedLocations([]);
-                        return;
-                      } catch (err) {
-                        console.error('Failed to load city districts:', err);
-                        setShowLocation(false);
-                        setShowCityModal(false);
-                        setFilter((p) => ({ ...p, district: undefined }));
-                        setSelectedLocations([]);
-                        return;
-                      }
-                    }
+                  // If no city selected, open City modal
+                  if (!hasCity) {
+                    setShowLocation(false);
+                    setSelectedCities([]);
+                    setShowCityModal(true);
+                    return;
                   }
                   
-                  setShowLocation(false);
-                  if (filter.cities && filter.cities.length > 0) {
-                    const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
-                    setSelectedCities(selectedCityObjects);
-                  } else {
-                    setSelectedCities([]);
+                  // City is selected - check if it has districts/townships/metro/landmarks
+                  const selectedCityName = filter.cities[0];
+                  const selectedCityObj = cities.find((c) => c.name === selectedCityName);
+                  
+                  if (!selectedCityObj) {
+                    // City object not found, open City modal
+                    setShowLocation(false);
+                    setShowCityModal(true);
+                    return;
                   }
-                  setShowCityModal(true);
+                  
+                  try {
+                    // Check if city has districts or townships
+                    const [cityDistricts, cityTownships] = await Promise.all([
+                      getDistrictsByCity(selectedCityObj.id),
+                      getTownshipsByCity(selectedCityObj.id),
+                    ]);
+                    
+                    // Only Bakı has Metro and Nişangah (landmarks)
+                    const cityNameLower = selectedCityName.toLowerCase().trim();
+                    const isBaku = cityNameLower === 'bakı' || cityNameLower === 'baku';
+                    
+                    // Check if city has districts or townships (actual data exists)
+                    const districtsCount = Array.isArray(cityDistricts) ? cityDistricts.length : 0;
+                    const townshipsCount = Array.isArray(cityTownships) ? cityTownships.length : 0;
+                    const hasDistricts = districtsCount > 0;
+                    const hasTownships = townshipsCount > 0;
+                    const hasDistrictsOrTownships = hasDistricts || hasTownships;
+                    
+                    // Logic:
+                    // - Only Bakı has Metro and Nişangah
+                    // - If city is Bakı → always open Location modal (has metro/landmarks)
+                    // - If city is NOT Bakı → open Location modal if it has districts OR townships (if they exist)
+                    // - Otherwise → open City modal
+                    const hasLocations = isBaku ? true : hasDistrictsOrTownships;
+                    
+                    console.log('City location check:', {
+                      cityName: selectedCityName,
+                      cityNameLower,
+                      isBaku,
+                      districtsCount,
+                      townshipsCount,
+                      hasDistricts,
+                      hasTownships,
+                      hasDistrictsOrTownships,
+                      hasLocations,
+                      willOpen: hasLocations ? 'Location Modal' : 'City Modal'
+                    });
+                    
+                    if (hasLocations) {
+                      // City has locations - open Location modal
+                      setBakuCityId(selectedCityObj.id);
+                      setDistricts(cityDistricts);
+                      setTownships(cityTownships);
+                      setShowCityModal(false);
+                      setShowLocation(true);
+                      setLocationTab('rayon');
+                      if (filter.district) {
+                        setSelectedLocations(filter.district.split(', ').filter(Boolean));
+                      } else {
+                        setSelectedLocations([]);
+                      }
+                    } else {
+                      // City has no locations - open City modal to change city
+                      console.log('City has no locations, opening City modal');
+                      setShowLocation(false);
+                      if (filter.cities && filter.cities.length > 0) {
+                        const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                        setSelectedCities(selectedCityObjects);
+                      } else {
+                        setSelectedCities([]);
+                      }
+                      setShowCityModal(true);
+                    }
+                  } catch (err) {
+                    console.error('Failed to check city locations:', err);
+                    // On error, open city modal
+                    setShowLocation(false);
+                    if (filter.cities && filter.cities.length > 0) {
+                      const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
+                      setSelectedCities(selectedCityObjects);
+                    } else {
+                      setSelectedCities([]);
+                    }
+                    setShowCityModal(true);
+                  }
                 }}
-                className="flex-1 px-4 py-3 border border-gray-300 rounded-xl bg-white min-h-[48px] flex items-center justify-between cursor-pointer"
               >
                 <div className="flex items-center flex-wrap gap-2 flex-1">
                   {(() => {
@@ -172,7 +216,7 @@ export const AdvancedFilters = ({
                     return <span className="text-gray-400 ml-auto">İstənilən şəhər</span>;
                   }
                   
-                  // Show selected city name on right
+                  // Show selected city name on right (not clickable - entire div is clickable)
                   const bakuCities = cityNames.filter((city) => {
                     const cityLower = city.toLowerCase();
                     return cityLower === 'bakı' || cityLower === 'baku';

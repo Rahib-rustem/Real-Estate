@@ -35,8 +35,10 @@ export async function getListings(
   return response.data;
 }
 
-export async function getListing(id: string): Promise<ListingResponse> {
-  const response = await api.get(`/listings/${id}`);
+export async function getListing(id: string, skipViewCount: boolean = false): Promise<ListingResponse> {
+  const response = await api.get(`/listings/${id}`, {
+    params: skipViewCount ? { skipViewCount: 'true' } : undefined,
+  });
   return response.data;
 }
 

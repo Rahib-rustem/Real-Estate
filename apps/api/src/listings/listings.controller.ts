@@ -45,8 +45,13 @@ export class ListingsController {
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Get listing by ID (public)' })
-  async findOne(@Param('id') id: string): Promise<ListingResponse> {
-    return this.listingsService.findOne(id);
+  @ApiQuery({ name: 'skipViewCount', required: false, type: Boolean, description: 'Skip view count increment (for metadata generation)' })
+  async findOne(
+    @Param('id') id: string,
+    @Query('skipViewCount') skipViewCount?: string,
+  ): Promise<ListingResponse> {
+    const shouldSkipViewCount = skipViewCount === 'true' || skipViewCount === '1';
+    return this.listingsService.findOne(id, shouldSkipViewCount);
   }
 
   @Post()
