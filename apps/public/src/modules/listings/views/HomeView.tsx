@@ -12,7 +12,6 @@ import {
   CategoryDropdown,
   RoomsDropdown,
   PriceDropdown,
-  FilterChips,
   LocationModal,
   CityModal,
   ListingGrid,
@@ -296,22 +295,28 @@ export default function HomeView() {
             <div className="flex-1 min-w-[220px] flex flex-wrap gap-2 items-center">
               <button
                 onClick={handleLocationClick}
-                className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold text-left"
+                className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold text-left flex items-center justify-between w-full min-w-[220px]"
               >
-                Rayon, metro, nişangah
+                {/* Left side: Selected locations */}
+                <div className="flex items-center flex-wrap gap-2 flex-1">
+                  {filter.district ? (
+                    <span className="text-sm text-gray-700">
+                      {filter.district.split(', ').filter(Boolean).join(', ')}
+                    </span>
+                  ) : (
+                    <span className="text-sm text-gray-400">Rayon, metro, nişangah</span>
+                  )}
+                </div>
+                
+                {/* Right side: Selected city */}
+                {filter.cities && filter.cities.length > 0 ? (
+                  <span className="text-sm font-medium ml-auto" style={{ color: '#2563eb' }}>
+                    {filter.cities[0]}
+                  </span>
+                ) : (
+                  <span className="text-sm text-gray-400 ml-auto">İstənilən şəhər</span>
+                )}
               </button>
-              
-              <FilterChips
-                filter={filter}
-                setFilter={setFilter}
-                selectedCities={selectedCities}
-                setSelectedCities={setSelectedCities}
-                showLocation={showLocation}
-                setShowLocation={setShowLocation}
-                setSelectedLocations={setSelectedLocations}
-                listingsLoadedRef={listingsLoadedRef}
-                loadListings={loadListings}
-              />
             </div>
             
             <button
