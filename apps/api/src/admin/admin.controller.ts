@@ -7,13 +7,17 @@ import { PermissionGuard, RequirePermission } from './guards/permission.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer, AdminUser } from '@apartments/database';
 import { ListingStatus, ProfileData } from '@apartments/shared';
+import { ListingValidationService } from '../listings/services/listing-validation.service';
 
 @ApiTags('admin')
 @Controller('admin')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly validationService: ListingValidationService,
+  ) {}
 
   @Get('me/is-admin')
   @ApiOperation({ summary: 'Check if current user is admin' })
@@ -42,15 +46,59 @@ export class AdminController {
   @Get('moderation-queue')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('moderation_queue.read')
-  @ApiOperation({ summary: 'Get moderation queue' })
+  @ApiOperation({ summary: 'Get moderation queue with validation results' })
   async getModerationQueue(
     @Query('status') status?: ListingStatus,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('flaggedOnly') flaggedOnly?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) || 1 : 1;
     const limitNum = limit ? Math.min(parseInt(limit, 10) || 20, 100) : 20;
-    return this.adminService.getModerationQueue(status, pageNum, limitNum);
+    const showFlaggedOnly = flaggedOnly === 'true';
+    return this.adminService.getModerationQueueEnhanced(status, pageNum, limitNum, showFlaggedOnly);
+  }
+
+  @Get('moderation-stats')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Get moderation statistics' })
+  async getModerationStats() {
+    return this.adminService.getModerationStats();
+  }
+
+  @Get('rejection-reasons')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Get most common rejection reasons' })
+  async getRejectionReasons(@Query('limit') limit?: string) {
+    const limitNum = limit ? parseInt(limit, 10) || 10 : 10;
+    return this.adminService.getCommonRejectionReasons(limitNum);
+  }
+
+  @Get('listings/:id/validation-history')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Get validation history for a listing' })
+  async getValidationHistory(@Param('id') id: string) {
+    return this.validationService.getValidationHistory(id);
+  }
+
+  @Get('user-tier-stats')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Get user tier distribution' })
+  async getUserTierStats() {
+    return this.adminService.getUserTierStats();
+  }
+
+  @Get('revenue-stats')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('audit_logs.read')
+  @ApiOperation({ summary: 'Get revenue statistics' })
+  async getRevenueStats(
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    const start = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const end = endDate ? new Date(endDate) : new Date();
+    return this.adminService.getRevenueStats(start, end);
   }
 
   @Post('listings/:id/approve')

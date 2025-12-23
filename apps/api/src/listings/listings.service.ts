@@ -19,7 +19,12 @@ import {
   PaginatedResponse,
   ListingStatus,
   PropertyCategory,
+  ValidationSeverity,
 } from '@apartments/shared';
+import { ListingValidationService } from './services/listing-validation.service';
+import { UserTierService } from './services/user-tier.service';
+import { DuplicateDetectionService } from './services/duplicate-detection.service';
+import { ListingExpirationService } from './services/listing-expiration.service';
 
 @Injectable()
 export class ListingsService {
@@ -34,6 +39,10 @@ export class ListingsService {
     private customersRepository: Repository<Customer>,
     @InjectRepository(AdminUser)
     private adminUsersRepository: Repository<AdminUser>,
+    private readonly validationService: ListingValidationService,
+    private readonly userTierService: UserTierService,
+    private readonly duplicateDetectionService: DuplicateDetectionService,
+    private readonly expirationService: ListingExpirationService,
     @Inject(forwardRef(() => AgenciesService))
     private agenciesService: AgenciesService,
     @Inject(forwardRef(() => AdminService))
@@ -41,6 +50,41 @@ export class ListingsService {
   ) {}
 
   async create(userId: string, dto: any): Promise<ListingResponse> {
+    // STEP 1: Check user limits
+    await this.userTierService.enforceLimits(userId);
+
+    // STEP 2: Check for duplicates
+    await this.duplicateDetectionService.checkDuplicates(userId, dto);
+
+    // STEP 3: Run validation
+    const validationResult = await this.validationService.validateListing(dto);
+
+    // STEP 4: Determine listing status based on validation
+    let listingStatus = ListingStatus.PENDING;
+    let rejectionReason: string | null = null;
+
+    if (!validationResult.isValid && validationResult.severity === ValidationSeverity.CRITICAL) {
+      // Auto-reject if critical errors found
+      listingStatus = ListingStatus.REJECTED;
+      rejectionReason = validationResult.errors
+        .map(e => `${e.field}: ${e.messageAz}`)
+        .join('; ');
+
+      // Increment user's rejected count
+      await this.userTierService.incrementRejectedCount(userId);
+    } else {
+      // Check if user requires manual approval
+      const requiresManualApproval = await this.userTierService.requiresManualApproval(userId);
+
+      // If validation passed and no manual approval required, auto-approve
+      if (validationResult.isValid && !requiresManualApproval) {
+        listingStatus = ListingStatus.PUBLISHED;
+      }
+    }
+
+    // STEP 5: Calculate expiration date
+    const expiresAt = await this.expirationService.setExpirationDate(userId);
+
     // Validate that logged-in users can only use their own mobile number
     if (userId && dto.contactPhone) {
       // Normalize mobile numbers (remove all non-digits)
@@ -101,7 +145,7 @@ export class ListingsService {
     const savedAddressResult = await this.addressesRepository.save(address);
     const savedAddress = Array.isArray(savedAddressResult) ? savedAddressResult[0] : savedAddressResult;
 
-    // Create listing with PENDING status so it appears in moderation queue
+    // Create listing with validation data
     const listingData: any = {
       ownerId: userId,
       title: dto.title || '',
@@ -111,7 +155,13 @@ export class ListingsService {
       propertyCategory: dto.propertyCategory,
       ownerType: dto.ownerType,
       addressId: savedAddress.id,
-      status: ListingStatus.PENDING,
+      status: listingStatus,
+      expiresAt,
+      publishedAt: listingStatus === ListingStatus.PUBLISHED ? new Date() : null,
+      autoValidated: true,
+      validationScore: validationResult.score,
+      rejectionReason,
+      flaggedForReview: validationResult.warnings.length > 0,
     };
 
     // Add property details if any
@@ -122,6 +172,13 @@ export class ListingsService {
     const listing = this.listingsRepository.create(listingData);
     const savedListingResult = await this.listingsRepository.save(listing);
     const savedListing = Array.isArray(savedListingResult) ? savedListingResult[0] : savedListingResult;
+
+    // STEP 6: Save validation result to database
+    await this.validationService.saveValidationResult(
+      savedListing.id,
+      'rule_based',
+      validationResult,
+    );
 
     // Update customer's userType if they created an agent listing
     // If user creates a listing with ownerType='agent', update their account userType to 'agent'
@@ -175,7 +232,32 @@ export class ListingsService {
       }
     }
 
+    // STEP 7: Increment user's listings count
+    await this.userTierService.incrementListingsCount(userId);
+
     return this.findOne(savedListing.id);
+  }
+
+  /**
+   * Renew an expired listing
+   */
+  async renewListing(userId: string, listingId: string): Promise<ListingResponse> {
+    const renewed = await this.expirationService.renewListing(userId, listingId);
+    return this.findOne(renewed.id);
+  }
+
+  /**
+   * Get user statistics and tier info
+   */
+  async getUserStats(userId: string) {
+    return this.userTierService.getUserStats(userId);
+  }
+
+  /**
+   * Get expiring soon listings for user
+   */
+  async getExpiringSoon(userId: string) {
+    return this.expirationService.getExpiringSoon(userId);
   }
 
   async findAll(filters: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {

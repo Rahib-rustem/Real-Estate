@@ -19,14 +19,25 @@ import {
   ListingResponse,
   ListingFilters,
   PaginatedResponse,
+  PromotionType,
 } from '@apartments/shared';
 import { CreateListingDtoClass } from './dto/create-listing.dto';
 import { UpdateListingDtoClass } from './dto/update-listing.dto';
+import { PromotionService } from './services/promotion.service';
+import { PaymentService } from './services/payment.service';
+import { UserTierService } from './services/user-tier.service';
+import { ListingExpirationService } from './services/listing-expiration.service';
 
 @ApiTags('listings')
 @Controller('listings')
 export class ListingsController {
-  constructor(private readonly listingsService: ListingsService) {}
+  constructor(
+    private readonly listingsService: ListingsService,
+    private readonly promotionService: PromotionService,
+    private readonly paymentService: PaymentService,
+    private readonly userTierService: UserTierService,
+    private readonly expirationService: ListingExpirationService,
+  ) {}
 
   @Get()
   @Public()
@@ -108,6 +119,79 @@ export class ListingsController {
     @Query() filters: { page?: number; limit?: number; status?: string },
   ): Promise<PaginatedResponse<ListingResponse>> {
     return this.listingsService.findByOwner(user.id, filters);
+  }
+
+  @Post(':id/renew')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Renew an expired listing' })
+  async renewListing(
+    @Param('id') id: string,
+    @CurrentUser() user: Customer | AdminUser,
+  ): Promise<ListingResponse> {
+    return this.listingsService.renewListing(user.id, id);
+  }
+
+  @Get('my/stats')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get user listing statistics and tier limits' })
+  async getUserStats(@CurrentUser() user: Customer | AdminUser) {
+    return this.userTierService.getUserStats(user.id);
+  }
+
+  @Get('my/expiring-soon')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get listings expiring soon' })
+  async getExpiringSoon(@CurrentUser() user: Customer | AdminUser) {
+    return this.expirationService.getExpiringSoon(user.id);
+  }
+
+  @Post(':id/promote')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create payment for listing promotion' })
+  async createPromotionPayment(
+    @Param('id') id: string,
+    @CurrentUser() user: Customer | AdminUser,
+    @Body() body: { type: PromotionType },
+  ) {
+    return this.paymentService.createPromotionPaymentIntent(user.id, id, body.type);
+  }
+
+  @Get('promotions/pricing')
+  @Public()
+  @ApiOperation({ summary: 'Get promotion pricing' })
+  async getPromotionPricing() {
+    return this.promotionService.getAllPromotionPricing();
+  }
+
+  @Get('my/transactions')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get user transaction history' })
+  async getTransactions(@CurrentUser() user: Customer | AdminUser) {
+    return this.paymentService.getUserTransactions(user.id);
+  }
+
+  @Get(':id/promotions')
+  @Public()
+  @ApiOperation({ summary: 'Get active promotions for a listing' })
+  async getListingPromotions(@Param('id') id: string) {
+    return this.promotionService.getActivePromotions(id);
+  }
+
+  @Delete('promotions/:promotionId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Deactivate a promotion' })
+  async deactivatePromotion(
+    @Param('promotionId') promotionId: string,
+    @CurrentUser() user: Customer | AdminUser,
+  ) {
+    await this.promotionService.deactivatePromotion(user.id, promotionId);
+    return { message: 'Promotion deactivated successfully' };
   }
 }
 

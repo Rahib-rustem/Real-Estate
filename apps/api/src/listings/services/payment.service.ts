@@ -1,9 +1,9 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { TransactionEntity, TransactionType, TransactionStatus } from '@apartments/database';
+import { TransactionEntity } from '@apartments/database';
+import { TransactionType, TransactionStatus, PromotionType } from '@apartments/shared';
 import { PromotionService } from './promotion.service';
-import { PromotionType } from '@apartments/shared';
 
 export interface CreatePaymentIntentDto {
   amount: number;

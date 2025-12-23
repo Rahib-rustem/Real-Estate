@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, Not } from 'typeorm';
 import {
   Listing,
   AuditLog,
@@ -9,9 +9,12 @@ import {
   Permission,
   Customer,
   AdminUser,
+  ListingValidationEntity,
+  TransactionEntity,
 } from '@apartments/database';
 import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
+import { ListingExpirationService } from '../listings/services/listing-expiration.service';
 
 @Injectable()
 export class AdminService {
@@ -30,6 +33,11 @@ export class AdminService {
     private customersRepository: Repository<Customer>,
     @InjectRepository(AdminUser)
     private adminUsersRepository: Repository<AdminUser>,
+    @InjectRepository(ListingValidationEntity)
+    private validationRepository: Repository<ListingValidationEntity>,
+    @InjectRepository(TransactionEntity)
+    private transactionRepository: Repository<TransactionEntity>,
+    private readonly listingExpirationService: ListingExpirationService,
   ) {}
 
   async approveListing(listingId: string, adminId: string, comment?: string): Promise<Listing> {
@@ -787,6 +795,239 @@ export class AdminService {
     } catch (error: any) {
       console.error('Error fetching statistics:', error);
       throw new BadRequestException(`Failed to fetch statistics: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  // Enhanced Moderation Queue with Validation Results
+  async getModerationQueueEnhanced(
+    status?: ListingStatus,
+    page: number = 1,
+    limit: number = 20,
+    flaggedOnly: boolean = false,
+  ): Promise<any> {
+    try {
+      const queryBuilder = this.listingsRepository
+        .createQueryBuilder('listing')
+        .leftJoinAndSelect('listing.address', 'address')
+        .leftJoinAndSelect('listing.media', 'media')
+        .leftJoinAndSelect('listing.owner', 'owner');
+
+      // Filter by status if provided
+      if (status) {
+        queryBuilder.andWhere('listing.status = :status', { status });
+      }
+
+      // Filter for flagged listings only if requested
+      if (flaggedOnly) {
+        queryBuilder.andWhere('listing.flaggedForReview = :flagged', { flagged: true });
+      }
+
+      // Order: flagged listings first, then by creation date
+      queryBuilder.orderBy('listing.flaggedForReview', 'DESC');
+      queryBuilder.addOrderBy('listing.createdAt', 'ASC');
+
+      const skip = (page - 1) * limit;
+      const take = Math.min(limit, 100);
+
+      const [listings, total] = await queryBuilder.skip(skip).take(take).getManyAndCount();
+
+      // For each listing, get validation results and expiration info
+      const enhancedListings = await Promise.all(
+        listings.map(async (listing) => {
+          const validations = await this.validationRepository.find({
+            where: { listingId: listing.id },
+            order: { validatedAt: 'DESC' },
+          });
+
+          return {
+            ...listing,
+            validationHistory: validations,
+            expiresAt: listing.expiresAt,
+            daysUntilExpiration: listing.expiresAt
+              ? Math.ceil((listing.expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+              : null,
+          };
+        }),
+      );
+
+      return {
+        data: enhancedListings,
+        total,
+        page,
+        limit: take,
+        totalPages: Math.ceil(total / take),
+      };
+    } catch (error: any) {
+      console.error('Error in getModerationQueueEnhanced:', error);
+      throw new BadRequestException(
+        `Failed to fetch moderation queue: ${error.message || 'Unknown error'}`,
+      );
+    }
+  }
+
+  // Moderation Statistics
+  async getModerationStats(): Promise<any> {
+    try {
+      const totalPending = await this.listingsRepository.count({
+        where: { status: ListingStatus.PENDING },
+      });
+
+      const totalRejected = await this.listingsRepository.count({
+        where: { status: ListingStatus.REJECTED },
+      });
+
+      const autoRejected = await this.listingsRepository.count({
+        where: { status: ListingStatus.REJECTED, autoValidated: true },
+      });
+
+      const autoRejectionRate = totalRejected > 0 ? (autoRejected / totalRejected) * 100 : 0;
+
+      // Get average validation score
+      const validationStats = await this.listingsRepository
+        .createQueryBuilder('listing')
+        .select('AVG(listing.validationScore)', 'avgScore')
+        .where('listing.validationScore IS NOT NULL')
+        .getRawOne();
+
+      const avgValidationScore = validationStats?.avgScore
+        ? parseFloat(validationStats.avgScore)
+        : 0;
+
+      const flaggedCount = await this.listingsRepository.count({
+        where: { flaggedForReview: true },
+      });
+
+      return {
+        totalPending,
+        totalRejected,
+        autoRejected,
+        autoRejectionRate: Math.round(autoRejectionRate * 100) / 100,
+        avgValidationScore: Math.round(avgValidationScore * 100) / 100,
+        flaggedCount,
+      };
+    } catch (error: any) {
+      console.error('Error in getModerationStats:', error);
+      throw new BadRequestException(
+        `Failed to fetch moderation stats: ${error.message || 'Unknown error'}`,
+      );
+    }
+  }
+
+  // Common Rejection Reasons
+  async getCommonRejectionReasons(limit: number = 10): Promise<any[]> {
+    try {
+      const rejections = await this.listingsRepository
+        .createQueryBuilder('listing')
+        .select('listing.rejectionReason', 'reason')
+        .addSelect('COUNT(*)', 'count')
+        .where('listing.status = :status', { status: ListingStatus.REJECTED })
+        .andWhere('listing.rejectionReason IS NOT NULL')
+        .groupBy('listing.rejectionReason')
+        .orderBy('count', 'DESC')
+        .limit(limit)
+        .getRawMany();
+
+      return rejections.map((r) => ({
+        reason: r.reason,
+        count: parseInt(r.count, 10),
+      }));
+    } catch (error: any) {
+      console.error('Error in getCommonRejectionReasons:', error);
+      throw new BadRequestException(
+        `Failed to fetch rejection reasons: ${error.message || 'Unknown error'}`,
+      );
+    }
+  }
+
+  // User Tier Statistics
+  async getUserTierStats(): Promise<any> {
+    try {
+      // Query user_tiers table directly
+      const tierStats = await this.adminsRepository.manager.query(`
+        SELECT
+          tier,
+          COUNT(*) as user_count,
+          SUM(total_listings_created) as total_listings,
+          AVG(active_listings_count) as avg_active_listings
+        FROM user_tiers
+        GROUP BY tier
+        ORDER BY
+          CASE tier
+            WHEN 'NEW' THEN 1
+            WHEN 'VERIFIED' THEN 2
+            WHEN 'PREMIUM' THEN 3
+            WHEN 'AGENT' THEN 4
+          END
+      `);
+
+      return tierStats.map((stat: any) => ({
+        tier: stat.tier,
+        userCount: parseInt(stat.user_count, 10),
+        totalListings: parseInt(stat.total_listings || '0', 10),
+        avgActiveListings: parseFloat(stat.avg_active_listings || '0'),
+      }));
+    } catch (error: any) {
+      console.error('Error in getUserTierStats:', error);
+      throw new BadRequestException(
+        `Failed to fetch user tier stats: ${error.message || 'Unknown error'}`,
+      );
+    }
+  }
+
+  // Revenue Statistics
+  async getRevenueStats(startDate: Date, endDate: Date): Promise<any> {
+    try {
+      const transactions = await this.transactionRepository
+        .createQueryBuilder('transaction')
+        .where('transaction.createdAt BETWEEN :startDate AND :endDate', { startDate, endDate })
+        .andWhere('transaction.status = :status', { status: 'completed' })
+        .getMany();
+
+      const totalRevenue = transactions.reduce((sum, t) => sum + parseFloat(t.amount.toString()), 0);
+
+      // Group by promotion type
+      const byType = transactions.reduce((acc: any, t) => {
+        const type = t.type || 'other';
+        if (!acc[type]) {
+          acc[type] = { count: 0, revenue: 0 };
+        }
+        acc[type].count += 1;
+        acc[type].revenue += parseFloat(t.amount.toString());
+        return acc;
+      }, {});
+
+      // Group by date
+      const byDate = transactions.reduce((acc: any, t) => {
+        const date = t.createdAt.toISOString().split('T')[0];
+        if (!acc[date]) {
+          acc[date] = { count: 0, revenue: 0 };
+        }
+        acc[date].count += 1;
+        acc[date].revenue += parseFloat(t.amount.toString());
+        return acc;
+      }, {});
+
+      return {
+        totalRevenue: Math.round(totalRevenue * 100) / 100,
+        totalTransactions: transactions.length,
+        byType: Object.entries(byType).map(([type, data]: [string, any]) => ({
+          type,
+          count: data.count,
+          revenue: Math.round(data.revenue * 100) / 100,
+        })),
+        byDate: Object.entries(byDate)
+          .map(([date, data]: [string, any]) => ({
+            date,
+            count: data.count,
+            revenue: Math.round(data.revenue * 100) / 100,
+          }))
+          .sort((a, b) => a.date.localeCompare(b.date)),
+      };
+    } catch (error: any) {
+      console.error('Error in getRevenueStats:', error);
+      throw new BadRequestException(
+        `Failed to fetch revenue stats: ${error.message || 'Unknown error'}`,
+      );
     }
   }
 }

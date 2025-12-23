@@ -12,11 +12,25 @@ import {
   Permission,
   Customer,
   AdminUser,
+  ListingValidationEntity,
+  TransactionEntity,
 } from '@apartments/database';
+import { ListingsModule } from '../listings/listings.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Listing, AuditLog, Admin, Role, Permission, Customer, AdminUser]),
+    TypeOrmModule.forFeature([
+      Listing,
+      AuditLog,
+      Admin,
+      Role,
+      Permission,
+      Customer,
+      AdminUser,
+      ListingValidationEntity,
+      TransactionEntity,
+    ]),
+    ListingsModule,
   ],
   controllers: [AdminController],
   providers: [AdminService, AdminGuard, PermissionGuard],

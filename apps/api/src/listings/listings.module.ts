@@ -1,20 +1,64 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ListingsService } from './listings.service';
 import { ListingsController } from './listings.controller';
-import { Listing, Address, Media, Customer, AdminUser } from '@apartments/database';
+import {
+  Listing,
+  Address,
+  Media,
+  Customer,
+  AdminUser,
+  Promotion,
+  UserTierEntity,
+  ListingValidationEntity,
+  TransactionEntity,
+} from '@apartments/database';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { AdminModule } from '../admin/admin.module';
 
+// Import all new services
+import { ListingValidationService } from './services/listing-validation.service';
+import { UserTierService } from './services/user-tier.service';
+import { DuplicateDetectionService } from './services/duplicate-detection.service';
+import { ListingExpirationService } from './services/listing-expiration.service';
+import { PromotionService } from './services/promotion.service';
+import { PaymentService } from './services/payment.service';
+
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Listing, Address, Media, Customer, AdminUser]),
+    TypeOrmModule.forFeature([
+      Listing,
+      Address,
+      Media,
+      Customer,
+      AdminUser,
+      Promotion,
+      UserTierEntity,
+      ListingValidationEntity,
+      TransactionEntity,
+    ]),
+    ScheduleModule.forRoot(), // Enable cron jobs for automatic expiration
     forwardRef(() => AgenciesModule), // Import AgenciesModule to use AgenciesService
     forwardRef(() => AdminModule), // Import AdminModule to use AdminService for super admin checks
   ],
   controllers: [ListingsController],
-  providers: [ListingsService],
-  exports: [ListingsService],
+  providers: [
+    ListingsService,
+    ListingValidationService,
+    UserTierService,
+    DuplicateDetectionService,
+    ListingExpirationService,
+    PromotionService,
+    PaymentService,
+  ],
+  exports: [
+    ListingsService,
+    ListingValidationService,
+    UserTierService,
+    PromotionService,
+    PaymentService,
+  ],
 })
 export class ListingsModule {}
 

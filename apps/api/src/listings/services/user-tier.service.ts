@@ -2,7 +2,7 @@ import { Injectable, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThan, In } from 'typeorm';
 import { UserTier, UserTierConfig, ListingStatus } from '@apartments/shared';
-import { Customer, Listing } from '@apartments/database';
+import { Customer, Listing, UserTierEntity } from '@apartments/database';
 import { USER_TIER_CONFIG } from '../../common/constants/validation.constants';
 
 @Injectable()
@@ -12,32 +12,52 @@ export class UserTierService {
     private readonly customerRepository: Repository<Customer>,
     @InjectRepository(Listing)
     private readonly listingRepository: Repository<Listing>,
+    @InjectRepository(UserTierEntity)
+    private readonly userTierRepository: Repository<UserTierEntity>,
   ) {}
 
   /**
    * Get user's current tier
    */
   async getUserTier(userId: string): Promise<UserTier> {
+    // Try to find existing tier record
+    let userTier = await this.userTierRepository.findOne({
+      where: { customerId: userId },
+    });
+
+    // If no tier record exists, create one
+    if (!userTier) {
+      userTier = await this.createUserTierRecord(userId);
+    }
+
+    return userTier.tier as UserTier;
+  }
+
+  /**
+   * Create initial tier record for user
+   */
+  private async createUserTierRecord(userId: string): Promise<UserTierEntity> {
     const user = await this.customerRepository.findOne({
       where: { id: userId },
     });
 
     if (!user) {
-      return UserTier.NEW;
+      throw new Error(`User ${userId} not found`);
     }
 
-    // If tier is already set, return it
-    if (user.tier) {
-      return user.tier as UserTier;
-    }
-
-    // Calculate tier based on user properties
+    // Calculate initial tier
     const tier = await this.calculateUserTier(user);
 
-    // Save calculated tier
-    await this.customerRepository.update(userId, { tier });
+    const userTier = this.userTierRepository.create({
+      customerId: userId,
+      tier,
+      totalListingsCreated: 0,
+      activeListingsCount: 0,
+      rejectedListingsCount: 0,
+      tierUpdatedAt: new Date(),
+    });
 
-    return tier;
+    return this.userTierRepository.save(userTier);
   }
 
   /**
@@ -156,10 +176,13 @@ export class UserTierService {
    * Upgrade user tier
    */
   async upgradeTier(userId: string, newTier: UserTier): Promise<void> {
-    await this.customerRepository.update(userId, {
-      tier: newTier,
-      verifiedAt: new Date(),
-    });
+    await this.userTierRepository.update(
+      { customerId: userId },
+      {
+        tier: newTier,
+        tierUpdatedAt: new Date(),
+      }
+    );
   }
 
   /**
@@ -176,8 +199,8 @@ export class UserTierService {
     const tier = await this.getUserTier(userId);
     const limits = this.getTierConfig(tier);
 
-    const user = await this.customerRepository.findOne({
-      where: { id: userId },
+    const userTier = await this.userTierRepository.findOne({
+      where: { customerId: userId },
     });
 
     const activeListings = await this.listingRepository.count({
@@ -201,8 +224,8 @@ export class UserTierService {
       tier,
       activeListings,
       weeklyListings,
-      totalListings: user?.listingsCount || 0,
-      rejectedListings: user?.rejectedListingsCount || 0,
+      totalListings: userTier?.totalListingsCreated || 0,
+      rejectedListings: userTier?.rejectedListingsCount || 0,
       limits,
     };
   }
@@ -211,9 +234,24 @@ export class UserTierService {
    * Increment user's listings count
    */
   async incrementListingsCount(userId: string): Promise<void> {
-    await this.customerRepository.increment(
-      { id: userId },
-      'listingsCount',
+    // Ensure tier record exists
+    let userTier = await this.userTierRepository.findOne({
+      where: { customerId: userId },
+    });
+
+    if (!userTier) {
+      userTier = await this.createUserTierRecord(userId);
+    }
+
+    await this.userTierRepository.increment(
+      { customerId: userId },
+      'totalListingsCreated',
+      1,
+    );
+
+    await this.userTierRepository.increment(
+      { customerId: userId },
+      'activeListingsCount',
       1,
     );
   }
@@ -222,8 +260,17 @@ export class UserTierService {
    * Increment user's rejected listings count
    */
   async incrementRejectedCount(userId: string): Promise<void> {
-    await this.customerRepository.increment(
-      { id: userId },
+    // Ensure tier record exists
+    let userTier = await this.userTierRepository.findOne({
+      where: { customerId: userId },
+    });
+
+    if (!userTier) {
+      userTier = await this.createUserTierRecord(userId);
+    }
+
+    await this.userTierRepository.increment(
+      { customerId: userId },
       'rejectedListingsCount',
       1,
     );

@@ -1,7 +1,8 @@
 import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThan, LessThan } from 'typeorm';
-import { Promotion, Listing, PromotionType, PromotionStatus } from '@apartments/database';
+import { Promotion, Listing } from '@apartments/database';
+import { PromotionType, PromotionStatus } from '@apartments/shared';
 
 // Promotion Pricing Configuration
 export const PROMOTION_PRICING = {
