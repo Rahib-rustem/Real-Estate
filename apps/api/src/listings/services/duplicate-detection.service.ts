@@ -1,7 +1,8 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThan, Not, In, Like } from 'typeorm';
-import { Listing, Media, ListingStatus } from '@apartments/database';
+import { Listing, Media } from '@apartments/database';
+import { ListingStatus, PropertyCategory } from '@apartments/shared';
 import { CreateListingDtoClass } from '../dto/create-listing.dto';
 import { DUPLICATE_LIMITS, VALIDATION_MESSAGES } from '../../common/constants/validation.constants';
 
@@ -22,8 +23,8 @@ export class DuplicateDetectionService {
     await this.checkSameUserDuplicate(userId, dto);
 
     // Check phone number limits
-    if (dto.propertyDetails?.contactPhone) {
-      await this.checkPhoneNumberLimit(dto.propertyDetails.contactPhone);
+    if (dto.contactPhone) {
+      await this.checkPhoneNumberLimit(dto.contactPhone);
     }
 
     // Check rapid creation
@@ -45,7 +46,7 @@ export class DuplicateDetectionService {
       where: {
         ownerId: userId,
         price: dto.price,
-        propertyCategory: dto.propertyCategory || 'all',
+        propertyCategory: dto.propertyCategory || PropertyCategory.ALL,
         createdAt: MoreThan(daysAgo),
         status: Not(In([ListingStatus.REJECTED, ListingStatus.ARCHIVED])),
       },

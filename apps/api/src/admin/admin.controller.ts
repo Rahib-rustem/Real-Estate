@@ -101,6 +101,17 @@ export class AdminController {
     return this.adminService.getRevenueStats(start, end);
   }
 
+  @Post('users/:userId/upgrade-tier')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Upgrade or downgrade user tier' })
+  async upgradeUserTier(
+    @Param('userId') userId: string,
+    @Body('tier') tier: string,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    return this.adminService.upgradeUserTier(userId, tier, admin.id);
+  }
+
   @Post('listings/:id/approve')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('moderation_queue.update')

@@ -1030,4 +1030,36 @@ export class AdminService {
       );
     }
   }
+
+  async upgradeUserTier(userId: string, newTier: string, adminId: string): Promise<any> {
+    try {
+      // Validate tier
+      const validTiers = ['new', 'verified', 'premium', 'agent'];
+      if (!validTiers.includes(newTier.toLowerCase())) {
+        throw new BadRequestException('Invalid tier value');
+      }
+
+      // Upgrade tier using UserTierService
+      await this.userTierService.upgradeTier(userId, newTier as any);
+
+      // Log the action
+      await this.logAuditAction(
+        adminId,
+        'UPDATE',
+        'user_tier',
+        userId,
+        `Upgraded user tier to ${newTier}`,
+      );
+
+      return {
+        success: true,
+        message: `User tier upgraded to ${newTier}`,
+      };
+    } catch (error) {
+      console.error('Error upgrading user tier:', error);
+      throw new BadRequestException(
+        error.message || 'Failed to upgrade user tier',
+      );
+    }
+  }
 }

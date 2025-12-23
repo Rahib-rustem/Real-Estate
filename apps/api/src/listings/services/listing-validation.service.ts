@@ -185,41 +185,37 @@ export class ListingValidationService {
    * Validate property details
    */
   private validatePropertyDetails(dto: CreateListingDtoClass, warnings: ValidationError[]) {
-    if (!dto.propertyDetails) return;
-
-    const details = dto.propertyDetails;
-
     // Room count validation
-    if (details.roomCount !== undefined) {
+    if (dto.roomCount !== undefined) {
       if (
-        details.roomCount < PROPERTY_VALIDATION.ROOM_COUNT_MIN ||
-        details.roomCount > PROPERTY_VALIDATION.ROOM_COUNT_MAX
+        dto.roomCount < PROPERTY_VALIDATION.ROOM_COUNT_MIN ||
+        dto.roomCount > PROPERTY_VALIDATION.ROOM_COUNT_MAX
       ) {
         warnings.push(VALIDATION_MESSAGES.INVALID_ROOM_COUNT);
       }
     }
 
     // Area validation
-    if (details.area !== undefined) {
+    if (dto.area !== undefined) {
       if (
-        details.area < PROPERTY_VALIDATION.AREA_MIN ||
-        details.area > PROPERTY_VALIDATION.AREA_MAX
+        dto.area < PROPERTY_VALIDATION.AREA_MIN ||
+        dto.area > PROPERTY_VALIDATION.AREA_MAX
       ) {
         warnings.push(VALIDATION_MESSAGES.INVALID_AREA);
       }
     }
 
     // Floor validation
-    if (details.floor !== undefined) {
+    if (dto.floor !== undefined) {
       if (
-        details.floor < PROPERTY_VALIDATION.FLOOR_MIN ||
-        details.floor > PROPERTY_VALIDATION.FLOOR_MAX
+        dto.floor < PROPERTY_VALIDATION.FLOOR_MIN ||
+        dto.floor > PROPERTY_VALIDATION.FLOOR_MAX
       ) {
         warnings.push(VALIDATION_MESSAGES.INVALID_FLOOR);
       }
 
       // Check if floor exceeds total floors
-      if (details.totalFloors && details.floor > details.totalFloors) {
+      if (dto.totalFloors && dto.floor > dto.totalFloors) {
         warnings.push(VALIDATION_MESSAGES.FLOOR_EXCEEDS_TOTAL);
       }
     }

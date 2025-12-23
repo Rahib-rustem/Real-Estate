@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Not, IsNull } from 'typeorm';
 import { Media } from '@apartments/database';
 import * as crypto from 'crypto';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import * as https from 'https';
 import * as http from 'http';
 
@@ -125,9 +125,9 @@ export class ImageValidationService {
           aspectRatio: Math.round(aspectRatio * 100) / 100,
         },
       };
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error('Error validating image:', error);
-      issues.push(`Image processing failed: ${error.message}`);
+      issues.push(`Image processing failed: ${error?.message || 'Unknown error'}`);
       return this.createFailedResult(issues);
     }
   }
@@ -244,10 +244,8 @@ export class ImageValidationService {
       await this.mediaRepository.update(mediaId, {
         validationStatus: result.isValid ? 'approved' : 'rejected',
         aiLabels: result.labels,
-        flaggedForReview: !result.isValid,
-        flaggedReason: result.issues.join('; '),
       });
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error('Error saving image validation:', error);
     }
   }

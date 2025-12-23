@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { isLoggedIn, getCurrentUser, logout } from '@/shared/libs/api';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { NotificationBell } from './NotificationBell';
 
 export function Header() {
   const router = useRouter();
@@ -74,6 +75,10 @@ export function Header() {
                 />
               </svg>
             </Link>
+
+            {/* Notification Bell - Only show when logged in */}
+            {loggedIn && <NotificationBell />}
+
             <Link
               href="/create"
               className="inline-flex items-center px-5 py-2.5 font-semibold rounded-lg transition-all shadow-sm hover:shadow-md"

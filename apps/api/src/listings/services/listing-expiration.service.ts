@@ -2,7 +2,8 @@ import { Injectable, Logger, BadRequestException, ForbiddenException } from '@ne
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThan } from 'typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { Listing, ListingStatus } from '@apartments/database';
+import { Listing } from '@apartments/database';
+import { ListingStatus } from '@apartments/shared';
 import { UserTierService } from './user-tier.service';
 
 @Injectable()

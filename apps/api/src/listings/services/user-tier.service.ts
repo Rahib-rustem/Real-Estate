@@ -51,10 +51,7 @@ export class UserTierService {
     const userTier = this.userTierRepository.create({
       customerId: userId,
       tier,
-      totalListingsCreated: 0,
-      activeListingsCount: 0,
-      rejectedListingsCount: 0,
-      tierUpdatedAt: new Date(),
+      upgradedAt: new Date(),
     });
 
     return this.userTierRepository.save(userTier);
@@ -180,7 +177,7 @@ export class UserTierService {
       { customerId: userId },
       {
         tier: newTier,
-        tierUpdatedAt: new Date(),
+        upgradedAt: new Date(),
       }
     );
   }
@@ -199,10 +196,6 @@ export class UserTierService {
     const tier = await this.getUserTier(userId);
     const limits = this.getTierConfig(tier);
 
-    const userTier = await this.userTierRepository.findOne({
-      where: { customerId: userId },
-    });
-
     const activeListings = await this.listingRepository.count({
       where: {
         ownerId: userId,
@@ -220,18 +213,30 @@ export class UserTierService {
       },
     });
 
+    const totalListings = await this.listingRepository.count({
+      where: { ownerId: userId },
+    });
+
+    const rejectedListings = await this.listingRepository.count({
+      where: {
+        ownerId: userId,
+        status: ListingStatus.REJECTED,
+      },
+    });
+
     return {
       tier,
       activeListings,
       weeklyListings,
-      totalListings: userTier?.totalListingsCreated || 0,
-      rejectedListings: userTier?.rejectedListingsCount || 0,
+      totalListings,
+      rejectedListings,
       limits,
     };
   }
 
   /**
    * Increment user's listings count
+   * Note: We calculate stats dynamically from listings table, so this just ensures tier record exists
    */
   async incrementListingsCount(userId: string): Promise<void> {
     // Ensure tier record exists
@@ -240,24 +245,16 @@ export class UserTierService {
     });
 
     if (!userTier) {
-      userTier = await this.createUserTierRecord(userId);
+      await this.createUserTierRecord(userId);
     }
 
-    await this.userTierRepository.increment(
-      { customerId: userId },
-      'totalListingsCreated',
-      1,
-    );
-
-    await this.userTierRepository.increment(
-      { customerId: userId },
-      'activeListingsCount',
-      1,
-    );
+    // Stats are calculated dynamically from listings table in getUserStats()
+    // No need to maintain counters in user_tiers table
   }
 
   /**
    * Increment user's rejected listings count
+   * Note: We calculate stats dynamically from listings table, so this just ensures tier record exists
    */
   async incrementRejectedCount(userId: string): Promise<void> {
     // Ensure tier record exists
@@ -266,13 +263,10 @@ export class UserTierService {
     });
 
     if (!userTier) {
-      userTier = await this.createUserTierRecord(userId);
+      await this.createUserTierRecord(userId);
     }
 
-    await this.userTierRepository.increment(
-      { customerId: userId },
-      'rejectedListingsCount',
-      1,
-    );
+    // Stats are calculated dynamically from listings table in getUserStats()
+    // No need to maintain counters in user_tiers table
   }
 }

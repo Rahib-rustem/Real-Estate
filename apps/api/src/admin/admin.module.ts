@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AdminService } from './admin.service';
 import { AdminController } from './admin.controller';
@@ -30,7 +30,7 @@ import { ListingsModule } from '../listings/listings.module';
       ListingValidationEntity,
       TransactionEntity,
     ]),
-    ListingsModule,
+    forwardRef(() => ListingsModule),
   ],
   controllers: [AdminController],
   providers: [AdminService, AdminGuard, PermissionGuard],

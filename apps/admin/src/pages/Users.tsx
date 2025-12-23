@@ -20,6 +20,9 @@ export function Users() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [showTierModal, setShowTierModal] = useState(false);
+  const [selectedTier, setSelectedTier] = useState<'new' | 'verified' | 'premium' | 'agent'>('new');
+  const [tierUpdating, setTierUpdating] = useState(false);
   const [editFormData, setEditFormData] = useState<{
     firstName: string;
     lastName: string;
@@ -192,6 +195,31 @@ export function Users() {
     }
   };
 
+  const handleTierClick = (user: User) => {
+    setSelectedUser(user);
+    setSelectedTier((user.tier || 'new') as 'new' | 'verified' | 'premium' | 'agent');
+    setShowTierModal(true);
+    setError(null);
+  };
+
+  const handleTierUpgrade = async () => {
+    if (!selectedUser) return;
+
+    setError(null);
+    setTierUpdating(true);
+    try {
+      await api.upgradeUserTier(selectedUser.id, selectedTier);
+      showToast('User tier updated successfully', 'success');
+      setShowTierModal(false);
+      loadUsers();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || t('errors.generic');
+      setError(errorMessage);
+    } finally {
+      setTierUpdating(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -286,6 +314,9 @@ export function Users() {
                   {t('admin.userType')}
                 </th>
                 <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
+                  Tier
+                </th>
+                <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
                   {t('common.status')}
                 </th>
                 <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
@@ -299,7 +330,7 @@ export function Users() {
             <tbody className="bg-white divide-y divide-gray-200/50">
               {users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
                     {t('common.noData')}
                   </td>
                 </tr>
@@ -359,6 +390,19 @@ export function Users() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                        user.tier === 'agent'
+                          ? 'bg-purple-100 text-purple-800'
+                          : user.tier === 'premium'
+                          ? 'bg-indigo-100 text-indigo-800'
+                          : user.tier === 'verified'
+                          ? 'bg-green-100 text-green-800'
+                          : 'bg-gray-100 text-gray-800'
+                      }`}>
+                        {user.tier ? user.tier.toUpperCase() : 'NEW'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                         user.isVerified
                           ? 'bg-green-100 text-green-800'
                           : 'bg-yellow-100 text-yellow-800'
@@ -378,6 +422,15 @@ export function Users() {
                         >
                           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={() => handleTierClick(user)}
+                          className="text-purple-600 hover:text-purple-900 transition-colors"
+                          title="Change Tier"
+                        >
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                           </svg>
                         </button>
                         <button
@@ -632,6 +685,129 @@ export function Users() {
                   setError(null);
                 }}
                 className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
+              >
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tier Upgrade Modal */}
+      {showTierModal && selectedUser && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
+          <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 w-full max-w-md border border-gray-200/50 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-gray-900">Change User Tier</h2>
+              <button
+                onClick={() => {
+                  setShowTierModal(false);
+                  setError(null);
+                }}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {error && (
+              <div className="mb-4 bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
+                <div className="flex items-center">
+                  <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                  </svg>
+                  <span className="font-medium">{error}</span>
+                </div>
+              </div>
+            )}
+
+            <div className="mb-6">
+              <p className="text-gray-700 mb-4">
+                Change tier for{' '}
+                <span className="font-semibold">
+                  {selectedUser.profileData?.firstName || selectedUser.mobileNumber}
+                </span>
+              </p>
+              <p className="text-sm text-gray-600 mb-2">Current tier: <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                selectedUser.tier === 'agent'
+                  ? 'bg-purple-100 text-purple-800'
+                  : selectedUser.tier === 'premium'
+                  ? 'bg-indigo-100 text-indigo-800'
+                  : selectedUser.tier === 'verified'
+                  ? 'bg-green-100 text-green-800'
+                  : 'bg-gray-100 text-gray-800'
+              }`}>{selectedUser.tier ? selectedUser.tier.toUpperCase() : 'NEW'}</span></p>
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Select New Tier</label>
+              <select
+                value={selectedTier}
+                onChange={(e) => setSelectedTier(e.target.value as 'new' | 'verified' | 'premium' | 'agent')}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              >
+                <option value="new">NEW - 3 listings, 5/week, manual approval</option>
+                <option value="verified">VERIFIED - 10 listings, 20/week, auto-approved</option>
+                <option value="premium">PREMIUM - 50 listings, 100/week, auto-approved</option>
+                <option value="agent">AGENT - Unlimited listings, auto-approved</option>
+              </select>
+            </div>
+
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+              <h3 className="text-sm font-semibold text-blue-900 mb-2">Tier Limits</h3>
+              <div className="text-xs text-blue-800 space-y-1">
+                {selectedTier === 'new' && (
+                  <>
+                    <p>• Maximum 3 active listings</p>
+                    <p>• Maximum 5 listings per week</p>
+                    <p>• Requires manual approval</p>
+                    <p>• Listings expire after 30 days</p>
+                  </>
+                )}
+                {selectedTier === 'verified' && (
+                  <>
+                    <p>• Maximum 10 active listings</p>
+                    <p>• Maximum 20 listings per week</p>
+                    <p>• Auto-approved listings</p>
+                    <p>• Listings expire after 60 days</p>
+                  </>
+                )}
+                {selectedTier === 'premium' && (
+                  <>
+                    <p>• Maximum 50 active listings</p>
+                    <p>• Maximum 100 listings per week</p>
+                    <p>• Auto-approved listings</p>
+                    <p>• Listings expire after 90 days</p>
+                  </>
+                )}
+                {selectedTier === 'agent' && (
+                  <>
+                    <p>• Unlimited active listings</p>
+                    <p>• Unlimited listings per week</p>
+                    <p>• Auto-approved listings</p>
+                    <p>• Listings expire after 90 days</p>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={handleTierUpgrade}
+                disabled={tierUpdating}
+                className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {tierUpdating ? 'Updating...' : 'Update Tier'}
+              </button>
+              <button
+                onClick={() => {
+                  setShowTierModal(false);
+                  setError(null);
+                }}
+                disabled={tierUpdating}
+                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium disabled:opacity-50"
               >
                 {t('common.cancel')}
               </button>

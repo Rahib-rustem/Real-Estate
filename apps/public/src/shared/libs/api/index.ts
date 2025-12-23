@@ -227,6 +227,64 @@ export async function updateProfile(profileData: {
   return response.data;
 }
 
+// Notification functions
+export interface ListingNotification {
+  id: string;
+  title: string;
+  status: string;
+  publishedAt: string | null;
+  rejectionReason: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+
+export async function getListingNotifications(): Promise<ListingNotification[]> {
+  // Get user's listings that were recently approved or rejected
+  const response = await api.get('/listings/my/listings', {
+    params: { page: 1, limit: 50 }
+  });
+  const listings = response.data.data || [];
+
+  // Filter for listings with approved or rejected status from last 30 days
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+  return listings
+    .filter((listing: any) => {
+      const updatedAt = new Date(listing.updatedAt);
+      return (
+        (listing.status === 'approved' || listing.status === 'published' || listing.status === 'rejected') &&
+        updatedAt > thirtyDaysAgo
+      );
+    })
+    .map((listing: any) => ({
+      id: listing.id,
+      title: listing.title,
+      status: listing.status,
+      publishedAt: listing.publishedAt,
+      rejectionReason: listing.rejectionReason || listing.rejection_reason,
+      updatedAt: listing.updatedAt,
+      createdAt: listing.createdAt,
+    }))
+    .sort((a: any, b: any) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+
+export function getUnreadNotificationsCount(notifications: ListingNotification[]): number {
+  // Check localStorage for last viewed timestamp
+  if (typeof window === 'undefined') return 0;
+
+  const lastViewed = localStorage.getItem('notificationsLastViewed');
+  const lastViewedTime = lastViewed ? new Date(lastViewed) : new Date(0);
+
+  return notifications.filter(n => new Date(n.updatedAt) > lastViewedTime).length;
+}
+
+export function markNotificationsAsViewed(): void {
+  if (typeof window !== 'undefined') {
+    localStorage.setItem('notificationsLastViewed', new Date().toISOString());
+  }
+}
+
 // Join request functions for agents
 export async function getMyJoinRequests(): Promise<any[]> {
   console.log('[API] getMyJoinRequests called');

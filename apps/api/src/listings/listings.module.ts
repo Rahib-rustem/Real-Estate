@@ -56,6 +56,8 @@ import { PaymentService } from './services/payment.service';
     ListingsService,
     ListingValidationService,
     UserTierService,
+    DuplicateDetectionService,
+    ListingExpirationService,
     PromotionService,
     PaymentService,
   ],

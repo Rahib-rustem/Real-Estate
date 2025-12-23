@@ -147,6 +147,105 @@ export async function rejectListing(
   return response.data;
 }
 
+// Validation and moderation stats
+export interface ValidationHistoryItem {
+  id: string;
+  listingId: string;
+  validationType: 'rule_based' | 'ai_text' | 'ai_image' | 'duplicate_check';
+  isValid: boolean;
+  severity: 'critical' | 'warning' | null;
+  errors: Array<{
+    field: string;
+    message: string;
+    messageAz?: string;
+    severity: 'critical' | 'warning';
+  }>;
+  warnings: Array<{
+    field: string;
+    message: string;
+    messageAz?: string;
+    severity: 'warning';
+  }>;
+  validatedAt: string;
+}
+
+export interface ModerationStats {
+  pending: number;
+  approved_today: number;
+  rejected_today: number;
+  auto_approved_percentage: number;
+  avg_validation_score: number;
+  flagged_for_review: number;
+}
+
+export interface UserTierStats {
+  tiers: {
+    new: number;
+    verified: number;
+    premium: number;
+    agent: number;
+  };
+  avg_listings_per_tier: {
+    new: number;
+    verified: number;
+    premium: number;
+    agent: number;
+  };
+  approval_rates: {
+    new: number;
+    verified: number;
+    premium: number;
+    agent: number;
+  };
+}
+
+export interface RevenueStats {
+  total_revenue: number;
+  revenue_by_type: {
+    premium_placement: number;
+    highlight: number;
+    urgent: number;
+  };
+  transactions_count: number;
+  avg_transaction_value: number;
+}
+
+export async function getValidationHistory(
+  listingId: string,
+): Promise<{ data: ValidationHistoryItem[] }> {
+  const response = await api.get(`/admin/listings/${listingId}/validation-history`);
+  return response.data;
+}
+
+export async function getModerationStats(): Promise<ModerationStats> {
+  const response = await api.get('/admin/moderation-stats');
+  return response.data;
+}
+
+export async function getUserTierStats(): Promise<UserTierStats> {
+  const response = await api.get('/admin/user-tier-stats');
+  return response.data;
+}
+
+export async function getRevenueStats(
+  startDate?: string,
+  endDate?: string,
+): Promise<RevenueStats> {
+  const params: any = {};
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  const response = await api.get('/admin/revenue-stats', { params });
+  return response.data;
+}
+
+export async function upgradeUserTier(
+  userId: string,
+  tier: 'new' | 'verified' | 'premium' | 'agent',
+): Promise<{ success: boolean; message: string }> {
+  const response = await api.post(`/admin/users/${userId}/upgrade-tier`, { tier });
+  return response.data;
+}
+
 export async function getAuditLogs(
   entityType?: string,
   entityId?: string,

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getModerationQueue, approveListing, rejectListing } from '../lib/api';
+import { getModerationQueue, approveListing, rejectListing, getValidationHistory, ValidationHistoryItem } from '../lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
@@ -23,6 +23,10 @@ export function ModerationQueue() {
   const [itemsPerPage] = useState(20);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  const [showValidationHistory, setShowValidationHistory] = useState(false);
+  const [validationHistory, setValidationHistory] = useState<ValidationHistoryItem[]>([]);
+  const [validationHistoryListingId, setValidationHistoryListingId] = useState<string | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   useEffect(() => {
     loadListings();
@@ -108,6 +112,24 @@ export function ModerationQueue() {
     }
   }
 
+  async function openValidationHistoryModal(listingId: string) {
+    setValidationHistoryListingId(listingId);
+    setShowValidationHistory(true);
+    setLoadingHistory(true);
+
+    try {
+      const response = await getValidationHistory(listingId);
+      setValidationHistory(response.data || []);
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || t('errors.generic');
+      showToast(errorMessage, 'error');
+      console.error(err);
+      setValidationHistory([]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }
+
   const getStatusBadge = (status: ListingStatus) => {
     const badges = {
       [ListingStatus.DRAFT]: 'bg-gray-200 text-gray-800',
@@ -187,6 +209,57 @@ export function ModerationQueue() {
                   </span>
                 </div>
 
+                {/* Validation Indicators */}
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {/* Validation Score */}
+                  {listing.validationScore !== null && listing.validationScore !== undefined && (
+                    <span
+                      className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${
+                        listing.validationScore >= 0.9
+                          ? 'bg-green-100 text-green-800'
+                          : listing.validationScore >= 0.7
+                          ? 'bg-yellow-100 text-yellow-800'
+                          : 'bg-red-100 text-red-800'
+                      }`}
+                      title="Validation Score"
+                    >
+                      📊 {(listing.validationScore * 100).toFixed(0)}%
+                    </span>
+                  )}
+
+                  {/* Auto-validated Indicator */}
+                  {listing.autoValidated && (
+                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800" title="Auto-validated">
+                      ✓ Auto
+                    </span>
+                  )}
+
+                  {/* Flagged for Review */}
+                  {listing.flaggedForReview && (
+                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-orange-100 text-orange-800" title="Flagged for Review">
+                      ⚠️ Review
+                    </span>
+                  )}
+
+                  {/* User Tier */}
+                  {listing.owner?.tier && (
+                    <span
+                      className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${
+                        listing.owner.tier === 'agent'
+                          ? 'bg-purple-100 text-purple-800'
+                          : listing.owner.tier === 'premium'
+                          ? 'bg-indigo-100 text-indigo-800'
+                          : listing.owner.tier === 'verified'
+                          ? 'bg-green-100 text-green-800'
+                          : 'bg-gray-100 text-gray-800'
+                      }`}
+                      title="User Tier"
+                    >
+                      {listing.owner.tier.toUpperCase()}
+                    </span>
+                  )}
+                </div>
+
                 <p className="text-2xl font-bold text-blue-600 mb-2">
                   ₼{listing.price.toLocaleString()}
                 </p>
@@ -199,11 +272,30 @@ export function ModerationQueue() {
                   {listing.description}
                 </p>
 
-                <div className="text-xs text-gray-500 mb-4">
+                <div className="text-xs text-gray-500 mb-4 space-y-1">
                   <p>Created: {new Date(listing.createdAt).toLocaleDateString()}</p>
                   {listing.owner && (
                     <p>Owner: {listing.owner.profileData?.firstName || listing.owner.mobileNumber}</p>
                   )}
+                  {listing.expiresAt && (
+                    <p>Expires: {new Date(listing.expiresAt).toLocaleDateString()}</p>
+                  )}
+                  {listing.rejectionReason && (
+                    <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded">
+                      <p className="font-medium text-red-800">Rejection:</p>
+                      <p className="text-red-700">{listing.rejectionReason}</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* View Validation History Button */}
+                <div className="pt-3 border-t mb-2">
+                  <button
+                    onClick={() => openValidationHistoryModal(listing.id)}
+                    className="w-full text-sm bg-gray-100 text-gray-700 px-3 py-2 rounded hover:bg-gray-200 transition font-medium"
+                  >
+                    📋 View Validation History
+                  </button>
                 </div>
 
                 {listing.status === ListingStatus.PENDING && (
@@ -370,6 +462,140 @@ export function ModerationQueue() {
                 className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {actionLoading === rejectingListingId ? t('common.loading') : t('listings.reject')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Validation History Modal */}
+      {showValidationHistory && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg w-full max-w-3xl max-h-[80vh] overflow-hidden flex flex-col">
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+              <h3 className="text-lg font-semibold">Validation History</h3>
+              <button
+                onClick={() => setShowValidationHistory(false)}
+                className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              {loadingHistory ? (
+                <div className="text-center py-12">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                  <p className="mt-2 text-gray-500">Loading validation history...</p>
+                </div>
+              ) : validationHistory.length === 0 ? (
+                <div className="text-center py-12">
+                  <p className="text-gray-500">No validation history found</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {validationHistory.map((item) => (
+                    <div key={item.id} className="border border-gray-200 rounded-lg p-4">
+                      {/* Validation Info */}
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center space-x-2">
+                          <span
+                            className={`px-2 py-1 rounded text-xs font-medium ${
+                              item.validationType === 'rule_based'
+                                ? 'bg-blue-100 text-blue-800'
+                                : item.validationType === 'ai_text'
+                                ? 'bg-purple-100 text-purple-800'
+                                : item.validationType === 'ai_image'
+                                ? 'bg-pink-100 text-pink-800'
+                                : 'bg-gray-100 text-gray-800'
+                            }`}
+                          >
+                            {item.validationType.replace('_', ' ').toUpperCase()}
+                          </span>
+                          <span
+                            className={`px-2 py-1 rounded text-xs font-medium ${
+                              item.isValid
+                                ? 'bg-green-100 text-green-800'
+                                : 'bg-red-100 text-red-800'
+                            }`}
+                          >
+                            {item.isValid ? '✓ Valid' : '✗ Invalid'}
+                          </span>
+                          {item.severity && (
+                            <span
+                              className={`px-2 py-1 rounded text-xs font-medium ${
+                                item.severity === 'critical'
+                                  ? 'bg-red-100 text-red-800'
+                                  : 'bg-yellow-100 text-yellow-800'
+                              }`}
+                            >
+                              {item.severity.toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs text-gray-500">
+                          {new Date(item.validatedAt).toLocaleString()}
+                        </span>
+                      </div>
+
+                      {/* Errors */}
+                      {item.errors && item.errors.length > 0 && (
+                        <div className="mb-3">
+                          <p className="text-sm font-medium text-red-800 mb-2">Errors:</p>
+                          <div className="space-y-1">
+                            {item.errors.map((error, idx) => (
+                              <div key={idx} className="bg-red-50 border border-red-200 rounded p-2">
+                                <p className="text-sm text-red-700">
+                                  <span className="font-medium">{error.field}:</span> {error.message}
+                                </p>
+                                {error.messageAz && (
+                                  <p className="text-sm text-red-600 mt-1">{error.messageAz}</p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Warnings */}
+                      {item.warnings && item.warnings.length > 0 && (
+                        <div>
+                          <p className="text-sm font-medium text-yellow-800 mb-2">Warnings:</p>
+                          <div className="space-y-1">
+                            {item.warnings.map((warning, idx) => (
+                              <div key={idx} className="bg-yellow-50 border border-yellow-200 rounded p-2">
+                                <p className="text-sm text-yellow-700">
+                                  <span className="font-medium">{warning.field}:</span> {warning.message}
+                                </p>
+                                {warning.messageAz && (
+                                  <p className="text-sm text-yellow-600 mt-1">{warning.messageAz}</p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* No Issues */}
+                      {(!item.errors || item.errors.length === 0) &&
+                        (!item.warnings || item.warnings.length === 0) && (
+                          <p className="text-sm text-gray-500">No issues found</p>
+                        )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-4 border-t border-gray-200 flex justify-end">
+              <button
+                onClick={() => setShowValidationHistory(false)}
+                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+              >
+                Close
               </button>
             </div>
           </div>
