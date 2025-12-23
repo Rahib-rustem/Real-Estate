@@ -43,6 +43,19 @@ export class Customer {
   // Note: Agency fields (agencyName, agencyDescription, etc.) have been moved to Agency entity
   // Individual agent users can join an Agency through AgencyMember relationship
 
+  @Column({ name: 'tier', length: 20, default: 'new' })
+  @Index()
+  tier: string; // User tier for listing limits
+
+  @Column({ name: 'verified_at', nullable: true })
+  verifiedAt?: Date;
+
+  @Column({ name: 'listings_count', type: 'int', default: 0 })
+  listingsCount: number;
+
+  @Column({ name: 'rejected_listings_count', type: 'int', default: 0 })
+  rejectedListingsCount: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

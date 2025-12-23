@@ -370,6 +370,93 @@ export const PermissionKeys = {
 
 export type PermissionKey = typeof PermissionKeys[keyof typeof PermissionKeys];
 
+// User Tier types
+export enum UserTier {
+  NEW = 'new',           // First 30 days
+  VERIFIED = 'verified', // Phone verified, >30 days
+  PREMIUM = 'premium',   // Paid subscription
+  AGENT = 'agent',       // Real estate agents
+}
+
+export interface UserTierConfig {
+  maxActiveListings: number;
+  maxPerWeek: number;
+  requiresManualApproval: boolean;
+  listingDurationDays: number;
+}
+
+// Validation types
+export enum ValidationSeverity {
+  CRITICAL = 'critical',
+  WARNING = 'warning',
+  INFO = 'info',
+}
+
+export interface ValidationError {
+  field: string;
+  message: string;
+  messageAz: string;
+  severity: ValidationSeverity;
+}
+
+export interface ValidationResult {
+  isValid: boolean;
+  severity: ValidationSeverity | null;
+  errors: ValidationError[];
+  warnings: ValidationError[];
+  score?: number; // 0.0 to 1.0
+}
+
+export interface ListingValidation {
+  id: string;
+  listingId: string;
+  validationType: 'rule_based' | 'ai_text' | 'ai_image' | 'duplicate_check';
+  isValid: boolean;
+  severity: ValidationSeverity | null;
+  errors: ValidationError[];
+  warnings: ValidationError[];
+  validatedAt: Date;
+}
+
+// Transaction types
+export enum TransactionType {
+  PROMOTION_PURCHASE = 'promotion_purchase',
+  PREMIUM_SUBSCRIPTION = 'premium_subscription',
+  LISTING_BOOST = 'listing_boost',
+}
+
+export enum TransactionStatus {
+  PENDING = 'pending',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+  REFUNDED = 'refunded',
+}
+
+export interface Transaction {
+  id: string;
+  userId: string;
+  listingId?: string;
+  type: TransactionType;
+  amount: number;
+  currency: string;
+  status: TransactionStatus;
+  paymentProvider?: string;
+  paymentIntentId?: string;
+  createdAt: Date;
+  completedAt?: Date;
+}
+
+// Promotion pricing
+export interface PromotionPricing {
+  type: PromotionType;
+  price: number;
+  durationDays: number;
+  name: string;
+  nameAz: string;
+  description: string;
+  descriptionAz: string;
+}
+
 // i18n exports
 export * from './i18n';
 export type { Language, TranslationKey } from './i18n';

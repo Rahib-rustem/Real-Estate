@@ -49,6 +49,16 @@ export class Media {
     originalName?: string;
   };
 
+  @Column({ name: 'image_hash', length: 64, nullable: true })
+  @Index()
+  imageHash?: string; // For duplicate image detection
+
+  @Column({ name: 'validation_status', default: 'pending' })
+  validationStatus: 'pending' | 'approved' | 'rejected';
+
+  @Column({ name: 'ai_labels', type: 'jsonb', nullable: true })
+  aiLabels?: string[]; // AI-detected labels
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }

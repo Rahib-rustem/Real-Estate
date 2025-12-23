@@ -112,6 +112,19 @@ export class Listing {
   @Column({ name: 'view_count', type: 'int', default: 0 })
   viewCount: number;
 
+  @Column({ name: 'auto_validated', default: false })
+  autoValidated: boolean;
+
+  @Column({ name: 'validation_score', type: 'decimal', precision: 3, scale: 2, nullable: true })
+  validationScore?: number; // 0.00 to 1.00
+
+  @Column({ name: 'rejection_reason', type: 'text', nullable: true })
+  rejectionReason?: string;
+
+  @Column({ name: 'flagged_for_review', default: false })
+  @Index()
+  flaggedForReview: boolean;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

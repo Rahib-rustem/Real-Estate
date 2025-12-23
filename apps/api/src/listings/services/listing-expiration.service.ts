@@ -1,0 +1,199 @@
+import { Injectable, Logger, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, LessThan } from 'typeorm';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { Listing, ListingStatus } from '@apartments/database';
+import { UserTierService } from './user-tier.service';
+
+@Injectable()
+export class ListingExpirationService {
+  private readonly logger = new Logger(ListingExpirationService.name);
+
+  constructor(
+    @InjectRepository(Listing)
+    private readonly listingRepository: Repository<Listing>,
+    private readonly userTierService: UserTierService,
+  ) {}
+
+  /**
+   * Cron job - runs every day at midnight to expire listings
+   */
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  async expireListings(): Promise<void> {
+    this.logger.log('Running listing expiration job...');
+
+    const now = new Date();
+
+    try {
+      // Find expired listings
+      const expiredListings = await this.listingRepository.find({
+        where: {
+          status: ListingStatus.PUBLISHED,
+          expiresAt: LessThan(now),
+        },
+      });
+
+      this.logger.log(`Found ${expiredListings.length} expired listings`);
+
+      // Update status to EXPIRED
+      for (const listing of expiredListings) {
+        await this.listingRepository.update(listing.id, {
+          status: ListingStatus.EXPIRED,
+        });
+
+        this.logger.log(`Expired listing ${listing.id} for user ${listing.ownerId}`);
+
+        // TODO: Send notification to user
+        // await this.notificationService.send(listing.ownerId, {
+        //   type: 'listing_expired',
+        //   listingId: listing.id,
+        //   message: 'Your listing has expired. Renew it to make it visible again.',
+        //   messageAz: 'Elanınızın müddəti bitib. Yenidən görünən etmək üçün yeniləyin.',
+        // });
+      }
+
+      this.logger.log(`Successfully expired ${expiredListings.length} listings`);
+    } catch (error) {
+      this.logger.error('Error during listing expiration:', error);
+    }
+  }
+
+  /**
+   * Set expiration date for a new listing
+   */
+  async setExpirationDate(userId: string): Promise<Date> {
+    const durationDays = await this.userTierService.getListingDuration(userId);
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + durationDays);
+
+    return expiresAt;
+  }
+
+  /**
+   * Renew an expired listing
+   */
+  async renewListing(userId: string, listingId: string): Promise<Listing> {
+    const listing = await this.listingRepository.findOne({
+      where: { id: listingId },
+    });
+
+    if (!listing) {
+      throw new BadRequestException('Listing not found');
+    }
+
+    // Verify ownership
+    if (listing.ownerId !== userId) {
+      throw new ForbiddenException('You can only renew your own listings');
+    }
+
+    // Check if listing is expired
+    if (listing.status !== ListingStatus.EXPIRED) {
+      throw new BadRequestException({
+        message: 'Only expired listings can be renewed',
+        messageAz: 'Yalnız müddəti bitmiş elanlar yenilənə bilər',
+      });
+    }
+
+    // Check user limits before renewing
+    await this.userTierService.enforceLimits(userId);
+
+    // Calculate new expiration date
+    const newExpiresAt = await this.setExpirationDate(userId);
+
+    // Check if user requires manual approval
+    const requiresApproval = await this.userTierService.requiresManualApproval(userId);
+
+    // Update listing
+    await this.listingRepository.update(listingId, {
+      status: requiresApproval ? ListingStatus.PENDING : ListingStatus.PUBLISHED,
+      publishedAt: requiresApproval ? null : new Date(),
+      expiresAt: newExpiresAt,
+    });
+
+    return this.listingRepository.findOne({ where: { id: listingId } }) as Promise<Listing>;
+  }
+
+  /**
+   * Extend listing duration (for premium users)
+   */
+  async extendDuration(userId: string, listingId: string, additionalDays: number): Promise<void> {
+    const listing = await this.listingRepository.findOne({
+      where: { id: listingId },
+    });
+
+    if (!listing) {
+      throw new BadRequestException('Listing not found');
+    }
+
+    // Verify ownership
+    if (listing.ownerId !== userId) {
+      throw new ForbiddenException('You can only extend your own listings');
+    }
+
+    // Calculate new expiration date
+    const currentExpiry = listing.expiresAt || new Date();
+    const newExpiresAt = new Date(currentExpiry);
+    newExpiresAt.setDate(newExpiresAt.getDate() + additionalDays);
+
+    await this.listingRepository.update(listingId, {
+      expiresAt: newExpiresAt,
+    });
+
+    this.logger.log(`Extended listing ${listingId} duration by ${additionalDays} days`);
+  }
+
+  /**
+   * Get expiring soon listings (within 7 days)
+   */
+  async getExpiringSoon(userId: string): Promise<Listing[]> {
+    const sevenDaysFromNow = new Date();
+    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+
+    return this.listingRepository.find({
+      where: {
+        ownerId: userId,
+        status: ListingStatus.PUBLISHED,
+        expiresAt: LessThan(sevenDaysFromNow),
+      },
+      order: { expiresAt: 'ASC' },
+    });
+  }
+
+  /**
+   * Get days until expiration
+   */
+  getDaysUntilExpiration(listing: Listing): number | null {
+    if (!listing.expiresAt) {
+      return null;
+    }
+
+    const now = new Date();
+    const expiresAt = new Date(listing.expiresAt);
+    const diffTime = expiresAt.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    return diffDays;
+  }
+
+  /**
+   * Check if listing is expiring soon (within 3 days)
+   */
+  isExpiringSoon(listing: Listing): boolean {
+    const daysUntilExpiration = this.getDaysUntilExpiration(listing);
+    return daysUntilExpiration !== null && daysUntilExpiration <= 3 && daysUntilExpiration >= 0;
+  }
+
+  /**
+   * Manual expiration (admin action)
+   */
+  async expireListingManually(listingId: string, adminId: string): Promise<void> {
+    await this.listingRepository.update(listingId, {
+      status: ListingStatus.EXPIRED,
+    });
+
+    this.logger.log(`Admin ${adminId} manually expired listing ${listingId}`);
+
+    // TODO: Log in audit trail
+  }
+}
