@@ -20,6 +20,7 @@ export * from './entities/landmark.entity';
 export * from './entities/user-tier.entity';
 export * from './entities/listing-validation.entity';
 export * from './entities/transaction.entity';
+export * from './entities/favorite.entity';
 
 // Explicitly export enum and entity for better TypeScript support
 export { JoinRequestStatus, AgencyJoinRequest } from './entities/agency-join-request.entity';

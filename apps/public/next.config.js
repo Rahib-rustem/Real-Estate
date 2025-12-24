@@ -1,7 +1,20 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+
+  // Enable compression
+  compress: true,
+
+  // Power optimized image loading
   images: {
+    formats: ['image/avif', 'image/webp'], // Modern formats for better compression
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    minimumCacheTTL: 60, // Cache images for at least 60 seconds
+    dangerouslyAllowSVG: true,
+    contentDispositionType: 'attachment',
+    contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+
     remotePatterns: [
       {
         protocol: 'http',
@@ -15,10 +28,92 @@ const nextConfig = {
         port: '9000',
         pathname: '/**',
       },
+      // TODO: Add production S3/CDN patterns
+      // {
+      //   protocol: 'https',
+      //   hostname: 'your-bucket.s3.amazonaws.com',
+      //   pathname: '/**',
+      // },
     ],
   },
+
+  // Enable SWC minification (faster than Terser)
+  swcMinify: true,
+
+  // Performance optimizations
+  experimental: {
+    // Enable optimized package imports
+    optimizePackageImports: ['@apartments/shared'],
+  },
+
+  // Environment variables
   env: {
     API_URL: process.env.API_URL || 'http://localhost:3002/api',
+  },
+
+  // Headers for caching and security
+  async headers() {
+    return [
+      // Cache static assets
+      {
+        source: '/:all*(svg|jpg|jpeg|png|gif|ico|webp|avif|woff|woff2)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      // Security and performance headers
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'X-DNS-Prefetch-Control',
+            value: 'on',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'origin-when-cross-origin',
+          },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=()',
+          },
+        ],
+      },
+    ];
+  },
+
+  // Redirects (if needed)
+  async redirects() {
+    return [
+      // Example: Redirect old URLs to new ones
+      // {
+      //   source: '/old-path',
+      //   destination: '/new-path',
+      //   permanent: true,
+      // },
+    ];
+  },
+
+  // Rewrites (if needed for API proxying)
+  async rewrites() {
+    return [
+      // Example: Proxy API requests
+      // {
+      //   source: '/api/:path*',
+      //   destination: 'http://localhost:9002/api/:path*',
+      // },
+    ];
   },
 };
 

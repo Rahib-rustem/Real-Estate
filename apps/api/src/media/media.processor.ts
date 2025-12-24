@@ -4,19 +4,36 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Media } from '@apartments/database';
-// Media processing dependencies (sharp, ffmpeg) should be installed separately
-// For now, this is a placeholder implementation
+import * as AWS from 'aws-sdk';
+import * as sharp from 'sharp';
+import { Readable } from 'stream';
+import { promisify } from 'util';
+import { exec } from 'child_process';
+
+const execPromise = promisify(exec);
 
 @Processor('media-processing')
 @Injectable()
 export class MediaProcessor extends WorkerHost {
   private readonly logger = new Logger(MediaProcessor.name);
+  private s3: AWS.S3;
+  private bucketName: string;
 
   constructor(
     @InjectRepository(Media)
     private mediaRepository: Repository<Media>,
   ) {
     super();
+
+    // Initialize S3 client
+    this.s3 = new AWS.S3({
+      endpoint: process.env.S3_ENDPOINT || 'http://localhost:9000',
+      accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
+      secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
+      s3ForcePathStyle: true,
+      signatureVersion: 'v4',
+    });
+    this.bucketName = process.env.S3_BUCKET || 'apartments-media';
   }
 
   async process(job: Job): Promise<void> {
@@ -44,44 +61,178 @@ export class MediaProcessor extends WorkerHost {
   }
 
   private async processImage(media: Media, url: string): Promise<void> {
-    // TODO: In production, implement:
-    // 1. Download image from S3
-    // 2. Use sharp to generate thumbnails (multiple sizes)
-    // 3. Upload thumbnails back to S3
-    // 4. Extract and store metadata (dimensions, file size)
+    try {
+      // Extract S3 key from URL
+      const key = this.extractS3Key(url);
 
-    // For now, placeholder implementation
-    const thumbnailUrl = url.replace(/\.(jpg|jpeg|png|webp)$/i, '_thumb.$1');
+      // 1. Download image from S3
+      const imageBuffer = await this.downloadFromS3(key);
 
-    media.thumbUrl = thumbnailUrl;
-    media.meta = {
-      ...media.meta,
-      // In production, extract actual dimensions using sharp
-      width: 1920,
-      height: 1080,
-    };
+      // 2. Extract metadata using sharp
+      const imageMetadata = await sharp(imageBuffer).metadata();
 
-    await this.mediaRepository.save(media);
+      // 3. Generate thumbnails (multiple sizes)
+      const thumbnailSizes = [
+        { width: 150, height: 150, suffix: '_thumb_150' },
+        { width: 300, height: 300, suffix: '_thumb_300' },
+        { width: 800, height: 600, suffix: '_thumb_800' },
+      ];
+
+      const thumbnailUrls: string[] = [];
+
+      for (const size of thumbnailSizes) {
+        const thumbnailBuffer = await sharp(imageBuffer)
+          .resize(size.width, size.height, {
+            fit: 'cover',
+            position: 'center',
+          })
+          .jpeg({ quality: 85 })
+          .toBuffer();
+
+        // Upload thumbnail to S3
+        const thumbnailKey = key.replace(/(\.[^.]+)$/, `${size.suffix}$1`);
+        await this.uploadToS3(thumbnailKey, thumbnailBuffer, 'image/jpeg');
+
+        const thumbnailUrl = `${process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT}/${this.bucketName}/${thumbnailKey}`;
+        thumbnailUrls.push(thumbnailUrl);
+      }
+
+      // 4. Update media record with metadata
+      media.thumbUrl = thumbnailUrls[0]; // Use smallest thumbnail
+      media.meta = {
+        ...media.meta,
+        width: imageMetadata.width,
+        height: imageMetadata.height,
+        size: imageBuffer.length,
+        format: imageMetadata.format,
+        thumbnails: thumbnailUrls,
+      };
+
+      await this.mediaRepository.save(media);
+      this.logger.log(`Processed image ${media.id}: ${thumbnailUrls.length} thumbnails generated`);
+    } catch (error) {
+      this.logger.error(`Error processing image ${media.id}:`, error);
+      throw error;
+    }
   }
 
   private async processVideo(media: Media, url: string): Promise<void> {
-    // TODO: In production, implement:
-    // 1. Download video from S3
-    // 2. Use ffmpeg to extract thumbnail frame
-    // 3. Use ffprobe to extract metadata (duration, resolution, codec)
-    // 4. Upload thumbnail back to S3
-    // 5. Store metadata
+    try {
+      // Extract S3 key from URL
+      const key = this.extractS3Key(url);
 
-    // For now, placeholder implementation
-    const thumbnailUrl = url.replace(/\.(mp4|webm)$/i, '_thumb.jpg');
+      // 1. Download video from S3
+      const videoBuffer = await this.downloadFromS3(key);
 
-    media.thumbUrl = thumbnailUrl;
-    media.meta = {
-      ...media.meta,
-      duration: 0, // Extract from video using ffprobe in production
-    };
+      // Save video temporarily for ffmpeg processing
+      const tempDir = '/tmp';
+      const tempVideoPath = `${tempDir}/${media.id}.mp4`;
+      const tempThumbnailPath = `${tempDir}/${media.id}_thumb.jpg`;
+      const fs = require('fs');
+      fs.writeFileSync(tempVideoPath, videoBuffer);
 
-    await this.mediaRepository.save(media);
+      // 2. Extract thumbnail frame at 2 seconds using ffmpeg
+      try {
+        await execPromise(
+          `ffmpeg -i ${tempVideoPath} -ss 00:00:02 -vframes 1 -vf scale=800:600 ${tempThumbnailPath}`,
+        );
+
+        // Upload thumbnail to S3
+        const thumbnailBuffer = fs.readFileSync(tempThumbnailPath);
+        const thumbnailKey = key.replace(/\.(mp4|webm)$/i, '_thumb.jpg');
+        await this.uploadToS3(thumbnailKey, thumbnailBuffer, 'image/jpeg');
+
+        const thumbnailUrl = `${process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT}/${this.bucketName}/${thumbnailKey}`;
+        media.thumbUrl = thumbnailUrl;
+      } catch (error) {
+        this.logger.warn(`Could not extract thumbnail from video ${media.id}: ${error.message}`);
+      }
+
+      // 3. Extract video metadata using ffprobe
+      try {
+        const { stdout } = await execPromise(
+          `ffprobe -v quiet -print_format json -show_format -show_streams ${tempVideoPath}`,
+        );
+        const metadata = JSON.parse(stdout);
+
+        const videoStream = metadata.streams?.find((s: any) => s.codec_type === 'video');
+
+        media.meta = {
+          ...media.meta,
+          duration: parseFloat(metadata.format?.duration || 0),
+          width: videoStream?.width,
+          height: videoStream?.height,
+          codec: videoStream?.codec_name,
+          bitrate: parseInt(metadata.format?.bit_rate || 0),
+          size: videoBuffer.length,
+        };
+      } catch (error) {
+        this.logger.warn(`Could not extract metadata from video ${media.id}: ${error.message}`);
+      }
+
+      // Clean up temp files
+      try {
+        fs.unlinkSync(tempVideoPath);
+        if (fs.existsSync(tempThumbnailPath)) {
+          fs.unlinkSync(tempThumbnailPath);
+        }
+      } catch (error) {
+        this.logger.warn(`Could not clean up temp files: ${error.message}`);
+      }
+
+      await this.mediaRepository.save(media);
+      this.logger.log(`Processed video ${media.id}`);
+    } catch (error) {
+      this.logger.error(`Error processing video ${media.id}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Helper: Extract S3 key from URL
+   */
+  private extractS3Key(url: string): string {
+    if (url.startsWith('s3://')) {
+      return url.replace(`s3://${this.bucketName}/`, '');
+    }
+    // Extract from HTTP URL: http://host/bucket/key
+    const match = url.match(/\/([^\/]+)\/(.+)$/);
+    if (match && match[2]) {
+      return match[2];
+    }
+    throw new Error(`Invalid S3 URL format: ${url}`);
+  }
+
+  /**
+   * Helper: Download file from S3
+   */
+  private async downloadFromS3(key: string): Promise<Buffer> {
+    const object = await this.s3
+      .getObject({
+        Bucket: this.bucketName,
+        Key: key,
+      })
+      .promise();
+
+    return object.Body as Buffer;
+  }
+
+  /**
+   * Helper: Upload file to S3
+   */
+  private async uploadToS3(
+    key: string,
+    data: Buffer,
+    contentType: string,
+  ): Promise<void> {
+    await this.s3
+      .putObject({
+        Bucket: this.bucketName,
+        Key: key,
+        Body: data,
+        ContentType: contentType,
+      })
+      .promise();
   }
 }
 
