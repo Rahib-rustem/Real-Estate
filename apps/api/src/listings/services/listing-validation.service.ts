@@ -17,6 +17,7 @@ import {
   PROHIBITED_KEYWORDS,
   VALIDATION_MESSAGES,
 } from '../../common/constants/validation.constants';
+import { ProfanityDetectionService } from './profanity-detection.service';
 
 @Injectable()
 export class ListingValidationService {
@@ -25,6 +26,7 @@ export class ListingValidationService {
     private readonly validationRepository: Repository<ListingValidationEntity>,
     @InjectRepository(Media)
     private readonly mediaRepository: Repository<Media>,
+    private readonly profanityDetectionService: ProfanityDetectionService,
   ) {}
 
   /**
@@ -130,6 +132,16 @@ export class ListingValidationService {
       if (this.containsProhibitedKeywords(title)) {
         errors.push(VALIDATION_MESSAGES.PROHIBITED_CONTENT);
       }
+
+      // Profanity detection (NEW - AI-powered)
+      if (this.profanityDetectionService.containsProfanity(title)) {
+        errors.push({
+          field: 'title',
+          severity: ValidationSeverity.CRITICAL,
+          message: 'Title contains inappropriate language',
+          messageAz: 'Başlıqda uyğunsuz ifadələr var',
+        });
+      }
     }
 
     // Description validation
@@ -152,6 +164,16 @@ export class ListingValidationService {
       // Prohibited keywords
       if (this.containsProhibitedKeywords(description)) {
         errors.push(VALIDATION_MESSAGES.PROHIBITED_CONTENT);
+      }
+
+      // Profanity detection (NEW - AI-powered)
+      if (this.profanityDetectionService.containsProfanity(description)) {
+        errors.push({
+          field: 'description',
+          severity: ValidationSeverity.CRITICAL,
+          message: 'Description contains inappropriate language',
+          messageAz: 'Təsvirdə uyğunsuz ifadələr var',
+        });
       }
     }
   }

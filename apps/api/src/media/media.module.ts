@@ -1,17 +1,19 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { MediaService } from './media.service';
 import { MediaController } from './media.controller';
-import { Media } from '@apartments/database';
+import { Media, Listing } from '@apartments/database';
 import { MediaProcessor } from './media.processor';
+import { ListingsModule } from '../listings/listings.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Media]),
+    TypeOrmModule.forFeature([Media, Listing]),
     BullModule.registerQueue({
       name: 'media-processing',
     }),
+    forwardRef(() => ListingsModule), // Import ListingsModule for NSFW detection
   ],
   controllers: [MediaController],
   providers: [MediaService, MediaProcessor],

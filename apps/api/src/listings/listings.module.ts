@@ -24,6 +24,8 @@ import { DuplicateDetectionService } from './services/duplicate-detection.servic
 import { ListingExpirationService } from './services/listing-expiration.service';
 import { PromotionService } from './services/promotion.service';
 import { PaymentService } from './services/payment.service';
+import { NSFWDetectionService } from './services/nsfw-detection.service';
+import { ProfanityDetectionService } from './services/profanity-detection.service';
 
 @Module({
   imports: [
@@ -51,6 +53,8 @@ import { PaymentService } from './services/payment.service';
     ListingExpirationService,
     PromotionService,
     PaymentService,
+    NSFWDetectionService,
+    ProfanityDetectionService,
   ],
   exports: [
     ListingsService,
@@ -60,6 +64,8 @@ import { PaymentService } from './services/payment.service';
     ListingExpirationService,
     PromotionService,
     PaymentService,
+    NSFWDetectionService,
+    ProfanityDetectionService,
   ],
 })
 export class ListingsModule {}

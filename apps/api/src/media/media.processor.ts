@@ -3,12 +3,13 @@ import { Job } from 'bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Media } from '@apartments/database';
+import { Media, Listing } from '@apartments/database';
 import * as AWS from 'aws-sdk';
 import * as sharp from 'sharp';
 import { Readable } from 'stream';
 import { promisify } from 'util';
 import { exec } from 'child_process';
+import { NSFWDetectionService } from '../listings/services/nsfw-detection.service';
 
 const execPromise = promisify(exec);
 
@@ -22,6 +23,9 @@ export class MediaProcessor extends WorkerHost {
   constructor(
     @InjectRepository(Media)
     private mediaRepository: Repository<Media>,
+    @InjectRepository(Listing)
+    private listingRepository: Repository<Listing>,
+    private readonly nsfwDetectionService: NSFWDetectionService,
   ) {
     super();
 
@@ -68,10 +72,45 @@ export class MediaProcessor extends WorkerHost {
       // 1. Download image from S3
       const imageBuffer = await this.downloadFromS3(key);
 
-      // 2. Extract metadata using sharp
+      // 2. NSFW Detection (NEW - AI-powered content moderation)
+      this.logger.log(`Running NSFW detection on image ${media.id}...`);
+      const nsfwResult = await this.nsfwDetectionService.checkImage(url);
+
+      if (!nsfwResult.isSafe) {
+        this.logger.warn(
+          `⚠️ UNSAFE IMAGE DETECTED for media ${media.id}: ${nsfwResult.detectedCategories.join(', ')}`,
+        );
+
+        // Auto-reject the associated listing
+        const listing = await this.listingRepository.findOne({
+          where: { id: media.listingId },
+        });
+
+        if (listing) {
+          listing.status = 'rejected' as any; // ListingStatus.REJECTED
+          listing.rejectionReason =
+            'Uyğunsuz şəkil aşkar edildi / Inappropriate image detected';
+          await this.listingRepository.save(listing);
+
+          this.logger.warn(
+            `Listing ${media.listingId} auto-rejected due to inappropriate image`,
+          );
+        }
+
+        // Mark media for deletion or flagging
+        await this.mediaRepository.remove(media);
+
+        throw new Error(
+          `Inappropriate image detected: ${nsfwResult.detectedCategories.join(', ')}`,
+        );
+      }
+
+      this.logger.log(`✅ Image ${media.id} passed NSFW check`);
+
+      // 3. Extract metadata using sharp
       const imageMetadata = await sharp(imageBuffer).metadata();
 
-      // 3. Generate thumbnails (multiple sizes)
+      // 4. Generate thumbnails (multiple sizes)
       const thumbnailSizes = [
         { width: 150, height: 150, suffix: '_thumb_150' },
         { width: 300, height: 300, suffix: '_thumb_300' },
@@ -97,7 +136,7 @@ export class MediaProcessor extends WorkerHost {
         thumbnailUrls.push(thumbnailUrl);
       }
 
-      // 4. Update media record with metadata
+      // 5. Update media record with metadata
       media.thumbUrl = thumbnailUrls[0]; // Use smallest thumbnail
       media.meta = {
         ...media.meta,
