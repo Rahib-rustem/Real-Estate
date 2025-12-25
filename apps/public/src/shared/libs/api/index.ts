@@ -344,3 +344,89 @@ export async function getAgencyListings(agencyId: string, filters?: ListingFilte
   const response = await api.get(`/agencies/${agencyId}/listings`, { params: filters });
   return response.data;
 }
+
+// Promotion API functions
+export interface PromotionPricing {
+  price: number;
+  durationDays: number;
+  name: string;
+  nameAz: string;
+  description: string;
+  descriptionAz: string;
+}
+
+export interface PromotionType {
+  HIGHLIGHT: 'HIGHLIGHT';
+  FEATURED: 'FEATURED';
+  TOP_PLACEMENT: 'TOP_PLACEMENT';
+}
+
+export interface Promotion {
+  id: string;
+  listingId: string;
+  type: string;
+  startAt: string;
+  endAt: string;
+  status: string;
+  meta?: {
+    budget: number;
+    impressions: number;
+    clicks: number;
+  };
+}
+
+export interface Transaction {
+  id: string;
+  userId: string;
+  listingId?: string;
+  type: string;
+  amount: number;
+  currency: string;
+  status: string;
+  paymentProvider: string;
+  createdAt: string;
+  completedAt?: string;
+  listing?: ListingResponse;
+}
+
+export interface PaymentIntentResponse {
+  clientSecret?: string;
+  transactionId: string;
+  amount: number;
+  currency: string;
+  status: string;
+}
+
+// Get promotion pricing
+export async function getPromotionPricing(): Promise<Record<string, PromotionPricing>> {
+  const response = await api.get('/listings/promotions/pricing');
+  return response.data;
+}
+
+// Create promotion payment intent
+export async function createPromotionPayment(
+  listingId: string,
+  promotionType: string,
+): Promise<PaymentIntentResponse> {
+  const response = await api.post(`/listings/${listingId}/promote`, {
+    type: promotionType,
+  });
+  return response.data;
+}
+
+// Get user's transaction history
+export async function getMyTransactions(): Promise<Transaction[]> {
+  const response = await api.get('/listings/my/transactions');
+  return response.data;
+}
+
+// Get active promotions for a listing
+export async function getListingPromotions(listingId: string): Promise<Promotion[]> {
+  const response = await api.get(`/listings/${listingId}/promotions`);
+  return response.data;
+}
+
+// Deactivate a promotion
+export async function deactivatePromotion(promotionId: string): Promise<void> {
+  await api.delete(`/listings/promotions/${promotionId}`);
+}

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ListingResponse, ListingType } from '@apartments/shared';
 import { useFavorites } from '@/shared/hooks/favorites';
+import { useState, useEffect } from 'react';
+import { getListingPromotions, Promotion } from '@/shared/libs/api';
 
 interface ListingCardProps {
   listing: ListingResponse;
@@ -13,6 +15,25 @@ export function ListingCard({ listing }: ListingCardProps) {
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorite = isFavorite(listing.id);
   const primaryMedia = listing.media?.find((m) => m.isPrimary) || listing.media?.[0];
+  const [promotions, setPromotions] = useState<Promotion[]>([]);
+
+  useEffect(() => {
+    // Load promotions for this listing
+    getListingPromotions(listing.id)
+      .then(setPromotions)
+      .catch(() => {
+        // Silently fail - not critical for card display
+      });
+  }, [listing.id]);
+
+  // Check if listing has specific promotion type
+  const hasPromotion = (type: string) => {
+    return promotions.some(p => p.type === type && p.status === 'ACTIVE');
+  };
+
+  const isTopPlacement = hasPromotion('TOP_PLACEMENT');
+  const isFeatured = hasPromotion('FEATURED');
+  const isHighlight = hasPromotion('HIGHLIGHT');
   // Format price like "2 400₼" or "172 000₼" with space for thousands
   const formattedPrice = Math.round(listing.price)
     .toString()
@@ -68,7 +89,7 @@ export function ListingCard({ listing }: ListingCardProps) {
 
   return (
     <Link href={`/listings/${listing.id}`} className="group block">
-      <div className="bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+      <div className={`bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200 ${isHighlight ? 'ring-2 ring-yellow-400 bg-gradient-to-br from-yellow-50 to-white' : ''}`}>
         {/* Image Container */}
         <div className="relative w-full bg-gray-100 overflow-hidden" style={{ aspectRatio: '4/3', minHeight: '200px' }}>
           {primaryMedia ? (
@@ -121,12 +142,30 @@ export function ListingCard({ listing }: ListingCardProps) {
               />
             </svg>
           </button>
-          {/* Agency Badge - Top Right Corner */}
-          {isAgencyListing && (
-            <div className="absolute top-2 right-2 bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium z-10">
-              Agentlik
-            </div>
-          )}
+          {/* Promotion Badges - Top Right Corner */}
+          <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
+            {isTopPlacement && (
+              <div className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg flex items-center gap-1">
+                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                </svg>
+                VIP
+              </div>
+            )}
+            {isFeatured && !isTopPlacement && (
+              <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg flex items-center gap-1">
+                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                </svg>
+                Premium
+              </div>
+            )}
+            {isAgencyListing && (
+              <div className="bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium">
+                Agentlik
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Content */}

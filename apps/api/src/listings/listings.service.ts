@@ -457,10 +457,31 @@ export class ListingsService {
         });
       }
 
-      // Sorting
+      // Sorting - Promoted listings first, then by user's choice
+      // Add a calculated field for promotion priority using a subquery
+      queryBuilder.addSelect(
+        `(
+          SELECT MAX(
+            CASE
+              WHEN type = 'TOP_PLACEMENT' AND status = 'ACTIVE' AND end_at > NOW() THEN 3
+              WHEN type = 'FEATURED' AND status = 'ACTIVE' AND end_at > NOW() THEN 2
+              WHEN type = 'HIGHLIGHT' AND status = 'ACTIVE' AND end_at > NOW() THEN 1
+              ELSE 0
+            END
+          )
+          FROM promotions
+          WHERE promotions.listing_id = listing.id
+        )`,
+        'promotion_priority'
+      );
+
+      // First sort by promotion priority (highest first)
+      queryBuilder.orderBy('promotion_priority', 'DESC');
+
+      // Then apply user's sorting preference
       const sortBy = filters.sortBy || 'createdAt';
       const sortOrder = filters.sortOrder || 'desc';
-      queryBuilder.orderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
+      queryBuilder.addOrderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
 
       // Pagination
       queryBuilder.skip(skip).take(limit);

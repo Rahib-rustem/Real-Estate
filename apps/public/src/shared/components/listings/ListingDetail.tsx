@@ -5,7 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@apartments/shared';
-import { getListings, getListing } from '@/shared/libs/api';
+import { getListings, getListing, getCurrentUser } from '@/shared/libs/api';
+import { PromoteButton } from './PromoteButton';
 
 interface ListingDetailProps {
   listing: ListingResponse;
@@ -69,6 +70,8 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   const [loadingCounts, setLoadingCounts] = useState(true);
   const [currentListing] = useState<ListingResponse>(listing);
   const countsFetchedRef = useRef<string | null>(null); // Track which ownerId we've fetched for
+  const currentUser = getCurrentUser();
+  const isMyListing = currentUser && currentUser.id === currentListing.ownerId;
 
   const images = currentListing.media?.filter((m) => m.type === 'image') || [];
   const initialPrimaryIndex = images.findIndex((m) => m.isPrimary);
@@ -191,6 +194,10 @@ export function ListingDetail({ listing }: ListingDetailProps) {
         <div className="flex items-start justify-between mb-6">
           <h1 className="text-2xl font-bold text-gray-900 flex-1">{title}</h1>
           <div className="flex items-center gap-4 ml-4">
+            {/* Show Promote Button if user owns this listing */}
+            {isMyListing && currentListing.status === ListingStatus.PUBLISHED && (
+              <PromoteButton listingId={currentListing.id} size="md" />
+            )}
             <button className="flex items-center gap-2 text-gray-600 hover:text-primary-600">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
