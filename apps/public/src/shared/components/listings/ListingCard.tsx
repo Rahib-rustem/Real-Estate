@@ -48,9 +48,12 @@ export function ListingCard({ listing }: ListingCardProps) {
       : null;
 
   // Check if this listing is from an agent who belongs to an agency
-  const isAgencyListing = listing.ownerType === 'agent' && 
-                          listing.owner?.userType === 'agent' && 
+  const isAgencyListing = listing.ownerType === 'agent' &&
+                          listing.owner?.userType === 'agent' &&
                           listing.owner?.agencyId;
+
+  // Check if this listing belongs to a residential complex
+  const isFromComplex = !!(listing as any).residentialComplexId;
 
   // Format date as "Bakı, bugün 11:40" or "Bakı, 28 May"
   const formatDate = (date: Date) => {
@@ -142,25 +145,23 @@ export function ListingCard({ listing }: ListingCardProps) {
               />
             </svg>
           </button>
-          {/* Promotion Badges - Top Right Corner */}
+          {/* Premium Icon - Bottom Right Corner (like bina.az) */}
+          {(isFeatured || isTopPlacement) && (
+            <div className="absolute bottom-2 right-2 z-10">
+              <svg width="50" height="50" viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="25" cy="25" r="25" fill="#FFD700" opacity="0.95"/>
+                <path d="M25 10L28.09 19.85H38.18L30.05 25.65L33.14 35.5L25 29.7L16.86 35.5L19.95 25.65L11.82 19.85H21.91L25 10Z" fill="white"/>
+              </svg>
+            </div>
+          )}
+          {/* Top Right Badges */}
           <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
-            {isTopPlacement && (
-              <div className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg flex items-center gap-1">
-                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                </svg>
-                VIP
+            {isFromComplex && (
+              <div className="bg-green-600 text-white px-2 py-1 rounded text-xs font-medium">
+                Kompleks
               </div>
             )}
-            {isFeatured && !isTopPlacement && (
-              <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg flex items-center gap-1">
-                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                </svg>
-                Premium
-              </div>
-            )}
-            {isAgencyListing && (
+            {isAgencyListing && !isFromComplex && (
               <div className="bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium">
                 Agentlik
               </div>

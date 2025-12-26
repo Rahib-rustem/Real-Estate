@@ -35,6 +35,52 @@ export class PublicAgenciesController {
     return this.agenciesService.findOne(id);
   }
 
+  @Get('listings/all')
+  @Public()
+  @ApiOperation({ summary: 'Get all listings from all agency members (public)' })
+  async getAllAgencyListings() {
+    // Get all active agencies
+    const agencies = await this.agenciesService.findAll(false);
+
+    // Get all members from all agencies
+    const allMemberIds: string[] = [];
+    for (const agency of agencies) {
+      const members = await this.agenciesService.getAgencyMembers(agency.id);
+      allMemberIds.push(...members.map((m) => m.customerId));
+    }
+
+    if (allMemberIds.length === 0) {
+      return { data: [], total: 0, page: 1, limit: 100, totalPages: 0 };
+    }
+
+    // Get all published listings from all agency members
+    const allListings = [];
+    for (const memberId of allMemberIds) {
+      const response = await this.listingsService.findAll({
+        ownerId: memberId,
+        status: ListingStatus.PUBLISHED,
+        page: 1,
+        limit: 1000,
+      });
+      allListings.push(...response.data);
+    }
+
+    // Sort by most recent
+    allListings.sort((a, b) => {
+      const dateA = new Date(b.createdAt).getTime();
+      const dateB = new Date(a.createdAt).getTime();
+      return dateA - dateB;
+    });
+
+    return {
+      data: allListings.slice(0, 12), // Return max 12 listings
+      total: allListings.length,
+      page: 1,
+      limit: 12,
+      totalPages: 1,
+    };
+  }
+
   @Get(':id/listings')
   @Public()
   @ApiOperation({ summary: 'Get all listings from an agency (all member agents)' })

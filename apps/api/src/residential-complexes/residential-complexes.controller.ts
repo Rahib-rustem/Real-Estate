@@ -1,0 +1,102 @@
+import { Controller, Get, Post, Put, Delete, Patch, Param, Query, Body, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
+import { ResidentialComplexesService } from './residential-complexes.service';
+import { Public } from '../auth/decorators/public.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AdminGuard } from '../admin/guards/admin.guard';
+
+@ApiTags('residential-complexes')
+@Controller('residential-complexes')
+export class ResidentialComplexesController {
+  constructor(
+    private readonly residentialComplexesService: ResidentialComplexesService,
+  ) {}
+
+  @Get()
+  @Public()
+  @ApiOperation({ summary: 'Get all residential complexes (public)' })
+  async findAll() {
+    return this.residentialComplexesService.findAll(true);
+  }
+
+  @Get('featured')
+  @Public()
+  @ApiOperation({ summary: 'Get featured residential complexes (public)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of complexes to return (default: 12)' })
+  async getFeatured(@Query('limit') limit?: string) {
+    const maxLimit = limit ? parseInt(limit, 10) : 12;
+    return this.residentialComplexesService.findFeatured(maxLimit);
+  }
+
+  @Get(':id')
+  @Public()
+  @ApiOperation({ summary: 'Get residential complex by ID (public)' })
+  async findOne(@Param('id') id: string) {
+    return this.residentialComplexesService.findOne(id);
+  }
+
+  @Get(':id/listings')
+  @Public()
+  @ApiOperation({ summary: 'Get all listings from a residential complex (public)' })
+  async getComplexListings(@Param('id') id: string) {
+    const listings = await this.residentialComplexesService.getComplexListings(id);
+
+    return {
+      data: listings,
+      total: listings.length,
+      page: 1,
+      limit: listings.length,
+      totalPages: 1,
+    };
+  }
+}
+
+// Admin endpoints
+@ApiTags('admin-residential-complexes')
+@Controller('admin/residential-complexes')
+@UseGuards(JwtAuthGuard, AdminGuard)
+@ApiBearerAuth()
+export class AdminResidentialComplexesController {
+  constructor(
+    private readonly residentialComplexesService: ResidentialComplexesService,
+  ) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Get all residential complexes (admin)' })
+  @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
+  async findAll(@Query('includeInactive') includeInactive?: string) {
+    const includeAll = includeInactive === 'true';
+    return this.residentialComplexesService.findAll(!includeAll);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create residential complex (admin)' })
+  async create(@Body() data: any) {
+    return this.residentialComplexesService.create(data);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update residential complex (admin)' })
+  async update(@Param('id') id: string, @Body() data: any) {
+    return this.residentialComplexesService.update(id, data);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete residential complex (admin)' })
+  async delete(@Param('id') id: string) {
+    await this.residentialComplexesService.delete(id);
+    return { message: 'Complex deleted successfully' };
+  }
+
+  @Patch(':id/feature')
+  @ApiOperation({ summary: 'Toggle featured status (admin)' })
+  async toggleFeatured(@Param('id') id: string) {
+    return this.residentialComplexesService.toggleFeatured(id);
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Update complex status (admin)' })
+  async updateStatus(@Param('id') id: string, @Body() body: { status: string }) {
+    return this.residentialComplexesService.updateStatus(id, body.status);
+  }
+}

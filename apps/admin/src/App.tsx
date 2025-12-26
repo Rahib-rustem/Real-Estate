@@ -22,6 +22,7 @@ import { Transactions } from './pages/Transactions';
 import { CMS } from './pages/CMS';
 import { UserManagement } from './pages/UserManagement';
 import { SupportTickets } from './pages/SupportTickets';
+import { ResidentialComplexes } from './pages/ResidentialComplexes';
 
 function AppContent() {
   const navigate = useNavigate();
@@ -249,6 +250,14 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <SupportTickets />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/residential-complexes"
+            element={
+              <ProtectedRoute>
+                <ResidentialComplexes />
               </ProtectedRoute>
             }
           />

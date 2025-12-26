@@ -9,6 +9,24 @@ import {
 } from 'typeorm';
 import { Listing } from './listing.entity';
 
+// Apartment type interface for structured data
+export interface ApartmentType {
+  bedrooms: number; // Number of bedrooms (1, 2, 3, 4, etc.)
+  sizeMin?: number; // Minimum size in m²
+  sizeMax?: number; // Maximum size in m²
+  priceMin?: number; // Minimum price
+  priceMax?: number; // Maximum price
+}
+
+// Financing option interface
+export interface FinancingOption {
+  available: boolean; // Whether financing is available
+  downPaymentPercent?: number; // Down payment percentage (e.g., 30)
+  durationMonths?: number; // Credit duration in months (e.g., 24)
+  interestRate?: number; // Interest rate (0 for interest-free)
+  description?: string; // Additional financing details
+}
+
 @Entity('residential_complexes')
 export class ResidentialComplex {
   @PrimaryGeneratedColumn('uuid')
@@ -68,6 +86,21 @@ export class ResidentialComplex {
   @Column({ name: 'total_apartments', nullable: true })
   totalApartments?: number; // Total number of apartments
 
+  @Column({ name: 'total_floors', nullable: true })
+  totalFloors?: number; // Total number of floors in buildings
+
+  @Column({ name: 'elevators_per_block', nullable: true })
+  elevatorsPerBlock?: number; // Number of elevators per building/block
+
+  @Column({ name: 'apartments_per_floor', nullable: true })
+  apartmentsPerFloor?: string; // Range of apartments per floor (e.g., "4-6")
+
+  @Column({ name: 'apartment_types', type: 'jsonb', nullable: true })
+  apartmentTypes?: ApartmentType[]; // Different apartment types with details
+
+  @Column({ name: 'finish_type', nullable: true })
+  finishType?: string; // "raw", "fully_finished", "both"
+
   @Column({ name: 'completion_year', nullable: true })
   completionYear?: number; // Year of completion
 
@@ -86,6 +119,27 @@ export class ResidentialComplex {
 
   @Column({ name: 'price_range_max', type: 'decimal', precision: 12, scale: 2, nullable: true })
   priceRangeMax?: number; // Maximum price
+
+  @Column({ name: 'financing', type: 'jsonb', nullable: true })
+  financing?: FinancingOption; // Financing/credit options
+
+  @Column({ name: 'contact_email', nullable: true })
+  contactEmail?: string; // Contact email
+
+  @Column({ name: 'contact_phone', nullable: true })
+  contactPhone?: string; // Contact phone number
+
+  @Column({ name: 'main_office_address', nullable: true })
+  mainOfficeAddress?: string; // Main office address
+
+  @Column({ name: 'sales_office_address', nullable: true })
+  salesOfficeAddress?: string; // Sales office address
+
+  @Column({ name: 'working_hours', nullable: true })
+  workingHours?: string; // Working hours (e.g., "Monday–Saturday, 09:00–18:00")
+
+  @Column({ name: 'landmark_nearby', nullable: true })
+  landmarkNearby?: string; // Nearby landmark (e.g., "Near Heydar Aliyev Center")
 
   @Column({ name: 'view_count', default: 0 })
   viewCount: number; // Number of views

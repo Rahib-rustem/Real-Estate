@@ -1596,3 +1596,175 @@ export async function deleteSMSTemplate(id: string): Promise<void> {
   await api.delete(`/admin/cms/sms-templates/${id}`);
 }
 
+// Residential Complexes
+export interface ApartmentType {
+  bedrooms: number;
+  sizeMin?: number;
+  sizeMax?: number;
+  priceMin?: number;
+  priceMax?: number;
+}
+
+export interface FinancingOption {
+  available: boolean;
+  downPaymentPercent?: number;
+  durationMonths?: number;
+  interestRate?: number;
+  description?: string;
+}
+
+export interface ResidentialComplex {
+  id: string;
+  name: string;
+  nameAz?: string;
+  nameRu?: string;
+  description?: string;
+  descriptionAz?: string;
+  descriptionRu?: string;
+  developerName?: string;
+  logoUrl?: string;
+  coverImageUrl?: string;
+  images?: string[];
+  city?: string;
+  district?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  totalBuildings?: number;
+  totalApartments?: number;
+  totalFloors?: number;
+  elevatorsPerBlock?: number;
+  apartmentsPerFloor?: string;
+  apartmentTypes?: ApartmentType[];
+  finishType?: string;
+  completionYear?: number;
+  status: 'active' | 'inactive' | 'upcoming' | 'completed';
+  amenities?: string[];
+  features?: string[];
+  priceRangeMin?: number;
+  priceRangeMax?: number;
+  financing?: FinancingOption;
+  contactEmail?: string;
+  contactPhone?: string;
+  mainOfficeAddress?: string;
+  salesOfficeAddress?: string;
+  workingHours?: string;
+  landmarkNearby?: string;
+  viewCount: number;
+  listingCount: number;
+  isFeatured: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateResidentialComplexDto {
+  name: string;
+  nameAz?: string;
+  nameRu?: string;
+  description?: string;
+  descriptionAz?: string;
+  descriptionRu?: string;
+  developerName?: string;
+  logoUrl?: string;
+  coverImageUrl?: string;
+  images?: string[];
+  city?: string;
+  district?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  totalBuildings?: number;
+  totalApartments?: number;
+  totalFloors?: number;
+  elevatorsPerBlock?: number;
+  apartmentsPerFloor?: string;
+  apartmentTypes?: ApartmentType[];
+  finishType?: string;
+  completionYear?: number;
+  status?: 'active' | 'inactive' | 'upcoming' | 'completed';
+  amenities?: string[];
+  features?: string[];
+  priceRangeMin?: number;
+  priceRangeMax?: number;
+  financing?: FinancingOption;
+  contactEmail?: string;
+  contactPhone?: string;
+  mainOfficeAddress?: string;
+  salesOfficeAddress?: string;
+  workingHours?: string;
+  landmarkNearby?: string;
+}
+
+export interface UpdateResidentialComplexDto {
+  name?: string;
+  nameAz?: string;
+  nameRu?: string;
+  description?: string;
+  descriptionAz?: string;
+  descriptionRu?: string;
+  developerName?: string;
+  logoUrl?: string;
+  coverImageUrl?: string;
+  images?: string[];
+  city?: string;
+  district?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  totalBuildings?: number;
+  totalApartments?: number;
+  totalFloors?: number;
+  elevatorsPerBlock?: number;
+  apartmentsPerFloor?: string;
+  apartmentTypes?: ApartmentType[];
+  finishType?: string;
+  completionYear?: number;
+  status?: 'active' | 'inactive' | 'upcoming' | 'completed';
+  amenities?: string[];
+  features?: string[];
+  priceRangeMin?: number;
+  priceRangeMax?: number;
+  financing?: FinancingOption;
+  contactEmail?: string;
+  contactPhone?: string;
+  mainOfficeAddress?: string;
+  salesOfficeAddress?: string;
+  workingHours?: string;
+  landmarkNearby?: string;
+}
+
+export async function getResidentialComplexes(includeInactive: boolean = false): Promise<ResidentialComplex[]> {
+  const response = await api.get('/admin/residential-complexes', {
+    params: { includeInactive },
+  });
+  return response.data;
+}
+
+export async function getResidentialComplex(id: string): Promise<ResidentialComplex> {
+  const response = await api.get(`/admin/residential-complexes/${id}`);
+  return response.data;
+}
+
+export async function createResidentialComplex(data: CreateResidentialComplexDto): Promise<ResidentialComplex> {
+  const response = await api.post('/admin/residential-complexes', data);
+  return response.data;
+}
+
+export async function updateResidentialComplex(id: string, data: UpdateResidentialComplexDto): Promise<ResidentialComplex> {
+  const response = await api.put(`/admin/residential-complexes/${id}`, data);
+  return response.data;
+}
+
+export async function deleteResidentialComplex(id: string): Promise<void> {
+  await api.delete(`/admin/residential-complexes/${id}`);
+}
+
+export async function toggleComplexFeatured(id: string): Promise<ResidentialComplex> {
+  const response = await api.patch(`/admin/residential-complexes/${id}/feature`);
+  return response.data;
+}
+
+export async function updateComplexStatus(id: string, status: string): Promise<ResidentialComplex> {
+  const response = await api.patch(`/admin/residential-complexes/${id}/status`, { status });
+  return response.data;
+}

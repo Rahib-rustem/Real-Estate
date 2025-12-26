@@ -323,7 +323,7 @@ After detailed research of bina.az, here's the complete structure:
    - Add Premium elanlar section
    - Implement "Daha çox" links
 
-2. **Residential Complexes Feature** - 4-5 days
+2. **Residential Complexes Feature** - -5 days
    - Backend: Create `ResidentialComplex` entity
    - API endpoints for complexes
    - Complex detail pages

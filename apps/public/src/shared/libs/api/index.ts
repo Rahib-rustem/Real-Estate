@@ -456,3 +456,100 @@ export async function getTopAgencies(limit: number = 12): Promise<TopAgency[]> {
   const response = await api.get('/agencies/top', { params: { limit } });
   return response.data;
 }
+
+// Get all active agencies
+export async function getAllAgencies(): Promise<TopAgency[]> {
+  const response = await api.get('/agencies');
+  return response.data;
+}
+
+// Get all listings from all agency members
+export async function getAllAgencyListings(): Promise<PaginatedResponse<ListingResponse>> {
+  const response = await api.get('/agencies/listings/all');
+  return response.data;
+}
+
+// Residential Complexes interfaces
+export interface ApartmentType {
+  bedrooms: number;
+  sizeMin?: number;
+  sizeMax?: number;
+  priceMin?: number;
+  priceMax?: number;
+}
+
+export interface FinancingOption {
+  available: boolean;
+  downPaymentPercent?: number;
+  durationMonths?: number;
+  interestRate?: number;
+  description?: string;
+}
+
+export interface ResidentialComplex {
+  id: string;
+  name: string;
+  nameAz?: string;
+  nameRu?: string;
+  description?: string;
+  descriptionAz?: string;
+  descriptionRu?: string;
+  developerName?: string;
+  logoUrl?: string;
+  coverImageUrl?: string;
+  images?: string[];
+  city?: string;
+  district?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  totalBuildings?: number;
+  totalApartments?: number;
+  totalFloors?: number;
+  elevatorsPerBlock?: number;
+  apartmentsPerFloor?: string;
+  apartmentTypes?: ApartmentType[];
+  finishType?: string;
+  completionYear?: number;
+  status: 'active' | 'inactive' | 'upcoming' | 'completed';
+  amenities?: string[];
+  features?: string[];
+  priceRangeMin?: number;
+  priceRangeMax?: number;
+  financing?: FinancingOption;
+  contactEmail?: string;
+  contactPhone?: string;
+  mainOfficeAddress?: string;
+  salesOfficeAddress?: string;
+  workingHours?: string;
+  landmarkNearby?: string;
+  viewCount: number;
+  listingCount: number;
+  isFeatured: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Get all residential complexes
+export async function getResidentialComplexes(): Promise<ResidentialComplex[]> {
+  const response = await api.get('/residential-complexes');
+  return response.data;
+}
+
+// Get featured residential complexes
+export async function getFeaturedResidentialComplexes(limit: number = 12): Promise<ResidentialComplex[]> {
+  const response = await api.get('/residential-complexes/featured', { params: { limit } });
+  return response.data;
+}
+
+// Get single residential complex
+export async function getResidentialComplex(id: string): Promise<ResidentialComplex> {
+  const response = await api.get(`/residential-complexes/${id}`);
+  return response.data;
+}
+
+// Get listings from a residential complex
+export async function getResidentialComplexListings(id: string): Promise<PaginatedResponse<ListingResponse>> {
+  const response = await api.get(`/residential-complexes/${id}/listings`);
+  return response.data;
+}

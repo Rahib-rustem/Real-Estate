@@ -72,7 +72,7 @@ export const ListingGrid = ({
         <>
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold text-primary-900">
-              {t('common.showing')} {listings.length} {t('common.of')} {totalCount} {t('common.results')}{totalPages > 1 ? ` (${currentPage}/${totalPages})` : ''}
+              Premium elanlar
             </h2>
           </div>
 
