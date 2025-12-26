@@ -553,3 +553,21 @@ export async function getResidentialComplexListings(id: string): Promise<Paginat
   const response = await api.get(`/residential-complexes/${id}/listings`);
   return response.data;
 }
+
+// Contact form submission
+export interface ContactFormData {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+}
+
+export interface ContactResponse {
+  message: string;
+  ticketNumber: string;
+}
+
+export async function submitContactForm(data: ContactFormData): Promise<ContactResponse> {
+  const response = await api.post('/contact', data);
+  return response.data;
+}

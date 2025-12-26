@@ -1,6 +1,6 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, LessThan } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import {
   SupportTicket,
   TicketMessage,
@@ -133,7 +133,7 @@ export class SupportTicketsAdminService {
 
     if (filters.search) {
       queryBuilder.andWhere(
-        '(ticket.ticketNumber LIKE :search OR ticket.subject LIKE :search OR customer.email LIKE :search OR customer.mobileNumber LIKE :search)',
+        '(ticket.ticketNumber LIKE :search OR ticket.subject LIKE :search OR customer.mobileNumber LIKE :search OR customer.profile_data::text LIKE :search)',
         { search: `%${filters.search}%` },
       );
     }
@@ -265,10 +265,7 @@ export class SupportTicketsAdminService {
     const savedMessage = await this.messageRepository.save(message);
 
     // Update first response time if this is first admin response
-    if (
-      messageData.senderType === MessageSenderType.ADMIN &&
-      !ticket.firstResponseAt
-    ) {
+    if (messageData.senderType === MessageSenderType.ADMIN && !ticket.firstResponseAt) {
       ticket.firstResponseAt = new Date();
       await this.ticketRepository.save(ticket);
     }
@@ -295,10 +292,7 @@ export class SupportTicketsAdminService {
 
   // Mark messages as read
   async markMessagesAsRead(ticketId: string) {
-    await this.messageRepository.update(
-      { ticketId, isRead: false },
-      { isRead: true },
-    );
+    await this.messageRepository.update({ ticketId, isRead: false }, { isRead: true });
   }
 
   // Get ticket statistics

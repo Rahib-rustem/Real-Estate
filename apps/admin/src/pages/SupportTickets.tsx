@@ -71,8 +71,10 @@ export function SupportTickets() {
       if (categoryFilter) filters.categoryId = categoryFilter;
 
       const result = await getAllTickets(filters);
-      setTickets(result.data);
+      setTickets(result.data || []);
     } catch (error: any) {
+      console.error('Error loading tickets:', error);
+      console.error('Error response:', error.response);
       showToast(error.response?.data?.message || 'Failed to load tickets', 'error');
     } finally {
       setLoadingTickets(false);
@@ -287,7 +289,14 @@ export function SupportTickets() {
                   </button>
                 ))
               ) : (
-                <div className="p-8 text-center text-gray-500">No tickets found</div>
+                <div className="p-8 text-center">
+                  <p className="text-gray-500 mb-2">No tickets found</p>
+                  <p className="text-xs text-gray-400">
+                    {statistics && statistics.total > 0
+                      ? `Total tickets in system: ${statistics.total} (may be filtered out)`
+                      : 'Submit a contact form to create a ticket'}
+                  </p>
+                </div>
               )}
             </div>
           </div>

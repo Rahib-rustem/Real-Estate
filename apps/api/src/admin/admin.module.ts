@@ -33,6 +33,8 @@ import { TransactionsAdminService } from './services/transactions-admin.service'
 import { TransactionsAdminController } from './controllers/transactions-admin.controller';
 import { SupportTicketsAdminService } from './services/support-tickets-admin.service';
 import { SupportTicketsAdminController } from './controllers/support-tickets-admin.controller';
+import { ContactService } from './services/contact.service';
+import { ContactController } from './controllers/contact.controller';
 import { CmsAdminService } from './services/cms-admin.service';
 import { CmsAdminController } from './controllers/cms-admin.controller';
 import { UsersAdminService } from './services/users-admin.service';
@@ -70,6 +72,7 @@ import { UsersAdminController } from './controllers/users-admin.controller';
     AdminController,
     TransactionsAdminController,
     SupportTicketsAdminController,
+    ContactController,
     CmsAdminController,
     UsersAdminController,
   ],
@@ -77,6 +80,7 @@ import { UsersAdminController } from './controllers/users-admin.controller';
     AdminService,
     TransactionsAdminService,
     SupportTicketsAdminService,
+    ContactService,
     CmsAdminService,
     UsersAdminService,
     AdminGuard,

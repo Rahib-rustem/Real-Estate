@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { submitContactForm } from '@/shared/libs/api';
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -10,16 +11,43 @@ export default function ContactPage() {
     message: '',
   });
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: Implement form submission
-    console.log('Form submitted:', formData);
-    setSubmitted(true);
-    setTimeout(() => {
+    
+    // Validate form
+    if (!formData.name || !formData.email || !formData.subject || !formData.message) {
+      setError('Zəhmət olmasa bütün sahələri doldurun.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    setSubmitted(false);
+
+    try {
+      const result = await submitContactForm(formData);
+      
+      if (result && result.ticketNumber) {
+        setSubmitted(true);
+        setFormData({ name: '', email: '', subject: '', message: '' });
+        setTimeout(() => {
+          setSubmitted(false);
+        }, 5000);
+      } else {
+        throw new Error('Unexpected response format');
+      }
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message 
+        || err.message 
+        || 'Mesaj göndərilərkən xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.';
+      setError(errorMessage);
       setSubmitted(false);
-      setFormData({ name: '', email: '', subject: '', message: '' });
-    }, 3000);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -48,6 +76,13 @@ export default function ContactPage() {
               <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
                 <p className="text-green-800 font-semibold">Mesajınız uğurla göndərildi!</p>
                 <p className="text-green-700 text-sm">Tezliklə sizinlə əlaqə saxlayacağıq.</p>
+              </div>
+            )}
+
+            {error && (
+              <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+                <p className="text-red-800 font-semibold">Xəta</p>
+                <p className="text-red-700 text-sm">{error}</p>
               </div>
             )}
 
@@ -124,9 +159,10 @@ export default function ContactPage() {
 
               <button
                 type="submit"
-                className="w-full py-3 px-6 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors"
+                disabled={submitting}
+                className="w-full py-3 px-6 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
               >
-                Göndər
+                {submitting ? 'Göndərilir...' : 'Göndər'}
               </button>
             </form>
           </div>
