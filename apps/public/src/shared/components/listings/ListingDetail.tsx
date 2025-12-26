@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@apartments/shared';
 import { getListings, getListing, getCurrentUser } from '@/shared/libs/api';
 import { PromoteButton } from './PromoteButton';
+import { PromotionModal } from '../modals/PromotionModal';
 
 interface ListingDetailProps {
   listing: ListingResponse;
@@ -69,6 +70,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   const [showPhone, setShowPhone] = useState(false);
   const [loadingCounts, setLoadingCounts] = useState(true);
   const [currentListing] = useState<ListingResponse>(listing);
+  const [promotionModalType, setPromotionModalType] = useState<string | null>(null);
   const countsFetchedRef = useRef<string | null>(null); // Track which ownerId we've fetched for
   const currentUser = getCurrentUser();
   const isMyListing = currentUser && currentUser.id === currentListing.ownerId;
@@ -647,30 +649,61 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   </div>
                 )}
 
-                {/* Promotion Buttons */}
+                {/* Promotion Buttons - Always visible */}
                 <div className="space-y-2 pt-4 border-t border-gray-200">
-                  <button className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                  <p className="text-sm font-semibold text-gray-700 mb-3">Elanı irəli çək</p>
+
+                  {/* İrəli çək (HIGHLIGHT) */}
+                  <button
+                    onClick={() => isMyListing && currentListing.status === ListingStatus.PUBLISHED ? setPromotionModalType('HIGHLIGHT') : null}
+                    disabled={!isMyListing || currentListing.status !== ListingStatus.PUBLISHED}
+                    className={`w-full flex items-center justify-between px-4 py-2 border rounded-lg transition-all ${
+                      isMyListing && currentListing.status === ListingStatus.PUBLISHED
+                        ? 'border-yellow-300 bg-yellow-50 hover:bg-yellow-100 hover:border-yellow-400 cursor-pointer'
+                        : 'border-gray-300 bg-gray-50 opacity-75 cursor-not-allowed'
+                    }`}
+                  >
                     <div className="flex items-center gap-2">
-                      <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
-                    </svg>
-                      <span className="text-sm font-medium">İrəli çək</span>
+                      </svg>
+                      <span className="text-sm font-medium text-gray-900">İrəli çək</span>
                     </div>
                     <span className="text-xs text-gray-600">₼3-dən</span>
                   </button>
-                  <button className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+
+                  {/* VIP et (FEATURED) */}
+                  <button
+                    onClick={() => isMyListing && currentListing.status === ListingStatus.PUBLISHED ? setPromotionModalType('FEATURED') : null}
+                    disabled={!isMyListing || currentListing.status !== ListingStatus.PUBLISHED}
+                    className={`w-full flex items-center justify-between px-4 py-2 border rounded-lg transition-all ${
+                      isMyListing && currentListing.status === ListingStatus.PUBLISHED
+                        ? 'border-blue-300 bg-blue-50 hover:bg-blue-100 hover:border-blue-400 cursor-pointer'
+                        : 'border-gray-300 bg-gray-50 opacity-75 cursor-not-allowed'
+                    }`}
+                  >
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-blue-600">V</span>
-                      <span className="text-sm font-medium">VIP et</span>
+                      <span className="text-sm font-medium text-gray-900">VIP et</span>
                     </div>
                     <span className="text-xs text-gray-600">₼5-dən</span>
                   </button>
-                  <button className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+
+                  {/* Premium (TOP_PLACEMENT) */}
+                  <button
+                    onClick={() => isMyListing && currentListing.status === ListingStatus.PUBLISHED ? setPromotionModalType('TOP_PLACEMENT') : null}
+                    disabled={!isMyListing || currentListing.status !== ListingStatus.PUBLISHED}
+                    className={`w-full flex items-center justify-between px-4 py-2 border rounded-lg transition-all ${
+                      isMyListing && currentListing.status === ListingStatus.PUBLISHED
+                        ? 'border-purple-300 bg-purple-50 hover:bg-purple-100 hover:border-purple-400 cursor-pointer'
+                        : 'border-gray-300 bg-gray-50 opacity-75 cursor-not-allowed'
+                    }`}
+                  >
                     <div className="flex items-center gap-2">
                       <svg className="w-4 h-4 text-yellow-600" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                      <span className="text-sm font-medium">Premium</span>
+                      </svg>
+                      <span className="text-sm font-medium text-gray-900">Premium</span>
                     </div>
                     <span className="text-xs text-gray-600">₼7-dən</span>
                   </button>
@@ -680,6 +713,21 @@ export function ListingDetail({ listing }: ListingDetailProps) {
           </div>
         </div>
       </div>
+
+      {/* Promotion Modal */}
+      {promotionModalType && (
+        <PromotionModal
+          listingId={currentListing.id}
+          isOpen={!!promotionModalType}
+          onClose={() => setPromotionModalType(null)}
+          defaultSelectedType={promotionModalType}
+          onSuccess={() => {
+            setPromotionModalType(null);
+            // Optionally refresh the listing
+            window.location.reload();
+          }}
+        />
+      )}
     </div>
   );
 }

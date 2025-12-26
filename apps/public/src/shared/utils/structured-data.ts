@@ -296,14 +296,10 @@ export function generateAggregateRatingSchema(rating: {
 
 /**
  * Helper to render JSON-LD script tag
+ * Returns a stringified JSON for use in dangerouslySetInnerHTML
  */
-export function renderStructuredData(schema: object) {
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema, null, 2) }}
-    />
-  );
+export function renderStructuredData(schema: object): string {
+  return JSON.stringify(schema, null, 2);
 }
 
 /**

@@ -1039,23 +1039,32 @@ export class AdminService {
         throw new BadRequestException('Invalid tier value');
       }
 
-      // Upgrade tier using UserTierService
-      await this.userTierService.upgradeTier(userId, newTier as any);
+      // Find and update the customer
+      const customer = await this.customersRepository.findOne({ where: { id: userId } });
+      if (!customer) {
+        throw new NotFoundException('User not found');
+      }
+
+      customer.tier = newTier;
+      await this.customersRepository.save(customer);
 
       // Log the action
-      await this.logAuditAction(
+      await this.logAction(
         adminId,
-        'UPDATE',
-        'user_tier',
+        'user.tier_upgraded',
+        'user',
         userId,
-        `Upgraded user tier to ${newTier}`,
+        {
+          newTier,
+          previousTier: customer.tier,
+        },
       );
 
       return {
         success: true,
         message: `User tier upgraded to ${newTier}`,
       };
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error upgrading user tier:', error);
       throw new BadRequestException(
         error.message || 'Failed to upgrade user tier',

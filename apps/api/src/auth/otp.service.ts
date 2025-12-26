@@ -1,9 +1,10 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 @Injectable()
 export class OtpService {
+  private readonly logger = new Logger(OtpService.name);
   private readonly otpExpiry = 5 * 60 * 1000; // 5 minutes
   private readonly otpStore = new Map<string, { code: string; expiresAt: number }>();
 
@@ -38,15 +39,8 @@ export class OtpService {
       expiresAt: Date.now() + this.otpExpiry,
     });
 
-    // For development, log the OTP to console
-    // TODO: In production, integrate with mobile operator to send SMS
-    console.log('\n===========================================');
-    console.log('📱 OTP CODE (Development Mode)');
-    console.log('===========================================');
-    console.log(`Mobile Number: ${mobileNumber}`);
-    console.log(`OTP Code: ${code}`);
-    console.log(`Expires in: 5 minutes`);
-    console.log('===========================================\n');
+    // Send OTP via SMS
+    await this.sendSMS(mobileNumber, `Apartments.az - Sizin OTP kodunuz: ${code}. 5 dəqiqə ərzində etibarlıdır.`);
 
     return code;
   }
@@ -115,15 +109,8 @@ export class OtpService {
       expiresAt: Date.now() + resetExpiry,
     });
 
-    // For development, log the reset code to console
-    // TODO: In production, send SMS via mobile operator
-    console.log('\n===========================================');
-    console.log('🔐 PASSWORD RESET CODE (Development Mode)');
-    console.log('===========================================');
-    console.log(`Mobile Number: ${mobileNumber}`);
-    console.log(`Reset Code: ${code}`);
-    console.log(`Expires in: 1 minute`);
-    console.log('===========================================\n');
+    // Send reset code via SMS
+    await this.sendSMS(mobileNumber, `Apartments.az - Şifrə sıfırlama kodu: ${code}. 1 dəqiqə ərzində etibarlıdır.`);
 
     return code;
   }
@@ -156,5 +143,122 @@ export class OtpService {
    */
   invalidatePasswordResetCode(mobileNumber: string): void {
     this.otpStore.delete(`reset_${mobileNumber}`);
+  }
+
+  /**
+   * Send SMS via configured provider
+   * Supports Twilio, AWS SNS, or custom Azerbaijani provider
+   */
+  private async sendSMS(mobileNumber: string, message: string): Promise<void> {
+    const provider = process.env.SMS_PROVIDER || 'log'; // 'twilio', 'sns', 'azercell', or 'log'
+
+    try {
+      switch (provider.toLowerCase()) {
+        case 'twilio':
+          await this.sendSMSViaTwilio(mobileNumber, message);
+          break;
+        case 'sns':
+          await this.sendSMSViaSNS(mobileNumber, message);
+          break;
+        case 'azercell':
+          await this.sendSMSViaAzercell(mobileNumber, message);
+          break;
+        default:
+          // Development mode - log to console
+          this.logger.log('\n===========================================');
+          this.logger.log('📱 SMS MESSAGE (Development Mode)');
+          this.logger.log('===========================================');
+          this.logger.log(`To: ${mobileNumber}`);
+          this.logger.log(`Message: ${message}`);
+          this.logger.log('===========================================\n');
+          this.logger.warn('SMS_PROVIDER not configured. SMS not sent. Set SMS_PROVIDER=twilio, sns, or azercell');
+      }
+    } catch (error: any) {
+      this.logger.error(`Failed to send SMS: ${error.message}`);
+      // Don't throw - we don't want to break the main flow if SMS fails
+      // In production, you might want to retry or queue the message
+    }
+  }
+
+  /**
+   * Send SMS via Twilio
+   * Required env vars: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER
+   */
+  private async sendSMSViaTwilio(mobileNumber: string, message: string): Promise<void> {
+    const accountSid = process.env.TWILIO_ACCOUNT_SID;
+    const authToken = process.env.TWILIO_AUTH_TOKEN;
+    const fromNumber = process.env.TWILIO_PHONE_NUMBER;
+
+    if (!accountSid || !authToken || !fromNumber) {
+      throw new Error('Twilio credentials not configured');
+    }
+
+    // Dynamic import to avoid requiring twilio in development
+    const twilio = await import('twilio');
+    const client = twilio.default(accountSid, authToken);
+
+    await client.messages.create({
+      body: message,
+      from: fromNumber,
+      to: mobileNumber,
+    });
+
+    this.logger.log(`SMS sent via Twilio to: ${mobileNumber}`);
+  }
+
+  /**
+   * Send SMS via AWS SNS
+   * Required env vars: AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+   */
+  private async sendSMSViaSNS(mobileNumber: string, message: string): Promise<void> {
+    const region = process.env.AWS_REGION || 'us-east-1';
+
+    // Dynamic import to avoid requiring aws-sdk in development
+    const AWS = await import('aws-sdk');
+    const sns = new AWS.SNS({ region });
+
+    await sns.publish({
+      Message: message,
+      PhoneNumber: mobileNumber,
+    }).promise();
+
+    this.logger.log(`SMS sent via AWS SNS to: ${mobileNumber}`);
+  }
+
+  /**
+   * Send SMS via Azerbaijani mobile operator (Azercell/Bakcell)
+   * Required env vars: AZERCELL_API_URL, AZERCELL_API_KEY, AZERCELL_SENDER
+   *
+   * NOTE: This is a placeholder. Update with actual Azercell/Bakcell API integration
+   * Contact your mobile operator for API documentation and credentials
+   */
+  private async sendSMSViaAzercell(mobileNumber: string, message: string): Promise<void> {
+    const apiUrl = process.env.AZERCELL_API_URL;
+    const apiKey = process.env.AZERCELL_API_KEY;
+    const sender = process.env.AZERCELL_SENDER || 'Apartments';
+
+    if (!apiUrl || !apiKey) {
+      throw new Error('Azercell API credentials not configured');
+    }
+
+    // Example HTTP request (update with actual Azercell API format)
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        sender: sender,
+        receiver: mobileNumber,
+        message: message,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Azercell API error: ${response.statusText}`);
+    }
+
+    this.logger.log(`SMS sent via Azercell to: ${mobileNumber}`);
   }
 }

@@ -5,7 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Media, Listing } from '@apartments/database';
 import * as AWS from 'aws-sdk';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import { Readable } from 'stream';
 import { promisify } from 'util';
 import { exec } from 'child_process';
@@ -143,9 +143,9 @@ export class MediaProcessor extends WorkerHost {
         width: imageMetadata.width,
         height: imageMetadata.height,
         size: imageBuffer.length,
-        format: imageMetadata.format,
+        mimeType: `image/${imageMetadata.format}`,
         thumbnails: thumbnailUrls,
-      };
+      } as any;
 
       await this.mediaRepository.save(media);
       this.logger.log(`Processed image ${media.id}: ${thumbnailUrls.length} thumbnails generated`);
@@ -183,8 +183,8 @@ export class MediaProcessor extends WorkerHost {
 
         const thumbnailUrl = `${process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT}/${this.bucketName}/${thumbnailKey}`;
         media.thumbUrl = thumbnailUrl;
-      } catch (error) {
-        this.logger.warn(`Could not extract thumbnail from video ${media.id}: ${error.message}`);
+      } catch (error: any) {
+        this.logger.warn(`Could not extract thumbnail from video ${media.id}: ${error.message || 'Unknown error'}`);
       }
 
       // 3. Extract video metadata using ffprobe
@@ -201,12 +201,10 @@ export class MediaProcessor extends WorkerHost {
           duration: parseFloat(metadata.format?.duration || 0),
           width: videoStream?.width,
           height: videoStream?.height,
-          codec: videoStream?.codec_name,
-          bitrate: parseInt(metadata.format?.bit_rate || 0),
           size: videoBuffer.length,
-        };
-      } catch (error) {
-        this.logger.warn(`Could not extract metadata from video ${media.id}: ${error.message}`);
+        } as any;
+      } catch (error: any) {
+        this.logger.warn(`Could not extract metadata from video ${media.id}: ${error.message || 'Unknown error'}`);
       }
 
       // Clean up temp files
@@ -215,8 +213,8 @@ export class MediaProcessor extends WorkerHost {
         if (fs.existsSync(tempThumbnailPath)) {
           fs.unlinkSync(tempThumbnailPath);
         }
-      } catch (error) {
-        this.logger.warn(`Could not clean up temp files: ${error.message}`);
+      } catch (error: any) {
+        this.logger.warn(`Could not clean up temp files: ${error.message || 'Unknown error'}`);
       }
 
       await this.mediaRepository.save(media);

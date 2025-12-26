@@ -14,8 +14,29 @@ import {
   AdminUser,
   ListingValidationEntity,
   TransactionEntity,
+  Refund,
+  TransactionDispute,
+  SupportTicket,
+  TicketMessage,
+  TicketCategory,
+  ResponseTemplate,
+  CmsPage,
+  Banner,
+  EmailTemplate,
+  SmsTemplate,
+  UserActivityLog,
+  UserSuspension,
+  UserCommunication,
 } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
+import { TransactionsAdminService } from './services/transactions-admin.service';
+import { TransactionsAdminController } from './controllers/transactions-admin.controller';
+import { SupportTicketsAdminService } from './services/support-tickets-admin.service';
+import { SupportTicketsAdminController } from './controllers/support-tickets-admin.controller';
+import { CmsAdminService } from './services/cms-admin.service';
+import { CmsAdminController } from './controllers/cms-admin.controller';
+import { UsersAdminService } from './services/users-admin.service';
+import { UsersAdminController } from './controllers/users-admin.controller';
 
 @Module({
   imports: [
@@ -29,11 +50,38 @@ import { ListingsModule } from '../listings/listings.module';
       AdminUser,
       ListingValidationEntity,
       TransactionEntity,
+      Refund,
+      TransactionDispute,
+      SupportTicket,
+      TicketMessage,
+      TicketCategory,
+      ResponseTemplate,
+      CmsPage,
+      Banner,
+      EmailTemplate,
+      SmsTemplate,
+      UserActivityLog,
+      UserSuspension,
+      UserCommunication,
     ]),
     forwardRef(() => ListingsModule),
   ],
-  controllers: [AdminController],
-  providers: [AdminService, AdminGuard, PermissionGuard],
+  controllers: [
+    AdminController,
+    TransactionsAdminController,
+    SupportTicketsAdminController,
+    CmsAdminController,
+    UsersAdminController,
+  ],
+  providers: [
+    AdminService,
+    TransactionsAdminService,
+    SupportTicketsAdminService,
+    CmsAdminService,
+    UsersAdminService,
+    AdminGuard,
+    PermissionGuard,
+  ],
   exports: [AdminService],
 })
 export class AdminModule {}

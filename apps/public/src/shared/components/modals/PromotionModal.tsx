@@ -8,19 +8,21 @@ interface PromotionModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+  defaultSelectedType?: string;
 }
 
-export function PromotionModal({ listingId, isOpen, onClose, onSuccess }: PromotionModalProps) {
+export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultSelectedType }: PromotionModalProps) {
   const [pricing, setPricing] = useState<Record<string, PromotionPricing> | null>(null);
-  const [selectedType, setSelectedType] = useState<string>('');
+  const [selectedType, setSelectedType] = useState<string>(defaultSelectedType || '');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>('');
 
   useEffect(() => {
     if (isOpen) {
       loadPricing();
+      setSelectedType(defaultSelectedType || '');
     }
-  }, [isOpen]);
+  }, [isOpen, defaultSelectedType]);
 
   const loadPricing = async () => {
     try {

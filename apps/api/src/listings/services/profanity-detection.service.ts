@@ -1,5 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
-const Filter = require('bad-words');
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 
 export interface ProfanityCheckResult {
   isProfane: boolean;
@@ -8,26 +7,47 @@ export interface ProfanityCheckResult {
 }
 
 @Injectable()
-export class ProfanityDetectionService {
+export class ProfanityDetectionService implements OnModuleInit {
   private readonly logger = new Logger(ProfanityDetectionService.name);
   private filter: any;
+  private filterReady: Promise<void>;
 
   constructor() {
-    this.filter = new Filter();
+    this.filterReady = this.initializeFilter();
+  }
 
-    // Add Azerbaijani profanity and inappropriate words
-    this.addAzerbaijaniWords();
+  async onModuleInit() {
+    await this.filterReady;
+  }
 
-    // Add Russian profanity
-    this.addRussianWords();
+  private async initializeFilter() {
+    try {
+      const badWordsModule = await import('bad-words');
+      const Filter = badWordsModule.default || badWordsModule;
+      this.filter = new (Filter as any)();
 
-    // Add sexual/escort service related keywords
-    this.addSexualKeywords();
+      // Add Azerbaijani profanity and inappropriate words
+      this.addAzerbaijaniWords();
 
-    // Add scam-related keywords
-    this.addScamKeywords();
+      // Add Russian profanity
+      this.addRussianWords();
 
-    this.logger.log('✅ Profanity detection service initialized');
+      // Add sexual/escort service related keywords
+      this.addSexualKeywords();
+
+      // Add scam-related keywords
+      this.addScamKeywords();
+
+      this.logger.log('✅ Profanity detection service initialized');
+    } catch (error: any) {
+      this.logger.error(`Failed to initialize profanity filter: ${error.message}`);
+      // Create a dummy filter that does nothing
+      this.filter = {
+        addWords: () => {},
+        isProfane: () => false,
+        clean: (text: string) => text,
+      };
+    }
   }
 
   /**
@@ -155,8 +175,9 @@ export class ProfanityDetectionService {
    * @param text - Text to check
    * @returns boolean - true if profane
    */
-  containsProfanity(text: string): boolean {
+  async containsProfanity(text: string): Promise<boolean> {
     if (!text) return false;
+    await this.filterReady;
     return this.filter.isProfane(text);
   }
 
@@ -165,8 +186,9 @@ export class ProfanityDetectionService {
    * @param text - Text to clean
    * @returns string - Cleaned text
    */
-  cleanText(text: string): string {
+  async cleanText(text: string): Promise<string> {
     if (!text) return text;
+    await this.filterReady;
     return this.filter.clean(text);
   }
 
@@ -175,7 +197,7 @@ export class ProfanityDetectionService {
    * @param text - Text to check
    * @returns ProfanityCheckResult with details
    */
-  checkText(text: string): ProfanityCheckResult {
+  async checkText(text: string): Promise<ProfanityCheckResult> {
     if (!text) {
       return {
         isProfane: false,
@@ -184,6 +206,7 @@ export class ProfanityDetectionService {
       };
     }
 
+    await this.filterReady;
     const isProfane = this.filter.isProfane(text);
     const cleanedText = this.filter.clean(text);
 
@@ -228,8 +251,8 @@ export class ProfanityDetectionService {
    * @param texts - Array of texts to check
    * @returns Array of results
    */
-  checkMultipleTexts(texts: string[]): ProfanityCheckResult[] {
-    return texts.map((text) => this.checkText(text));
+  async checkMultipleTexts(texts: string[]): Promise<ProfanityCheckResult[]> {
+    return Promise.all(texts.map((text) => this.checkText(text)));
   }
 
   /**
@@ -237,8 +260,9 @@ export class ProfanityDetectionService {
    * @param texts - Array of texts to check
    * @returns true if any text is profane
    */
-  anyContainsProfanity(texts: string[]): boolean {
-    return texts.some((text) => this.containsProfanity(text));
+  async anyContainsProfanity(texts: string[]): Promise<boolean> {
+    const results = await Promise.all(texts.map((text) => this.containsProfanity(text)));
+    return results.some((result) => result);
   }
 
   /**

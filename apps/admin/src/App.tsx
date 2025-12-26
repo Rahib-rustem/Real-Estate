@@ -17,6 +17,11 @@ import { AdminUsers } from './pages/AdminUsers';
 import { RolesPermissions } from './pages/RolesPermissions';
 import { Locations } from './pages/Locations';
 import { Listings } from './pages/Listings';
+import { Promotions } from './pages/Promotions';
+import { Transactions } from './pages/Transactions';
+import { CMS } from './pages/CMS';
+import { UserManagement } from './pages/UserManagement';
+import { SupportTickets } from './pages/SupportTickets';
 
 function AppContent() {
   const navigate = useNavigate();
@@ -204,6 +209,46 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <Listings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/promotions"
+            element={
+              <ProtectedRoute>
+                <Promotions />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/transactions"
+            element={
+              <ProtectedRoute>
+                <Transactions />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cms"
+            element={
+              <ProtectedRoute>
+                <CMS />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/user-management"
+            element={
+              <ProtectedRoute>
+                <UserManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/support-tickets"
+            element={
+              <ProtectedRoute>
+                <SupportTickets />
               </ProtectedRoute>
             }
           />

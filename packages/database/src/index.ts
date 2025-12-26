@@ -21,7 +21,34 @@ export * from './entities/user-tier.entity';
 export * from './entities/listing-validation.entity';
 export * from './entities/transaction.entity';
 export * from './entities/favorite.entity';
+export * from './entities/promotion-refund.entity';
+export * from './entities/transaction-dispute.entity';
+export * from './entities/refund.entity';
+export * from './entities/ticket-category.entity';
+export * from './entities/support-ticket.entity';
+export * from './entities/ticket-message.entity';
+export * from './entities/response-template.entity';
+export * from './entities/cms-page.entity';
+export * from './entities/banner.entity';
+export * from './entities/email-template.entity';
+export * from './entities/sms-template.entity';
+export * from './entities/user-activity-log.entity';
+export * from './entities/user-suspension.entity';
+export * from './entities/user-communication.entity';
 
 // Explicitly export enum and entity for better TypeScript support
 export { JoinRequestStatus, AgencyJoinRequest } from './entities/agency-join-request.entity';
+export { DisputeStatus, DisputeReason, TransactionDispute } from './entities/transaction-dispute.entity';
+export { RefundStatus, RefundReason, Refund } from './entities/refund.entity';
+export { TicketStatus, TicketPriority, SupportTicket } from './entities/support-ticket.entity';
+export { MessageSenderType, TicketMessage } from './entities/ticket-message.entity';
+export { TicketCategory } from './entities/ticket-category.entity';
+export { ResponseTemplate } from './entities/response-template.entity';
+export { PageStatus, CmsPage } from './entities/cms-page.entity';
+export { BannerPosition, BannerStatus, Banner } from './entities/banner.entity';
+export { EmailTemplateType, EmailTemplate } from './entities/email-template.entity';
+export { SmsTemplateType, SmsTemplate } from './entities/sms-template.entity';
+export { ActivityType, UserActivityLog } from './entities/user-activity-log.entity';
+export { SuspensionType, SuspensionReason, UserSuspension } from './entities/user-suspension.entity';
+export { CommunicationType, CommunicationStatus, UserCommunication } from './entities/user-communication.entity';
 

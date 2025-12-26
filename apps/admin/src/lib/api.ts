@@ -1,6 +1,9 @@
 import axios from 'axios';
 import { ListingResponse, ListingStatus, AuditLog, AuthResponse, OtpRequestDto, OtpVerifyDto, User, Agency, CreateListingDto, UpdateListingDto, ListingFilters, PaginatedResponse } from '@apartments/shared';
 
+// Re-export types that are used by components
+export type { User } from '@apartments/shared';
+
 const api = axios.create({
   baseURL: '/api',
   headers: {
@@ -641,5 +644,955 @@ export async function deleteListing(id: string): Promise<void> {
 export async function bulkDeleteListings(ids: string[]): Promise<{ deleted: number }> {
   const response = await api.post('/admin/listings/bulk-delete', { ids });
   return response.data;
+}
+
+// Transactions Management
+export interface Transaction {
+  id: string;
+  customerId: string;
+  listingId?: string;
+  promotionId?: string;
+  amount: number;
+  currency: string;
+  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
+  stripePaymentIntentId: string;
+  metadata?: any;
+  createdAt: string;
+  updatedAt: string;
+  customer?: User;
+  listing?: ListingResponse;
+}
+
+export interface Refund {
+  id: string;
+  transactionId: string;
+  amount: number;
+  reason: string;
+  notes?: string;
+  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  initiatedById: string;
+  stripeRefundId?: string;
+  failureReason?: string;
+  processedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  transaction?: Transaction;
+  initiatedBy?: AdminUserWithRole;
+}
+
+export interface TransactionDispute {
+  id: string;
+  transactionId: string;
+  customerId: string;
+  reason: string;
+  description: string;
+  status: 'OPEN' | 'INVESTIGATING' | 'RESOLVED' | 'REJECTED';
+  assignedToId?: string;
+  adminNotes?: string;
+  resolutionNotes?: string;
+  resolvedAt?: string;
+  resolvedById?: string;
+  createdAt: string;
+  updatedAt: string;
+  transaction?: Transaction;
+  customer?: User;
+  assignedTo?: AdminUserWithRole;
+  resolvedBy?: AdminUserWithRole;
+}
+
+export interface TransactionAnalytics {
+  totalTransactions: number;
+  totalRevenue: number;
+  totalRefunded: number;
+  netRevenue: number;
+  averageTransactionValue: number;
+  statusBreakdown: Record<string, number>;
+  successRate: string;
+}
+
+export async function getAllTransactions(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  startDate?: string;
+  endDate?: string;
+  minAmount?: number;
+  maxAmount?: number;
+  customerId?: string;
+  search?: string;
+}): Promise<{ data: Transaction[]; total: number; page: number; limit: number; totalPages: number }> {
+  const response = await api.get('/admin/transactions', { params: filters });
+  return response.data;
+}
+
+export async function getTransactionAnalytics(
+  startDate: string,
+  endDate: string,
+): Promise<TransactionAnalytics> {
+  const response = await api.get('/admin/transactions/analytics', {
+    params: { startDate, endDate },
+  });
+  return response.data;
+}
+
+export async function getFailedTransactions(
+  page?: number,
+  limit?: number,
+): Promise<{ data: Transaction[]; total: number; page: number; limit: number; totalPages: number }> {
+  const response = await api.get('/admin/transactions/failed', {
+    params: { page, limit },
+  });
+  return response.data;
+}
+
+export async function processRefund(
+  transactionId: string,
+  refundData: {
+    amount: number;
+    reason: string;
+    notes?: string;
+  },
+): Promise<Refund> {
+  const response = await api.post(`/admin/transactions/${transactionId}/refund`, refundData);
+  return response.data;
+}
+
+export async function getAllRefunds(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  startDate?: string;
+  endDate?: string;
+}): Promise<{ data: Refund[]; total: number; page: number; limit: number; totalPages: number }> {
+  const response = await api.get('/admin/transactions/refunds', { params: filters });
+  return response.data;
+}
+
+export async function getAllDisputes(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  assignedToId?: string;
+}): Promise<{
+  data: TransactionDispute[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
+  const response = await api.get('/admin/transactions/disputes', { params: filters });
+  return response.data;
+}
+
+export async function getDisputeStatistics(): Promise<{
+  total: number;
+  open: number;
+  investigating: number;
+  resolved: number;
+  rejected: number;
+}> {
+  const response = await api.get('/admin/transactions/disputes/stats');
+  return response.data;
+}
+
+export async function createDispute(disputeData: {
+  transactionId: string;
+  customerId: string;
+  reason: string;
+  description: string;
+}): Promise<TransactionDispute> {
+  const response = await api.post('/admin/transactions/disputes', disputeData);
+  return response.data;
+}
+
+export async function assignDispute(disputeId: string): Promise<TransactionDispute> {
+  const response = await api.patch(`/admin/transactions/disputes/${disputeId}/assign`, {});
+  return response.data;
+}
+
+export async function updateDisputeNotes(
+  disputeId: string,
+  adminNotes: string,
+): Promise<TransactionDispute> {
+  const response = await api.patch(`/admin/transactions/disputes/${disputeId}/notes`, {
+    adminNotes,
+  });
+  return response.data;
+}
+
+export async function resolveDispute(
+  disputeId: string,
+  resolution: {
+    status: 'RESOLVED' | 'REJECTED';
+    resolutionNotes: string;
+    issueRefund?: boolean;
+    refundAmount?: number;
+  },
+): Promise<TransactionDispute> {
+  const response = await api.patch(`/admin/transactions/disputes/${disputeId}/resolve`, resolution);
+  return response.data;
+}
+
+// Support Tickets Management
+export interface TicketCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  color: string;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  ticketNumber: string;
+  subject: string;
+  customerId: string;
+  categoryId: string;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  status: 'OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED';
+  assignedToId?: string;
+  firstResponseAt?: string;
+  resolvedAt?: string;
+  closedAt?: string;
+  slaDueAt?: string;
+  isSlaBreached: boolean;
+  metadata?: any;
+  createdAt: string;
+  updatedAt: string;
+  customer?: User;
+  category?: TicketCategory;
+  assignedTo?: AdminUserWithRole;
+  messages?: TicketMessage[];
+}
+
+export interface TicketMessage {
+  id: string;
+  ticketId: string;
+  senderType: 'CUSTOMER' | 'ADMIN' | 'SYSTEM';
+  senderId?: string;
+  message: string;
+  attachments?: Array<{
+    url: string;
+    fileName: string;
+    fileSize: number;
+    mimeType: string;
+  }>;
+  isInternal: boolean;
+  isRead: boolean;
+  createdAt: string;
+  customerSender?: User;
+  adminSender?: AdminUserWithRole;
+}
+
+export interface ResponseTemplate {
+  id: string;
+  name: string;
+  slug: string;
+  content: string;
+  categoryId?: string;
+  createdById: string;
+  usageCount: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  category?: TicketCategory;
+  createdBy?: AdminUserWithRole;
+}
+
+export interface TicketStatistics {
+  total: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
+  closed: number;
+  slaBreached: number;
+  unassigned: number;
+  avgResponseTimeHours: number;
+}
+
+// Tickets
+export async function createTicket(ticketData: {
+  subject: string;
+  customerId: string;
+  categoryId: string;
+  priority?: string;
+  initialMessage: string;
+}): Promise<SupportTicket> {
+  const response = await api.post('/admin/support-tickets', ticketData);
+  return response.data;
+}
+
+export async function getAllTickets(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  priority?: string;
+  categoryId?: string;
+  assignedToId?: string;
+  customerId?: string;
+  search?: string;
+  slaBreached?: boolean;
+}): Promise<{
+  data: SupportTicket[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
+  const response = await api.get('/admin/support-tickets', { params: filters });
+  return response.data;
+}
+
+export async function getTicketById(ticketId: string): Promise<SupportTicket> {
+  const response = await api.get(`/admin/support-tickets/${ticketId}`);
+  return response.data;
+}
+
+export async function assignTicket(ticketId: string): Promise<SupportTicket> {
+  const response = await api.patch(`/admin/support-tickets/${ticketId}/assign`, {});
+  return response.data;
+}
+
+export async function updateTicketStatus(
+  ticketId: string,
+  status: string,
+): Promise<SupportTicket> {
+  const response = await api.patch(`/admin/support-tickets/${ticketId}/status`, { status });
+  return response.data;
+}
+
+export async function updateTicketPriority(
+  ticketId: string,
+  priority: string,
+): Promise<SupportTicket> {
+  const response = await api.patch(`/admin/support-tickets/${ticketId}/priority`, { priority });
+  return response.data;
+}
+
+export async function getTicketStatistics(): Promise<TicketStatistics> {
+  const response = await api.get('/admin/support-tickets/statistics');
+  return response.data;
+}
+
+// Messages
+export async function addTicketMessage(
+  ticketId: string,
+  messageData: {
+    message: string;
+    attachments?: any[];
+    isInternal?: boolean;
+  },
+): Promise<TicketMessage> {
+  const response = await api.post(`/admin/support-tickets/${ticketId}/messages`, messageData);
+  return response.data;
+}
+
+export async function getTicketMessages(
+  ticketId: string,
+  includeInternal?: boolean,
+): Promise<TicketMessage[]> {
+  const response = await api.get(`/admin/support-tickets/${ticketId}/messages`, {
+    params: { includeInternal },
+  });
+  return response.data;
+}
+
+export async function markTicketMessagesAsRead(ticketId: string): Promise<void> {
+  await api.patch(`/admin/support-tickets/${ticketId}/messages/mark-read`, {});
+}
+
+// Categories
+export async function getAllTicketCategories(): Promise<TicketCategory[]> {
+  const response = await api.get('/admin/support-tickets/categories/all');
+  return response.data;
+}
+
+export async function createTicketCategory(categoryData: {
+  name: string;
+  slug: string;
+  description?: string;
+  color?: string;
+}): Promise<TicketCategory> {
+  const response = await api.post('/admin/support-tickets/categories', categoryData);
+  return response.data;
+}
+
+export async function updateTicketCategory(
+  categoryId: string,
+  updateData: any,
+): Promise<TicketCategory> {
+  const response = await api.patch(`/admin/support-tickets/categories/${categoryId}`, updateData);
+  return response.data;
+}
+
+export async function deleteTicketCategory(categoryId: string): Promise<void> {
+  await api.delete(`/admin/support-tickets/categories/${categoryId}`);
+}
+
+// Templates
+export async function getAllResponseTemplates(
+  categoryId?: string,
+): Promise<ResponseTemplate[]> {
+  const response = await api.get('/admin/support-tickets/templates/all', {
+    params: { categoryId },
+  });
+  return response.data;
+}
+
+export async function createResponseTemplate(templateData: {
+  name: string;
+  slug: string;
+  content: string;
+  categoryId?: string;
+}): Promise<ResponseTemplate> {
+  const response = await api.post('/admin/support-tickets/templates', templateData);
+  return response.data;
+}
+
+export async function updateResponseTemplate(
+  templateId: string,
+  updateData: any,
+): Promise<ResponseTemplate> {
+  const response = await api.patch(`/admin/support-tickets/templates/${templateId}`, updateData);
+  return response.data;
+}
+
+export async function deleteResponseTemplate(templateId: string): Promise<void> {
+  await api.delete(`/admin/support-tickets/templates/${templateId}`);
+}
+
+export async function useResponseTemplate(templateId: string): Promise<ResponseTemplate> {
+  const response = await api.post(`/admin/support-tickets/templates/${templateId}/use`, {});
+  return response.data;
+}
+
+// User Management - Activity Logs
+export enum ActivityType {
+  LOGIN = 'LOGIN',
+  LOGOUT = 'LOGOUT',
+  PASSWORD_CHANGE = 'PASSWORD_CHANGE',
+  LISTING_CREATED = 'LISTING_CREATED',
+  LISTING_UPDATED = 'LISTING_UPDATED',
+  LISTING_DELETED = 'LISTING_DELETED',
+  LISTING_APPROVED = 'LISTING_APPROVED',
+  LISTING_REJECTED = 'LISTING_REJECTED',
+  PROMOTION_PURCHASED = 'PROMOTION_PURCHASED',
+  PROMOTION_ACTIVATED = 'PROMOTION_ACTIVATED',
+  TRANSACTION_CREATED = 'TRANSACTION_CREATED',
+  TRANSACTION_COMPLETED = 'TRANSACTION_COMPLETED',
+  PROFILE_UPDATED = 'PROFILE_UPDATED',
+  ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED',
+  ACCOUNT_UNSUSPENDED = 'ACCOUNT_UNSUSPENDED',
+}
+
+export interface UserActivityLog {
+  id: string;
+  customerId: string;
+  activityType: ActivityType;
+  description?: string;
+  ipAddress?: string;
+  userAgent?: string;
+  metadata?: Record<string, any>;
+  createdAt: string;
+}
+
+export async function getUserActivityLogs(
+  userId: string,
+  filters?: {
+    page?: number;
+    limit?: number;
+    activityType?: ActivityType;
+    startDate?: string;
+    endDate?: string;
+  },
+): Promise<{
+  data: UserActivityLog[];
+  total: number;
+  page: number;
+  limit: number;
+}> {
+  const response = await api.get(`/admin/users/${userId}/activity-logs`, { params: filters });
+  return response.data;
+}
+
+export async function logUserActivity(
+  userId: string,
+  activityData: {
+    activityType: ActivityType;
+    description?: string;
+    ipAddress?: string;
+    userAgent?: string;
+    metadata?: Record<string, any>;
+  },
+): Promise<UserActivityLog> {
+  const response = await api.post(`/admin/users/${userId}/activity-logs`, activityData);
+  return response.data;
+}
+
+// User Management - Suspensions
+export enum SuspensionType {
+  TEMPORARY = 'TEMPORARY',
+  PERMANENT = 'PERMANENT',
+}
+
+export enum SuspensionReason {
+  SPAM = 'SPAM',
+  FRAUD = 'FRAUD',
+  INAPPROPRIATE_CONTENT = 'INAPPROPRIATE_CONTENT',
+  MULTIPLE_VIOLATIONS = 'MULTIPLE_VIOLATIONS',
+  PAYMENT_DISPUTE = 'PAYMENT_DISPUTE',
+  ABUSE = 'ABUSE',
+  OTHER = 'OTHER',
+}
+
+export interface UserSuspension {
+  id: string;
+  customerId: string;
+  suspensionType: SuspensionType;
+  reason: SuspensionReason;
+  reasonDetails?: string;
+  startsAt?: string;
+  endsAt?: string;
+  suspendedById: string;
+  liftedAt?: string;
+  liftedById?: string;
+  liftReason?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  customer?: User;
+  suspendedBy?: AdminUserWithRole;
+  liftedBy?: AdminUserWithRole;
+}
+
+export async function suspendUser(
+  userId: string,
+  suspensionData: {
+    suspensionType: SuspensionType;
+    reason: SuspensionReason;
+    reasonDetails?: string;
+    startsAt?: string;
+    endsAt?: string;
+  },
+): Promise<UserSuspension> {
+  const response = await api.post(`/admin/users/${userId}/suspend`, suspensionData);
+  return response.data;
+}
+
+export async function liftSuspension(
+  suspensionId: string,
+  liftReason?: string,
+): Promise<UserSuspension> {
+  const response = await api.patch(`/admin/suspensions/${suspensionId}/lift`, { liftReason });
+  return response.data;
+}
+
+export async function getUserSuspensions(
+  userId: string,
+  includeInactive?: boolean,
+): Promise<UserSuspension[]> {
+  const response = await api.get(`/admin/users/${userId}/suspensions`, {
+    params: { includeInactive },
+  });
+  return response.data;
+}
+
+export async function isUserSuspended(userId: string): Promise<{ isSuspended: boolean }> {
+  const response = await api.get(`/admin/users/${userId}/is-suspended`);
+  return response.data;
+}
+
+// User Management - Communications
+export enum CommunicationType {
+  EMAIL = 'EMAIL',
+  SMS = 'SMS',
+  IN_APP = 'IN_APP',
+  PUSH = 'PUSH',
+}
+
+export enum CommunicationStatus {
+  PENDING = 'PENDING',
+  SENT = 'SENT',
+  DELIVERED = 'DELIVERED',
+  FAILED = 'FAILED',
+  READ = 'READ',
+}
+
+export interface UserCommunication {
+  id: string;
+  customerId: string;
+  type: CommunicationType;
+  subject?: string;
+  message: string;
+  templateId?: string;
+  status: CommunicationStatus;
+  sentAt?: string;
+  deliveredAt?: string;
+  readAt?: string;
+  failureReason?: string;
+  retryCount: number;
+  metadata?: Record<string, any>;
+  sentById: string;
+  createdAt: string;
+  updatedAt: string;
+  customer?: User;
+  sentBy?: AdminUserWithRole;
+}
+
+export async function sendCommunication(
+  userId: string,
+  communicationData: {
+    type: CommunicationType;
+    subject?: string;
+    message: string;
+    templateId?: string;
+    metadata?: Record<string, any>;
+  },
+): Promise<UserCommunication> {
+  const response = await api.post(`/admin/users/${userId}/communications`, communicationData);
+  return response.data;
+}
+
+export async function getUserCommunications(
+  userId: string,
+  filters?: {
+    page?: number;
+    limit?: number;
+    type?: CommunicationType;
+    status?: CommunicationStatus;
+  },
+): Promise<{
+  data: UserCommunication[];
+  total: number;
+  page: number;
+  limit: number;
+}> {
+  const response = await api.get(`/admin/users/${userId}/communications`, { params: filters });
+  return response.data;
+}
+
+export async function getCommunicationStatistics(): Promise<{
+  total: number;
+  sent: number;
+  delivered: number;
+  failed: number;
+  byType: Record<string, number>;
+}> {
+  const response = await api.get('/admin/communications/statistics');
+  return response.data;
+}
+
+// User Management - Statistics
+export interface UserStatistics {
+  totalListings: number;
+  activeListings: number;
+  approvedListings: number;
+  rejectedListings: number;
+  totalTransactions: number;
+  totalRevenue: number;
+  activePromotions: number;
+  accountAge: string;
+  lastLoginAt: string | null;
+  suspensionCount: number;
+  isCurrentlySuspended: boolean;
+}
+
+export async function getUserStatistics(userId: string): Promise<UserStatistics> {
+  const response = await api.get(`/admin/users/${userId}/statistics`);
+  return response.data;
+}
+
+// Promotions Management
+export interface PromotionWithListing {
+  id: string;
+  listingId: string;
+  type: 'HIGHLIGHT' | 'FEATURED' | 'TOP_PLACEMENT';
+  startAt: string;
+  endAt: string;
+  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+  paymentRef?: string;
+  meta?: {
+    budget?: number;
+    impressions?: number;
+    clicks?: number;
+  };
+  listing?: {
+    id: string;
+    title: string;
+    price: number;
+    ownerId: string;
+    owner?: User;
+  };
+}
+
+export interface PromotionAnalytics {
+  totalPromotions: number;
+  activePromotions: number;
+  totalRevenue: number;
+  byType: {
+    HIGHLIGHT: { count: number; revenue: number };
+    FEATURED: { count: number; revenue: number };
+    TOP_PLACEMENT: { count: number; revenue: number };
+  };
+  renewalRate: number;
+}
+
+export interface PromotionPricing {
+  type: string;
+  price: number;
+  durationDays: number;
+  name: string;
+  nameAz: string;
+  description: string;
+  descriptionAz: string;
+}
+
+export async function getAllPromotions(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  type?: string;
+}): Promise<{
+  data: PromotionWithListing[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
+  const response = await api.get('/admin/promotions', { params: filters });
+  return response.data;
+}
+
+export async function getPromotionAnalytics(): Promise<PromotionAnalytics> {
+  const response = await api.get('/admin/promotions/analytics');
+  return response.data;
+}
+
+export async function getPromotionPricing(): Promise<PromotionPricing[]> {
+  const response = await api.get('/listings/promotions/pricing');
+  return response.data;
+}
+
+export async function updatePromotionPricing(
+  type: string,
+  pricing: Partial<PromotionPricing>,
+): Promise<PromotionPricing> {
+  const response = await api.put(`/admin/promotions/pricing/${type}`, pricing);
+  return response.data;
+}
+
+export async function deactivatePromotion(promotionId: string): Promise<void> {
+  await api.delete(`/admin/promotions/${promotionId}`);
+}
+
+// CMS Management
+export interface CMSPage {
+  id: string;
+  slug: string;
+  titleAz: string;
+  titleEn?: string;
+  titleRu?: string;
+  contentAz: string;
+  contentEn?: string;
+  contentRu?: string;
+  status: 'published' | 'draft';
+  views: number;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Banner {
+  id: string;
+  titleAz: string;
+  titleEn?: string;
+  titleRu?: string;
+  imageUrl: string;
+  linkUrl?: string;
+  position: string;
+  startDate?: string;
+  endDate?: string;
+  status: 'active' | 'inactive' | 'scheduled';
+  clicks: number;
+  impressions: number;
+  priority: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailTemplate {
+  id: string;
+  name: string;
+  type: string;
+  subject: string;
+  htmlContent: string;
+  textContent?: string;
+  variables: string[];
+  isActive: boolean;
+  usageCount: number;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SMSTemplate {
+  id: string;
+  name: string;
+  type: string;
+  message: string;
+  variables: string[];
+  isActive: boolean;
+  usageCount: number;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// CMS Pages
+export async function getAllCMSPages(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+}): Promise<{
+  data: CMSPage[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
+  const response = await api.get('/admin/cms/pages', { params: filters });
+  return response.data;
+}
+
+export async function getCMSPageById(id: string): Promise<CMSPage> {
+  const response = await api.get(`/admin/cms/pages/${id}`);
+  return response.data;
+}
+
+export async function createCMSPage(pageData: Partial<CMSPage>): Promise<CMSPage> {
+  const response = await api.post('/admin/cms/pages', pageData);
+  return response.data;
+}
+
+export async function updateCMSPage(id: string, updateData: Partial<CMSPage>): Promise<CMSPage> {
+  const response = await api.patch(`/admin/cms/pages/${id}`, updateData);
+  return response.data;
+}
+
+export async function deleteCMSPage(id: string): Promise<void> {
+  await api.delete(`/admin/cms/pages/${id}`);
+}
+
+// Banners
+export async function getAllBanners(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  position?: string;
+}): Promise<{
+  data: Banner[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
+  const response = await api.get('/admin/cms/banners', { params: filters });
+  return response.data;
+}
+
+export async function getBannerById(id: string): Promise<Banner> {
+  const response = await api.get(`/admin/cms/banners/${id}`);
+  return response.data;
+}
+
+export async function createBanner(bannerData: Partial<Banner>): Promise<Banner> {
+  const response = await api.post('/admin/cms/banners', bannerData);
+  return response.data;
+}
+
+export async function updateBanner(id: string, updateData: Partial<Banner>): Promise<Banner> {
+  const response = await api.patch(`/admin/cms/banners/${id}`, updateData);
+  return response.data;
+}
+
+export async function deleteBanner(id: string): Promise<void> {
+  await api.delete(`/admin/cms/banners/${id}`);
+}
+
+// Email Templates
+export async function getAllEmailTemplates(filters?: {
+  page?: number;
+  limit?: number;
+  type?: string;
+  isActive?: boolean;
+}): Promise<{
+  data: EmailTemplate[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
+  const response = await api.get('/admin/cms/email-templates', { params: filters });
+  return response.data;
+}
+
+export async function getEmailTemplateById(id: string): Promise<EmailTemplate> {
+  const response = await api.get(`/admin/cms/email-templates/${id}`);
+  return response.data;
+}
+
+export async function createEmailTemplate(templateData: Partial<EmailTemplate>): Promise<EmailTemplate> {
+  const response = await api.post('/admin/cms/email-templates', templateData);
+  return response.data;
+}
+
+export async function updateEmailTemplate(id: string, updateData: Partial<EmailTemplate>): Promise<EmailTemplate> {
+  const response = await api.patch(`/admin/cms/email-templates/${id}`, updateData);
+  return response.data;
+}
+
+export async function deleteEmailTemplate(id: string): Promise<void> {
+  await api.delete(`/admin/cms/email-templates/${id}`);
+}
+
+// SMS Templates
+export async function getAllSMSTemplates(filters?: {
+  page?: number;
+  limit?: number;
+  type?: string;
+  isActive?: boolean;
+}): Promise<{
+  data: SMSTemplate[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
+  const response = await api.get('/admin/cms/sms-templates', { params: filters });
+  return response.data;
+}
+
+export async function getSMSTemplateById(id: string): Promise<SMSTemplate> {
+  const response = await api.get(`/admin/cms/sms-templates/${id}`);
+  return response.data;
+}
+
+export async function createSMSTemplate(templateData: Partial<SMSTemplate>): Promise<SMSTemplate> {
+  const response = await api.post('/admin/cms/sms-templates', templateData);
+  return response.data;
+}
+
+export async function updateSMSTemplate(id: string, updateData: Partial<SMSTemplate>): Promise<SMSTemplate> {
+  const response = await api.patch(`/admin/cms/sms-templates/${id}`, updateData);
+  return response.data;
+}
+
+export async function deleteSMSTemplate(id: string): Promise<void> {
+  await api.delete(`/admin/cms/sms-templates/${id}`);
 }
 

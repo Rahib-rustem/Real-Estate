@@ -13,6 +13,10 @@ export interface Customer {
   agencyBannerUrl?: string; // Agency banner image URL
   agencyAddress?: string; // Agency physical address
   agencyWorkingHours?: string; // e.g., "Hər gün: 10:00 - 20:00"
+  tier?: string; // User tier for listing limits
+  verifiedAt?: Date;
+  listingsCount?: number;
+  rejectedListingsCount?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -79,6 +83,10 @@ export interface Listing {
   };
   addressId: string;
   status: ListingStatus;
+  rejectionReason?: string;
+  flaggedForReview?: boolean;
+  validationScore?: number;
+  autoValidated?: boolean;
   publishedAt?: Date;
   expiresAt?: Date;
   viewCount?: number;
@@ -89,7 +97,7 @@ export interface Listing {
 
 export interface Address {
   id: string;
-  city: string;
+  city?: string;
   street?: string;
   district?: string;
   lat?: number;
@@ -195,6 +203,7 @@ export interface Agency {
   address?: string;
   workingHours?: string;
   isActive: boolean;
+  members?: any[]; // AgencyMember relationships
   createdAt: Date;
   updatedAt: Date;
 }

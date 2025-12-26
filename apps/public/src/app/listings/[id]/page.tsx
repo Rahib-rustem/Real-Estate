@@ -18,12 +18,13 @@ export const revalidate = 300;
 export default async function ListingPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
   let listing: ListingResponse | null = null;
 
   try {
-    listing = await getListing(params.id);
+    listing = await getListing(id);
   } catch (err) {
     console.error(err);
     notFound();
@@ -99,13 +100,14 @@ export default async function ListingPage({
 export async function generateMetadata({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }): Promise<Metadata> {
+  const { id } = await params;
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
 
   // Use skipViewCount to prevent incrementing view count for metadata generation
   try {
-    const listing = await getListing(params.id, true); // Skip view count increment
+    const listing = await getListing(id, true); // Skip view count increment
     const locale = 'az'; // TODO: Get from context/headers
 
     const title = generateListingTitle(listing, locale);

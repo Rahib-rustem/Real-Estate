@@ -74,8 +74,8 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-    } catch (error) {
-      this.logger.error(`Error sending listing approved notification: ${error.message}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending listing approved notification: ${error.message || 'Unknown error'}`);
     }
   }
 
@@ -129,8 +129,8 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-    } catch (error) {
-      this.logger.error(`Error sending listing rejected notification: ${error.message}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending listing rejected notification: ${error.message || 'Unknown error'}`);
     }
   }
 
@@ -189,8 +189,8 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-    } catch (error) {
-      this.logger.error(`Error sending listing expiring notification: ${error.message}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending listing expiring notification: ${error.message || 'Unknown error'}`);
     }
   }
 
@@ -243,40 +243,74 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-    } catch (error) {
-      this.logger.error(`Error sending promotion expired notification: ${error.message}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending promotion expired notification: ${error.message || 'Unknown error'}`);
     }
   }
 
   /**
    * Internal method to send email
-   * In production, integrate with email service provider (SendGrid, AWS SES, etc.)
+   * Supports SendGrid and AWS SES based on EMAIL_PROVIDER env variable
    */
   private async sendEmail(notification: EmailNotification): Promise<void> {
-    // TODO: In production, integrate with actual email service
-    // For now, just log the notification
-    this.logger.log(`Email notification would be sent to: ${notification.to}`);
-    this.logger.log(`Subject: ${notification.subject}`);
-    this.logger.debug(`Body: ${notification.body}`);
+    const provider = process.env.EMAIL_PROVIDER || 'log'; // 'sendgrid', 'ses', or 'log'
 
-    // Example integration with SendGrid (commented out):
-    /*
-    const sgMail = require('@sendgrid/mail');
-    sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+    try {
+      switch (provider.toLowerCase()) {
+        case 'sendgrid':
+          await this.sendEmailViaSendGrid(notification);
+          break;
+        case 'ses':
+          await this.sendEmailViaSES(notification);
+          break;
+        default:
+          // Development mode - just log
+          this.logger.log(`[EMAIL] To: ${notification.to}`);
+          this.logger.log(`[EMAIL] Subject: ${notification.subject}`);
+          this.logger.debug(`[EMAIL] Body: ${notification.body}`);
+          this.logger.warn('EMAIL_PROVIDER not configured. Email not sent. Set EMAIL_PROVIDER=sendgrid or ses');
+      }
+    } catch (error: any) {
+      this.logger.error(`Failed to send email: ${error.message}`);
+      // Don't throw - we don't want to break the main flow if email fails
+    }
+  }
 
-    await sgMail.send({
+  /**
+   * Send email via SendGrid
+   * Required env vars: SENDGRID_API_KEY, FROM_EMAIL
+   */
+  private async sendEmailViaSendGrid(notification: EmailNotification): Promise<void> {
+    const apiKey = process.env.SENDGRID_API_KEY;
+    if (!apiKey) {
+      throw new Error('SENDGRID_API_KEY not configured');
+    }
+
+    // Dynamic import to avoid requiring sendgrid in development
+    const sgMail = await import('@sendgrid/mail');
+    sgMail.default.setApiKey(apiKey);
+
+    await sgMail.default.send({
       to: notification.to,
       from: process.env.FROM_EMAIL || 'noreply@apartments.az',
       subject: notification.subject,
       text: notification.body,
       html: notification.html || notification.body,
     });
-    */
 
-    // Example integration with AWS SES (commented out):
-    /*
-    const AWS = require('aws-sdk');
-    const ses = new AWS.SES({ region: 'us-east-1' });
+    this.logger.log(`Email sent via SendGrid to: ${notification.to}`);
+  }
+
+  /**
+   * Send email via AWS SES
+   * Required env vars: AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, FROM_EMAIL
+   */
+  private async sendEmailViaSES(notification: EmailNotification): Promise<void> {
+    const region = process.env.AWS_REGION || 'us-east-1';
+
+    // Dynamic import to avoid requiring aws-sdk in development
+    const AWS = await import('aws-sdk');
+    const ses = new AWS.SES({ region });
 
     await ses.sendEmail({
       Source: process.env.FROM_EMAIL || 'noreply@apartments.az',
@@ -289,6 +323,7 @@ Təşəkkürlər!`,
         },
       },
     }).promise();
-    */
+
+    this.logger.log(`Email sent via AWS SES to: ${notification.to}`);
   }
 }

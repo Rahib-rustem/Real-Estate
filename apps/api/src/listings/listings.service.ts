@@ -463,9 +463,9 @@ export class ListingsService {
         `(
           SELECT MAX(
             CASE
-              WHEN type = 'TOP_PLACEMENT' AND status = 'ACTIVE' AND end_at > NOW() THEN 3
-              WHEN type = 'FEATURED' AND status = 'ACTIVE' AND end_at > NOW() THEN 2
-              WHEN type = 'HIGHLIGHT' AND status = 'ACTIVE' AND end_at > NOW() THEN 1
+              WHEN type = 'top_placement' AND status = 'active' AND end_at > NOW() THEN 3
+              WHEN type = 'featured' AND status = 'active' AND end_at > NOW() THEN 2
+              WHEN type = 'highlight' AND status = 'active' AND end_at > NOW() THEN 1
               ELSE 0
             END
           )

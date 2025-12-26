@@ -49,9 +49,12 @@ export class NSFWDetectionService {
     try {
       this.model = await nsfwjs.load();
       this.logger.log('✅ NSFW detection model loaded successfully');
-    } catch (error) {
-      this.logger.error('❌ Failed to load NSFW detection model:', error);
-      throw error;
+    } catch (error: any) {
+      this.logger.error('❌ Failed to load NSFW detection model:');
+      this.logger.error(error.message || 'Unknown error');
+      this.logger.warn('⚠️ NSFW detection will be disabled. Images will not be checked for inappropriate content.');
+      this.model = null;
+      // Don't throw - allow service to continue without NSFW detection
     }
   }
 

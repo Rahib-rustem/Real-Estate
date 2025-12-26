@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TransactionEntity } from '@apartments/database';
@@ -24,11 +24,44 @@ export interface PaymentIntentResponse {
 
 @Injectable()
 export class PaymentService {
+  private readonly logger = new Logger(PaymentService.name);
+  private stripe: any = null;
+  private readonly paymentProvider: string;
+
   constructor(
     @InjectRepository(TransactionEntity)
     private readonly transactionRepository: Repository<TransactionEntity>,
     private readonly promotionService: PromotionService,
-  ) {}
+  ) {
+    this.paymentProvider = process.env.PAYMENT_PROVIDER || 'mock';
+
+    if (this.paymentProvider === 'stripe') {
+      this.initializeStripe();
+    }
+  }
+
+  /**
+   * Initialize Stripe client
+   */
+  private async initializeStripe() {
+    const apiKey = process.env.STRIPE_SECRET_KEY;
+
+    if (!apiKey) {
+      this.logger.error('STRIPE_SECRET_KEY not configured. Payment will use mock mode.');
+      return;
+    }
+
+    try {
+      // Dynamic import to avoid requiring Stripe in development
+      const Stripe = (await import('stripe')).default;
+      this.stripe = new Stripe(apiKey, {
+        apiVersion: '2023-10-16',
+      });
+      this.logger.log('Stripe payment provider initialized successfully');
+    } catch (error) {
+      this.logger.error(`Failed to initialize Stripe: ${error.message}`);
+    }
+  }
 
   /**
    * Create a payment intent for promotion purchase
@@ -49,29 +82,52 @@ export class PaymentService {
       amount: pricing.price,
       currency: 'AZN',
       status: TransactionStatus.PENDING,
-      paymentProvider: 'stripe', // or other provider
+      paymentProvider: this.paymentProvider,
     });
 
-    // TODO: Create actual payment intent with payment provider (Stripe, PayPal, etc.)
-    // For now, returning a mock response
-    // Example with Stripe:
-    // const paymentIntent = await stripe.paymentIntents.create({
-    //   amount: pricing.price * 100, // Amount in cents
-    //   currency: 'azn',
-    //   metadata: {
-    //     transactionId: transaction.id,
-    //     userId,
-    //     listingId,
-    //     promotionType,
-    //   },
-    // });
+    // Create payment intent based on provider
+    if (this.paymentProvider === 'stripe' && this.stripe) {
+      try {
+        const paymentIntent = await this.stripe.paymentIntents.create({
+          amount: Math.round(pricing.price * 100), // Convert AZN to cents
+          currency: 'azn',
+          metadata: {
+            transactionId: transaction.id,
+            userId,
+            listingId,
+            promotionType,
+          },
+          automatic_payment_methods: {
+            enabled: true,
+          },
+        });
 
+        // Update transaction with payment intent ID
+        await this.transactionRepository.update(transaction.id, {
+          paymentIntentId: paymentIntent.id,
+        });
+
+        return {
+          transactionId: transaction.id,
+          amount: pricing.price,
+          currency: 'AZN',
+          status: TransactionStatus.PENDING,
+          clientSecret: paymentIntent.client_secret,
+        };
+      } catch (error) {
+        this.logger.error(`Stripe payment intent creation failed: ${error.message}`);
+        throw new BadRequestException('Failed to create payment intent');
+      }
+    }
+
+    // Mock mode for development
+    this.logger.warn(`Payment provider: ${this.paymentProvider} - Using mock payment`);
     return {
       transactionId: transaction.id,
       amount: pricing.price,
       currency: 'AZN',
       status: TransactionStatus.PENDING,
-      // clientSecret: paymentIntent.client_secret, // For actual implementation
+      clientSecret: `mock_client_secret_${transaction.id}`,
     };
   }
 
@@ -120,7 +176,7 @@ export class PaymentService {
   /**
    * Refund a transaction
    */
-  async refundTransaction(transactionId: string): Promise<void> {
+  async refundTransaction(transactionId: string, amount?: number): Promise<void> {
     const transaction = await this.transactionRepository.findOne({
       where: { id: transactionId },
     });
@@ -133,20 +189,29 @@ export class PaymentService {
       throw new BadRequestException('Only completed transactions can be refunded');
     }
 
-    // TODO: Process refund with payment provider
-    // Example with Stripe:
-    // if (transaction.paymentIntentId) {
-    //   await stripe.refunds.create({
-    //     payment_intent: transaction.paymentIntentId,
-    //   });
-    // }
+    // Process refund with payment provider
+    if (this.paymentProvider === 'stripe' && this.stripe && transaction.paymentIntentId) {
+      try {
+        const refundAmount = amount ? Math.round(amount * 100) : undefined;
+        await this.stripe.refunds.create({
+          payment_intent: transaction.paymentIntentId,
+          amount: refundAmount, // If undefined, Stripe refunds full amount
+        });
+        this.logger.log(`Stripe refund processed for transaction ${transactionId}`);
+      } catch (error) {
+        this.logger.error(`Stripe refund failed: ${error.message}`);
+        throw new BadRequestException('Failed to process refund');
+      }
+    } else {
+      this.logger.warn(`Mock refund for transaction ${transactionId}`);
+    }
 
     // Update transaction status
     await this.transactionRepository.update(transactionId, {
       status: TransactionStatus.REFUNDED,
     });
 
-    console.log(`Refunded transaction ${transactionId}`);
+    this.logger.log(`Refunded transaction ${transactionId}`);
   }
 
   /**
