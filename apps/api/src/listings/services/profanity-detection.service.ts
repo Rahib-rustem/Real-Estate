@@ -22,9 +22,10 @@ export class ProfanityDetectionService implements OnModuleInit {
 
   private async initializeFilter() {
     try {
-      const badWordsModule = await import('bad-words');
-      const Filter = badWordsModule.default || badWordsModule;
-      this.filter = new (Filter as any)();
+      // bad-words is a CommonJS module, load it using require
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const Filter = require('bad-words');
+      this.filter = new Filter();
 
       // Add Azerbaijani profanity and inappropriate words
       this.addAzerbaijaniWords();

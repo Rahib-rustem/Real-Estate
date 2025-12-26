@@ -1,3 +1,11 @@
+// Polyfill for deprecated util.isNullOrUndefined (required by nsfwjs)
+import * as util from 'util';
+if (!(util as any).isNullOrUndefined) {
+  (util as any).isNullOrUndefined = function (val: any): boolean {
+    return val === null || val === undefined;
+  };
+}
+
 import { Injectable, Logger } from '@nestjs/common';
 import * as nsfwjs from 'nsfwjs';
 import * as tf from '@tensorflow/tfjs-node';

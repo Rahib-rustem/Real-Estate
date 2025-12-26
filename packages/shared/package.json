@@ -16,7 +16,7 @@
   "scripts": {
     "build": "npm run clean && npm run build:esm && npm run build:cjs",
     "build:esm": "tsc",
-    "build:cjs": "tsc --module commonjs --outDir dist-cjs && node -e \"const fs=require('fs');const path=require('path');function copyToCjs(src,dst){fs.mkdirSync(path.dirname(dst),{recursive:true});fs.copyFileSync(src,dst);}function walk(dir){const files=fs.readdirSync(dir);files.forEach(f=>{const p=path.join(dir,f);if(fs.statSync(p).isDirectory())walk(p);else if(path.extname(f)==='.js'){const cjs=p.replace('dist-cjs/','dist/').replace('.js','.cjs');copyToCjs(p,cjs);const dts=p.replace('.js','.d.ts');const dtsCjs=cjs.replace('.cjs','.d.ts');if(fs.existsSync(dts))copyToCjs(dts,dtsCjs);}});}walk('dist-cjs');\" && rm -rf dist-cjs",
+    "build:cjs": "tsc --module commonjs --outDir dist-cjs && node scripts/copy-cjs.cjs && rm -rf dist-cjs",
     "dev": "tsc --watch",
     "clean": "rm -rf dist dist-cjs"
   },

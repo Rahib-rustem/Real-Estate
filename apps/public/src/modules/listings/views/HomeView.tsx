@@ -17,6 +17,7 @@ import {
   ListingGrid,
   AdvancedFilters,
 } from '../components';
+import { FeaturedListings, TopAgencies } from '@/modules/homepage/components';
 
 export default function HomeView() {
   const pathname = usePathname();
@@ -335,7 +336,11 @@ export default function HomeView() {
           </div>
         </div>
       </div>
-      
+
+      {/* Homepage Sections */}
+      <FeaturedListings />
+      <TopAgencies />
+
       <ListingGrid
         listings={filteredListings}
         loading={loading}

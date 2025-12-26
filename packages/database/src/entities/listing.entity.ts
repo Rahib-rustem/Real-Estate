@@ -15,6 +15,7 @@ import { Customer } from './customer.entity';
 import { Address } from './address.entity';
 import { Media } from './media.entity';
 import { Promotion } from './promotion.entity';
+import { ResidentialComplex } from './residential-complex.entity';
 import { ListingStatus, ListingType, PropertyCategory } from '@apartments/shared';
 
 @Entity('listings')
@@ -93,6 +94,14 @@ export class Listing {
   @OneToOne(() => Address, (address) => address.listing, { cascade: true })
   @JoinColumn({ name: 'address_id' })
   address: Address;
+
+  @Column({ name: 'residential_complex_id', nullable: true })
+  @Index()
+  residentialComplexId?: string;
+
+  @ManyToOne(() => ResidentialComplex, (complex) => complex.listings, { nullable: true })
+  @JoinColumn({ name: 'residential_complex_id' })
+  residentialComplex?: ResidentialComplex;
 
   @Column({
     type: 'enum',

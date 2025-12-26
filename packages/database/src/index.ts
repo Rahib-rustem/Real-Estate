@@ -35,6 +35,7 @@ export * from './entities/sms-template.entity';
 export * from './entities/user-activity-log.entity';
 export * from './entities/user-suspension.entity';
 export * from './entities/user-communication.entity';
+export * from './entities/residential-complex.entity';
 
 // Explicitly export enum and entity for better TypeScript support
 export { JoinRequestStatus, AgencyJoinRequest } from './entities/agency-join-request.entity';

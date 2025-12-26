@@ -55,11 +55,11 @@ export class PaymentService {
       // Dynamic import to avoid requiring Stripe in development
       const Stripe = (await import('stripe')).default;
       this.stripe = new Stripe(apiKey, {
-        apiVersion: '2023-10-16',
+        apiVersion: '2025-12-15.clover',
       });
       this.logger.log('Stripe payment provider initialized successfully');
     } catch (error) {
-      this.logger.error(`Failed to initialize Stripe: ${error.message}`);
+      this.logger.error(`Failed to initialize Stripe: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -115,7 +115,7 @@ export class PaymentService {
           clientSecret: paymentIntent.client_secret,
         };
       } catch (error) {
-        this.logger.error(`Stripe payment intent creation failed: ${error.message}`);
+        this.logger.error(`Stripe payment intent creation failed: ${error instanceof Error ? error.message : String(error)}`);
         throw new BadRequestException('Failed to create payment intent');
       }
     }
@@ -199,7 +199,7 @@ export class PaymentService {
         });
         this.logger.log(`Stripe refund processed for transaction ${transactionId}`);
       } catch (error) {
-        this.logger.error(`Stripe refund failed: ${error.message}`);
+        this.logger.error(`Stripe refund failed: ${error instanceof Error ? error.message : String(error)}`);
         throw new BadRequestException('Failed to process refund');
       }
     } else {

@@ -7,7 +7,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Listing, Address, Media, Customer, AdminUser } from '@apartments/database';
 import { AgenciesService } from '../agencies/agencies.service';
 import { AdminService } from '../admin/admin.service';
@@ -20,11 +20,13 @@ import {
   ListingStatus,
   PropertyCategory,
   ValidationSeverity,
+  PromotionType,
 } from '@apartments/shared';
 import { ListingValidationService } from './services/listing-validation.service';
 import { UserTierService } from './services/user-tier.service';
 import { DuplicateDetectionService } from './services/duplicate-detection.service';
 import { ListingExpirationService } from './services/listing-expiration.service';
+import { PromotionService } from './services/promotion.service';
 
 @Injectable()
 export class ListingsService {
@@ -43,6 +45,7 @@ export class ListingsService {
     private readonly userTierService: UserTierService,
     private readonly duplicateDetectionService: DuplicateDetectionService,
     private readonly expirationService: ListingExpirationService,
+    private readonly promotionService: PromotionService,
     @Inject(forwardRef(() => AgenciesService))
     private agenciesService: AgenciesService,
     @Inject(forwardRef(() => AdminService))
@@ -752,6 +755,50 @@ export class ListingsService {
         updatedAt: owner.updatedAt,
       } : undefined,
     } as ListingResponse;
+  }
+
+  /**
+   * Get featured/promoted listings for homepage
+   * Returns listings with active promotions (FEATURED, TOP_PLACEMENT, HIGHLIGHT)
+   */
+  async getFeaturedListings(limit: number = 12): Promise<ListingResponse[]> {
+    // Get promoted listing IDs from all promotion types
+    const [featuredIds, topIds, highlightIds] = await Promise.all([
+      this.promotionService.getPromotedListings(PromotionType.FEATURED, limit),
+      this.promotionService.getPromotedListings(PromotionType.TOP_PLACEMENT, limit),
+      this.promotionService.getPromotedListings(PromotionType.HIGHLIGHT, limit),
+    ]);
+
+    // Combine and deduplicate listing IDs (prioritize FEATURED > TOP_PLACEMENT > HIGHLIGHT)
+    const allPromotedIds = [
+      ...new Set([...featuredIds, ...topIds, ...highlightIds]),
+    ].slice(0, limit);
+
+    if (allPromotedIds.length === 0) {
+      // If no promoted listings, return recent published listings
+      const response = await this.findAll({
+        status: ListingStatus.PUBLISHED,
+        page: 1,
+        limit,
+        sortBy: 'createdAt',
+        sortOrder: 'desc',
+      });
+      return response.data;
+    }
+
+    // Fetch full listing data
+    const listings = await this.listingsRepository.find({
+      where: { id: In(allPromotedIds), status: ListingStatus.PUBLISHED },
+      relations: ['address', 'media', 'owner', 'promotions'],
+      take: limit,
+    });
+
+    // Sort listings to maintain priority order (FEATURED first, then TOP_PLACEMENT, then HIGHLIGHT)
+    const sortedListings = allPromotedIds
+      .map(id => listings.find(l => l.id === id))
+      .filter(Boolean);
+
+    return Promise.all(sortedListings.map(listing => this.toResponse(listing)));
   }
 }
 

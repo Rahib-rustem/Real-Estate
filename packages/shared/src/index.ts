@@ -208,6 +208,39 @@ export interface Agency {
   updatedAt: Date;
 }
 
+// Residential Complex types
+export interface ResidentialComplex {
+  id: string;
+  name: string;
+  nameAz?: string;
+  nameRu?: string;
+  description?: string;
+  descriptionAz?: string;
+  descriptionRu?: string;
+  developerName?: string;
+  logoUrl?: string;
+  coverImageUrl?: string;
+  images?: string[];
+  city?: string;
+  district?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  totalBuildings?: number;
+  totalApartments?: number;
+  completionYear?: number;
+  status: 'active' | 'inactive' | 'upcoming' | 'completed';
+  amenities?: string[];
+  features?: string[];
+  priceRangeMin?: number;
+  priceRangeMax?: number;
+  viewCount: number;
+  listingCount: number;
+  isFeatured: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 // API DTOs
 export interface CreateListingDto {
   title?: string;

@@ -1,3 +1,13 @@
+// Polyfills for deprecated Node.js functions used by dependencies
+import * as util from 'util';
+
+// Add polyfill for util.isNullOrUndefined (removed in Node.js 12+, but used by nsfwjs)
+if (!(util as any).isNullOrUndefined) {
+  (util as any).isNullOrUndefined = function (val: any): boolean {
+    return val === null || val === undefined;
+  };
+}
+
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';

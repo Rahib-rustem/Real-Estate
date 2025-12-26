@@ -481,4 +481,45 @@ export class AgenciesService {
       order: { createdAt: 'DESC' },
     });
   }
+
+  /**
+   * Get top agencies by active listing count for homepage
+   */
+  async getTopAgencies(limit: number = 12): Promise<any[]> {
+    // Get top agencies with listing count using raw SQL
+    const topAgencies = await this.agenciesRepository.manager.query(`
+      SELECT
+        a.id,
+        a.name,
+        a.description,
+        a.logo_url as "logoUrl",
+        a.banner_url as "bannerUrl",
+        a.address,
+        a.working_hours as "workingHours",
+        a.is_active as "isActive",
+        COUNT(DISTINCT l.id) as "listingCount",
+        COUNT(DISTINCT m.customer_id) as "memberCount"
+      FROM agencies a
+      LEFT JOIN agency_members m ON a.id = m.agency_id AND m.is_active = true
+      LEFT JOIN listings l ON m.customer_id = l.owner_id AND l.status = 'published'
+      WHERE a.is_active = true
+      GROUP BY a.id, a.name, a.description, a.logo_url, a.banner_url, a.address, a.working_hours, a.is_active
+      HAVING COUNT(DISTINCT l.id) > 0
+      ORDER BY "listingCount" DESC, a.created_at DESC
+      LIMIT $1
+    `, [limit]);
+
+    return topAgencies.map((agency: any) => ({
+      id: agency.id,
+      name: agency.name,
+      description: agency.description,
+      logoUrl: agency.logoUrl,
+      bannerUrl: agency.bannerUrl,
+      address: agency.address,
+      workingHours: agency.workingHours,
+      isActive: agency.isActive,
+      listingCount: parseInt(agency.listingCount, 10),
+      memberCount: parseInt(agency.memberCount, 10),
+    }));
+  }
 }

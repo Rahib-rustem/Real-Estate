@@ -21,6 +21,13 @@ export class PublicAgenciesController {
     return this.agenciesService.findAll(false); // Only active agencies
   }
 
+  @Get('top')
+  @Public()
+  @ApiOperation({ summary: 'Get top agencies by listing count (public)' })
+  async getTopAgencies() {
+    return this.agenciesService.getTopAgencies(12);
+  }
+
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Get agency by ID (public)' })

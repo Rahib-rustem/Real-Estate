@@ -53,6 +53,15 @@ export class ListingsController {
     return this.listingsService.findAll(filters);
   }
 
+  @Get('featured/all')
+  @Public()
+  @ApiOperation({ summary: 'Get featured/promoted listings for homepage (public)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12)' })
+  async getFeaturedListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
+    const maxLimit = limit ? parseInt(limit, 10) : 12;
+    return this.listingsService.getFeaturedListings(maxLimit);
+  }
+
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Get listing by ID (public)' })

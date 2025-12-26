@@ -430,3 +430,29 @@ export async function getListingPromotions(listingId: string): Promise<Promotion
 export async function deactivatePromotion(promotionId: string): Promise<void> {
   await api.delete(`/listings/promotions/${promotionId}`);
 }
+
+// Get featured/promoted listings for homepage
+export async function getFeaturedListings(limit: number = 12): Promise<ListingResponse[]> {
+  const response = await api.get('/listings/featured/all', { params: { limit } });
+  return response.data;
+}
+
+// Agency interfaces
+export interface TopAgency {
+  id: string;
+  name: string;
+  description?: string;
+  logoUrl?: string;
+  bannerUrl?: string;
+  address?: string;
+  workingHours?: string;
+  isActive: boolean;
+  listingCount: number;
+  memberCount: number;
+}
+
+// Get top agencies by listing count
+export async function getTopAgencies(limit: number = 12): Promise<TopAgency[]> {
+  const response = await api.get('/agencies/top', { params: { limit } });
+  return response.data;
+}
