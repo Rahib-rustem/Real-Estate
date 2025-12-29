@@ -16,6 +16,7 @@ export interface ApartmentType {
   sizeMax?: number; // Maximum size in m²
   priceMin?: number; // Minimum price
   priceMax?: number; // Maximum price
+  imageUrl?: string; // Floor plan image URL
 }
 
 // Financing option interface

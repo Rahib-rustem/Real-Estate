@@ -9,6 +9,7 @@ import {
   PromotionAnalytics,
   PromotionPricing,
 } from '../lib/api';
+import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 
 type TabType = 'active' | 'analytics' | 'pricing' | 'featured';
 
@@ -462,6 +463,7 @@ function PricingConfiguration() {
   const [loading, setLoading] = useState(true);
   const [editingType, setEditingType] = useState<string | null>(null);
   const [editedPricing, setEditedPricing] = useState<Partial<PromotionPricing>>({});
+  const [activeLanguage, setActiveLanguage] = useState<Language>('az');
 
   useEffect(() => {
     fetchPricing();
@@ -565,81 +567,96 @@ function PricingConfiguration() {
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Name (AZ)</label>
-              <input
-                type="text"
-                value={editingType === item.type ? editedPricing.nameAz : item.nameAz}
-                onChange={(e) => setEditedPricing({ ...editedPricing, nameAz: e.target.value })}
-                disabled={editingType !== item.type}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Name (EN)</label>
-              <input
-                type="text"
-                value={editingType === item.type ? editedPricing.name : item.name}
-                onChange={(e) => setEditedPricing({ ...editedPricing, name: e.target.value })}
-                disabled={editingType !== item.type}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Name (RU)</label>
-              <input
-                type="text"
-                value={editingType === item.type ? (editedPricing.name || item.name) : item.name}
-                onChange={(e) => setEditedPricing({ ...editedPricing, name: e.target.value })}
-                disabled={editingType !== item.type}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50"
-              />
-            </div>
-          </div>
+          {editingType === item.type && (
+            <>
+              {/* Name with Language Tabs */}
+              <div className="mt-6 pt-6 border-t border-gray-200">
+                <label className="block text-sm font-semibold text-gray-700 mb-3">Ad</label>
+                <LanguageTabs
+                  activeLanguage={activeLanguage}
+                  onLanguageChange={setActiveLanguage}
+                  hasContent={(lang) => {
+                    if (lang === 'az') return !!(editedPricing.nameAz || item.nameAz);
+                    if (lang === 'ru') return !!(editedPricing.nameRu || item.nameRu);
+                    if (lang === 'en') return !!(editedPricing.name || item.name);
+                    return false;
+                  }}
+                  accentColor="purple"
+                />
+                <LanguageInputField
+                  label=""
+                  activeLanguage={activeLanguage}
+                  values={{
+                    az: editedPricing.nameAz || item.nameAz || '',
+                    ru: editedPricing.nameRu || item.nameRu || '',
+                    en: editedPricing.name || item.name || '',
+                  }}
+                  onChange={(lang, value) => {
+                    if (lang === 'az') setEditedPricing({ ...editedPricing, nameAz: value });
+                    if (lang === 'ru') setEditedPricing({ ...editedPricing, nameRu: value });
+                    if (lang === 'en') setEditedPricing({ ...editedPricing, name: value });
+                  }}
+                  placeholder={{
+                    az: 'Promosyon adı (Azərbaycan dilində)',
+                    ru: 'Название промо (на русском)',
+                    en: 'Promotion name (in English)',
+                  }}
+                />
+              </div>
 
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Description (AZ)</label>
-              <textarea
-                value={editingType === item.type ? editedPricing.descriptionAz : item.descriptionAz}
-                onChange={(e) =>
-                  setEditedPricing({ ...editedPricing, descriptionAz: e.target.value })
-                }
-                disabled={editingType !== item.type}
-                rows={3}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50"
-              />
+              {/* Description with Language Tabs */}
+              <div className="mt-6">
+                <label className="block text-sm font-semibold text-gray-700 mb-3">Təsvir</label>
+                <LanguageTabs
+                  activeLanguage={activeLanguage}
+                  onLanguageChange={setActiveLanguage}
+                  hasContent={(lang) => {
+                    if (lang === 'az') return !!(editedPricing.descriptionAz || item.descriptionAz);
+                    if (lang === 'ru') return !!(editedPricing.descriptionRu || item.descriptionRu);
+                    if (lang === 'en') return !!(editedPricing.description || item.description);
+                    return false;
+                  }}
+                  accentColor="indigo"
+                />
+                <LanguageInputField
+                  label=""
+                  activeLanguage={activeLanguage}
+                  values={{
+                    az: editedPricing.descriptionAz || item.descriptionAz || '',
+                    ru: editedPricing.descriptionRu || item.descriptionRu || '',
+                    en: editedPricing.description || item.description || '',
+                  }}
+                  onChange={(lang, value) => {
+                    if (lang === 'az') setEditedPricing({ ...editedPricing, descriptionAz: value });
+                    if (lang === 'ru') setEditedPricing({ ...editedPricing, descriptionRu: value });
+                    if (lang === 'en') setEditedPricing({ ...editedPricing, description: value });
+                  }}
+                  type="textarea"
+                  rows={3}
+                  placeholder={{
+                    az: 'Promosyon təsviri (Azərbaycan dilində)',
+                    ru: 'Описание промо (на русском)',
+                    en: 'Promotion description (in English)',
+                  }}
+                />
+              </div>
+            </>
+          )}
+
+          {editingType !== item.type && (
+            <div className="mt-6 pt-6 border-t border-gray-200">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Ad</label>
+                  <p className="text-sm text-gray-900">{item.nameAz || item.name}</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Təsvir</label>
+                  <p className="text-sm text-gray-900">{item.descriptionAz || item.description}</p>
+                </div>
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Description (EN)</label>
-              <textarea
-                value={editingType === item.type ? editedPricing.description : item.description}
-                onChange={(e) =>
-                  setEditedPricing({ ...editedPricing, description: e.target.value })
-                }
-                disabled={editingType !== item.type}
-                rows={3}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Description (RU)</label>
-              <textarea
-                value={
-                  editingType === item.type
-                    ? editedPricing.description || item.description
-                    : item.description
-                }
-                onChange={(e) =>
-                  setEditedPricing({ ...editedPricing, description: e.target.value })
-                }
-                disabled={editingType !== item.type}
-                rows={3}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50"
-              />
-            </div>
-          </div>
+          )}
         </div>
       ))}
     </div>

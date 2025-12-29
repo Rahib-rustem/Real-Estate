@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import { getResidentialComplex, getResidentialComplexListings, ResidentialComplex, ListingResponse } from '@/shared/libs/api';
 import { ListingCard } from '@/shared/components/listings';
+import { MediaType } from '@apartments/shared';
 
 export default function ComplexDetailPage() {
   const params = useParams();
@@ -12,6 +14,15 @@ export default function ComplexDetailPage() {
   const [complex, setComplex] = useState<ResidentialComplex | null>(null);
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [mapView, setMapView] = useState<'map' | 'satellite'>('map');
+  const [planFilter, setPlanFilter] = useState<'all' | '1' | '2' | '3' | '4' | '5' | '6'>('all');
+  const [listingFilter, setListingFilter] = useState<'all' | '1' | '2' | '3' | '4' | '5' | '6'>('all');
+  const [showFullDescription, setShowFullDescription] = useState(false);
+  const [showPhone, setShowPhone] = useState(false);
+  const [planPage, setPlanPage] = useState(1);
+  const [listingPage, setListingPage] = useState(1);
+  const itemsPerPage = 6;
 
   useEffect(() => {
     async function loadComplexData() {
@@ -38,7 +49,33 @@ export default function ComplexDetailPage() {
   const formatPrice = (price: number) => {
     return Math.round(price)
       .toString()
-      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + '₼';
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  };
+
+  const formatPriceWithDecimal = (price: number) => {
+    return price.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  };
+
+  const getRepairTypeText = (listing: ListingResponse) => {
+    const repairType = listing.propertyDetails?.repairType;
+    const finishType = listing.propertyDetails?.finishType || complex?.finishType;
+    
+    if (repairType === 'unrepaired') {
+      if (finishType === 'rough' || finishType === 'qara_suvaq') return 'Qara suvaq';
+      return 'Təmirsiz';
+    }
+    if (repairType === 'renovated' || repairType === 'repaired') return 'Təmirli';
+    if (finishType === 'rough' || finishType === 'qara_suvaq') return 'Qara suvaq';
+    return 'Təmirli';
+  };
+
+  const maskPhoneNumber = (phone: string) => {
+    if (!phone) return '';
+    const cleaned = phone.replace(/\D/g, '');
+    if (cleaned.length >= 4) {
+      return `*${cleaned.slice(-2)}●●`;
+    }
+    return phone;
   };
 
   if (loading) {
@@ -46,11 +83,6 @@ export default function ComplexDetailPage() {
       <div className="min-h-screen bg-gray-50 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="h-96 bg-white rounded-lg animate-pulse mb-8"></div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-64 bg-white rounded-lg animate-pulse"></div>
-            ))}
-          </div>
         </div>
       </div>
     );
@@ -68,154 +100,817 @@ export default function ComplexDetailPage() {
     );
   }
 
+  const allImages = complex.coverImageUrl
+    ? [complex.coverImageUrl, ...(complex.images || [])]
+    : complex.images || [];
+
+  // Create plan items from apartmentTypes (with images) and combine with listings
+  type PlanItem = {
+    id: string;
+    bedrooms: number;
+    area: number;
+    areaMin?: number;
+    areaMax?: number;
+    price: number;
+    pricePerM2: number;
+    imageUrl?: string;
+    repairType?: string;
+    bathrooms?: number;
+    balcony?: boolean;
+    isFromApartmentType?: boolean;
+  };
+
+  // Convert apartmentTypes to plan items
+  const plansFromTypes: PlanItem[] = (complex.apartmentTypes || []).map((at, index) => {
+    const area = at.sizeMax && at.sizeMin ? (at.sizeMin + at.sizeMax) / 2 : at.sizeMin || at.sizeMax || 0;
+    const price = at.priceMin || 0;
+    const pricePerM2 = area > 0 && price > 0 ? price / area : 0;
+    
+    return {
+      id: `plan-type-${index}`,
+      bedrooms: at.bedrooms,
+      area,
+      areaMin: at.sizeMin,
+      areaMax: at.sizeMax,
+      price,
+      pricePerM2,
+      imageUrl: at.imageUrl,
+      isFromApartmentType: true,
+    };
+  });
+
+  // Convert listings to plan items
+  const plansFromListings: PlanItem[] = listings.map((listing) => {
+    const area = listing.propertyDetails?.area || 0;
+    const price = listing.price || 0;
+    const pricePerM2 = area > 0 && price > 0 ? price / area : 0;
+    const floorPlanImage = listing.media?.find((m) => m.type === MediaType.FLOORPLAN);
+    const planImage = floorPlanImage || listing.media?.[0];
+    
+    return {
+      id: listing.id,
+      bedrooms: listing.propertyDetails?.roomCount || 0,
+      area,
+      price,
+      pricePerM2,
+      imageUrl: planImage?.url,
+      repairType: listing.propertyDetails?.repairType,
+      bathrooms: listing.propertyDetails?.bathrooms,
+      balcony: listing.propertyDetails?.balcony,
+      isFromApartmentType: false,
+    };
+  });
+
+  // Combine plans (apartmentTypes first, then listings)
+  const allPlans = [...plansFromTypes, ...plansFromListings];
+
+  // Group plans by room count
+  const plansByRooms: Record<string, PlanItem[]> = {
+    '1': allPlans.filter((p) => p.bedrooms === 1),
+    '2': allPlans.filter((p) => p.bedrooms === 2),
+    '3': allPlans.filter((p) => p.bedrooms === 3),
+    '4': allPlans.filter((p) => p.bedrooms === 4),
+    '5': allPlans.filter((p) => p.bedrooms === 5),
+    '6': allPlans.filter((p) => p.bedrooms === 6),
+  };
+
+  const filteredPlans = planFilter === 'all' 
+    ? allPlans 
+    : plansByRooms[planFilter] || [];
+
+  const filteredListings = listingFilter === 'all'
+    ? listings
+    : plansByRooms[listingFilter] || [];
+
+  // Pagination for plans
+  const planStartIndex = (planPage - 1) * itemsPerPage;
+  const planEndIndex = planStartIndex + itemsPerPage;
+  const paginatedPlans = filteredPlans.slice(planStartIndex, planEndIndex);
+  const planTotalPages = Math.ceil(filteredPlans.length / itemsPerPage);
+
+  // Pagination for listings
+  const listingStartIndex = (listingPage - 1) * itemsPerPage;
+  const listingEndIndex = listingStartIndex + itemsPerPage;
+  const paginatedListings = filteredListings.slice(listingStartIndex, listingEndIndex);
+  const listingTotalPages = Math.ceil(filteredListings.length / itemsPerPage);
+
+  // Calculate min prices by room type - prioritize apartmentTypes, fallback to listings
+  const getMinPriceForRooms = (rooms: number) => {
+    // First check if there's a plan defined in apartmentTypes
+    const planType = complex.apartmentTypes?.find((at) => at.bedrooms === rooms);
+    if (planType?.priceMin) {
+      return planType.priceMin;
+    }
+    
+    // Fallback to actual listings
+    const roomListings = listings.filter((l) => l.propertyDetails?.roomCount === rooms);
+    if (roomListings.length === 0) return null;
+    const prices = roomListings.map((l) => l.price || 0).filter((p) => p > 0);
+    return prices.length > 0 ? Math.min(...prices) : null;
+  };
+
+  // Get all available room types from apartmentTypes or listings
+  const getAvailableRoomTypes = () => {
+    const fromPlans = complex.apartmentTypes?.map((at) => at.bedrooms) || [];
+    const fromListings = [...new Set(listings.map((l) => l.propertyDetails?.roomCount).filter((r): r is number => r !== undefined && r > 0))];
+    return [...new Set([...fromPlans, ...fromListings])].sort((a, b) => a - b);
+  };
+
+  const availableRoomTypes = getAvailableRoomTypes();
+
+  const mapUrl = complex.lat && complex.lng
+    ? `https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3000!2d${complex.lng}!3d${complex.lat}!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2z${complex.lat}%C2%B0${Math.floor((complex.lat % 1) * 60)}%27${Math.floor(((complex.lat % 1) * 60 % 1) * 60)}%22N%20${complex.lng}%C2%B0${Math.floor((complex.lng % 1) * 60)}%27${Math.floor(((complex.lng % 1) * 60 % 1) * 60)}%22E!5e0!3m2!1sen!2s!4v1234567890`
+    : null;
+
+  const satelliteMapUrl = complex.lat && complex.lng
+    ? `https://www.google.com/maps/embed/v1/view?key=AIzaSyBFw0Qbyq9zTFTd-tUY6d-s6g4-hb1t3sg&center=${complex.lat},${complex.lng}&zoom=15&maptype=satellite`
+    : null;
+
+  // Format description with read more
+  const descriptionPreview = complex.descriptionAz 
+    ? complex.descriptionAz.length > 300 
+      ? complex.descriptionAz.substring(0, 300) + '...'
+      : complex.descriptionAz
+    : '';
+
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Complex Header */}
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden mb-8">
-          {/* Cover Image */}
-          {complex.coverImageUrl && (
-            <div className="w-full h-96 bg-gray-100">
-              <img
-                src={complex.coverImageUrl}
-                alt={complex.name}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          )}
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Breadcrumb Navigation */}
+        <nav className="mb-6">
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <Link href="/complexes" className="hover:text-blue-600">
+              Yaşayış kompleksləri
+            </Link>
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+            <span className="text-gray-900 font-medium">{complex.nameAz || complex.name}</span>
+          </div>
+        </nav>
 
-          {/* Complex Info */}
-          <div className="p-6">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex-1">
-                <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                  {complex.nameAz || complex.name}
-                </h1>
-                {complex.address && (
-                  <div className="text-lg text-gray-600 mb-2">
-                    {complex.city && `${complex.city}, `}
-                    {complex.district && `${complex.district}, `}
-                    {complex.address}
-                  </div>
-                )}
-              </div>
-              {complex.logoUrl && (
-                <img
-                  src={complex.logoUrl}
-                  alt={`${complex.name} logo`}
-                  className="w-24 h-24 object-contain ml-4"
-                />
-              )}
-            </div>
-
-            {/* Price Range */}
-            {complex.priceRangeMin && (
-              <div className="mb-4">
-                <span className="text-2xl font-bold text-primary-900">
-                  {formatPrice(complex.priceRangeMin)}
-                  {complex.priceRangeMax && ` - ${formatPrice(complex.priceRangeMax)}`}
-                </span>
-              </div>
-            )}
-
-            {/* Parametrlər Section */}
-            <div className="mb-8">
-              <h2 className="text-xl font-bold text-gray-900 mb-4">Parametrlər</h2>
-              <div className="space-y-3 bg-gray-50 p-6 rounded-lg">
-                {complex.completionYear && (
-                  <div className="flex justify-between py-2 border-b border-gray-200">
-                    <span className="text-gray-600">Təhvil tarixi</span>
-                    <span className="font-semibold text-gray-900">{complex.completionYear}</span>
-                  </div>
-                )}
-                {complex.totalBuildings && (
-                  <div className="flex justify-between py-2 border-b border-gray-200">
-                    <span className="text-gray-600">Korpus sayı</span>
-                    <span className="font-semibold text-gray-900">{complex.totalBuildings}</span>
-                  </div>
-                )}
-                {complex.totalApartments && (
-                  <div className="flex justify-between py-2 border-b border-gray-200">
-                    <span className="text-gray-600">Mənzil sayı</span>
-                    <span className="font-semibold text-gray-900">{complex.totalApartments}</span>
-                  </div>
-                )}
-                {complex.elevatorsPerBlock && (
-                  <div className="flex justify-between py-2 border-b border-gray-200">
-                    <span className="text-gray-600">Hər blokda lift sayı</span>
-                    <span className="font-semibold text-gray-900">{complex.elevatorsPerBlock}</span>
-                  </div>
-                )}
-                {complex.totalFloors && (
-                  <div className="flex justify-between py-2 border-b border-gray-200">
-                    <span className="text-gray-600">Mərtəbə sayı</span>
-                    <span className="font-semibold text-gray-900">{complex.totalFloors}</span>
-                  </div>
-                )}
-                {complex.apartmentsPerFloor && (
-                  <div className="flex justify-between py-2 border-b border-gray-200">
-                    <span className="text-gray-600">Hər mərtəbədə mənzil sayı</span>
-                    <span className="font-semibold text-gray-900">{complex.apartmentsPerFloor}</span>
-                  </div>
-                )}
-                {complex.developerName && (
-                  <div className="flex justify-between py-2 border-b border-gray-200">
-                    <span className="text-gray-600">Tikinti şirkəti</span>
-                    <span className="font-semibold text-gray-900">{complex.developerName}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Description */}
-            {complex.descriptionAz && (
-              <div className="mb-6">
-                <h2 className="text-xl font-bold text-gray-900 mb-2">Haqqında</h2>
-                <p className="text-gray-700 whitespace-pre-line">{complex.descriptionAz}</p>
-              </div>
-            )}
-
-            {/* Kompleksdə şərait (Amenities Grid) */}
-            {complex.amenities && complex.amenities.length > 0 && (
-              <div className="mb-8">
-                <h2 className="text-xl font-bold text-gray-900 mb-4">Kompleksdə şərait</h2>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {complex.amenities.map((amenity, index) => (
-                    <div
-                      key={index}
-                      className="flex items-start gap-3 p-4 bg-white border border-gray-200 rounded-lg hover:border-blue-500 transition-colors"
-                    >
-                      {/* Checkmark Icon */}
-                      <div className="flex-shrink-0 mt-0.5">
-                        <svg className="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                      <span className="text-sm text-gray-700 leading-tight">{amenity}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+        {/* Header with View Count */}
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-4xl font-bold text-gray-900">{complex.nameAz || complex.name}</h1>
+          <div className="flex items-center gap-2 text-gray-600">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            <span className="font-medium">{formatPrice(complex.viewCount || 0)}</span>
           </div>
         </div>
 
-        {/* Listings Section */}
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">
-            Elanlar ({listings.length})
-          </h2>
-          {listings.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {listings.map((listing) => (
-                <ListingCard key={listing.id} listing={listing} />
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-12 bg-white rounded-lg">
-              <p className="text-gray-500">Bu kompleksdə hələlik elan yoxdur</p>
+        {/* Image Gallery Section */}
+        <div className="bg-white rounded-lg shadow-sm overflow-hidden mb-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4">
+            {/* Main Image */}
+            <div className="lg:col-span-2 relative">
+              <div className="relative w-full h-[500px] bg-gray-100 rounded-lg overflow-hidden">
+                {allImages[selectedImageIndex] ? (
+                  <>
+                    <img
+                      src={allImages[selectedImageIndex]}
+                      alt={`${complex.nameAz || complex.name} ${selectedImageIndex + 1}`}
+                className="w-full h-full object-cover"
+              />
+                    {/* Image Navigation */}
+                    {allImages.length > 1 && (
+                      <>
+                        <button
+                          onClick={() => setSelectedImageIndex((prev) => (prev > 0 ? prev - 1 : allImages.length - 1))}
+                          className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full transition-colors"
+                        >
+                          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={() => setSelectedImageIndex((prev) => (prev < allImages.length - 1 ? prev + 1 : 0))}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full transition-colors"
+                        >
+                          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                          </svg>
+                        </button>
+                      </>
+                    )}
+                    {/* Image Title */}
+                    <div className="absolute top-4 left-4 bg-black/50 text-white px-3 py-1 rounded text-sm">
+                      {complex.nameAz || complex.name}
+                      {selectedImageIndex > 0 && ` - ${selectedImageIndex + 1}`}
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center justify-center h-full bg-gradient-to-br from-blue-500 to-blue-600">
+                    <svg className="w-16 h-16 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
             </div>
           )}
+
+                {/* Overlay Info */}
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-6">
+                  <div className="flex items-center gap-2 text-white mb-2">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span className="text-sm">
+                    {complex.city && `${complex.city}, `}
+                    {complex.district && `${complex.district}, `}
+                    {complex.address}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-4 text-white text-sm mb-4">
+                    <span>Elan sayı: {complex.listingCount || listings.length}</span>
+                  </div>
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => {
+                        if (complex.contactPhone) {
+                          if (!showPhone) {
+                            setShowPhone(true);
+                          } else {
+                            window.location.href = `tel:${complex.contactPhone}`;
+                          }
+                        }
+                      }}
+                      className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium"
+                    >
+                      Əlaqə
+                    </button>
+                    <button
+                      onClick={() => {
+                        const listingsSection = document.getElementById('listings-section');
+                        listingsSection?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                    >
+                      Elanları göstər
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Thumbnail Images */}
+            <div className="space-y-4">
+              {allImages.slice(0, 2).map((image, index) => (
+                <button
+                  key={index}
+                  onClick={() => setSelectedImageIndex(index)}
+                  className={`relative w-full h-[240px] bg-gray-100 rounded-lg overflow-hidden ${
+                    selectedImageIndex === index ? 'ring-2 ring-blue-500' : ''
+                  }`}
+                >
+                  <img
+                    src={image}
+                    alt={`${complex.name} ${index + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                  {index === 1 && allImages.length > 2 && (
+                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                      <span className="text-white font-medium">Bütün şəkillər</span>
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+            </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Left Column - Main Content */}
+          <div className="lg:col-span-2 space-y-8">
+            {/* About Kompleks Section */}
+            <div className="space-y-6">
+              {/* Project Overview */}
+              <div className="bg-white rounded-lg shadow-sm p-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                  {complex.developerName && `${complex.developerName} tikinti şirkətinə məxsus yaşayış kompleksi`}
+                </h3>
+                <div className="space-y-2 text-gray-700">
+                  {complex.totalBuildings && (
+                    <p>Korpus sayı: {complex.totalBuildings}</p>
+                  )}
+                  {complex.totalFloors && (
+                    <p>Mərtəbə sayı: {complex.totalFloors}</p>
+                  )}
+                  {complex.apartmentsPerFloor && (
+                    <p>Mərtəbə sayı: {complex.apartmentsPerFloor}</p>
+                  )}
+                  {complex.totalApartments && (
+                    <p>Mənzil sayı: {complex.totalApartments}</p>
+                  )}
+                  {complex.financing?.available && (
+                    <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                      <div className="flex items-center gap-2 mb-2">
+                        <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                        <p className="font-semibold text-gray-900">Daxili kredit</p>
+                      </div>
+                      <p className="text-sm text-gray-700">
+                        {complex.financing.durationMonths || 48} ayadək hissəli ödəniş planı
+                      </p>
+                      {complex.financing.description && (
+                        <p className="text-sm text-gray-600 mt-1">{complex.financing.description}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Parameters Grid */}
+              <div className="bg-white rounded-lg shadow-sm p-6">
+                <h2 className="text-2xl font-bold text-gray-900 mb-6">Parametrlər</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {complex.completionYear && (
+                    <div className="p-4 border border-gray-200 rounded-lg">
+                      <div className="text-sm text-gray-600 mb-1">Təhvil tarixi</div>
+                      <div className="text-lg font-semibold text-gray-900">{complex.completionYear}</div>
+                  </div>
+                )}
+                {complex.totalBuildings && (
+                    <div className="p-4 border border-gray-200 rounded-lg">
+                      <div className="text-sm text-gray-600 mb-1">Korpus sayı</div>
+                      <div className="text-lg font-semibold text-gray-900">{complex.totalBuildings}</div>
+                  </div>
+                )}
+                {complex.totalApartments && (
+                    <div className="p-4 border border-gray-200 rounded-lg">
+                      <div className="text-sm text-gray-600 mb-1">Mənzil sayı</div>
+                      <div className="text-lg font-semibold text-gray-900">{complex.totalApartments}</div>
+                  </div>
+                )}
+                {complex.elevatorsPerBlock && (
+                    <div className="p-4 border border-gray-200 rounded-lg">
+                      <div className="text-sm text-gray-600 mb-1">Hər blokda lift sayı</div>
+                      <div className="text-lg font-semibold text-gray-900">{complex.elevatorsPerBlock}</div>
+                  </div>
+                )}
+                {complex.totalFloors && (
+                    <div className="p-4 border border-gray-200 rounded-lg">
+                      <div className="text-sm text-gray-600 mb-1">Binada mərtəbələr</div>
+                      <div className="text-lg font-semibold text-gray-900">{complex.totalFloors}</div>
+                  </div>
+                )}
+                {complex.apartmentsPerFloor && (
+                    <div className="p-4 border border-gray-200 rounded-lg">
+                      <div className="text-sm text-gray-600 mb-1">Hər mərtəbədə mənzil sayı</div>
+                      <div className="text-lg font-semibold text-gray-900">{complex.apartmentsPerFloor}</div>
+                    </div>
+                  )}
+                </div>
+                <button className="mt-4 text-blue-600 hover:text-blue-700 font-medium">
+                  Bütün parametrlər
+                </button>
+              </div>
+
+              {/* General Information */}
+              {complex.descriptionAz && (
+                <div className="bg-white rounded-lg shadow-sm p-6">
+                  <h2 className="text-2xl font-bold text-gray-900 mb-4">Ümumi məlumat</h2>
+                  <div className="text-gray-700 leading-relaxed">
+                    {showFullDescription ? (
+                      <p className="whitespace-pre-line">{complex.descriptionAz}</p>
+                    ) : (
+                      <p>{descriptionPreview}</p>
+                    )}
+                    {complex.descriptionAz.length > 300 && (
+                      <button
+                        onClick={() => setShowFullDescription(!showFullDescription)}
+                        className="mt-2 text-blue-600 hover:text-blue-700 font-medium"
+                      >
+                        {showFullDescription ? 'Daha az göstər' : 'Davamını oxu'}
+                      </button>
+                    )}
+                  </div>
+                  </div>
+                )}
+            </div>
+
+            {/* Location Section */}
+            <div className="bg-white rounded-lg shadow-sm p-6">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4">Yerləşmə</h2>
+              <div className="mb-4 flex gap-2">
+                <button
+                  onClick={() => setMapView('map')}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                    mapView === 'map'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  Xəritə
+                </button>
+                <button
+                  onClick={() => setMapView('satellite')}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                    mapView === 'satellite'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  Peyk
+                </button>
+              </div>
+              <div className="w-full h-96 bg-gray-100 rounded-lg overflow-hidden">
+                {mapUrl ? (
+                  <iframe
+                    src={mapView === 'satellite' && satelliteMapUrl ? satelliteMapUrl : mapUrl}
+                    width="100%"
+                    height="100%"
+                    style={{ border: 0 }}
+                    allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                ) : (
+                  <div className="flex items-center justify-center h-full text-gray-500">
+                    Xəritə məlumatı mövcud deyil
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Plans Table Section */}
+            <div id="plans-section" className="bg-white rounded-lg shadow-sm p-6">
+              <h2 className="text-2xl font-bold text-gray-900 mb-6">Planlar</h2>
+              
+              {/* Pricing Overview by Room Type */}
+              <div className="space-y-4 mb-6">
+                {availableRoomTypes.map((rooms) => {
+                  const minPrice = getMinPriceForRooms(rooms);
+                  if (!minPrice) return null;
+                  
+                  const planType = complex.apartmentTypes?.find((at) => at.bedrooms === rooms);
+                  const sizeRange = planType?.sizeMin && planType?.sizeMax
+                    ? `${planType.sizeMin.toFixed(2)} - ${planType.sizeMax.toFixed(2)} m²`
+                    : planType?.sizeMin
+                    ? `${planType.sizeMin.toFixed(2)} m²+`
+                    : null;
+                  
+                  return (
+                    <div key={rooms} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                      <div>
+                        <span className="text-lg font-medium text-gray-900">{rooms} otaqlılar</span>
+                        {sizeRange && (
+                          <span className="text-sm text-gray-600 ml-2">({sizeRange})</span>
+                        )}
+                      </div>
+                      <span className="text-xl font-bold text-blue-600">
+                        {formatPriceWithDecimal(minPrice)} AZN-dən
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              
+              {/* Filter Buttons */}
+              <div className="flex flex-wrap gap-2 mb-6">
+                <button
+                  onClick={() => {
+                    setPlanFilter('all');
+                    setPlanPage(1);
+                  }}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                    planFilter === 'all'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  Hamısı
+                </button>
+                {availableRoomTypes.map((rooms) => {
+                  const minPrice = getMinPriceForRooms(rooms);
+                  if (!minPrice) return null;
+                  
+                  return (
+                    <button
+                      key={rooms}
+                      onClick={() => {
+                        setPlanFilter(rooms.toString() as any);
+                        setPlanPage(1);
+                      }}
+                      className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                        planFilter === rooms.toString()
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {rooms} otaqlılar
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Plans Table */}
+              {paginatedPlans.length > 0 ? (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-gray-200">
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Plan</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Sahə</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Qiymət</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Təmir</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Sanitar qovşaq</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Eyvan</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paginatedPlans.map((plan) => {
+                          const areaDisplay = plan.areaMin && plan.areaMax
+                            ? `${plan.areaMin.toFixed(2)} - ${plan.areaMax.toFixed(2)}`
+                            : plan.area > 0
+                            ? plan.area.toFixed(2)
+                            : plan.areaMin
+                            ? `${plan.areaMin.toFixed(2)}+`
+                            : '0';
+                          
+                          return (
+                            <tr key={plan.id} className="border-b border-gray-100 hover:bg-gray-50">
+                              <td className="py-4 px-4">
+                                <div className="flex items-center gap-3">
+                                  {plan.imageUrl ? (
+                                    <img
+                                      src={plan.imageUrl}
+                                      alt={`${complex.nameAz || complex.name}, mənzilin planı - ${plan.bedrooms} otaqlı, ${areaDisplay} m²`}
+                                      className="w-16 h-16 object-cover rounded border border-gray-200"
+                                      onError={(e) => {
+                                        // Fallback to placeholder if image fails to load
+                                        (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="64" height="64"%3E%3Crect fill="%23f3f4f6" width="64" height="64"/%3E%3Ctext fill="%23999" font-family="sans-serif" font-size="10" dy="32" font-weight="bold" x="50%25" y="50%25" text-anchor="middle"%3EPlan%3C/text%3E%3C/svg%3E';
+                                      }}
+                                    />
+                                  ) : (
+                                    <div className="w-16 h-16 bg-gray-100 rounded border border-gray-200 flex items-center justify-center">
+                                      <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                      </svg>
+                                    </div>
+                                  )}
+                                  <div>
+                                    <div className="font-medium text-gray-900">
+                                      {plan.bedrooms} otaqlı
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-4 px-4 text-gray-700">{areaDisplay} m²</td>
+                              <td className="py-4 px-4">
+                                <div className="font-semibold text-gray-900">
+                                  {formatPriceWithDecimal(plan.price)} AZN-dən
+                                </div>
+                                {plan.pricePerM2 > 0 && (
+                                  <div className="text-sm text-gray-600">
+                                    {formatPriceWithDecimal(plan.pricePerM2)} AZN/m²-dən
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-4 px-4 text-gray-700">
+                                {plan.repairType ? getRepairTypeText({ propertyDetails: { repairType: plan.repairType, finishType: complex.finishType } } as any) : (complex.finishType === 'qara_suvaq' ? 'Qara suvaq' : '-')}
+                              </td>
+                              <td className="py-4 px-4 text-gray-700">
+                                {plan.bathrooms || '-'}
+                              </td>
+                              <td className="py-4 px-4 text-gray-700">
+                                {plan.balcony ? '1' : (plan.bathrooms !== undefined ? '0' : '-')}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination */}
+                  {planTotalPages > 1 && (
+                    <div className="flex justify-center gap-2 mt-6">
+                      <button
+                        onClick={() => setPlanPage((p) => Math.max(1, p - 1))}
+                        disabled={planPage === 1}
+                        className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
+                      </button>
+                      {Array.from({ length: planTotalPages }, (_, i) => i + 1).map((page) => (
+                        <button
+                          key={page}
+                          onClick={() => setPlanPage(page)}
+                          className={`px-3 py-2 border rounded-lg ${
+                            planPage === page
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'border-gray-300 hover:bg-gray-50'
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      <button
+                        onClick={() => setPlanPage((p) => Math.min(planTotalPages, p + 1))}
+                        disabled={planPage === planTotalPages}
+                        className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-center py-12 text-gray-500">
+                  Bu filtr üçün plan tapılmadı
+                </div>
+              )}
+            </div>
+
+            {/* Listings Section */}
+            <div id="listings-section" className="bg-white rounded-lg shadow-sm p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-2xl font-bold text-gray-900">
+                  {complex.nameAz || complex.name} YK üzrə elanlar
+                </h2>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-gray-600">Elan sayı: {filteredListings.length}</span>
+                  <select
+                    value={listingFilter}
+                    onChange={(e) => {
+                      setListingFilter(e.target.value as any);
+                      setListingPage(1);
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  >
+                    <option value="all">Hamısı</option>
+                    {availableRoomTypes.map((rooms) => (
+                      <option key={rooms} value={rooms.toString()}>
+                        {rooms} otaqlılar
+                      </option>
+                    ))}
+                  </select>
+                  <select className="px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                    <option>tarix üzrə</option>
+                  </select>
+                </div>
+              </div>
+
+              {paginatedListings.length > 0 ? (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {paginatedListings.map((listing) => (
+                      <ListingCard key={listing.id} listing={listing} />
+                    ))}
+                      </div>
+
+                  {/* Pagination */}
+                  {listingTotalPages > 1 && (
+                    <div className="flex justify-center gap-2 mt-6">
+                      <button
+                        onClick={() => setListingPage((p) => Math.max(1, p - 1))}
+                        disabled={listingPage === 1}
+                        className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
+                      </button>
+                      {Array.from({ length: listingTotalPages }, (_, i) => i + 1).map((page) => (
+                        <button
+                          key={page}
+                          onClick={() => setListingPage(page)}
+                          className={`px-3 py-2 border rounded-lg ${
+                            listingPage === page
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'border-gray-300 hover:bg-gray-50'
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      <button
+                        onClick={() => setListingPage((p) => Math.min(listingTotalPages, p + 1))}
+                        disabled={listingPage === listingTotalPages}
+                        className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-center py-12 text-gray-500">
+                  Bu filtr üçün elan tapılmadı
+              </div>
+            )}
+            </div>
+          </div>
+
+          {/* Right Column - Contact Box */}
+          <div className="lg:col-span-1">
+            <div className="bg-white rounded-lg shadow-sm p-6 sticky top-8">
+              {complex.logoUrl && (
+                <div className="mb-4">
+                  <img
+                    src={complex.logoUrl}
+                    alt={complex.name}
+                    className="h-16 object-contain"
+                  />
+        </div>
+              )}
+              
+              <h3 className="text-xl font-bold text-gray-900 mb-4">{complex.nameAz || complex.name}</h3>
+              
+              <div className="space-y-3 mb-6">
+                {listings.length > 0 && (() => {
+                  const areas = listings
+                    .map((l) => l.propertyDetails?.area || 0)
+                    .filter((a) => a > 0);
+                  const minArea = areas.length > 0 ? Math.min(...areas) : 0;
+                  const maxArea = areas.length > 0 ? Math.max(...areas) : 0;
+                  
+                  return minArea > 0 ? (
+                    <div>
+                      <div className="text-sm text-gray-600 mb-1">Sahə (m²)</div>
+                      <div className="text-lg font-semibold text-gray-900">
+                        {minArea.toFixed(2)} - {maxArea.toFixed(2)}
+                      </div>
+                    </div>
+                  ) : null;
+                })()}
+                {complex.priceRangeMin && (
+                  <div>
+                    <div className="text-sm text-gray-600 mb-1">Qiymət</div>
+                    <div className="text-lg font-semibold text-blue-600">
+                      {formatPrice(complex.priceRangeMin)} AZN-dən
+                    </div>
+                  </div>
+                )}
+                {complex.completionYear && (
+        <div>
+                    <div className="text-sm text-gray-600 mb-1">Təhvil tarixi</div>
+                    <div className="text-lg font-semibold text-gray-900">{complex.completionYear}</div>
+                  </div>
+                )}
+              </div>
+
+              {complex.workingHours && (
+                <div className="mb-6">
+                  <h4 className="font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    İş saatları
+                  </h4>
+                  <div className="text-sm text-gray-700 space-y-1">
+                    <p>Bazar ertəsi - Cümə: {complex.workingHours}</p>
+                    <p>Şənbə - Bazar: 10:00 - 17:00</p>
+                  </div>
+                </div>
+              )}
+
+              {complex.address && (
+                <div className="mb-6">
+                  <h4 className="font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    Ünvan
+                  </h4>
+                  <p className="text-sm text-gray-700">
+                    {complex.city && `${complex.city}, `}
+                    {complex.district && `${complex.district}, `}
+                    {complex.address}
+                  </p>
+                </div>
+              )}
+
+              {complex.contactPhone && (
+                <button
+                  onClick={() => {
+                    if (!showPhone) {
+                      setShowPhone(true);
+                    } else {
+                      window.location.href = `tel:${complex.contactPhone}`;
+                    }
+                  }}
+                  className="w-full px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium flex items-center justify-center gap-2"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                  </svg>
+                  {showPhone ? complex.contactPhone : `Nömrəni göstər ${maskPhoneNumber(complex.contactPhone)}`}
+                </button>
+              )}
+            </div>
+            </div>
         </div>
       </div>
     </div>

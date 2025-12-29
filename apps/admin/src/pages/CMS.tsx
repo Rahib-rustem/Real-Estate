@@ -21,6 +21,7 @@ import {
   EmailTemplate,
   SMSTemplate,
 } from '../lib/api';
+import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 
 type TabType = 'pages' | 'banners' | 'email' | 'sms';
 
@@ -228,6 +229,20 @@ function PageModal({
     status: page?.status || 'draft',
   });
   const [loading, setLoading] = useState(false);
+  const [activeLanguage, setActiveLanguage] = useState<Language>('az');
+
+  const hasContent = (lang: Language, field: 'title' | 'content') => {
+    if (field === 'title') {
+      if (lang === 'az') return !!formData.titleAz;
+      if (lang === 'ru') return !!formData.titleRu;
+      if (lang === 'en') return !!formData.titleEn;
+    } else if (field === 'content') {
+      if (lang === 'az') return !!formData.contentAz;
+      if (lang === 'ru') return !!formData.contentRu;
+      if (lang === 'en') return !!formData.contentEn;
+    }
+    return false;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -249,92 +264,101 @@ function PageModal({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
         <form onSubmit={handleSubmit}>
-          <div className="p-6 border-b">
-            <h3 className="text-lg font-bold">{page ? 'Edit Page' : 'Create Page'}</h3>
+          <div className="px-6 py-5 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50">
+            <h3 className="text-2xl font-bold text-gray-900">{page ? 'Edit Page' : 'Create Page'}</h3>
+            <p className="text-sm text-gray-600 mt-1">Səhifə məlumatlarını daxil edin</p>
           </div>
 
-          <div className="p-6 space-y-4">
+          <div className="p-6 space-y-6">
             <div>
-              <label className="block text-sm font-medium mb-1">Slug</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Slug</label>
               <input
                 type="text"
                 value={formData.slug}
                 onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
                 required
-                className="w-full border rounded px-3 py-2"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                placeholder="about-us"
+              />
+              <p className="text-xs text-gray-500 mt-1">URL-də istifadə olunacaq unikal identifikator</p>
+            </div>
+
+            {/* Title with Language Tabs */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-3">
+                Başlıq <span className="text-red-500">*</span>
+              </label>
+              <LanguageTabs
+                activeLanguage={activeLanguage}
+                onLanguageChange={setActiveLanguage}
+                hasContent={(lang) => hasContent(lang, 'title')}
+                accentColor="blue"
+              />
+              <LanguageInputField
+                label=""
+                activeLanguage={activeLanguage}
+                values={{
+                  az: formData.titleAz,
+                  ru: formData.titleRu,
+                  en: formData.titleEn,
+                }}
+                onChange={(lang, value) => {
+                  if (lang === 'az') setFormData({ ...formData, titleAz: value });
+                  if (lang === 'ru') setFormData({ ...formData, titleRu: value });
+                  if (lang === 'en') setFormData({ ...formData, titleEn: value });
+                }}
+                required={activeLanguage === 'az'}
+                placeholder={{
+                  az: 'Səhifə başlığı (Azərbaycan dilində)',
+                  ru: 'Заголовок страницы (на русском)',
+                  en: 'Page title (in English)',
+                }}
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Title (AZ)</label>
-                <input
-                  type="text"
-                  value={formData.titleAz}
-                  onChange={(e) => setFormData({ ...formData, titleAz: e.target.value })}
-                  required
-                  className="w-full border rounded px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Title (EN)</label>
-                <input
-                  type="text"
-                  value={formData.titleEn}
-                  onChange={(e) => setFormData({ ...formData, titleEn: e.target.value })}
-                  className="w-full border rounded px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Title (RU)</label>
-                <input
-                  type="text"
-                  value={formData.titleRu}
-                  onChange={(e) => setFormData({ ...formData, titleRu: e.target.value })}
-                  className="w-full border rounded px-3 py-2"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Content (AZ)</label>
-                <textarea
-                  value={formData.contentAz}
-                  onChange={(e) => setFormData({ ...formData, contentAz: e.target.value })}
-                  required
-                  rows={10}
-                  className="w-full border rounded px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Content (EN)</label>
-                <textarea
-                  value={formData.contentEn}
-                  onChange={(e) => setFormData({ ...formData, contentEn: e.target.value })}
-                  rows={10}
-                  className="w-full border rounded px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Content (RU)</label>
-                <textarea
-                  value={formData.contentRu}
-                  onChange={(e) => setFormData({ ...formData, contentRu: e.target.value })}
-                  rows={10}
-                  className="w-full border rounded px-3 py-2"
-                />
-              </div>
+            {/* Content with Language Tabs */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-3">
+                Məzmun <span className="text-red-500">*</span>
+              </label>
+              <LanguageTabs
+                activeLanguage={activeLanguage}
+                onLanguageChange={setActiveLanguage}
+                hasContent={(lang) => hasContent(lang, 'content')}
+                accentColor="indigo"
+              />
+              <LanguageInputField
+                label=""
+                activeLanguage={activeLanguage}
+                values={{
+                  az: formData.contentAz,
+                  ru: formData.contentRu,
+                  en: formData.contentEn,
+                }}
+                onChange={(lang, value) => {
+                  if (lang === 'az') setFormData({ ...formData, contentAz: value });
+                  if (lang === 'ru') setFormData({ ...formData, contentRu: value });
+                  if (lang === 'en') setFormData({ ...formData, contentEn: value });
+                }}
+                required={activeLanguage === 'az'}
+                type="textarea"
+                rows={10}
+                placeholder={{
+                  az: 'Səhifə məzmunu (Azərbaycan dilində)',
+                  ru: 'Содержание страницы (на русском)',
+                  en: 'Page content (in English)',
+                }}
+              />
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1">Status</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Status</label>
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                className="w-full border rounded px-3 py-2"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all cursor-pointer"
               >
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
@@ -342,20 +366,31 @@ function PageModal({
             </div>
           </div>
 
-          <div className="p-6 border-t flex gap-3">
+          <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 border rounded hover:bg-gray-50"
+              disabled={loading}
+              className="flex-1 px-6 py-2.5 border-2 border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+              className="flex-1 px-6 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              {loading ? 'Saving...' : 'Save'}
+              {loading ? (
+                <>
+                  <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Saving...
+                </>
+              ) : (
+                'Save'
+              )}
             </button>
           </div>
         </form>

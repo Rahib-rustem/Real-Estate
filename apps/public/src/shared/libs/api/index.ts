@@ -476,6 +476,7 @@ export interface ApartmentType {
   sizeMax?: number;
   priceMin?: number;
   priceMax?: number;
+  imageUrl?: string;
 }
 
 export interface FinancingOption {
