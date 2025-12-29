@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { getResidentialComplex, getResidentialComplexListings, ResidentialComplex, ListingResponse } from '@/shared/libs/api';
+import { getResidentialComplex, getResidentialComplexListings, ResidentialComplex } from '@/shared/libs/api';
 import { ListingCard } from '@/shared/components/listings';
-import { MediaType } from '@apartments/shared';
+import { MediaType, ListingResponse } from '@apartments/shared';
 
 export default function ComplexDetailPage() {
   const params = useParams();
@@ -22,6 +22,8 @@ export default function ComplexDetailPage() {
   const [showPhone, setShowPhone] = useState(false);
   const [planPage, setPlanPage] = useState(1);
   const [listingPage, setListingPage] = useState(1);
+  const [selectedPlan, setSelectedPlan] = useState<PlanItem | null>(null);
+  const [listingSort, setListingSort] = useState<string>('date');
   const itemsPerPage = 6;
 
   useEffect(() => {
@@ -56,17 +58,29 @@ export default function ComplexDetailPage() {
     return price.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   };
 
-  const getRepairTypeText = (listing: ListingResponse) => {
-    const repairType = listing.propertyDetails?.repairType;
-    const finishType = listing.propertyDetails?.finishType || complex?.finishType;
+  const getRepairTypeText = (listing?: ListingResponse, planItem?: PlanItem) => {
+    const renovationStatus = listing?.propertyDetails?.renovationStatus;
+    const finishType = complex?.finishType;
     
-    if (repairType === 'unrepaired') {
-      if (finishType === 'rough' || finishType === 'qara_suvaq') return 'Qara suvaq';
-      return 'Təmirsiz';
+    // For plan items from apartmentTypes, use complex finishType
+    if (planItem?.isFromApartmentType) {
+      if (finishType === 'qara_suvaq') return 'Qara suvaq';
+      if (finishType === 'fully_finished') return 'Tam təmirli';
+      if (finishType === 'raw') return 'Xam';
+      // Default for White Garden type complexes
+      return 'Ağ suvaq';
     }
-    if (repairType === 'renovated' || repairType === 'repaired') return 'Təmirli';
+    
+    // For listings
+    if (renovationStatus === 'renovated') return 'Təmirli';
+    if (renovationStatus === 'not_renovated') {
+      if (finishType === 'qara_suvaq') return 'Qara suvaq';
+      return 'Ağ suvaq';
+    }
+    
     if (finishType === 'rough' || finishType === 'qara_suvaq') return 'Qara suvaq';
-    return 'Təmirli';
+    if (finishType === 'fully_finished') return 'Tam təmirli';
+    return 'Ağ suvaq';
   };
 
   const maskPhoneNumber = (phone: string) => {
@@ -116,7 +130,7 @@ export default function ComplexDetailPage() {
     imageUrl?: string;
     repairType?: string;
     bathrooms?: number;
-    balcony?: boolean;
+    balcony?: number;
     isFromApartmentType?: boolean;
   };
 
@@ -135,16 +149,18 @@ export default function ComplexDetailPage() {
       price,
       pricePerM2,
       imageUrl: at.imageUrl,
+      bathrooms: at.bathrooms,
+      balcony: at.balcony,
       isFromApartmentType: true,
     };
   });
 
   // Convert listings to plan items
-  const plansFromListings: PlanItem[] = listings.map((listing) => {
+  const plansFromListings: PlanItem[] = listings.map((listing: ListingResponse) => {
     const area = listing.propertyDetails?.area || 0;
     const price = listing.price || 0;
     const pricePerM2 = area > 0 && price > 0 ? price / area : 0;
-    const floorPlanImage = listing.media?.find((m) => m.type === MediaType.FLOORPLAN);
+    const floorPlanImage = listing.media?.find((m: any) => m.type === MediaType.FLOORPLAN);
     const planImage = floorPlanImage || listing.media?.[0];
     
     return {
@@ -154,9 +170,6 @@ export default function ComplexDetailPage() {
       price,
       pricePerM2,
       imageUrl: planImage?.url,
-      repairType: listing.propertyDetails?.repairType,
-      bathrooms: listing.propertyDetails?.bathrooms,
-      balcony: listing.propertyDetails?.balcony,
       isFromApartmentType: false,
     };
   });
@@ -178,9 +191,25 @@ export default function ComplexDetailPage() {
     ? allPlans 
     : plansByRooms[planFilter] || [];
 
-  const filteredListings = listingFilter === 'all'
+  let filteredListings = listingFilter === 'all'
     ? listings
-    : plansByRooms[listingFilter] || [];
+    : listings.filter((l) => l.propertyDetails?.roomCount?.toString() === listingFilter);
+
+  // Sort listings
+  filteredListings = [...filteredListings].sort((a, b) => {
+    switch (listingSort) {
+      case 'date':
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      case 'area_asc':
+        return (a.propertyDetails?.area || 0) - (b.propertyDetails?.area || 0);
+      case 'price_asc':
+        return (a.price || 0) - (b.price || 0);
+      case 'price_desc':
+        return (b.price || 0) - (a.price || 0);
+      default:
+        return 0;
+    }
+  });
 
   // Pagination for plans
   const planStartIndex = (planPage - 1) * itemsPerPage;
@@ -632,7 +661,11 @@ export default function ComplexDetailPage() {
                             : '0';
                           
                           return (
-                            <tr key={plan.id} className="border-b border-gray-100 hover:bg-gray-50">
+                            <tr 
+                              key={plan.id} 
+                              className="border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
+                              onClick={() => setSelectedPlan(plan)}
+                            >
                               <td className="py-4 px-4">
                                 <div className="flex items-center gap-3">
                                   {plan.imageUrl ? (
@@ -641,7 +674,6 @@ export default function ComplexDetailPage() {
                                       alt={`${complex.nameAz || complex.name}, mənzilin planı - ${plan.bedrooms} otaqlı, ${areaDisplay} m²`}
                                       className="w-16 h-16 object-cover rounded border border-gray-200"
                                       onError={(e) => {
-                                        // Fallback to placeholder if image fails to load
                                         (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="64" height="64"%3E%3Crect fill="%23f3f4f6" width="64" height="64"/%3E%3Ctext fill="%23999" font-family="sans-serif" font-size="10" dy="32" font-weight="bold" x="50%25" y="50%25" text-anchor="middle"%3EPlan%3C/text%3E%3C/svg%3E';
                                       }}
                                     />
@@ -652,10 +684,8 @@ export default function ComplexDetailPage() {
                                       </svg>
                                     </div>
                                   )}
-                                  <div>
-                                    <div className="font-medium text-gray-900">
-                                      {plan.bedrooms} otaqlı
-                                    </div>
+                                  <div className="font-medium text-gray-900">
+                                    {plan.bedrooms} otaqlı
                                   </div>
                                 </div>
                               </td>
@@ -671,13 +701,13 @@ export default function ComplexDetailPage() {
                                 )}
                               </td>
                               <td className="py-4 px-4 text-gray-700">
-                                {plan.repairType ? getRepairTypeText({ propertyDetails: { repairType: plan.repairType, finishType: complex.finishType } } as any) : (complex.finishType === 'qara_suvaq' ? 'Qara suvaq' : '-')}
+                                {getRepairTypeText(undefined, plan)}
                               </td>
                               <td className="py-4 px-4 text-gray-700">
                                 {plan.bathrooms || '-'}
                               </td>
                               <td className="py-4 px-4 text-gray-700">
-                                {plan.balcony ? '1' : (plan.bathrooms !== undefined ? '0' : '-')}
+                                {plan.balcony !== undefined ? plan.balcony : '-'}
                               </td>
                             </tr>
                           );
@@ -732,31 +762,59 @@ export default function ComplexDetailPage() {
 
             {/* Listings Section */}
             <div id="listings-section" className="bg-white rounded-lg shadow-sm p-6">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between mb-6">
                 <h2 className="text-2xl font-bold text-gray-900">
                   {complex.nameAz || complex.name} YK üzrə elanlar
                 </h2>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-4">
                   <span className="text-sm text-gray-600">Elan sayı: {filteredListings.length}</span>
-                  <select
-                    value={listingFilter}
+                  <select 
+                    value={listingSort}
                     onChange={(e) => {
-                      setListingFilter(e.target.value as any);
+                      setListingSort(e.target.value);
                       setListingPage(1);
                     }}
                     className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
                   >
-                    <option value="all">Hamısı</option>
-                    {availableRoomTypes.map((rooms) => (
-                      <option key={rooms} value={rooms.toString()}>
-                        {rooms} otaqlılar
-                      </option>
-                    ))}
-                  </select>
-                  <select className="px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                    <option>tarix üzrə</option>
+                    <option value="date">tarix üzrə</option>
+                    <option value="area_asc">sahə üzrə</option>
+                    <option value="price_asc">qiymət üzrə (ucuzdan bahaya)</option>
+                    <option value="price_desc">qiymət üzrə (bahadan ucuza)</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Filter Buttons */}
+              <div className="flex flex-wrap gap-2 mb-6">
+                <button
+                  onClick={() => {
+                    setListingFilter('all');
+                    setListingPage(1);
+                  }}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                    listingFilter === 'all'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  Hamısı
+                </button>
+                {availableRoomTypes.map((rooms) => (
+                  <button
+                    key={rooms}
+                    onClick={() => {
+                      setListingFilter(rooms.toString() as any);
+                      setListingPage(1);
+                    }}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                      listingFilter === rooms.toString()
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    {rooms} otaqlılar
+                  </button>
+                ))}
               </div>
 
               {paginatedListings.length > 0 ? (
@@ -913,6 +971,124 @@ export default function ComplexDetailPage() {
             </div>
         </div>
       </div>
+
+      {/* Plan Details Modal */}
+      {selectedPlan && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setSelectedPlan(null)}>
+          <div className="bg-white rounded-lg max-w-6xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between z-10">
+              <h3 className="text-2xl font-bold text-gray-900">Planlar</h3>
+              <button
+                onClick={() => setSelectedPlan(null)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 p-6">
+              {/* Left Column - Floor Plan Image */}
+              <div>
+                {selectedPlan.imageUrl ? (
+                  <div className="relative">
+                    <img
+                      src={selectedPlan.imageUrl}
+                      alt={`${complex.nameAz || complex.name}, mənzilin planı - ${selectedPlan.bedrooms} otaqlı`}
+                      className="w-full h-auto rounded-lg border border-gray-200"
+                    />
+                    {selectedPlan.imageUrl && (
+                      <div className="mt-4">
+                        <img
+                          src={selectedPlan.imageUrl}
+                          alt="Thumbnail"
+                          className="w-24 h-24 object-cover rounded border border-gray-200"
+                        />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="w-full h-96 bg-gray-100 rounded-lg border border-gray-200 flex items-center justify-center">
+                    <svg className="w-16 h-16 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Column - Plan Details */}
+              <div>
+                <h4 className="text-2xl font-bold text-gray-900 mb-6">
+                  {selectedPlan.bedrooms} otaqlılar {(() => {
+                    const areaDisplay = selectedPlan.areaMin && selectedPlan.areaMax
+                      ? `${selectedPlan.areaMin.toFixed(1)} - ${selectedPlan.areaMax.toFixed(1)}`
+                      : selectedPlan.area > 0
+                      ? selectedPlan.area.toFixed(1)
+                      : selectedPlan.areaMin
+                      ? `${selectedPlan.areaMin.toFixed(1)}+`
+                      : '0';
+                    return `${areaDisplay} m²`;
+                  })()}
+                </h4>
+
+                <div className="space-y-4 mb-6">
+                  <div>
+                    <div className="text-sm text-gray-600 mb-1">Qiymət</div>
+                    <div className="text-xl font-bold text-gray-900">
+                      {formatPriceWithDecimal(selectedPlan.price)} AZN-dən
+                    </div>
+                  </div>
+                  {selectedPlan.pricePerM2 > 0 && (
+                    <div>
+                      <div className="text-sm text-gray-600 mb-1">1 m² üçün qiymət</div>
+                      <div className="text-lg font-semibold text-gray-900">
+                        {formatPriceWithDecimal(selectedPlan.pricePerM2)} AZN/m²-dən
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <div className="text-sm text-gray-600 mb-1">Təmir</div>
+                    <div className="text-lg font-semibold text-gray-900">
+                      {getRepairTypeText(undefined, selectedPlan)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-gray-600 mb-1">Sanitar qovşaq</div>
+                    <div className="text-lg font-semibold text-gray-900">
+                      {selectedPlan.bathrooms || '-'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-gray-600 mb-1">Eyvan</div>
+                    <div className="text-lg font-semibold text-gray-900">
+                      {selectedPlan.balcony !== undefined ? selectedPlan.balcony : '-'}
+                    </div>
+                  </div>
+                </div>
+
+                {complex.contactPhone && (
+                  <button
+                    onClick={() => {
+                      if (!showPhone) {
+                        setShowPhone(true);
+                      } else {
+                        window.location.href = `tel:${complex.contactPhone}`;
+                      }
+                    }}
+                    className="w-full px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium flex items-center justify-center gap-2"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                    </svg>
+                    {showPhone ? complex.contactPhone : `Nömrəni göstər ${maskPhoneNumber(complex.contactPhone)}`}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

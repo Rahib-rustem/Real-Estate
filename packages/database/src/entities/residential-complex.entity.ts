@@ -17,6 +17,8 @@ export interface ApartmentType {
   priceMin?: number; // Minimum price
   priceMax?: number; // Maximum price
   imageUrl?: string; // Floor plan image URL
+  bathrooms?: number; // Number of bathrooms (Sanitar qovşaq)
+  balcony?: number; // Number of balconies (Eyvan)
 }
 
 // Financing option interface

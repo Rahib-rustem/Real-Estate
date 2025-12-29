@@ -1164,7 +1164,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                       ...formData,
                       apartmentTypes: [
                         ...formData.apartmentTypes,
-                        { bedrooms: 1, sizeMin: 0, sizeMax: 0, priceMin: 0, priceMax: 0, imageUrl: '' },
+                        { bedrooms: 1, sizeMin: 0, sizeMax: 0, priceMin: 0, priceMax: 0, imageUrl: '', bathrooms: 1, balcony: 0 },
                       ],
                     });
                   }}
@@ -1274,6 +1274,36 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                           onChange={(e) => {
                             const newPlans = [...formData.apartmentTypes];
                             newPlans[index] = { ...plan, priceMax: parseFloat(e.target.value) || 0 };
+                            setFormData({ ...formData, apartmentTypes: newPlans });
+                          }}
+                          className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all"
+                          placeholder="0"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">Sanitar qovşaq</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={plan.bathrooms || ''}
+                          onChange={(e) => {
+                            const newPlans = [...formData.apartmentTypes];
+                            newPlans[index] = { ...plan, bathrooms: parseInt(e.target.value) || 0 };
+                            setFormData({ ...formData, apartmentTypes: newPlans });
+                          }}
+                          className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all"
+                          placeholder="1"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">Eyvan</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={plan.balcony || ''}
+                          onChange={(e) => {
+                            const newPlans = [...formData.apartmentTypes];
+                            newPlans[index] = { ...plan, balcony: parseInt(e.target.value) || 0 };
                             setFormData({ ...formData, apartmentTypes: newPlans });
                           }}
                           className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all"
