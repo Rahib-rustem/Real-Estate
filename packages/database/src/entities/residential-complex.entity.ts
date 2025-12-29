@@ -57,6 +57,15 @@ export class ResidentialComplex {
   @Column({ name: 'developer_name', nullable: true })
   developerName?: string; // Developer/builder name
 
+  @Column({ name: 'developer_description', type: 'text', nullable: true })
+  developerDescription?: string; // Developer company description (EN)
+
+  @Column({ name: 'developer_description_az', type: 'text', nullable: true })
+  developerDescriptionAz?: string; // Developer company description (AZ)
+
+  @Column({ name: 'developer_description_ru', type: 'text', nullable: true })
+  developerDescriptionRu?: string; // Developer company description (RU)
+
   @Column({ name: 'logo_url', nullable: true })
   logoUrl?: string; // Complex or developer logo
 
@@ -143,6 +152,15 @@ export class ResidentialComplex {
 
   @Column({ name: 'landmark_nearby', nullable: true })
   landmarkNearby?: string; // Nearby landmark (e.g., "Near Heydar Aliyev Center")
+
+  @Column({ name: 'location_description', type: 'text', nullable: true })
+  locationDescription?: string; // Location area description (EN)
+
+  @Column({ name: 'location_description_az', type: 'text', nullable: true })
+  locationDescriptionAz?: string; // Location area description (AZ)
+
+  @Column({ name: 'location_description_ru', type: 'text', nullable: true })
+  locationDescriptionRu?: string; // Location area description (RU)
 
   @Column({ name: 'view_count', default: 0 })
   viewCount: number; // Number of views

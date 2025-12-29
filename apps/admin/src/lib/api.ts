@@ -1625,6 +1625,9 @@ export interface ResidentialComplex {
   descriptionAz?: string;
   descriptionRu?: string;
   developerName?: string;
+  developerDescription?: string;
+  developerDescriptionAz?: string;
+  developerDescriptionRu?: string;
   logoUrl?: string;
   coverImageUrl?: string;
   images?: string[];
@@ -1633,6 +1636,9 @@ export interface ResidentialComplex {
   address?: string;
   lat?: number;
   lng?: number;
+  locationDescription?: string;
+  locationDescriptionAz?: string;
+  locationDescriptionRu?: string;
   totalBuildings?: number;
   totalApartments?: number;
   totalFloors?: number;
@@ -1668,6 +1674,9 @@ export interface CreateResidentialComplexDto {
   descriptionAz?: string;
   descriptionRu?: string;
   developerName?: string;
+  developerDescription?: string;
+  developerDescriptionAz?: string;
+  developerDescriptionRu?: string;
   logoUrl?: string;
   coverImageUrl?: string;
   images?: string[];
@@ -1676,6 +1685,9 @@ export interface CreateResidentialComplexDto {
   address?: string;
   lat?: number;
   lng?: number;
+  locationDescription?: string;
+  locationDescriptionAz?: string;
+  locationDescriptionRu?: string;
   totalBuildings?: number;
   totalApartments?: number;
   totalFloors?: number;
@@ -1706,6 +1718,9 @@ export interface UpdateResidentialComplexDto {
   descriptionAz?: string;
   descriptionRu?: string;
   developerName?: string;
+  developerDescription?: string;
+  developerDescriptionAz?: string;
+  developerDescriptionRu?: string;
   logoUrl?: string;
   coverImageUrl?: string;
   images?: string[];
@@ -1714,6 +1729,9 @@ export interface UpdateResidentialComplexDto {
   address?: string;
   lat?: number;
   lng?: number;
+  locationDescription?: string;
+  locationDescriptionAz?: string;
+  locationDescriptionRu?: string;
   totalBuildings?: number;
   totalApartments?: number;
   totalFloors?: number;

@@ -13,6 +13,7 @@ import {
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { ImageUpload } from '../components/ImageUpload';
+import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 
 export function ResidentialComplexes() {
   const { t } = useI18n();
@@ -267,6 +268,9 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     descriptionAz: complex?.descriptionAz || '',
     descriptionRu: complex?.descriptionRu || '',
     developerName: complex?.developerName || '',
+    developerDescription: complex?.developerDescription || '',
+    developerDescriptionAz: complex?.developerDescriptionAz || '',
+    developerDescriptionRu: complex?.developerDescriptionRu || '',
     logoUrl: complex?.logoUrl || '',
     coverImageUrl: complex?.coverImageUrl || '',
     images: complex?.images || [],
@@ -275,6 +279,9 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     address: complex?.address || '',
     lat: complex?.lat || 0,
     lng: complex?.lng || 0,
+    locationDescription: complex?.locationDescription || '',
+    locationDescriptionAz: complex?.locationDescriptionAz || '',
+    locationDescriptionRu: complex?.locationDescriptionRu || '',
     totalBuildings: complex?.totalBuildings || 0,
     totalApartments: complex?.totalApartments || 0,
     totalFloors: complex?.totalFloors || '',
@@ -325,7 +332,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     en: 'English',
   };
 
-  const hasContent = (lang: Language, field: 'name' | 'description') => {
+  const hasContent = (lang: Language, field: 'name' | 'description' | 'developerDescription' | 'locationDescription') => {
     if (field === 'name') {
       if (lang === 'az') return !!formData.nameAz;
       if (lang === 'ru') return !!formData.nameRu;
@@ -334,6 +341,14 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
       if (lang === 'az') return !!formData.descriptionAz;
       if (lang === 'ru') return !!formData.descriptionRu;
       if (lang === 'en') return !!formData.description;
+    } else if (field === 'developerDescription') {
+      if (lang === 'az') return !!formData.developerDescriptionAz;
+      if (lang === 'ru') return !!formData.developerDescriptionRu;
+      if (lang === 'en') return !!formData.developerDescription;
+    } else if (field === 'locationDescription') {
+      if (lang === 'az') return !!formData.locationDescriptionAz;
+      if (lang === 'ru') return !!formData.locationDescriptionRu;
+      if (lang === 'en') return !!formData.locationDescription;
     }
     return false;
   };
@@ -506,6 +521,39 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     </div>
                   </div>
 
+                  {/* Developer Description with Language Tabs */}
+                  <div className="mt-6 pt-6 border-t border-gray-200">
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">İnşaatçı haqqında</label>
+                    <LanguageTabs
+                      activeLanguage={activeLanguage}
+                      onLanguageChange={setActiveLanguage}
+                      hasContent={(lang) => hasContent(lang, 'developerDescription')}
+                      accentColor="indigo"
+                    />
+                    <LanguageInputField
+                      label=""
+                      activeLanguage={activeLanguage}
+                      values={{
+                        az: formData.developerDescriptionAz,
+                        ru: formData.developerDescriptionRu,
+                        en: formData.developerDescription,
+                      }}
+                      onChange={(lang, value) => {
+                        if (lang === 'az') setFormData({ ...formData, developerDescriptionAz: value });
+                        if (lang === 'ru') setFormData({ ...formData, developerDescriptionRu: value });
+                        if (lang === 'en') setFormData({ ...formData, developerDescription: value });
+                      }}
+                      type="textarea"
+                      rows={4}
+                      placeholder={{
+                        az: 'Məsələn: "Azərbuild" şirkəti 10 ildən artıqdır ki, tikinti sahəsində fəaliyyət göstərir və beynəlxalq standartlara cavab verən premium klass binalar inşa edir. Biz şəhərin memarlığına uyğun, sakinlər üçün tam rahat və təhlükəsiz yaşayış komplekslərini təqdim edirik.',
+                        ru: 'Например: Компания "Azərbuild" более 10 лет работает в строительной сфере и строит здания премиум-класса, отвечающие международным стандартам. Мы предлагаем комфортные и безопасные жилые комплексы для жильцов.',
+                        en: 'Example: "Azərbuild" company has been operating in the construction industry for more than 10 years and builds premium-class buildings that meet international standards. We offer completely comfortable and safe residential complexes for residents.',
+                      }}
+                    />
+                    <p className="text-xs text-gray-500 mt-2">İnşaat şirkətinin fəaliyyəti, təcrübəsi və uğurları haqqında məlumat</p>
+                  </div>
+
                   {/* Image Uploads */}
                   <div className="mt-6 pt-6 border-t border-gray-200">
                     <h4 className="text-sm font-semibold text-gray-700 mb-4">Şəkillər</h4>
@@ -656,6 +704,39 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                       />
                       <p className="text-xs text-gray-500 mt-1">İstifadəçilərə yerini tapmağa kömək edər</p>
                     </div>
+                  </div>
+
+                  {/* Location Description with Language Tabs */}
+                  <div className="mt-6 pt-6 border-t border-gray-200">
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">Yerləşmə haqqında</label>
+                    <LanguageTabs
+                      activeLanguage={activeLanguage}
+                      onLanguageChange={setActiveLanguage}
+                      hasContent={(lang) => hasContent(lang, 'locationDescription')}
+                      accentColor="green"
+                    />
+                    <LanguageInputField
+                      label=""
+                      activeLanguage={activeLanguage}
+                      values={{
+                        az: formData.locationDescriptionAz,
+                        ru: formData.locationDescriptionRu,
+                        en: formData.locationDescription,
+                      }}
+                      onChange={(lang, value) => {
+                        if (lang === 'az') setFormData({ ...formData, locationDescriptionAz: value });
+                        if (lang === 'ru') setFormData({ ...formData, locationDescriptionRu: value });
+                        if (lang === 'en') setFormData({ ...formData, locationDescription: value });
+                      }}
+                      type="textarea"
+                      rows={4}
+                      placeholder={{
+                        az: 'Məsələn: Premium yaşayış kompleksi Bakının ən prestijli ərazilərindən birində, parklar və yaşıllıq zonası ilə əhatə olunan, inkişaf etmiş infrastruktur sahəsində yerləşir. Ərazidə mağazalar, məktəblər və nəqliyyat dayanacaqları mövcuddur.',
+                        ru: 'Например: Премиум жилой комплекс расположен в одном из самых престижных районов Баку, в окружении парков и зеленых зон, в районе с развитой инфраструктурой. В районе есть магазины, школы и транспортные остановки.',
+                        en: 'Example: Premium residential complex is located in one of the most prestigious areas of Baku, surrounded by parks and green areas, in an area with developed infrastructure. The area has shops, schools and transport stops.',
+                      }}
+                    />
+                    <p className="text-xs text-gray-500 mt-2">Kompleksin yerləşdiyi ərazi, infrastruktur və ətraf mühit haqqında məlumat</p>
                   </div>
                 </div>
               )}
