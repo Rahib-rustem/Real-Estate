@@ -50,9 +50,8 @@ export class TransactionsAdminService {
 
     const queryBuilder = this.transactionRepository
       .createQueryBuilder('transaction')
-      .leftJoinAndSelect('transaction.customer', 'customer')
-      .leftJoinAndSelect('transaction.listing', 'listing')
-      .leftJoinAndSelect('transaction.promotion', 'promotion');
+      .leftJoinAndSelect('transaction.user', 'user')
+      .leftJoinAndSelect('transaction.listing', 'listing');
 
     // Apply filters
     if (filters.status) {
@@ -75,14 +74,14 @@ export class TransactionsAdminService {
     }
 
     if (filters.customerId) {
-      queryBuilder.andWhere('transaction.customerId = :customerId', {
-        customerId: filters.customerId,
+      queryBuilder.andWhere('transaction.userId = :userId', {
+        userId: filters.customerId,
       });
     }
 
     if (filters.search) {
       queryBuilder.andWhere(
-        '(transaction.stripePaymentIntentId LIKE :search OR customer.email LIKE :search OR customer.phone LIKE :search)',
+        '(transaction.paymentIntentId LIKE :search OR user.mobileNumber LIKE :search)',
         { search: `%${filters.search}%` },
       );
     }
@@ -259,7 +258,7 @@ export class TransactionsAdminService {
     const queryBuilder = this.refundRepository
       .createQueryBuilder('refund')
       .leftJoinAndSelect('refund.transaction', 'transaction')
-      .leftJoinAndSelect('transaction.customer', 'customer')
+      .leftJoinAndSelect('transaction.user', 'user')
       .leftJoinAndSelect('refund.initiatedBy', 'initiatedBy');
 
     if (filters.status) {

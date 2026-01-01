@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { getFeaturedResidentialComplexes, ResidentialComplex } from '@/shared/libs/api';
 import { Carousel } from '@/shared/components/carousel';
@@ -99,8 +99,13 @@ function ComplexCard({ complex }: { complex: ResidentialComplex }) {
 export function ResidentialComplexes() {
   const [complexes, setComplexes] = useState<ResidentialComplex[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadedRef = useRef(false); // Prevent duplicate calls
 
   useEffect(() => {
+    // Prevent duplicate API calls
+    if (loadedRef.current) return;
+    loadedRef.current = true;
+
     async function loadComplexes() {
       try {
         setLoading(true);

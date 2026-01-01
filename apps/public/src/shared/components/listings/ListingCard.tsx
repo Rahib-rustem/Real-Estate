@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ListingResponse, ListingType } from '@apartments/shared';
 import { useFavorites } from '@/shared/hooks/favorites';
+import { PromotionBadge } from './PromotionBadge';
 
 interface ListingCardProps {
   listing: ListingResponse;
@@ -136,17 +137,12 @@ export function ListingCard({ listing }: ListingCardProps) {
               />
             </svg>
           </button>
-          {/* Premium Icon - Bottom Right Corner (like bina.az) */}
-          {(isFeatured || isTopPlacement) && (
-            <div className="absolute bottom-2 right-2 z-10">
-              <svg width="50" height="50" viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="25" cy="25" r="25" fill="#FFD700" opacity="0.95"/>
-                <path d="M25 10L28.09 19.85H38.18L30.05 25.65L33.14 35.5L25 29.7L16.86 35.5L19.95 25.65L11.82 19.85H21.91L25 10Z" fill="white"/>
-              </svg>
-            </div>
-          )}
-          {/* Top Right Badges */}
-          <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
+          {/* Promotion Badges */}
+          {isTopPlacement && <PromotionBadge type="top_placement" position="top-right" />}
+          {isFeatured && !isTopPlacement && <PromotionBadge type="featured" position="top-right" />}
+
+          {/* Other Badges (Kompleks, Agentlik) - stacked below promotion badge if present */}
+          <div className={`absolute ${(isTopPlacement || isFeatured) ? 'top-14' : 'top-2'} right-2 flex flex-col gap-1 z-10`}>
             {isFromComplex && (
               <div className="bg-green-600 text-white px-2 py-1 rounded text-xs font-medium">
                 Kompleks

@@ -17,7 +17,7 @@ import {
   ListingGrid,
   AdvancedFilters,
 } from '../components';
-import { ResidentialComplexes, AgencyListings } from '@/modules/homepage/components';
+import { ResidentialComplexes, VIPListings, PremiumListings, AgencyListings } from '@/modules/homepage/components';
 
 export default function HomeView() {
   const pathname = usePathname();
@@ -339,6 +339,8 @@ export default function HomeView() {
 
       {/* Homepage Sections */}
       <ResidentialComplexes />
+      <VIPListings />
+      <PremiumListings />
       <AgencyListings />
 
       <ListingGrid

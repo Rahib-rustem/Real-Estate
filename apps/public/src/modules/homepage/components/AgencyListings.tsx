@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { getAllAgencyListings, ListingResponse } from '@/shared/libs/api';
 import { Carousel } from '@/shared/components/carousel';
@@ -9,8 +9,13 @@ import { ListingCard } from '@/shared/components/listings';
 export function AgencyListings() {
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadedRef = useRef(false); // Prevent duplicate calls
 
   useEffect(() => {
+    // Prevent duplicate API calls
+    if (loadedRef.current) return;
+    loadedRef.current = true;
+
     async function loadAgencyListings() {
       try {
         setLoading(true);

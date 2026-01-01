@@ -779,5 +779,63 @@ export class ListingsService {
 
     return Promise.all(sortedListings.map(listing => this.toResponse(listing)));
   }
+
+  /**
+   * Get VIP listings (TOP_PLACEMENT promotions)
+   * Returns listings with active TOP_PLACEMENT promotions for homepage VIP section
+   */
+  async getVIPListings(limit: number = 12): Promise<ListingResponse[]> {
+    const vipIds = await this.promotionService.getPromotedListings(
+      PromotionType.TOP_PLACEMENT,
+      limit,
+    );
+
+    if (vipIds.length === 0) {
+      return [];
+    }
+
+    // Fetch full listing data
+    const listings = await this.listingsRepository.find({
+      where: { id: In(vipIds), status: ListingStatus.PUBLISHED },
+      relations: ['address', 'media', 'owner', 'promotions'],
+      take: limit,
+    });
+
+    // Maintain order from promotion service
+    const sortedListings = vipIds
+      .map(id => listings.find(l => l.id === id))
+      .filter(Boolean);
+
+    return Promise.all(sortedListings.map(listing => this.toResponse(listing)));
+  }
+
+  /**
+   * Get Premium listings (FEATURED promotions)
+   * Returns listings with active FEATURED promotions for homepage Premium section
+   */
+  async getPremiumListings(limit: number = 12): Promise<ListingResponse[]> {
+    const premiumIds = await this.promotionService.getPromotedListings(
+      PromotionType.FEATURED,
+      limit,
+    );
+
+    if (premiumIds.length === 0) {
+      return [];
+    }
+
+    // Fetch full listing data
+    const listings = await this.listingsRepository.find({
+      where: { id: In(premiumIds), status: ListingStatus.PUBLISHED },
+      relations: ['address', 'media', 'owner', 'promotions'],
+      take: limit,
+    });
+
+    // Maintain order from promotion service
+    const sortedListings = premiumIds
+      .map(id => listings.find(l => l.id === id))
+      .filter(Boolean);
+
+    return Promise.all(sortedListings.map(listing => this.toResponse(listing)));
+  }
 }
 

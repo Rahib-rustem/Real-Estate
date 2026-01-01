@@ -62,6 +62,24 @@ export class ListingsController {
     return this.listingsService.getFeaturedListings(maxLimit);
   }
 
+  @Get('vip')
+  @Public()
+  @ApiOperation({ summary: 'Get VIP listings (TOP_PLACEMENT promotions) for homepage (public)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12)' })
+  async getVIPListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
+    const maxLimit = limit ? parseInt(limit, 10) : 12;
+    return this.listingsService.getVIPListings(maxLimit);
+  }
+
+  @Get('premium')
+  @Public()
+  @ApiOperation({ summary: 'Get Premium listings (FEATURED promotions) for homepage (public)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12)' })
+  async getPremiumListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
+    const maxLimit = limit ? parseInt(limit, 10) : 12;
+    return this.listingsService.getPremiumListings(maxLimit);
+  }
+
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Get listing by ID (public)' })

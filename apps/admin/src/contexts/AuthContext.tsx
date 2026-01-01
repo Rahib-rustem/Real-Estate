@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { User, AuthResponse } from '@apartments/shared';
 import * as api from '../lib/api';
 
@@ -20,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const authCheckedRef = useRef(false); // Prevent duplicate auth checks
 
   const checkAuth = async () => {
     const token = localStorage.getItem('authToken');
@@ -86,6 +87,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    // Prevent duplicate auth checks in React StrictMode
+    if (authCheckedRef.current) return;
+    authCheckedRef.current = true;
+
     checkAuth();
   }, []);
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getModerationQueue, approveListing, rejectListing, getValidationHistory, ValidationHistoryItem } from '../lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
@@ -27,12 +27,20 @@ export function ModerationQueue() {
   const [validationHistory, setValidationHistory] = useState<ValidationHistoryItem[]>([]);
   const [validationHistoryListingId, setValidationHistoryListingId] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const lastRequestRef = useRef<string | null>(null); // Prevent duplicate calls
 
   useEffect(() => {
     loadListings();
   }, [selectedStatus, currentPage]);
 
   async function loadListings() {
+    // Prevent duplicate calls with same parameters
+    const requestKey = `${selectedStatus}-${currentPage}`;
+    if (lastRequestRef.current === requestKey && loading) {
+      return;
+    }
+    lastRequestRef.current = requestKey;
+
     try {
       setLoading(true);
       setError(null);

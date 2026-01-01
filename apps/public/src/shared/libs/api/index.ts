@@ -437,6 +437,16 @@ export async function getFeaturedListings(limit: number = 12): Promise<ListingRe
   return response.data;
 }
 
+export async function getVIPListings(limit: number = 12): Promise<ListingResponse[]> {
+  const response = await api.get('/listings/vip', { params: { limit } });
+  return response.data;
+}
+
+export async function getPremiumListings(limit: number = 12): Promise<ListingResponse[]> {
+  const response = await api.get('/listings/premium', { params: { limit } });
+  return response.data;
+}
+
 // Agency interfaces
 export interface TopAgency {
   id: string;
