@@ -6,6 +6,7 @@ import { AdminGuard } from './guards/admin.guard';
 import { PermissionGuard } from './guards/permission.guard';
 import {
   Listing,
+  Address,
   AuditLog,
   Admin,
   Role,
@@ -27,6 +28,7 @@ import {
   UserActivityLog,
   UserSuspension,
   UserCommunication,
+  Promotion,
 } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
 import { TransactionsAdminService } from './services/transactions-admin.service';
@@ -39,11 +41,14 @@ import { CmsAdminService } from './services/cms-admin.service';
 import { CmsAdminController } from './controllers/cms-admin.controller';
 import { UsersAdminService } from './services/users-admin.service';
 import { UsersAdminController } from './controllers/users-admin.controller';
+import { PromotionsAdminService } from './services/promotions-admin.service';
+import { PromotionsAdminController } from './controllers/promotions-admin.controller';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       Listing,
+      Address,
       AuditLog,
       Admin,
       Role,
@@ -65,6 +70,7 @@ import { UsersAdminController } from './controllers/users-admin.controller';
       UserActivityLog,
       UserSuspension,
       UserCommunication,
+      Promotion,
     ]),
     forwardRef(() => ListingsModule),
   ],
@@ -75,6 +81,7 @@ import { UsersAdminController } from './controllers/users-admin.controller';
     ContactController,
     CmsAdminController,
     UsersAdminController,
+    PromotionsAdminController,
   ],
   providers: [
     AdminService,
@@ -83,6 +90,7 @@ import { UsersAdminController } from './controllers/users-admin.controller';
     ContactService,
     CmsAdminService,
     UsersAdminService,
+    PromotionsAdminService,
     AdminGuard,
     PermissionGuard,
   ],

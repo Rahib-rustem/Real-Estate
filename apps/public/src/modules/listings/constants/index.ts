@@ -37,13 +37,13 @@ export const DEFAULT_FILTERS: FilterState = {
 export const ROOM_OPTIONS = [1, 2, 3, 4];
 
 export const PROPERTY_CATEGORY_OPTIONS = [
-  { label: 'Mənzil', value: PropertyCategory.APARTMENTS, isMain: true, commercialType: null },
-  { label: 'Yeni tikili', value: PropertyCategory.NEW_CONSTRUCTION, isSub: true, commercialType: null },
-  { label: 'Köhnə tikili', value: PropertyCategory.APARTMENTS, isSub: true, commercialType: null },
-  { label: 'Həyət evi/bağ evi', value: PropertyCategory.HOUSES, isMain: true, commercialType: null },
-  { label: 'Ofis', value: PropertyCategory.COMMERCIAL, isMain: true, commercialType: 'office' as const },
-  { label: 'Qaraj', value: PropertyCategory.COMMERCIAL, isMain: true, commercialType: 'garage' as const },
-  { label: 'Torpaq', value: PropertyCategory.LAND, isMain: true, commercialType: null },
-  { label: 'Obyekt', value: PropertyCategory.COMMERCIAL, isMain: true, commercialType: 'object' as const },
+  { label: 'Mənzil', value: PropertyCategory.APARTMENTS, isMain: true, commercialType: null, buildingType: null },
+  { label: 'Yeni tikili', value: PropertyCategory.APARTMENTS, isSub: true, commercialType: null, buildingType: 'new' as const },
+  { label: 'Köhnə tikili', value: PropertyCategory.APARTMENTS, isSub: true, commercialType: null, buildingType: 'old' as const },
+  { label: 'Həyət evi/bağ evi', value: PropertyCategory.HOUSES, isMain: true, commercialType: null, buildingType: null },
+  { label: 'Ofis', value: PropertyCategory.COMMERCIAL, isMain: true, commercialType: 'office' as const, buildingType: null },
+  { label: 'Qaraj', value: PropertyCategory.COMMERCIAL, isMain: true, commercialType: 'garage' as const, buildingType: null },
+  { label: 'Torpaq', value: PropertyCategory.LAND, isMain: true, commercialType: null, buildingType: null },
+  { label: 'Obyekt', value: PropertyCategory.COMMERCIAL, isMain: true, commercialType: 'object' as const, buildingType: null },
 ] as const;
 

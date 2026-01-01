@@ -4,6 +4,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
+    "dev": "echo 'Database package - no dev server needed'",
     "migrate": "typeorm-ts-node-commonjs migration:run -d src/data-source.ts",
     "migrate:revert": "typeorm-ts-node-commonjs migration:revert -d src/data-source.ts",
     "generate": "typeorm-ts-node-commonjs migration:generate -d src/data-source.ts",

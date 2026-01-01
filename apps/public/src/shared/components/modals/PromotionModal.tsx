@@ -46,15 +46,39 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
       // Create payment intent
       const paymentIntent = await createPromotionPayment(listingId, selectedType);
 
-      // For now, we'll simulate a successful payment
-      // In production, you would integrate with Stripe or another payment provider
-      alert(`Ödəniş uğurlu! Məbləğ: ${paymentIntent.amount} AZN\n\nPromosyon aktivləşdirildi! 🎉`);
-
-      if (onSuccess) {
-        onSuccess();
+      // Check if Stripe integration is available (clientSecret present)
+      if (paymentIntent.clientSecret) {
+        // TODO: Implement Stripe Elements integration
+        // For now, show message to install Stripe
+        setError(
+          'Stripe ödəniş inteqrasiyası hazırlanır. Hal-hazırda ödənişlər mock rejimdədir. ' +
+          'Stripe.js yükləmək üçün: npm install @stripe/stripe-js @stripe/react-stripe-js'
+        );
+        setIsLoading(false);
+        return;
       }
-      onClose();
+
+      // Mock mode - simulate successful payment
+      if (paymentIntent.status === 'completed') {
+        // Show success message with toast notification instead of alert
+        const selectedPricing = pricing?.[selectedType];
+        const successMessage = `✅ Ödəniş uğurlu!\n\n` +
+          `Məbləğ: ${paymentIntent.amount} AZN\n` +
+          `Promosyon: ${selectedPricing?.nameAz}\n` +
+          `Müddət: ${selectedPricing?.durationDays} gün\n\n` +
+          `Promosyon aktivləşdirildi! 🎉`;
+
+        alert(successMessage);
+
+        if (onSuccess) {
+          onSuccess();
+        }
+        onClose();
+      } else {
+        setError('Ödəniş uğursuz oldu. Zəhmət olmasa yenidən cəhd edin.');
+      }
     } catch (err: any) {
+      console.error('Payment error:', err);
       setError(err.response?.data?.message || 'Ödəniş zamanı xəta baş verdi');
     } finally {
       setIsLoading(false);

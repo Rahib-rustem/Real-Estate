@@ -1373,7 +1373,7 @@ export async function getPromotionAnalytics(): Promise<PromotionAnalytics> {
 }
 
 export async function getPromotionPricing(): Promise<PromotionPricing[]> {
-  const response = await api.get('/listings/promotions/pricing');
+  const response = await api.get('/admin/promotions/pricing');
   return response.data;
 }
 

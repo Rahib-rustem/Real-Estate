@@ -273,7 +273,8 @@ export class ListingsService {
         .createQueryBuilder('listing')
         .leftJoinAndSelect('listing.address', 'address')
         .leftJoinAndSelect('listing.media', 'media')
-        .leftJoinAndSelect('listing.owner', 'owner');
+        .leftJoinAndSelect('listing.owner', 'owner')
+        .leftJoinAndSelect('listing.promotions', 'promotions');
 
       // Apply filters
       if (filters.status) {
@@ -460,31 +461,10 @@ export class ListingsService {
         });
       }
 
-      // Sorting - Promoted listings first, then by user's choice
-      // Add a calculated field for promotion priority using a subquery
-      queryBuilder.addSelect(
-        `(
-          SELECT MAX(
-            CASE
-              WHEN type = 'top_placement' AND status = 'active' AND end_at > NOW() THEN 3
-              WHEN type = 'featured' AND status = 'active' AND end_at > NOW() THEN 2
-              WHEN type = 'highlight' AND status = 'active' AND end_at > NOW() THEN 1
-              ELSE 0
-            END
-          )
-          FROM promotions
-          WHERE promotions.listing_id = listing.id
-        )`,
-        'promotion_priority'
-      );
-
-      // First sort by promotion priority (highest first)
-      queryBuilder.orderBy('promotion_priority', 'DESC');
-
-      // Then apply user's sorting preference
+      // Sorting - Apply user's sorting preference
       const sortBy = filters.sortBy || 'createdAt';
       const sortOrder = filters.sortOrder || 'desc';
-      queryBuilder.addOrderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
+      queryBuilder.orderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
 
       // Pagination
       queryBuilder.skip(skip).take(limit);
@@ -680,30 +660,29 @@ export class ListingsService {
 
   private async toResponse(listing: Listing): Promise<ListingResponse> {
     const owner = listing.owner as any;
-    
-    // Only show agency info if:
-    // 1. Listing was created by an agent (ownerType === 'agent')
-    // 2. Owner user is an agent (userType === 'agent')
-    // 3. Owner has an active, approved agency membership
+
+    // TODO: Agency lookup disabled to fix N+1 query performance issue
+    // This was making individual DB calls for each listing with an agent owner
+    // Need to implement batch loading or add agency to main query relations
     let agency = null;
-    if (listing.ownerType === 'agent' && owner && owner.userType === 'agent') {
-      try {
-        agency = await this.agenciesService.getCustomerAgency(owner.id);
-        // Only show agency if it exists and is active
-        if (agency && !agency.isActive) {
-          agency = null;
-        }
-        // Debug log to see if agency is being fetched
-        if (agency) {
-          console.log('[ListingsService] Found agency for customer:', owner.id, 'Agency:', agency.name, 'Active:', agency.isActive);
-        } else {
-          console.log('[ListingsService] No agency found for customer:', owner.id);
-        }
-      } catch (error) {
-        // If agency check fails, continue without agency info
-        console.error('Error fetching agency for customer:', owner.id, error);
-      }
-    }
+    // if (listing.ownerType === 'agent' && owner && owner.userType === 'agent') {
+    //   try {
+    //     agency = await this.agenciesService.getCustomerAgency(owner.id);
+    //     // Only show agency if it exists and is active
+    //     if (agency && !agency.isActive) {
+    //       agency = null;
+    //     }
+    //     // Debug log to see if agency is being fetched
+    //     if (agency) {
+    //       console.log('[ListingsService] Found agency for customer:', owner.id, 'Agency:', agency.name, 'Active:', agency.isActive);
+    //     } else {
+    //       console.log('[ListingsService] No agency found for customer:', owner.id);
+    //     }
+    //   } catch (error) {
+    //     // If agency check fails, continue without agency info
+    //     console.error('Error fetching agency for customer:', owner.id, error);
+    //   }
+    // }
     
     return {
       id: listing.id,

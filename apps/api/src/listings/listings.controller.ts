@@ -53,7 +53,7 @@ export class ListingsController {
     return this.listingsService.findAll(filters);
   }
 
-  @Get('featured/all')
+  @Get('featured')
   @Public()
   @ApiOperation({ summary: 'Get featured/promoted listings for homepage (public)' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12)' })

@@ -1,18 +1,21 @@
-// Polyfills for deprecated Node.js functions used by dependencies
-import * as util from 'util';
-
-// Add polyfill for util.isNullOrUndefined (removed in Node.js 12+, but used by nsfwjs)
-if (!(util as any).isNullOrUndefined) {
-  (util as any).isNullOrUndefined = function (val: any): boolean {
-    return val === null || val === undefined;
-  };
-}
-
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
+
+// Catch unhandled promise rejections
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('⚠️ Unhandled Promise Rejection:');
+  console.error('Reason:', reason);
+  console.error('Promise:', promise);
+});
+
+// Catch uncaught exceptions
+process.on('uncaughtException', (error) => {
+  console.error('⚠️ Uncaught Exception:');
+  console.error(error);
+});
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -61,10 +64,13 @@ async function bootstrap() {
   app.useGlobalFilters(new AllExceptionsFilter());
 
   const port = process.env.PORT || 9002;
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
 
   console.log(`🚀 API server running on http://localhost:${port}`);
   console.log(`📚 API docs available at http://localhost:${port}/api/docs`);
 }
 
-bootstrap();
+bootstrap().catch((error) => {
+  console.error('❌ Failed to start application:', error);
+  process.exit(1);
+});

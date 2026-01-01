@@ -56,6 +56,16 @@ export class Promotion {
     budget?: number;
     impressions?: number;
     clicks?: number;
+    // Auto-boost tracking
+    boostCount?: number;
+    lastBoostedAt?: string;
+    boostHistory?: Array<{
+      boostedAt: string;
+      boostNumber: number;
+    }>;
+    // Admin features
+    isAdminGift?: boolean;
+    grantedBy?: string;
   };
 }
 

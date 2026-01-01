@@ -1,5 +1,6 @@
-import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { Repository, MoreThan, LessThan } from 'typeorm';
 import { Promotion, Listing } from '@apartments/database';
 import { PromotionType, PromotionStatus } from '@apartments/shared';
@@ -156,24 +157,37 @@ export class PromotionService {
 
   /**
    * Cron job - expire promotions that have ended
+   * Runs every hour to check for expired promotions
    */
+  @Cron(CronExpression.EVERY_HOUR)
   async expirePromotions(): Promise<void> {
+    const logger = new Logger('PromotionService');
     const now = new Date();
 
-    const expiredPromotions = await this.promotionRepository.find({
-      where: {
-        status: PromotionStatus.ACTIVE,
-        endAt: LessThan(now),
-      },
-    });
-
-    for (const promotion of expiredPromotions) {
-      await this.promotionRepository.update(promotion.id, {
-        status: PromotionStatus.EXPIRED,
+    try {
+      const expiredPromotions = await this.promotionRepository.find({
+        where: {
+          status: PromotionStatus.ACTIVE,
+          endAt: LessThan(now),
+        },
       });
-    }
 
-    console.log(`Expired ${expiredPromotions.length} promotions`);
+      if (expiredPromotions.length > 0) {
+        logger.log(`Found ${expiredPromotions.length} expired promotions, updating status...`);
+
+        for (const promotion of expiredPromotions) {
+          await this.promotionRepository.update(promotion.id, {
+            status: PromotionStatus.EXPIRED,
+          });
+        }
+
+        logger.log(`Successfully expired ${expiredPromotions.length} promotions`);
+      } else {
+        logger.debug('No expired promotions found');
+      }
+    } catch (error) {
+      logger.error('Error expiring promotions:', error);
+    }
   }
 
   /**

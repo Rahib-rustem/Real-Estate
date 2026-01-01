@@ -28,15 +28,23 @@ export const CategoryDropdown = ({
   updateUrl,
 }: CategoryDropdownProps) => {
   const getCategoryLabel = () => {
-    if (filter.buildingType === 'new') return 'Yeni tikili';
-    if (filter.buildingType === 'old') return 'Köhnə tikili';
+    // Check for subcategories first (Yeni/Köhnə tikili)
+    if (filter.propertyCategory === PropertyCategory.APARTMENTS && filter.buildingType === 'new') {
+      return 'Yeni tikili';
+    }
+    if (filter.propertyCategory === PropertyCategory.APARTMENTS && filter.buildingType === 'old') {
+      return 'Köhnə tikili';
+    }
+
+    // Check main categories
+    if (filter.propertyCategory === PropertyCategory.APARTMENTS) return 'Mənzil';
     if (filter.propertyCategory === PropertyCategory.HOUSES) return 'Həyət evi/bağ evi';
-    if (filter.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) return 'Yeni tikili';
     if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'office') return 'Ofis';
     if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'garage') return 'Qaraj';
     if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'object') return 'Obyekt';
     if (filter.propertyCategory === PropertyCategory.COMMERCIAL) return 'Ofis';
     if (filter.propertyCategory === PropertyCategory.LAND) return 'Torpaq';
+
     return 'Mənzil';
   };
 
@@ -62,24 +70,39 @@ export const CategoryDropdown = ({
           />
           <div className="absolute mt-2 bg-white shadow-lg rounded-2xl border border-gray-100 w-64 z-[120] p-3">
             {PROPERTY_CATEGORY_OPTIONS.map((item) => {
-              const isSelected = filter.propertyCategory === item.value &&
-                (item.isMain
-                  ? (item.commercialType === null ? filter.commercialType === null : filter.commercialType === item.commercialType)
-                  : (item.isSub && filter.buildingType === (item.label === 'Yeni tikili' ? 'new' : 'old')));
+              // Check if this option is selected
+              let isSelected = false;
+              if (item.isSub) {
+                // For subcategories (Yeni/Köhnə tikili), check both propertyCategory and buildingType
+                isSelected = filter.propertyCategory === item.value && filter.buildingType === item.buildingType;
+              } else if (item.isMain) {
+                // For main categories, ensure buildingType is null for APARTMENTS
+                // and check commercialType for COMMERCIAL
+                if (item.value === PropertyCategory.APARTMENTS) {
+                  isSelected = filter.propertyCategory === item.value && filter.buildingType === null;
+                } else if (item.value === PropertyCategory.COMMERCIAL) {
+                  isSelected = filter.propertyCategory === item.value && filter.commercialType === item.commercialType;
+                } else {
+                  isSelected = filter.propertyCategory === item.value;
+                }
+              }
+
               return (
                 <button
-                  key={`${item.label}-${item.value}`}
+                  key={`${item.label}-${item.value}-${item.buildingType || ''}-${item.commercialType || ''}`}
                   onClick={() => {
                     let newFilter: FilterState;
                     if (item.isSub) {
+                      // Subcategory selected (Yeni/Köhnə tikili)
                       newFilter = {
                         ...filter,
-                        propertyCategory: PropertyCategory.APARTMENTS,
-                        buildingType: item.label === 'Yeni tikili' ? 'new' : 'old',
+                        propertyCategory: item.value,
+                        buildingType: item.buildingType,
                         commercialType: null,
                         officeType: null,
                       };
                     } else {
+                      // Main category selected
                       newFilter = {
                         ...filter,
                         propertyCategory: item.value,

@@ -4,8 +4,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ListingResponse, ListingType } from '@apartments/shared';
 import { useFavorites } from '@/shared/hooks/favorites';
-import { useState, useEffect } from 'react';
-import { getListingPromotions, Promotion } from '@/shared/libs/api';
 
 interface ListingCardProps {
   listing: ListingResponse;
@@ -15,25 +13,18 @@ export function ListingCard({ listing }: ListingCardProps) {
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorite = isFavorite(listing.id);
   const primaryMedia = listing.media?.find((m) => m.isPrimary) || listing.media?.[0];
-  const [promotions, setPromotions] = useState<Promotion[]>([]);
 
-  useEffect(() => {
-    // Load promotions for this listing
-    getListingPromotions(listing.id)
-      .then(setPromotions)
-      .catch(() => {
-        // Silently fail - not critical for card display
-      });
-  }, [listing.id]);
+  // Use promotions data that's already included in the listing response
+  const promotions = listing.promotions || [];
 
   // Check if listing has specific promotion type
   const hasPromotion = (type: string) => {
-    return promotions.some(p => p.type === type && p.status === 'ACTIVE');
+    return promotions.some(p => p.type === type && p.status === 'active');
   };
 
-  const isTopPlacement = hasPromotion('TOP_PLACEMENT');
-  const isFeatured = hasPromotion('FEATURED');
-  const isHighlight = hasPromotion('HIGHLIGHT');
+  const isTopPlacement = hasPromotion('top_placement');
+  const isFeatured = hasPromotion('featured');
+  const isHighlight = hasPromotion('highlight');
   // Format price like "2 400₼" or "172 000₼" with space for thousands
   const formattedPrice = Math.round(listing.price)
     .toString()

@@ -26,6 +26,7 @@ import { PromotionService } from './services/promotion.service';
 import { PaymentService } from './services/payment.service';
 import { NSFWDetectionService } from './services/nsfw-detection.service';
 import { ProfanityDetectionService } from './services/profanity-detection.service';
+import { AutoBoostService } from './services/auto-boost.service';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { ProfanityDetectionService } from './services/profanity-detection.servic
     PaymentService,
     NSFWDetectionService,
     ProfanityDetectionService,
+    AutoBoostService,
   ],
   exports: [
     ListingsService,
@@ -66,6 +68,7 @@ import { ProfanityDetectionService } from './services/profanity-detection.servic
     PaymentService,
     NSFWDetectionService,
     ProfanityDetectionService,
+    AutoBoostService,
   ],
 })
 export class ListingsModule {}

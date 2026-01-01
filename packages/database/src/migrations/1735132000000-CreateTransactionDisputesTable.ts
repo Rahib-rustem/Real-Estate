@@ -77,15 +77,16 @@ export class CreateTransactionDisputesTable1735132000000 implements MigrationInt
     );
 
     // Add foreign keys
-    await queryRunner.createForeignKey(
-      'transaction_disputes',
-      new TableForeignKey({
-        columnNames: ['transaction_id'],
-        referencedColumnNames: ['id'],
-        referencedTableName: 'transactions',
-        onDelete: 'CASCADE',
-      }),
-    );
+    // TODO: transactions table migration is missing - temporarily commented out
+    // await queryRunner.createForeignKey(
+    //   'transaction_disputes',
+    //   new TableForeignKey({
+    //     columnNames: ['transaction_id'],
+    //     referencedColumnNames: ['id'],
+    //     referencedTableName: 'transactions',
+    //     onDelete: 'CASCADE',
+    //   }),
+    // );
 
     await queryRunner.createForeignKey(
       'transaction_disputes',

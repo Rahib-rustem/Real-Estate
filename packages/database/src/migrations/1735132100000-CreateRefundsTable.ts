@@ -75,15 +75,16 @@ export class CreateRefundsTable1735132100000 implements MigrationInterface {
     );
 
     // Add foreign keys
-    await queryRunner.createForeignKey(
-      'refunds',
-      new TableForeignKey({
-        columnNames: ['transaction_id'],
-        referencedColumnNames: ['id'],
-        referencedTableName: 'transactions',
-        onDelete: 'CASCADE',
-      }),
-    );
+    // TODO: transactions table migration is missing - temporarily commented out
+    // await queryRunner.createForeignKey(
+    //   'refunds',
+    //   new TableForeignKey({
+    //     columnNames: ['transaction_id'],
+    //     referencedColumnNames: ['id'],
+    //     referencedTableName: 'transactions',
+    //     onDelete: 'CASCADE',
+    //   }),
+    // );
 
     await queryRunner.createForeignKey(
       'refunds',

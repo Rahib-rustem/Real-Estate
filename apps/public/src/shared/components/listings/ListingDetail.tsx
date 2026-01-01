@@ -723,8 +723,9 @@ export function ListingDetail({ listing }: ListingDetailProps) {
           defaultSelectedType={promotionModalType}
           onSuccess={() => {
             setPromotionModalType(null);
-            // Optionally refresh the listing
-            window.location.reload();
+            // Refresh listing data without hard reload
+            // TODO: Implement React Query or state refresh
+            // For now, just close the modal - the promotion will show on next page visit
           }}
         />
       )}
