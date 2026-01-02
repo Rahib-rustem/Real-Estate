@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo, Suspense, lazy } from 'react';
 import { usePathname } from 'next/navigation';
 import { PropertyCategory } from '@apartments/shared';
 import { getDistrictsByCity, getTownshipsByCity, getTownshipsByDistrict } from '@/shared/libs/api';
@@ -12,14 +12,16 @@ import {
   CategoryDropdown,
   RoomsDropdown,
   PriceDropdown,
-  LocationModal,
-  CityModal,
   ListingGrid,
-  AdvancedFilters,
-  FilteredVIPSection,
-  FilteredPremiumSection,
 } from '../components';
 import { ResidentialComplexes, VIPListings, PremiumListings, AgencyListings } from '@/modules/homepage/components';
+
+// Lazy load heavy modal and filter components for better initial load performance
+const LocationModal = lazy(() => import('../components').then(mod => ({ default: mod.LocationModal })));
+const CityModal = lazy(() => import('../components').then(mod => ({ default: mod.CityModal })));
+const AdvancedFilters = lazy(() => import('../components').then(mod => ({ default: mod.AdvancedFilters })));
+const FilteredVIPSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredVIPSection })));
+const FilteredPremiumSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredPremiumSection })));
 
 export default function HomeView() {
   const pathname = usePathname();
@@ -127,11 +129,19 @@ export default function HomeView() {
   const loadListingsRef = useRef(loadListings);
   const initialLoadRequestIdRef = useRef<string | null>(null);
   const isInitialLoadInProgressRef = useRef(false);
+  const initialFilterRef = useRef<FilterState | null>(null);
   
   // Keep loadListings ref in sync
   useEffect(() => {
     loadListingsRef.current = loadListings;
   }, [loadListings]);
+  
+  // Store initial filter in ref to avoid dependency issues
+  useEffect(() => {
+    if (!initialFilterRef.current) {
+      initialFilterRef.current = filter;
+    }
+  }, [filter]);
   
   // Initial load - wait for URL to be parsed first
   // Only depends on urlParsed, not filter, to prevent duplicate calls
@@ -150,8 +160,9 @@ export default function HomeView() {
     const requestId = `initial-${Date.now()}-${Math.random()}`;
     initialLoadRequestIdRef.current = requestId;
     
-    // Store initial filter state as JSON string for comparison
-    previousFilterRef.current = JSON.stringify(filter);
+    // Store initial filter state as JSON string for comparison (use ref to avoid dependency)
+    const currentFilter = initialFilterRef.current || filter;
+    previousFilterRef.current = JSON.stringify(currentFilter);
     
     // Use the request ID to ensure we only process this specific request
     loadListingsRef.current(1, false)
@@ -165,7 +176,8 @@ export default function HomeView() {
       .catch(() => {
         isInitialLoadInProgressRef.current = false;
       });
-  }, [urlParsed]); // Removed filter from dependencies
+    // Note: listingsLoadedRef, initialLoadTriggeredRef, etc. are refs (stable), included for lint compliance
+  }, [urlParsed, filter, listingsLoadedRef, loadListingsRef]);
   
   // Debounced API call when filters change (after initial load)
   // Allow API calls while modal is open (filters update in real-time)
@@ -201,7 +213,7 @@ export default function HomeView() {
     debounceTimeoutRef.current = setTimeout(() => {
       // Double check the flag before making the API call
       if (!isModalClosingRef.current && initialLoadRequestIdRef.current === null) {
-        loadListings(1, false);
+        loadListingsRef.current(1, false);
       }
     }, 500);
     
@@ -210,7 +222,8 @@ export default function HomeView() {
         clearTimeout(debounceTimeoutRef.current);
       }
     };
-  }, [filter, loadListings, urlParsed]);
+    // Note: listingsLoadedRef is a ref (stable), but included for exhaustive-deps compliance
+  }, [filter, loadListings, urlParsed, listingsLoadedRef]);
   
   // Client-side filtering for refinement
   const filteredListings = useMemo(() => {
@@ -385,74 +398,87 @@ export default function HomeView() {
         onLoadMore={handleLoadMore}
       />
       
-      <LocationModal
-        showLocation={showLocation}
-        setShowLocation={setShowLocation}
-        filter={filter}
-        setFilter={setFilter}
-        selectedLocations={selectedLocations}
-        setSelectedLocations={setSelectedLocations}
-        districts={districts}
-        townships={townships}
-        metroStations={metroStations}
-        landmarks={landmarks}
-        cities={cities}
-        selectedCities={selectedCities}
-        setSelectedCities={setSelectedCities}
-        setShowCityModal={setShowCityModal}
-        setBakuCityId={setBakuCityId}
-        setDistricts={setDistricts}
-        setTownships={setTownships}
-        getDistrictsByCity={getDistrictsByCity}
-        getTownshipsByCity={getTownshipsByCity}
-        getTownshipsByDistrict={getTownshipsByDistrict}
-      />
+      {/* Lazy-loaded modals with Suspense for better performance */}
+      {showLocation && (
+        <Suspense fallback={null}>
+          <LocationModal
+            showLocation={showLocation}
+            setShowLocation={setShowLocation}
+            filter={filter}
+            setFilter={setFilter}
+            selectedLocations={selectedLocations}
+            setSelectedLocations={setSelectedLocations}
+            districts={districts}
+            townships={townships}
+            metroStations={metroStations}
+            landmarks={landmarks}
+            cities={cities}
+            selectedCities={selectedCities}
+            setSelectedCities={setSelectedCities}
+            setShowCityModal={setShowCityModal}
+            setBakuCityId={setBakuCityId}
+            setDistricts={setDistricts}
+            setTownships={setTownships}
+            getDistrictsByCity={getDistrictsByCity}
+            getTownshipsByCity={getTownshipsByCity}
+            getTownshipsByDistrict={getTownshipsByDistrict}
+          />
+        </Suspense>
+      )}
       
-      <CityModal
-        showCityModal={showCityModal}
-        setShowCityModal={setShowCityModal}
-        filter={filter}
-        setFilter={setFilter}
-        cities={cities}
-        selectedCities={selectedCities}
-        setSelectedCities={setSelectedCities}
-        setShowLocation={setShowLocation}
-        setLocationTab={setLocationTab}
-        setSelectedLocations={setSelectedLocations}
-        setBakuCityId={setBakuCityId}
-        setDistricts={setDistricts}
-        setTownships={setTownships}
-      />
+      {showCityModal && (
+        <Suspense fallback={null}>
+          <CityModal
+            showCityModal={showCityModal}
+            setShowCityModal={setShowCityModal}
+            filter={filter}
+            setFilter={setFilter}
+            cities={cities}
+            selectedCities={selectedCities}
+            setSelectedCities={setSelectedCities}
+            setShowLocation={setShowLocation}
+            setLocationTab={setLocationTab}
+            setSelectedLocations={setSelectedLocations}
+            setBakuCityId={setBakuCityId}
+            setDistricts={setDistricts}
+            setTownships={setTownships}
+          />
+        </Suspense>
+      )}
       
-      <AdvancedFilters
-        showFilters={showFilters}
-        setShowFilters={setShowFilters}
-        filter={filter}
-        setFilter={setFilter}
-        listingTypeFilter={listingTypeFilter}
-        setListingTypeFilter={setListingTypeFilter}
-        cities={cities}
-        selectedCities={selectedCities}
-        setSelectedCities={setSelectedCities}
-        setShowCityModal={setShowCityModal}
-        setShowLocation={setShowLocation}
-        setLocationTab={setLocationTab}
-        setSelectedLocations={setSelectedLocations}
-        setBakuCityId={setBakuCityId}
-        setDistricts={setDistricts}
-        setTownships={setTownships}
-        onModalClose={() => {
-          // Set flag to prevent API calls when modal closes
-          isModalClosingRef.current = true;
-          // Set flag to use replaceState instead of push (to avoid navigation/reload)
-          setIsClosingModal(true);
-          // Reset flags after URL update completes (2 seconds should be enough)
-          setTimeout(() => {
-            isModalClosingRef.current = false;
-            setIsClosingModal(false);
-          }, 2000);
-        }}
-      />
+      {showFilters && (
+        <Suspense fallback={null}>
+          <AdvancedFilters
+            showFilters={showFilters}
+            setShowFilters={setShowFilters}
+            filter={filter}
+            setFilter={setFilter}
+            listingTypeFilter={listingTypeFilter}
+            setListingTypeFilter={setListingTypeFilter}
+            cities={cities}
+            selectedCities={selectedCities}
+            setSelectedCities={setSelectedCities}
+            setShowCityModal={setShowCityModal}
+            setShowLocation={setShowLocation}
+            setLocationTab={setLocationTab}
+            setSelectedLocations={setSelectedLocations}
+            setBakuCityId={setBakuCityId}
+            setDistricts={setDistricts}
+            setTownships={setTownships}
+            onModalClose={() => {
+              // Set flag to prevent API calls when modal closes
+              isModalClosingRef.current = true;
+              // Set flag to use replaceState instead of push (to avoid navigation/reload)
+              setIsClosingModal(true);
+              // Reset flags after URL update completes (2 seconds should be enough)
+              setTimeout(() => {
+                isModalClosingRef.current = false;
+                setIsClosingModal(false);
+              }, 2000);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

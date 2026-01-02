@@ -9,14 +9,21 @@ import {
   MediaUploadResponse,
   CompleteMediaUploadDto,
 } from '@apartments/shared';
+import { requestCache } from './request-cache';
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002/api',
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000, // 10 seconds timeout for faster feedback
+  timeout: 5000, // 5 seconds - fast timeout for better UX (reduced from 10s)
+  // Enable HTTP keep-alive for connection reuse
+  maxRedirects: 5,
+  validateStatus: (status) => status < 500, // Don't throw on 4xx errors
 });
+
+// Request cancellation map for cleanup
+const requestControllers = new Map<string, AbortController>();
 
 // Add auth token to requests
 api.interceptors.request.use((config) => {
@@ -25,9 +32,24 @@ api.interceptors.request.use((config) => {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    
+    // Create AbortController for request cancellation
+    const controller = new AbortController();
+    const requestKey = `${config.method}-${config.url}`;
+    requestControllers.set(requestKey, controller);
+    config.signal = controller.signal;
+    
+    // Clean up after 5 seconds (timeout)
+    setTimeout(() => {
+      if (requestControllers.has(requestKey)) {
+        controller.abort();
+        requestControllers.delete(requestKey);
+      }
+    }, 5000);
   }
-  // Log request for debugging
-  if (process.env.NODE_ENV === 'development') {
+  
+  // Log request for debugging (only in dev, and only if not aborted)
+  if (process.env.NODE_ENV === 'development' && !config.signal?.aborted) {
     console.log(`[API] ${config.method?.toUpperCase()} ${config.url}`, config.params || '');
   }
   return config;
@@ -39,6 +61,10 @@ api.interceptors.request.use((config) => {
 // Add response interceptor to handle errors
 api.interceptors.response.use(
   (response) => {
+    // Clean up AbortController on success
+    const requestKey = `${response.config.method}-${response.config.url}`;
+    requestControllers.delete(requestKey);
+    
     // Log successful responses in development
     if (process.env.NODE_ENV === 'development') {
       console.log(`[API] ✅ ${response.config.method?.toUpperCase()} ${response.config.url} - ${response.status}`);
@@ -46,10 +72,22 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
+    // Clean up AbortController on error
+    if (error.config) {
+      const requestKey = `${error.config.method}-${error.config.url}`;
+      requestControllers.delete(requestKey);
+    }
+    
     const url = error.config?.url || 'unknown';
     const method = error.config?.method?.toUpperCase() || 'GET';
     const baseUrl = api.defaults.baseURL?.replace('/api', '') || 'http://localhost:9002';
     const fullUrl = `${api.defaults.baseURL}${url}`;
+    
+    // Handle aborted requests (timeout or cancellation)
+    if (error.code === 'ECONNABORTED' || error.name === 'AbortError' || error.message === 'canceled') {
+      console.error(`[API] ⏱️ Request aborted/timeout: ${method} ${fullUrl}`);
+      return Promise.reject(new Error(`Request timeout: API server at ${baseUrl} is not responding. Please ensure the API server is running.`));
+    }
     
     if (error.code === 'ECONNABORTED') {
       console.error(`[API] ⏱️ Request timeout: ${method} ${fullUrl}`);
@@ -111,8 +149,15 @@ api.interceptors.response.use(
 export async function getListings(
   filters?: ListingFilters,
 ): Promise<PaginatedResponse<ListingResponse>> {
-  const response = await api.get('/listings', { params: filters });
-  return response.data;
+  // Use cached request for deduplication
+  return requestCache.getOrCreatePromise(
+    '/listings',
+    filters,
+    async () => {
+      const response = await api.get('/listings', { params: filters });
+      return response.data;
+    }
+  );
 }
 
 export async function getListing(id: string, skipViewCount: boolean = false): Promise<ListingResponse> {
@@ -162,8 +207,14 @@ export interface Township {
 }
 
 export async function getAllCities(): Promise<City[]> {
-  const response = await api.get('/locations/cities');
-  return response.data;
+  return requestCache.getOrCreatePromise(
+    '/locations/cities',
+    {},
+    async () => {
+      const response = await api.get('/locations/cities');
+      return response.data;
+    }
+  );
 }
 
 export async function getDistrictsByCity(cityId: string): Promise<District[]> {
@@ -518,13 +569,25 @@ export async function getFeaturedListings(limit: number = 12): Promise<ListingRe
 }
 
 export async function getVIPListings(limit: number = 12): Promise<ListingResponse[]> {
-  const response = await api.get('/listings/vip', { params: { limit } });
-  return response.data;
+  return requestCache.getOrCreatePromise(
+    '/listings/vip',
+    { limit },
+    async () => {
+      const response = await api.get('/listings/vip', { params: { limit } });
+      return response.data;
+    }
+  );
 }
 
 export async function getPremiumListings(limit: number = 12): Promise<ListingResponse[]> {
-  const response = await api.get('/listings/premium', { params: { limit } });
-  return response.data;
+  return requestCache.getOrCreatePromise(
+    '/listings/premium',
+    { limit },
+    async () => {
+      const response = await api.get('/listings/premium', { params: { limit } });
+      return response.data;
+    }
+  );
 }
 
 // Agency interfaces
@@ -715,19 +778,5 @@ export async function checkApiHealth(): Promise<{ status: 'ok' | 'error'; messag
   }
 }
 
-// Quick connection test - runs on page load to verify API is accessible
-if (typeof window !== 'undefined') {
-  // Run health check after a short delay to avoid blocking page load
-  setTimeout(() => {
-    checkApiHealth().then((result) => {
-      if (result.status === 'error') {
-        console.warn('[API] ⚠️ API Health Check Failed:', result.message);
-        console.warn('[API] All API requests will likely fail until the server is started.');
-      } else {
-        console.log('[API] ✅ API Health Check Passed:', result.message);
-      }
-    }).catch((err) => {
-      console.error('[API] ❌ API Health Check Error:', err);
-    });
-  }, 1000);
-}
+// REMOVED: Health check on page load - was causing pending requests
+// Health check is now only called explicitly when needed

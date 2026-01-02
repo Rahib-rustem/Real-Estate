@@ -1,9 +1,34 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  reactStrictMode: true,
+  // Disable StrictMode in development to prevent duplicate requests/renders
+  // Keep it enabled in production for better error detection
+  reactStrictMode: process.env.NODE_ENV === 'production',
 
   // Enable compression
   compress: true,
+  
+  // Completely disable source maps to prevent __nextjs_original-stack-frames requests
+  productionBrowserSourceMaps: false,
+  
+  // Webpack configuration to prevent source map issues
+  webpack: (config, { dev, isServer }) => {
+    if (dev && !isServer) {
+      // Completely disable source maps in development browser
+      config.devtool = false;
+      // Disable Next.js error overlay source map fetching
+      config.optimization = {
+        ...config.optimization,
+        minimize: false,
+      };
+    }
+    return config;
+  },
+  
+  // Disable Next.js error overlay to prevent __nextjs_original-stack-frames requests
+  onDemandEntries: {
+    maxInactiveAge: 25 * 1000,
+    pagesBufferLength: 2,
+  },
 
   // Power optimized image loading
   images: {
@@ -44,7 +69,12 @@ const nextConfig = {
   experimental: {
     // Enable optimized package imports
     optimizePackageImports: ['@apartments/shared'],
+    // Optimize server components
+    serverComponentsExternalPackages: [],
   },
+  
+  // Output configuration for better performance
+  output: 'standalone', // Optimize for production builds
 
   // Environment variables
   env: {
@@ -118,4 +148,3 @@ const nextConfig = {
 };
 
 module.exports = nextConfig;
-

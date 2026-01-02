@@ -1,10 +1,21 @@
 'use client';
 
-import HomeView from '@/modules/listings/views/HomeView';
+import { Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import {
   generateWebSiteSchema,
   generateOrganizationSchema,
 } from '@/shared/utils/structured-data';
+
+// Dynamically import HomeView for code splitting and better initial load
+const HomeView = dynamic(() => import('@/modules/listings/views/HomeView'), {
+  loading: () => (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="animate-pulse text-gray-400">Yüklənir...</div>
+    </div>
+  ),
+  ssr: true, // Keep SSR for SEO
+});
 
 export default function Home() {
   // Generate structured data for homepage
@@ -13,7 +24,7 @@ export default function Home() {
 
   return (
     <>
-      {/* Structured Data - JSON-LD */}
+      {/* Structured Data - JSON-LD for SEO */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
@@ -23,7 +34,13 @@ export default function Home() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
       />
 
-      <HomeView />
+      <Suspense fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="animate-pulse text-gray-400">Yüklənir...</div>
+        </div>
+      }>
+        <HomeView />
+      </Suspense>
     </>
   );
 }
