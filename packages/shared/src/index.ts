@@ -314,6 +314,7 @@ export interface ListingFilters {
   onlyTopFloor?: boolean;
   onlyDevelopers?: boolean;
   listingId?: string;
+  excludePromoted?: boolean; // Exclude VIP/Premium listings from results (for separate sections)
 }
 
 // Auth types

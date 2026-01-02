@@ -5,7 +5,8 @@ import { ITEMS_PER_PAGE } from '../constants';
 export const buildApiFilters = (
   filter: FilterState,
   listingTypeFilter: 'sale' | 'rent' | null,
-  page: number
+  page: number,
+  excludePromoted?: boolean
 ) => {
   const apiFilters: any = {
     page,
@@ -42,6 +43,7 @@ export const buildApiFilters = (
     onlyTopFloor: filter.onlyTopFloor || undefined,
     onlyDevelopers: filter.onlyDevelopers || undefined,
     listingId: filter.listingId,
+    excludePromoted: excludePromoted || undefined,
   };
 
   // Remove undefined values

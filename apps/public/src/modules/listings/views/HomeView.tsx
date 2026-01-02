@@ -16,6 +16,8 @@ import {
   CityModal,
   ListingGrid,
   AdvancedFilters,
+  FilteredVIPSection,
+  FilteredPremiumSection,
 } from '../components';
 import { ResidentialComplexes, VIPListings, PremiumListings, AgencyListings } from '@/modules/homepage/components';
 
@@ -47,6 +49,34 @@ export default function HomeView() {
   const isInitialFilterSetRef = useRef(false);
   const isModalClosingRef = useRef(false);
   
+  // Check if filters are applied (beyond defaults)
+  const hasFilters = useMemo((): boolean => {
+    return !!(
+      (filter.cities && filter.cities.length > 0) ||
+      filter.district ||
+      filter.minPrice !== undefined ||
+      filter.maxPrice !== undefined ||
+      (filter.rooms && filter.rooms.length > 0) ||
+      filter.minArea !== undefined ||
+      filter.maxArea !== undefined ||
+      filter.search ||
+      filter.buildingType ||
+      filter.hasTitleDeed ||
+      filter.hasMortgage ||
+      filter.renovation !== 'any' ||
+      filter.rentalType ||
+      filter.officeType ||
+      filter.minLandAreaSot !== undefined ||
+      filter.maxLandAreaSot !== undefined ||
+      filter.minFloor !== undefined ||
+      filter.maxFloor !== undefined ||
+      filter.excludeFirstFloor ||
+      filter.excludeTopFloor ||
+      filter.onlyTopFloor ||
+      filter.onlyDevelopers
+    );
+  }, [filter]);
+
   // Hooks
   const {
     listings,
@@ -60,7 +90,7 @@ export default function HomeView() {
     loadListings,
     listingsLoadedRef,
     isInitialFilterSetRef: listingsInitialFilterRef,
-  } = useListings(filter, listingTypeFilter);
+  } = useListings(filter, listingTypeFilter, hasFilters); // Pass excludePromoted when filters are applied
   
   const { urlParsed, updateUrl, setIsClosingModal } = useUrlSync(
     filter,

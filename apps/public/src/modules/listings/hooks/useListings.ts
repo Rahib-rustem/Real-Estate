@@ -4,7 +4,11 @@ import { getListings } from '@/shared/libs/api';
 import { FilterState } from '../types';
 import { buildApiFilters } from '../utils/buildApiFilters';
 
-export const useListings = (filter: FilterState, listingTypeFilter: 'sale' | 'rent' | null) => {
+export const useListings = (
+  filter: FilterState,
+  listingTypeFilter: 'sale' | 'rent' | null,
+  excludePromoted?: boolean
+) => {
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,7 +41,7 @@ export const useListings = (filter: FilterState, listingTypeFilter: 'sale' | 're
         }
         setError(null);
 
-        const apiFilters = buildApiFilters(filter, listingTypeFilter, page);
+        const apiFilters = buildApiFilters(filter, listingTypeFilter, page, excludePromoted);
         const response = await getListings(apiFilters);
 
         if (append) {
@@ -71,7 +75,7 @@ export const useListings = (filter: FilterState, listingTypeFilter: 'sale' | 're
     currentRequestRef.current = requestPromise;
     
     return requestPromise;
-  }, [filter, listingTypeFilter]);
+  }, [filter, listingTypeFilter, excludePromoted]);
 
   return {
     listings,

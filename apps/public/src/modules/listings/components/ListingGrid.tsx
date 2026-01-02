@@ -15,6 +15,7 @@ interface ListingGridProps {
   totalPages: number;
   totalCount: number;
   onLoadMore: () => void;
+  excludePromoted?: boolean; // Exclude VIP/Premium listings when shown in separate sections
 }
 
 export const ListingGrid = ({
@@ -27,8 +28,30 @@ export const ListingGrid = ({
   totalPages,
   totalCount,
   onLoadMore,
+  excludePromoted = false,
 }: ListingGridProps) => {
   const { t } = useI18n();
+
+  // Filter out VIP/Premium listings if excludePromoted is true
+  const displayListings = excludePromoted
+    ? listings.filter((listing) => {
+        const hasVIP = listing.promotions?.some(
+          (promo) =>
+            promo.type === 'top_placement' &&
+            promo.status === 'active' &&
+            new Date(promo.startAt) < new Date() &&
+            new Date(promo.endAt) > new Date()
+        );
+        const hasPremium = listing.promotions?.some(
+          (promo) =>
+            promo.type === 'featured' &&
+            promo.status === 'active' &&
+            new Date(promo.startAt) < new Date() &&
+            new Date(promo.endAt) > new Date()
+        );
+        return !hasVIP && !hasPremium;
+      })
+    : listings;
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -49,7 +72,7 @@ export const ListingGrid = ({
             ))}
           </div>
         </>
-      ) : listings.length === 0 ? (
+      ) : displayListings.length === 0 ? (
         <div className="text-center py-20">
           <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -77,7 +100,7 @@ export const ListingGrid = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {listings.map((listing) => (
+            {displayListings.map((listing) => (
               <ListingCard key={listing.id} listing={listing} />
             ))}
             {loadingMore && (
@@ -100,7 +123,7 @@ export const ListingGrid = ({
                 {loadingMore ? t('common.loadingMore') : t('common.loadMore')}
               </button>
             )}
-            {!hasMore && listings.length > 0 && (
+            {!hasMore && displayListings.length > 0 && (
               <div className="text-center text-primary-600 py-4">
                 <p>{t('common.allLoaded')}</p>
               </div>

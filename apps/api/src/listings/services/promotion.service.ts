@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import { Repository, MoreThan, LessThan } from 'typeorm';
 import { Promotion, Listing } from '@apartments/database';
 import { PromotionType, PromotionStatus } from '@apartments/shared';
@@ -157,9 +157,10 @@ export class PromotionService {
 
   /**
    * Cron job - expire promotions that have ended
-   * Runs every hour to check for expired promotions
+   * Runs every 5 minutes to ensure expired promotions are removed quickly
+   * This prevents users from seeing expired promotions for up to 59 minutes
    */
-  @Cron(CronExpression.EVERY_HOUR)
+  @Cron('*/5 * * * *') // Every 5 minutes
   async expirePromotions(): Promise<void> {
     const logger = new Logger('PromotionService');
     const now = new Date();
@@ -245,7 +246,7 @@ export class PromotionService {
       select: ['id'],
     });
 
-    const listingIds = listings.map(l => l.id);
+    const listingIds = listings.map((l) => l.id);
 
     if (listingIds.length === 0) {
       return 0;
@@ -295,6 +296,6 @@ export class PromotionService {
       take: limit,
     });
 
-    return promotions.map(p => p.listingId);
+    return promotions.map((p) => p.listingId);
   }
 }

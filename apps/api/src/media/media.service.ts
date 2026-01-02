@@ -229,7 +229,7 @@ export class MediaService {
       try {
         const response = await axios.get(media.url, {
           responseType: 'arraybuffer',
-          timeout: 1000, // Reduced from 10000ms to 1000ms to prevent API hanging
+          timeout: 5000, // 5 seconds - balanced timeout to prevent hanging while allowing legitimate requests
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
           },

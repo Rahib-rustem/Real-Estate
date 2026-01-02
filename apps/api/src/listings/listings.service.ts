@@ -461,10 +461,61 @@ export class ListingsService {
         });
       }
 
-      // Sorting - Apply user's sorting preference
+      // Exclude promoted listings if flag is set (for separate sections display)
+      if (filters.excludePromoted) {
+        queryBuilder.andWhere(
+          `NOT EXISTS (
+            SELECT 1 FROM promotions 
+            WHERE promotions.listing_id = listing.id 
+            AND promotions.status = 'active'
+            AND promotions.start_at < NOW()
+            AND promotions.end_at > NOW()
+            AND promotions.type IN ('top_placement', 'featured')
+          )`,
+        );
+      }
+
+      // Promotion Priority Sorting
+      // Priority: TOP_PLACEMENT (VIP) = 1, FEATURED (Premium) = 2, HIGHLIGHT = 3, Regular = 4
+      // This ensures promoted listings appear first in search results
+      // Note: Using database NOW() for consistent timezone handling
+      queryBuilder.addSelect(
+          `CASE 
+            WHEN EXISTS (
+              SELECT 1 FROM promotions 
+              WHERE promotions.listing_id = listing.id 
+              AND promotions.type = 'top_placement' 
+              AND promotions.status = 'active'
+              AND promotions.start_at < NOW()
+              AND promotions.end_at > NOW()
+            ) THEN 1
+            WHEN EXISTS (
+              SELECT 1 FROM promotions 
+              WHERE promotions.listing_id = listing.id 
+              AND promotions.type = 'featured' 
+              AND promotions.status = 'active'
+              AND promotions.start_at < NOW()
+              AND promotions.end_at > NOW()
+            ) THEN 2
+            WHEN EXISTS (
+              SELECT 1 FROM promotions 
+              WHERE promotions.listing_id = listing.id 
+              AND promotions.type = 'highlight' 
+              AND promotions.status = 'active'
+              AND promotions.start_at < NOW()
+              AND promotions.end_at > NOW()
+            ) THEN 3
+            ELSE 4
+          END`,
+          'promotion_priority',
+        );
+
+      // Sorting - First by promotion priority, then by user's sorting preference
       const sortBy = filters.sortBy || 'createdAt';
       const sortOrder = filters.sortOrder || 'desc';
-      queryBuilder.orderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
+      queryBuilder
+        .orderBy('promotion_priority', 'ASC') // Lower number = higher priority (VIP first)
+        .addOrderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
 
       // Pagination
       queryBuilder.skip(skip).take(limit);
@@ -715,7 +766,11 @@ export class ListingsService {
           ? `${process.env.API_URL || 'http://localhost:9002'}/api/media/${mediaItem.id}/thumb`
           : undefined,
       })),
-      promotions: listing.promotions || [],
+      // Filter out expired promotions - only return active promotions that haven't expired
+      promotions: (listing.promotions || []).filter((promo) => {
+        const now = new Date();
+        return promo.status === 'active' && promo.startAt < now && promo.endAt > now;
+      }),
       owner: owner ? {
         id: owner.id,
         mobileNumber: owner.mobileNumber,
