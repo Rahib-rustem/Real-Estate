@@ -27,6 +27,7 @@ import { UserTierService } from './services/user-tier.service';
 import { DuplicateDetectionService } from './services/duplicate-detection.service';
 import { ListingExpirationService } from './services/listing-expiration.service';
 import { PromotionService } from './services/promotion.service';
+import { ResidentialComplexesService } from '../residential-complexes/residential-complexes.service';
 
 @Injectable()
 export class ListingsService {
@@ -50,6 +51,8 @@ export class ListingsService {
     private agenciesService: AgenciesService,
     @Inject(forwardRef(() => AdminService))
     private adminService: AdminService,
+    @Inject(forwardRef(() => ResidentialComplexesService))
+    private residentialComplexesService: ResidentialComplexesService,
   ) {}
 
   async create(userId: string, dto: any): Promise<ListingResponse> {
@@ -148,10 +151,45 @@ export class ListingsService {
     const savedAddressResult = await this.addressesRepository.save(address);
     const savedAddress = Array.isArray(savedAddressResult) ? savedAddressResult[0] : savedAddressResult;
 
+    // STEP 5.4: Auto-generate title if not provided
+    let listingTitle = dto.title?.trim() || '';
+    if (!listingTitle) {
+      listingTitle = this.generateListingTitle(dto, savedAddress);
+    }
+
+    // STEP 5.5: Auto-detect kompleks association (like bina.az)
+    // Only auto-detect if not explicitly provided
+    let detectedKompleksId: string | null = null;
+    if (!dto.residentialComplexId) {
+      try {
+        const matchingKompleks = await this.residentialComplexesService.findMatchingKompleks(
+          {
+            city: savedAddress.city || addressData.city,
+            district: savedAddress.district || addressData.district,
+            street: savedAddress.street || addressData.street,
+          },
+          dto.description || dto.title || '',
+          savedAddress.lat && savedAddress.lng
+            ? { lat: savedAddress.lat, lng: savedAddress.lng }
+            : dto.address?.lat && dto.address?.lng
+            ? { lat: dto.address.lat, lng: dto.address.lng }
+            : undefined,
+        );
+
+        if (matchingKompleks) {
+          detectedKompleksId = matchingKompleks.id;
+          console.log(`✅ Auto-detected kompleks: ${matchingKompleks.name} for listing`);
+        }
+      } catch (error) {
+        // Log error but don't fail listing creation
+        console.error('Error auto-detecting kompleks:', error);
+      }
+    }
+
     // Create listing with validation data
     const listingData: any = {
       ownerId: userId,
-      title: dto.title || '',
+      title: listingTitle,
       description: dto.description || '',
       price: dto.price,
       listingType: dto.listingType,
@@ -165,6 +203,8 @@ export class ListingsService {
       validationScore: validationResult.score,
       rejectionReason,
       flaggedForReview: validationResult.warnings.length > 0,
+      // Use explicitly provided kompleks ID, or auto-detected one, or null
+      residentialComplexId: dto.residentialComplexId || detectedKompleksId || null,
     };
 
     // Add property details if any
@@ -238,6 +278,17 @@ export class ListingsService {
     // STEP 7: Increment user's listings count
     await this.userTierService.incrementListingsCount(userId);
 
+    // STEP 8: If listing is associated with a kompleks, update kompleks listing count
+    const finalKompleksId = dto.residentialComplexId || detectedKompleksId;
+    if (finalKompleksId) {
+      try {
+        await this.residentialComplexesService.updateListingCount(finalKompleksId);
+      } catch (error) {
+        // Log error but don't fail listing creation
+        console.error('Error updating kompleks listing count:', error);
+      }
+    }
+
     return this.findOne(savedListing.id);
   }
 
@@ -275,6 +326,7 @@ export class ListingsService {
         .leftJoinAndSelect('listing.media', 'media')
         .leftJoinAndSelect('listing.owner', 'owner')
         .leftJoinAndSelect('listing.promotions', 'promotions')
+        .leftJoinAndSelect('listing.residentialComplex', 'residentialComplex')
         .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
         .leftJoinAndSelect('agencyMembership.agency', 'agency');
 
@@ -546,6 +598,7 @@ export class ListingsService {
       .leftJoinAndSelect('listing.media', 'media')
       .leftJoinAndSelect('listing.owner', 'owner')
       .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('listing.residentialComplex', 'residentialComplex')
       .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
       .leftJoinAndSelect('agencyMembership.agency', 'agency')
       .where('listing.id = :id', { id })
@@ -591,6 +644,27 @@ export class ListingsService {
     if (dto.price) listing.price = dto.price;
     if (dto.propertyCategory !== undefined) listing.propertyCategory = dto.propertyCategory;
     if (dto.ownerType !== undefined) listing.ownerType = dto.ownerType;
+
+    // Handle residentialComplexId update
+    if (dto.residentialComplexId !== undefined) {
+      const oldComplexId = listing.residentialComplexId;
+      const newComplexId = dto.residentialComplexId;
+      
+      listing.residentialComplexId = newComplexId || null;
+      
+      // Update listing counts for both old and new kompleks
+      try {
+        if (oldComplexId && oldComplexId !== newComplexId) {
+          await this.residentialComplexesService.updateListingCount(oldComplexId);
+        }
+        if (newComplexId && newComplexId !== oldComplexId) {
+          await this.residentialComplexesService.updateListingCount(newComplexId);
+        }
+      } catch (error) {
+        // Log error but don't fail listing update
+        console.error('Error updating kompleks listing counts:', error);
+      }
+    }
 
     // Update address if provided
     if (dto.address && listing.address) {
@@ -720,7 +794,7 @@ export class ListingsService {
     };
   }
 
-  private async toResponse(listing: Listing): Promise<ListingResponse> {
+  async toResponse(listing: Listing): Promise<ListingResponse> {
     const owner = listing.owner as any;
 
     // Get agency from loaded relation (no N+1 query issue)
@@ -787,6 +861,14 @@ export class ListingsService {
         agencyId: agency ? agency.id : undefined, // Add agencyId for linking
         createdAt: owner.createdAt,
         updatedAt: owner.updatedAt,
+      } : undefined,
+      residentialComplex: listing.residentialComplex ? {
+        id: listing.residentialComplex.id,
+        name: listing.residentialComplex.name,
+        nameAz: listing.residentialComplex.nameAz,
+        nameRu: listing.residentialComplex.nameRu,
+        logoUrl: listing.residentialComplex.logoUrl,
+        coverImageUrl: listing.residentialComplex.coverImageUrl,
       } : undefined,
     } as ListingResponse;
   }
@@ -912,6 +994,55 @@ export class ListingsService {
       .filter(Boolean);
 
     return Promise.all(sortedListings.map(listing => this.toResponse(listing)));
+  }
+
+  /**
+   * Auto-generate listing title from property details
+   * Format: "{roomCount} otaqlı {category}, {area} m², {city}, {district}"
+   */
+  private generateListingTitle(dto: any, address: Address): string {
+    const parts: string[] = [];
+
+    // Room count
+    if (dto.roomCount) {
+      parts.push(`${dto.roomCount} otaqlı`);
+    }
+
+    // Property category
+    const categoryMap: Record<string, string> = {
+      apartments: 'mənzil',
+      houses: 'ev',
+      new_construction: 'yeni tikili',
+      commercial: 'kommersiya',
+      land: 'torpaq',
+    };
+    const category = categoryMap[dto.propertyCategory] || 'əmlak';
+    parts.push(category);
+
+    // Area
+    if (dto.area) {
+      parts.push(`${dto.area} m²`);
+    }
+
+    // City
+    if (address.city) {
+      parts.push(address.city);
+    }
+
+    // District
+    if (address.district || dto.district) {
+      parts.push(address.district || dto.district);
+    }
+
+    // If we have kompleks info, add it
+    if (dto.additionalInfo) {
+      const kompleksMatch = dto.additionalInfo.match(/([A-Za-z\s]+)\s+yaşayış\s+kompleksi/i);
+      if (kompleksMatch) {
+        parts.push(kompleksMatch[1]);
+      }
+    }
+
+    return parts.join(', ') || 'Yeni elan';
   }
 }
 

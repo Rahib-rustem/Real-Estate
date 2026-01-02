@@ -250,6 +250,7 @@ export interface CreateListingDto {
   propertyCategory?: PropertyCategory;
   ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
   address: Omit<Address, 'id' | 'listingId'>;
+  residentialComplexId?: string; // Optional: Associate listing with a kompleks
 }
 
 export interface UpdateListingDto {
@@ -260,6 +261,7 @@ export interface UpdateListingDto {
   propertyCategory?: PropertyCategory;
   ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
   address?: Partial<Omit<Address, 'id' | 'listingId'>>;
+  residentialComplexId?: string | null; // Can set or remove kompleks association
 }
 
 export interface ListingResponse extends Listing {
@@ -267,6 +269,14 @@ export interface ListingResponse extends Listing {
   media: Media[];
   promotions?: Promotion[];
   owner?: Customer;
+  residentialComplex?: {
+    id: string;
+    name: string;
+    nameAz?: string;
+    nameRu?: string;
+    logoUrl?: string;
+    coverImageUrl?: string;
+  };
 }
 
 export interface PaginatedResponse<T> {
@@ -315,6 +325,7 @@ export interface ListingFilters {
   onlyDevelopers?: boolean;
   listingId?: string;
   excludePromoted?: boolean; // Exclude VIP/Premium listings from results (for separate sections)
+  residentialComplexId?: string; // Filter listings by kompleks
 }
 
 // Auth types

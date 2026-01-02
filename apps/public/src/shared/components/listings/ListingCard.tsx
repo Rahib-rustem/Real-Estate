@@ -45,7 +45,7 @@ export function ListingCard({ listing }: ListingCardProps) {
                           listing.owner?.agencyId;
 
   // Check if this listing belongs to a residential complex
-  const isFromComplex = !!(listing as any).residentialComplexId;
+  const isFromComplex = !!listing.residentialComplex?.id;
 
   // Format date as "Bakı, bugün 11:40" or "Bakı, 28 May"
   const formatDate = (date: Date) => {

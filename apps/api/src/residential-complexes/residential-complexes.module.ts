@@ -1,13 +1,15 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ResidentialComplex, Listing, Admin, Role, Permission } from '@apartments/database';
 import { ResidentialComplexesController, AdminResidentialComplexesController } from './residential-complexes.controller';
 import { ResidentialComplexesService } from './residential-complexes.service';
 import { AdminGuard } from '../admin/guards/admin.guard';
+import { ListingsModule } from '../listings/listings.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([ResidentialComplex, Listing, Admin, Role, Permission]),
+    forwardRef(() => ListingsModule), // Import ListingsModule to use ListingsService
   ],
   controllers: [ResidentialComplexesController, AdminResidentialComplexesController],
   providers: [ResidentialComplexesService, AdminGuard],

@@ -80,11 +80,15 @@ export class ListingValidationService {
    * Validate required fields
    */
   private validateRequiredFields(dto: CreateListingDtoClass, errors: ValidationError[]) {
-    if (!dto.title || dto.title.trim().length === 0) {
+    // Title is now optional - will be auto-generated if not provided
+    // But if provided, it must be valid
+    if (dto.title && dto.title.trim().length === 0) {
       errors.push(VALIDATION_MESSAGES.MISSING_TITLE);
     }
 
-    if (!dto.description || dto.description.trim().length === 0) {
+    // Description is now optional - can be empty
+    // But if provided, it must be valid
+    if (dto.description && dto.description.trim().length === 0) {
       errors.push(VALIDATION_MESSAGES.MISSING_DESCRIPTION);
     }
 
@@ -101,8 +105,8 @@ export class ListingValidationService {
     errors: ValidationError[],
     warnings: ValidationError[],
   ) {
-    // Title validation
-    if (dto.title) {
+    // Title validation (only if provided - auto-generation happens in service)
+    if (dto.title && dto.title.trim().length > 0) {
       const title = dto.title.trim();
 
       // Length checks
@@ -144,8 +148,8 @@ export class ListingValidationService {
       }
     }
 
-    // Description validation
-    if (dto.description) {
+    // Description validation (only if provided - optional field)
+    if (dto.description && dto.description.trim().length > 0) {
       const description = dto.description.trim();
 
       // Length checks

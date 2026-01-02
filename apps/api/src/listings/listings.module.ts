@@ -16,6 +16,7 @@ import {
 } from '@apartments/database';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { AdminModule } from '../admin/admin.module';
+import { ResidentialComplexesModule } from '../residential-complexes/residential-complexes.module';
 
 // Import all new services
 import { ListingValidationService } from './services/listing-validation.service';
@@ -44,6 +45,7 @@ import { AutoBoostService } from './services/auto-boost.service';
     ScheduleModule.forRoot(), // Enable cron jobs for automatic expiration
     forwardRef(() => AgenciesModule), // Import AgenciesModule to use AgenciesService
     forwardRef(() => AdminModule), // Import AdminModule to use AdminService for super admin checks
+    forwardRef(() => ResidentialComplexesModule), // Import ResidentialComplexesModule to use ResidentialComplexesService
   ],
   controllers: [ListingsController],
   providers: [
@@ -72,4 +74,3 @@ import { AutoBoostService } from './services/auto-boost.service';
   ],
 })
 export class ListingsModule {}
-

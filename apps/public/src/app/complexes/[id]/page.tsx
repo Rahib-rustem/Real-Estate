@@ -48,14 +48,20 @@ export default function ComplexDetailPage() {
     }
   }, [id]);
 
-  const formatPrice = (price: number) => {
-    return Math.round(price)
+  const formatPrice = (price: number | string | undefined | null) => {
+    if (price === undefined || price === null) return '0';
+    const numPrice = typeof price === 'string' ? parseFloat(price) : price;
+    if (isNaN(numPrice)) return '0';
+    return Math.round(numPrice)
       .toString()
       .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   };
 
-  const formatPriceWithDecimal = (price: number) => {
-    return price.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const formatPriceWithDecimal = (price: number | string | undefined | null) => {
+    if (price === undefined || price === null) return '0.00';
+    const numPrice = typeof price === 'string' ? parseFloat(price) : price;
+    if (isNaN(numPrice)) return '0.00';
+    return numPrice.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   };
 
   const getRepairTypeText = (listing?: ListingResponse, planItem?: PlanItem) => {
@@ -136,16 +142,18 @@ export default function ComplexDetailPage() {
 
   // Convert apartmentTypes to plan items
   const plansFromTypes: PlanItem[] = (complex.apartmentTypes || []).map((at, index) => {
-    const area = at.sizeMax && at.sizeMin ? (at.sizeMin + at.sizeMax) / 2 : at.sizeMin || at.sizeMax || 0;
-    const price = at.priceMin || 0;
+    const sizeMin = typeof at.sizeMin === 'string' ? parseFloat(at.sizeMin) : (at.sizeMin || 0);
+    const sizeMax = typeof at.sizeMax === 'string' ? parseFloat(at.sizeMax) : (at.sizeMax || 0);
+    const area = sizeMax > 0 && sizeMin > 0 ? (sizeMin + sizeMax) / 2 : sizeMin || sizeMax || 0;
+    const price = typeof at.priceMin === 'string' ? parseFloat(at.priceMin) : (at.priceMin || 0);
     const pricePerM2 = area > 0 && price > 0 ? price / area : 0;
     
     return {
       id: `plan-type-${index}`,
       bedrooms: at.bedrooms,
       area,
-      areaMin: at.sizeMin,
-      areaMax: at.sizeMax,
+      areaMin: sizeMin,
+      areaMax: sizeMax,
       price,
       pricePerM2,
       imageUrl: at.imageUrl,
@@ -158,8 +166,9 @@ export default function ComplexDetailPage() {
   // Convert listings to plan items
   const plansFromListings: PlanItem[] = listings.map((listing: ListingResponse) => {
     const area = listing.propertyDetails?.area || 0;
-    const price = listing.price || 0;
-    const pricePerM2 = area > 0 && price > 0 ? price / area : 0;
+    const price = typeof listing.price === 'string' ? parseFloat(listing.price) : (listing.price || 0);
+    const numArea = typeof area === 'string' ? parseFloat(String(area)) : area;
+    const pricePerM2 = numArea > 0 && price > 0 ? price / numArea : 0;
     const floorPlanImage = listing.media?.find((m: any) => m.type === MediaType.FLOORPLAN);
     const planImage = floorPlanImage || listing.media?.[0];
     
@@ -228,13 +237,19 @@ export default function ComplexDetailPage() {
     // First check if there's a plan defined in apartmentTypes
     const planType = complex.apartmentTypes?.find((at) => at.bedrooms === rooms);
     if (planType?.priceMin) {
-      return planType.priceMin;
+      const price = typeof planType.priceMin === 'string' ? parseFloat(planType.priceMin) : planType.priceMin;
+      return isNaN(price) ? null : price;
     }
     
     // Fallback to actual listings
     const roomListings = listings.filter((l) => l.propertyDetails?.roomCount === rooms);
     if (roomListings.length === 0) return null;
-    const prices = roomListings.map((l) => l.price || 0).filter((p) => p > 0);
+    const prices = roomListings
+      .map((l) => {
+        const p = typeof l.price === 'string' ? parseFloat(l.price) : (l.price || 0);
+        return isNaN(p) ? 0 : p;
+      })
+      .filter((p) => p > 0);
     return prices.length > 0 ? Math.min(...prices) : null;
   };
 
@@ -583,12 +598,15 @@ export default function ComplexDetailPage() {
                               <p className="font-bold text-gray-900 mb-2">Mənzillər</p>
                               <ul className="list-disc list-inside space-y-1 text-gray-700">
                                 {complex.apartmentTypes.map((aptType, index) => {
-                                  const areaDisplay = aptType.sizeMin && aptType.sizeMax
-                                    ? `${aptType.sizeMin.toFixed(1)} - ${aptType.sizeMax.toFixed(1)} m²-dən`
-                                    : aptType.sizeMin
-                                    ? `${aptType.sizeMin.toFixed(1)} m²-dən`
-                                    : aptType.sizeMax
-                                    ? `${aptType.sizeMax.toFixed(1)} m²-dən`
+                                  const sizeMin = typeof aptType.sizeMin === 'string' ? parseFloat(aptType.sizeMin) : (aptType.sizeMin || 0);
+                                  const sizeMax = typeof aptType.sizeMax === 'string' ? parseFloat(aptType.sizeMax) : (aptType.sizeMax || 0);
+                                  
+                                  const areaDisplay = sizeMin > 0 && sizeMax > 0
+                                    ? `${sizeMin.toFixed(1)} - ${sizeMax.toFixed(1)} m²-dən`
+                                    : sizeMin > 0
+                                    ? `${sizeMin.toFixed(1)} m²-dən`
+                                    : sizeMax > 0
+                                    ? `${sizeMax.toFixed(1)} m²-dən`
                                     : '';
                                   
                                   return (
@@ -690,8 +708,11 @@ export default function ComplexDetailPage() {
               <div className="space-y-3 mb-6">
                 {listings.length > 0 && (() => {
                   const areas = listings
-                    .map((l) => l.propertyDetails?.area || 0)
-                    .filter((a) => a > 0);
+                    .map((l) => {
+                      const area = l.propertyDetails?.area || 0;
+                      return typeof area === 'string' ? parseFloat(area) : area;
+                    })
+                    .filter((a) => !isNaN(a) && a > 0);
                   const minArea = areas.length > 0 ? Math.min(...areas) : 0;
                   const maxArea = areas.length > 0 ? Math.max(...areas) : 0;
                   
@@ -839,12 +860,16 @@ export default function ComplexDetailPage() {
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-100">
                         {paginatedPlans.map((plan) => {
-                          const areaDisplay = plan.areaMin && plan.areaMax
-                            ? `${plan.areaMin.toFixed(2)} - ${plan.areaMax.toFixed(2)}`
-                            : plan.area > 0
-                            ? plan.area.toFixed(2)
-                            : plan.areaMin
-                            ? `${plan.areaMin.toFixed(2)}+`
+                          const areaMin = typeof plan.areaMin === 'string' ? parseFloat(plan.areaMin) : (plan.areaMin || 0);
+                          const areaMax = typeof plan.areaMax === 'string' ? parseFloat(plan.areaMax) : (plan.areaMax || 0);
+                          const area = typeof plan.area === 'string' ? parseFloat(String(plan.area)) : (plan.area || 0);
+                          
+                          const areaDisplay = areaMin > 0 && areaMax > 0
+                            ? `${areaMin.toFixed(2)} - ${areaMax.toFixed(2)}`
+                            : area > 0
+                            ? area.toFixed(2)
+                            : areaMin > 0
+                            ? `${areaMin.toFixed(2)}+`
                             : '0';
                           
                           return (
@@ -961,37 +986,33 @@ export default function ComplexDetailPage() {
             </div>
 
             {/* Listings Section */}
-            <div id="listings-section" className="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
-              <div className="bg-gradient-to-r from-violet-50 to-purple-50 px-6 py-5 border-b border-gray-200">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-2xl font-bold text-gray-900">
-                      {complex.nameAz || complex.name} YK üzrə elanlar
-                    </h2>
-                    <p className="text-sm text-gray-600 mt-1">Kompleksdəki aktiv elanlar</p>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm font-semibold text-gray-700 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
-                      Elan sayı: {filteredListings.length}
-                    </span>
-                    <select 
-                      value={listingSort}
-                      onChange={(e) => {
-                        setListingSort(e.target.value);
-                        setListingPage(1);
-                      }}
-                      className="px-4 py-2 border-2 border-gray-300 rounded-lg text-sm font-medium bg-white hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-                    >
-                      <option value="date">tarix üzrə</option>
-                      <option value="area_asc">sahə üzrə</option>
-                      <option value="price_asc">qiymət üzrə (ucuzdan bahaya)</option>
-                      <option value="price_desc">qiymət üzrə (bahadan ucuza)</option>
-                    </select>
-                  </div>
+            <div id="listings-section">
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <h2 className="text-2xl font-bold text-primary-900">
+                    {complex.nameAz || complex.name} YK üzrə elanlar
+                  </h2>
+                  <p className="text-sm text-gray-600 mt-1">Kompleksdəki aktiv elanlar</p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <span className="text-sm font-semibold text-gray-700 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
+                    Elan sayı: {filteredListings.length}
+                  </span>
+                  <select 
+                    value={listingSort}
+                    onChange={(e) => {
+                      setListingSort(e.target.value);
+                      setListingPage(1);
+                    }}
+                    className="px-4 py-2 border-2 border-gray-300 rounded-lg text-sm font-medium bg-white hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                  >
+                    <option value="date">tarix üzrə</option>
+                    <option value="area_asc">sahə üzrə</option>
+                    <option value="price_asc">qiymət üzrə (ucuzdan bahaya)</option>
+                    <option value="price_desc">qiymət üzrə (bahadan ucuza)</option>
+                  </select>
                 </div>
               </div>
-              
-              <div className="p-6">
 
               {/* Filter Buttons */}
               <div className="flex flex-wrap gap-2 mb-6">
@@ -1028,11 +1049,11 @@ export default function ComplexDetailPage() {
 
               {paginatedListings.length > 0 ? (
                 <>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {paginatedListings.map((listing) => (
                       <ListingCard key={listing.id} listing={listing} />
                     ))}
-                      </div>
+                  </div>
 
                   {/* Pagination */}
                   {listingTotalPages > 1 && (
@@ -1074,10 +1095,9 @@ export default function ComplexDetailPage() {
               ) : (
                 <div className="text-center py-12 text-gray-500">
                   Bu filtr üçün elan tapılmadı
-              </div>
-            )}
+                </div>
+              )}
             </div>
-          </div>
       </div>
 
       {/* Plan Details Modal */}
@@ -1129,12 +1149,16 @@ export default function ComplexDetailPage() {
               <div>
                 <h4 className="text-2xl font-bold text-gray-900 mb-6">
                   {selectedPlan.bedrooms} otaqlılar {(() => {
-                    const areaDisplay = selectedPlan.areaMin && selectedPlan.areaMax
-                      ? `${selectedPlan.areaMin.toFixed(1)} - ${selectedPlan.areaMax.toFixed(1)}`
-                      : selectedPlan.area > 0
-                      ? selectedPlan.area.toFixed(1)
-                      : selectedPlan.areaMin
-                      ? `${selectedPlan.areaMin.toFixed(1)}+`
+                    const areaMin = typeof selectedPlan.areaMin === 'string' ? parseFloat(selectedPlan.areaMin) : (selectedPlan.areaMin || 0);
+                    const areaMax = typeof selectedPlan.areaMax === 'string' ? parseFloat(selectedPlan.areaMax) : (selectedPlan.areaMax || 0);
+                    const area = typeof selectedPlan.area === 'string' ? parseFloat(String(selectedPlan.area)) : (selectedPlan.area || 0);
+                    
+                    const areaDisplay = areaMin > 0 && areaMax > 0
+                      ? `${areaMin.toFixed(1)} - ${areaMax.toFixed(1)}`
+                      : area > 0
+                      ? area.toFixed(1)
+                      : areaMin > 0
+                      ? `${areaMin.toFixed(1)}+`
                       : '0';
                     return `${areaDisplay} m²`;
                   })()}
