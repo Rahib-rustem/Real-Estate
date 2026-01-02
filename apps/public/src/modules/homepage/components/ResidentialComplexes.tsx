@@ -46,51 +46,49 @@ function ComplexCard({ complex }: { complex: ResidentialComplex }) {
 
       {/* Content */}
       <div className="p-4">
-        {/* Complex Name */}
-        <h3 className="text-lg font-bold text-gray-900 mb-2 line-clamp-2">
+        {/* Price Range - Large heading */}
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">
+          {priceText}
+        </h2>
+
+        {/* Complex Name - Subheading */}
+        <h3 className="text-base font-semibold text-gray-800 mb-3 line-clamp-2">
           {complex.nameAz || complex.name}
         </h3>
 
-        {/* Price Range */}
-        <div className="text-xl font-bold text-primary-900 mb-2">
-          {priceText}
-        </div>
-
-        {/* Location */}
-        {complex.address && (
-          <div className="text-sm text-gray-600 mb-2 line-clamp-1">
-            {complex.city && `${complex.city}, `}
-            {complex.district && `${complex.district}, `}
-            {complex.address}
+        {/* Developer Name with icon */}
+        {complex.developerName && (
+          <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
+            <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 10 14">
+              <path fillRule="evenodd" d="M5.474 6.004h1.78a.466.466 0 0 0 .467-.466V3.685c0-.01 1.858-3.188 1.858-3.188H.421l1.86 3.158-.003 1.882c0 .258.209.466.466.466h1.304s-.178 1.312.395 1.885c.486.487 1.614 1.096 1.484 2.133-.129 1.036-1.134 1.15-1.668.955-.535-.195-1.085-.94-1.264-1.523-.178-.583-.663-1.182-1.1-1.117-.439.066-.341.486-.276.907.064.421.177.955.227 1.604.064.842.81 2.657 2.996 2.657s3.596-1.344 3.596-3.191c0-1.848-2.05-3.006-2.462-3.418s-.502-.713-.502-.89" clipRule="evenodd" />
+            </svg>
+            <span className="line-clamp-1">{complex.developerName}</span>
           </div>
         )}
 
-        {/* Developer & Year */}
-        <div className="flex items-center justify-between text-sm text-gray-500 mb-3">
-          {complex.developerName && (
-            <span className="line-clamp-1">{complex.developerName}</span>
-          )}
-          {complex.completionYear && (
-            <span className="font-medium">{complex.completionYear}</span>
-          )}
-        </div>
+        {/* Location with icon */}
+        {complex.address && (
+          <div className="flex items-start gap-2 text-sm text-gray-600 mb-2">
+            <svg className="w-4 h-4 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 10 11">
+              <path d="M2.77.606a4.4 4.4 0 0 1 4.523.038c1.377.862 2.215 2.4 2.207 4.055-.032 1.643-.93 3.189-2.052 4.383a12 12 0 0 1-2.16 1.825.8.8 0 0 1-.261.093.5.5 0 0 1-.252-.077 11.9 11.9 0 0 1-3.11-2.942A6.03 6.03 0 0 1 .5 4.616l.003-.177C.562 2.85 1.416 1.4 2.77.606m2.813 2.652a1.5 1.5 0 0 0-1.667.336 1.6 1.6 0 0 0-.334 1.709c.236.586.794.968 1.413.968.405.003.795-.16 1.082-.454.287-.293.448-.692.446-1.107a1.57 1.57 0 0 0-.94-1.452" />
+            </svg>
+            <span className="line-clamp-2">
+              {complex.district && `${complex.district}, `}
+              {complex.city && `${complex.city}, `}
+              {complex.address}
+            </span>
+          </div>
+        )}
 
-        {/* Stats */}
-        <div className="flex items-center gap-4 text-sm text-gray-600 pt-3 border-t border-gray-100">
-          {complex.listingCount > 0 && (
-            <div className="flex items-center gap-1">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                />
-              </svg>
-              <span>{complex.listingCount} elan</span>
-            </div>
-          )}
-        </div>
+        {/* Completion Year with key icon */}
+        {complex.completionYear && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 10 10">
+              <path fillRule="evenodd" d="M4.303.977A3.337 3.337 0 1 1 5.47 6.454l-.99.99a.37.37 0 0 1-.263.109h-.328v.328a.37.37 0 0 1-.109.263l-.35.35a.37.37 0 0 1-.262.108H2.84v.328a.37.37 0 0 1-.109.262l-.699.7A.37.37 0 0 1 1.77 10H.371A.37.37 0 0 1 0 9.63v-1.4a.37.37 0 0 1 .109-.261L3.546 4.53A3.34 3.34 0 0 1 4.303.977M6.75 3.25a.865.865 0 1 1 1.224-1.224A.865.865 0 0 1 6.75 3.25" clipRule="evenodd" />
+            </svg>
+            <span>Təhvil tarixi: {complex.completionYear}</span>
+          </div>
+        )}
       </div>
     </Link>
   );
