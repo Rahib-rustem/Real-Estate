@@ -15,6 +15,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 10000, // 10 seconds timeout for faster feedback
 });
 
 // Add auth token to requests
@@ -25,8 +26,87 @@ api.interceptors.request.use((config) => {
       config.headers.Authorization = `Bearer ${token}`;
     }
   }
+  // Log request for debugging
+  if (process.env.NODE_ENV === 'development') {
+    console.log(`[API] ${config.method?.toUpperCase()} ${config.url}`, config.params || '');
+  }
   return config;
+}, (error) => {
+  console.error('[API] Request error:', error);
+  return Promise.reject(error);
 });
+
+// Add response interceptor to handle errors
+api.interceptors.response.use(
+  (response) => {
+    // Log successful responses in development
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`[API] ✅ ${response.config.method?.toUpperCase()} ${response.config.url} - ${response.status}`);
+    }
+    return response;
+  },
+  (error) => {
+    const url = error.config?.url || 'unknown';
+    const method = error.config?.method?.toUpperCase() || 'GET';
+    const baseUrl = api.defaults.baseURL?.replace('/api', '') || 'http://localhost:9002';
+    const fullUrl = `${api.defaults.baseURL}${url}`;
+    
+    if (error.code === 'ECONNABORTED') {
+      console.error(`[API] ⏱️ Request timeout: ${method} ${fullUrl}`);
+      console.error('[API] Base URL:', api.defaults.baseURL);
+      console.error('[API] Full URL:', fullUrl);
+      console.error('[API] ⚠️ This usually means:');
+      console.error('  1. API server is not running');
+      console.error('  2. Database connection is hanging');
+      console.error('  3. Network connectivity issues');
+      console.error(`[API] 🔍 Please check: ${baseUrl}/api/docs`);
+      console.error(`[API] 🔍 Or verify API is running: ${baseUrl}`);
+      console.error('[API] 💡 To start the API server, run: cd apps/api && npm run start:dev');
+      return Promise.reject(new Error(`Request timeout: API server at ${baseUrl} is not responding. Please ensure the API server is running.`));
+    }
+    
+    if (error.message === 'Network Error' || !error.response) {
+      // Check if it's a connection refused error
+      if (error.code === 'ECONNREFUSED' || error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+        console.error(`[API] 🌐 Connection refused: ${method} ${fullUrl}`);
+        console.error('[API] Base URL:', api.defaults.baseURL);
+        console.error('[API] Full URL:', fullUrl);
+        console.error('[API] ⚠️ The API server is not running or not accessible');
+        console.error(`[API] 🔍 Expected API URL: ${baseUrl}`);
+        console.error('[API] 💡 To start the API server, run: cd apps/api && npm run start:dev');
+        return Promise.reject(new Error(`Cannot connect to API server at ${baseUrl}. Please ensure the API server is running.`));
+      }
+      
+      console.error(`[API] 🌐 Network error: ${method} ${fullUrl}`);
+      console.error('[API] Base URL:', api.defaults.baseURL);
+      console.error('[API] Full URL:', fullUrl);
+      console.error('[API] ⚠️ This usually means the API server is not accessible');
+      console.error(`[API] 🔍 Please verify the API is running at: ${baseUrl}`);
+      console.error('[API] 💡 To start the API server, run: cd apps/api && npm run start:dev');
+      return Promise.reject(new Error(`Network error: Cannot reach API server at ${baseUrl}. Please check if the API server is running.`));
+    }
+    
+    // Handle 401 Unauthorized
+    if (error.response?.status === 401) {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+      }
+    }
+    
+    // Log other errors
+    if (error.response) {
+      console.error(`[API] ❌ ${method} ${fullUrl} - ${error.response.status}:`, error.response.data);
+    } else {
+      console.error(`[API] ❌ ${method} ${fullUrl}:`, error.message);
+      console.error('[API] Error code:', error.code);
+      console.error('[API] Error stack:', error.stack);
+    }
+    
+    return Promise.reject(error);
+  }
+);
 
 export async function getListings(
   filters?: ListingFilters,
@@ -433,7 +513,7 @@ export async function deactivatePromotion(promotionId: string): Promise<void> {
 
 // Get featured/promoted listings for homepage
 export async function getFeaturedListings(limit: number = 12): Promise<ListingResponse[]> {
-  const response = await api.get('/listings/featured/all', { params: { limit } });
+  const response = await api.get('/listings/featured', { params: { limit } });
   return response.data;
 }
 
@@ -589,4 +669,65 @@ export interface ContactResponse {
 export async function submitContactForm(data: ContactFormData): Promise<ContactResponse> {
   const response = await api.post('/contact', data);
   return response.data;
+}
+
+// Health check function to verify API server is running
+export async function checkApiHealth(): Promise<{ status: 'ok' | 'error'; message: string }> {
+  try {
+    const baseUrl = api.defaults.baseURL?.replace('/api', '') || 'http://localhost:9002';
+    // Try to access a simple endpoint (Swagger docs endpoint)
+    const response = await axios.get(`${baseUrl}/api/docs`, {
+      timeout: 5000,
+      validateStatus: () => true, // Accept any status code
+    });
+    
+    if (response.status === 200 || response.status === 301 || response.status === 302) {
+      return { status: 'ok', message: 'API server is running' };
+    }
+    
+    return { status: 'error', message: `API server returned status ${response.status}` };
+  } catch (error: any) {
+    const baseUrl = api.defaults.baseURL?.replace('/api', '') || 'http://localhost:9002';
+    if (error.code === 'ECONNREFUSED') {
+      console.error('[API Health] ❌ Connection refused');
+      console.error(`[API Health] Expected API URL: ${baseUrl}`);
+      console.error('[API Health] 💡 To start the API server, run: cd apps/api && npm run start:dev');
+      return { 
+        status: 'error', 
+        message: `Cannot connect to API server at ${baseUrl}. Please ensure the API server is running. Run: cd apps/api && npm run start:dev` 
+      };
+    }
+    
+    if (error.code === 'ECONNABORTED') {
+      console.error('[API Health] ⏱️ Connection timeout');
+      console.error(`[API Health] Expected API URL: ${baseUrl}`);
+      return { 
+        status: 'error', 
+        message: `API server at ${baseUrl} is not responding. It may be down or the database connection is hanging.` 
+      };
+    }
+    
+    console.error('[API Health] ❌ Health check failed:', error.message);
+    return { 
+      status: 'error', 
+      message: `API health check failed: ${error.message}` 
+    };
+  }
+}
+
+// Quick connection test - runs on page load to verify API is accessible
+if (typeof window !== 'undefined') {
+  // Run health check after a short delay to avoid blocking page load
+  setTimeout(() => {
+    checkApiHealth().then((result) => {
+      if (result.status === 'error') {
+        console.warn('[API] ⚠️ API Health Check Failed:', result.message);
+        console.warn('[API] All API requests will likely fail until the server is started.');
+      } else {
+        console.log('[API] ✅ API Health Check Passed:', result.message);
+      }
+    }).catch((err) => {
+      console.error('[API] ❌ API Health Check Error:', err);
+    });
+  }, 1000);
 }
