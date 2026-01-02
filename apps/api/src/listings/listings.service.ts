@@ -274,7 +274,9 @@ export class ListingsService {
         .leftJoinAndSelect('listing.address', 'address')
         .leftJoinAndSelect('listing.media', 'media')
         .leftJoinAndSelect('listing.owner', 'owner')
-        .leftJoinAndSelect('listing.promotions', 'promotions');
+        .leftJoinAndSelect('listing.promotions', 'promotions')
+        .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+        .leftJoinAndSelect('agencyMembership.agency', 'agency');
 
       // Apply filters
       if (filters.status) {
@@ -538,10 +540,16 @@ export class ListingsService {
   }
 
   async findOne(id: string, skipViewCount: boolean = false): Promise<ListingResponse> {
-    const listing = await this.listingsRepository.findOne({
-      where: { id },
-      relations: ['address', 'media', 'owner', 'promotions'],
-    });
+    const listing = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect('agencyMembership.agency', 'agency')
+      .where('listing.id = :id', { id })
+      .getOne();
 
     if (!listing) {
       throw new NotFoundException('Listing not found');
@@ -684,6 +692,9 @@ export class ListingsService {
       .leftJoinAndSelect('listing.address', 'address')
       .leftJoinAndSelect('listing.media', 'media')
       .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect('agencyMembership.agency', 'agency')
       .where('listing.ownerId = :ownerId', { ownerId });
 
     if (filters.status) {
@@ -712,28 +723,17 @@ export class ListingsService {
   private async toResponse(listing: Listing): Promise<ListingResponse> {
     const owner = listing.owner as any;
 
-    // TODO: Agency lookup disabled to fix N+1 query performance issue
-    // This was making individual DB calls for each listing with an agent owner
-    // Need to implement batch loading or add agency to main query relations
+    // Get agency from loaded relation (no N+1 query issue)
     let agency = null;
-    // if (listing.ownerType === 'agent' && owner && owner.userType === 'agent') {
-    //   try {
-    //     agency = await this.agenciesService.getCustomerAgency(owner.id);
-    //     // Only show agency if it exists and is active
-    //     if (agency && !agency.isActive) {
-    //       agency = null;
-    //     }
-    //     // Debug log to see if agency is being fetched
-    //     if (agency) {
-    //       console.log('[ListingsService] Found agency for customer:', owner.id, 'Agency:', agency.name, 'Active:', agency.isActive);
-    //     } else {
-    //       console.log('[ListingsService] No agency found for customer:', owner.id);
-    //     }
-    //   } catch (error) {
-    //     // If agency check fails, continue without agency info
-    //     console.error('Error fetching agency for customer:', owner.id, error);
-    //   }
-    // }
+    if (listing.ownerType === 'agent' && owner && owner.userType === 'agent' && owner.agencyMemberships) {
+      // Find active agency membership
+      const activeMembership = owner.agencyMemberships?.find(
+        (m: any) => m.isActive === true && m.agency && m.agency.isActive === true
+      );
+      if (activeMembership && activeMembership.agency) {
+        agency = activeMembership.agency;
+      }
+    }
     
     return {
       id: listing.id,
@@ -821,11 +821,18 @@ export class ListingsService {
     }
 
     // Fetch full listing data
-    const listings = await this.listingsRepository.find({
-      where: { id: In(allPromotedIds), status: ListingStatus.PUBLISHED },
-      relations: ['address', 'media', 'owner', 'promotions'],
-      take: limit,
-    });
+    const listings = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect('agencyMembership.agency', 'agency')
+      .where('listing.id IN (:...ids)', { ids: allPromotedIds })
+      .andWhere('listing.status = :status', { status: ListingStatus.PUBLISHED })
+      .take(limit)
+      .getMany();
 
     // Sort listings to maintain priority order (FEATURED first, then TOP_PLACEMENT, then HIGHLIGHT)
     const sortedListings = allPromotedIds
@@ -850,11 +857,18 @@ export class ListingsService {
     }
 
     // Fetch full listing data
-    const listings = await this.listingsRepository.find({
-      where: { id: In(vipIds), status: ListingStatus.PUBLISHED },
-      relations: ['address', 'media', 'owner', 'promotions'],
-      take: limit,
-    });
+    const listings = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect('agencyMembership.agency', 'agency')
+      .where('listing.id IN (:...ids)', { ids: vipIds })
+      .andWhere('listing.status = :status', { status: ListingStatus.PUBLISHED })
+      .take(limit)
+      .getMany();
 
     // Maintain order from promotion service
     const sortedListings = vipIds
@@ -879,11 +893,18 @@ export class ListingsService {
     }
 
     // Fetch full listing data
-    const listings = await this.listingsRepository.find({
-      where: { id: In(premiumIds), status: ListingStatus.PUBLISHED },
-      relations: ['address', 'media', 'owner', 'promotions'],
-      take: limit,
-    });
+    const listings = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect('agencyMembership.agency', 'agency')
+      .where('listing.id IN (:...ids)', { ids: premiumIds })
+      .andWhere('listing.status = :status', { status: ListingStatus.PUBLISHED })
+      .take(limit)
+      .getMany();
 
     // Maintain order from promotion service
     const sortedListings = premiumIds

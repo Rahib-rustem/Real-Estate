@@ -1,9 +1,8 @@
-'use client'
-
 import { notFound } from 'next/navigation';
 import { getListing } from '@/shared/libs/api';
 import { ListingDetail } from '@/shared/components/listings';
 import { ListingResponse } from '@apartments/shared';
+import type { Metadata } from 'next';
 
 // Disable caching to ensure view count increments on every visit
 export const dynamic = 'force-dynamic';
@@ -36,7 +35,7 @@ export default async function ListingPage({
   );
 }
 
-export async function Details({
+export async function generateMetadata({
   params,
 }: {
   params: { id: string };
@@ -46,10 +45,10 @@ export async function Details({
     const listing = await getListing(params.id, true); // Skip view count increment
     return {
       title: `${listing.title} - Apartments`,
-      description: listing.description.substring(0, 160),
+      description: listing.description?.substring(0, 160) || '',
       openGraph: {
         title: listing.title,
-        description: listing.description.substring(0, 160),
+        description: listing.description?.substring(0, 160) || '',
         images: listing.media
           ?.filter((m) => m.isPrimary)
           .map((m) => m.url) || [],
