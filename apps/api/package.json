@@ -17,6 +17,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "scrape:bina": "ts-node -r tsconfig-paths/register scripts/scrape-bina-az.ts",
     "scrape:agencies": "ts-node -r tsconfig-paths/register scripts/scrape-agencies.ts",
+    "scrape:kompleks": "ts-node -r tsconfig-paths/register scripts/scrape-kompleks.ts",
     "scrape:all": "ts-node -r tsconfig-paths/register scripts/scrape-all-types.ts",
     "remove:users": "ts-node -r tsconfig-paths/register scripts/remove-public-users.ts",
     "remove:listings": "ts-node -r tsconfig-paths/register scripts/remove-all-listings.ts",
