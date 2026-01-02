@@ -35,20 +35,41 @@ export class MediaService {
     });
     this.bucketName = process.env.S3_BUCKET || 'apartments-media';
 
-    // Ensure bucket exists
-    this.ensureBucket();
+    // Ensure bucket exists (non-blocking, retry in background)
+    this.ensureBucket().catch((error) => {
+      console.warn(
+        `[MediaService] MinIO/S3 not available (${error.code || error.message}). Media uploads will fail until MinIO is started.`,
+      );
+      console.warn(
+        `[MediaService] To start MinIO: docker-compose up -d minio (or start Docker Desktop)`,
+      );
+    });
   }
 
   private async ensureBucket(): Promise<void> {
     try {
       await this.s3.headBucket({ Bucket: this.bucketName }).promise();
-    } catch (error) {
+      console.log(`[MediaService] MinIO bucket '${this.bucketName}' is ready`);
+    } catch (error: any) {
+      if (error.code === 'ECONNREFUSED' || error.code === 'NetworkingError') {
+        // MinIO is not running, will retry on first use
+        throw error;
+      }
       // Bucket doesn't exist, create it
-      await this.s3
-        .createBucket({
-          Bucket: this.bucketName,
-        })
-        .promise();
+      try {
+        await this.s3
+          .createBucket({
+            Bucket: this.bucketName,
+          })
+          .promise();
+        console.log(`[MediaService] Created MinIO bucket '${this.bucketName}'`);
+      } catch (createError: any) {
+        if (createError.code === 'ECONNREFUSED' || createError.code === 'NetworkingError') {
+          throw createError;
+        }
+        // Bucket might already exist or other error
+        console.warn(`[MediaService] Could not create bucket: ${createError.message}`);
+      }
     }
   }
 

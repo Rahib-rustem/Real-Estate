@@ -16,14 +16,11 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 5000, // 5 seconds - fast timeout for better UX (reduced from 10s)
+  timeout: 10000, // 10 seconds - sufficient for API responses
   // Enable HTTP keep-alive for connection reuse
   maxRedirects: 5,
   validateStatus: (status) => status < 500, // Don't throw on 4xx errors
 });
-
-// Request cancellation map for cleanup
-const requestControllers = new Map<string, AbortController>();
 
 // Add auth token to requests
 api.interceptors.request.use((config) => {
@@ -32,24 +29,10 @@ api.interceptors.request.use((config) => {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
-    // Create AbortController for request cancellation
-    const controller = new AbortController();
-    const requestKey = `${config.method}-${config.url}`;
-    requestControllers.set(requestKey, controller);
-    config.signal = controller.signal;
-    
-    // Clean up after 5 seconds (timeout)
-    setTimeout(() => {
-      if (requestControllers.has(requestKey)) {
-        controller.abort();
-        requestControllers.delete(requestKey);
-      }
-    }, 5000);
   }
-  
-  // Log request for debugging (only in dev, and only if not aborted)
-  if (process.env.NODE_ENV === 'development' && !config.signal?.aborted) {
+
+  // Log request for debugging (only in dev)
+  if (process.env.NODE_ENV === 'development') {
     console.log(`[API] ${config.method?.toUpperCase()} ${config.url}`, config.params || '');
   }
   return config;
@@ -61,10 +44,6 @@ api.interceptors.request.use((config) => {
 // Add response interceptor to handle errors
 api.interceptors.response.use(
   (response) => {
-    // Clean up AbortController on success
-    const requestKey = `${response.config.method}-${response.config.url}`;
-    requestControllers.delete(requestKey);
-    
     // Log successful responses in development
     if (process.env.NODE_ENV === 'development') {
       console.log(`[API] ✅ ${response.config.method?.toUpperCase()} ${response.config.url} - ${response.status}`);
@@ -72,12 +51,6 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    // Clean up AbortController on error
-    if (error.config) {
-      const requestKey = `${error.config.method}-${error.config.url}`;
-      requestControllers.delete(requestKey);
-    }
-    
     const url = error.config?.url || 'unknown';
     const method = error.config?.method?.toUpperCase() || 'GET';
     const baseUrl = api.defaults.baseURL?.replace('/api', '') || 'http://localhost:9002';
@@ -247,13 +220,25 @@ export interface Landmark {
 }
 
 export async function getAllMetroStations(): Promise<MetroStation[]> {
-  const response = await api.get('/locations/metro-stations');
-  return response.data;
+  return requestCache.getOrCreatePromise(
+    '/locations/metro-stations',
+    {},
+    async () => {
+      const response = await api.get('/locations/metro-stations');
+      return response.data;
+    }
+  );
 }
 
 export async function getAllLandmarks(): Promise<Landmark[]> {
-  const response = await api.get('/locations/landmarks');
-  return response.data;
+  return requestCache.getOrCreatePromise(
+    '/locations/landmarks',
+    {},
+    async () => {
+      const response = await api.get('/locations/landmarks');
+      return response.data;
+    }
+  );
 }
 
 export async function cityHasDistrictsOrTownships(cityId: string): Promise<boolean> {
@@ -564,8 +549,14 @@ export async function deactivatePromotion(promotionId: string): Promise<void> {
 
 // Get featured/promoted listings for homepage
 export async function getFeaturedListings(limit: number = 12): Promise<ListingResponse[]> {
-  const response = await api.get('/listings/featured', { params: { limit } });
-  return response.data;
+  return requestCache.getOrCreatePromise(
+    '/listings/featured',
+    { limit },
+    async () => {
+      const response = await api.get('/listings/featured', { params: { limit } });
+      return response.data;
+    }
+  );
 }
 
 export async function getVIPListings(limit: number = 12): Promise<ListingResponse[]> {
