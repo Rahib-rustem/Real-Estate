@@ -17,6 +17,7 @@ import {
 import { AgenciesModule } from '../agencies/agencies.module';
 import { AdminModule } from '../admin/admin.module';
 import { ResidentialComplexesModule } from '../residential-complexes/residential-complexes.module';
+import { NotificationModule } from '../notifications/notification.module';
 
 // Import all new services
 import { ListingValidationService } from './services/listing-validation.service';
@@ -28,6 +29,7 @@ import { PaymentService } from './services/payment.service';
 import { NSFWDetectionService } from './services/nsfw-detection.service';
 import { ProfanityDetectionService } from './services/profanity-detection.service';
 import { AutoBoostService } from './services/auto-boost.service';
+import { ImageValidationService } from './services/image-validation.service';
 
 @Module({
   imports: [
@@ -46,6 +48,7 @@ import { AutoBoostService } from './services/auto-boost.service';
     forwardRef(() => AgenciesModule), // Import AgenciesModule to use AgenciesService
     forwardRef(() => AdminModule), // Import AdminModule to use AdminService for super admin checks
     forwardRef(() => ResidentialComplexesModule), // Import ResidentialComplexesModule to use ResidentialComplexesService
+    NotificationModule, // Import NotificationModule to send rejection notifications
   ],
   controllers: [ListingsController],
   providers: [
@@ -59,6 +62,7 @@ import { AutoBoostService } from './services/auto-boost.service';
     NSFWDetectionService,
     ProfanityDetectionService,
     AutoBoostService,
+    ImageValidationService,
   ],
   exports: [
     ListingsService,
@@ -71,6 +75,7 @@ import { AutoBoostService } from './services/auto-boost.service';
     NSFWDetectionService,
     ProfanityDetectionService,
     AutoBoostService,
+    ImageValidationService,
   ],
 })
 export class ListingsModule {}

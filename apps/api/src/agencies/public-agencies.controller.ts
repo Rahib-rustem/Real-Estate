@@ -54,6 +54,7 @@ export class PublicAgenciesController {
     }
 
     // Get all published listings from all agency members
+    // Bina.az rule: Exclude kompleks listings from agency section (kompleks have their own section)
     const allListings = [];
     for (const memberId of allMemberIds) {
       const response = await this.listingsService.findAll({
@@ -61,6 +62,7 @@ export class PublicAgenciesController {
         status: ListingStatus.PUBLISHED,
         page: 1,
         limit: 1000,
+        residentialComplexId: null, // Exclude kompleks listings - they belong to kompleks section, not agency section
       });
       allListings.push(...response.data);
     }
@@ -99,6 +101,7 @@ export class PublicAgenciesController {
     }
 
     // Get all published listings from all member agents
+    // Bina.az rule: Exclude kompleks listings from agency section (kompleks have their own section)
     // Note: We need to modify getListings to support multiple ownerIds
     // For now, we'll fetch listings for each member and combine
     const allListings = [];
@@ -108,6 +111,7 @@ export class PublicAgenciesController {
         status: ListingStatus.PUBLISHED,
         page: 1,
         limit: 1000,
+        residentialComplexId: null, // Exclude kompleks listings - they belong to kompleks section, not agency section
       });
       allListings.push(...response.data);
     }

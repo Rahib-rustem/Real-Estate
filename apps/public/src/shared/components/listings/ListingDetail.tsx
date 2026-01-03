@@ -369,23 +369,67 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
             {/* Location */}
             <div className="bg-white rounded-lg shadow-sm p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span className="text-sm font-medium text-gray-900">
-                  {currentListing.address.district || currentListing.address.city}
-                </span>
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex items-start gap-2 flex-1">
+                  <svg className="w-5 h-5 text-gray-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <div className="flex-1">
+                    {/* Full address display like bina.az: "Qara Qarayev prospekti" */}
+                    {currentListing.address.street ? (
+                      <span className="text-base font-medium text-gray-900 block">
+                        {currentListing.address.street}
+                      </span>
+                    ) : (
+                      <span className="text-base font-medium text-gray-900 block">
+                        {currentListing.address.district || currentListing.address.city}
+                      </span>
+                    )}
+                    {/* City and district below */}
+                    {(currentListing.address.city || currentListing.address.district) && (
+                      <span className="text-sm text-gray-600 mt-1 block">
+                        {currentListing.address.city}
+                        {currentListing.address.district && currentListing.address.district !== currentListing.address.city && `, ${currentListing.address.district}`}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              <button className="text-sm text-blue-600 hover:text-blue-700">Xəritədə bax</button>
-              <div className="mt-2 flex gap-2">
+                {/* Google Maps link */}
+                {(currentListing.address.lat && currentListing.address.lng) || currentListing.address.street ? (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      currentListing.address.lat && currentListing.address.lng
+                        ? `${currentListing.address.lat},${currentListing.address.lng}`
+                        : `${currentListing.address.street || ''}, ${currentListing.address.city || ''}, ${currentListing.address.district || ''}`.trim()
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-blue-600 hover:text-blue-700 font-medium whitespace-nowrap ml-4"
+                  >
+                    Xəritədə bax
+                  </a>
+                ) : (
+                  <button
+                    onClick={() => {
+                      const address = `${currentListing.address.street || ''}, ${currentListing.address.city || ''}, ${currentListing.address.district || ''}`.trim();
+                      if (address) {
+                        window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, '_blank');
+                      }
+                    }}
+                    className="text-sm text-blue-600 hover:text-blue-700 font-medium whitespace-nowrap ml-4"
+                  >
+                    Xəritədə bax
+                  </button>
+                )}
+              </div>
+              <div className="mt-3 flex gap-2 flex-wrap">
                 {currentListing.address.city && (
                   <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
                     {currentListing.address.city}
                   </span>
                 )}
-                {currentListing.address.district && (
+                {currentListing.address.district && currentListing.address.district !== currentListing.address.city && (
                   <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
                     {currentListing.address.district}
                   </span>

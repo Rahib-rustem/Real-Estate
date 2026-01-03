@@ -10,6 +10,7 @@ import { Readable } from 'stream';
 import { promisify } from 'util';
 import { exec } from 'child_process';
 import { NSFWDetectionService } from '../listings/services/nsfw-detection.service';
+import { ImageValidationService } from '../listings/services/image-validation.service';
 
 const execPromise = promisify(exec);
 
@@ -26,6 +27,7 @@ export class MediaProcessor extends WorkerHost {
     @InjectRepository(Listing)
     private listingRepository: Repository<Listing>,
     private readonly nsfwDetectionService: NSFWDetectionService,
+    private readonly imageValidationService: ImageValidationService,
   ) {
     super();
 
@@ -136,7 +138,19 @@ export class MediaProcessor extends WorkerHost {
         thumbnailUrls.push(thumbnailUrl);
       }
 
-      // 5. Update media record with metadata
+      // 5. Generate image hash for duplicate detection (bina.az requirement)
+      try {
+        const imageHash = await this.imageValidationService.generateImageHash(url);
+        if (imageHash) {
+          media.imageHash = imageHash;
+          this.logger.log(`Generated image hash for media ${media.id}: ${imageHash.substring(0, 8)}...`);
+        }
+      } catch (error) {
+        this.logger.warn(`Failed to generate image hash for media ${media.id}:`, error);
+        // Don't fail the upload if hash generation fails
+      }
+
+      // 6. Update media record with metadata
       media.thumbUrl = thumbnailUrls[0]; // Use smallest thumbnail
       media.meta = {
         ...media.meta,

@@ -346,7 +346,7 @@ export function AuditLogs() {
                         {log.entityId.substring(0, 8)}...
                       </code>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4">
                       <div className="flex items-center">
                         <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center mr-2">
                           <svg
@@ -363,9 +363,45 @@ export function AuditLogs() {
                             />
                           </svg>
                         </div>
-                        <span className="text-sm text-gray-900 font-medium">
-                          {log.actorId.substring(0, 8)}...
-                        </span>
+                        <div>
+                          <span className="text-sm text-gray-900 font-medium block">
+                            {log.actorId.substring(0, 8)}...
+                          </span>
+                          {/* Show payload details for listing actions */}
+                          {log.payload && log.entityType === 'listing' && (
+                            <div className="text-xs text-gray-600 mt-1 space-y-0.5">
+                              {log.payload.ownerId && (
+                                <div>Owner: {log.payload.ownerId.substring(0, 8)}...</div>
+                              )}
+                              {log.payload.ownerPhone && (
+                                <div>Phone: {log.payload.ownerPhone}</div>
+                              )}
+                              {log.payload.listingTitle && (
+                                <div className="truncate max-w-xs" title={log.payload.listingTitle}>
+                                  Title: {log.payload.listingTitle}
+                                </div>
+                              )}
+                              {log.payload.reason && (
+                                <div className="text-red-600 font-medium">
+                                  Reason: {log.payload.reason}
+                                </div>
+                              )}
+                              {log.payload.autoRejected !== undefined && (
+                                <div className="text-orange-600">
+                                  {log.payload.autoRejected ? 'Auto-rejected' : 'Manual rejection'}
+                                </div>
+                              )}
+                              {log.payload.autoApproved !== undefined && (
+                                <div className="text-green-600">
+                                  {log.payload.autoApproved ? 'Auto-approved' : 'Manual approval'}
+                                </div>
+                              )}
+                              {log.payload.adminId && (
+                                <div>Admin: {log.payload.adminId.substring(0, 8)}...</div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </td>
                   </tr>

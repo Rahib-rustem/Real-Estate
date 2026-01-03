@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThan, Not, In, Like } from 'typeorm';
+import { Repository, MoreThan, Not, In } from 'typeorm';
 import { Listing, Media } from '@apartments/database';
 import { ListingStatus, PropertyCategory } from '@apartments/shared';
 import { CreateListingDtoClass } from '../dto/create-listing.dto';
@@ -17,27 +17,47 @@ export class DuplicateDetectionService {
 
   /**
    * Check for all types of duplicates
+   * Returns rejection reason if duplicate found, null otherwise
+   * This allows listing to be created with REJECTED status instead of throwing error
    */
-  async checkDuplicates(userId: string, dto: CreateListingDtoClass): Promise<void> {
-    // Check same user duplicate
-    await this.checkSameUserDuplicate(userId, dto);
+  async checkDuplicates(userId: string, dto: CreateListingDtoClass): Promise<string | null> {
+    try {
+      // Check same user duplicate
+      await this.checkSameUserDuplicate(userId, dto);
 
-    // Check phone number limits
-    if (dto.contactPhone) {
-      await this.checkPhoneNumberLimit(dto.contactPhone);
+      // Check phone number limits
+      if (dto.contactPhone) {
+        await this.checkPhoneNumberLimit(dto.contactPhone);
+        // Check for same phone + similar property data (even with different price)
+        await this.checkSimilarPropertyDuplicate(dto.contactPhone, dto);
+      }
+
+      // Check rapid creation
+      await this.checkRapidCreation(userId);
+
+      return null; // No duplicates found
+    } catch (error: any) {
+      // If duplicate found, return rejection reason instead of throwing
+      if (error instanceof BadRequestException) {
+        // Handle both string and object error messages
+        const errorMessage = error.message;
+        if (errorMessage && typeof errorMessage === 'object' && errorMessage !== null) {
+          const messageObj = errorMessage as any;
+          return messageObj.messageAz || messageObj.message || 'Duplicate listing detected';
+        } else if (errorMessage && typeof errorMessage === 'string') {
+          return errorMessage;
+        }
+        return 'Duplicate listing detected';
+      }
+      // Re-throw other errors
+      throw error;
     }
-
-    // Check rapid creation
-    await this.checkRapidCreation(userId);
   }
 
   /**
    * Check if user has created similar listing recently
    */
-  private async checkSameUserDuplicate(
-    userId: string,
-    dto: CreateListingDtoClass,
-  ): Promise<void> {
+  private async checkSameUserDuplicate(userId: string, dto: CreateListingDtoClass): Promise<void> {
     const daysAgo = new Date();
     daysAgo.setDate(daysAgo.getDate() - DUPLICATE_LIMITS.DUPLICATE_CHECK_DAYS);
 
@@ -82,6 +102,190 @@ export class DuplicateDetectionService {
         }
       }
     }
+  }
+
+  /**
+   * Check for same phone + similar property data (bina.az rule: one listing per property per phone)
+   */
+  private async checkSimilarPropertyDuplicate(
+    phone: string,
+    dto: CreateListingDtoClass,
+  ): Promise<void> {
+    // Normalize phone number
+    const normalizedPhone = phone.replace(/\D/g, '');
+    if (!normalizedPhone) {
+      console.log('⚠️ checkSimilarPropertyDuplicate: No normalized phone number');
+      return;
+    }
+
+    console.log(
+      `🔍 checkSimilarPropertyDuplicate: Checking phone ${normalizedPhone} for duplicates`,
+    );
+
+    // Bina.az rule: Check ALL active listings (not just last 30 days)
+    // One phone number = One active listing per property
+    // Find all active listings with this phone number
+    // Optimized: Build phone variants array and use efficient query
+    const phoneVariants: string[] = [normalizedPhone]; // Full number: 994556023437
+    if (normalizedPhone.length >= 9) {
+      phoneVariants.push(normalizedPhone.slice(-9)); // Last 9 digits: 556023437
+    }
+    if (normalizedPhone.length >= 8) {
+      phoneVariants.push(normalizedPhone.slice(-8)); // Last 8 digits: 56023437
+    }
+
+    // Build optimized query with dynamic phone matching
+    const queryBuilder = this.listingRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .andWhere('listing.status IN (:...statuses)', {
+        statuses: [ListingStatus.PUBLISHED, ListingStatus.PENDING, ListingStatus.APPROVED],
+      });
+
+    // Build phone matching conditions dynamically
+    const phoneParams: Record<string, string> = {};
+    const phoneConditions = phoneVariants
+      .map((variant, index) => {
+        const paramName = `phone${index + 1}`;
+        phoneParams[paramName] = `%${variant}%`;
+        return `listing.property_details->>'contactPhone' LIKE :${paramName}`;
+      })
+      .join(' OR ');
+
+    queryBuilder.andWhere(`(${phoneConditions})`, phoneParams);
+
+    const existingListings = await queryBuilder.getMany();
+
+    console.log(
+      `🔍 Found ${existingListings.length} existing listings with phone ${normalizedPhone}`,
+    );
+
+    // Pre-compute new details once (optimization: avoid repeated object creation)
+    const newDetails = {
+      roomCount: dto.roomCount,
+      area: dto.area,
+      city: dto.address?.city?.toLowerCase().trim(),
+      district: ((dto as any).district || dto.address?.district)?.toLowerCase().trim(),
+      category: dto.propertyCategory,
+    };
+
+    // Check each existing listing for similarity
+    for (const existing of existingListings) {
+      const existingDetails = existing.propertyDetails as any;
+
+      console.log(`🔍 Comparing with existing listing ${existing.id}:`, {
+        existing: {
+          roomCount: existingDetails?.roomCount,
+          area: existingDetails?.area,
+          city: existing.address?.city,
+          district: existing.address?.district,
+          category: existing.propertyCategory,
+        },
+        new: {
+          roomCount: newDetails.roomCount,
+          area: newDetails.area,
+          city: newDetails.city,
+          district: newDetails.district,
+          category: newDetails.category,
+        },
+      });
+
+      // Check if property details are similar
+      let similarityScore = 0;
+      let matchingFields = 0;
+
+      // 1. Room count must match exactly
+      if (existingDetails?.roomCount && newDetails.roomCount) {
+        if (existingDetails.roomCount === newDetails.roomCount) {
+          similarityScore += 1;
+          matchingFields++;
+        }
+      } else if (!existingDetails?.roomCount && !newDetails.roomCount) {
+        similarityScore += 1;
+        matchingFields++;
+      }
+
+      // 2. Area must be within 5% (similar property)
+      if (existingDetails?.area && newDetails.area) {
+        const areaDiff = Math.abs(existingDetails.area - newDetails.area);
+        const areaThreshold = Math.max(existingDetails.area, newDetails.area) * 0.05; // 5%
+        if (areaDiff <= areaThreshold) {
+          similarityScore += 1;
+          matchingFields++;
+        }
+      } else if (!existingDetails?.area && !newDetails.area) {
+        similarityScore += 1;
+        matchingFields++;
+      }
+
+      // 3. City must match (optimized: already normalized in newDetails)
+      const existingCity = existing.address?.city?.toLowerCase().trim();
+      if (existingCity && newDetails.city) {
+        if (existingCity === newDetails.city) {
+          similarityScore += 1;
+          matchingFields++;
+        }
+      }
+
+      // 4. District should match (optimized: already normalized in newDetails)
+      if (existing.address?.district && newDetails.district) {
+        const existingDistrict = existing.address.district.toLowerCase().trim();
+        if (
+          existingDistrict === newDetails.district ||
+          existingDistrict.includes(newDetails.district) ||
+          newDetails.district.includes(existingDistrict)
+        ) {
+          similarityScore += 0.8; // Partial match
+          matchingFields++;
+        }
+      }
+
+      // 5. Category must match
+      if (existing.propertyCategory === newDetails.category) {
+        similarityScore += 1;
+        matchingFields++;
+      }
+
+      console.log(`🔍 Similarity check result for listing ${existing.id}:`, {
+        similarityScore,
+        matchingFields,
+        threshold: { score: 3.8, fields: 4 },
+        isDuplicate: similarityScore >= 3.8 || matchingFields >= 4,
+      });
+
+      // If 3+ critical fields match (room count, area, city) OR similarity threshold met, it's a duplicate
+      // Lowered threshold to catch more duplicates (bina.az rule: one listing per property per phone)
+      // Optimized: Check critical fields first for early exit
+      const roomCountMatch =
+        existingDetails?.roomCount &&
+        newDetails.roomCount &&
+        existingDetails.roomCount === newDetails.roomCount;
+      const areaMatch =
+        existingDetails?.area &&
+        newDetails.area &&
+        Math.abs(existingDetails.area - newDetails.area) <=
+          Math.max(existingDetails.area, newDetails.area) * 0.05;
+      const cityMatch = existing.address?.city?.toLowerCase().trim() === newDetails.city;
+
+      const criticalFieldsMatch = roomCountMatch && areaMatch && cityMatch;
+
+      // Early exit if critical fields match or similarity threshold met
+      if (criticalFieldsMatch || similarityScore >= 3.0 || matchingFields >= 3) {
+        console.log(`❌ DUPLICATE DETECTED! Listing ${existing.id} matches new listing`);
+        console.log(
+          `   Critical fields match: ${criticalFieldsMatch}, similarityScore: ${similarityScore}, matchingFields: ${matchingFields}`,
+        );
+        throw new BadRequestException({
+          message:
+            'A similar listing with this phone number already exists. Please edit your existing listing or use promotions to boost it.',
+          messageAz:
+            'Bu telefon nömrəsi ilə artıq oxşar elan var. Zəhmət olmasa mövcud elanınızı redaktə edin və ya yuxarıda göstərmək üçün promosiyondan istifadə edin.',
+          field: 'listing',
+        });
+      }
+    }
+
+    console.log(`✅ No duplicates found for phone ${normalizedPhone}`);
   }
 
   /**
@@ -158,32 +362,58 @@ export class DuplicateDetectionService {
 
   /**
    * Check for duplicate images (using image hash)
+   * This should be called when images are uploaded, before listing approval
    */
-  async checkDuplicateImages(imageHashes: string[]): Promise<{
+  async checkDuplicateImages(
+    imageHashes: string[],
+    phoneNumber?: string,
+  ): Promise<{
     hasDuplicates: boolean;
     duplicateHashes: string[];
+    duplicateListings?: any[];
   }> {
     if (!imageHashes || imageHashes.length === 0) {
       return { hasDuplicates: false, duplicateHashes: [] };
     }
 
-    // Check last 30 days for duplicate images
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    // Bina.az rule: Check ALL active listings (not just last 30 days)
+    // Same images = Same property = Duplicate listing
+    // Find all media with matching hashes from active listings
+    const duplicates = await this.mediaRepository
+      .createQueryBuilder('media')
+      .leftJoinAndSelect('media.listing', 'listing')
+      .where('media.imageHash IN (:...hashes)', { hashes: imageHashes })
+      .andWhere('listing.status IN (:...statuses)', {
+        statuses: [ListingStatus.PUBLISHED, ListingStatus.PENDING, ListingStatus.APPROVED],
+      })
+      .getMany();
 
-    const duplicates = await this.mediaRepository.find({
-      where: {
-        imageHash: In(imageHashes),
-        createdAt: MoreThan(thirtyDaysAgo),
-      },
-      take: 10,
-    });
+    const duplicateHashes = duplicates.map((m) => m.imageHash).filter((h) => h) as string[];
 
-    const duplicateHashes = duplicates.map(m => m.imageHash).filter(h => h) as string[];
+    // If same phone number, get the listings that use these images
+    let duplicateListings: any[] = [];
+    if (phoneNumber && duplicates.length > 0) {
+      const normalizedPhone = phoneNumber.replace(/\D/g, '');
+      const listingIds = duplicates.map((m) => m.listingId).filter((id) => id) as string[];
+
+      if (listingIds.length > 0) {
+        duplicateListings = await this.listingRepository
+          .createQueryBuilder('listing')
+          .where('listing.id IN (:...ids)', { ids: listingIds })
+          .andWhere("listing.property_details->>'contactPhone' LIKE :phone", {
+            phone: `%${normalizedPhone}%`,
+          })
+          .andWhere('listing.status IN (:...statuses)', {
+            statuses: [ListingStatus.PUBLISHED, ListingStatus.PENDING, ListingStatus.APPROVED],
+          })
+          .getMany();
+      }
+    }
 
     return {
       hasDuplicates: duplicateHashes.length > 0,
-      duplicateHashes: [...new Set(duplicateHashes)], // Remove duplicates
+      duplicateHashes: [...new Set(duplicateHashes)],
+      duplicateListings,
     };
   }
 
@@ -289,7 +519,7 @@ export class DuplicateDetectionService {
     });
 
     // Filter by similarity
-    return similarListings.filter(similar => {
+    return similarListings.filter((similar) => {
       // Check price similarity (within 10%)
       const priceDiff = Math.abs(Number(similar.price) - Number(listing.price));
       const priceThreshold = Number(listing.price) * 0.1;

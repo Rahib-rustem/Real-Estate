@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, Not } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import {
   Listing,
   AuditLog,
@@ -15,6 +15,7 @@ import {
 import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
 import { ListingExpirationService } from '../listings/services/listing-expiration.service';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class AdminService {
@@ -38,6 +39,7 @@ export class AdminService {
     @InjectRepository(TransactionEntity)
     private transactionRepository: Repository<TransactionEntity>,
     private readonly listingExpirationService: ListingExpirationService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async approveListing(listingId: string, adminId: string, comment?: string): Promise<Listing> {
@@ -73,13 +75,25 @@ export class AdminService {
     const previousStatus = listing.status;
 
     listing.status = ListingStatus.REJECTED;
+    listing.rejectionReason = reason; // Save rejection reason
     const updated = await this.listingsRepository.save(listing);
 
-    // Log audit
+    // Log audit with full details
     await this.logAction(adminId, 'listing.rejected', 'listing', listingId, {
       reason,
       previousStatus,
+      listingTitle: updated.title || 'Başlıqsız elan',
+      ownerId: listing.ownerId,
+      adminId: adminId,
+      actionType: 'manual_rejection',
     });
+
+    // Send notification to user
+    try {
+      await this.notificationService.sendListingRejectedNotification(updated.id, reason);
+    } catch (error) {
+      console.error('Error sending rejection notification:', error);
+    }
 
     return updated;
   }
@@ -125,16 +139,41 @@ export class AdminService {
       }
       // No else clause - when status is undefined, where is empty, so all listings are returned
 
+      const queryBuilder = this.listingsRepository
+        .createQueryBuilder('listing')
+        .leftJoinAndSelect('listing.address', 'address')
+        .leftJoinAndSelect('listing.media', 'media')
+        .leftJoinAndSelect('listing.owner', 'owner');
+
+      // Only filter by status if explicitly provided
+      if (status) {
+        queryBuilder.andWhere('listing.status = :status', { status });
+      }
+
+      // Order by: rejected listings show most recent first, others show oldest first
+      if (status === ListingStatus.REJECTED) {
+        queryBuilder.orderBy('listing.createdAt', 'DESC');
+      } else {
+        queryBuilder.orderBy('listing.createdAt', 'ASC');
+      }
+
       const skip = (page - 1) * limit;
       const take = Math.min(limit, 100); // Max 100 per page
 
-      const [listings, total] = await this.listingsRepository.findAndCount({
-        where,
-        relations: ['address', 'media', 'owner'],
-        order: { createdAt: 'ASC' },
-        skip,
-        take,
-      });
+      const [listings, total] = await queryBuilder.skip(skip).take(take).getManyAndCount();
+
+      console.log(`✅ Moderation queue: Found ${total} listings with status ${status || 'ALL'}`);
+      if (status === ListingStatus.REJECTED) {
+        console.log(
+          `   Rejected listings details:`,
+          listings.map((l) => ({
+            id: l.id,
+            title: l.title,
+            rejectionReason: l.rejectionReason,
+            createdAt: l.createdAt,
+          })),
+        );
+      }
 
       return {
         data: listings,
@@ -186,31 +225,63 @@ export class AdminService {
     entityId: string,
     payload?: Record<string, any>,
   ): Promise<AuditLog> {
-    const log = this.auditLogsRepository.create({
-      actorId,
-      action,
-      entityType,
-      entityId,
-      payload,
-      timestamp: new Date(),
-    });
+    try {
+      const log = this.auditLogsRepository.create({
+        actorId,
+        action,
+        entityType,
+        entityId,
+        payload,
+        timestamp: new Date(),
+      });
 
-    return this.auditLogsRepository.save(log);
+      const saved = await this.auditLogsRepository.save(log);
+      console.log(`✅ Audit log saved: ${action} on ${entityType} ${entityId} by ${actorId}`);
+      return saved;
+    } catch (error) {
+      console.error('❌ Failed to save audit log:', {
+        actorId,
+        action,
+        entityType,
+        entityId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
   }
 
   async getAuditLogs(entityType?: string, entityId?: string, limit = 100): Promise<AuditLog[]> {
     try {
-      const where: any = {};
-      if (entityType) where.entityType = entityType;
-      if (entityId) where.entityId = entityId;
+      const queryBuilder = this.auditLogsRepository.createQueryBuilder('auditLog')
+        .orderBy('auditLog.timestamp', 'DESC')
+        .take(limit);
 
-      const auditLogs = await this.auditLogsRepository.find({
-        where,
-        order: { timestamp: 'DESC' },
-        take: limit,
+      if (entityType) {
+        queryBuilder.andWhere('auditLog.entityType = :entityType', { entityType });
+      }
+      if (entityId) {
+        queryBuilder.andWhere('auditLog.entityId = :entityId', { entityId });
+      }
+
+      const auditLogs = await queryBuilder.getMany();
+
+      console.log(
+        `✅ getAuditLogs: Found ${auditLogs.length} audit logs for entityType=${entityType || 'ALL'}, entityId=${entityId || 'ALL'}`,
+      );
+
+      // Enrich with parsed payload
+      return auditLogs.map((log) => {
+        const enriched: any = { ...log };
+        if (log.payload) {
+          try {
+            enriched.payload = typeof log.payload === 'string' ? JSON.parse(log.payload) : log.payload;
+          } catch (e) {
+            console.error('Error parsing audit log payload:', e);
+            enriched.payload = log.payload;
+          }
+        }
+        return enriched;
       });
-
-      return auditLogs;
     } catch (error: any) {
       console.error('Error in getAuditLogs:', error);
       console.error('Error details:', {
@@ -822,9 +893,14 @@ export class AdminService {
         queryBuilder.andWhere('listing.flaggedForReview = :flagged', { flagged: true });
       }
 
-      // Order: flagged listings first, then by creation date
+      // Order: flagged listings first, then by creation date (most recent first for rejected)
       queryBuilder.orderBy('listing.flaggedForReview', 'DESC');
-      queryBuilder.addOrderBy('listing.createdAt', 'ASC');
+      if (status === ListingStatus.REJECTED) {
+        // For rejected listings, show most recent first
+        queryBuilder.addOrderBy('listing.createdAt', 'DESC');
+      } else {
+        queryBuilder.addOrderBy('listing.createdAt', 'ASC');
+      }
 
       const skip = (page - 1) * limit;
       const take = Math.min(limit, 100);

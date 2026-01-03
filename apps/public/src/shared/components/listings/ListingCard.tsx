@@ -183,6 +183,14 @@ export function ListingCard({ listing }: ListingCardProps) {
           <div className="text-xs text-primary-500 pt-3 border-t border-gray-100">
             {listing.address?.city}, {formatDate(new Date(listing.createdAt))}
           </div>
+
+          {/* Rejection Reason - Show if listing is rejected */}
+          {listing.status === 'rejected' && listing.rejectionReason && (
+            <div className="mt-3 p-2 bg-red-50 border border-red-200 rounded text-xs">
+              <p className="font-medium text-red-800 mb-1">❌ Rədd edildi</p>
+              <p className="text-red-700">{listing.rejectionReason}</p>
+            </div>
+          )}
         </div>
       </div>
     </Link>

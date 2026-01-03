@@ -31,6 +31,7 @@ import {
   Promotion,
 } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
+import { NotificationModule } from '../notifications/notification.module';
 import { TransactionsAdminService } from './services/transactions-admin.service';
 import { TransactionsAdminController } from './controllers/transactions-admin.controller';
 import { SupportTicketsAdminService } from './services/support-tickets-admin.service';
@@ -73,6 +74,7 @@ import { PromotionsAdminController } from './controllers/promotions-admin.contro
       Promotion,
     ]),
     forwardRef(() => ListingsModule),
+    NotificationModule,
   ],
   controllers: [
     AdminController,

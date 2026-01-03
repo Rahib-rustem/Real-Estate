@@ -357,7 +357,7 @@ export interface ListingNotification {
 export async function getListingNotifications(): Promise<ListingNotification[]> {
   // Get user's listings that were recently approved or rejected
   const response = await api.get('/listings/my/listings', {
-    params: { page: 1, limit: 50 }
+    params: { page: 1, limit: 100 } // Increased limit to ensure we get all recent listings
   });
   const listings = response.data.data || [];
 
@@ -365,11 +365,33 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  return listings
+  // Separate rejected and approved/published listings
+  // IMPORTANT: Include ALL rejected listings with a rejectionReason, regardless of date
+  // This ensures users always see why their listing was rejected
+  const rejectedListings = listings
     .filter((listing: any) => {
-      const updatedAt = new Date(listing.updatedAt);
+      // Include if status is rejected AND has a rejection reason
+      // OR if status is rejected and was created in the last 30 days
+      const hasRejectionReason = !!(listing.rejectionReason || listing.rejection_reason);
+      const createdAt = new Date(listing.createdAt);
+      return listing.status === 'rejected' && (hasRejectionReason || createdAt > thirtyDaysAgo);
+    })
+    .map((listing: any) => ({
+      id: listing.id,
+      title: listing.title,
+      status: listing.status,
+      publishedAt: listing.publishedAt,
+      rejectionReason: listing.rejectionReason || listing.rejection_reason || null,
+      updatedAt: listing.createdAt, // Use createdAt for rejected since they're rejected immediately
+      createdAt: listing.createdAt,
+      sortDate: new Date(listing.createdAt).getTime(), // Use createdAt for sorting
+    }));
+
+  const approvedListings = listings
+    .filter((listing: any) => {
+      const updatedAt = new Date(listing.updatedAt || listing.createdAt);
       return (
-        (listing.status === 'approved' || listing.status === 'published' || listing.status === 'rejected') &&
+        (listing.status === 'approved' || listing.status === 'published') &&
         updatedAt > thirtyDaysAgo
       );
     })
@@ -378,11 +400,23 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
       title: listing.title,
       status: listing.status,
       publishedAt: listing.publishedAt,
-      rejectionReason: listing.rejectionReason || listing.rejection_reason,
-      updatedAt: listing.updatedAt,
+      rejectionReason: null,
+      updatedAt: listing.updatedAt || listing.createdAt,
       createdAt: listing.createdAt,
-    }))
-    .sort((a: any, b: any) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+      sortDate: new Date(listing.updatedAt || listing.createdAt).getTime(),
+    }));
+
+  // Combine and sort: rejected first (by createdAt), then approved (by updatedAt)
+  const allNotifications = [...rejectedListings, ...approvedListings];
+
+  // Sort: rejected listings first (most recent first), then approved (most recent first)
+  return allNotifications.sort((a: any, b: any) => {
+    // If one is rejected and the other isn't, rejected comes first
+    if (a.status === 'rejected' && b.status !== 'rejected') return -1;
+    if (a.status !== 'rejected' && b.status === 'rejected') return 1;
+    // Within same status, sort by sortDate (most recent first)
+    return b.sortDate - a.sortDate;
+  });
 }
 
 export function getUnreadNotificationsCount(notifications: ListingNotification[]): number {

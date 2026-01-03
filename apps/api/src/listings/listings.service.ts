@@ -28,6 +28,7 @@ import { DuplicateDetectionService } from './services/duplicate-detection.servic
 import { ListingExpirationService } from './services/listing-expiration.service';
 import { PromotionService } from './services/promotion.service';
 import { ResidentialComplexesService } from '../residential-complexes/residential-complexes.service';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class ListingsService {
@@ -53,40 +54,59 @@ export class ListingsService {
     private adminService: AdminService,
     @Inject(forwardRef(() => ResidentialComplexesService))
     private residentialComplexesService: ResidentialComplexesService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async create(userId: string, dto: any): Promise<ListingResponse> {
     // STEP 1: Check user limits
     await this.userTierService.enforceLimits(userId);
 
-    // STEP 2: Check for duplicates
-    await this.duplicateDetectionService.checkDuplicates(userId, dto);
+    // STEP 2: Check for duplicates (bina.az rule: one listing per property per phone)
+    // Returns rejection reason if duplicate found, null otherwise
+    console.log(`🔍 Checking for duplicates for user ${userId}, phone: ${dto.contactPhone}`);
+    const duplicateRejectionReason = await this.duplicateDetectionService.checkDuplicates(userId, dto);
+    console.log(`🔍 Duplicate check result: ${duplicateRejectionReason || 'No duplicates found'}`);
 
     // STEP 3: Run validation
     const validationResult = await this.validationService.validateListing(dto);
 
-    // STEP 4: Determine listing status based on validation
+    // STEP 4: Determine listing status based on validation and duplicate check
     let listingStatus = ListingStatus.PENDING;
     let rejectionReason: string | null = null;
 
-    if (!validationResult.isValid && validationResult.severity === ValidationSeverity.CRITICAL) {
+    console.log(`📊 Status determination: duplicateRejectionReason=${duplicateRejectionReason || 'null'}, validationResult.isValid=${validationResult.isValid}, severity=${validationResult.severity}`);
+
+    // If duplicate found, auto-reject immediately
+    if (duplicateRejectionReason) {
+      listingStatus = ListingStatus.REJECTED;
+      rejectionReason = duplicateRejectionReason;
+      console.log(`🔴 DUPLICATE DETECTED! Setting status to REJECTED with reason: ${rejectionReason}`);
+      // Increment user's rejected count
+      await this.userTierService.incrementRejectedCount(userId);
+    } else if (!validationResult.isValid && validationResult.severity === ValidationSeverity.CRITICAL) {
       // Auto-reject if critical errors found
       listingStatus = ListingStatus.REJECTED;
       rejectionReason = validationResult.errors
         .map(e => `${e.field}: ${e.messageAz}`)
         .join('; ');
-
+      console.log(`🔴 VALIDATION FAILED! Setting status to REJECTED with reason: ${rejectionReason}`);
       // Increment user's rejected count
       await this.userTierService.incrementRejectedCount(userId);
     } else {
       // Check if user requires manual approval
       const requiresManualApproval = await this.userTierService.requiresManualApproval(userId);
+      console.log(`📋 User requires manual approval: ${requiresManualApproval}`);
 
       // If validation passed and no manual approval required, auto-approve
       if (validationResult.isValid && !requiresManualApproval) {
         listingStatus = ListingStatus.PUBLISHED;
+        console.log(`✅ AUTO-APPROVED: Setting status to PUBLISHED`);
+      } else {
+        console.log(`⏳ PENDING: Setting status to PENDING (requiresManualApproval=${requiresManualApproval}, isValid=${validationResult.isValid})`);
       }
     }
+
+    console.log(`📊 Final listing status: ${listingStatus}, rejectionReason: ${rejectionReason || 'N/A'}`);
 
     // STEP 5: Calculate expiration date
     const expiresAt = await this.expirationService.setExpirationDate(userId);
@@ -216,6 +236,20 @@ export class ListingsService {
     const savedListingResult = await this.listingsRepository.save(listing);
     const savedListing = Array.isArray(savedListingResult) ? savedListingResult[0] : savedListingResult;
 
+    // Ensure rejectionReason is saved if listing was rejected
+    if (listingStatus === ListingStatus.REJECTED && rejectionReason) {
+      console.log(`🔴 Saving rejection reason for listing ${savedListing.id}:`, rejectionReason);
+      savedListing.rejectionReason = rejectionReason;
+      const updatedListing = await this.listingsRepository.save(savedListing);
+      console.log(
+        `✅ Rejection reason saved. Listing status: ${updatedListing.status}, rejectionReason: ${updatedListing.rejectionReason}`,
+      );
+    } else {
+      console.log(
+        `ℹ️ Listing ${savedListing.id} status: ${listingStatus}, rejectionReason: ${rejectionReason || 'N/A'}`,
+      );
+    }
+
     // STEP 6: Save validation result to database
     await this.validationService.saveValidationResult(
       savedListing.id,
@@ -286,6 +320,85 @@ export class ListingsService {
       } catch (error) {
         // Log error but don't fail listing creation
         console.error('Error updating kompleks listing count:', error);
+      }
+    }
+
+    // STEP 9: Send notification if listing was auto-rejected (duplicate or validation failure)
+    if (listingStatus === ListingStatus.REJECTED && rejectionReason) {
+      try {
+        await this.notificationService.sendListingRejectedNotification(
+          savedListing.id,
+          rejectionReason,
+        );
+        console.log(`✅ Rejection notification sent for listing ${savedListing.id}`);
+      } catch (error) {
+        // Log error but don't fail listing creation
+        console.error('Error sending rejection notification:', error);
+      }
+
+      // Log to audit log - ensure it's saved properly
+      try {
+        const auditLog = await this.adminService.logAction(
+          userId,
+          'listing.rejected',
+          'listing',
+          savedListing.id,
+          {
+            reason: rejectionReason,
+            autoRejected: true,
+            duplicateDetected: !!duplicateRejectionReason,
+            listingTitle: savedListing.title || 'Başlıqsız elan',
+            ownerId: userId,
+            ownerPhone: dto.contactPhone || 'N/A',
+          },
+        );
+        console.log(`✅ Audit log created for rejected listing ${savedListing.id}:`, auditLog.id);
+      } catch (error) {
+        console.error('❌ Error logging rejection to audit log:', error);
+        // Don't throw - we want the listing to be created even if audit log fails
+      }
+    } else if (listingStatus === ListingStatus.PUBLISHED) {
+      // Log auto-approval to audit log
+      try {
+        const requiresManualApproval = await this.userTierService.requiresManualApproval(userId);
+        const auditLog = await this.adminService.logAction(
+          userId,
+          'listing.auto_approved',
+          'listing',
+          savedListing.id,
+          {
+            autoApproved: true,
+            validationScore: validationResult?.score || 0,
+            listingTitle: savedListing.title || 'Başlıqsız elan',
+            ownerId: userId,
+            ownerPhone: dto.contactPhone || 'N/A',
+            requiresManualApproval: requiresManualApproval || false,
+          },
+        );
+        console.log(`✅ Audit log created for auto-approved listing ${savedListing.id}:`, auditLog.id);
+      } catch (error) {
+        console.error('❌ Error logging auto-approval to audit log:', error);
+      }
+    } else if (listingStatus === ListingStatus.PENDING) {
+      // Log listing creation (pending approval)
+      try {
+        const requiresManualApproval = await this.userTierService.requiresManualApproval(userId);
+        const auditLog = await this.adminService.logAction(
+          userId,
+          'listing.created',
+          'listing',
+          savedListing.id,
+          {
+            status: 'pending',
+            listingTitle: savedListing.title || 'Başlıqsız elan',
+            ownerId: userId,
+            ownerPhone: dto.contactPhone || 'N/A',
+            requiresManualApproval: requiresManualApproval || false,
+          },
+        );
+        console.log(`✅ Audit log created for pending listing ${savedListing.id}:`, auditLog.id);
+      } catch (error) {
+        console.error('❌ Error logging listing creation to audit log:', error);
       }
     }
 
@@ -515,6 +628,21 @@ export class ListingsService {
         });
       }
 
+      // Filter by residential complex (kompleks)
+      // If residentialComplexId is provided, show only listings from that kompleks
+      // If residentialComplexId is explicitly null, exclude kompleks listings (for agency section)
+      if (filters.residentialComplexId !== undefined) {
+        if (filters.residentialComplexId === null) {
+          // Exclude kompleks listings (bina.az rule: kompleks listings don't appear in agency section)
+          queryBuilder.andWhere('listing.residentialComplexId IS NULL');
+        } else {
+          // Show only listings from this specific kompleks
+          queryBuilder.andWhere('listing.residentialComplexId = :residentialComplexId', {
+            residentialComplexId: filters.residentialComplexId,
+          });
+        }
+      }
+
       // Exclude promoted listings if flag is set (for separate sections display)
       if (filters.excludePromoted) {
         queryBuilder.andWhere(
@@ -677,7 +805,10 @@ export class ListingsService {
   }
 
   async submitForApproval(id: string, userId: string): Promise<ListingResponse> {
-    const listing = await this.listingsRepository.findOne({ where: { id } });
+    const listing = await this.listingsRepository.findOne({
+      where: { id },
+      relations: ['media'],
+    });
 
     if (!listing) {
       throw new NotFoundException('Listing not found');
@@ -695,12 +826,42 @@ export class ListingsService {
       throw new BadRequestException('Only draft listings can be submitted');
     }
 
+    // Check for duplicate images (bina.az rule: same images = duplicate listing)
+    if (listing.media && listing.media.length > 0) {
+      const imageHashes = listing.media.map((m) => m.imageHash).filter((h): h is string => !!h);
+
+      if (imageHashes.length > 0) {
+        const propertyDetails = listing.propertyDetails as any;
+        const phoneNumber = propertyDetails?.contactPhone;
+
+        const duplicateCheck = await this.duplicateDetectionService.checkDuplicateImages(
+          imageHashes,
+          phoneNumber,
+        );
+
+        // If duplicate images found with same phone number, reject
+        if (
+          duplicateCheck.hasDuplicates &&
+          duplicateCheck.duplicateListings &&
+          duplicateCheck.duplicateListings.length > 0
+        ) {
+          throw new BadRequestException({
+            message:
+              'These images have already been used in another listing. Please edit your existing listing or upload new images.',
+            messageAz:
+              'Bu şəkillər artıq başqa elanda istifadə olunub. Zəhmət olmasa mövcud elanınızı redaktə edin və ya yeni şəkillər yükləyin.',
+            field: 'media',
+          });
+        }
+      }
+    }
+
     listing.status = ListingStatus.PENDING;
     const updated = await this.listingsRepository.save(listing);
     return this.findOne(updated.id);
   }
 
-  async approveListing(id: string): Promise<ListingResponse> {
+  async approveListing(id: string, userId?: string): Promise<ListingResponse> {
     const listing = await this.listingsRepository.findOne({ where: { id } });
 
     if (!listing) {
@@ -715,10 +876,31 @@ export class ListingsService {
     listing.status = ListingStatus.PUBLISHED;
     listing.publishedAt = new Date();
     const updated = await this.listingsRepository.save(listing);
+
+    // Log to audit log if userId provided (for user-initiated approval, not admin)
+    if (userId && userId !== listing.ownerId) {
+      try {
+        await this.adminService.logAction(
+          userId,
+          'listing.approved',
+          'listing',
+          updated.id,
+          {
+            previousStatus: ListingStatus.PENDING,
+            listingTitle: updated.title || 'Başlıqsız elan',
+            ownerId: listing.ownerId,
+            approvedBy: userId,
+          },
+        );
+      } catch (error) {
+        console.error('Error logging approval to audit log:', error);
+      }
+    }
+
     return this.findOne(updated.id);
   }
 
-  async rejectListing(id: string, reason: string): Promise<ListingResponse> {
+  async rejectListing(id: string, reason: string, adminId?: string): Promise<ListingResponse> {
     const listing = await this.listingsRepository.findOne({ where: { id } });
 
     if (!listing) {
@@ -730,8 +912,34 @@ export class ListingsService {
     }
 
     listing.status = ListingStatus.REJECTED;
+    listing.rejectionReason = reason;
     const updated = await this.listingsRepository.save(listing);
-    // In a real app, you'd store the rejection reason somewhere
+
+    // Send notification
+    try {
+      await this.notificationService.sendListingRejectedNotification(updated.id, reason);
+    } catch (error) {
+      console.error('Error sending rejection notification:', error);
+    }
+
+    // Log to audit log
+    if (adminId) {
+      try {
+        await this.adminService.logAction(
+          adminId,
+          'listing_rejected',
+          'listing',
+          updated.id,
+          {
+            reason,
+            autoRejected: false,
+          },
+        );
+      } catch (error) {
+        console.error('Error logging rejection to audit log:', error);
+      }
+    }
+
     return this.findOne(updated.id);
   }
 
@@ -845,6 +1053,8 @@ export class ListingsService {
         const now = new Date();
         return promo.status === 'active' && promo.startAt < now && promo.endAt > now;
       }),
+      // Include rejection reason so users can see why their listing was rejected
+      rejectionReason: listing.rejectionReason || null,
       owner: owner ? {
         id: owner.id,
         mobileNumber: owner.mobileNumber,

@@ -325,7 +325,7 @@ export interface ListingFilters {
   onlyDevelopers?: boolean;
   listingId?: string;
   excludePromoted?: boolean; // Exclude VIP/Premium listings from results (for separate sections)
-  residentialComplexId?: string; // Filter listings by kompleks
+  residentialComplexId?: string | null; // Filter listings by kompleks. If null, exclude kompleks listings (for agency section)
 }
 
 // Auth types

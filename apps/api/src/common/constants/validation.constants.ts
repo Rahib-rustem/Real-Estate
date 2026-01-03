@@ -96,6 +96,8 @@ export const DUPLICATE_LIMITS = {
   RAPID_CREATION_LIMIT: 5, // Max 5 listings per hour
   RAPID_CREATION_WINDOW_HOURS: 1,
   DUPLICATE_CHECK_DAYS: 7, // Check for duplicates within last 7 days
+  SIMILAR_PROPERTY_AREA_TOLERANCE: 0.05, // 5% area difference allowed
+  SIMILAR_PROPERTY_MIN_MATCHES: 4, // Minimum 4 fields must match to be considered duplicate
 };
 
 // Validation Messages
@@ -212,6 +214,18 @@ export const VALIDATION_MESSAGES = {
     field: 'user',
     message: 'Too many listings created in a short time. Please try again later.',
     messageAz: 'Qısa müddətdə çoxlu elan yaradılıb. Zəhmət olmasa sonra yenidən cəhd edin.',
+    severity: ValidationSeverity.CRITICAL,
+  },
+  DUPLICATE_IMAGES: {
+    field: 'media',
+    message: 'These images have already been used in another listing. Please edit your existing listing or upload new images.',
+    messageAz: 'Bu şəkillər artıq başqa elanda istifadə olunub. Zəhmət olmasa mövcud elanınızı redaktə edin və ya yeni şəkillər yükləyin.',
+    severity: ValidationSeverity.CRITICAL,
+  },
+  SIMILAR_PROPERTY_DUPLICATE: {
+    field: 'listing',
+    message: 'A similar listing with this phone number already exists. Please edit your existing listing or use promotions to boost it.',
+    messageAz: 'Bu telefon nömrəsi ilə artıq oxşar elan var. Zəhmət olmasa mövcud elanınızı redaktə edin və ya yuxarıda göstərmək üçün promosiyondan istifadə edin.',
     severity: ValidationSeverity.CRITICAL,
   },
   INVALID_ROOM_COUNT: {
