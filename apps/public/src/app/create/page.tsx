@@ -200,7 +200,7 @@ export default function CreateListingPage() {
           setOtpStep('otp');
           setOtpRequested(true);
         } catch (err: any) {
-          setError(err.response?.data?.message || 'OTP göndərilməsində xəta baş verdi.');
+          setError(err.response?.data?.messageAz || err.response?.data?.message || 'OTP göndərilməsində xəta baş verdi.');
         } finally {
           setLoading(false);
         }
@@ -436,7 +436,7 @@ export default function CreateListingPage() {
         router.push('/');
       }, 1500);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message;
+      const errorMessage = err.response?.data?.messageAz || err.response?.data?.message;
       if (Array.isArray(errorMessage)) {
         const errorText = errorMessage.join(', ');
         setError(errorText);
@@ -523,7 +523,7 @@ export default function CreateListingPage() {
       // User is logged in, proceed with creation
       await completeListingCreation(cleanPayload);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message;
+      const errorMessage = err.response?.data?.messageAz || err.response?.data?.message;
       if (Array.isArray(errorMessage)) {
         const errorText = errorMessage.join(', ');
         setError(errorText);

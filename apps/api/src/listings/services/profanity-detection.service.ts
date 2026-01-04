@@ -13,18 +13,29 @@ export class ProfanityDetectionService implements OnModuleInit {
   private filterReady: Promise<void>;
 
   constructor() {
+    // Initialize with dummy filter first, then try to load real one asynchronously
+    this.filter = {
+      addWords: () => {},
+      isProfane: () => false,
+      clean: (text: string) => text,
+    };
     this.filterReady = this.initializeFilter();
   }
 
   async onModuleInit() {
-    await this.filterReady;
+    // Don't block startup - initialize in background
+    this.filterReady.catch((error) => {
+      this.logger.warn('Profanity filter initialization failed, using dummy filter:', error.message);
+    });
   }
 
   private async initializeFilter() {
     try {
-      // bad-words is a CommonJS module, load it using require
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const Filter = require('bad-words');
+      // bad-words is a CommonJS module
+      // Use dynamic import to avoid "exports is not defined" error
+      const badWordsModule = await import('bad-words');
+      // Handle both default export and named export
+      const Filter = (badWordsModule.default || badWordsModule) as any;
       this.filter = new Filter();
 
       // Add Azerbaijani profanity and inappropriate words

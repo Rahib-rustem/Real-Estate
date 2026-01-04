@@ -39,15 +39,37 @@ export class DuplicateDetectionService {
     } catch (error: any) {
       // If duplicate found, return rejection reason instead of throwing
       if (error instanceof BadRequestException) {
-        // Handle both string and object error messages
+        // NestJS BadRequestException stores the object in getResponse()
+        try {
+          const response = error.getResponse();
+          if (response && typeof response === 'object') {
+            const responseObj = response as any;
+            // PRIORITY 1: Check for messageAz directly in response (Azerbaijani first!)
+            if (responseObj.messageAz) {
+              return responseObj.messageAz;
+            }
+            // PRIORITY 2: Check if message is an object with messageAz
+            if (responseObj.message && typeof responseObj.message === 'object' && responseObj.message.messageAz) {
+              return responseObj.message.messageAz;
+            }
+            // PRIORITY 3: Only use English message as last resort
+            if (responseObj.message && typeof responseObj.message === 'string') {
+              return responseObj.message;
+            }
+          }
+        } catch (e) {
+          // If getResponse() fails, try error.message
+        }
+        
+        // Fallback: try error.message directly
         const errorMessage = error.message;
         if (errorMessage && typeof errorMessage === 'object' && errorMessage !== null) {
           const messageObj = errorMessage as any;
-          return messageObj.messageAz || messageObj.message || 'Duplicate listing detected';
+          return messageObj.messageAz || messageObj.message || 'Oxşar elan tapıldı';
         } else if (errorMessage && typeof errorMessage === 'string') {
           return errorMessage;
         }
-        return 'Duplicate listing detected';
+        return 'Oxşar elan tapıldı';
       }
       // Re-throw other errors
       throw error;

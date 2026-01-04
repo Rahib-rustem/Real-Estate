@@ -44,7 +44,7 @@ export class NotificationService {
 
       const notification: EmailNotification = {
         to: email,
-        subject: 'Elanınız təsdiqləndi - Your listing has been approved',
+        subject: 'Elanınız təsdiqləndi',
         body: `Hörmətli istifadəçi,
 
 Elanınız "${listing.title}" uğurla təsdiqləndi və indi saytda dərc olunub.
@@ -102,7 +102,7 @@ Təşəkkürlər!`,
 
       const notification: EmailNotification = {
         to: email,
-        subject: 'Elanınız rədd edildi - Your listing was rejected',
+        subject: 'Elanınız rədd edildi',
         body: `Hörmətli istifadəçi,
 
 Təəssüf ki, elanınız "${listing.title}" rədd edildi.
@@ -217,7 +217,7 @@ Təşəkkürlər!`,
 
       const notification: EmailNotification = {
         to: email,
-        subject: 'Premium xidmətin müddəti bitdi - Promotion expired',
+        subject: 'Premium xidmətin müddəti bitdi',
         body: `Hörmətli istifadəçi,
 
 Elanınız "${listing.title}" üçün "${promotionType}" premium xidmətin müddəti bitdi.

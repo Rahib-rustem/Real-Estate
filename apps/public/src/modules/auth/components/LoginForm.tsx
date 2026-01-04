@@ -26,8 +26,8 @@ export function LoginForm() {
       }
       setStep('otp');
     } catch (err: any) {
-      if (err.response?.data?.message) {
-        setError(err.response.data.message);
+      if (err.response?.data?.messageAz || err.response?.data?.message) {
+        setError(err.response.data.messageAz || err.response.data.message);
       } else {
         setError('OTP göndərilməsində xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.');
       }
@@ -47,8 +47,8 @@ export function LoginForm() {
     } catch (err: any) {
       if (err.response?.status === 401) {
         setError('OTP yanlışdır və ya müddəti bitib');
-      } else if (err.response?.data?.message) {
-        setError(err.response.data.message);
+      } else if (err.response?.data?.messageAz || err.response?.data?.message) {
+        setError(err.response.data.messageAz || err.response.data.message);
       } else {
         setError('Giriş zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.');
       }

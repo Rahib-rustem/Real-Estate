@@ -18,7 +18,8 @@
     "clean": "npx --yes turbo@1.13.4 run clean",
     "db:migrate": "cd packages/database && npm run migrate",
     "db:generate": "cd packages/database && npm run generate",
-    "backfill:image-hashes": "npm run backfill:image-hashes --workspace=@apartments/api"
+    "backfill:image-hashes": "npm run backfill:image-hashes --workspace=@apartments/api",
+    "translate:rejection-reasons": "npm run translate:rejection-reasons --workspace=@apartments/api"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
