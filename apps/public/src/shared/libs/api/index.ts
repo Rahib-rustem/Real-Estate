@@ -330,7 +330,15 @@ export async function uploadFileToS3(uploadUrl: string, file: File): Promise<voi
 }
 
 export async function completeMediaUpload(dto: CompleteMediaUploadDto): Promise<void> {
-  await api.post('/media/complete', dto);
+  console.log('[Frontend] Calling completeMediaUpload:', dto);
+  try {
+    const response = await api.post('/media/complete', dto);
+    console.log('[Frontend] completeMediaUpload succeeded:', response.data);
+    return response.data;
+  } catch (error: any) {
+    console.error('[Frontend] completeMediaUpload failed:', error?.response?.data || error);
+    throw error;
+  }
 }
 
 // Profile functions

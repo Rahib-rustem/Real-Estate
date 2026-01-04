@@ -391,14 +391,29 @@ export default function CreateListingPage() {
               imageFile.type
             );
             await uploadFileToS3(uploadData.uploadUrl, imageFile);
-            await completeMediaUpload({
-              listingId: listing.id,
-              mediaId: uploadData.id,
-              isPrimary: i === 0,
-            });
+            try {
+              await completeMediaUpload({
+                listingId: listing.id,
+                mediaId: uploadData.id,
+                isPrimary: i === 0,
+              });
+            } catch (completeError: any) {
+              // If completeMediaUpload fails (e.g., duplicate images), show error to user
+              const errorMessage = completeError.response?.data?.messageAz || 
+                                  completeError.response?.data?.message || 
+                                  'Şəkillər yüklənərkən xəta baş verdi.';
+              console.error('Error completing media upload:', completeError);
+              showToast(errorMessage, 'error');
+              // Don't continue uploading other images if one fails due to duplicates
+              if (completeError.response?.status === 400) {
+                throw completeError; // Re-throw to stop the process
+              }
+            }
           }
         } catch (uploadError: any) {
           console.error('Error uploading images:', uploadError);
+          // Re-throw to prevent showing success message
+          throw uploadError;
         }
       }
       

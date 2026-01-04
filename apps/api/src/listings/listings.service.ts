@@ -250,7 +250,74 @@ export class ListingsService {
       );
     }
 
-    // STEP 6: Save validation result to database
+    // STEP 6: Check for image duplicates if images already exist
+    // This handles cases where images are uploaded before listing creation
+    // Note: Most images are uploaded AFTER listing creation, so the main check happens in MediaProcessor
+    if (savedListing.status !== ListingStatus.REJECTED) {
+      try {
+        const listingWithMedia = await this.listingsRepository.findOne({
+          where: { id: savedListing.id },
+          relations: ['media'],
+        });
+
+        if (listingWithMedia && listingWithMedia.media && listingWithMedia.media.length > 0) {
+          const imageHashes = listingWithMedia.media
+            .map((m) => m.imageHash)
+            .filter((h): h is string => !!h);
+
+          if (imageHashes.length > 0) {
+            const propertyDetails = listingWithMedia.propertyDetails as any;
+            const phoneNumber = propertyDetails?.contactPhone || dto.contactPhone;
+
+            const duplicateCheck = await this.duplicateDetectionService.checkDuplicateImages(
+              imageHashes,
+              phoneNumber,
+              listingWithMedia.id, // Exclude current listing
+            );
+
+            // Filter out the current listing from duplicates (it will have the same images)
+            // Note: This is now redundant since checkDuplicateImages excludes it, but keeping for safety
+            const otherDuplicateListings = duplicateCheck.duplicateListings?.filter(
+              (dupListing) => dupListing.id !== listingWithMedia.id,
+            ) || [];
+
+            // If duplicate images found with same phone number in OTHER listings, reject
+            if (
+              duplicateCheck.hasDuplicates &&
+              otherDuplicateListings.length > 0
+            ) {
+              console.log(
+                `🔴 IMAGE DUPLICATE DETECTED in create! Rejecting listing ${savedListing.id}`,
+              );
+              listingWithMedia.status = ListingStatus.REJECTED;
+              listingWithMedia.rejectionReason =
+                'Bu şəkillər artıq başqa elanda istifadə olunub. Zəhmət olmasa mövcud elanınızı redaktə edin və ya yeni şəkillər yükləyin.';
+              await this.listingsRepository.save(listingWithMedia);
+              await this.userTierService.incrementRejectedCount(userId);
+
+              // Update status variables for notification/logging
+              listingStatus = ListingStatus.REJECTED;
+              rejectionReason = listingWithMedia.rejectionReason;
+
+              // Send notification
+              try {
+                await this.notificationService.sendListingRejectedNotification(
+                  listingWithMedia.id,
+                  listingWithMedia.rejectionReason,
+                );
+              } catch (error) {
+                console.error('Error sending rejection notification:', error);
+              }
+            }
+          }
+        }
+      } catch (error) {
+        // Log error but don't fail listing creation
+        console.error('Error checking image duplicates in create:', error);
+      }
+    }
+
+    // STEP 6.5: Save validation result to database
     await this.validationService.saveValidationResult(
       savedListing.id,
       'rule_based',
@@ -837,6 +904,7 @@ export class ListingsService {
         const duplicateCheck = await this.duplicateDetectionService.checkDuplicateImages(
           imageHashes,
           phoneNumber,
+          listing.id, // Exclude current listing
         );
 
         // If duplicate images found with same phone number, reject

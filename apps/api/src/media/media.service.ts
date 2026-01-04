@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -6,13 +6,17 @@ import { Queue } from 'bullmq';
 import * as AWS from 'aws-sdk';
 import { v4 as uuidv4 } from 'uuid';
 import axios from 'axios';
-import { Media } from '@apartments/database';
+import { Media, Listing } from '@apartments/database';
 import {
   MediaType,
   MediaUploadResponse,
   CompleteMediaUploadDto,
   Media as MediaTypeShared,
+  ListingStatus,
 } from '@apartments/shared';
+import { DuplicateDetectionService } from '../listings/services/duplicate-detection.service';
+import { ImageValidationService } from '../listings/services/image-validation.service';
+import sharp from 'sharp';
 
 @Injectable()
 export class MediaService {
@@ -22,8 +26,14 @@ export class MediaService {
   constructor(
     @InjectRepository(Media)
     private mediaRepository: Repository<Media>,
+    @InjectRepository(Listing)
+    private listingRepository: Repository<Listing>,
     @InjectQueue('media-processing')
     private mediaQueue: Queue,
+    @Inject(forwardRef(() => DuplicateDetectionService))
+    private duplicateDetectionService: DuplicateDetectionService,
+    @Inject(forwardRef(() => ImageValidationService))
+    private imageValidationService: ImageValidationService,
   ) {
     // Initialize S3 client (works with MinIO for local dev)
     this.s3 = new AWS.S3({
@@ -112,17 +122,42 @@ export class MediaService {
   }
 
   async completeUpload(dto: CompleteMediaUploadDto): Promise<MediaTypeShared> {
+    console.log(`[MediaService] completeUpload called for mediaId: ${dto.mediaId}, listingId: ${dto.listingId}`);
+    
     const media = await this.mediaRepository.findOne({
       where: { id: dto.mediaId, listingId: dto.listingId },
     });
 
     if (!media) {
+      console.error(`[MediaService] Media not found: ${dto.mediaId}`);
       throw new NotFoundException('Media not found');
     }
 
-    // Extract key from URL
-    const key = media.url.replace(`s3://${this.bucketName}/`, '');
+    console.log(`[MediaService] Media found: type=${media.type}, url=${media.url}`);
+
+    // Extract key from URL - handle both s3:// and different bucket names
+    let key = media.url;
+    if (key.startsWith('s3://')) {
+      // Remove s3://bucket/ prefix
+      key = key.replace(`s3://${this.bucketName}/`, '');
+      // Also try without bucket name in case it's different
+      if (key === media.url) {
+        key = key.replace(/^s3:\/\/[^\/]+\//, '');
+      }
+    } else if (key.startsWith('http://') || key.startsWith('https://')) {
+      // Extract from HTTP URL
+      const urlMatch = key.match(/\/([^\/]+)\/(.+)$/);
+      if (urlMatch && urlMatch[2]) {
+        key = urlMatch[2];
+      }
+    }
+    
+    console.log(`[MediaService] Extracted key: ${key} from URL: ${media.url}`);
+    
+    // Try different bucket names (apartments vs apartments-media)
     const publicUrl = `${process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || 'http://localhost:9000'}/${this.bucketName}/${key}`;
+    
+    console.log(`[MediaService] Public URL: ${publicUrl}, bucket: ${this.bucketName}`);
 
     // Update media with public URL
     media.url = publicUrl;
@@ -138,7 +173,166 @@ export class MediaService {
 
     await this.mediaRepository.save(media);
 
-    // Enqueue processing job
+    // CRITICAL: Generate image hash synchronously and check for duplicates BEFORE processing
+    // This prevents duplicate listings from being published
+    if (media.type === MediaType.IMAGE) {
+      console.log(`[MediaService] Starting image duplicate check for media ${media.id}`);
+      try {
+        // Download image from S3 directly to generate hash (more reliable than public URL)
+        let imageBuffer: Buffer | null = null;
+        try {
+          console.log(`[MediaService] Attempting to download from S3: bucket=${this.bucketName}, key=${key}`);
+          
+          // Try primary bucket first
+          try {
+            const s3Object = await this.s3.getObject({
+              Bucket: this.bucketName,
+              Key: key,
+            }).promise();
+            imageBuffer = s3Object.Body as Buffer;
+            console.log(`[MediaService] Successfully downloaded image from S3, size: ${imageBuffer.length} bytes`);
+          } catch (primaryError: any) {
+            // If primary bucket fails, try alternative bucket name
+            if (primaryError?.code === 'NoSuchKey' || primaryError?.statusCode === 404) {
+              const altBucketName = this.bucketName === 'apartments-media' ? 'apartments' : 'apartments-media';
+              console.log(`[MediaService] Primary bucket failed, trying alternative bucket: ${altBucketName}`);
+              try {
+                const s3Object = await this.s3.getObject({
+                  Bucket: altBucketName,
+                  Key: key,
+                }).promise();
+                imageBuffer = s3Object.Body as Buffer;
+                console.log(`[MediaService] Successfully downloaded from alternative bucket`);
+              } catch (altError: any) {
+                console.error(`[MediaService] Alternative bucket also failed:`, altError?.code || altError?.message);
+                // Also try without "apartments/" prefix in key
+                const keyWithoutPrefix = key.replace(/^apartments\//, '');
+                if (keyWithoutPrefix !== key) {
+                  try {
+                    console.log(`[MediaService] Trying key without prefix: ${keyWithoutPrefix}`);
+                    const s3Object = await this.s3.getObject({
+                      Bucket: altBucketName,
+                      Key: keyWithoutPrefix,
+                    }).promise();
+                    imageBuffer = s3Object.Body as Buffer;
+                    console.log(`[MediaService] Successfully downloaded with key without prefix`);
+                  } catch (prefixError) {
+                    console.error(`[MediaService] Key without prefix also failed`);
+                  }
+                }
+              }
+            } else {
+              throw primaryError;
+            }
+          }
+        } catch (s3Error: any) {
+          console.error(`[MediaService] All S3 download attempts failed:`, s3Error?.code || s3Error?.message);
+          imageBuffer = null;
+        }
+
+        let imageHash: string | null = null;
+        if (imageBuffer) {
+          // Generate hash from buffer directly (more reliable)
+          imageHash = await this.generateImageHashFromBuffer(imageBuffer);
+        } else {
+          // Fallback: try public URL
+          console.log(`Falling back to public URL for hash generation: ${publicUrl}`);
+          imageHash = await this.imageValidationService.generateImageHash(publicUrl);
+        }
+
+        if (imageHash) {
+          console.log(`✅ Generated image hash for media ${media.id}: ${imageHash.substring(0, 8)}...`);
+          media.imageHash = imageHash;
+          await this.mediaRepository.save(media);
+
+          // Get the listing to check phone number
+          const listing = await this.listingRepository.findOne({
+            where: { id: dto.listingId },
+          });
+
+          if (listing && listing.status !== ListingStatus.REJECTED) {
+            // Get all image hashes for this listing (including the one we just added)
+            const allMedia = await this.mediaRepository.find({
+              where: { listingId: dto.listingId },
+            });
+            const imageHashes = allMedia
+              .map((m) => m.imageHash)
+              .filter((h): h is string => !!h);
+
+            console.log(`🔍 Checking ${imageHashes.length} image hashes for listing ${listing.id}`);
+
+            if (imageHashes.length > 0) {
+              const propertyDetails = listing.propertyDetails as any;
+              const phoneNumber = propertyDetails?.contactPhone;
+
+              console.log(`🔍 Checking duplicates for phone: ${phoneNumber}, hashes: ${imageHashes.map(h => h.substring(0, 8)).join(', ')}`);
+
+              const duplicateCheck = await this.duplicateDetectionService.checkDuplicateImages(
+                imageHashes,
+                phoneNumber,
+                listing.id, // Exclude current listing
+              );
+
+              console.log(`🔍 Duplicate check result: hasDuplicates=${duplicateCheck.hasDuplicates}, duplicateListings=${duplicateCheck.duplicateListings?.length || 0}`);
+
+              // Filter out the current listing from duplicates
+              const otherDuplicateListings = duplicateCheck.duplicateListings?.filter(
+                (dupListing) => dupListing.id !== listing.id,
+              ) || [];
+
+              console.log(`🔍 Other duplicate listings (excluding current): ${otherDuplicateListings.length}`);
+
+              // If duplicate images found with same phone number in OTHER listings, reject immediately
+              // Note: We check hasDuplicates first, then verify otherDuplicateListings.length > 0
+              // This ensures we catch duplicates even if phone number matching has issues
+              if (duplicateCheck.hasDuplicates) {
+                if (otherDuplicateListings.length > 0) {
+                  console.log(
+                    `🔴 IMAGE DUPLICATE DETECTED in completeUpload! Rejecting listing ${listing.id}`,
+                  );
+                  console.log(`🔴 Duplicate listing IDs: ${otherDuplicateListings.map(l => l.id).join(', ')}`);
+                  listing.status = ListingStatus.REJECTED;
+                  listing.rejectionReason =
+                    'Bu şəkillər artıq başqa elanda istifadə olunub. Zəhmət olmasa mövcud elanınızı redaktə edin və ya yeni şəkillər yükləyin.';
+                  await this.listingRepository.save(listing);
+
+                  // Throw error to prevent further processing
+                  throw new BadRequestException({
+                    message:
+                      'These images have already been used in another listing. Please edit your existing listing or upload new images.',
+                    messageAz:
+                      'Bu şəkillər artıq başqa elanda istifadə olunub. Zəhmət olmasa mövcud elanınızı redaktə edin və ya yeni şəkillər yükləyin.',
+                    field: 'media',
+                  });
+                } else if (phoneNumber) {
+                  // If we found duplicate hashes but no matching phone listings, log a warning
+                  // This might indicate existing images don't have hashes yet, or phone number format mismatch
+                  console.warn(
+                    `⚠️ Found duplicate image hashes but no matching phone listings for listing ${listing.id}. Phone: ${phoneNumber}`,
+                  );
+                  console.warn(
+                    `⚠️ This might indicate existing listing images don't have hashes yet. Consider backfilling hashes.`,
+                  );
+                }
+              }
+            } else {
+              console.log(`⚠️ No image hashes found for listing ${listing.id} - skipping duplicate check`);
+            }
+          }
+        } else {
+          console.warn(`⚠️ Failed to generate image hash for media ${media.id} - duplicate check skipped`);
+        }
+      } catch (error: any) {
+        // If it's a BadRequestException (duplicate found), re-throw it
+        if (error instanceof BadRequestException) {
+          throw error;
+        }
+        // Log other errors but don't fail the upload
+        console.error(`Error checking image duplicates in completeUpload:`, error);
+      }
+    }
+
+    // Enqueue processing job (for thumbnails, NSFW check, etc.)
     await this.mediaQueue.add('process-media', {
       mediaId: media.id,
       listingId: dto.listingId,
@@ -386,5 +580,36 @@ export class MediaService {
       'application/pdf': '.pdf',
     };
     return extensions[mimeType] || '';
+  }
+
+  /**
+   * Generate image hash from buffer (more reliable than URL)
+   */
+  private async generateImageHashFromBuffer(imageBuffer: Buffer): Promise<string | null> {
+    try {
+      // Resize to 9x8 for dHash
+      const resized = await sharp(imageBuffer)
+        .resize(9, 8, { fit: 'fill' })
+        .grayscale()
+        .raw()
+        .toBuffer();
+
+      // Calculate difference hash
+      let hash = '';
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+          const left = resized[row * 9 + col];
+          const right = resized[row * 9 + col + 1];
+          hash += left < right ? '1' : '0';
+        }
+      }
+
+      // Convert binary to hex
+      const hexHash = BigInt('0b' + hash).toString(16).padStart(16, '0');
+      return hexHash;
+    } catch (error) {
+      console.error('Error generating image hash from buffer:', error);
+      return null;
+    }
   }
 }

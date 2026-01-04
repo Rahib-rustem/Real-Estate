@@ -78,8 +78,15 @@ export class MediaController {
   async completeUpload(
     @Body() dto: CompleteMediaUploadDtoClass,
   ): Promise<{ message: string; mediaId: string }> {
-    await this.mediaService.completeUpload(dto);
-    return { message: 'Upload completed, processing started', mediaId: dto.mediaId };
+    console.log(`[MediaController] POST /media/complete called with mediaId: ${dto.mediaId}, listingId: ${dto.listingId}`);
+    try {
+      await this.mediaService.completeUpload(dto);
+      console.log(`[MediaController] completeUpload succeeded for mediaId: ${dto.mediaId}`);
+      return { message: 'Upload completed, processing started', mediaId: dto.mediaId };
+    } catch (error: any) {
+      console.error(`[MediaController] completeUpload failed for mediaId: ${dto.mediaId}:`, error?.message || error);
+      throw error;
+    }
   }
 
   @Delete(':mediaId')

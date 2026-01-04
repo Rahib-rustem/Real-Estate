@@ -367,37 +367,52 @@ export class DuplicateDetectionService {
   async checkDuplicateImages(
     imageHashes: string[],
     phoneNumber?: string,
+    excludeListingId?: string, // Exclude current listing from duplicate check
   ): Promise<{
     hasDuplicates: boolean;
     duplicateHashes: string[];
     duplicateListings?: any[];
   }> {
     if (!imageHashes || imageHashes.length === 0) {
+      console.log('⚠️ checkDuplicateImages: No image hashes provided');
       return { hasDuplicates: false, duplicateHashes: [] };
     }
+
+    console.log(`🔍 checkDuplicateImages: Checking ${imageHashes.length} hashes, phone: ${phoneNumber || 'N/A'}, excludeListingId: ${excludeListingId || 'N/A'}`);
 
     // Bina.az rule: Check ALL active listings (not just last 30 days)
     // Same images = Same property = Duplicate listing
     // Find all media with matching hashes from active listings
-    const duplicates = await this.mediaRepository
+    let query = this.mediaRepository
       .createQueryBuilder('media')
       .leftJoinAndSelect('media.listing', 'listing')
       .where('media.imageHash IN (:...hashes)', { hashes: imageHashes })
       .andWhere('listing.status IN (:...statuses)', {
         statuses: [ListingStatus.PUBLISHED, ListingStatus.PENDING, ListingStatus.APPROVED],
-      })
-      .getMany();
+      });
+
+    // Exclude current listing if provided
+    if (excludeListingId) {
+      query = query.andWhere('listing.id != :excludeListingId', { excludeListingId });
+    }
+
+    const duplicates = await query.getMany();
+
+    console.log(`🔍 Found ${duplicates.length} media records with matching hashes (excluding listing ${excludeListingId || 'none'})`);
 
     const duplicateHashes = duplicates.map((m) => m.imageHash).filter((h) => h) as string[];
+    console.log(`🔍 Unique duplicate hashes: ${duplicateHashes.length}`);
 
     // If same phone number, get the listings that use these images
     let duplicateListings: any[] = [];
     if (phoneNumber && duplicates.length > 0) {
       const normalizedPhone = phoneNumber.replace(/\D/g, '');
+      console.log(`🔍 Normalized phone: ${normalizedPhone}`);
       const listingIds = duplicates.map((m) => m.listingId).filter((id) => id) as string[];
+      console.log(`🔍 Listing IDs with duplicate images: ${listingIds.join(', ')}`);
 
       if (listingIds.length > 0) {
-        duplicateListings = await this.listingRepository
+        let listingQuery = this.listingRepository
           .createQueryBuilder('listing')
           .where('listing.id IN (:...ids)', { ids: listingIds })
           .andWhere("listing.property_details->>'contactPhone' LIKE :phone", {
@@ -405,16 +420,57 @@ export class DuplicateDetectionService {
           })
           .andWhere('listing.status IN (:...statuses)', {
             statuses: [ListingStatus.PUBLISHED, ListingStatus.PENDING, ListingStatus.APPROVED],
-          })
-          .getMany();
+          });
+
+        // Exclude current listing if provided
+        if (excludeListingId) {
+          listingQuery = listingQuery.andWhere('listing.id != :excludeListingId', { excludeListingId });
+        }
+
+        duplicateListings = await listingQuery.getMany();
+
+        console.log(`🔍 Found ${duplicateListings.length} listings with same phone and duplicate images (excluding ${excludeListingId || 'none'})`);
+        duplicateListings.forEach((listing) => {
+          const listingPhone = (listing.propertyDetails as any)?.contactPhone;
+          console.log(`  - Listing ${listing.id}: phone=${listingPhone}, status=${listing.status}`);
+        });
+      }
+    } else if (duplicates.length > 0) {
+      // Even without phone number, if we have duplicate hashes, we should report them
+      // Bina.az rule: Same images = Duplicate listing (regardless of phone number)
+      const listingIds = duplicates.map((m) => m.listingId).filter((id) => id) as string[];
+      let listingQuery = this.listingRepository
+        .createQueryBuilder('listing')
+        .where('listing.id IN (:...ids)', { ids: listingIds })
+        .andWhere('listing.status IN (:...statuses)', {
+          statuses: [ListingStatus.PUBLISHED, ListingStatus.PENDING, ListingStatus.APPROVED],
+        });
+
+      // Exclude current listing if provided
+      if (excludeListingId) {
+        listingQuery = listingQuery.andWhere('listing.id != :excludeListingId', { excludeListingId });
+      }
+
+      duplicateListings = await listingQuery.getMany();
+      console.log(`🔍 Found ${duplicateListings.length} listings with duplicate images (no phone filter, excluding ${excludeListingId || 'none'})`);
+      
+      // If phone number was provided but no matches found, log warning
+      // This might indicate phone number format mismatch or missing hashes in existing listings
+      if (phoneNumber && duplicateListings.length === 0 && duplicates.length > 0) {
+        console.warn(`⚠️ Found ${duplicates.length} duplicate image hashes but no matching listings with phone ${phoneNumber}`);
+        console.warn(`⚠️ This might indicate existing listing images don't have hashes yet. Listing IDs with duplicate images: ${listingIds.join(', ')}`);
       }
     }
 
-    return {
+    const result = {
       hasDuplicates: duplicateHashes.length > 0,
       duplicateHashes: [...new Set(duplicateHashes)],
       duplicateListings,
     };
+
+    console.log(`🔍 checkDuplicateImages result: hasDuplicates=${result.hasDuplicates}, duplicateListings=${result.duplicateListings?.length || 0}`);
+
+    return result;
   }
 
   /**

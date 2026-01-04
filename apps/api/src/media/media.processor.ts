@@ -11,6 +11,8 @@ import { promisify } from 'util';
 import { exec } from 'child_process';
 import { NSFWDetectionService } from '../listings/services/nsfw-detection.service';
 import { ImageValidationService } from '../listings/services/image-validation.service';
+import { DuplicateDetectionService } from '../listings/services/duplicate-detection.service';
+import { ListingStatus } from '@apartments/shared';
 
 const execPromise = promisify(exec);
 
@@ -28,6 +30,7 @@ export class MediaProcessor extends WorkerHost {
     private listingRepository: Repository<Listing>,
     private readonly nsfwDetectionService: NSFWDetectionService,
     private readonly imageValidationService: ImageValidationService,
+    private readonly duplicateDetectionService: DuplicateDetectionService,
   ) {
     super();
 
@@ -139,15 +142,79 @@ export class MediaProcessor extends WorkerHost {
       }
 
       // 5. Generate image hash for duplicate detection (bina.az requirement)
-      try {
-        const imageHash = await this.imageValidationService.generateImageHash(url);
-        if (imageHash) {
-          media.imageHash = imageHash;
-          this.logger.log(`Generated image hash for media ${media.id}: ${imageHash.substring(0, 8)}...`);
+      // If hash already exists (from completeUpload), use it; otherwise generate it
+      let imageHash: string | null = media.imageHash || null;
+      if (!imageHash) {
+        try {
+          imageHash = await this.imageValidationService.generateImageHash(url);
+          if (imageHash) {
+            media.imageHash = imageHash;
+            // Save hash immediately so it's available for duplicate checking
+            await this.mediaRepository.save(media);
+            this.logger.log(`Generated image hash for media ${media.id}: ${imageHash.substring(0, 8)}...`);
+          }
+        } catch (error) {
+          this.logger.warn(`Failed to generate image hash for media ${media.id}:`, error);
+          // Don't fail the upload if hash generation fails
         }
-      } catch (error) {
-        this.logger.warn(`Failed to generate image hash for media ${media.id}:`, error);
-        // Don't fail the upload if hash generation fails
+      } else {
+        this.logger.log(`Using existing image hash for media ${media.id}: ${imageHash.substring(0, 8)}...`);
+      }
+
+      // 5.5. Check for duplicate images (bina.az rule: same images = duplicate listing)
+      // This is the critical check since images are uploaded AFTER listing creation
+      if (imageHash) {
+        try {
+          // Get the listing to check phone number
+          const listing = await this.listingRepository.findOne({
+            where: { id: media.listingId },
+          });
+
+          if (listing && listing.status !== ListingStatus.REJECTED) {
+            // Get all image hashes for this listing
+            const allMedia = await this.mediaRepository.find({
+              where: { listingId: media.listingId },
+            });
+            const imageHashes = allMedia
+              .map((m) => m.imageHash)
+              .filter((h): h is string => !!h);
+
+            if (imageHashes.length > 0) {
+              const propertyDetails = listing.propertyDetails as any;
+              const phoneNumber = propertyDetails?.contactPhone;
+
+              const duplicateCheck = await this.duplicateDetectionService.checkDuplicateImages(
+                imageHashes,
+                phoneNumber,
+                listing.id, // Exclude current listing
+              );
+
+              // Filter out the current listing from duplicates (it will have the same images)
+              // Note: This is now redundant since checkDuplicateImages excludes it, but keeping for safety
+              const otherDuplicateListings = duplicateCheck.duplicateListings?.filter(
+                (dupListing) => dupListing.id !== listing.id,
+              ) || [];
+
+              // If duplicate images found with same phone number in OTHER listings, reject the listing
+              if (
+                duplicateCheck.hasDuplicates &&
+                otherDuplicateListings.length > 0
+              ) {
+                this.logger.warn(
+                  `🔴 IMAGE DUPLICATE DETECTED! Rejecting listing ${listing.id} due to duplicate images`,
+                );
+                listing.status = ListingStatus.REJECTED;
+                listing.rejectionReason =
+                  'Bu şəkillər artıq başqa elanda istifadə olunub. Zəhmət olmasa mövcud elanınızı redaktə edin və ya yeni şəkillər yükləyin.';
+                await this.listingRepository.save(listing);
+                this.logger.warn(`Listing ${listing.id} rejected due to duplicate images`);
+              }
+            }
+          }
+        } catch (error) {
+          // Log error but don't fail image processing
+          this.logger.error(`Error checking image duplicates for media ${media.id}:`, error);
+        }
       }
 
       // 6. Update media record with metadata
