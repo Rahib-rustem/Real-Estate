@@ -7,6 +7,8 @@ import { MediaType } from '@apartments/shared';
 import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
+import { GooglePlacesAutocomplete } from '@/shared/components/GooglePlacesAutocomplete';
+import { GoogleMap } from '@/shared/components/GoogleMap';
 
 type Step = 1 | 2 | 3 | 4;
 type OwnerType = 'owner' | 'agent' | null;
@@ -46,6 +48,7 @@ export default function CreateListingPage() {
   const [selectedDistrictId, setSelectedDistrictId] = useState<string>('');
   const [selectedTownshipId, setSelectedTownshipId] = useState<string>('');
   const [showMap, setShowMap] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null);
   
   const userDataLoadedRef = useRef(false);
   const citiesLoadedRef = useRef(false);
@@ -251,6 +254,8 @@ export default function CreateListingPage() {
     address: {
       city: '',
       street: '',
+      lat: undefined,
+      lng: undefined,
     },
     district: '',
     roomCount: undefined,
@@ -902,52 +907,93 @@ export default function CreateListingPage() {
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Ünvan (dəqiq yerləşmə) <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
+                <GooglePlacesAutocomplete
                   value={formData.address.street || ''}
-                  onChange={(e) =>
+                  onChange={(value) => {
                     setFormData((prev) => ({
                       ...prev,
-                      address: { ...prev.address, street: e.target.value },
-                    }))
-                  }
-                  required
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Ünvan daxil edin"
+                      address: { ...prev.address, street: value },
+                    }));
+                  }}
+                  onPlaceSelect={(place) => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      address: {
+                        ...prev.address,
+                        street: place.formattedAddress || place.name,
+                        lat: place.lat,
+                        lng: place.lng,
+                      },
+                    }));
+                    setSelectedLocation({ lat: place.lat, lng: place.lng });
+                    setShowMap(true);
+                  }}
+                  placeholder="Ünvan axtarın və ya əl ilə daxil edin"
+                  className="mb-2"
                 />
+                <p className="text-xs text-gray-500">
+                  Google autocomplete istifadə edin və ya ünvanı əl ilə daxil edin
+                </p>
               </div>
 
               {/* Map */}
               <div>
-                <div className="relative w-full h-64 border-2 border-gray-200 rounded-xl overflow-hidden bg-gray-100">
-                  {showMap ? (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <iframe
-                        src={`https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3039.0!2d49.8671!3d40.4093!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNDDCsDI0JzMzLjUiTiA0OcKwNTInMDEuNiJF!5e0!3m2!1sen!2s!4v1234567890`}
-                        width="100%"
-                        height="100%"
-                        style={{ border: 0 }}
-                        allowFullScreen
-                        loading="lazy"
-                        referrerPolicy="no-referrer-when-downgrade"
-                      />
-                    </div>
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <button
-                        type="button"
-                        onClick={() => setShowMap(true)}
-                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        Xəritədə göstər
-                      </button>
-                    </div>
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="block text-sm font-semibold text-gray-700">
+                    Xəritədə yerləşmə seçin
+                  </label>
+                  {!showMap && (
+                    <button
+                      type="button"
+                      onClick={() => setShowMap(true)}
+                      className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                    >
+                      Xəritəni aç
+                    </button>
+                  )}
+                  {showMap && (
+                    <button
+                      type="button"
+                      onClick={() => setShowMap(false)}
+                      className="text-sm text-gray-600 hover:text-gray-700 font-medium"
+                    >
+                      Xəritəni bağla
+                    </button>
                   )}
                 </div>
+                {showMap ? (
+                  <GoogleMap
+                    onLocationSelect={(location) => {
+                      // Only update coordinates, do NOT change the address field
+                      setFormData((prev) => ({
+                        ...prev,
+                        address: {
+                          ...prev.address,
+                          lat: location.lat,
+                          lng: location.lng,
+                        },
+                      }));
+                      setSelectedLocation({ lat: location.lat, lng: location.lng });
+                    }}
+                    initialCenter={
+                      selectedLocation || (formData.address.lat && formData.address.lng)
+                        ? selectedLocation || { lat: formData.address.lat!, lng: formData.address.lng! }
+                        : { lat: 40.4093, lng: 49.8671 }
+                    }
+                    markerPosition={selectedLocation || (formData.address.lat && formData.address.lng ? { lat: formData.address.lat, lng: formData.address.lng } : null)}
+                    height="400px"
+                  />
+                ) : (
+                  <div className="w-full h-64 border-2 border-gray-200 rounded-xl overflow-hidden bg-gray-100 flex items-center justify-center">
+                    <div className="text-center">
+                      <svg className="w-12 h-12 text-gray-400 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                      <p className="text-sm text-gray-500">Xəritədə yerləşmə seçmək üçün xəritəni açın</p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Property Details Section */}

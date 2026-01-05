@@ -8,6 +8,7 @@ import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@
 import { getListings, getListing, getCurrentUser } from '@/shared/libs/api';
 import { PromoteButton } from './PromoteButton';
 import { PromotionModal } from '../modals/PromotionModal';
+import { MapModal } from '../modals/MapModal';
 
 interface ListingDetailProps {
   listing: ListingResponse;
@@ -71,6 +72,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   const [loadingCounts, setLoadingCounts] = useState(true);
   const [currentListing] = useState<ListingResponse>(listing);
   const [promotionModalType, setPromotionModalType] = useState<string | null>(null);
+  const [showMapModal, setShowMapModal] = useState(false);
   const countsFetchedRef = useRef<string | null>(null); // Track which ownerId we've fetched for
   const currentUser = getCurrentUser();
   const isMyListing = currentUser && currentUser.id === currentListing.ownerId;
@@ -395,20 +397,18 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     )}
                   </div>
                 </div>
-                {/* Google Maps link */}
-                {(currentListing.address.lat && currentListing.address.lng) || currentListing.address.street ? (
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      currentListing.address.lat && currentListing.address.lng
-                        ? `${currentListing.address.lat},${currentListing.address.lng}`
-                        : `${currentListing.address.street || ''}, ${currentListing.address.city || ''}, ${currentListing.address.district || ''}`.trim()
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm text-blue-600 hover:text-blue-700 font-medium whitespace-nowrap ml-4"
+                {/* Map button - show if coordinates exist */}
+                {currentListing.address.lat && currentListing.address.lng ? (
+                  <button
+                    onClick={() => setShowMapModal(true)}
+                    className="text-sm text-blue-600 hover:text-blue-700 font-medium whitespace-nowrap ml-4 flex items-center gap-1"
                   >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
                     Xəritədə bax
-                  </a>
+                  </button>
                 ) : (
                   <button
                     onClick={() => {
@@ -771,6 +771,17 @@ export function ListingDetail({ listing }: ListingDetailProps) {
             // TODO: Implement React Query or state refresh
             // For now, just close the modal - the promotion will show on next page visit
           }}
+        />
+      )}
+
+      {/* Map Modal */}
+      {currentListing.address.lat && currentListing.address.lng && (
+        <MapModal
+          isOpen={showMapModal}
+          onClose={() => setShowMapModal(false)}
+          lat={currentListing.address.lat}
+          lng={currentListing.address.lng}
+          address={`${currentListing.address.street || ''}, ${currentListing.address.city || ''}${currentListing.address.district ? `, ${currentListing.address.district}` : ''}`.trim()}
         />
       )}
     </div>
