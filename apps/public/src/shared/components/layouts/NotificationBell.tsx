@@ -23,21 +23,10 @@ export function NotificationBell() {
 
     // Listen for custom refresh event (e.g., after listing creation)
     const handleRefresh = () => {
-      // Refresh multiple times to catch async rejections (e.g., duplicate image detection)
-      // MediaProcessor rejects listings asynchronously, so we need to keep refreshing
+      // Refresh immediately and then after delays to catch async rejections
       loadNotifications();
-      setTimeout(() => {
-        loadNotifications();
-      }, 2000); // Refresh after 2 seconds (for sync rejections)
-      setTimeout(() => {
-        loadNotifications();
-      }, 5000); // Refresh after 5 seconds (for async rejections in MediaProcessor)
-      setTimeout(() => {
-        loadNotifications();
-      }, 10000); // Refresh after 10 seconds (for slow async rejections)
-      setTimeout(() => {
-        loadNotifications();
-      }, 15000); // Refresh after 15 seconds (final check)
+      setTimeout(() => loadNotifications(), 3000); // Catch async rejections
+      setTimeout(() => loadNotifications(), 8000); // Final check for slow async rejections
     };
     window.addEventListener('refreshNotifications', handleRefresh);
 

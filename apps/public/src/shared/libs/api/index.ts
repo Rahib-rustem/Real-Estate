@@ -370,171 +370,77 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
     params: { page: 1, limit: 100 } // API max is 100, use that to get all recent listings
   });
   const listings = response.data.data || [];
-  
-  // Debug: Log listings to see what we're getting
-  console.log('📋 Total listings from API:', listings.length);
-  console.log('📋 Published listings:', listings.filter((l: any) => l.status === 'published').length);
-  console.log('📋 Approved listings:', listings.filter((l: any) => l.status === 'approved').length);
-  console.log('📋 Rejected listings:', listings.filter((l: any) => l.status === 'rejected').length);
-  console.log('📋 Pending listings:', listings.filter((l: any) => l.status === 'pending').length);
 
-  // Filter for listings with approved or rejected status from last 30 days
+  // Calculate date threshold once (reused for rejected and pending listings)
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  // Separate rejected, approved/published, and pending listings
-  // IMPORTANT: Include ALL rejected listings with a rejectionReason, regardless of date
-  // This ensures users always see why their listing was rejected
-  const rejectedListings = listings
-    .filter((listing: any) => {
-      // Include ALL rejected listings from the last 30 days
-      // This includes listings rejected synchronously or asynchronously (e.g., duplicate image detection)
+  // Process listings in a single pass for better performance
+  const rejectedListings: ListingNotification[] = [];
+  const approvedListings: ListingNotification[] = [];
+  const pendingListings: ListingNotification[] = [];
+
+  for (const listing of listings) {
+    const status = listing.status;
+    
+    if (status === 'rejected') {
+      // Include rejected listings from the last 30 days (sync or async rejections)
       const createdAt = new Date(listing.createdAt);
       const updatedAt = listing.updatedAt ? new Date(listing.updatedAt) : createdAt;
       
-      // Include if status is rejected AND (created or updated within last 30 days)
-      // This ensures we catch listings rejected asynchronously by MediaProcessor
-      return listing.status === 'rejected' && 
-             (createdAt > thirtyDaysAgo || updatedAt > thirtyDaysAgo);
-    })
-    .map((listing: any) => ({
-      id: listing.id,
-      listingId: listing.id, // Include listing ID
-      title: listing.title,
-      status: listing.status,
-      publishedAt: listing.publishedAt,
-      rejectionReason: listing.rejectionReason || listing.rejection_reason || null,
-      // Use updatedAt if available (for async rejections), otherwise createdAt
-      updatedAt: listing.updatedAt || listing.createdAt,
-      createdAt: listing.createdAt,
-      // For sorting, use updatedAt for async rejections, createdAt for sync rejections
-      sortDate: listing.updatedAt 
-        ? new Date(listing.updatedAt).getTime()
-        : new Date(listing.createdAt).getTime(),
-    }));
-
-  // SIMPLIFIED: Include ALL published/approved listings from API response
-  // No date filtering - if it's published/approved and in the API, include it
-  const approvedListings = listings
-    .filter((listing: any) => {
-      // Simply check if status is published or approved
-      const isApprovedOrPublished = listing.status === 'approved' || listing.status === 'published';
-      
-      // Debug for all published listings
-      if (isApprovedOrPublished) {
-        console.log('✅ Including published listing:', {
+      if (createdAt > thirtyDaysAgo || updatedAt > thirtyDaysAgo) {
+        rejectedListings.push({
           id: listing.id,
+          listingId: listing.id,
+          title: listing.title,
           status: listing.status,
-          title: listing.title?.substring(0, 30),
-          createdAt: listing.createdAt
+          publishedAt: listing.publishedAt,
+          rejectionReason: listing.rejectionReason || listing.rejection_reason || null,
+          updatedAt: listing.updatedAt || listing.createdAt,
+          createdAt: listing.createdAt,
+          sortDate: listing.updatedAt 
+            ? new Date(listing.updatedAt).getTime()
+            : new Date(listing.createdAt).getTime(),
         });
       }
-      
-      return isApprovedOrPublished;
-    })
-    .map((listing: any) => ({
-      id: listing.id,
-      listingId: listing.id, // Include listing ID
-      title: listing.title,
-      status: listing.status,
-      publishedAt: listing.publishedAt,
-      rejectionReason: null,
-      // Use publishedAt if available, otherwise updatedAt, otherwise createdAt
-      updatedAt: listing.publishedAt || listing.updatedAt || listing.createdAt,
-      createdAt: listing.createdAt,
-      // For sorting, prefer publishedAt > updatedAt > createdAt
-      sortDate: listing.publishedAt 
-        ? new Date(listing.publishedAt).getTime()
-        : listing.updatedAt 
-          ? new Date(listing.updatedAt).getTime()
-          : new Date(listing.createdAt).getTime(),
-    }));
-
-  // Include pending listings from the last 30 days (recently created)
-  // Increased from 7 to 30 days to ensure all pending listings are visible
-  const pendingListings = listings
-    .filter((listing: any) => {
-      const createdAt = new Date(listing.createdAt);
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      return listing.status === 'pending' && createdAt > thirtyDaysAgo;
-    })
-    .map((listing: any) => ({
-      id: listing.id,
-      listingId: listing.id, // Include listing ID
-      title: listing.title,
-      status: listing.status,
-      publishedAt: listing.publishedAt,
-      rejectionReason: null,
-      updatedAt: listing.createdAt,
-      createdAt: listing.createdAt,
-      sortDate: new Date(listing.createdAt).getTime(),
-    }));
-
-  // Combine and sort: rejected first (by createdAt), then approved (by updatedAt), then pending (by createdAt)
-  const allNotifications = [...rejectedListings, ...approvedListings, ...pendingListings];
-
-  // Debug logging
-  console.log('🔔 Notification counts:', {
-    rejected: rejectedListings.length,
-    approved: approvedListings.length,
-    pending: pendingListings.length,
-    total: allNotifications.length
-  });
-  if (approvedListings.length > 0) {
-    console.log('✅ Approved listings:', approvedListings.map((l: any) => ({
-      id: l.id,
-      title: l.title?.substring(0, 30),
-      status: l.status,
-      createdAt: l.createdAt,
-      updatedAt: l.updatedAt,
-      sortDate: l.sortDate
-    })));
-  }
-  
-  // Check if specific listing is included
-  const targetListingId = '62959811-e038-4b99-a1f9-7b50a2e534ac';
-  const targetListing = allNotifications.find((n: any) => n.id === targetListingId || n.listingId === targetListingId);
-  if (targetListing) {
-    console.log('✅ Target listing FOUND in notifications:', targetListing);
-  } else {
-    console.log('❌ Target listing NOT FOUND in notifications');
-    // Check if it's in the raw listings
-    const rawListing = listings.find((l: any) => l.id === targetListingId);
-    if (rawListing) {
-      console.log('📋 Raw listing found in API but filtered out:', {
-        id: rawListing.id,
-        status: rawListing.status,
-        createdAt: rawListing.createdAt,
-        updatedAt: rawListing.updatedAt,
-        publishedAt: rawListing.publishedAt,
-        createdAtDate: new Date(rawListing.createdAt).toISOString(),
-        thirtyDaysAgo: thirtyDaysAgo.toISOString(),
-        isAfterThirtyDays: new Date(rawListing.createdAt) > thirtyDaysAgo
+    } else if (status === 'approved' || status === 'published') {
+      // Include ALL published/approved listings
+      approvedListings.push({
+        id: listing.id,
+        listingId: listing.id,
+        title: listing.title,
+        status: listing.status,
+        publishedAt: listing.publishedAt,
+        rejectionReason: null,
+        updatedAt: listing.publishedAt || listing.updatedAt || listing.createdAt,
+        createdAt: listing.createdAt,
+        sortDate: listing.publishedAt 
+          ? new Date(listing.publishedAt).getTime()
+          : listing.updatedAt 
+            ? new Date(listing.updatedAt).getTime()
+            : new Date(listing.createdAt).getTime(),
       });
-      // If it's published but filtered out, add it anyway
-      if (rawListing.status === 'published' || rawListing.status === 'approved') {
-        console.log('⚠️ Adding published listing that was filtered out');
-        allNotifications.push({
-          id: rawListing.id,
-          listingId: rawListing.id,
-          title: rawListing.title,
-          status: rawListing.status,
-          publishedAt: rawListing.publishedAt,
+    } else if (status === 'pending') {
+      // Include pending listings from the last 30 days
+      const createdAt = new Date(listing.createdAt);
+      if (createdAt > thirtyDaysAgo) {
+        pendingListings.push({
+          id: listing.id,
+          listingId: listing.id,
+          title: listing.title,
+          status: listing.status,
+          publishedAt: listing.publishedAt,
           rejectionReason: null,
-          updatedAt: rawListing.publishedAt || rawListing.updatedAt || rawListing.createdAt,
-          createdAt: rawListing.createdAt,
-          sortDate: rawListing.publishedAt 
-            ? new Date(rawListing.publishedAt).getTime()
-            : rawListing.updatedAt 
-              ? new Date(rawListing.updatedAt).getTime()
-              : new Date(rawListing.createdAt).getTime(),
+          updatedAt: listing.createdAt,
+          createdAt: listing.createdAt,
+          sortDate: new Date(listing.createdAt).getTime(),
         });
       }
-    } else {
-      console.log('❌ Target listing NOT in API response at all');
     }
   }
+
+  // Combine all notifications
+  const allNotifications = [...rejectedListings, ...approvedListings, ...pendingListings];
 
   // Sort by most recent first, regardless of status
   // The last action (success or error) should always appear at the top

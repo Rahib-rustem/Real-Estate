@@ -297,23 +297,15 @@ export function useCreateListing() {
         'success'
       );
       
-      // Refresh notifications after a delay to ensure backend has processed the listing
-      // Also catch async rejections from MediaProcessor (duplicate image detection)
+      // Refresh notifications to catch the new listing (and async rejections if any)
       if (typeof window !== 'undefined') {
-        // Trigger multiple refresh attempts to ensure we get the new listing
-        // MediaProcessor rejects listings asynchronously, so we need extended refresh period
+        // Trigger refresh attempts to ensure we get the new listing
         setTimeout(() => {
           window.dispatchEvent(new CustomEvent('refreshNotifications'));
         }, 2000); // First refresh after 2 seconds
         setTimeout(() => {
           window.dispatchEvent(new CustomEvent('refreshNotifications'));
-        }, 5000); // Second refresh after 5 seconds (for async rejections)
-        setTimeout(() => {
-          window.dispatchEvent(new CustomEvent('refreshNotifications'));
-        }, 10000); // Third refresh after 10 seconds (for slow async rejections)
-        setTimeout(() => {
-          window.dispatchEvent(new CustomEvent('refreshNotifications'));
-        }, 15000); // Fourth refresh after 15 seconds (final check for async rejections)
+        }, 8000); // Second refresh after 8 seconds (for async rejections)
       }
       
       setTimeout(() => {
