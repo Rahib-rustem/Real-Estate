@@ -1,4 +1,4 @@
-import { PropertyCategory } from '@apartments/shared';
+import { CreateListingDto, PropertyCategory } from '@apartments/shared';
 
 export type FilterState = {
   search: string;
@@ -30,4 +30,35 @@ export type FilterState = {
   onlyDevelopers?: boolean;
   listingId?: string;
 };
+
+// Create Listing Types
+export type Step = 1 | 2 | 3 | 4;
+export type OwnerType = 'owner' | 'agent' | null;
+export type RenovationStatus = 'renovated' | 'not_renovated' | null;
+export type RentalType = 'long_term' | 'daily' | null;
+
+export interface CreateListingFormData extends CreateListingDto {
+  propertyCategory?: PropertyCategory;
+  district?: string;
+  roomCount?: number;
+  area?: number;
+  landAreaSot?: number;
+  officeType?: 'business_center' | 'house_apartment' | 'villa';
+  floor?: number;
+  totalFloors?: number;
+  renovationStatus?: RenovationStatus;
+  hasTitleDeed?: boolean;
+  hasMortgage?: boolean;
+  rentalType?: RentalType;
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  additionalInfo?: string;
+  images?: File[];
+}
+
+export interface LocationState {
+  lat: number;
+  lng: number;
+}
 

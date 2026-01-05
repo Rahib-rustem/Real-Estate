@@ -1,0 +1,549 @@
+import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, isLoggedIn, getCurrentUser, getCurrentUserFromApi, requestOtp, verifyOtp } from '@/shared/libs/api';
+import { MediaType } from '@apartments/shared';
+import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import type { CreateListingFormData, Step, OwnerType, RentalType } from '../../types';
+import { createListingValidationSchema } from '../../validation';
+import { ZodError } from 'zod';
+import { formatPhoneNumber } from '../../utils/phoneFormatter';
+
+export function useCreateListing() {
+  const router = useRouter();
+  const { showToast } = useToast();
+  const { t } = useI18n();
+  const [currentStep, setCurrentStep] = useState<Step>(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  
+  // OTP flow states
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [mobileNumber, setMobileNumber] = useState('');
+  const [otp, setOtp] = useState('');
+  const [receivedOtp, setReceivedOtp] = useState('');
+  const [otpStep, setOtpStep] = useState<'mobile' | 'otp'>('mobile');
+  const [pendingListingData, setPendingListingData] = useState<any>(null);
+  const [otpRequested, setOtpRequested] = useState(false);
+  
+  const [listingType, setListingType] = useState<ListingType | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<PropertyCategory | null>(null);
+  const [selectedCategoryDisplay, setSelectedCategoryDisplay] = useState<string | null>(null);
+  const [ownerType, setOwnerType] = useState<OwnerType>(null);
+  const [rentalType, setRentalType] = useState<RentalType>(null);
+
+  const userDataLoadedRef = useRef(false);
+
+  const [formData, setFormData] = useState<CreateListingFormData>({
+    title: '',
+    description: '',
+    price: 0,
+    listingType: ListingType.RENT,
+    propertyCategory: undefined,
+    address: {
+      city: '',
+      street: '',
+      lat: undefined,
+      lng: undefined,
+    },
+    district: '',
+    roomCount: undefined,
+    area: undefined,
+    landAreaSot: undefined,
+    officeType: undefined,
+    floor: undefined,
+    totalFloors: undefined,
+    renovationStatus: null,
+    hasTitleDeed: false,
+    hasMortgage: false,
+    rentalType: null,
+    contactName: '',
+    contactEmail: '',
+    contactPhone: '',
+    additionalInfo: '',
+    images: [],
+  });
+
+  // Load user data on mount
+  useEffect(() => {
+    if (userDataLoadedRef.current) return;
+    userDataLoadedRef.current = true;
+
+    const loggedInStatus = isLoggedIn();
+    setLoggedIn(loggedInStatus);
+    
+    if (loggedInStatus) {
+      const cachedUser = getCurrentUser();
+      setCurrentUser(cachedUser);
+      
+      const loadUserData = async () => {
+        try {
+          const freshUser = await getCurrentUserFromApi();
+          if (freshUser) {
+            setCurrentUser(freshUser);
+            
+            const firstName = freshUser.profileData?.firstName || '';
+            const lastName = freshUser.profileData?.lastName || '';
+            const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
+            const userMobile = freshUser.mobileNumber || '';
+            const userEmail = freshUser.profileData?.email || '';
+            
+            setFormData((prev) => ({
+              ...prev,
+              contactName: fullName || prev.contactName,
+              contactPhone: userMobile ? formatPhoneNumber(userMobile) : prev.contactPhone,
+              contactEmail: userEmail || prev.contactEmail,
+            }));
+          }
+        } catch (error) {
+          console.error('Error loading user data:', error);
+          if (cachedUser) {
+            const firstName = cachedUser.profileData?.firstName || '';
+            const lastName = cachedUser.profileData?.lastName || '';
+            const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
+            const userMobile = cachedUser.mobileNumber || '';
+            const userEmail = cachedUser.profileData?.email || '';
+            
+            setFormData((prev) => ({
+              ...prev,
+              contactName: fullName || prev.contactName,
+              contactPhone: userMobile ? formatPhoneNumber(userMobile) : prev.contactPhone,
+              contactEmail: userEmail || prev.contactEmail,
+            }));
+          }
+        }
+      };
+      
+      loadUserData();
+    }
+  }, []);
+
+  // Automatically request OTP when modal opens with mobile number
+  useEffect(() => {
+    if (showOtpModal && mobileNumber && !otpRequested) {
+      const requestOtpCode = async () => {
+        setError(null);
+        setLoading(true);
+        try {
+          const response = await requestOtp(mobileNumber);
+          if (response.otp) {
+            setReceivedOtp(response.otp);
+          }
+          setOtpStep('otp');
+          setOtpRequested(true);
+        } catch (err: any) {
+          setError(err.response?.data?.messageAz || err.response?.data?.message || 'OTP göndərilməsində xəta baş verdi.');
+        } finally {
+          setLoading(false);
+        }
+      };
+      requestOtpCode();
+    }
+  }, [showOtpModal, mobileNumber, otpRequested]);
+
+  // Helper functions
+  const isSimplifiedForm = selectedCategoryDisplay === 'Qaraj' || selectedCategoryDisplay === 'Torpaq' || selectedCategory === PropertyCategory.LAND;
+  const isLandForm = selectedCategoryDisplay === 'Torpaq' || selectedCategory === PropertyCategory.LAND;
+  const isHouseForm = selectedCategoryDisplay === 'Həyət evi/Bağ evi' || selectedCategory === PropertyCategory.HOUSES;
+  const isOfficeForm = selectedCategoryDisplay === 'Ofis';
+  const isObjectForm = selectedCategoryDisplay === 'Obyekt';
+
+  // Step handlers
+  const handleListingTypeSelect = (type: ListingType) => {
+    setListingType(type);
+    setFormData((prev) => ({ ...prev, listingType: type }));
+    setCurrentStep(2);
+  };
+
+  const handleCategorySelect = (category: PropertyCategory, displayName: string) => {
+    setSelectedCategory(category);
+    setSelectedCategoryDisplay(displayName);
+    setFormData((prev) => ({ ...prev, propertyCategory: category }));
+    setCurrentStep(3);
+  };
+
+  const handleOwnerTypeSelect = (type: OwnerType) => {
+    setOwnerType(type);
+    setFormData((prev) => ({ ...prev, ownerType: type || undefined }));
+    setCurrentStep(4);
+  };
+
+  // OTP handlers
+  const handleOtpRequestAutomatically = async (phoneNumber: string) => {
+    setError(null);
+    setLoading(true);
+
+    try {
+      const response = await requestOtp(phoneNumber);
+      if (response.otp) {
+        setReceivedOtp(response.otp);
+      }
+      setOtpStep('otp');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'OTP göndərilməsində xəta baş verdi.');
+      setLoading(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOtpVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      const listingUserType = ownerType || (formData.ownerType === 'agent' ? 'agent' : 'owner');
+      
+      let firstName: string | undefined;
+      let lastName: string | undefined;
+      if (pendingListingData?.contactName) {
+        const nameParts = pendingListingData.contactName.trim().split(/\s+/);
+        if (nameParts.length > 0) {
+          firstName = nameParts[0];
+          if (nameParts.length > 1) {
+            lastName = nameParts.slice(1).join(' ');
+          }
+        }
+      }
+      
+      await verifyOtp(
+        mobileNumber,
+        otp,
+        listingUserType,
+        firstName,
+        lastName,
+        pendingListingData?.contactEmail,
+      );
+      setLoggedIn(true);
+      setShowOtpModal(false);
+      
+      try {
+        const updatedUser = await getCurrentUserFromApi();
+        if (updatedUser && typeof window !== 'undefined') {
+          localStorage.setItem('user', JSON.stringify(updatedUser));
+          setCurrentUser(updatedUser);
+        }
+      } catch (error) {
+        console.error('Error refreshing user data:', error);
+      }
+      
+      if (pendingListingData) {
+        await completeListingCreation(pendingListingData);
+      }
+    } catch (err: any) {
+      setError('OTP yanlışdır və ya müddəti bitib');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const completeListingCreation = async (cleanPayload: any) => {
+    try {
+      const listing = await createListing(cleanPayload);
+      
+      if (formData.images && formData.images.length > 0) {
+        try {
+          for (let i = 0; i < formData.images.length; i++) {
+            const imageFile = formData.images[i];
+            const uploadData = await generateUploadUrl(
+              listing.id,
+              MediaType.IMAGE,
+              imageFile.type
+            );
+            await uploadFileToS3(uploadData.uploadUrl, imageFile);
+            try {
+              await completeMediaUpload({
+                listingId: listing.id,
+                mediaId: uploadData.id,
+                isPrimary: i === 0,
+              });
+            } catch (completeError: any) {
+              const errorMessage = completeError.response?.data?.messageAz || 
+                                  completeError.response?.data?.message || 
+                                  'Şəkillər yüklənərkən xəta baş verdi.';
+              console.error('Error completing media upload:', completeError);
+              showToast(errorMessage, 'error');
+              if (completeError.response?.status === 400) {
+                throw completeError;
+              }
+            }
+          }
+        } catch (uploadError: any) {
+          console.error('Error uploading images:', uploadError);
+          throw uploadError;
+        }
+      }
+      
+      if (loggedIn) {
+        try {
+          const updatedUser = await getCurrentUserFromApi();
+          if (updatedUser && typeof window !== 'undefined') {
+            localStorage.setItem('user', JSON.stringify(updatedUser));
+            setCurrentUser(updatedUser);
+          }
+        } catch (error) {
+          console.error('Error refreshing user data:', error);
+        }
+      }
+      
+      // Always show the same modal message after listing creation
+      showToast(
+        'Elanınız yaradıldı və moderator təsdiqinə göndərildi. Moderator tərəfindən təsdiqləndikdən sonra elanınız dərc olunacaq.',
+        'success'
+      );
+      
+      // Refresh notifications after a delay to ensure backend has processed the listing
+      // Also catch async rejections from MediaProcessor (duplicate image detection)
+      if (typeof window !== 'undefined') {
+        // Trigger multiple refresh attempts to ensure we get the new listing
+        // MediaProcessor rejects listings asynchronously, so we need extended refresh period
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('refreshNotifications'));
+        }, 2000); // First refresh after 2 seconds
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('refreshNotifications'));
+        }, 5000); // Second refresh after 5 seconds (for async rejections)
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('refreshNotifications'));
+        }, 10000); // Third refresh after 10 seconds (for slow async rejections)
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('refreshNotifications'));
+        }, 15000); // Fourth refresh after 15 seconds (final check for async rejections)
+      }
+      
+      setTimeout(() => {
+        router.push('/');
+      }, 3000); // Increased delay to allow toast to be seen
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.messageAz || err.response?.data?.message;
+      if (Array.isArray(errorMessage)) {
+        const errorText = errorMessage.join(', ');
+        setError(errorText);
+      } else {
+        const errorText = errorMessage || 'Elan yaratmaq mümkün olmadı.';
+        setError(errorText);
+      }
+    }
+  };
+
+  const handleSubmit = async (
+    e: React.FormEvent,
+    locationData?: { districts: any[]; townships: any[]; selectedCityId: string; selectedDistrictId: string; selectedTownshipId: string }
+  ) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    setFieldErrors({});
+
+    // Determine minimum images based on form type
+    let minImages = 4;
+    if (isSimplifiedForm) {
+      minImages = 1;
+    } else if (isOfficeForm || isObjectForm) {
+      minImages = 3;
+    }
+
+    // Check if city has districts and townships
+    const hasDistricts = locationData?.districts && locationData.districts.length > 0;
+    const hasTownships = locationData?.townships && locationData.townships.length > 0 && locationData.selectedDistrictId;
+
+    // Create validation schema with dynamic requirements
+    const validationSchema = createListingValidationSchema({
+      requireImages: true,
+      requireContactPhone: !loggedIn,
+      minImages,
+      isSimplifiedForm,
+      isOfficeForm,
+      isObjectForm,
+      isPhonePrefilled: loggedIn && !!formData.contactPhone, // Skip format validation for prefilled numbers
+      hasDistricts: hasDistricts || false,
+      hasTownships: hasTownships || false,
+      selectedDistrictId: locationData?.selectedDistrictId || '',
+      selectedTownshipId: locationData?.selectedTownshipId || '',
+    });
+
+    // Validate form data
+    try {
+      validationSchema.parse(formData);
+    } catch (validationError) {
+      if (validationError instanceof ZodError) {
+        const errors: Record<string, string> = {};
+        
+        validationError.errors.forEach((err) => {
+          const path = err.path.join('.');
+          errors[path] = err.message;
+        });
+
+        setFieldErrors(errors);
+        
+        // Scroll to first error field
+        setTimeout(() => {
+          const firstErrorPath = validationError.errors[0].path.join('.');
+          const errorElement = document.querySelector(`[data-field-error="${firstErrorPath}"]`);
+          if (errorElement) {
+            errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 100);
+        
+        setLoading(false);
+        return;
+      }
+    }
+
+    try {
+      const { images, ...payloadWithoutImages } = formData;
+      const cleanPayload: any = {};
+      Object.keys(payloadWithoutImages).forEach(key => {
+        const value = payloadWithoutImages[key as keyof typeof payloadWithoutImages];
+        if (value === undefined || value === null) return;
+        
+        if (typeof value === 'object' && !Array.isArray(value) && value.constructor === Object) {
+          const cleanedNested: any = {};
+          Object.keys(value).forEach(nestedKey => {
+            const nestedValue = (value as any)[nestedKey];
+            if (key === 'address' && nestedKey === 'city') {
+              cleanedNested[nestedKey] = typeof nestedValue === 'string' 
+                ? (nestedValue.trim() || '') 
+                : nestedValue || '';
+            } else if (nestedValue !== undefined && nestedValue !== null && nestedValue !== '') {
+              cleanedNested[nestedKey] = typeof nestedValue === 'string' 
+                ? nestedValue.trim() 
+                : nestedValue;
+            }
+          });
+          if (key === 'address' || Object.keys(cleanedNested).length > 0) {
+            cleanPayload[key] = cleanedNested;
+          }
+        } else {
+          if (value !== '') {
+            cleanPayload[key] = typeof value === 'string' ? value.trim() : value;
+          }
+        }
+      });
+
+      if (!loggedIn) {
+        setPendingListingData(cleanPayload);
+        setMobileNumber(formData.contactPhone!.trim());
+        setOtpStep('otp');
+        setOtpRequested(false);
+        setShowOtpModal(true);
+        setLoading(false);
+        return;
+      }
+
+      await completeListingCreation(cleanPayload);
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.messageAz || err.response?.data?.message;
+      if (Array.isArray(errorMessage)) {
+        const errorText = errorMessage.join(', ');
+        setError(errorText);
+      } else {
+        const errorText = errorMessage || 'Elan yaratmaq mümkün olmadı.';
+        setError(errorText);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    let minImages = 4;
+    if (isSimplifiedForm) {
+      minImages = 1;
+    } else if (isOfficeForm || isObjectForm) {
+      minImages = 3;
+    }
+
+    const currentImageCount = formData.images?.length || 0;
+    const totalCount = currentImageCount + files.length;
+
+    if (totalCount > 30) {
+      setError('Maksimum 30 şəkil yükləyə bilərsiniz');
+      return;
+    }
+
+    const invalidFiles = files.filter(file => !file.type.startsWith('image/'));
+    if (invalidFiles.length > 0) {
+      setError('Yalnız şəkil faylları yüklənə bilər');
+      return;
+    }
+
+    setFormData((prev) => ({ 
+      ...prev, 
+      images: [...(prev.images || []), ...files]
+    }));
+    setError(null);
+    // Clear images error when user adds images
+    setFieldErrors((prev) => {
+      const newErrors = { ...prev };
+      delete newErrors.images;
+      return newErrors;
+    });
+    
+    e.target.value = '';
+  };
+
+  const handleRemoveImage = (indexToRemove: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      images: prev.images?.filter((_, index) => index !== indexToRemove) || []
+    }));
+  };
+
+  return {
+    // State
+    currentStep,
+    setCurrentStep,
+    loading,
+    error,
+    fieldErrors,
+    setFieldErrors,
+    loggedIn,
+    currentUser,
+    showOtpModal,
+    setShowOtpModal,
+    mobileNumber,
+    setMobileNumber,
+    otp,
+    setOtp,
+    receivedOtp,
+    otpStep,
+    pendingListingData,
+    otpRequested,
+    listingType,
+    selectedCategory,
+    setSelectedCategory,
+    selectedCategoryDisplay,
+    setSelectedCategoryDisplay,
+    ownerType,
+    setOwnerType,
+    rentalType,
+    setRentalType,
+    formData,
+    setFormData,
+    // Helpers
+    isSimplifiedForm,
+    isLandForm,
+    isHouseForm,
+    isOfficeForm,
+    isObjectForm,
+    // Handlers
+    handleListingTypeSelect,
+    handleCategorySelect,
+    handleOwnerTypeSelect,
+    handleOtpRequestAutomatically,
+    handleOtpVerify,
+    handleSubmit,
+    handleImageChange,
+    handleRemoveImage,
+  };
+}
+

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { NotificationModal, NotificationType } from '../components/modals';
 
 interface NotificationItem {
@@ -46,6 +46,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       });
     }, 300);
   };
+
+  // Auto-close success notifications after 3 seconds
+  useEffect(() => {
+    if (currentNotification && currentNotification.type === 'success') {
+      const timer = setTimeout(() => {
+        setCurrentNotification(null);
+        // Show next notification in queue after a short delay
+        setTimeout(() => {
+          setNotifications((prev) => {
+            if (prev.length > 0) {
+              const next = prev[0];
+              setCurrentNotification(next);
+              return prev.slice(1);
+            }
+            return prev;
+          });
+        }, 300);
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [currentNotification]);
 
   return (
     <ToastContext.Provider value={{ showToast }}>

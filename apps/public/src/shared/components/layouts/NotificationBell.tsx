@@ -21,7 +21,30 @@ export function NotificationBell() {
       loadNotifications();
     }, 120000);
 
-    return () => clearInterval(interval);
+    // Listen for custom refresh event (e.g., after listing creation)
+    const handleRefresh = () => {
+      // Refresh multiple times to catch async rejections (e.g., duplicate image detection)
+      // MediaProcessor rejects listings asynchronously, so we need to keep refreshing
+      loadNotifications();
+      setTimeout(() => {
+        loadNotifications();
+      }, 2000); // Refresh after 2 seconds (for sync rejections)
+      setTimeout(() => {
+        loadNotifications();
+      }, 5000); // Refresh after 5 seconds (for async rejections in MediaProcessor)
+      setTimeout(() => {
+        loadNotifications();
+      }, 10000); // Refresh after 10 seconds (for slow async rejections)
+      setTimeout(() => {
+        loadNotifications();
+      }, 15000); // Refresh after 15 seconds (final check)
+    };
+    window.addEventListener('refreshNotifications', handleRefresh);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('refreshNotifications', handleRefresh);
+    };
   }, []);
 
   useEffect(() => {
@@ -58,6 +81,9 @@ export function NotificationBell() {
   }
 
   function getStatusText(status: string): string {
+    if (status === 'pending') {
+      return t('notifications.pending') || 'Yoxlanışda';
+    }
     switch (status) {
       case 'approved':
       case 'published':
@@ -76,9 +102,42 @@ export function NotificationBell() {
         return 'text-green-600 bg-green-50';
       case 'rejected':
         return 'text-red-600 bg-red-50';
+      case 'pending':
+        return 'text-yellow-600 bg-yellow-50';
       default:
         return 'text-gray-600 bg-gray-50';
     }
+  }
+
+  // Helper function to truncate title
+  function truncateTitle(title: string, maxLength: number = 50): string {
+    if (!title) return 'Başlıqsız elan';
+    if (title.length <= maxLength) return title;
+    return title.substring(0, maxLength) + '...';
+  }
+
+  // Helper function to get fix recommendation based on rejection reason
+  function getFixRecommendation(rejectionReason: string | null): string {
+    if (!rejectionReason) return '';
+    
+    const reason = rejectionReason.toLowerCase();
+    
+    if (reason.includes('şəkillər') || reason.includes('image')) {
+      return 'Həll: Yeni şəkillər yükləyin və ya mövcud elanınızı redaktə edin.';
+    }
+    if (reason.includes('telefon') || reason.includes('phone')) {
+      return 'Həll: Mövcud elanınızı redaktə edin və ya yuxarıda göstərmək üçün promosiyondan istifadə edin.';
+    }
+    if (reason.includes('oxşar') || reason.includes('similar') || reason.includes('duplicate')) {
+      return 'Həll: Mövcud elanınızı redaktə edin və ya yeni məlumatlarla yenidən yaradın.';
+    }
+    if (reason.includes('başlıq') || reason.includes('title')) {
+      return 'Həll: Başlığı düzəldin və yenidən göndərin.';
+    }
+    if (reason.includes('təsvir') || reason.includes('description')) {
+      return 'Həll: Təsviri düzəldin və yenidən göndərin.';
+    }
+    return 'Həll: Məlumatları yoxlayın və yenidən göndərin.';
   }
 
   function formatTimeAgo(dateString: string): string {
@@ -161,35 +220,47 @@ export function NotificationBell() {
                     {/* Status Badge */}
                     <div className="flex items-start justify-between mb-2">
                       <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(notification.status)}`}>
-                        {notification.status === 'rejected' ? '❌' : '✅'} {getStatusText(notification.status)}
+                        {notification.status === 'rejected' ? '❌' : notification.status === 'pending' ? '⏳' : '✅'} {getStatusText(notification.status)}
                       </span>
                       <span className="text-xs text-gray-500 ml-2">
                         {formatTimeAgo(notification.updatedAt)}
                       </span>
                     </div>
 
-                    {/* Listing Title */}
-                    <h4 className="text-sm font-medium text-gray-900 line-clamp-1 mb-1">
-                      {notification.title || t('notifications.untitled') || 'Başlıqsız elan'}
-                    </h4>
+                    {/* Listing Title and ID */}
+                    <div className="mb-2">
+                      <h4 className="text-sm font-medium text-gray-900 line-clamp-1">
+                        {truncateTitle(notification.title || t('notifications.untitled') || 'Başlıqsız elan', 50)}
+                      </h4>
+                      {notification.listingId && (
+                        <p className="text-xs text-gray-500 mt-1">
+                          ID: {notification.listingId.substring(0, 8)}...
+                        </p>
+                      )}
+                    </div>
 
-                    {/* Rejection Reason */}
+                    {/* Success Message for Published/Approved */}
+                    {(notification.status === 'approved' || notification.status === 'published') && (
+                      <div className="mt-2 p-2 bg-green-50 border border-green-100 rounded text-xs">
+                        <p className="text-green-800 font-medium">
+                          ✅ Elanınız uğurla dərc edildi
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Rejection Reason and Fix Recommendation */}
                     {notification.status === 'rejected' && notification.rejectionReason && (
                       <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs">
                         <p className="font-medium text-red-800 mb-1">
                           {t('notifications.rejectionReason') || 'Rədd səbəbi:'}
                         </p>
-                        <p className="text-red-700">
+                        <p className="text-red-700 mb-2">
                           {notification.rejectionReason}
                         </p>
+                        <p className="text-red-600 font-medium border-t border-red-200 pt-2">
+                          {getFixRecommendation(notification.rejectionReason)}
+                        </p>
                       </div>
-                    )}
-
-                    {/* Approved Message */}
-                    {(notification.status === 'approved' || notification.status === 'published') && (
-                      <p className="text-xs text-gray-600">
-                        {t('notifications.approvedMessage') || 'Elanınız təsdiqləndi və indi dərc olunur'}
-                      </p>
                     )}
                   </Link>
                 ))}
