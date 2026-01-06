@@ -73,46 +73,62 @@ export function ContactSection({
           <label className="block text-sm font-semibold text-gray-700 mb-2">
             Ad <span className="text-red-500">*</span>
           </label>
-          <input
-            type="text"
-            value={formData.contactName || ''}
-            onChange={(e) =>
-              setFormData((prev) => ({ ...prev, contactName: e.target.value }))
-            }
-            readOnly={loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName)}
-            className={`w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-              loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName) ? 'bg-gray-100 cursor-not-allowed' : ''
-            }`}
-            title={loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName) ? 'Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür' : ''}
-          />
-          {loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName) && (
-            <p className="mt-1 text-xs text-gray-500">
-              Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür
-            </p>
-          )}
+          <div data-field-error="contactName">
+            <input
+              type="text"
+              value={formData.contactName || ''}
+              onChange={(e) => {
+                clearFieldError('contactName');
+                setFormData((prev) => ({ ...prev, contactName: e.target.value }));
+              }}
+              readOnly={loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName)}
+              className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName) ? 'bg-gray-100 cursor-not-allowed' : ''
+              } ${
+                fieldErrors.contactName ? 'border-red-500' : 'border-gray-200'
+              }`}
+              title={loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName) ? 'Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür' : ''}
+            />
+            {fieldErrors.contactName && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.contactName}</p>
+            )}
+            {!fieldErrors.contactName && loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName) && (
+              <p className="mt-1 text-xs text-gray-500">
+                Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür
+              </p>
+            )}
+          </div>
         </div>
 
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-2">
             E-mail <span className="text-red-500">*</span>
           </label>
-          <input
-            type="text"
-            value={formData.contactEmail || ''}
-            onChange={(e) =>
-              setFormData((prev) => ({ ...prev, contactEmail: e.target.value }))
-            }
-            readOnly={loggedIn && currentUser && currentUser.profileData?.email}
-            className={`w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-              loggedIn && currentUser && currentUser.profileData?.email ? 'bg-gray-100 cursor-not-allowed' : ''
-            }`}
-            title={loggedIn && currentUser && currentUser.profileData?.email ? 'Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür' : ''}
-          />
-          {loggedIn && currentUser && currentUser.profileData?.email && (
-            <p className="mt-1 text-xs text-gray-500">
-              Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür
-            </p>
-          )}
+          <div data-field-error="contactEmail">
+            <input
+              type="text"
+              value={formData.contactEmail || ''}
+              onChange={(e) => {
+                clearFieldError('contactEmail');
+                setFormData((prev) => ({ ...prev, contactEmail: e.target.value }));
+              }}
+              readOnly={loggedIn && currentUser && currentUser.profileData?.email}
+              className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                loggedIn && currentUser && currentUser.profileData?.email ? 'bg-gray-100 cursor-not-allowed' : ''
+              } ${
+                fieldErrors.contactEmail ? 'border-red-500' : 'border-gray-200'
+              }`}
+              title={loggedIn && currentUser && currentUser.profileData?.email ? 'Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür' : ''}
+            />
+            {fieldErrors.contactEmail && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.contactEmail}</p>
+            )}
+            {!fieldErrors.contactEmail && loggedIn && currentUser && currentUser.profileData?.email && (
+              <p className="mt-1 text-xs text-gray-500">
+                Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür
+              </p>
+            )}
+          </div>
         </div>
 
         <div>

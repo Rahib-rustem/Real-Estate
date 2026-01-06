@@ -25,13 +25,34 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? exception.message
         : 'Internal server error';
 
-    response.status(status).json({
+    // Extract message and messageAz from the exception response
+    let messageText: string;
+    let messageAz: string | undefined;
+    
+    if (typeof message === 'string') {
+      messageText = message;
+    } else if (message && typeof message === 'object') {
+      const messageObj = message as any;
+      messageText = messageObj.message || messageObj.messageAz || JSON.stringify(message);
+      messageAz = messageObj.messageAz;
+    } else {
+      messageText = JSON.stringify(message);
+    }
+
+    const responseBody: any = {
       statusCode: status,
       timestamp: new Date().toISOString(),
       path: request.url,
-      message: typeof message === 'string' ? message : (message as any)?.message || message,
+      message: messageText,
       error: exception instanceof Error ? exception.name : 'Error',
-    });
+    };
+
+    // Include messageAz if it exists
+    if (messageAz) {
+      responseBody.messageAz = messageAz;
+    }
+
+    response.status(status).json(responseBody);
   }
 }
 

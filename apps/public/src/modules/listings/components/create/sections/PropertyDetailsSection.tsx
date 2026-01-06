@@ -186,7 +186,7 @@ export function PropertyDetailsSection({
 
         {/* Land Area in Sot - Only for Houses */}
         {isHouseForm && (
-          <div>
+          <div data-field-error="landAreaSot">
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               Torpağın sahəsi, sot <span className="text-red-500">*</span>
             </label>
@@ -195,14 +195,20 @@ export function PropertyDetailsSection({
               min="0"
               step="0.01"
               value={formData.landAreaSot || ''}
-              onChange={(e) =>
+              onChange={(e) => {
+                clearFieldError('landAreaSot');
                 setFormData((prev) => ({
                   ...prev,
                   landAreaSot: parseFloat(e.target.value) || undefined,
-                }))
-              }
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                }));
+              }}
+              className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                fieldErrors.landAreaSot ? 'border-red-500' : 'border-gray-200'
+              }`}
             />
+            {fieldErrors.landAreaSot && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.landAreaSot}</p>
+            )}
           </div>
         )}
 

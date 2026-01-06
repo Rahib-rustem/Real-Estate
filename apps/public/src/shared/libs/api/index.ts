@@ -142,14 +142,25 @@ export async function getListing(id: string, skipViewCount: boolean = false): Pr
 
 export async function createListing(dto: CreateListingDto): Promise<ListingResponse> {
   const response = await api.post('/listings', dto);
+  
+  // Check if the response is an error (4xx or 5xx)
+  // Since validateStatus allows < 500, we need to manually check for error statuses
+  if (response.status >= 400) {
+    // Create an error object that matches axios error structure
+    const error: any = new Error(response.data?.message || 'Failed to create listing');
+    error.response = {
+      data: response.data,
+      status: response.status,
+      statusText: response.statusText,
+    };
+    throw error;
+  }
+  
   const listing = response.data;
 
-  // Automatically submit for approval
-  try {
-    await api.post(`/listings/${listing.id}/submit`);
-  } catch (error) {
-    console.error('Failed to submit listing for approval:', error);
-  }
+  // Note: Listings are created with final status (PENDING/PUBLISHED/REJECTED) based on validation and user tier
+  // No need to call submitForApproval - that's only for DRAFT listings
+  // The listing is already in the correct state for moderation queue
 
   return listing;
 }

@@ -244,7 +244,11 @@ export function useCreateListing() {
 
   const completeListingCreation = async (cleanPayload: any) => {
     try {
+      setLoading(true);
+      setError(null);
+      
       const listing = await createListing(cleanPayload);
+      console.log('✅ Listing created:', listing.id, 'Status:', listing.status);
       
       if (formData.images && formData.images.length > 0) {
         try {
@@ -291,11 +295,25 @@ export function useCreateListing() {
         }
       }
       
-      // Always show the same modal message after listing creation
-      showToast(
-        'Elanınız yaradıldı və moderator təsdiqinə göndərildi. Moderator tərəfindən təsdiqləndikdən sonra elanınız dərc olunacaq.',
-        'success'
-      );
+      // Show success message based on listing status
+      if (listing.status === 'published' || listing.status === 'approved') {
+        showToast(
+          'Elanınız uğurla yaradıldı və dərc edildi!',
+          'success'
+        );
+      } else if (listing.status === 'rejected') {
+        const rejectionReason = listing.rejectionReason || 'Naməlum səbəb';
+        showToast(
+          `Elanınız rədd edildi: ${rejectionReason}`,
+          'error'
+        );
+      } else {
+        // PENDING status
+        showToast(
+          'Elanınız yaradıldı və moderator təsdiqinə göndərildi. Moderator tərəfindən təsdiqləndikdən sonra elanınız dərc olunacaq.',
+          'success'
+        );
+      }
       
       // Refresh notifications to catch the new listing (and async rejections if any)
       if (typeof window !== 'undefined') {
@@ -312,14 +330,26 @@ export function useCreateListing() {
         router.push('/');
       }, 3000); // Increased delay to allow toast to be seen
     } catch (err: any) {
-      const errorMessage = err.response?.data?.messageAz || err.response?.data?.message;
-      if (Array.isArray(errorMessage)) {
-        const errorText = errorMessage.join(', ');
-        setError(errorText);
-      } else {
-        const errorText = errorMessage || 'Elan yaratmaq mümkün olmadı.';
-        setError(errorText);
-      }
+      console.error('❌ Error creating listing:', err);
+      console.error('❌ Error response:', err.response?.data);
+      
+      // Extract error message from various possible locations
+      const errorMessage = 
+        err.response?.data?.messageAz || 
+        err.response?.data?.message || 
+        err.message || 
+        'Elan yaratmaq mümkün olmadı.';
+      
+      const errorText = Array.isArray(errorMessage) 
+        ? errorMessage.join(', ') 
+        : errorMessage;
+      
+      console.error('❌ Displaying error:', errorText);
+      setError(errorText);
+      showToast(errorText, 'error');
+      setLoading(false);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -347,7 +377,7 @@ export function useCreateListing() {
     // Create validation schema with dynamic requirements
     const validationSchema = createListingValidationSchema({
       requireImages: true,
-      requireContactPhone: !loggedIn,
+      requireContactPhone: true, // Always require phone for all listing types
       minImages,
       isSimplifiedForm,
       isOfficeForm,
@@ -361,9 +391,18 @@ export function useCreateListing() {
 
     // Validate form data
     try {
+      console.log('🔍 Validating form data:', {
+        category: formData.propertyCategory,
+        isSimplifiedForm,
+        hasArea: !!formData.area,
+        hasImages: formData.images?.length || 0,
+        minImages,
+      });
       validationSchema.parse(formData);
+      console.log('✅ Validation passed');
     } catch (validationError) {
       if (validationError instanceof ZodError) {
+        console.error('❌ Validation failed:', validationError.errors);
         const errors: Record<string, string> = {};
         
         validationError.errors.forEach((err) => {
@@ -428,16 +467,31 @@ export function useCreateListing() {
         return;
       }
 
+      console.log('📤 Submitting listing creation with payload:', {
+        propertyCategory: cleanPayload.propertyCategory,
+        hasImages: formData.images?.length || 0,
+        price: cleanPayload.price,
+        address: cleanPayload.address?.city,
+      });
       await completeListingCreation(cleanPayload);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.messageAz || err.response?.data?.message;
-      if (Array.isArray(errorMessage)) {
-        const errorText = errorMessage.join(', ');
-        setError(errorText);
-      } else {
-        const errorText = errorMessage || 'Elan yaratmaq mümkün olmadı.';
-        setError(errorText);
-      }
+      console.error('❌ Error in handleSubmit:', err);
+      console.error('❌ Error response:', err.response?.data);
+      
+      // Extract error message from various possible locations
+      const errorMessage = 
+        err.response?.data?.messageAz || 
+        err.response?.data?.message || 
+        err.message || 
+        'Elan yaratmaq mümkün olmadı.';
+      
+      const errorText = Array.isArray(errorMessage) 
+        ? errorMessage.join(', ') 
+        : errorMessage;
+      
+      console.error('❌ Displaying error:', errorText);
+      setError(errorText);
+      showToast(errorText, 'error');
     } finally {
       setLoading(false);
     }

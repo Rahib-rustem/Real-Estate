@@ -5,8 +5,9 @@ import { validatePhoneFormat, normalizePhoneNumber } from '../utils/phoneFormatt
 // Address schema
 const addressSchema = z.object({
   city: z.string().min(1, 'Şəhər seçilməlidir'),
-  street: z.string().optional(),
+  street: z.string().min(1, 'Ünvan (dəqiq yerləşmə) tələb olunur'), // Required for all listing types
   district: z.string().optional(),
+  township: z.string().optional(), // Added township to address schema
   lat: z.number().optional(),
   lng: z.number().optional(),
 });
@@ -24,7 +25,9 @@ const baseListingSchema = z.object({
     .min(1, 'Qiymət tələb olunur')
     .positive('Qiymət 0-dan böyük olmalıdır'),
   address: addressSchema,
-  propertyCategory: z.nativeEnum(PropertyCategory).optional(),
+  propertyCategory: z.nativeEnum(PropertyCategory, {
+    required_error: 'Əmlakın növü seçilməlidir',
+  }),
   ownerType: z.enum(['owner', 'agent']).optional(),
   district: z.string().optional(),
   roomCount: z.number().int().min(0).optional(),
@@ -68,6 +71,9 @@ export const createListingValidationSchema = (options: {
     requireContactPhone = false,
     minImages = 1,
     isPhonePrefilled = false,
+    isSimplifiedForm = false,
+    isOfficeForm = false,
+    isObjectForm = false,
     hasDistricts = false,
     hasTownships = false,
     selectedDistrictId = '',
@@ -79,20 +85,16 @@ export const createListingValidationSchema = (options: {
       images: requireImages
         ? z.array(z.instanceof(File)).min(minImages, `Minimum ${minImages} şəkil tələb olunur`)
         : z.array(z.instanceof(File)).optional(),
-      contactPhone: requireContactPhone
-        ? z.string().min(1, 'Mobil nömrə tələb olunur')
-        : z.string().optional(),
+      contactName: z.string().min(1, 'Ad tələb olunur'), // Always required
+      contactEmail: z.string().email('Düzgün email ünvanı daxil edin').min(1, 'Email tələb olunur'), // Always required
+      contactPhone: z.string().min(1, 'Mobil nömrə tələb olunur'), // Always required for all listing types
     })
     .superRefine((data, ctx) => {
     // Validate required fields based on property category
     const category = data.propertyCategory;
 
-    // For apartments, houses, commercial (offices) - require roomCount and area
-    if (
-      category === PropertyCategory.APARTMENTS ||
-      category === PropertyCategory.HOUSES ||
-      category === PropertyCategory.COMMERCIAL
-    ) {
+    // For apartments - require roomCount and area
+    if (category === PropertyCategory.APARTMENTS) {
       if (!data.roomCount && data.roomCount !== 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -110,6 +112,56 @@ export const createListingValidationSchema = (options: {
       }
     }
 
+    // For commercial (offices and objects) - require roomCount and area
+    // Note: Garage is simplified form (isSimplifiedForm=true), so it's excluded here
+    if (category === PropertyCategory.COMMERCIAL && !isSimplifiedForm) {
+      if (!data.roomCount && data.roomCount !== 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Otaq sayı tələb olunur',
+          path: ['roomCount'],
+        });
+      }
+
+      if (!data.area || data.area <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Sahə tələb olunur',
+          path: ['area'],
+        });
+      }
+    }
+
+    // For simplified forms (Garage) - only require area
+    if (isSimplifiedForm && category === PropertyCategory.COMMERCIAL) {
+      if (!data.area || data.area <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Sahə tələb olunur',
+          path: ['area'],
+        });
+      }
+    }
+
+    // For houses - require area and landAreaSot (roomCount is optional)
+    if (category === PropertyCategory.HOUSES) {
+      if (!data.area || data.area <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Sahə tələb olunur',
+          path: ['area'],
+        });
+      }
+
+      if (!data.landAreaSot || data.landAreaSot <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Torpağın sahəsi (sot) tələb olunur',
+          path: ['landAreaSot'],
+        });
+      }
+    }
+
     // For land - require landAreaSot
     if (category === PropertyCategory.LAND) {
       if (!data.landAreaSot || data.landAreaSot <= 0) {
@@ -121,16 +173,20 @@ export const createListingValidationSchema = (options: {
       }
     }
 
-    // For apartments and houses - require floor info
-    if (
-      category === PropertyCategory.APARTMENTS ||
-      category === PropertyCategory.HOUSES
-    ) {
+    // For apartments only - require floor info (houses don't have floor field)
+    if (category === PropertyCategory.APARTMENTS) {
       if (data.floor === undefined || data.floor === null) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: 'Mərtəbə tələb olunur',
           path: ['floor'],
+        });
+      }
+      if (data.totalFloors === undefined || data.totalFloors === null || data.totalFloors <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Ümumi mərtəbə sayı tələb olunur',
+          path: ['totalFloors'],
         });
       }
     }
@@ -146,17 +202,26 @@ export const createListingValidationSchema = (options: {
       }
     }
 
-    // Contact phone validation - only validate format if provided and not empty
+    // Contact phone validation - validate format if provided
     // Prefilled numbers from system are trusted and should not be validated
-    if (data.contactPhone && data.contactPhone.trim() && !isPhonePrefilled) {
-      const normalized = normalizePhoneNumber(data.contactPhone.trim());
-      if (!validatePhoneFormat(normalized)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Düzgün mobil nömrə formatı daxil edin. Format: +994(70/77/99/50/51/55)XXX-XX-XX',
-          path: ['contactPhone'],
-        });
+    if (data.contactPhone && data.contactPhone.trim()) {
+      if (!isPhonePrefilled) {
+        const normalized = normalizePhoneNumber(data.contactPhone.trim());
+        if (!validatePhoneFormat(normalized)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Düzgün mobil nömrə formatı daxil edin. Format: +994(70/77/99/50/51/55)XXX-XX-XX',
+            path: ['contactPhone'],
+          });
+        }
       }
+    } else {
+      // Phone is required for all listing types
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Mobil nömrə tələb olunur',
+        path: ['contactPhone'],
+      });
     }
 
     // Validate price is reasonable

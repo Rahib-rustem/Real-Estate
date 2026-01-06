@@ -167,33 +167,42 @@ export function LocationSection({
         <label className="block text-sm font-semibold text-gray-700 mb-2">
           Ünvan (dəqiq yerləşmə) <span className="text-red-500">*</span>
         </label>
-        <GooglePlacesAutocomplete
-          value={formData.address.street || ''}
-          onChange={(value) => {
-            setFormData((prev) => ({
-              ...prev,
-              address: { ...prev.address, street: value },
-            }));
-          }}
-          onPlaceSelect={(place) => {
-            setFormData((prev) => ({
-              ...prev,
-              address: {
-                ...prev.address,
-                street: place.formattedAddress || place.name,
-                lat: place.lat,
-                lng: place.lng,
-              },
-            }));
-            setSelectedLocation({ lat: place.lat, lng: place.lng });
-            setShowMap(true);
-          }}
-          placeholder="Ünvan axtarın və ya əl ilə daxil edin"
-          className="mb-2"
-        />
-        <p className="text-xs text-gray-500">
-          Google autocomplete istifadə edin və ya ünvanı əl ilə daxil edin
-        </p>
+        <div data-field-error="address.street">
+          <GooglePlacesAutocomplete
+            value={formData.address.street || ''}
+            onChange={(value) => {
+              clearFieldError('address.street');
+              setFormData((prev) => ({
+                ...prev,
+                address: { ...prev.address, street: value },
+              }));
+            }}
+            onPlaceSelect={(place) => {
+              clearFieldError('address.street');
+              setFormData((prev) => ({
+                ...prev,
+                address: {
+                  ...prev.address,
+                  street: place.formattedAddress || place.name,
+                  lat: place.lat,
+                  lng: place.lng,
+                },
+              }));
+              setSelectedLocation({ lat: place.lat, lng: place.lng });
+              setShowMap(true);
+            }}
+            placeholder="Ünvan axtarın və ya əl ilə daxil edin"
+            className="mb-2"
+          />
+          {fieldErrors['address.street'] && (
+            <p className="mt-1 text-sm text-red-600">{fieldErrors['address.street']}</p>
+          )}
+          {!fieldErrors['address.street'] && (
+            <p className="text-xs text-gray-500">
+              Google autocomplete istifadə edin və ya ünvanı əl ilə daxil edin
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Map */}

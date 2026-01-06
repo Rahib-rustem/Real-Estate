@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { GoogleMap } from '../GoogleMap';
 
 interface MapModalProps {
@@ -13,12 +13,61 @@ interface MapModalProps {
 
 export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) {
   const [isMounted, setIsMounted] = useState(false);
+  const [mapKey, setMapKey] = useState(0); // Key to force remount
+  const mapContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
+  // Reset map key when modal opens to force remount
+  useEffect(() => {
+    if (isOpen) {
+      // Longer delay to ensure modal is fully rendered with dimensions
+      const timer = setTimeout(() => {
+        setMapKey(prev => prev + 1);
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen]);
+
+  // Trigger resize events after modal is fully visible
+  useEffect(() => {
+    if (isOpen && isMounted) {
+      // Multiple resize triggers at different intervals to ensure map renders
+      const timers = [
+        setTimeout(() => {
+          window.dispatchEvent(new Event('resize'));
+          if (window.google?.maps && mapContainerRef.current) {
+            // Try to trigger resize on any existing map instances
+            const mapDiv = mapContainerRef.current.querySelector('[data-map-container]');
+            if (mapDiv) {
+              window.google.maps.event.trigger(window.google.maps, 'resize');
+            }
+          }
+        }, 400),
+        setTimeout(() => {
+          window.dispatchEvent(new Event('resize'));
+        }, 800),
+        setTimeout(() => {
+          window.dispatchEvent(new Event('resize'));
+        }, 1200),
+      ];
+      return () => timers.forEach(timer => clearTimeout(timer));
+    }
+  }, [isOpen, isMounted]);
+
   if (!isOpen || !isMounted) return null;
+
+  // Ensure lat and lng are numbers
+  const latNum = typeof lat === 'number' ? lat : parseFloat(String(lat));
+  const lngNum = typeof lng === 'number' ? lng : parseFloat(String(lng));
+
+  // Validate coordinates
+  if (isNaN(latNum) || isNaN(lngNum)) {
+    console.error('Invalid coordinates:', { lat, lng });
+    return null;
+  }
 
   return (
     <div
@@ -59,13 +108,29 @@ export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) 
         </div>
 
         {/* Map */}
-        <div className="flex-1 min-h-[400px] max-h-[calc(90vh-120px)]">
+        <div 
+          ref={mapContainerRef}
+          className="flex-1 min-h-[400px] max-h-[calc(90vh-120px)]"
+          style={{ minHeight: '400px', width: '100%', position: 'relative' }}
+          data-map-container
+        >
           <GoogleMap
-            initialCenter={{ lat, lng }}
-            markerPosition={{ lat, lng }}
+            key={mapKey} // Force remount when modal opens
+            initialCenter={{ lat: latNum, lng: lngNum }}
+            markerPosition={{ lat: latNum, lng: lngNum }}
             height="100%"
             onLocationSelect={() => {}} // Read-only in modal
             className="rounded-b-xl"
+            onMapReady={() => {
+              // Trigger additional resize after map is ready
+              setTimeout(() => {
+                window.dispatchEvent(new Event('resize'));
+                if (window.google?.maps) {
+                  // Trigger resize on all map instances
+                  window.google.maps.event.trigger(window.google.maps, 'resize');
+                }
+              }, 200);
+            }}
           />
         </div>
 
@@ -74,10 +139,10 @@ export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) 
           <div className="flex items-center justify-between text-sm">
             <div className="text-gray-600">
               <span className="font-medium">Koordinatlar:</span>{' '}
-              <span className="font-mono">{lat.toFixed(6)}, {lng.toFixed(6)}</span>
+              <span className="font-mono">{latNum.toFixed(6)}, {lngNum.toFixed(6)}</span>
             </div>
             <a
-              href={`https://www.google.com/maps?q=${lat},${lng}`}
+              href={`https://www.google.com/maps?q=${latNum},${lngNum}`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
