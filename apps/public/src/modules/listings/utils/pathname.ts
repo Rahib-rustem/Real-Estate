@@ -41,12 +41,18 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
   const hasBuildingType = !!filter.buildingType;
   const hasRooms = filter.rooms && filter.rooms.length > 0;
   
-  // If all filters are defaults (sale, apartments, no buildingType, no rooms), return root
+  // Check if we have price filters
+  const hasPrice = (filter.minPrice !== undefined && filter.minPrice !== null) || 
+                   (filter.maxPrice !== undefined && filter.maxPrice !== null);
+  
+  // If all filters are defaults (sale, apartments, no buildingType, no rooms, no price), return root
   const isDefault = currentListingType === 'sale' && 
                     currentCategory === PropertyCategory.APARTMENTS && 
                     !hasBuildingType && 
-                    !hasRooms;
+                    !hasRooms &&
+                    !hasPrice;
   
+  // If default and no price, return root
   if (isDefault) {
     return { pathname: '/' };
   }
@@ -93,6 +99,14 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
     }
   }
   
+  // Handle price filters: add to query params
+  if (filter.minPrice !== undefined && filter.minPrice !== null) {
+    queryParams.push(`price_from=${filter.minPrice}`);
+  }
+  if (filter.maxPrice !== undefined && filter.maxPrice !== null) {
+    queryParams.push(`price_to=${filter.maxPrice}`);
+  }
+  
   const query = queryParams.length > 0 ? `?${queryParams.join('&')}` : undefined;
   return { pathname, query };
 };
@@ -110,7 +124,7 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
       listingTypeFilter: 'sale',
     };
     
-    // Parse query params for rooms even on default path
+    // Parse query params for rooms and price even on default path
     if (search) {
       const urlParams = new URLSearchParams(search);
       const roomIds = urlParams.getAll('room_ids[]');
@@ -119,6 +133,22 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
           const num = parseInt(id);
           return isNaN(num) ? null : num;
         }).filter((r): r is number => r !== null);
+      }
+      
+      // Parse price_from and price_to
+      const priceFrom = urlParams.get('price_from');
+      const priceTo = urlParams.get('price_to');
+      if (priceFrom) {
+        const minPrice = parseInt(priceFrom);
+        if (!isNaN(minPrice)) {
+          defaultResult.minPrice = minPrice;
+        }
+      }
+      if (priceTo) {
+        const maxPrice = parseInt(priceTo);
+        if (!isNaN(maxPrice)) {
+          defaultResult.maxPrice = maxPrice;
+        }
       }
     }
     
@@ -181,7 +211,7 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
     }
   }
   
-  // Parse query params for multiple room selections
+  // Parse query params for multiple room selections and price
   if (search) {
     const urlParams = new URLSearchParams(search);
     const roomIds = urlParams.getAll('room_ids[]');
@@ -200,6 +230,22 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
     } else if (roomsFromPath.length > 0) {
       // Only rooms from pathname
       result.rooms = roomsFromPath;
+    }
+    
+    // Parse price_from and price_to
+    const priceFrom = urlParams.get('price_from');
+    const priceTo = urlParams.get('price_to');
+    if (priceFrom) {
+      const minPrice = parseInt(priceFrom);
+      if (!isNaN(minPrice)) {
+        result.minPrice = minPrice;
+      }
+    }
+    if (priceTo) {
+      const maxPrice = parseInt(priceTo);
+      if (!isNaN(maxPrice)) {
+        result.maxPrice = maxPrice;
+      }
     }
   } else if (roomsFromPath.length > 0) {
     // Only rooms from pathname, no query params

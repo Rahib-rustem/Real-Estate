@@ -99,7 +99,7 @@ export function ResidentialComplexes() {
   return (
     <div className="p-8">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Yaşayış kompleksləri</h1>
+        <h1 className="text-3xl font-bold">{t('admin.residentialComplexes')}</h1>
         <div className="flex gap-4">
           <label className="flex items-center gap-2">
             <input
@@ -108,13 +108,13 @@ export function ResidentialComplexes() {
               onChange={(e) => setIncludeInactive(e.target.checked)}
               className="rounded"
             />
-            <span>Qeyri-aktivləri göstər</span>
+            <span>{t('admin.showInactive')}</span>
           </label>
           <button
             onClick={() => setShowCreateModal(true)}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
           >
-            + Yeni kompleks
+            + {t('admin.newComplex')}
           </button>
         </div>
       </div>
@@ -129,25 +129,25 @@ export function ResidentialComplexes() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Ad
+                  {t('admin.name')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Şəhər
+                  {t('admin.city')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  İnşaatçı
+                  {t('admin.developer')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Tamamlanma
+                  {t('admin.completion')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Elanlar
+                  {t('admin.listings')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Status
+                  {t('admin.status')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Premium
+                  {t('admin.premium')}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
                   Əməliyyatlar

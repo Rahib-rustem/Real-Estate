@@ -10,18 +10,20 @@ import {
   PromotionPricing,
 } from '../lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
+import { useI18n } from '../contexts/I18nContext';
 
 type TabType = 'active' | 'analytics' | 'pricing' | 'featured';
 
 export function Promotions() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<TabType>('active');
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Promotions</h1>
-          <p className="text-gray-500 mt-1">Manage listing promotions and featured placements</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('admin.promotions')}</h1>
+          <p className="text-gray-500 mt-1">{t('admin.promotionsDescription')}</p>
         </div>
       </div>
 
@@ -36,7 +38,7 @@ export function Promotions() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Active Promotions
+            {t('admin.activePromotionsTab')}
           </button>
           <button
             onClick={() => setActiveTab('analytics')}
@@ -46,7 +48,7 @@ export function Promotions() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Analytics
+            {t('admin.analyticsTab')}
           </button>
           <button
             onClick={() => setActiveTab('pricing')}
@@ -56,7 +58,7 @@ export function Promotions() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Pricing Configuration
+            {t('admin.pricingConfigurationTab')}
           </button>
           <button
             onClick={() => setActiveTab('featured')}
@@ -66,7 +68,7 @@ export function Promotions() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Featured Management
+            {t('admin.featuredManagementTab')}
           </button>
         </nav>
       </div>
@@ -82,6 +84,7 @@ export function Promotions() {
 
 // Active Promotions Tab
 function ActivePromotions() {
+  const { t } = useI18n();
   const [promotions, setPromotions] = useState<PromotionWithListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -146,9 +149,9 @@ function ActivePromotions() {
     };
 
     const typeLabels = {
-      HIGHLIGHT: 'Highlight',
-      FEATURED: 'Featured',
-      TOP_PLACEMENT: 'Top Placement',
+      HIGHLIGHT: t('admin.highlight'),
+      FEATURED: t('admin.featured'),
+      TOP_PLACEMENT: t('admin.topPlacement'),
     };
 
     return (
@@ -159,7 +162,7 @@ function ActivePromotions() {
   };
 
   const handleDeactivate = async (promotionId: string) => {
-    if (!confirm('Are you sure you want to deactivate this promotion?')) {
+    if (!confirm(t('admin.confirmDeactivatePromotion'))) {
       return;
     }
 
@@ -168,7 +171,7 @@ function ActivePromotions() {
       fetchPromotions();
     } catch (error) {
       console.error('Error deactivating promotion:', error);
-      alert('Failed to deactivate promotion');
+      alert(t('admin.failedToDeactivatePromotion'));
     }
   };
 
@@ -178,29 +181,29 @@ function ActivePromotions() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.status')}</label>
             <select
               value={filters.status}
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">All Statuses</option>
-              <option value="ACTIVE">Active</option>
-              <option value="EXPIRED">Expired</option>
-              <option value="CANCELLED">Cancelled</option>
+              <option value="">{t('admin.allStatuses')}</option>
+              <option value="ACTIVE">{t('admin.active')}</option>
+              <option value="EXPIRED">{t('admin.expired')}</option>
+              <option value="CANCELLED">{t('admin.cancelled')}</option>
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.type')}</label>
             <select
               value={filters.type}
               onChange={(e) => setFilters({ ...filters, type: e.target.value })}
               className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">All Types</option>
-              <option value="HIGHLIGHT">Highlight</option>
-              <option value="FEATURED">Featured</option>
-              <option value="TOP_PLACEMENT">Top Placement</option>
+              <option value="">{t('admin.allTypes')}</option>
+              <option value="HIGHLIGHT">{t('admin.highlight')}</option>
+              <option value="FEATURED">{t('admin.featured')}</option>
+              <option value="TOP_PLACEMENT">{t('admin.topPlacement')}</option>
             </select>
           </div>
         </div>
@@ -209,9 +212,9 @@ function ActivePromotions() {
       {/* Promotions Table */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading promotions...</div>
+          <div className="p-8 text-center text-gray-500">{t('admin.loadingPromotions')}</div>
         ) : promotions.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">No promotions found</div>
+          <div className="p-8 text-center text-gray-500">{t('admin.noPromotionsFound')}</div>
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -219,28 +222,28 @@ function ActivePromotions() {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Listing
+                      {t('admin.listing')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      User
+                      {t('admin.user')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Type
+                      {t('admin.type')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Dates
+                      {t('admin.dates')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Price
+                      {t('admin.price')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
+                      {t('admin.status')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Stats
+                      {t('admin.stats')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
+                      {t('common.actions')}
                     </th>
                   </tr>
                 </thead>
@@ -248,11 +251,11 @@ function ActivePromotions() {
                   {promotions.map((promotion) => (
                     <tr key={promotion.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 text-sm text-gray-900">
-                        <div className="font-medium">{promotion.listing?.title || 'N/A'}</div>
+                        <div className="font-medium">{promotion.listing?.title || t('admin.nA')}</div>
                         <div className="text-xs text-gray-500">{promotion.listing?.price} AZN</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {promotion.listing?.owner?.profileData?.firstName || 'N/A'}
+                        {promotion.listing?.owner?.profileData?.firstName || t('admin.nA')}
                         <div className="text-xs text-gray-500">
                           {promotion.listing?.owner?.mobileNumber}
                         </div>
@@ -262,7 +265,7 @@ function ActivePromotions() {
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-900">
                         <div>{formatDate(promotion.startAt)}</div>
-                        <div className="text-xs text-gray-500">to {formatDate(promotion.endAt)}</div>
+                        <div className="text-xs text-gray-500">{t('common.to')} {formatDate(promotion.endAt)}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                         {promotion.meta?.budget || 0} AZN
@@ -271,8 +274,8 @@ function ActivePromotions() {
                         {getStatusBadge(promotion.status)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        <div>👁️ {promotion.meta?.impressions || 0}</div>
-                        <div>👆 {promotion.meta?.clicks || 0}</div>
+                        <div>👁️ {promotion.meta?.impressions || 0} {t('admin.impressions')}</div>
+                        <div>👆 {promotion.meta?.clicks || 0} {t('admin.clicks')}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         <div className="flex gap-2">
@@ -282,14 +285,14 @@ function ActivePromotions() {
                             rel="noopener noreferrer"
                             className="text-blue-600 hover:text-blue-800 font-medium"
                           >
-                            View
+                            {t('common.view')}
                           </a>
                           {promotion.status === 'ACTIVE' && (
                             <button
                               onClick={() => handleDeactivate(promotion.id)}
                               className="text-red-600 hover:text-red-800 font-medium"
                             >
-                              Deactivate
+                              {t('admin.deactivate')}
                             </button>
                           )}
                         </div>
@@ -303,9 +306,9 @@ function ActivePromotions() {
             {/* Pagination */}
             <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
               <div className="text-sm text-gray-700">
-                Showing <span className="font-medium">{(page - 1) * 20 + 1}</span> to{' '}
-                <span className="font-medium">{Math.min(page * 20, total)}</span> of{' '}
-                <span className="font-medium">{total}</span> results
+                {t('common.showing')} <span className="font-medium">{(page - 1) * 20 + 1}</span> {t('common.to')}{' '}
+                <span className="font-medium">{Math.min(page * 20, total)}</span> {t('common.of')}{' '}
+                <span className="font-medium">{total}</span> {t('common.results')}
               </div>
               <div className="flex gap-2">
                 <button
@@ -313,14 +316,14 @@ function ActivePromotions() {
                   disabled={page === 1}
                   className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Previous
+                  {t('common.previous')}
                 </button>
                 <button
                   onClick={() => setPage(page + 1)}
                   disabled={page >= totalPages}
                   className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Next
+                  {t('common.next')}
                 </button>
               </div>
             </div>
@@ -333,6 +336,7 @@ function ActivePromotions() {
 
 // Analytics Tab
 function PromotionAnalyticsTab() {
+  const { t } = useI18n();
   const [analytics, setAnalytics] = useState<PromotionAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -353,11 +357,11 @@ function PromotionAnalyticsTab() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">Loading analytics...</div>;
+    return <div className="p-8 text-center text-gray-500">{t('admin.loadingAnalytics')}</div>;
   }
 
   if (!analytics) {
-    return <div className="p-8 text-center text-gray-500">No analytics data available</div>;
+    return <div className="p-8 text-center text-gray-500">{t('admin.noAnalyticsData')}</div>;
   }
 
   return (
@@ -365,25 +369,25 @@ function PromotionAnalyticsTab() {
       {/* Statistics Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatCard
-          title="Total Promotions"
+          title={t('admin.totalPromotions')}
           value={analytics.totalPromotions.toString()}
           icon="📊"
           color="blue"
         />
         <StatCard
-          title="Active Now"
+          title={t('admin.activeNow')}
           value={analytics.activePromotions.toString()}
           icon="✅"
           color="green"
         />
         <StatCard
-          title="Total Revenue"
+          title={t('admin.totalRevenue')}
           value={`${analytics.totalRevenue.toFixed(2)} AZN`}
           icon="💰"
           color="purple"
         />
         <StatCard
-          title="Renewal Rate"
+          title={t('admin.renewalRate')}
           value={`${(analytics.renewalRate * 100).toFixed(1)}%`}
           icon="🔄"
           color="yellow"
@@ -392,17 +396,17 @@ function PromotionAnalyticsTab() {
 
       {/* Revenue by Type */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Promotions by Type</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('admin.promotionsByType')}</h3>
         <div className="space-y-4">
           {Object.entries(analytics.byType).map(([type, data]) => (
             <div key={type} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
               <div className="flex-1">
                 <div className="font-medium text-gray-900">{type.replace('_', ' ')}</div>
-                <div className="text-sm text-gray-500">{data.count} promotions</div>
+                <div className="text-sm text-gray-500">{data.count} {t('admin.promotions')}</div>
               </div>
               <div className="text-right">
                 <div className="text-lg font-bold text-gray-900">{data.revenue.toFixed(2)} AZN</div>
-                <div className="text-xs text-gray-500">Revenue</div>
+                <div className="text-xs text-gray-500">{t('admin.revenue')}</div>
               </div>
             </div>
           ))}
@@ -411,11 +415,11 @@ function PromotionAnalyticsTab() {
 
       {/* Revenue Trend Chart Placeholder */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Revenue Trend</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('admin.revenueTrend')}</h3>
         <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
           <div className="text-center text-gray-500">
             <div className="text-4xl mb-2">📈</div>
-            <div>Chart visualization coming soon</div>
+            <div>{t('admin.chartVisualizationComingSoon')}</div>
           </div>
         </div>
       </div>
@@ -459,6 +463,7 @@ function StatCard({
 
 // Pricing Configuration Tab
 function PricingConfiguration() {
+  const { t } = useI18n();
   const [pricing, setPricing] = useState<PromotionPricing[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingType, setEditingType] = useState<string | null>(null);
@@ -496,7 +501,7 @@ function PricingConfiguration() {
       fetchPricing();
     } catch (error) {
       console.error('Error updating pricing:', error);
-      alert('Failed to update pricing');
+      alert(t('admin.failedToUpdatePricing'));
     }
   };
 
@@ -506,7 +511,7 @@ function PricingConfiguration() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">Loading pricing...</div>;
+    return <div className="p-8 text-center text-gray-500">{t('admin.loadingPricing')}</div>;
   }
 
   return (
@@ -521,13 +526,13 @@ function PricingConfiguration() {
                   onClick={handleSave}
                   className="px-3 py-1 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
                 >
-                  Save
+                  {t('admin.save')}
                 </button>
                 <button
                   onClick={handleCancel}
                   className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               </div>
             ) : (
@@ -535,14 +540,14 @@ function PricingConfiguration() {
                 onClick={() => handleEdit(item)}
                 className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
               >
-                Edit
+                {t('admin.edit')}
               </button>
             )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Price (AZN)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.priceAZN')}</label>
               <input
                 type="number"
                 value={editingType === item.type ? editedPricing.price : item.price}
@@ -554,7 +559,7 @@ function PricingConfiguration() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Duration (days)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.durationDays')}</label>
               <input
                 type="number"
                 value={editingType === item.type ? editedPricing.durationDays : item.durationDays}
@@ -665,6 +670,7 @@ function PricingConfiguration() {
 
 // Featured Management Tab
 function FeaturedManagement() {
+  const { t } = useI18n();
   const [featuredListings, setFeaturedListings] = useState<PromotionWithListing[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -689,19 +695,19 @@ function FeaturedManagement() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">Loading featured listings...</div>;
+    return <div className="p-8 text-center text-gray-500">{t('admin.loadingFeaturedListings')}</div>;
   }
 
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          Currently Featured Listings ({featuredListings.length})
+          {t('admin.currentlyFeaturedListings')} ({featuredListings.length})
         </h3>
 
         {featuredListings.length === 0 ? (
           <div className="text-center py-8 text-gray-500">
-            No featured listings at the moment
+            {t('admin.noFeaturedListingsAtMoment')}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -711,17 +717,17 @@ function FeaturedManagement() {
                 className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
               >
                 <div className="font-medium text-gray-900 mb-2">
-                  {promotion.listing?.title || 'N/A'}
+                  {promotion.listing?.title || t('admin.nA')}
                 </div>
                 <div className="text-sm text-gray-600 mb-2">
                   {promotion.listing?.price} AZN
                 </div>
                 <div className="text-xs text-gray-500 mb-3">
-                  Owner: {promotion.listing?.owner?.profileData?.firstName || 'N/A'}
+                  {t('admin.owner')}: {promotion.listing?.owner?.profileData?.firstName || t('admin.nA')}
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <div className="text-gray-500">
-                    👁️ {promotion.meta?.impressions || 0} · 👆 {promotion.meta?.clicks || 0}
+                    👁️ {promotion.meta?.impressions || 0} {t('admin.impressions')} · 👆 {promotion.meta?.clicks || 0} {t('admin.clicks')}
                   </div>
                   <a
                     href={`/listings/${promotion.listingId}`}
@@ -729,7 +735,7 @@ function FeaturedManagement() {
                     rel="noopener noreferrer"
                     className="text-blue-600 hover:text-blue-800 font-medium"
                   >
-                    View
+                    {t('common.view')}
                   </a>
                 </div>
               </div>
@@ -754,12 +760,10 @@ function FeaturedManagement() {
             </svg>
           </div>
           <div className="ml-3">
-            <h3 className="text-sm font-medium text-blue-800">Featured Listings</h3>
+            <h3 className="text-sm font-medium text-blue-800">{t('admin.featuredListingsInfo')}</h3>
             <div className="mt-2 text-sm text-blue-700">
               <p>
-                Featured listings appear in a special section on the homepage. Users purchase featured
-                promotions through the listing promotion flow, and they automatically appear here when
-                active.
+                {t('admin.featuredListingsDescription')}
               </p>
             </div>
           </div>

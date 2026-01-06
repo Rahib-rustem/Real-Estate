@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { submitContactForm } from '@/shared/libs/api';
+import { useState, useEffect } from 'react';
+import { submitContactForm, isLoggedIn, getCurrentUser } from '@/shared/libs/api';
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -13,6 +13,26 @@ export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Pre-fill form with user data if logged in
+  useEffect(() => {
+    if (isLoggedIn()) {
+      const user = getCurrentUser();
+      if (user) {
+        // Build full name from firstName and lastName
+        const firstName = user.profileData?.firstName || '';
+        const lastName = user.profileData?.lastName || '';
+        const fullName = `${firstName} ${lastName}`.trim();
+        
+        // Pre-fill name and email if they exist
+        setFormData((prev) => ({
+          ...prev,
+          name: fullName || prev.name,
+          email: user.profileData?.email || prev.email,
+        }));
+      }
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -94,7 +94,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/residential-complexes',
-      label: 'Yaşayış kompleksləri',
+      label: t('admin.residentialComplexes'),
       permission: 'listings.read',
       icon: (
         <svg
@@ -242,7 +242,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/promotions',
-      label: 'Promotions',
+      label: t('admin.promotions'),
       permission: 'listings.read',
       icon: (
         <svg
@@ -262,7 +262,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/transactions',
-      label: 'Transactions',
+      label: t('admin.transactions'),
       permission: 'listings.read',
       icon: (
         <svg
@@ -282,7 +282,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/cms',
-      label: 'CMS',
+      label: t('admin.cms'),
       permission: 'listings.read',
       icon: (
         <svg
@@ -302,7 +302,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/user-management',
-      label: 'User Management',
+      label: t('admin.userManagement'),
       permission: 'users.read',
       icon: (
         <svg
@@ -328,7 +328,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/support-tickets',
-      label: 'Support Tickets',
+      label: t('admin.supportTickets'),
       permission: 'support.read',
       icon: (
         <svg

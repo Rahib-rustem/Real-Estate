@@ -22,18 +22,20 @@ import {
   SMSTemplate,
 } from '../lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
+import { useI18n } from '../contexts/I18nContext';
 
 type TabType = 'pages' | 'banners' | 'email' | 'sms';
 
 export function CMS() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<TabType>('pages');
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">CMS Management</h1>
-          <p className="text-gray-500 mt-1">Manage content, banners, and messaging templates</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('admin.cmsManagement')}</h1>
+          <p className="text-gray-500 mt-1">{t('admin.cmsDescription')}</p>
         </div>
       </div>
 
@@ -48,7 +50,7 @@ export function CMS() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Pages
+            {t('admin.pages')}
           </button>
           <button
             onClick={() => setActiveTab('banners')}
@@ -58,7 +60,7 @@ export function CMS() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Banners
+            {t('admin.banners')}
           </button>
           <button
             onClick={() => setActiveTab('email')}
@@ -68,7 +70,7 @@ export function CMS() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Email Templates
+            {t('admin.emailTemplates')}
           </button>
           <button
             onClick={() => setActiveTab('sms')}
@@ -78,7 +80,7 @@ export function CMS() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            SMS Templates
+            {t('admin.smsTemplates')}
           </button>
         </nav>
       </div>
@@ -94,6 +96,7 @@ export function CMS() {
 
 // Pages Management Tab
 function PagesManagement() {
+  const { t } = useI18n();
   const [pages, setPages] = useState<CMSPage[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -116,13 +119,13 @@ function PagesManagement() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this page?')) return;
+      if (!confirm(t('admin.confirmDeletePage'))) return;
     try {
       await deleteCMSPage(id);
       fetchPages();
     } catch (error) {
       console.error('Error deleting page:', error);
-      alert('Failed to delete page');
+        alert(t('admin.failedToDeletePage'));
     }
   };
 
@@ -136,22 +139,22 @@ function PagesManagement() {
           }}
           className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
         >
-          Create Page
+          {t('admin.createPage')}
         </button>
       </div>
 
       {loading ? (
-        <div className="p-8 text-center text-gray-500">Loading pages...</div>
+          <div className="p-8 text-center text-gray-500">{t('admin.loadingPages')}</div>
       ) : (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Slug</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Title</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Views</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.slug')}</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.title')}</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('common.status')}</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.views')}</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
@@ -175,13 +178,13 @@ function PagesManagement() {
                       }}
                       className="text-blue-600 hover:text-blue-800"
                     >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDelete(page.id)}
-                      className="text-red-600 hover:text-red-800"
-                    >
-                      Delete
+                        {t('common.edit')}
+                      </button>
+                      <button
+                        onClick={() => handleDelete(page.id)}
+                        className="text-red-600 hover:text-red-800"
+                      >
+                        {t('common.delete')}
                     </button>
                   </td>
                 </tr>
@@ -267,7 +270,7 @@ function PageModal({
       <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
         <form onSubmit={handleSubmit}>
           <div className="px-6 py-5 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50">
-            <h3 className="text-2xl font-bold text-gray-900">{page ? 'Edit Page' : 'Create Page'}</h3>
+            <h3 className="text-2xl font-bold text-gray-900">{page ? t('admin.editPage') : t('admin.createPage')}</h3>
             <p className="text-sm text-gray-600 mt-1">Səhifə məlumatlarını daxil edin</p>
           </div>
 
@@ -401,6 +404,7 @@ function PageModal({
 
 // Banners Management (simplified similar structure)
 function BannersManagement() {
+  const { t } = useI18n();
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -512,6 +516,7 @@ function BannerModal({ banner, onClose, onSuccess }: any) {
 
 // Email Templates Management
 function EmailTemplatesManagement() {
+  const { t } = useI18n();
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -545,7 +550,7 @@ function EmailTemplatesManagement() {
 
   return (
     <div className="space-y-4">
-      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-blue-600 text-white rounded">Create Template</button>
+      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-blue-600 text-white rounded">{t('admin.createTemplate')}</button>
 
       {loading ? <div className="p-8 text-center">Loading...</div> : (
         <div className="bg-white border rounded">
@@ -624,6 +629,7 @@ function EmailTemplateModal({ template, onClose, onSuccess }: any) {
 
 // SMS Templates Management
 function SMSTemplatesManagement() {
+  const { t } = useI18n();
   const [templates, setTemplates] = useState<SMSTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -657,7 +663,7 @@ function SMSTemplatesManagement() {
 
   return (
     <div className="space-y-4">
-      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-blue-600 text-white rounded">Create Template</button>
+      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-blue-600 text-white rounded">{t('admin.createTemplate')}</button>
 
       {loading ? <div className="p-8 text-center">Loading...</div> : (
         <div className="bg-white border rounded">
@@ -666,7 +672,7 @@ function SMSTemplatesManagement() {
               <tr>
                 <th className="px-6 py-3 text-left text-xs">Name</th>
                 <th className="px-6 py-3 text-left text-xs">Type</th>
-                <th className="px-6 py-3 text-left text-xs">Message Preview</th>
+                <th className="px-6 py-3 text-left text-xs">{t('admin.messagePreview')}</th>
                 <th className="px-6 py-3 text-left text-xs">Usage</th>
                 <th className="px-6 py-3 text-left text-xs">Actions</th>
               </tr>

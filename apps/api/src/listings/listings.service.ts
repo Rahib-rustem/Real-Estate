@@ -585,14 +585,14 @@ export class ListingsService {
       }
 
       // Property details filters (from JSONB property_details column - use snake_case for database column)
+      // Handle room count filtering - single or multiple
       if (filters.roomCount !== undefined) {
+        // Single room count
         queryBuilder.andWhere("listing.property_details->>'roomCount' = :roomCount", {
           roomCount: filters.roomCount.toString(),
         });
-      }
-
-      // Handle multiple room counts
-      if (filters.roomCounts && filters.roomCounts.length > 0) {
+      } else if (filters.roomCounts && filters.roomCounts.length > 0) {
+        // Multiple room counts - use IN clause
         queryBuilder.andWhere("listing.property_details->>'roomCount' IN (:...roomCounts)", {
           roomCounts: filters.roomCounts.map(rc => rc.toString()),
         });

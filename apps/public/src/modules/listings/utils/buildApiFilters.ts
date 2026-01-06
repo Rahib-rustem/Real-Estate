@@ -8,12 +8,15 @@ export const buildApiFilters = (
   page: number,
   excludePromoted?: boolean
 ) => {
+  // Get numeric rooms only (filter out '5+')
+  const numericRooms = filter.rooms?.filter((r): r is number => typeof r === 'number') || [];
+  
   const apiFilters: any = {
     page,
     limit: ITEMS_PER_PAGE,
     propertyCategory: filter.propertyCategory || undefined,
-    minPrice: filter.minPrice,
-    maxPrice: filter.maxPrice,
+    minPrice: filter.minPrice !== undefined && filter.minPrice !== null ? filter.minPrice : undefined,
+    maxPrice: filter.maxPrice !== undefined && filter.maxPrice !== null ? filter.maxPrice : undefined,
     cities: filter.cities && filter.cities.length > 0 ? filter.cities : undefined,
     district: filter.district,
     search: filter.search || undefined,
@@ -24,9 +27,10 @@ export const buildApiFilters = (
     // Add buildingType filter
     buildingType: filter.buildingType || undefined,
     // Handle room count: single value or multiple
-    roomCount: filter.rooms && filter.rooms.length === 1 && typeof filter.rooms[0] === 'number' ? filter.rooms[0] : undefined,
-    // Multiple room counts
-    roomCounts: filter.rooms && filter.rooms.length > 1 ? filter.rooms.filter((r): r is number => typeof r === 'number') : undefined,
+    // If single numeric room, use roomCount
+    roomCount: numericRooms.length === 1 ? numericRooms[0] : undefined,
+    // Multiple room counts - send all numeric values
+    roomCounts: numericRooms.length > 1 ? numericRooms : undefined,
     minArea: filter.minArea,
     maxArea: filter.maxArea,
     minLandAreaSot: filter.minLandAreaSot,
@@ -52,6 +56,24 @@ export const buildApiFilters = (
       delete apiFilters[key];
     }
   });
+
+  // Debug logging for price filters
+  if (apiFilters.minPrice !== undefined || apiFilters.maxPrice !== undefined) {
+    console.log('[buildApiFilters] Price filters:', {
+      minPrice: apiFilters.minPrice,
+      maxPrice: apiFilters.maxPrice,
+      filterState: { minPrice: filter.minPrice, maxPrice: filter.maxPrice }
+    });
+  }
+
+  // Debug logging for room filters
+  if (apiFilters.roomCount !== undefined || apiFilters.roomCounts !== undefined) {
+    console.log('[buildApiFilters] Room filters:', {
+      roomCount: apiFilters.roomCount,
+      roomCounts: apiFilters.roomCounts,
+      filterStateRooms: filter.rooms
+    });
+  }
 
   return apiFilters;
 };

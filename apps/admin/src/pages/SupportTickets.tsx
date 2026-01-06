@@ -13,8 +13,10 @@ import {
   TicketStatistics,
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
+import { useI18n } from '../contexts/I18nContext';
 
 export function SupportTickets() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'tickets' | 'statistics'>('tickets');
   const { showToast } = useToast();
 
@@ -178,8 +180,8 @@ export function SupportTickets() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Support Tickets</h1>
-          <p className="text-gray-500 mt-1">Manage customer support tickets and communications</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('admin.supportTicketsTitle')}</h1>
+          <p className="text-gray-500 mt-1">{t('admin.supportTicketsDescription')}</p>
         </div>
       </div>
 
@@ -194,7 +196,7 @@ export function SupportTickets() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Tickets
+            {t('admin.tickets')}
           </button>
           <button
             onClick={() => setActiveTab('statistics')}
@@ -204,7 +206,7 @@ export function SupportTickets() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Statistics
+            {t('admin.statisticsTab')}
           </button>
         </nav>
       </div>
@@ -214,37 +216,37 @@ export function SupportTickets() {
           {/* Tickets List */}
           <div className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-gray-200">
             <div className="p-4 border-b border-gray-200">
-              <h3 className="font-semibold mb-4">Filters</h3>
+              <h3 className="font-semibold mb-4">{t('admin.filters')}</h3>
               <div className="space-y-3">
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                 >
-                  <option value="">All Status</option>
-                  <option value="OPEN">Open</option>
-                  <option value="IN_PROGRESS">In Progress</option>
-                  <option value="WAITING_CUSTOMER">Waiting Customer</option>
-                  <option value="RESOLVED">Resolved</option>
-                  <option value="CLOSED">Closed</option>
+                  <option value="">{t('admin.allStatus')}</option>
+                  <option value="OPEN">{t('admin.open')}</option>
+                  <option value="IN_PROGRESS">{t('admin.inProgress')}</option>
+                  <option value="WAITING_CUSTOMER">{t('admin.waitingCustomer')}</option>
+                  <option value="RESOLVED">{t('admin.resolved')}</option>
+                  <option value="CLOSED">{t('admin.closed')}</option>
                 </select>
                 <select
                   value={priorityFilter}
                   onChange={(e) => setPriorityFilter(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                 >
-                  <option value="">All Priority</option>
-                  <option value="LOW">Low</option>
-                  <option value="MEDIUM">Medium</option>
-                  <option value="HIGH">High</option>
-                  <option value="URGENT">Urgent</option>
+                  <option value="">{t('admin.allPriority')}</option>
+                  <option value="LOW">{t('admin.low')}</option>
+                  <option value="MEDIUM">{t('admin.medium')}</option>
+                  <option value="HIGH">{t('admin.high')}</option>
+                  <option value="URGENT">{t('admin.urgent')}</option>
                 </select>
                 <select
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                 >
-                  <option value="">All Categories</option>
+                  <option value="">{t('admin.allCategories')}</option>
                   {categories.map((cat) => (
                     <option key={cat.id} value={cat.id}>
                       {cat.name}
@@ -281,7 +283,7 @@ export function SupportTickets() {
                       </span>
                       {ticket.isSlaBreached && (
                         <span className="px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                          SLA Breached
+                          {t('admin.slaBreached')}
                         </span>
                       )}
                     </div>
@@ -290,11 +292,11 @@ export function SupportTickets() {
                 ))
               ) : (
                 <div className="p-8 text-center">
-                  <p className="text-gray-500 mb-2">No tickets found</p>
+                  <p className="text-gray-500 mb-2">{t('admin.noTicketsFound')}</p>
                   <p className="text-xs text-gray-400">
                     {statistics && statistics.total > 0
-                      ? `Total tickets in system: ${statistics.total} (may be filtered out)`
-                      : 'Submit a contact form to create a ticket'}
+                      ? `${t('admin.totalTicketsInSystem')}: ${statistics.total} (${t('admin.mayBeFiltered')})`
+                      : t('admin.submitContactForm')}
                   </p>
                 </div>
               )}
@@ -327,7 +329,7 @@ export function SupportTickets() {
                           onClick={handleAssignToMe}
                           className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
                         >
-                          Assign to Me
+                          {t('admin.assignToMe')}
                         </button>
                       )}
                       <select
@@ -335,19 +337,19 @@ export function SupportTickets() {
                         onChange={(e) => handleUpdateStatus(e.target.value)}
                         className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
                       >
-                        <option value="OPEN">Open</option>
-                        <option value="IN_PROGRESS">In Progress</option>
-                        <option value="WAITING_CUSTOMER">Waiting Customer</option>
-                        <option value="RESOLVED">Resolved</option>
-                        <option value="CLOSED">Closed</option>
+                        <option value="OPEN">{t('admin.open')}</option>
+                        <option value="IN_PROGRESS">{t('admin.inProgress')}</option>
+                        <option value="WAITING_CUSTOMER">{t('admin.waitingCustomer')}</option>
+                        <option value="RESOLVED">{t('admin.resolved')}</option>
+                        <option value="CLOSED">{t('admin.closed')}</option>
                       </select>
                     </div>
                   </div>
                   <div className="text-sm text-gray-600">
-                    <p>Created: {formatDate(selectedTicket.createdAt)}</p>
+                    <p>{t('admin.created')}: {formatDate(selectedTicket.createdAt)}</p>
                     {selectedTicket.assignedTo && (
                       <p>
-                        Assigned to:{' '}
+                        {t('admin.assignedToLower')}:{' '}
                         {selectedTicket.assignedTo.profileData?.firstName || selectedTicket.assignedTo.mobileNumber}
                       </p>
                     )}
@@ -375,10 +377,10 @@ export function SupportTickets() {
                         <div className="flex items-center justify-between mb-2">
                           <span className="font-medium text-sm">
                             {msg.senderType === 'ADMIN'
-                              ? msg.adminSender?.profileData?.firstName || 'Admin'
+                              ? msg.adminSender?.profileData?.firstName || t('admin.admin')
                               : msg.senderType === 'CUSTOMER'
-                              ? msg.customerSender?.profileData?.firstName || 'Customer'
-                              : 'System'}
+                              ? msg.customerSender?.profileData?.firstName || t('admin.customer')
+                              : t('admin.system')}
                           </span>
                           <span className="text-xs text-gray-500">{formatDate(msg.createdAt)}</span>
                         </div>
@@ -394,7 +396,7 @@ export function SupportTickets() {
                     <textarea
                       value={messageText}
                       onChange={(e) => setMessageText(e.target.value)}
-                      placeholder="Type your reply..."
+                      placeholder={t('admin.typeYourReply')}
                       rows={3}
                       className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
@@ -403,14 +405,14 @@ export function SupportTickets() {
                       disabled={!messageText.trim() || sendingMessage}
                       className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed self-end"
                     >
-                      {sendingMessage ? 'Sending...' : 'Send'}
+                      {sendingMessage ? t('admin.sending') : t('admin.send')}
                     </button>
                   </div>
                 </div>
               </div>
             ) : (
               <div className="flex items-center justify-center h-[700px] text-gray-500">
-                Select a ticket to view details
+                {t('admin.selectTicketToView')}
               </div>
             )}
           </div>
@@ -422,33 +424,33 @@ export function SupportTickets() {
           {statistics && (
             <>
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <div className="text-sm text-gray-600 mb-1">Total Tickets</div>
+                <div className="text-sm text-gray-600 mb-1">{t('admin.totalTickets')}</div>
                 <div className="text-3xl font-bold text-gray-900">{statistics.total}</div>
               </div>
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <div className="text-sm text-gray-600 mb-1">Open</div>
+                <div className="text-sm text-gray-600 mb-1">{t('admin.open')}</div>
                 <div className="text-3xl font-bold text-blue-600">{statistics.open}</div>
               </div>
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <div className="text-sm text-gray-600 mb-1">In Progress</div>
+                <div className="text-sm text-gray-600 mb-1">{t('admin.inProgress')}</div>
                 <div className="text-3xl font-bold text-yellow-600">{statistics.inProgress}</div>
               </div>
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <div className="text-sm text-gray-600 mb-1">Resolved</div>
+                <div className="text-sm text-gray-600 mb-1">{t('admin.resolved')}</div>
                 <div className="text-3xl font-bold text-green-600">{statistics.resolved}</div>
               </div>
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <div className="text-sm text-gray-600 mb-1">SLA Breached</div>
+                <div className="text-sm text-gray-600 mb-1">{t('admin.slaBreached')}</div>
                 <div className="text-3xl font-bold text-red-600">{statistics.slaBreached}</div>
               </div>
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <div className="text-sm text-gray-600 mb-1">Unassigned</div>
+                <div className="text-sm text-gray-600 mb-1">{t('admin.unassigned')}</div>
                 <div className="text-3xl font-bold text-purple-600">{statistics.unassigned}</div>
               </div>
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 md:col-span-2">
-                <div className="text-sm text-gray-600 mb-1">Avg Response Time</div>
+                <div className="text-sm text-gray-600 mb-1">{t('admin.avgResponseTimeHours')}</div>
                 <div className="text-3xl font-bold text-gray-900">
-                  {statistics.avgResponseTimeHours.toFixed(1)} hours
+                  {statistics.avgResponseTimeHours.toFixed(1)} {t('admin.hours')}
                 </div>
               </div>
             </>

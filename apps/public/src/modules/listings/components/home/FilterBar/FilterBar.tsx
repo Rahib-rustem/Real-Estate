@@ -83,9 +83,11 @@ export function FilterBar({
           <PriceDropdown
             filter={filter}
             setFilter={setFilter}
+            listingTypeFilter={listingTypeFilter}
             showPrice={showPrice}
             setShowPrice={setShowPrice}
             setShowRooms={setShowRooms}
+            updateUrl={updateUrl}
           />
           
           <div className="flex-1 min-w-[220px] flex flex-wrap gap-2 items-center">

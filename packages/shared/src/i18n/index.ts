@@ -14,7 +14,7 @@ export const translations = {
 export const defaultLanguage: Language = 'az';
 export const supportedLanguages: Language[] = ['az', 'en', 'ru'];
 
-export function getTranslation(lang: Language = defaultLanguage): typeof az {
+export function getTranslation(lang: Language = defaultLanguage): typeof az | typeof en | typeof ru {
   return translations[lang] || translations[defaultLanguage];
 }
 

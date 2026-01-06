@@ -20,8 +20,10 @@ import {
   CommunicationStatus,
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
+import { useI18n } from '../contexts/I18nContext';
 
 export function UserManagement() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'activity' | 'suspensions' | 'communications'>('activity');
   const { showToast } = useToast();
 
@@ -277,8 +279,8 @@ export function UserManagement() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
-          <p className="text-gray-500 mt-1">Monitor activity, manage suspensions, and user communications</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('admin.userManagementTitle')}</h1>
+          <p className="text-gray-500 mt-1">{t('admin.userManagementDescription')}</p>
         </div>
         {selectedUser && (
           <button
@@ -289,7 +291,7 @@ export function UserManagement() {
             }}
             className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
           >
-            Change User
+            {t('admin.changeUser')}
           </button>
         )}
       </div>
@@ -297,10 +299,10 @@ export function UserManagement() {
       {/* User Search/Selection */}
       {showUserSearch ? (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold mb-4">Select User</h2>
+          <h2 className="text-lg font-semibold mb-4">{t('admin.selectUser')}</h2>
           <input
             type="text"
-            placeholder="Search by name or mobile number..."
+            placeholder={t('admin.searchByNameOrMobile')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -341,7 +343,7 @@ export function UserManagement() {
                 </button>
               ))}
               {users.length === 0 && searchQuery && (
-                <div className="text-center py-8 text-gray-500">No users found</div>
+                <div className="text-center py-8 text-gray-500">{t('admin.noUsersFound')}</div>
               )}
             </div>
           )}
@@ -373,15 +375,15 @@ export function UserManagement() {
                 <div className="grid grid-cols-3 gap-4">
                   <div className="text-center">
                     <div className="text-2xl font-bold text-blue-600">{userStats.totalListings}</div>
-                    <div className="text-xs text-gray-600">Total Listings</div>
+                    <div className="text-xs text-gray-600">{t('admin.totalListings')}</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-green-600">{userStats.totalTransactions}</div>
-                    <div className="text-xs text-gray-600">Transactions</div>
+                    <div className="text-xs text-gray-600">{t('admin.transactions')}</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-purple-600">₼{userStats.totalRevenue}</div>
-                    <div className="text-xs text-gray-600">Revenue</div>
+                    <div className="text-xs text-gray-600">{t('admin.revenue')}</div>
                   </div>
                 </div>
               )}
@@ -399,7 +401,7 @@ export function UserManagement() {
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                Activity Logs
+                {t('admin.activityLogs')}
               </button>
               <button
                 onClick={() => setActiveTab('suspensions')}
@@ -409,7 +411,7 @@ export function UserManagement() {
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                Suspensions
+                {t('admin.userSuspensions')}
               </button>
               <button
                 onClick={() => setActiveTab('communications')}
@@ -419,7 +421,7 @@ export function UserManagement() {
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                Communications
+                {t('admin.communications')}
               </button>
             </nav>
           </div>
@@ -429,7 +431,7 @@ export function UserManagement() {
             <div className="bg-white rounded-xl shadow-sm border border-gray-200">
               <div className="p-6 border-b border-gray-200">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">Activity Logs</h3>
+                  <h3 className="text-lg font-semibold">{t('admin.activityLogs')}</h3>
                   <div className="flex items-center space-x-4">
                     <select
                       value={activityFilters.activityType || ''}
@@ -441,7 +443,7 @@ export function UserManagement() {
                       }
                       className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
                     >
-                      <option value="">All Types</option>
+                      <option value="">{t('admin.allTypes')}</option>
                       {Object.values(ActivityType).map((type) => (
                         <option key={type} value={type}>
                           {type.replace(/_/g, ' ')}
@@ -478,7 +480,7 @@ export function UserManagement() {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12 text-gray-500">No activity logs found</div>
+                  <div className="text-center py-12 text-gray-500">{t('admin.noActivityLogs')}</div>
                 )}
               </div>
             </div>
@@ -488,12 +490,12 @@ export function UserManagement() {
             <div className="bg-white rounded-xl shadow-sm border border-gray-200">
               <div className="p-6 border-b border-gray-200">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">User Suspensions</h3>
+                  <h3 className="text-lg font-semibold">{t('admin.userSuspensions')}</h3>
                   <button
                     onClick={() => setShowSuspendModal(true)}
                     className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
                   >
-                    Suspend User
+                    {t('admin.suspendUser')}
                   </button>
                 </div>
               </div>
@@ -514,21 +516,21 @@ export function UserManagement() {
                                   suspension,
                                 )}`}
                               >
-                                {suspension.isActive ? 'ACTIVE' : 'LIFTED'}
+                                {suspension.isActive ? t('admin.active') : t('admin.lifted')}
                               </span>
                               <span className="text-sm font-medium">{suspension.suspensionType}</span>
                             </div>
                             <p className="text-sm text-gray-900 font-medium mb-1">
-                              Reason: {suspension.reason.replace(/_/g, ' ')}
+                              {t('admin.reason')}: {suspension.reason.replace(/_/g, ' ')}
                             </p>
                             {suspension.reasonDetails && (
                               <p className="text-sm text-gray-600 mb-2">{suspension.reasonDetails}</p>
                             )}
                             <div className="text-xs text-gray-500 space-y-1">
-                              <div>Created: {formatDate(suspension.createdAt)}</div>
-                              {suspension.endsAt && <div>Ends: {formatDate(suspension.endsAt)}</div>}
+                              <div>{t('admin.created')}: {formatDate(suspension.createdAt)}</div>
+                              {suspension.endsAt && <div>{t('admin.ends')}: {formatDate(suspension.endsAt)}</div>}
                               {suspension.liftedAt && (
-                                <div>Lifted: {formatDate(suspension.liftedAt)}</div>
+                                <div>{t('admin.lifted')}: {formatDate(suspension.liftedAt)}</div>
                               )}
                             </div>
                           </div>
@@ -537,7 +539,7 @@ export function UserManagement() {
                               onClick={() => handleLiftSuspension(suspension.id)}
                               className="px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700"
                             >
-                              Lift Suspension
+                              {t('admin.liftSuspension')}
                             </button>
                           )}
                         </div>
@@ -545,7 +547,7 @@ export function UserManagement() {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12 text-gray-500">No suspensions found</div>
+                  <div className="text-center py-12 text-gray-500">{t('admin.noSuspensions')}</div>
                 )}
               </div>
             </div>
@@ -555,12 +557,12 @@ export function UserManagement() {
             <div className="bg-white rounded-xl shadow-sm border border-gray-200">
               <div className="p-6 border-b border-gray-200">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">Communications</h3>
+                  <h3 className="text-lg font-semibold">{t('admin.communications')}</h3>
                   <button
                     onClick={() => setShowSendModal(true)}
                     className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                   >
-                    Send Message
+                    {t('admin.sendMessage')}
                   </button>
                 </div>
               </div>
@@ -594,7 +596,7 @@ export function UserManagement() {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12 text-gray-500">No communications found</div>
+                  <div className="text-center py-12 text-gray-500">{t('admin.noCommunications')}</div>
                 )}
               </div>
             </div>
@@ -606,10 +608,10 @@ export function UserManagement() {
       {showSuspendModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">Suspend User</h3>
+            <h3 className="text-lg font-semibold mb-4">{t('admin.suspendUser')}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Suspension Type</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.suspensionType')}</label>
                 <select
                   value={suspendFormData.suspensionType}
                   onChange={(e) =>
@@ -620,12 +622,12 @@ export function UserManagement() {
                   }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
-                  <option value={SuspensionType.TEMPORARY}>Temporary</option>
-                  <option value={SuspensionType.PERMANENT}>Permanent</option>
+                  <option value={SuspensionType.TEMPORARY}>{t('admin.temporary')}</option>
+                  <option value={SuspensionType.PERMANENT}>{t('admin.permanent')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Reason</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.reason')}</label>
                 <select
                   value={suspendFormData.reason}
                   onChange={(e) =>
@@ -644,7 +646,7 @@ export function UserManagement() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Details</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.reasonDetails')}</label>
                 <textarea
                   value={suspendFormData.reasonDetails}
                   onChange={(e) =>
@@ -652,12 +654,12 @@ export function UserManagement() {
                   }
                   rows={3}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  placeholder="Additional details..."
+                  placeholder={t('admin.additionalNotes') + '...'}
                 />
               </div>
               {suspendFormData.suspensionType === SuspensionType.TEMPORARY && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Ends At</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.endsAt')}</label>
                   <input
                     type="datetime-local"
                     value={suspendFormData.endsAt}
@@ -674,13 +676,13 @@ export function UserManagement() {
                 onClick={() => setShowSuspendModal(false)}
                 className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={handleSuspendUser}
                 className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
               >
-                Suspend
+                {t('admin.suspend')}
               </button>
             </div>
           </div>
@@ -691,10 +693,10 @@ export function UserManagement() {
       {showSendModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">Send Communication</h3>
+            <h3 className="text-lg font-semibold mb-4">{t('admin.sendMessage')}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.type')}</label>
                 <select
                   value={sendFormData.type}
                   onChange={(e) =>
@@ -702,33 +704,33 @@ export function UserManagement() {
                   }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
-                  <option value={CommunicationType.EMAIL}>Email</option>
-                  <option value={CommunicationType.SMS}>SMS</option>
-                  <option value={CommunicationType.IN_APP}>In-App</option>
-                  <option value={CommunicationType.PUSH}>Push Notification</option>
+                  <option value={CommunicationType.EMAIL}>{t('common.email')}</option>
+                  <option value={CommunicationType.SMS}>{t('admin.sms')}</option>
+                  <option value={CommunicationType.IN_APP}>{t('admin.inApp')}</option>
+                  <option value={CommunicationType.PUSH}>{t('admin.pushNotification')}</option>
                 </select>
               </div>
               {(sendFormData.type === CommunicationType.EMAIL ||
                 sendFormData.type === CommunicationType.IN_APP) && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.subject')}</label>
                   <input
                     type="text"
                     value={sendFormData.subject}
                     onChange={(e) => setSendFormData({ ...sendFormData, subject: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                    placeholder="Subject..."
+                    placeholder={t('common.subject') + '...'}
                   />
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Message</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.message')}</label>
                 <textarea
                   value={sendFormData.message}
                   onChange={(e) => setSendFormData({ ...sendFormData, message: e.target.value })}
                   rows={4}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  placeholder="Your message..."
+                  placeholder={t('admin.yourMessage')}
                 />
               </div>
             </div>
@@ -737,13 +739,13 @@ export function UserManagement() {
                 onClick={() => setShowSendModal(false)}
                 className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={handleSendCommunication}
                 className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                Send
+                {t('admin.send')}
               </button>
             </div>
           </div>

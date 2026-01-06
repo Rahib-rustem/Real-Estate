@@ -229,7 +229,7 @@ export function ModerationQueue() {
                           ? 'bg-yellow-100 text-yellow-800'
                           : 'bg-red-100 text-red-800'
                       }`}
-                      title="Validation Score"
+                      title={t('admin.validationScore')}
                     >
                       📊 {(listing.validationScore * 100).toFixed(0)}%
                     </span>
@@ -237,15 +237,15 @@ export function ModerationQueue() {
 
                   {/* Auto-validated Indicator */}
                   {listing.autoValidated && (
-                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800" title="Auto-validated">
-                      ✓ Auto
+                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800" title={t('admin.autoValidated')}>
+                      ✓ {t('admin.auto')}
                     </span>
                   )}
 
                   {/* Flagged for Review */}
                   {listing.flaggedForReview && (
-                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-orange-100 text-orange-800" title="Flagged for Review">
-                      ⚠️ Review
+                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-orange-100 text-orange-800" title={t('admin.flaggedForReview')}>
+                      ⚠️ {t('admin.review')}
                     </span>
                   )}
 
@@ -261,7 +261,7 @@ export function ModerationQueue() {
                           ? 'bg-green-100 text-green-800'
                           : 'bg-gray-100 text-gray-800'
                       }`}
-                      title="User Tier"
+                      title={t('admin.userTier')}
                     >
                       {listing.owner.tier.toUpperCase()}
                     </span>
@@ -281,16 +281,16 @@ export function ModerationQueue() {
                 </p>
 
                 <div className="text-xs text-gray-500 mb-4 space-y-1">
-                  <p>Created: {new Date(listing.createdAt).toLocaleDateString()}</p>
+                  <p>{t('admin.created')}: {new Date(listing.createdAt).toLocaleDateString()}</p>
                   {listing.owner && (
-                    <p>Owner: {listing.owner.profileData?.firstName || listing.owner.mobileNumber}</p>
+                    <p>{t('admin.owner')}: {listing.owner.profileData?.firstName || listing.owner.mobileNumber}</p>
                   )}
                   {listing.expiresAt && (
-                    <p>Expires: {new Date(listing.expiresAt).toLocaleDateString()}</p>
+                    <p>{t('admin.expires')}: {new Date(listing.expiresAt).toLocaleDateString()}</p>
                   )}
                   {listing.rejectionReason && (
                     <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded">
-                      <p className="font-medium text-red-800">Rejection:</p>
+                      <p className="font-medium text-red-800">{t('admin.rejection')}:</p>
                       <p className="text-red-700">{listing.rejectionReason}</p>
                     </div>
                   )}
@@ -302,7 +302,7 @@ export function ModerationQueue() {
                     onClick={() => openValidationHistoryModal(listing.id)}
                     className="w-full text-sm bg-gray-100 text-gray-700 px-3 py-2 rounded hover:bg-gray-200 transition font-medium"
                   >
-                    📋 View Validation History
+                    📋 {t('admin.viewValidationHistory')}
                   </button>
                 </div>
 
@@ -482,7 +482,7 @@ export function ModerationQueue() {
           <div className="bg-white rounded-lg w-full max-w-3xl max-h-[80vh] overflow-hidden flex flex-col">
             {/* Header */}
             <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-              <h3 className="text-lg font-semibold">Validation History</h3>
+              <h3 className="text-lg font-semibold">{t('admin.validationHistory')}</h3>
               <button
                 onClick={() => setShowValidationHistory(false)}
                 className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
@@ -496,11 +496,11 @@ export function ModerationQueue() {
               {loadingHistory ? (
                 <div className="text-center py-12">
                   <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                  <p className="mt-2 text-gray-500">Loading validation history...</p>
+                  <p className="mt-2 text-gray-500">{t('admin.loadingValidationHistory')}</p>
                 </div>
               ) : validationHistory.length === 0 ? (
                 <div className="text-center py-12">
-                  <p className="text-gray-500">No validation history found</p>
+                  <p className="text-gray-500">{t('admin.noValidationHistoryFound')}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -529,7 +529,7 @@ export function ModerationQueue() {
                                 : 'bg-red-100 text-red-800'
                             }`}
                           >
-                            {item.isValid ? '✓ Valid' : '✗ Invalid'}
+                            {item.isValid ? `✓ ${t('admin.valid')}` : `✗ ${t('admin.invalid')}`}
                           </span>
                           {item.severity && (
                             <span
@@ -570,7 +570,7 @@ export function ModerationQueue() {
                       {/* Warnings */}
                       {item.warnings && item.warnings.length > 0 && (
                         <div>
-                          <p className="text-sm font-medium text-yellow-800 mb-2">Warnings:</p>
+                          <p className="text-sm font-medium text-yellow-800 mb-2">{t('admin.warnings')}:</p>
                           <div className="space-y-1">
                             {item.warnings.map((warning, idx) => (
                               <div key={idx} className="bg-yellow-50 border border-yellow-200 rounded p-2">
@@ -589,7 +589,7 @@ export function ModerationQueue() {
                       {/* No Issues */}
                       {(!item.errors || item.errors.length === 0) &&
                         (!item.warnings || item.warnings.length === 0) && (
-                          <p className="text-sm text-gray-500">No issues found</p>
+                          <p className="text-sm text-gray-500">{t('admin.noIssuesFound')}</p>
                         )}
                     </div>
                   ))}
@@ -603,7 +603,7 @@ export function ModerationQueue() {
                 onClick={() => setShowValidationHistory(false)}
                 className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
               >
-                Close
+                {t('common.close')}
               </button>
             </div>
           </div>

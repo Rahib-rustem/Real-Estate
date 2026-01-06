@@ -14,18 +14,20 @@ import {
   TransactionDispute,
   TransactionAnalytics,
 } from '../lib/api';
+import { useI18n } from '../contexts/I18nContext';
 
 type TabType = 'list' | 'analytics' | 'refunds' | 'disputes';
 
 export function Transactions() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<TabType>('list');
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Transactions</h1>
-          <p className="text-gray-500 mt-1">View and manage payments, refunds, and disputes</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('admin.transactions')}</h1>
+          <p className="text-gray-500 mt-1">{t('admin.transactionsDescription')}</p>
         </div>
       </div>
 
@@ -40,7 +42,7 @@ export function Transactions() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Transactions
+            {t('admin.transactionsTab')}
           </button>
           <button
             onClick={() => setActiveTab('analytics')}
@@ -50,7 +52,7 @@ export function Transactions() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Analytics
+            {t('admin.analyticsTab')}
           </button>
           <button
             onClick={() => setActiveTab('refunds')}
@@ -60,7 +62,7 @@ export function Transactions() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Refunds
+            {t('admin.refundsTab')}
           </button>
           <button
             onClick={() => setActiveTab('disputes')}
@@ -70,7 +72,7 @@ export function Transactions() {
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
-            Disputes
+            {t('admin.disputesTab')}
           </button>
         </nav>
       </div>
@@ -86,6 +88,7 @@ export function Transactions() {
 
 // Transactions List Tab
 function TransactionsList() {
+  const { t } = useI18n();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -159,32 +162,32 @@ function TransactionsList() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.status')}</label>
             <select
               value={filters.status}
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">All Statuses</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="PENDING">Pending</option>
-              <option value="PROCESSING">Processing</option>
-              <option value="FAILED">Failed</option>
-              <option value="REFUNDED">Refunded</option>
+              <option value="">{t('admin.allStatuses')}</option>
+              <option value="COMPLETED">{t('admin.completed')}</option>
+              <option value="PENDING">{t('admin.pending')}</option>
+              <option value="PROCESSING">{t('admin.processing')}</option>
+              <option value="FAILED">{t('admin.failed')}</option>
+              <option value="REFUNDED">{t('admin.refunded')}</option>
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Search</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.search')}</label>
             <input
               type="text"
               value={filters.search}
               onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-              placeholder="Transaction ID, user..."
+              placeholder={t('admin.transactionId') + ', ' + t('admin.user').toLowerCase() + '...'}
               className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.startDate')}</label>
             <input
               type="date"
               value={filters.startDate}
@@ -193,7 +196,7 @@ function TransactionsList() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.endDate')}</label>
             <input
               type="date"
               value={filters.endDate}
@@ -207,9 +210,9 @@ function TransactionsList() {
       {/* Transactions Table */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading transactions...</div>
+          <div className="p-8 text-center text-gray-500">{t('admin.loadingTransactions')}</div>
         ) : transactions.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">No transactions found</div>
+          <div className="p-8 text-center text-gray-500">{t('admin.noTransactionsFound')}</div>
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -217,25 +220,25 @@ function TransactionsList() {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date
+                      {t('common.date')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Transaction ID
+                      {t('admin.transactionId')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      User
+                      {t('admin.user')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Amount
+                      {t('admin.amount')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
+                      {t('admin.status')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Listing
+                      {t('admin.listing')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
+                      {t('common.actions')}
                     </th>
                   </tr>
                 </thead>
@@ -249,7 +252,7 @@ function TransactionsList() {
                         {transaction.id.substring(0, 8)}...
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {transaction.customer?.profileData?.firstName || 'N/A'}
+                        {transaction.customer?.profileData?.firstName || t('admin.nA')}
                         <div className="text-xs text-gray-500">
                           {transaction.customer?.mobileNumber}
                         </div>
@@ -276,7 +279,7 @@ function TransactionsList() {
                             onClick={() => handleRefundClick(transaction)}
                             className="text-blue-600 hover:text-blue-800 font-medium"
                           >
-                            Refund
+                            {t('admin.refund')}
                           </button>
                         )}
                       </td>
@@ -343,6 +346,7 @@ function RefundModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const { t } = useI18n();
   const [refundType, setRefundType] = useState<'full' | 'partial'>('full');
   const [amount, setAmount] = useState(transaction.amount);
   const [reason, setReason] = useState('');
@@ -369,25 +373,25 @@ function RefundModal({
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-        <h3 className="text-lg font-bold text-gray-900 mb-4">Process Refund</h3>
+        <h3 className="text-lg font-bold text-gray-900 mb-4">{t('admin.processRefund')}</h3>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Refund Type</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.refundType')}</label>
             <select
               value={refundType}
               onChange={(e) => setRefundType(e.target.value as 'full' | 'partial')}
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="full">Full Refund ({transaction.amount} {transaction.currency})</option>
-              <option value="partial">Partial Refund</option>
+              <option value="full">{t('admin.fullRefund')} ({transaction.amount} {transaction.currency})</option>
+              <option value="partial">{t('admin.partialRefund')}</option>
             </select>
           </div>
 
           {refundType === 'partial' && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Amount (Max: {transaction.amount} {transaction.currency})
+                {t('admin.amount')} ({t('admin.max')}: {transaction.amount} {transaction.currency})
               </label>
               <input
                 type="number"
@@ -402,28 +406,28 @@ function RefundModal({
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Reason</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.reason')}</label>
             <select
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">Select reason...</option>
-              <option value="customer_request">Customer Request</option>
-              <option value="service_issue">Service Issue</option>
-              <option value="duplicate_charge">Duplicate Charge</option>
-              <option value="other">Other</option>
+              <option value="">{t('admin.selectReason')}</option>
+              <option value="customer_request">{t('admin.customerRequest')}</option>
+              <option value="service_issue">{t('admin.serviceIssue')}</option>
+              <option value="duplicate_charge">{t('admin.duplicateCharge')}</option>
+              <option value="other">{t('admin.other')}</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notes (Optional)</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.additionalNotes')} ({t('common.optional')})</label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Additional notes..."
+              placeholder={t('admin.additionalNotes') + '...'}
             />
           </div>
         </div>
@@ -434,14 +438,14 @@ function RefundModal({
             disabled={processing}
             className="flex-1 px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={handleSubmit}
             disabled={processing || !reason}
             className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
           >
-            {processing ? 'Processing...' : 'Process Refund'}
+            {processing ? t('admin.processing') + '...' : t('admin.processRefundButton')}
           </button>
         </div>
       </div>
@@ -451,6 +455,7 @@ function RefundModal({
 
 // Analytics Tab
 function TransactionsAnalytics() {
+  const { t } = useI18n();
   const [analytics, setAnalytics] = useState<TransactionAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState({
@@ -475,11 +480,11 @@ function TransactionsAnalytics() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">Loading analytics...</div>;
+    return <div className="p-8 text-center text-gray-500">{t('admin.loadingAnalytics')}</div>;
   }
 
   if (!analytics) {
-    return <div className="p-8 text-center text-gray-500">No analytics data available</div>;
+    return <div className="p-8 text-center text-gray-500">{t('admin.noAnalyticsData')}</div>;
   }
 
   return (
@@ -488,7 +493,7 @@ function TransactionsAnalytics() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.startDate')}</label>
             <input
               type="date"
               value={dateRange.startDate}
@@ -497,7 +502,7 @@ function TransactionsAnalytics() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.endDate')}</label>
             <input
               type="date"
               value={dateRange.endDate}
@@ -511,25 +516,25 @@ function TransactionsAnalytics() {
       {/* Statistics Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatCard
-          title="Total Revenue"
+          title={t('admin.totalRevenue')}
           value={`${analytics.totalRevenue.toFixed(2)} AZN`}
           icon="💰"
           color="blue"
         />
         <StatCard
-          title="Net Revenue"
+          title={t('admin.netRevenue')}
           value={`${analytics.netRevenue.toFixed(2)} AZN`}
           icon="📊"
           color="green"
         />
         <StatCard
-          title="Total Transactions"
+          title={t('admin.totalTransactions')}
           value={analytics.totalTransactions.toString()}
           icon="📝"
           color="purple"
         />
         <StatCard
-          title="Avg Transaction"
+          title={t('admin.avgTransaction')}
           value={`${analytics.averageTransactionValue.toFixed(2)} AZN`}
           icon="💳"
           color="yellow"
@@ -538,7 +543,7 @@ function TransactionsAnalytics() {
 
       {/* Status Breakdown */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Transaction Status Breakdown</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('admin.transactionStatusBreakdown')}</h3>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           {Object.entries(analytics.statusBreakdown).map(([status, count]) => (
             <div key={status} className="text-center p-4 bg-gray-50 rounded-lg">
@@ -551,10 +556,10 @@ function TransactionsAnalytics() {
 
       {/* Success Rate */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Success Rate</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('admin.successRate')}</h3>
         <div className="text-center">
           <div className="text-5xl font-bold text-green-600">{analytics.successRate}</div>
-          <div className="text-sm text-gray-500 mt-2">of transactions completed successfully</div>
+          <div className="text-sm text-gray-500 mt-2">{t('admin.ofTransactionsCompleted')}</div>
         </div>
       </div>
     </div>
@@ -597,6 +602,7 @@ function StatCard({
 
 // Refunds Management Tab
 function RefundsManagement() {
+  const { t } = useI18n();
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -658,18 +664,18 @@ function RefundsManagement() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
         <div className="flex gap-4">
           <div className="flex-1">
-            <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.status')}</label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">All Statuses</option>
-              <option value="PENDING">Pending</option>
-              <option value="PROCESSING">Processing</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="FAILED">Failed</option>
-              <option value="CANCELLED">Cancelled</option>
+              <option value="">{t('admin.allStatuses')}</option>
+              <option value="PENDING">{t('admin.pending')}</option>
+              <option value="PROCESSING">{t('admin.processing')}</option>
+              <option value="COMPLETED">{t('admin.completed')}</option>
+              <option value="FAILED">{t('admin.failed')}</option>
+              <option value="CANCELLED">{t('admin.cancelled')}</option>
             </select>
           </div>
         </div>
@@ -678,9 +684,9 @@ function RefundsManagement() {
       {/* Refunds Table */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading refunds...</div>
+          <div className="p-8 text-center text-gray-500">{t('admin.loadingRefunds')}</div>
         ) : refunds.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">No refunds found</div>
+          <div className="p-8 text-center text-gray-500">{t('admin.noRefundsFound')}</div>
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -688,25 +694,25 @@ function RefundsManagement() {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date
+                      {t('common.date')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Refund ID
+                      {t('admin.refundId')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Transaction
+                      {t('admin.transactionsTab')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Amount
+                      {t('admin.amount')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Reason
+                      {t('admin.reason')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
+                      {t('admin.status')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Initiated By
+                      {t('admin.initiatedBy')}
                     </th>
                   </tr>
                 </thead>
@@ -776,6 +782,7 @@ function RefundsManagement() {
 
 // Disputes Management Tab
 function DisputesManagement() {
+  const { t } = useI18n();
   const [disputes, setDisputes] = useState<TransactionDispute[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -843,17 +850,17 @@ function DisputesManagement() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
         <div className="flex gap-4">
           <div className="flex-1">
-            <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.status')}</label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">All Statuses</option>
-              <option value="OPEN">Open</option>
-              <option value="INVESTIGATING">Investigating</option>
-              <option value="RESOLVED">Resolved</option>
-              <option value="REJECTED">Rejected</option>
+              <option value="">{t('admin.allStatuses')}</option>
+              <option value="OPEN">{t('admin.open')}</option>
+              <option value="INVESTIGATING">{t('admin.investigating')}</option>
+              <option value="RESOLVED">{t('admin.resolved')}</option>
+              <option value="REJECTED">{t('admin.rejected')}</option>
             </select>
           </div>
         </div>
@@ -862,9 +869,9 @@ function DisputesManagement() {
       {/* Disputes Table */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading disputes...</div>
+          <div className="p-8 text-center text-gray-500">{t('admin.loadingDisputes')}</div>
         ) : disputes.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">No disputes found</div>
+          <div className="p-8 text-center text-gray-500">{t('admin.noDisputesFound')}</div>
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -872,25 +879,25 @@ function DisputesManagement() {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date
+                      {t('common.date')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Dispute ID
+                      {t('admin.disputeId')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Customer
+                      {t('admin.customer')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Reason
+                      {t('admin.reason')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
+                      {t('admin.status')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Assigned To
+                      {t('admin.assignedTo')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
+                      {t('common.actions')}
                     </th>
                   </tr>
                 </thead>
@@ -904,7 +911,7 @@ function DisputesManagement() {
                         {dispute.id.substring(0, 8)}...
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {dispute.customer?.profileData?.firstName || 'N/A'}
+                        {dispute.customer?.profileData?.firstName || t('admin.nA')}
                         <div className="text-xs text-gray-500">
                           {dispute.customer?.mobileNumber}
                         </div>
@@ -917,14 +924,14 @@ function DisputesManagement() {
                         {getStatusBadge(dispute.status)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {dispute.assignedTo?.profileData?.firstName || 'Unassigned'}
+                        {dispute.assignedTo?.profileData?.firstName || t('admin.unassigned')}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         <button
                           onClick={() => handleDisputeClick(dispute)}
                           className="text-blue-600 hover:text-blue-800 font-medium"
                         >
-                          View Details
+                          {t('admin.viewDetails')}
                         </button>
                       </td>
                     </tr>
@@ -990,6 +997,7 @@ function DisputeModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const { t } = useI18n();
   const [adminNotes, setAdminNotes] = useState(dispute.adminNotes || '');
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [resolutionStatus, setResolutionStatus] = useState<'RESOLVED' | 'REJECTED'>('RESOLVED');
@@ -1047,8 +1055,8 @@ function DisputeModal({
         <div className="p-6 border-b border-gray-200">
           <div className="flex justify-between items-start">
             <div>
-              <h3 className="text-lg font-bold text-gray-900">Dispute Details</h3>
-              <p className="text-sm text-gray-500 mt-1">ID: {dispute.id}</p>
+              <h3 className="text-lg font-bold text-gray-900">{t('admin.disputeDetails')}</h3>
+              <p className="text-sm text-gray-500 mt-1">{t('admin.id')}: {dispute.id}</p>
             </div>
             <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1063,12 +1071,12 @@ function DisputeModal({
           <div className="bg-gray-50 rounded-lg p-4 space-y-2">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <span className="text-sm font-medium text-gray-500">Customer:</span>
-                <div className="text-sm text-gray-900">{dispute.customer?.profileData?.firstName || 'N/A'}</div>
+                <span className="text-sm font-medium text-gray-500">{t('admin.customer')}:</span>
+                <div className="text-sm text-gray-900">{dispute.customer?.profileData?.firstName || t('admin.nA')}</div>
                 <div className="text-xs text-gray-500">{dispute.customer?.mobileNumber}</div>
               </div>
               <div>
-                <span className="text-sm font-medium text-gray-500">Status:</span>
+                <span className="text-sm font-medium text-gray-500">{t('admin.status')}:</span>
                 <div className="mt-1">
                   <span className={`px-2 py-1 text-xs font-medium rounded-full ${
                     dispute.status === 'RESOLVED' ? 'bg-green-100 text-green-800' :
@@ -1082,11 +1090,11 @@ function DisputeModal({
               </div>
             </div>
             <div>
-              <span className="text-sm font-medium text-gray-500">Reason:</span>
+              <span className="text-sm font-medium text-gray-500">{t('admin.reason')}:</span>
               <div className="text-sm text-gray-900 mt-1">{dispute.reason}</div>
             </div>
             <div>
-              <span className="text-sm font-medium text-gray-500">Description:</span>
+              <span className="text-sm font-medium text-gray-500">{t('common.description')}:</span>
               <div className="text-sm text-gray-900 mt-1">{dispute.description}</div>
             </div>
           </div>
@@ -1099,56 +1107,56 @@ function DisputeModal({
                 disabled={processing}
                 className="w-full px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
               >
-                Assign to Me
+                {t('admin.assignToMe')}
               </button>
             </div>
           )}
 
           {/* Admin Notes */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Admin Notes</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.adminNotes')}</label>
             <textarea
               value={adminNotes}
               onChange={(e) => setAdminNotes(e.target.value)}
               rows={3}
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Add internal notes..."
+              placeholder={t('admin.addInternalNotes') + '...'}
             />
             <button
               onClick={handleUpdateNotes}
               disabled={processing}
               className="mt-2 px-4 py-2 bg-gray-600 text-white rounded-md text-sm font-medium hover:bg-gray-700 disabled:opacity-50"
             >
-              Update Notes
+              {t('admin.updateNotes')}
             </button>
           </div>
 
           {/* Resolution */}
           {(dispute.status === 'OPEN' || dispute.status === 'INVESTIGATING') && (
             <div className="border-t border-gray-200 pt-6">
-              <h4 className="font-medium text-gray-900 mb-4">Resolve Dispute</h4>
+              <h4 className="font-medium text-gray-900 mb-4">{t('admin.resolveDispute')}</h4>
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Resolution</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.resolution')}</label>
                   <select
                     value={resolutionStatus}
                     onChange={(e) => setResolutionStatus(e.target.value as 'RESOLVED' | 'REJECTED')}
                     className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="RESOLVED">Resolve - Approve customer claim</option>
-                    <option value="REJECTED">Reject - Deny customer claim</option>
+                    <option value="RESOLVED">{t('admin.approveCustomerClaim')}</option>
+                    <option value="REJECTED">{t('admin.denyCustomerClaim')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Resolution Notes</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.resolutionNotes')}</label>
                   <textarea
                     value={resolutionNotes}
                     onChange={(e) => setResolutionNotes(e.target.value)}
                     rows={3}
                     className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Explain the resolution..."
+                    placeholder={t('admin.explainResolution')}
                   />
                 </div>
 
@@ -1163,13 +1171,13 @@ function DisputeModal({
                         className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                       />
                       <label htmlFor="issueRefund" className="ml-2 block text-sm text-gray-900">
-                        Issue refund to customer
+                        {t('admin.issueRefundToCustomer')}
                       </label>
                     </div>
 
                     {issueRefund && (
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Refund Amount (AZN)</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.refundAmountAZN')}</label>
                         <input
                           type="number"
                           value={refundAmount}
@@ -1188,7 +1196,7 @@ function DisputeModal({
                   disabled={processing || !resolutionNotes}
                   className="w-full px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 disabled:opacity-50"
                 >
-                  {processing ? 'Processing...' : 'Submit Resolution'}
+                  {processing ? t('admin.processing') + '...' : t('admin.submitResolution')}
                 </button>
               </div>
             </div>
@@ -1197,11 +1205,11 @@ function DisputeModal({
           {/* Resolution Info (if already resolved) */}
           {dispute.status === 'RESOLVED' || dispute.status === 'REJECTED' ? (
             <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-              <h4 className="font-medium text-green-900 mb-2">Resolution</h4>
+              <h4 className="font-medium text-green-900 mb-2">{t('admin.resolution')}</h4>
               <div className="text-sm text-green-800">{dispute.resolutionNotes}</div>
               {dispute.resolvedAt && (
                 <div className="text-xs text-green-600 mt-2">
-                  Resolved on {new Date(dispute.resolvedAt).toLocaleString('az-AZ')}
+                  {t('admin.resolvedOn')} {new Date(dispute.resolvedAt).toLocaleString('az-AZ')}
                 </div>
               )}
             </div>
@@ -1213,7 +1221,7 @@ function DisputeModal({
             onClick={onClose}
             className="w-full px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
-            Close
+            {t('common.close')}
           </button>
         </div>
       </div>
