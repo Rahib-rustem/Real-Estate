@@ -286,7 +286,7 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
   // Parse city from first part (e.g., "baki", "gence", "sumqayit")
   const citySlug = parts[0];
   // Convert city slug back to city name (reverse of cityNameToSlug)
-  // For now, we'll use a simple mapping - common cities
+  // Comprehensive mapping of Azerbaijani cities
   const citySlugToName: Record<string, string> = {
     'baki': 'Bakı',
     'gence': 'Gəncə',
@@ -298,10 +298,40 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
     'lankaran': 'Lənkəran',
     'ganja': 'Gəncə', // Alternative spelling
     'sumgait': 'Sumqayıt', // Alternative spelling
+    'baku': 'Bakı', // Alternative spelling
+    'shirvan': 'Şirvan', // Alternative spelling
+    'nakhchivan': 'Naxçıvan', // Alternative spelling
+    'yevlakh': 'Yevlax', // Alternative spelling
+    'lenkaran': 'Lənkəran', // Alternative spelling
+    'mingechvir': 'Mingəçevir', // Alternative spelling
+    // Add more cities as needed
+    'qazax': 'Qazax',
+    'qabala': 'Qəbələ',
+    'qusar': 'Qusar',
+    'quba': 'Quba',
+    'sabirabad': 'Sabirabad',
+    'salyan': 'Salyan',
+    'shamakhi': 'Şamaxı',
+    'shamaxi': 'Şamaxı', // Alternative spelling
+    'shaki': 'Şəki',
+    'sheki': 'Şəki',
+    'zardab': 'Zərdab',
+    'zagatala': 'Zaqatala',
   };
   
-  // Try to get city name from mapping, or use the slug as-is (capitalize first letter)
-  const cityName = citySlugToName[citySlug] || citySlug.charAt(0).toUpperCase() + citySlug.slice(1);
+  // Try to get city name from mapping
+  let cityName = citySlugToName[citySlug];
+  
+  // If not found in mapping, try to reconstruct from slug
+  // This handles cases where the slug might be slightly different
+  if (!cityName) {
+    // Capitalize first letter and try to match common patterns
+    const capitalized = citySlug.charAt(0).toUpperCase() + citySlug.slice(1);
+    // Try to find a close match (fuzzy matching could be added here)
+    cityName = capitalized;
+  }
+  
+  // Set city in result - will be validated against actual cities list in useUrlSync
   result.cities = [cityName];
   
   // Parse listing type

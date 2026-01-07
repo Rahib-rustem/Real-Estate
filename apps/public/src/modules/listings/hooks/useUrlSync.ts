@@ -51,25 +51,40 @@ export const useUrlSync = (
     // Check if pathname has at least 3 parts (city/listingType/category)
     const pathParts = pathname.split('/').filter(Boolean);
     if (pathname && pathname !== '/' && pathParts.length >= 3) {
-      // Get query params from searchParams (Next.js hook) or window.location.search as fallback
-      const search = searchParams ? `?${searchParams.toString()}` : (typeof window !== 'undefined' ? window.location.search : '');
-      const parsed = parsePathname(pathname, search);
-      if (parsed.listingTypeFilter !== undefined) {
-        setListingTypeFilter(parsed.listingTypeFilter);
+      try {
+        // Get query params from searchParams (Next.js hook) or window.location.search as fallback
+        const search = searchParams ? `?${searchParams.toString()}` : (typeof window !== 'undefined' ? window.location.search : '');
+        const parsed = parsePathname(pathname, search);
+        if (parsed.listingTypeFilter !== undefined) {
+          setListingTypeFilter(parsed.listingTypeFilter);
+        }
+        // Clean cities array - remove any UUIDs that might have been added
+        const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const cleanedParsed = { ...parsed };
+        if (cleanedParsed.cities) {
+          cleanedParsed.cities = cleanedParsed.cities.filter((city: string) => !uuidPattern.test(city));
+          // Validate parsed city name - if empty or invalid, keep existing cities
+          if (cleanedParsed.cities.length === 0 || !cleanedParsed.cities[0]) {
+            delete cleanedParsed.cities;
+          }
+        }
+        setFilter(prev => {
+          // Also clean existing cities array
+          const cleanPrevCities = (prev.cities || []).filter((c) => !uuidPattern.test(c));
+          // Use parsed cities if valid, otherwise keep existing
+          const finalCities = cleanedParsed.cities && cleanedParsed.cities.length > 0 
+            ? cleanedParsed.cities 
+            : cleanPrevCities;
+          return { ...prev, ...cleanedParsed, cities: finalCities };
+        });
+        isInitialFilterSetRef.current = true;
+        setUrlParsed(true);
+      } catch (error) {
+        console.error('[useUrlSync] Error parsing pathname:', error);
+        // On error, keep existing filter state and mark as parsed to prevent infinite loops
+        isInitialFilterSetRef.current = true;
+        setUrlParsed(true);
       }
-      // Clean cities array - remove any UUIDs that might have been added
-      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      const cleanedParsed = { ...parsed };
-      if (cleanedParsed.cities) {
-        cleanedParsed.cities = cleanedParsed.cities.filter((city: string) => !uuidPattern.test(city));
-      }
-      setFilter(prev => {
-        // Also clean existing cities array
-        const cleanPrevCities = (prev.cities || []).filter((c) => !uuidPattern.test(c));
-        return { ...prev, ...cleanedParsed, cities: cleanedParsed.cities || cleanPrevCities };
-      });
-      isInitialFilterSetRef.current = true;
-      setUrlParsed(true);
     }
   }, [pathname, searchParams, setFilter, setListingTypeFilter, isInitialFilterSetRef]);
 
