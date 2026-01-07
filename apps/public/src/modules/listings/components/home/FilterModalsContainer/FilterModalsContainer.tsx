@@ -37,6 +37,8 @@ interface FilterModalsContainerProps {
   setIsClosingModal: (value: boolean) => void;
   updateUrl: (newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null, skipNavigation?: boolean) => void;
   loadListings: (page: number, append: boolean) => Promise<void>;
+  totalCount?: number;
+  loading?: boolean;
 }
 
 export function FilterModalsContainer({
@@ -69,6 +71,8 @@ export function FilterModalsContainer({
   setIsClosingModal,
   updateUrl,
   loadListings,
+  totalCount,
+  loading,
 }: FilterModalsContainerProps) {
   // Use ref to store latest filter state to avoid stale closures
   const filterRef = useRef(filter);
@@ -153,6 +157,9 @@ export function FilterModalsContainer({
             setDistricts={setDistricts}
             setTownships={setTownships}
             updateUrl={updateUrl}
+            totalCount={totalCount}
+            loadListings={loadListings}
+            loading={loading}
             onModalClose={() => {
               // Use refs to get the latest filter state (avoids stale closures)
               const latestFilter = filterRef.current;

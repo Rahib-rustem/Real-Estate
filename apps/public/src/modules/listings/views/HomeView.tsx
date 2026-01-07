@@ -166,6 +166,8 @@ export default function HomeView() {
         setIsClosingModal={setIsClosingModal}
         updateUrl={updateUrl}
         loadListings={listingsState.loadListings}
+        totalCount={listingsState.totalCount}
+        loading={listingsState.loading}
       />
     </div>
   );

@@ -47,8 +47,10 @@ export const useUrlSync = (
       return;
     }
 
-    // Parse dynamic pathname like /baki/alqi-satqi/menziller/yeni-tikili/2-otaqli
-    if (pathname && pathname.startsWith('/baki/')) {
+    // Parse dynamic pathname like /baki/alqi-satqi/menziller/yeni-tikili/2-otaqli or /gence/alqi-satqi/...
+    // Check if pathname has at least 3 parts (city/listingType/category)
+    const pathParts = pathname.split('/').filter(Boolean);
+    if (pathname && pathname !== '/' && pathParts.length >= 3) {
       // Get query params from searchParams (Next.js hook) or window.location.search as fallback
       const search = searchParams ? `?${searchParams.toString()}` : (typeof window !== 'undefined' ? window.location.search : '');
       const parsed = parsePathname(pathname, search);

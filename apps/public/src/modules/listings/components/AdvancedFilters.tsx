@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect, useRef } from 'react';
 import { PropertyCategory } from '@apartments/shared';
 import { FilterState } from '../types';
 import { ROOM_OPTIONS } from '../constants';
@@ -24,6 +25,9 @@ interface AdvancedFiltersProps {
   setTownships: (townships: Township[]) => void;
   updateUrl: (newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null, skipNavigation?: boolean) => void;
   onModalClose?: () => void;
+  totalCount?: number;
+  loadListings: (page: number, append: boolean) => Promise<void>;
+  loading?: boolean;
 }
 
 export const AdvancedFilters = ({
@@ -45,7 +49,53 @@ export const AdvancedFilters = ({
   setTownships,
   updateUrl,
   onModalClose,
+  totalCount = 0,
+  loadListings,
+  loading = false,
 }: AdvancedFiltersProps) => {
+  const [modalCount, setModalCount] = useState(totalCount);
+  const countFetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isFetchingCountRef = useRef(false);
+
+  // Sync modal count with totalCount when it changes
+  useEffect(() => {
+    setModalCount(totalCount);
+  }, [totalCount]);
+
+  // Function to fetch count immediately when filters change
+  const fetchCount = async () => {
+    if (isFetchingCountRef.current) return;
+    
+    isFetchingCountRef.current = true;
+    try {
+      // Fetch page 1 to get the count (we only need the total, not the data)
+      await loadListings(1, false);
+      // The count will be updated via totalCount prop
+    } catch (err) {
+      console.error('Failed to fetch count:', err);
+    } finally {
+      isFetchingCountRef.current = false;
+    }
+  };
+
+  // Debounced count fetch when filter changes
+  useEffect(() => {
+    if (countFetchTimeoutRef.current) {
+      clearTimeout(countFetchTimeoutRef.current);
+    }
+    
+    countFetchTimeoutRef.current = setTimeout(() => {
+      fetchCount();
+    }, 300); // 300ms debounce
+
+    return () => {
+      if (countFetchTimeoutRef.current) {
+        clearTimeout(countFetchTimeoutRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, listingTypeFilter]);
+
   if (!showFilters) return null;
 
   return (
@@ -732,9 +782,16 @@ export const AdvancedFilters = ({
               }
               setShowFilters(false);
             }}
-            className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg"
+            disabled={loading}
+            className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Elanları göstər
+            {loading ? (
+              'Yüklənir...'
+            ) : modalCount > 0 ? (
+              `${modalCount} elanı göstər`
+            ) : (
+              'Elanları göstər'
+            )}
           </button>
         </div>
       </div>

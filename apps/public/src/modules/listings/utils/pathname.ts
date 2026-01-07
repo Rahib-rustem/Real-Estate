@@ -33,6 +33,30 @@ export const getRoomsPath = (rooms?: (number | '5+')[]): string | null => {
   return null;
 };
 
+// Convert city name to URL slug format
+// Examples: "Bakı" → "baki", "Gəncə" → "gence", "Sumqayıt" → "sumqayit"
+const cityNameToSlug = (cityName: string): string => {
+  if (!cityName) return 'baki'; // Default to Bakı
+  
+  // Filter out UUIDs (city IDs)
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (uuidPattern.test(cityName)) {
+    return 'baki'; // If it's a UUID, default to Bakı
+  }
+  
+  // Convert to lowercase and replace Azerbaijani characters
+  return cityName
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .replace(/ə/g, 'e')
+    .replace(/ö/g, 'o')
+    .replace(/ü/g, 'u')
+    .replace(/ğ/g, 'g')
+    .replace(/ş/g, 's')
+    .replace(/ç/g, 'c')
+    .trim();
+};
+
 // Build pathname and query params from filters
 // Returns '/' for default filters, otherwise builds pathname like /baki/alqi-satqi/menziller/yeni-tikili/2-otaqli
 export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | 'rent' | null): { pathname: string; query?: string } => {
@@ -52,21 +76,29 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
   const hasRenovationFilter = filter.renovation && filter.renovation !== 'any';
   const hasOtherFilters = filter.hasTitleDeed || filter.hasMortgage || filter.onlyDevelopers || hasRenovationFilter;
   
-  // If all filters are defaults (sale, apartments, no buildingType, no rooms, no price, no floor filters, no other filters), return root
+  // Get city from filter, default to 'baki' if no city selected
+  const selectedCity = filter.cities && filter.cities.length > 0 
+    ? filter.cities[0] // Use first selected city
+    : 'Bakı'; // Default to Bakı
+  const city = cityNameToSlug(selectedCity);
+  
+  // Check if a non-default city is selected (not Bakı)
+  const hasNonDefaultCity = filter.cities && filter.cities.length > 0 && cityNameToSlug(filter.cities[0]) !== 'baki';
+  
+  // If all filters are defaults (sale, apartments, no buildingType, no rooms, no price, no floor filters, no other filters, and city is Bakı or not set), return root
   const isDefault = currentListingType === 'sale' && 
                     currentCategory === PropertyCategory.APARTMENTS && 
                     !hasBuildingType && 
                     !hasRooms &&
                     !hasPrice &&
                     !hasFloorFilters &&
-                    !hasOtherFilters;
+                    !hasOtherFilters &&
+                    !hasNonDefaultCity; // If a non-Bakı city is selected, it's not default
   
   // If default and no price, return root
   if (isDefault) {
     return { pathname: '/' };
   }
-  
-  const city = 'baki'; // Default city
   const listingTypePath = getListingTypePath(currentListingType);
   
   // Special handling: if propertyCategory is NEW_CONSTRUCTION, it should be under menziller/yeni-tikili
@@ -250,6 +282,27 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
     
     return defaultResult;
   }
+  
+  // Parse city from first part (e.g., "baki", "gence", "sumqayit")
+  const citySlug = parts[0];
+  // Convert city slug back to city name (reverse of cityNameToSlug)
+  // For now, we'll use a simple mapping - common cities
+  const citySlugToName: Record<string, string> = {
+    'baki': 'Bakı',
+    'gence': 'Gəncə',
+    'sumqayit': 'Sumqayıt',
+    'mingecevir': 'Mingəçevir',
+    'sirvan': 'Şirvan',
+    'naxcivan': 'Naxçıvan',
+    'yevlax': 'Yevlax',
+    'lankaran': 'Lənkəran',
+    'ganja': 'Gəncə', // Alternative spelling
+    'sumgait': 'Sumqayıt', // Alternative spelling
+  };
+  
+  // Try to get city name from mapping, or use the slug as-is (capitalize first letter)
+  const cityName = citySlugToName[citySlug] || citySlug.charAt(0).toUpperCase() + citySlug.slice(1);
+  result.cities = [cityName];
   
   // Parse listing type
   const listingTypePart = parts[1];
