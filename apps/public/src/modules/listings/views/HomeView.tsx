@@ -164,6 +164,8 @@ export default function HomeView() {
         landmarks={landmarks}
         isModalClosingRef={isModalClosingRef}
         setIsClosingModal={setIsClosingModal}
+        updateUrl={updateUrl}
+        loadListings={listingsState.loadListings}
       />
     </div>
   );

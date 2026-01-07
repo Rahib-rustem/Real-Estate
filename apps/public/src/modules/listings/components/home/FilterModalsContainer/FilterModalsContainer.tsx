@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useRef, useEffect } from 'react';
 import { getDistrictsByCity, getTownshipsByCity, getTownshipsByDistrict } from '@/shared/libs/api';
 import type { FilterState } from '../../../types';
 
@@ -35,6 +35,8 @@ interface FilterModalsContainerProps {
   landmarks: any[];
   isModalClosingRef: React.MutableRefObject<boolean>;
   setIsClosingModal: (value: boolean) => void;
+  updateUrl: (newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null, skipNavigation?: boolean) => void;
+  loadListings: (page: number, append: boolean) => Promise<void>;
 }
 
 export function FilterModalsContainer({
@@ -65,7 +67,22 @@ export function FilterModalsContainer({
   landmarks,
   isModalClosingRef,
   setIsClosingModal,
+  updateUrl,
+  loadListings,
 }: FilterModalsContainerProps) {
+  // Use ref to store latest filter state to avoid stale closures
+  const filterRef = useRef(filter);
+  const listingTypeFilterRef = useRef(listingTypeFilter);
+  
+  // Keep refs in sync with props
+  useEffect(() => {
+    filterRef.current = filter;
+  }, [filter]);
+  
+  useEffect(() => {
+    listingTypeFilterRef.current = listingTypeFilter;
+  }, [listingTypeFilter]);
+  
   return (
     <>
       {/* Lazy-loaded modals with Suspense for better performance */}
@@ -135,16 +152,30 @@ export function FilterModalsContainer({
             setBakuCityId={setBakuCityId}
             setDistricts={setDistricts}
             setTownships={setTownships}
+            updateUrl={updateUrl}
             onModalClose={() => {
-              // Set flag to prevent API calls when modal closes
-              isModalClosingRef.current = true;
-              // Set flag to use replaceState instead of push (to avoid navigation/reload)
+              // Use refs to get the latest filter state (avoids stale closures)
+              const latestFilter = filterRef.current;
+              const latestListingTypeFilter = listingTypeFilterRef.current;
+              
+              // Update URL first with replaceState (to avoid navigation/reload)
               setIsClosingModal(true);
-              // Reset flags after URL update completes (2 seconds should be enough)
+              updateUrl(latestFilter, latestListingTypeFilter, true);
+              
+              // Set flag to prevent duplicate API calls
+              isModalClosingRef.current = true;
+              
+              // After URL is updated, trigger API call and reset flags
               setTimeout(() => {
+                // Reset flags
                 isModalClosingRef.current = false;
                 setIsClosingModal(false);
-              }, 2000);
+                
+                // Trigger API call to fetch filtered data
+                loadListings(1, false).catch((err) => {
+                  console.error('Failed to load listings after filter:', err);
+                });
+              }, 100);
             }}
           />
         </Suspense>

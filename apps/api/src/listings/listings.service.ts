@@ -586,16 +586,33 @@ export class ListingsService {
 
       // Property details filters (from JSONB property_details column - use snake_case for database column)
       // Handle room count filtering - single or multiple
-      if (filters.roomCount !== undefined) {
-        // Single room count
+      const hasMinRoomCount = (filters as any).minRoomCount !== undefined;
+      const hasRoomCounts = filters.roomCounts && filters.roomCounts.length > 0;
+      
+      if (filters.roomCount !== undefined && !hasMinRoomCount) {
+        // Single room count (and no "5+")
         queryBuilder.andWhere("listing.property_details->>'roomCount' = :roomCount", {
           roomCount: filters.roomCount.toString(),
         });
-      } else if (filters.roomCounts && filters.roomCounts.length > 0) {
-        // Multiple room counts - use IN clause
-        queryBuilder.andWhere("listing.property_details->>'roomCount' IN (:...roomCounts)", {
-          roomCounts: filters.roomCounts.map(rc => rc.toString()),
-        });
+      } else if (hasRoomCounts || hasMinRoomCount) {
+        // Multiple room counts or "5+" - build OR condition
+        const conditions: string[] = [];
+        const params: any = {};
+        
+        if (hasRoomCounts) {
+          conditions.push("listing.property_details->>'roomCount' IN (:...roomCounts)");
+          params.roomCounts = filters.roomCounts!.map((rc) => rc.toString());
+        }
+        
+        if (hasMinRoomCount) {
+          conditions.push("CAST(listing.property_details->>'roomCount' AS INTEGER) >= :minRoomCount");
+          params.minRoomCount = (filters as any).minRoomCount;
+        }
+        
+        // Combine with OR
+        if (conditions.length > 0) {
+          queryBuilder.andWhere(`(${conditions.join(' OR ')})`, params);
+        }
       }
 
       if (filters.minArea !== undefined) {
@@ -635,9 +652,22 @@ export class ListingsService {
       }
 
       if (filters.renovationStatus) {
-        queryBuilder.andWhere("listing.property_details->>'renovationStatus' = :renovationStatus", {
-          renovationStatus: filters.renovationStatus,
-        });
+        console.log('[ListingsService] Filtering by renovationStatus:', filters.renovationStatus);
+        // Handle both explicit 'renovated' and NULL/undefined cases
+        // If filtering for 'renovated', also include listings where renovationStatus is NULL (defaults to renovated)
+        if (filters.renovationStatus === 'renovated') {
+          queryBuilder.andWhere(
+            "(listing.property_details->>'renovationStatus' = :renovationStatus OR listing.property_details->>'renovationStatus' IS NULL)",
+            {
+              renovationStatus: filters.renovationStatus,
+            }
+          );
+        } else {
+          // For 'not_renovated', only match explicit values
+          queryBuilder.andWhere("listing.property_details->>'renovationStatus' = :renovationStatus", {
+            renovationStatus: filters.renovationStatus,
+          });
+        }
       }
 
       if (filters.hasTitleDeed !== undefined) {

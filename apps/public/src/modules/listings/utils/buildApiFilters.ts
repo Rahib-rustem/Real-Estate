@@ -10,6 +10,7 @@ export const buildApiFilters = (
 ) => {
   // Get numeric rooms only (filter out '5+')
   const numericRooms = filter.rooms?.filter((r): r is number => typeof r === 'number') || [];
+  const hasFivePlus = filter.rooms?.includes('5+') || false;
   
   const apiFilters: any = {
     page,
@@ -28,9 +29,11 @@ export const buildApiFilters = (
     buildingType: filter.buildingType || undefined,
     // Handle room count: single value or multiple
     // If single numeric room, use roomCount
-    roomCount: numericRooms.length === 1 ? numericRooms[0] : undefined,
+    roomCount: numericRooms.length === 1 && !hasFivePlus ? numericRooms[0] : undefined,
     // Multiple room counts - send all numeric values
-    roomCounts: numericRooms.length > 1 ? numericRooms : undefined,
+    roomCounts: numericRooms.length > 1 && !hasFivePlus ? numericRooms : undefined,
+    // Handle "5+" as minRoomCount >= 5
+    minRoomCount: hasFivePlus ? 5 : undefined,
     minArea: filter.minArea,
     maxArea: filter.maxArea,
     minLandAreaSot: filter.minLandAreaSot,
@@ -72,6 +75,14 @@ export const buildApiFilters = (
       roomCount: apiFilters.roomCount,
       roomCounts: apiFilters.roomCounts,
       filterStateRooms: filter.rooms
+    });
+  }
+
+  // Debug logging for renovation filter
+  if (apiFilters.renovationStatus !== undefined) {
+    console.log('[buildApiFilters] Renovation filter:', {
+      renovationStatus: apiFilters.renovationStatus,
+      filterStateRenovation: filter.renovation
     });
   }
 

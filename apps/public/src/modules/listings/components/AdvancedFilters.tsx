@@ -22,6 +22,7 @@ interface AdvancedFiltersProps {
   setBakuCityId: (id: string) => void;
   setDistricts: (districts: District[]) => void;
   setTownships: (townships: Township[]) => void;
+  updateUrl: (newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null, skipNavigation?: boolean) => void;
   onModalClose?: () => void;
 }
 
@@ -42,6 +43,7 @@ export const AdvancedFilters = ({
   setBakuCityId,
   setDistricts,
   setTownships,
+  updateUrl,
   onModalClose,
 }: AdvancedFiltersProps) => {
   if (!showFilters) return null;
@@ -599,23 +601,48 @@ export const AdvancedFilters = ({
               </div>
               <div className="flex gap-2">
                 <button
-                  onClick={() => setFilter((p) => ({ ...p, excludeFirstFloor: !p.excludeFirstFloor }))}
+                  onClick={() => {
+                    setFilter((p) => {
+                      // If "Yalnız ən üst" is selected, don't allow "1-ci olmasın"
+                      if (p.onlyTopFloor) return p;
+                      return { ...p, excludeFirstFloor: !p.excludeFirstFloor };
+                    });
+                  }}
+                  disabled={filter.onlyTopFloor}
                   className={`px-4 py-2 rounded-lg border font-semibold ${
                     filter.excludeFirstFloor ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  }`}
+                  } ${filter.onlyTopFloor ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   1-ci olmasın
                 </button>
                 <button
-                  onClick={() => setFilter((p) => ({ ...p, excludeTopFloor: !p.excludeTopFloor }))}
+                  onClick={() => {
+                    setFilter((p) => {
+                      // If "Yalnız ən üst" is selected, don't allow "Ən üst olmasın"
+                      if (p.onlyTopFloor) return p;
+                      return { ...p, excludeTopFloor: !p.excludeTopFloor };
+                    });
+                  }}
+                  disabled={filter.onlyTopFloor}
                   className={`px-4 py-2 rounded-lg border font-semibold ${
                     filter.excludeTopFloor ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  }`}
+                  } ${filter.onlyTopFloor ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   Ən üst olmasın
                 </button>
                 <button
-                  onClick={() => setFilter((p) => ({ ...p, onlyTopFloor: !p.onlyTopFloor }))}
+                  onClick={() => {
+                    setFilter((p) => {
+                      const newOnlyTopFloor = !p.onlyTopFloor;
+                      // If "Yalnız ən üst" is selected, remove "1-ci olmasın" and "Ən üst olmasın"
+                      return {
+                        ...p,
+                        onlyTopFloor: newOnlyTopFloor,
+                        excludeFirstFloor: newOnlyTopFloor ? false : p.excludeFirstFloor,
+                        excludeTopFloor: newOnlyTopFloor ? false : p.excludeTopFloor,
+                      };
+                    });
+                  }}
                   className={`px-4 py-2 rounded-lg border font-semibold ${
                     filter.onlyTopFloor ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}

@@ -45,12 +45,21 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
   const hasPrice = (filter.minPrice !== undefined && filter.minPrice !== null) || 
                    (filter.maxPrice !== undefined && filter.maxPrice !== null);
   
-  // If all filters are defaults (sale, apartments, no buildingType, no rooms, no price), return root
+  // Check if we have floor filters
+  const hasFloorFilters = filter.excludeFirstFloor || filter.excludeTopFloor || filter.onlyTopFloor;
+  
+  // Check if we have other filters (bill of sale, mortgage, only developers, renovation)
+  const hasRenovationFilter = filter.renovation && filter.renovation !== 'any';
+  const hasOtherFilters = filter.hasTitleDeed || filter.hasMortgage || filter.onlyDevelopers || hasRenovationFilter;
+  
+  // If all filters are defaults (sale, apartments, no buildingType, no rooms, no price, no floor filters, no other filters), return root
   const isDefault = currentListingType === 'sale' && 
                     currentCategory === PropertyCategory.APARTMENTS && 
                     !hasBuildingType && 
                     !hasRooms &&
-                    !hasPrice;
+                    !hasPrice &&
+                    !hasFloorFilters &&
+                    !hasOtherFilters;
   
   // If default and no price, return root
   if (isDefault) {
@@ -86,14 +95,22 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
   
   // Handle rooms: single room in pathname, multiple in query params
   if (filter.rooms && filter.rooms.length > 0) {
-    if (filter.rooms.length === 1 && typeof filter.rooms[0] === 'number') {
+    if (filter.rooms.length === 1) {
       // Single room count in pathname
-      pathname += `/${filter.rooms[0]}-otaqli`;
+      if (typeof filter.rooms[0] === 'number') {
+        pathname += `/${filter.rooms[0]}-otaqli`;
+      } else if (filter.rooms[0] === '5+') {
+        // Handle "5+" as "5-otaqli" in pathname (like bina.az)
+        pathname += '/5-otaqli';
+      }
     } else {
       // Multiple room counts in query params
       filter.rooms.forEach((room) => {
         if (typeof room === 'number') {
           queryParams.push(`room_ids[]=${room}`);
+        } else if (room === '5+') {
+          // Handle "5+" in query params
+          queryParams.push(`room_ids[]=5+`);
         }
       });
     }
@@ -106,6 +123,44 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
   if (filter.maxPrice !== undefined && filter.maxPrice !== null) {
     queryParams.push(`price_to=${filter.maxPrice}`);
   }
+  
+  // Handle floor filters: add to query params (like bina.az)
+  // excludeFirstFloor (1-ci olmasın) → floor_first=false
+  if (filter.excludeFirstFloor) {
+    queryParams.push(`floor_first=false`);
+  }
+  // excludeTopFloor (Ən üst olmasın) → floor_last=false
+  if (filter.excludeTopFloor) {
+    queryParams.push(`floor_last=false`);
+  }
+  // onlyTopFloor (Yalnız ən üst) → floor_last=true
+  if (filter.onlyTopFloor) {
+    queryParams.push(`floor_last=true`);
+  }
+  
+  // Handle other filters: add to query params (like bina.az)
+  // hasTitleDeed (Çıxarış var) → has_bill_of_sale=true
+  if (filter.hasTitleDeed) {
+    queryParams.push(`has_bill_of_sale=true`);
+  }
+  // hasMortgage (İpoteka var) → has_mortgage=true
+  if (filter.hasMortgage) {
+    queryParams.push(`has_mortgage=true`);
+  }
+  // onlyDevelopers (Yalnız tikinti şirkətləri) → only_residences=true
+  if (filter.onlyDevelopers) {
+    queryParams.push(`only_residences=true`);
+  }
+  // renovation (Təmirli/Təmirsiz) → has_repair=true/false
+  // Təmirli (renovated) → has_repair=true
+  // Təmirsiz (not_renovated) → has_repair=false
+  // Fərqi yoxdur (any) → no parameter (removed)
+  if (filter.renovation === 'renovated') {
+    queryParams.push(`has_repair=true`);
+  } else if (filter.renovation === 'not_renovated') {
+    queryParams.push(`has_repair=false`);
+  }
+  // If renovation is 'any', we don't add the parameter (it's removed)
   
   const query = queryParams.length > 0 ? `?${queryParams.join('&')}` : undefined;
   return { pathname, query };
@@ -130,9 +185,12 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
       const roomIds = urlParams.getAll('room_ids[]');
       if (roomIds.length > 0) {
         defaultResult.rooms = roomIds.map(id => {
+          if (id === '5+') {
+            return '5+' as any;
+          }
           const num = parseInt(id);
           return isNaN(num) ? null : num;
-        }).filter((r): r is number => r !== null);
+        }).filter((r): r is number | '5+' => r !== null);
       }
       
       // Parse price_from and price_to
@@ -149,6 +207,44 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
         if (!isNaN(maxPrice)) {
           defaultResult.maxPrice = maxPrice;
         }
+      }
+      
+      // Parse floor filters (like bina.az)
+      const floorFirst = urlParams.get('floor_first');
+      const floorLast = urlParams.get('floor_last');
+      if (floorFirst === 'false') {
+        defaultResult.excludeFirstFloor = true;
+      }
+      if (floorLast === 'false') {
+        defaultResult.excludeTopFloor = true;
+      } else if (floorLast === 'true') {
+        defaultResult.onlyTopFloor = true;
+        // If "Yalnız ən üst" is selected, remove "1-ci olmasın"
+        defaultResult.excludeFirstFloor = false;
+        defaultResult.excludeTopFloor = false;
+      }
+      
+      // Parse other filters (like bina.az)
+      // has_bill_of_sale=true → hasTitleDeed
+      if (urlParams.get('has_bill_of_sale') === 'true') {
+        defaultResult.hasTitleDeed = true;
+      }
+      // has_mortgage=true → hasMortgage
+      if (urlParams.get('has_mortgage') === 'true') {
+        defaultResult.hasMortgage = true;
+      }
+      // only_residences=true → onlyDevelopers
+      if (urlParams.get('only_residences') === 'true') {
+        defaultResult.onlyDevelopers = true;
+      }
+      // has_repair=true → renovation='renovated' (Təmirli)
+      // has_repair=false → renovation='not_renovated' (Təmirsiz)
+      // If parameter is not present → renovation='any' (Fərqi yoxdur)
+      const hasRepair = urlParams.get('has_repair');
+      if (hasRepair === 'true') {
+        defaultResult.renovation = 'renovated';
+      } else if (hasRepair === 'false') {
+        defaultResult.renovation = 'not_renovated';
       }
     }
     
@@ -190,7 +286,7 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
   }
   
   // Parse additional parts
-  const roomsFromPath: number[] = [];
+  const roomsFromPath: (number | '5+')[] = [];
   if (parts.length > 3) {
     for (let i = 3; i < parts.length; i++) {
       const part = parts[i];
@@ -201,11 +297,17 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
       } else if (part === 'yeni-tikili') {
         result.buildingType = 'new';
       }
-      // Check for rooms (e.g., "3-otaqli")
+      // Check for rooms (e.g., "3-otaqli" or "5-otaqli" for "5+")
       else if (part.includes('-otaqli')) {
-        const roomCount = parseInt(part.split('-')[0]);
+        const roomCountStr = part.split('-')[0];
+        const roomCount = parseInt(roomCountStr);
         if (!isNaN(roomCount)) {
-          roomsFromPath.push(roomCount);
+          // If it's "5-otaqli", treat it as "5+" (5 or more)
+          if (roomCount === 5) {
+            roomsFromPath.push('5+' as any);
+          } else {
+            roomsFromPath.push(roomCount);
+          }
         }
       }
     }
@@ -218,18 +320,21 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
     if (roomIds.length > 0) {
       // Combine rooms from pathname and query params
       const roomsFromQuery = roomIds.map(id => {
+        if (id === '5+') {
+          return '5+' as any;
+        }
         const num = parseInt(id);
         return isNaN(num) ? null : num;
-      }).filter((r): r is number => r !== null);
+      }).filter((r): r is number | '5+' => r !== null);
       
       // Merge with rooms from pathname (avoid duplicates)
       const allRooms = [...new Set([...roomsFromPath, ...roomsFromQuery])];
       if (allRooms.length > 0) {
-        result.rooms = allRooms;
+        result.rooms = allRooms as (number | '5+')[];
       }
     } else if (roomsFromPath.length > 0) {
       // Only rooms from pathname
-      result.rooms = roomsFromPath;
+      result.rooms = roomsFromPath as (number | '5+')[];
     }
     
     // Parse price_from and price_to
@@ -246,6 +351,44 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
       if (!isNaN(maxPrice)) {
         result.maxPrice = maxPrice;
       }
+    }
+    
+    // Parse floor filters (like bina.az)
+    const floorFirst = urlParams.get('floor_first');
+    const floorLast = urlParams.get('floor_last');
+    if (floorFirst === 'false') {
+      result.excludeFirstFloor = true;
+    }
+    if (floorLast === 'false') {
+      result.excludeTopFloor = true;
+    } else if (floorLast === 'true') {
+      result.onlyTopFloor = true;
+      // If "Yalnız ən üst" is selected, remove "1-ci olmasın"
+      result.excludeFirstFloor = false;
+      result.excludeTopFloor = false;
+    }
+    
+    // Parse other filters (like bina.az)
+    // has_bill_of_sale=true → hasTitleDeed
+    if (urlParams.get('has_bill_of_sale') === 'true') {
+      result.hasTitleDeed = true;
+    }
+    // has_mortgage=true → hasMortgage
+    if (urlParams.get('has_mortgage') === 'true') {
+      result.hasMortgage = true;
+    }
+    // only_residences=true → onlyDevelopers
+    if (urlParams.get('only_residences') === 'true') {
+      result.onlyDevelopers = true;
+    }
+    // has_repair=true → renovation='renovated' (Təmirli)
+    // has_repair=false → renovation='not_renovated' (Təmirsiz)
+    // If parameter is not present → renovation='any' (Fərqi yoxdur)
+    const hasRepair = urlParams.get('has_repair');
+    if (hasRepair === 'true') {
+      result.renovation = 'renovated';
+    } else if (hasRepair === 'false') {
+      result.renovation = 'not_renovated';
     }
   } else if (roomsFromPath.length > 0) {
     // Only rooms from pathname, no query params
