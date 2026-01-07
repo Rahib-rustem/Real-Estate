@@ -22,6 +22,7 @@ interface FilterBarProps {
   updateUrl: (filter: FilterState, listingTypeFilter: 'sale' | 'rent' | null, useReplace?: boolean) => void;
   onLocationClick: () => void;
   onFiltersClick: () => void;
+  filterCount?: number;
 }
 
 export function FilterBar({
@@ -40,6 +41,7 @@ export function FilterBar({
   updateUrl,
   onLocationClick,
   onFiltersClick,
+  filterCount = 0,
 }: FilterBarProps) {
   return (
     <div className="bg-white border-b border-gray-200">
@@ -119,12 +121,17 @@ export function FilterBar({
           
           <button
             onClick={onFiltersClick}
-            className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold flex items-center gap-2"
+            className="group px-4 py-3 rounded-xl border-2 border-gray-200 bg-white font-semibold flex items-center gap-2 relative hover:border-primary-400 hover:bg-primary-50 transition-all duration-200 shadow-sm hover:shadow-md"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h10m-4 6h8" />
+            <svg className="w-5 h-5 text-primary-900 group-hover:text-primary-800 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
             </svg>
-            Filtrlər
+            <span className="text-primary-900">Filtrlər</span>
+            {filterCount > 0 && (
+              <span className="absolute -top-2 -right-2 bg-gradient-to-br from-red-500 to-red-600 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow-lg ring-2 ring-white animate-pulse">
+                {filterCount}
+              </span>
+            )}
           </button>
           
           <button className="px-6 py-3 rounded-xl bg-primary-900 text-white font-semibold">

@@ -16,6 +16,7 @@ interface ListingGridProps {
   totalCount: number;
   onLoadMore: () => void;
   excludePromoted?: boolean; // Exclude VIP/Premium listings when shown in separate sections
+  viewMode?: 'grid' | 'list'; // Grid or list view
 }
 
 export const ListingGrid = ({
@@ -29,6 +30,7 @@ export const ListingGrid = ({
   totalCount,
   onLoadMore,
   excludePromoted = false,
+  viewMode = 'grid',
 }: ListingGridProps) => {
   const { t } = useI18n();
 
@@ -99,9 +101,15 @@ export const ListingGrid = ({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className={
+            viewMode === 'grid'
+              ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'
+              : 'flex flex-col gap-4'
+          }>
             {displayListings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+              <div key={listing.id} className={viewMode === 'list' ? 'w-full' : ''}>
+                <ListingCard listing={listing} />
+              </div>
             ))}
             {loadingMore && (
               <>

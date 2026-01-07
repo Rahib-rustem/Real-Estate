@@ -10,6 +10,7 @@ interface ListingGridContainerProps {
   totalPages: number;
   totalCount: number;
   onLoadMore: () => void;
+  viewMode?: 'grid' | 'list';
 }
 
 export function ListingGridContainer({
@@ -22,6 +23,7 @@ export function ListingGridContainer({
   totalPages,
   totalCount,
   onLoadMore,
+  viewMode = 'grid',
 }: ListingGridContainerProps) {
   return (
     <ListingGrid
@@ -34,6 +36,7 @@ export function ListingGridContainer({
       totalPages={totalPages}
       totalCount={totalCount}
       onLoadMore={onLoadMore}
+      viewMode={viewMode}
     />
   );
 }
