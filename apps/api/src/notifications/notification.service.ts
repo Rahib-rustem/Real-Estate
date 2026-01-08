@@ -249,10 +249,10 @@ Təşəkkürlər!`,
   }
 
   /**
-   * Internal method to send email
+   * Public method to send email
    * Supports SendGrid and AWS SES based on EMAIL_PROVIDER env variable
    */
-  private async sendEmail(notification: EmailNotification): Promise<void> {
+  async sendEmail(notification: EmailNotification): Promise<void> {
     const provider = process.env.EMAIL_PROVIDER || 'log'; // 'sendgrid', 'ses', or 'log'
 
     try {

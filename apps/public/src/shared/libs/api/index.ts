@@ -854,5 +854,29 @@ export async function checkApiHealth(): Promise<{ status: 'ok' | 'error'; messag
   }
 }
 
+// Newsletter functions
+export interface NewsletterSubscriber {
+  id: string;
+  email: string;
+  isActive: boolean;
+  isVerified: boolean;
+  subscriptionSource?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function subscribeNewsletter(email: string, source?: string): Promise<NewsletterSubscriber> {
+  const response = await api.post('/newsletter/subscribe', { email, source });
+  return response.data;
+}
+
+export async function unsubscribeNewsletter(token: string): Promise<void> {
+  await api.post('/newsletter/unsubscribe', { token });
+}
+
+export async function verifyNewsletterEmail(token: string): Promise<void> {
+  await api.get(`/newsletter/verify/${token}`);
+}
+
 // REMOVED: Health check on page load - was causing pending requests
 // Health check is now only called explicitly when needed

@@ -96,6 +96,6 @@ import { PromotionsAdminController } from './controllers/promotions-admin.contro
     AdminGuard,
     PermissionGuard,
   ],
-  exports: [AdminService],
+  exports: [AdminService, AdminGuard, PermissionGuard],
 })
 export class AdminModule {}

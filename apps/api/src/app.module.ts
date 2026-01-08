@@ -15,6 +15,7 @@ import { I18nModule } from './common/i18n/i18n.module';
 import { FavoritesModule } from './favorites/favorites.module';
 import { NotificationModule } from './notifications/notification.module';
 import { ResidentialComplexesModule } from './residential-complexes/residential-complexes.module';
+import { NewsletterModule } from './newsletter/newsletter.module';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
@@ -64,6 +65,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     FavoritesModule,
     NotificationModule,
     ResidentialComplexesModule,
+    NewsletterModule,
   ],
   // Global JWT guard is commented out to allow public endpoints
   // Individual routes can use @UseGuards(JwtAuthGuard) or @Public() decorator

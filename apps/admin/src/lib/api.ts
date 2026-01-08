@@ -1789,3 +1789,44 @@ export async function updateComplexStatus(id: string, status: string): Promise<R
   const response = await api.patch(`/admin/residential-complexes/${id}/status`, { status });
   return response.data;
 }
+
+// Newsletter endpoints
+export interface NewsletterSubscriber {
+  id: string;
+  email: string;
+  isActive: boolean;
+  isVerified: boolean;
+  subscriptionSource?: string;
+  createdAt: string;
+  updatedAt: string;
+  unsubscribedAt?: string;
+  verifiedAt?: string;
+}
+
+export interface NewsletterStats {
+  total: number;
+  active: number;
+  verified: number;
+  unsubscribed: number;
+}
+
+export async function getNewsletterSubscribers(activeOnly?: boolean): Promise<NewsletterSubscriber[]> {
+  const response = await api.get('/newsletter/subscribers', {
+    params: activeOnly ? { activeOnly: 'true' } : {},
+  });
+  return response.data;
+}
+
+export async function getNewsletterStats(): Promise<NewsletterStats> {
+  const response = await api.get('/newsletter/stats');
+  return response.data;
+}
+
+export async function deleteNewsletterSubscriber(id: string): Promise<void> {
+  await api.delete(`/newsletter/subscribers/${id}`);
+}
+
+export async function approveNewsletterSubscriber(id: string): Promise<NewsletterSubscriber> {
+  const response = await api.post(`/newsletter/subscribers/${id}/approve`);
+  return response.data.subscriber;
+}

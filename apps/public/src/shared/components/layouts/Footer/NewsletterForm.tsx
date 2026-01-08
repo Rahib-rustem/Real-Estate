@@ -2,27 +2,33 @@
 
 import { useState } from 'react';
 import { EmailIcon } from './icons/EmailIcon';
+import { subscribeNewsletter } from '@/shared/libs/api';
 
 type NewsletterStatus = 'idle' | 'loading' | 'success' | 'error';
 
 export function NewsletterForm() {
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<NewsletterStatus>('idle');
+  const [errorMessage, setErrorMessage] = useState<string>('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatus('loading');
+    setErrorMessage('');
 
     try {
-      // TODO: Connect to newsletter API endpoint when available
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
+      await subscribeNewsletter(email, 'footer');
       setStatus('success');
       setEmail('');
       setTimeout(() => setStatus('idle'), 3000);
-    } catch (error) {
+    } catch (error: any) {
       setStatus('error');
-      setTimeout(() => setStatus('idle'), 3000);
+      const message = error?.response?.data?.message || error?.message || 'Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.';
+      setErrorMessage(message);
+      setTimeout(() => {
+        setStatus('idle');
+        setErrorMessage('');
+      }, 5000);
     }
   };
 
@@ -71,12 +77,12 @@ export function NewsletterForm() {
             </div>
             {status === 'success' && (
               <p className="text-green-400 text-xs font-medium animate-pulse">
-                Abunə oldunuz! Təşəkkürlər.
+                Təşəkkürlər! Təsdiqləmə linki e-poçt ünvanınıza göndərildi. Zəhmət olmasa e-poçtunuzu yoxlayın.
               </p>
             )}
             {status === 'error' && (
               <p className="text-red-400 text-xs font-medium animate-pulse">
-                Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.
+                {errorMessage || 'Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.'}
               </p>
             )}
           </form>
