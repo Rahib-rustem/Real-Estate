@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { Listing, Address, Media, Customer, AdminUser } from '@apartments/database';
+import { Listing, Address, Media, Customer, AdminUser, MetroStation, Landmark } from '@apartments/database';
 import { AgenciesService } from '../agencies/agencies.service';
 import { AdminService } from '../admin/admin.service';
 import {
@@ -43,6 +43,10 @@ export class ListingsService {
     private customersRepository: Repository<Customer>,
     @InjectRepository(AdminUser)
     private adminUsersRepository: Repository<AdminUser>,
+    @InjectRepository(MetroStation)
+    private metroStationsRepository: Repository<MetroStation>,
+    @InjectRepository(Landmark)
+    private landmarksRepository: Repository<Landmark>,
     private readonly validationService: ListingValidationService,
     private readonly userTierService: UserTierService,
     private readonly duplicateDetectionService: DuplicateDetectionService,
@@ -56,6 +60,32 @@ export class ListingsService {
     private residentialComplexesService: ResidentialComplexesService,
     private readonly notificationService: NotificationService,
   ) {}
+
+  /**
+   * Calculate distance between two coordinates using Haversine formula
+   * @param lat1 Latitude of first point
+   * @param lon1 Longitude of first point
+   * @param lat2 Latitude of second point
+   * @param lon2 Longitude of second point
+   * @returns Distance in kilometers
+   */
+  private calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371; // Earth's radius in kilometers
+    const dLat = this.toRadians(lat2 - lat1);
+    const dLon = this.toRadians(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(this.toRadians(lat1)) *
+        Math.cos(this.toRadians(lat2)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  private toRadians(degrees: number): number {
+    return degrees * (Math.PI / 180);
+  }
 
   async create(userId: string, dto: any): Promise<ListingResponse> {
     // STEP 1: Check user limits
@@ -737,6 +767,84 @@ export class ListingsService {
           queryBuilder.andWhere('listing.residentialComplexId = :residentialComplexId', {
             residentialComplexId: filters.residentialComplexId,
           });
+        }
+      }
+
+      // Filter by metro stations and landmarks (proximity-based)
+      // Combine all proximity conditions into a single OR clause
+      const hasMetroFilters = filters.metroStationIds && filters.metroStationIds.length > 0;
+      const hasLandmarkFilters = filters.landmarkIds && filters.landmarkIds.length > 0;
+
+      if (hasMetroFilters || hasLandmarkFilters) {
+        const allProximityConditions: string[] = [];
+        const allProximityParams: any = {};
+        let paramIndex = 0;
+
+        // Add metro station conditions
+        if (hasMetroFilters) {
+          const metroStations = await this.metroStationsRepository.find({
+            where: { id: In(filters.metroStationIds!) },
+          });
+
+          if (metroStations.length > 0) {
+            const radius = filters.metroRadius || 2; // Default 2 km
+
+            metroStations.forEach((station) => {
+              if (station.latitude && station.longitude) {
+                // Use Haversine formula in SQL
+                // 6371 is Earth's radius in km
+                const condition = `(
+                  6371 * acos(
+                    cos(radians(:proxLat${paramIndex})) * cos(radians(address.lat)) *
+                    cos(radians(address.lng) - radians(:proxLng${paramIndex})) +
+                    sin(radians(:proxLat${paramIndex})) * sin(radians(address.lat))
+                  )
+                ) <= :proxRadius${paramIndex}`;
+                allProximityConditions.push(condition);
+                allProximityParams[`proxLat${paramIndex}`] = station.latitude;
+                allProximityParams[`proxLng${paramIndex}`] = station.longitude;
+                allProximityParams[`proxRadius${paramIndex}`] = radius;
+                paramIndex++;
+              }
+            });
+          }
+        }
+
+        // Add landmark conditions
+        if (hasLandmarkFilters) {
+          const landmarks = await this.landmarksRepository.find({
+            where: { id: In(filters.landmarkIds!) },
+          });
+
+          if (landmarks.length > 0) {
+            const radius = filters.landmarkRadius || 2; // Default 2 km
+
+            landmarks.forEach((landmark) => {
+              if (landmark.latitude && landmark.longitude) {
+                // Use Haversine formula in SQL
+                const condition = `(
+                  6371 * acos(
+                    cos(radians(:proxLat${paramIndex})) * cos(radians(address.lat)) *
+                    cos(radians(address.lng) - radians(:proxLng${paramIndex})) +
+                    sin(radians(:proxLat${paramIndex})) * sin(radians(address.lat))
+                  )
+                ) <= :proxRadius${paramIndex}`;
+                allProximityConditions.push(condition);
+                allProximityParams[`proxLat${paramIndex}`] = landmark.latitude;
+                allProximityParams[`proxLng${paramIndex}`] = landmark.longitude;
+                allProximityParams[`proxRadius${paramIndex}`] = radius;
+                paramIndex++;
+              }
+            });
+          }
+        }
+
+        // Apply all proximity conditions with OR (listing must be near ANY selected location)
+        if (allProximityConditions.length > 0) {
+          queryBuilder.andWhere(
+            `(${allProximityConditions.join(' OR ')})`,
+            allProximityParams,
+          );
         }
       }
 

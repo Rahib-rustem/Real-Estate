@@ -326,6 +326,10 @@ export interface ListingFilters {
   listingId?: string;
   excludePromoted?: boolean; // Exclude VIP/Premium listings from results (for separate sections)
   residentialComplexId?: string | null; // Filter listings by kompleks. If null, exclude kompleks listings (for agency section)
+  metroStationIds?: string[]; // Array of metro station IDs for proximity filtering
+  landmarkIds?: string[]; // Array of landmark IDs for proximity filtering
+  metroRadius?: number; // Radius in km for metro station filtering (default: 2)
+  landmarkRadius?: number; // Radius in km for landmark filtering (default: 2)
 }
 
 // Auth types

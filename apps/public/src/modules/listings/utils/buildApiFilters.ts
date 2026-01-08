@@ -51,6 +51,8 @@ export const buildApiFilters = (
     onlyDevelopers: filter.onlyDevelopers || undefined,
     listingId: filter.listingId,
     excludePromoted: excludePromoted || undefined,
+    metroStationIds: filter.metroStationIds && filter.metroStationIds.length > 0 ? filter.metroStationIds : undefined,
+    landmarkIds: filter.landmarkIds && filter.landmarkIds.length > 0 ? filter.landmarkIds : undefined,
   };
 
   // Remove undefined values

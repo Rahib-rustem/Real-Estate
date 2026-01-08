@@ -10,7 +10,9 @@ export const useUrlSync = (
   listingTypeFilter: 'sale' | 'rent' | null,
   setListingTypeFilter: (value: 'sale' | 'rent' | null) => void,
   isInitialFilterSetRef: React.MutableRefObject<boolean>,
-  isFilterModalOpen?: boolean
+  isFilterModalOpen?: boolean,
+  metroStations?: Array<{ id: string; name: string }>,
+  landmarks?: Array<{ id: string; name: string }>
 ) => {
   const router = useRouter();
   const pathname = usePathname();
@@ -47,14 +49,14 @@ export const useUrlSync = (
       return;
     }
 
-    // Parse dynamic pathname like /baki/alqi-satqi/menziller/yeni-tikili/2-otaqli or /gence/alqi-satqi/...
-    // Check if pathname has at least 3 parts (city/listingType/category)
+    // Parse dynamic pathname like /baki/alqi-satqi/menziller/yeni-tikili/2-otaqli or /baki/ehmedli/alqi-satqi/menziller
+    // Check if pathname has at least 3 parts (city/listingType/category) or 4 parts if metro/landmark slug is present
     const pathParts = pathname.split('/').filter(Boolean);
     if (pathname && pathname !== '/' && pathParts.length >= 3) {
       try {
         // Get query params from searchParams (Next.js hook) or window.location.search as fallback
         const search = searchParams ? `?${searchParams.toString()}` : (typeof window !== 'undefined' ? window.location.search : '');
-        const parsed = parsePathname(pathname, search);
+        const parsed = parsePathname(pathname, search, metroStations, landmarks);
         if (parsed.listingTypeFilter !== undefined) {
           setListingTypeFilter(parsed.listingTypeFilter);
         }
@@ -86,11 +88,11 @@ export const useUrlSync = (
         setUrlParsed(true);
       }
     }
-  }, [pathname, searchParams, setFilter, setListingTypeFilter, isInitialFilterSetRef]);
+  }, [pathname, searchParams, setFilter, setListingTypeFilter, isInitialFilterSetRef, metroStations, landmarks]);
 
   // Function to update URL immediately when filters change
   const updateUrl = useCallback((newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null, skipNavigation = false) => {
-    const { pathname: newPathname, query } = buildPathname(newFilter, newListingTypeFilter);
+    const { pathname: newPathname, query } = buildPathname(newFilter, newListingTypeFilter, metroStations, landmarks);
     const newPath = query ? `${newPathname}${query}` : newPathname;
     const currentPath = pathname + (typeof window !== 'undefined' ? window.location.search : '');
 
@@ -110,7 +112,7 @@ export const useUrlSync = (
         router.push(newPath);
       }
     }
-  }, [router, pathname]);
+  }, [router, pathname, metroStations, landmarks]);
 
   // Track if we're just closing the modal (to use replaceState instead of push)
   const isClosingModalRef = useRef(false);

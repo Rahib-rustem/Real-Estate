@@ -14,6 +14,8 @@ export type FilterState = {
   sortBy?: 'createdAt' | 'price';
   sortOrder?: 'asc' | 'desc';
   district?: string;
+  metroStationIds?: string[]; // Array of metro station IDs
+  landmarkIds?: string[]; // Array of landmark IDs
   hasTitleDeed?: boolean;
   hasMortgage?: boolean;
   renovation?: 'any' | 'renovated' | 'not_renovated';

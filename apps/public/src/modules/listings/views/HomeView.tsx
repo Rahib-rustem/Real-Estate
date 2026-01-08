@@ -27,17 +27,7 @@ export default function HomeView() {
   const uiState = useHomeUI();
   const listingsState = useHomeListings(filterState.filter, filterState.listingTypeFilter, filterState.hasFilters);
   
-  // URL sync hook
-  const { urlParsed, updateUrl, setIsClosingModal } = useUrlSync(
-    filterState.filter,
-    filterState.setFilter,
-    filterState.listingTypeFilter,
-    filterState.setListingTypeFilter,
-    isInitialFilterSetRef,
-    uiState.showFilters // Pass showFilters state to prevent URL updates when modal is open
-  );
-  
-  // Location hook
+  // Location hook (load first to get metro/landmarks for URL sync)
   const {
     districts: locationDistricts,
     setDistricts: setLocationDistricts,
@@ -49,7 +39,19 @@ export default function HomeView() {
     bakuCityId: locationBakuCityId,
     metroStations,
     landmarks,
-  } = useLocations(filterState.filter, filterState.setFilter, urlParsed, pathname);
+  } = useLocations(filterState.filter, filterState.setFilter, false, pathname);
+  
+  // URL sync hook (needs metro/landmarks for pathname building/parsing)
+  const { urlParsed, updateUrl, setIsClosingModal } = useUrlSync(
+    filterState.filter,
+    filterState.setFilter,
+    filterState.listingTypeFilter,
+    filterState.setListingTypeFilter,
+    isInitialFilterSetRef,
+    uiState.showFilters, // Pass showFilters state to prevent URL updates when modal is open
+    metroStations,
+    landmarks
+  );
   
   // Location state (synced from useLocations hook)
   const [districts, setDistricts] = useState<any[]>([]);
@@ -161,6 +163,8 @@ export default function HomeView() {
         loadListings={listingsState.loadListings}
         updateUrl={updateUrl}
         listingTypeFilter={filterState.listingTypeFilter}
+        metroStations={metroStations}
+        landmarks={landmarks}
       />
 
       {/* Homepage Sections - Show only when no filters are active */}

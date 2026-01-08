@@ -16,6 +16,8 @@ interface FilterChipsProps {
   loadListings: (page: number, append: boolean) => void;
   updateUrl?: (filter: FilterState, listingTypeFilter: 'sale' | 'rent' | null) => void;
   listingTypeFilter?: 'sale' | 'rent' | null;
+  metroStations?: Array<{ id: string; name: string }>;
+  landmarks?: Array<{ id: string; name: string }>;
 }
 
 const formatPrice = (price: number): string => {
@@ -26,6 +28,13 @@ const formatPrice = (price: number): string => {
 
 const getCategoryLabel = (filter: FilterState): string | null => {
   if (!filter.propertyCategory) return null;
+  
+  // Don't show "Mənzil" as it's the default category (APARTMENTS without buildingType or commercialType)
+  if (filter.propertyCategory === PropertyCategory.APARTMENTS && 
+      !filter.buildingType && 
+      !filter.commercialType) {
+    return null; // Default Mənzil - don't show as a chip
+  }
   
   const category = PROPERTY_CATEGORY_OPTIONS.find(
     (opt) => opt.value === filter.propertyCategory && 
@@ -57,6 +66,8 @@ export const FilterChips = ({
   loadListings,
   updateUrl,
   listingTypeFilter,
+  metroStations = [],
+  landmarks = [],
 }: FilterChipsProps) => {
   const handleRemoveFilter = (updateFn: (prev: FilterState) => FilterState) => {
     // Apply the filter update and get the new filter state
@@ -77,23 +88,33 @@ export const FilterChips = ({
     });
   };
 
+  // Check if we have non-default filters
+  // Don't show chips for default values: Mənzil (APARTMENTS), Bakı city, sale listing type
+  const hasNonDefaultCity = filter.cities && filter.cities.length > 0 && filter.cities.some(c => {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (uuidPattern.test(c)) return false;
+    // Don't show Bakı as a filter chip (it's the default)
+    return c.toLowerCase() !== 'bakı' && c.toLowerCase() !== 'baku';
+  });
+  
+  const hasNonDefaultCategory = filter.propertyCategory !== PropertyCategory.APARTMENTS || 
+                                 filter.buildingType !== null || 
+                                 filter.commercialType !== null;
+  
   const hasAnyFilters = 
-    (filter.cities && filter.cities.length > 0 && filter.cities.some(c => {
-      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      return !uuidPattern.test(c);
-    })) ||
+    hasNonDefaultCity ||
     filter.district ||
     filter.minPrice !== undefined ||
     filter.maxPrice !== undefined ||
     (filter.rooms && filter.rooms.length > 0) ||
-    filter.buildingType ||
-    filter.propertyCategory !== PropertyCategory.APARTMENTS ||
-    filter.commercialType ||
+    hasNonDefaultCategory ||
     filter.hasTitleDeed ||
     filter.hasMortgage ||
     (filter.renovation && filter.renovation !== 'any') ||
     filter.onlyDevelopers ||
-    filter.listingId;
+    filter.listingId ||
+    (filter.metroStationIds && filter.metroStationIds.length > 0) ||
+    (filter.landmarkIds && filter.landmarkIds.length > 0);
 
   if (!hasAnyFilters) {
     return null;
@@ -109,10 +130,11 @@ export const FilterChips = ({
           <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Aktiv filtrlər</span>
         </div>
         <div className="flex flex-wrap gap-2.5 items-center">
-          {/* Category/Building Type */}
+          {/* Category/Building Type - Only show if not default (Mənzil) */}
           {(() => {
             const categoryLabel = getCategoryLabel(filter);
-            if (categoryLabel) {
+            // Don't show "Mənzil" as it's the default category
+            if (categoryLabel && categoryLabel !== 'Mənzil') {
               return (
                 <div className="group inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-primary-900 to-primary-800 text-white rounded-xl text-sm font-semibold shadow-md hover:shadow-lg transition-all duration-200">
                   <span className="flex items-center gap-1.5">
@@ -145,11 +167,13 @@ export const FilterChips = ({
             return null;
           })()}
 
-          {/* Selected cities - filter out UUIDs */}
+          {/* Selected cities - filter out UUIDs and default Bakı */}
           {filter.cities && filter.cities.length > 0 && filter.cities
             .filter((city) => {
               const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-              return !uuidPattern.test(city);
+              if (uuidPattern.test(city)) return false;
+              // Don't show Bakı as a filter chip (it's the default)
+              return city.toLowerCase() !== 'bakı' && city.toLowerCase() !== 'baku';
             })
             .map((city) => (
               <div
@@ -359,6 +383,71 @@ export const FilterChips = ({
               </button>
             </div>
           )}
+          {/* Selected metro stations */}
+          {filter.metroStationIds && filter.metroStationIds.length > 0 && filter.metroStationIds.map((metroId) => {
+            const metro = metroStations.find((m) => m.id === metroId);
+            if (!metro) return null;
+            return (
+              <div
+                key={metroId}
+                className="group inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl text-sm font-semibold shadow-md hover:shadow-lg transition-all duration-200"
+              >
+                <span className="flex items-center gap-1.5">
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  Metro: {metro.name}
+                </span>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const updated = filter.metroStationIds?.filter((id) => id !== metroId) || [];
+                    handleRemoveFilter((p) => ({ ...p, metroStationIds: updated.length > 0 ? updated : undefined }));
+                  }}
+                  className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                  aria-label={`Remove ${metro.name}`}
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            );
+          })}
+
+          {/* Selected landmarks */}
+          {filter.landmarkIds && filter.landmarkIds.length > 0 && filter.landmarkIds.map((landmarkId) => {
+            const landmark = landmarks.find((l) => l.id === landmarkId);
+            if (!landmark) return null;
+            return (
+              <div
+                key={landmarkId}
+                className="group inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-xl text-sm font-semibold shadow-md hover:shadow-lg transition-all duration-200"
+              >
+                <span className="flex items-center gap-1.5">
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  Nişangah: {landmark.name}
+                </span>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const updated = filter.landmarkIds?.filter((id) => id !== landmarkId) || [];
+                    handleRemoveFilter((p) => ({ ...p, landmarkIds: updated.length > 0 ? updated : undefined }));
+                  }}
+                  className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                  aria-label={`Remove ${landmark.name}`}
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            );
+          })}
+
           {/* Selected listingId */}
           {filter.listingId && (
             <div className="group inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-indigo-600 to-indigo-700 text-white rounded-xl text-sm font-semibold shadow-md hover:shadow-lg transition-all duration-200">

@@ -13,6 +13,8 @@ import {
   UserTierEntity,
   ListingValidationEntity,
   TransactionEntity,
+  MetroStation,
+  Landmark,
 } from '@apartments/database';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { AdminModule } from '../admin/admin.module';
@@ -43,6 +45,8 @@ import { ImageValidationService } from './services/image-validation.service';
       UserTierEntity,
       ListingValidationEntity,
       TransactionEntity,
+      MetroStation,
+      Landmark,
     ]),
     ScheduleModule.forRoot(), // Enable cron jobs for automatic expiration
     forwardRef(() => AgenciesModule), // Import AgenciesModule to use AgenciesService

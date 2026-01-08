@@ -57,9 +57,34 @@ const cityNameToSlug = (cityName: string): string => {
     .trim();
 };
 
+// Convert name to URL slug format (for metro stations and landmarks)
+// Examples: "Əhmədli" → "ehmedli", "28 May" → "28-may"
+const nameToSlug = (name: string): string => {
+  if (!name) return '';
+  
+  return name
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .replace(/ə/g, 'e')
+    .replace(/ö/g, 'o')
+    .replace(/ü/g, 'u')
+    .replace(/ğ/g, 'g')
+    .replace(/ş/g, 's')
+    .replace(/ç/g, 'c')
+    .replace(/\s+/g, '-') // Replace spaces with hyphens
+    .replace(/[^a-z0-9-]/g, '') // Remove special characters except hyphens
+    .trim();
+};
+
 // Build pathname and query params from filters
 // Returns '/' for default filters, otherwise builds pathname like /baki/alqi-satqi/menziller/yeni-tikili/2-otaqli
-export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | 'rent' | null): { pathname: string; query?: string } => {
+// Optional metroStations and landmarks arrays to convert IDs to slugs for pathname
+export const buildPathname = (
+  filter: FilterState, 
+  listingTypeFilter: 'sale' | 'rent' | null,
+  metroStations?: Array<{ id: string; name: string }>,
+  landmarks?: Array<{ id: string; name: string }>
+): { pathname: string; query?: string } => {
   const currentListingType = listingTypeFilter || filter.listingType || 'sale';
   const currentCategory = filter.propertyCategory || PropertyCategory.APARTMENTS;
   const hasBuildingType = !!filter.buildingType;
@@ -76,6 +101,10 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
   const hasRenovationFilter = filter.renovation && filter.renovation !== 'any';
   const hasOtherFilters = filter.hasTitleDeed || filter.hasMortgage || filter.onlyDevelopers || hasRenovationFilter;
   
+  // Check if we have metro/landmark filters
+  const hasMetroFilters = filter.metroStationIds && filter.metroStationIds.length > 0;
+  const hasLandmarkFilters = filter.landmarkIds && filter.landmarkIds.length > 0;
+  
   // Get city from filter, default to 'baki' if no city selected
   const selectedCity = filter.cities && filter.cities.length > 0 
     ? filter.cities[0] // Use first selected city
@@ -85,7 +114,7 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
   // Check if a non-default city is selected (not Bakı)
   const hasNonDefaultCity = filter.cities && filter.cities.length > 0 && cityNameToSlug(filter.cities[0]) !== 'baki';
   
-  // If all filters are defaults (sale, apartments, no buildingType, no rooms, no price, no floor filters, no other filters, and city is Bakı or not set), return root
+  // If all filters are defaults (sale, apartments, no buildingType, no rooms, no price, no floor filters, no other filters, no metro/landmark, and city is Bakı or not set), return root
   const isDefault = currentListingType === 'sale' && 
                     currentCategory === PropertyCategory.APARTMENTS && 
                     !hasBuildingType && 
@@ -93,6 +122,8 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
                     !hasPrice &&
                     !hasFloorFilters &&
                     !hasOtherFilters &&
+                    !hasMetroFilters &&
+                    !hasLandmarkFilters &&
                     !hasNonDefaultCity; // If a non-Bakı city is selected, it's not default
   
   // If default and no price, return root
@@ -111,7 +142,36 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
     categoryPath = getCategoryPath(currentCategory, filter.commercialType);
   }
   
-  let pathname = `/${city}/${listingTypePath}/${categoryPath}`;
+  // Handle metro/landmark: single selection goes in pathname, multiple in query params
+  // Priority: metro station first, then landmark (bina.az behavior)
+  let metroSlug: string | null = null;
+  let landmarkSlug: string | null = null;
+  
+  if (filter.metroStationIds && filter.metroStationIds.length === 1 && metroStations) {
+    const metro = metroStations.find((m) => m.id === filter.metroStationIds![0]);
+    if (metro) {
+      metroSlug = nameToSlug(metro.name);
+    }
+  }
+  
+  if (!metroSlug && filter.landmarkIds && filter.landmarkIds.length === 1 && landmarks) {
+    const landmark = landmarks.find((l) => l.id === filter.landmarkIds![0]);
+    if (landmark) {
+      landmarkSlug = nameToSlug(landmark.name);
+    }
+  }
+  
+  // Build pathname: /{city}/{metro-slug or landmark-slug}/{listingType}/{category}
+  let pathname = `/${city}`;
+  
+  // Add metro or landmark slug to pathname (like bina.az: /baki/ehmedli/...)
+  if (metroSlug) {
+    pathname += `/${metroSlug}`;
+  } else if (landmarkSlug) {
+    pathname += `/${landmarkSlug}`;
+  }
+  
+  pathname += `/${listingTypePath}/${categoryPath}`;
   const queryParams: string[] = [];
   
   // Add building type if set (for apartments category or new construction)
@@ -194,12 +254,42 @@ export const buildPathname = (filter: FilterState, listingTypeFilter: 'sale' | '
   }
   // If renovation is 'any', we don't add the parameter (it's removed)
   
+  // Handle metro station IDs: 
+  // - Single metro already in pathname, so only add multiple to query params
+  // - If single metro is in pathname, don't add to query params
+  if (filter.metroStationIds && filter.metroStationIds.length > 0) {
+    if (filter.metroStationIds.length > 1 || !metroSlug) {
+      // Multiple metro stations or single metro not in pathname → use query params
+      filter.metroStationIds.forEach((id) => {
+        queryParams.push(`metro_ids[]=${encodeURIComponent(id)}`);
+      });
+    }
+  }
+  
+  // Handle landmark IDs:
+  // - Single landmark already in pathname, so only add multiple to query params
+  // - If single landmark is in pathname, don't add to query params
+  if (filter.landmarkIds && filter.landmarkIds.length > 0) {
+    if (filter.landmarkIds.length > 1 || !landmarkSlug) {
+      // Multiple landmarks or single landmark not in pathname → use query params
+      filter.landmarkIds.forEach((id) => {
+        queryParams.push(`landmark_ids[]=${encodeURIComponent(id)}`);
+      });
+    }
+  }
+  
   const query = queryParams.length > 0 ? `?${queryParams.join('&')}` : undefined;
   return { pathname, query };
 };
 
 // Parse pathname and query params to filters
-export const parsePathname = (pathname: string, search?: string): Partial<FilterState> & { listingTypeFilter?: 'sale' | 'rent' | null } => {
+// Optional metroStations and landmarks arrays to convert slugs to IDs
+export const parsePathname = (
+  pathname: string, 
+  search?: string,
+  metroStations?: Array<{ id: string; name: string }>,
+  landmarks?: Array<{ id: string; name: string }>
+): Partial<FilterState> & { listingTypeFilter?: 'sale' | 'rent' | null } => {
   const parts = pathname.split('/').filter(Boolean);
   const result: Partial<FilterState> & { listingTypeFilter?: 'sale' | 'rent' | null } = {};
   
@@ -278,6 +368,18 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
       } else if (hasRepair === 'false') {
         defaultResult.renovation = 'not_renovated';
       }
+      
+      // Parse metro station IDs
+      const metroIds = urlParams.getAll('metro_ids[]');
+      if (metroIds.length > 0) {
+        defaultResult.metroStationIds = metroIds;
+      }
+      
+      // Parse landmark IDs
+      const landmarkIds = urlParams.getAll('landmark_ids[]');
+      if (landmarkIds.length > 0) {
+        defaultResult.landmarkIds = landmarkIds;
+      }
     }
     
     return defaultResult;
@@ -319,6 +421,46 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
     'zagatala': 'Zaqatala',
   };
   
+  // Check if second part is a metro/landmark slug (like /baki/ehmedli/...)
+  // If it is, extract it and skip it when parsing the rest
+  let metroStationId: string | undefined;
+  let landmarkId: string | undefined;
+  let pathIndex = 1; // Start after city
+  
+  if (parts.length > 1 && metroStations && landmarks) {
+    const potentialSlug = parts[1];
+    
+    // Check if it's a metro station slug
+    const metroMatch = metroStations.find((m) => {
+      const slug = nameToSlug(m.name);
+      return slug === potentialSlug;
+    });
+    
+    if (metroMatch) {
+      metroStationId = metroMatch.id;
+      pathIndex = 2; // Skip the metro slug
+    } else {
+      // Check if it's a landmark slug
+      const landmarkMatch = landmarks.find((l) => {
+        const slug = nameToSlug(l.name);
+        return slug === potentialSlug;
+      });
+      
+      if (landmarkMatch) {
+        landmarkId = landmarkMatch.id;
+        pathIndex = 2; // Skip the landmark slug
+      }
+    }
+  }
+  
+  // If we found a metro/landmark in pathname, add it to result
+  if (metroStationId) {
+    result.metroStationIds = [metroStationId];
+  }
+  if (landmarkId) {
+    result.landmarkIds = [landmarkId];
+  }
+  
   // Try to get city name from mapping
   let cityName = citySlugToName[citySlug];
   
@@ -334,8 +476,9 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
   // Set city in result - will be validated against actual cities list in useUrlSync
   result.cities = [cityName];
   
-  // Parse listing type
-  const listingTypePart = parts[1];
+  // Parse listing type (account for metro/landmark slug in pathname)
+  // If metro/landmark slug is present, listing type is at pathIndex, otherwise at parts[1]
+  const listingTypePart = parts[pathIndex];
   if (listingTypePart === 'kiraye') {
     result.listingType = 'rent';
     result.listingTypeFilter = 'rent';
@@ -345,7 +488,8 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
   }
   
   // Parse category (handle both singular and plural forms)
-  const categoryPart = parts[2];
+  // Category is at pathIndex + 1 (after listing type)
+  const categoryPart = parts[pathIndex + 1];
   if (categoryPart === 'yeni-tikili') {
     result.propertyCategory = PropertyCategory.NEW_CONSTRUCTION;
     result.buildingType = 'new';
@@ -368,10 +512,12 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
     result.propertyCategory = PropertyCategory.APARTMENTS;
   }
   
-  // Parse additional parts
+  // Parse additional parts (building type, rooms, etc.)
+  // Start after city/metro-or-landmark/listingType/category
   const roomsFromPath: (number | '5+')[] = [];
-  if (parts.length > 3) {
-    for (let i = 3; i < parts.length; i++) {
+  const startIndex = pathIndex + 2; // After city, metro/landmark (if present), listingType, category
+  if (parts.length > startIndex) {
+    for (let i = startIndex; i < parts.length; i++) {
       const part = parts[i];
       
       // Check for building type
@@ -472,6 +618,40 @@ export const parsePathname = (pathname: string, search?: string): Partial<Filter
       result.renovation = 'renovated';
     } else if (hasRepair === 'false') {
       result.renovation = 'not_renovated';
+    }
+    
+    // Parse metro station IDs from query params
+    // Only if not already set from pathname (to avoid duplicates)
+    if (!result.metroStationIds) {
+      const metroIds = urlParams.getAll('metro_ids[]');
+      if (metroIds.length > 0) {
+        result.metroStationIds = metroIds;
+      }
+    } else {
+      // If metro is in pathname, also check for additional metros in query params
+      const metroIds = urlParams.getAll('metro_ids[]');
+      if (metroIds.length > 0) {
+        // Merge with pathname metro (avoid duplicates)
+        const allMetroIds = [...new Set([...result.metroStationIds, ...metroIds])];
+        result.metroStationIds = allMetroIds;
+      }
+    }
+    
+    // Parse landmark IDs from query params
+    // Only if not already set from pathname (to avoid duplicates)
+    if (!result.landmarkIds) {
+      const landmarkIds = urlParams.getAll('landmark_ids[]');
+      if (landmarkIds.length > 0) {
+        result.landmarkIds = landmarkIds;
+      }
+    } else {
+      // If landmark is in pathname, also check for additional landmarks in query params
+      const landmarkIds = urlParams.getAll('landmark_ids[]');
+      if (landmarkIds.length > 0) {
+        // Merge with pathname landmark (avoid duplicates)
+        const allLandmarkIds = [...new Set([...result.landmarkIds, ...landmarkIds])];
+        result.landmarkIds = allLandmarkIds;
+      }
     }
   } else if (roomsFromPath.length > 0) {
     // Only rooms from pathname, no query params

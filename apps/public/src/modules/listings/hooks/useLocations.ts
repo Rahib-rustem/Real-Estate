@@ -53,14 +53,16 @@ export const useLocations = (
           // If URL is already parsed and pathname starts with /baki/, cities are already set
           if (!urlParsed || !pathname?.startsWith('/baki/')) {
             // Clean any existing UUIDs and set Bakı name (not ID)
+            // Only set Bakı if no city is already selected (to allow user to select different city)
             setFilter(prev => {
               const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
               const cleanedCities = (prev.cities || []).filter((c) => !uuidPattern.test(c));
-              // Only add Bakı name if it's not already there
-              if (!cleanedCities.includes(baku.name)) {
-                cleanedCities.push(baku.name);
+              // Only set Bakı if no valid city is already selected
+              if (cleanedCities.length === 0) {
+                return { ...prev, cities: [baku.name] };
               }
-              return { ...prev, cities: cleanedCities };
+              // If a city is already selected, don't override it
+              return prev;
             });
           }
           const districtsData = await getDistrictsByCity(baku.id);

@@ -53,6 +53,18 @@ export const LocationModal = ({
   const [locationSearch, setLocationSearch] = useState('');
   const [loadedTownshipsByDistrict, setLoadedTownshipsByDistrict] = useState<Map<string, Township[]>>(new Map());
   const [loadingTownships, setLoadingTownships] = useState<Set<string>>(new Set());
+  
+  // Separate state for metro stations and landmarks (by ID)
+  const [selectedMetroIds, setSelectedMetroIds] = useState<string[]>(filter.metroStationIds || []);
+  const [selectedLandmarkIds, setSelectedLandmarkIds] = useState<string[]>(filter.landmarkIds || []);
+  
+  // Initialize metro/landmark IDs from filter when modal opens
+  useEffect(() => {
+    if (showLocation) {
+      setSelectedMetroIds(filter.metroStationIds || []);
+      setSelectedLandmarkIds(filter.landmarkIds || []);
+    }
+  }, [showLocation, filter.metroStationIds, filter.landmarkIds]);
 
   // Check if selected city is Bakı (only Bakı has Metro and Nişangah)
   const selectedCityName = filter.cities && filter.cities.length > 0 ? filter.cities[0] : null;
@@ -200,9 +212,6 @@ export const LocationModal = ({
           </button>
           <div className="flex gap-2 flex-1">
             {(() => {
-              const metroStationNames = metroStations.map((m) => m.name);
-              const landmarkNames = landmarks.map((l) => l.name);
-              
               // Count districts and townships separately
               const districtNames = districts.map((d) => d.name);
               const townshipNames = townships.map((t) => t.name);
@@ -217,16 +226,11 @@ export const LocationModal = ({
                 townshipNames.includes(loc)
               );
               
-              // Count selected metro stations
-              const selectedMetro = selectedLocations.filter((loc) => metroStationNames.includes(loc));
-              
-              // Count selected landmarks
-              const selectedLandmarks = selectedLocations.filter((loc) => landmarkNames.includes(loc));
-              
               // Total rayon count = districts + townships
               const rayonCount = selectedDistricts.length + selectedTownships.length;
-              const metroCount = selectedMetro.length;
-              const nisangahCount = selectedLandmarks.length;
+              // Use IDs for metro and landmarks
+              const metroCount = selectedMetroIds.length;
+              const nisangahCount = selectedLandmarkIds.length;
 
               return (
                 <>
@@ -268,13 +272,12 @@ export const LocationModal = ({
           <input
             type="text"
             placeholder={(() => {
-              if (selectedLocations.length === 0) {
+              const hasAnySelection = selectedLocations.length > 0 || selectedMetroIds.length > 0 || selectedLandmarkIds.length > 0;
+              if (!hasAnySelection) {
                 return isBaku ? 'Rayon, metro, nişangah' : 'Rayon';
               }
               
-              // Get selected districts, townships, metro stations, and landmarks
-              const metroStationNames = metroStations.map((m) => m.name);
-              const landmarkNames = landmarks.map((l) => l.name);
+              // Get selected districts and townships
               const districtNames = districts.map((d) => d.name);
               const townshipNames = townships.map((t) => t.name);
               
@@ -284,22 +287,26 @@ export const LocationModal = ({
               const selectedTownships = selectedLocations.filter((loc) => 
                 townshipNames.includes(loc)
               );
-              const selectedMetro = selectedLocations.filter((loc) => 
-                metroStationNames.includes(loc)
-              );
-              const selectedLandmarks = selectedLocations.filter((loc) => 
-                landmarkNames.includes(loc)
-              );
+              
+              // Get metro station names from IDs
+              const selectedMetroNames = selectedMetroIds
+                .map(id => metroStations.find(m => m.id === id)?.name)
+                .filter((name): name is string => !!name);
+              
+              // Get landmark names from IDs
+              const selectedLandmarkNames = selectedLandmarkIds
+                .map(id => landmarks.find(l => l.id === id)?.name)
+                .filter((name): name is string => !!name);
               
               const parts: string[] = [];
               if (selectedDistricts.length > 0 || selectedTownships.length > 0) {
                 parts.push([...selectedDistricts, ...selectedTownships].join(', '));
               }
-              if (selectedMetro.length > 0) {
-                parts.push(selectedMetro.join(', '));
+              if (selectedMetroNames.length > 0) {
+                parts.push(selectedMetroNames.join(', '));
               }
-              if (selectedLandmarks.length > 0) {
-                parts.push(selectedLandmarks.join(', '));
+              if (selectedLandmarkNames.length > 0) {
+                parts.push(selectedLandmarkNames.join(', '));
               }
               
               return parts.length > 0 ? parts.join(', ') : (isBaku ? 'Rayon, metro, nişangah' : 'Rayon');
@@ -550,15 +557,15 @@ export const LocationModal = ({
               {metroStations
                 .filter((station) => (locationSearch ? station.name.toLowerCase().includes(locationSearch.toLowerCase()) : true))
                 .map((station) => {
-                  const isSelected = selectedLocations.includes(station.name);
+                  const isSelected = selectedMetroIds.includes(station.id);
                   return (
                     <button
                       key={station.id}
                       onClick={() => {
                         if (isSelected) {
-                          setSelectedLocations(selectedLocations.filter((l) => l !== station.name));
+                          setSelectedMetroIds(selectedMetroIds.filter((id) => id !== station.id));
                         } else {
-                          setSelectedLocations([...selectedLocations, station.name]);
+                          setSelectedMetroIds([...selectedMetroIds, station.id]);
                         }
                       }}
                       className={`text-left px-3 py-2 rounded-lg border ${
@@ -585,15 +592,15 @@ export const LocationModal = ({
               {landmarks
                 .filter((landmark) => (locationSearch ? landmark.name.toLowerCase().includes(locationSearch.toLowerCase()) : true))
                 .map((landmark) => {
-                  const isSelected = selectedLocations.includes(landmark.name);
+                  const isSelected = selectedLandmarkIds.includes(landmark.id);
                   return (
                     <button
                       key={landmark.id}
                       onClick={() => {
                         if (isSelected) {
-                          setSelectedLocations(selectedLocations.filter((l) => l !== landmark.name));
+                          setSelectedLandmarkIds(selectedLandmarkIds.filter((id) => id !== landmark.id));
                         } else {
-                          setSelectedLocations([...selectedLocations, landmark.name]);
+                          setSelectedLandmarkIds([...selectedLandmarkIds, landmark.id]);
                         }
                       }}
                       className={`text-left px-3 py-2 rounded-lg border ${
@@ -622,7 +629,14 @@ export const LocationModal = ({
           <button
             onClick={() => {
               setSelectedLocations([]);
-              setFilter((p) => ({ ...p, district: undefined }));
+              setSelectedMetroIds([]);
+              setSelectedLandmarkIds([]);
+              setFilter((p) => ({ 
+                ...p, 
+                district: undefined,
+                metroStationIds: undefined,
+                landmarkIds: undefined
+              }));
               setLocationSearch('');
             }}
             className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold"
@@ -631,14 +645,15 @@ export const LocationModal = ({
           </button>
           <button
             onClick={() => {
-              const cityNames = filter.cities && filter.cities.length > 0 ? filter.cities : [];
-              const locationNames = selectedLocations.length > 0 ? selectedLocations : [];
+              // Separate districts/townships (names) from metro/landmarks (IDs)
+              const districtNames = selectedLocations.length > 0 ? selectedLocations : [];
               
-              if (locationNames.length > 0) {
-                setFilter((p) => ({ ...p, district: locationNames.join(', ') }));
-              } else {
-                setFilter((p) => ({ ...p, district: undefined }));
-              }
+              setFilter((p) => ({
+                ...p,
+                district: districtNames.length > 0 ? districtNames.join(', ') : undefined,
+                metroStationIds: selectedMetroIds.length > 0 ? selectedMetroIds : undefined,
+                landmarkIds: selectedLandmarkIds.length > 0 ? selectedLandmarkIds : undefined,
+              }));
               setShowLocation(false);
               setLocationSearch('');
             }}
