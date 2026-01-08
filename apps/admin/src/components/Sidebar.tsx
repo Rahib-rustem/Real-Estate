@@ -391,17 +391,17 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 z-50 h-screen w-64 bg-white/95 backdrop-blur-xl shadow-2xl border-r border-gray-200/50 transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 left-0 z-50 h-screen w-72 bg-gradient-to-b from-white via-white to-gray-50/50 backdrop-blur-xl shadow-2xl border-r border-gray-200/60 transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="flex flex-col h-full">
           {/* Logo/Brand */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200/50 bg-gradient-to-r from-blue-50/50 to-white">
+          <div className="flex items-center justify-between p-6 border-b border-gray-200/60 bg-gradient-to-br from-blue-50/80 via-white to-white">
             <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-blue-600 via-blue-600 to-blue-700 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/30 ring-2 ring-blue-100">
+              <div className="w-14 h-14 bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 rounded-2xl flex items-center justify-center shadow-xl shadow-blue-500/40 ring-4 ring-blue-100/50">
                 <svg
-                  className="w-7 h-7 text-white"
+                  className="w-8 h-8 text-white"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -409,26 +409,26 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    strokeWidth={2}
+                    strokeWidth={2.5}
                     d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
                   />
                 </svg>
               </div>
               <div>
-                <h1 className="text-lg font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                <h1 className="text-xl font-bold bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 bg-clip-text text-transparent tracking-tight">
                   {t('admin.title')}
                 </h1>
-                <p className="text-xs text-gray-500 font-medium">{t('admin.dashboard')}</p>
+                <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mt-0.5">{t('admin.dashboard')}</p>
               </div>
             </div>
             {/* Close button for mobile */}
             <button
               onClick={onClose}
-              className="lg:hidden p-2 hover:bg-gray-100 active:bg-gray-200 rounded-xl transition-all duration-200 hover:scale-105 active:scale-95"
+              className="lg:hidden p-2.5 hover:bg-gray-100/80 active:bg-gray-200 rounded-xl transition-all duration-200 hover:scale-110 active:scale-95 group"
               aria-label="Close menu"
             >
               <svg
-                className="w-6 h-6 text-gray-600"
+                className="w-6 h-6 text-gray-500 group-hover:text-gray-700 transition-colors"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -436,7 +436,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                   d="M6 18L18 6M6 6l12 12"
                 />
               </svg>
@@ -444,7 +444,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
           </div>
 
           {/* Navigation Menu */}
-          <nav className="flex-1 overflow-y-auto p-4 space-y-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent">
+          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent hover:scrollbar-thumb-gray-400">
             {visibleMenuItems.map((item) => {
               const active = isActive(item.path);
               return (
@@ -452,23 +452,31 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
                   key={item.path}
                   to={item.path}
                   onClick={onClose}
-                  className={`group relative flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                  className={`group relative flex items-center space-x-3.5 px-4 py-3 rounded-xl transition-all duration-200 ${
                     active
-                      ? 'bg-gradient-to-r from-blue-50 to-blue-50/50 text-blue-700 shadow-md shadow-blue-100/50 border-l-4 border-blue-600 font-semibold'
-                      : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900 hover:shadow-sm'
+                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 font-semibold scale-[1.02]'
+                      : 'text-gray-700 hover:bg-gray-100/80 hover:text-gray-900 hover:shadow-md hover:scale-[1.01]'
                   }`}
                 >
-                  <span className={`transition-transform duration-200 ${active ? 'text-blue-600 scale-110' : 'text-gray-500 group-hover:text-blue-600 group-hover:scale-110'}`}>
+                  <span className={`transition-all duration-200 flex-shrink-0 ${
+                    active 
+                      ? 'text-white scale-110' 
+                      : 'text-gray-500 group-hover:text-blue-600 group-hover:scale-110'
+                  }`}>
                     {item.icon}
                   </span>
-                  <span className="flex-1 font-medium">{item.label}</span>
+                  <span className="flex-1 font-medium text-sm">{item.label}</span>
                   {item.path === '/moderation-queue' && pendingCount > 0 && (
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 bg-gradient-to-r from-red-500 to-red-600 text-white text-xs font-bold rounded-full px-2.5 py-1 min-w-[24px] text-center shadow-lg shadow-red-500/30 ring-2 ring-red-100 animate-pulse">
+                    <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold rounded-full px-2.5 py-1 min-w-[26px] text-center shadow-lg ring-2 ${
+                      active
+                        ? 'bg-white/20 text-white ring-white/30'
+                        : 'bg-gradient-to-r from-red-500 to-red-600 text-white ring-red-100 animate-pulse'
+                    }`}>
                       {pendingCount > 99 ? '99+' : pendingCount}
                     </span>
                   )}
                   {active && (
-                    <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-8 bg-blue-600 rounded-l-full"></div>
+                    <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-10 bg-white/40 rounded-l-full"></div>
                   )}
                 </Link>
               );
@@ -476,16 +484,16 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
           </nav>
 
           {/* Logout Button at Bottom */}
-          <div className="border-t border-gray-200/50 p-4 bg-gradient-to-t from-gray-50/50 to-transparent">
+          <div className="border-t border-gray-200/60 p-4 bg-gradient-to-t from-gray-50/80 via-white to-transparent">
             <button
               onClick={() => {
                 onLogout();
                 onClose();
               }}
-              className="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-gradient-to-r hover:from-red-50 hover:to-red-50/50 hover:text-red-600 transition-all duration-200 hover:shadow-md hover:shadow-red-100/50 group"
+              className="w-full flex items-center space-x-3 px-4 py-3.5 rounded-xl text-gray-700 hover:bg-gradient-to-r hover:from-red-50 hover:to-red-50/80 hover:text-red-600 transition-all duration-200 hover:shadow-lg hover:shadow-red-100/50 group font-semibold"
             >
               <svg
-                className="w-5 h-5 text-gray-500 group-hover:text-red-600 transition-colors"
+                className="w-5 h-5 text-gray-500 group-hover:text-red-600 transition-all duration-200 group-hover:scale-110"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -493,11 +501,11 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                   d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
                 />
               </svg>
-              <span className="font-semibold">{t('auth.logout')}</span>
+              <span className="text-sm">{t('auth.logout')}</span>
             </button>
           </div>
         </div>

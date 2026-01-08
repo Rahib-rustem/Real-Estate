@@ -15,6 +15,7 @@ import {
   TransactionAnalytics,
 } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, type Column, ViewIcon, FilterIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '../components';
 
 type TabType = 'list' | 'analytics' | 'refunds' | 'disputes';
 
@@ -23,22 +24,20 @@ export function Transactions() {
   const [activeTab, setActiveTab] = useState<TabType>('list');
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">{t('admin.transactions')}</h1>
-          <p className="text-gray-500 mt-1">{t('admin.transactionsDescription')}</p>
-        </div>
-      </div>
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title={t('admin.transactions')}
+        description={t('admin.transactionsDescription')}
+      />
 
       {/* Tab Navigation */}
       <div className="border-b border-gray-200">
         <nav className="-mb-px flex space-x-8">
           <button
             onClick={() => setActiveTab('list')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'list'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -46,9 +45,9 @@ export function Transactions() {
           </button>
           <button
             onClick={() => setActiveTab('analytics')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'analytics'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -56,9 +55,9 @@ export function Transactions() {
           </button>
           <button
             onClick={() => setActiveTab('refunds')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'refunds'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -66,9 +65,9 @@ export function Transactions() {
           </button>
           <button
             onClick={() => setActiveTab('disputes')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'disputes'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -139,7 +138,7 @@ function TransactionsList() {
     const statusStyles = {
       COMPLETED: 'bg-green-100 text-green-800',
       PENDING: 'bg-yellow-100 text-yellow-800',
-      PROCESSING: 'bg-blue-100 text-blue-800',
+      PROCESSING: 'bg-indigo-100 text-indigo-800',
       FAILED: 'bg-red-100 text-red-800',
       REFUNDED: 'bg-purple-100 text-purple-800',
     };
@@ -166,7 +165,7 @@ function TransactionsList() {
             <select
               value={filters.status}
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="">{t('admin.allStatuses')}</option>
               <option value="COMPLETED">{t('admin.completed')}</option>
@@ -183,7 +182,7 @@ function TransactionsList() {
               value={filters.search}
               onChange={(e) => setFilters({ ...filters, search: e.target.value })}
               placeholder={t('admin.transactionId') + ', ' + t('admin.user').toLowerCase() + '...'}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           <div>
@@ -192,7 +191,7 @@ function TransactionsList() {
               type="date"
               value={filters.startDate}
               onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           <div>
@@ -201,7 +200,7 @@ function TransactionsList() {
               type="date"
               value={filters.endDate}
               onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
         </div>
@@ -275,12 +274,14 @@ function TransactionsList() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         {transaction.status === 'COMPLETED' && (
-                          <button
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={<RefreshIcon className="w-4 h-4" />}
                             onClick={() => handleRefundClick(transaction)}
-                            className="text-blue-600 hover:text-blue-800 font-medium"
                           >
                             {t('admin.refund')}
-                          </button>
+                          </Button>
                         )}
                       </td>
                     </tr>
@@ -381,7 +382,7 @@ function RefundModal({
             <select
               value={refundType}
               onChange={(e) => setRefundType(e.target.value as 'full' | 'partial')}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="full">{t('admin.fullRefund')} ({transaction.amount} {transaction.currency})</option>
               <option value="partial">{t('admin.partialRefund')}</option>
@@ -400,7 +401,7 @@ function RefundModal({
                 max={transaction.amount}
                 min={0}
                 step="0.01"
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
           )}
@@ -410,7 +411,7 @@ function RefundModal({
             <select
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="">{t('admin.selectReason')}</option>
               <option value="customer_request">{t('admin.customerRequest')}</option>
@@ -426,7 +427,7 @@ function RefundModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               placeholder={t('admin.additionalNotes') + '...'}
             />
           </div>
@@ -443,7 +444,7 @@ function RefundModal({
           <button
             onClick={handleSubmit}
             disabled={processing || !reason}
-            className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+            className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
           >
             {processing ? t('admin.processing') + '...' : t('admin.processRefundButton')}
           </button>
@@ -498,7 +499,7 @@ function TransactionsAnalytics() {
               type="date"
               value={dateRange.startDate}
               onChange={(e) => setDateRange({ ...dateRange, startDate: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           <div>
@@ -507,7 +508,7 @@ function TransactionsAnalytics() {
               type="date"
               value={dateRange.endDate}
               onChange={(e) => setDateRange({ ...dateRange, endDate: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
         </div>
@@ -579,7 +580,7 @@ function StatCard({
   color: string;
 }) {
   const colorClasses = {
-    blue: 'bg-blue-50 text-blue-600',
+    blue: 'bg-indigo-50 text-indigo-600',
     green: 'bg-green-50 text-green-600',
     purple: 'bg-purple-50 text-purple-600',
     yellow: 'bg-yellow-50 text-yellow-600',
@@ -646,7 +647,7 @@ function RefundsManagement() {
     const statusStyles = {
       COMPLETED: 'bg-green-100 text-green-800',
       PENDING: 'bg-yellow-100 text-yellow-800',
-      PROCESSING: 'bg-blue-100 text-blue-800',
+      PROCESSING: 'bg-indigo-100 text-indigo-800',
       FAILED: 'bg-red-100 text-red-800',
       CANCELLED: 'bg-gray-100 text-gray-800',
     };
@@ -668,7 +669,7 @@ function RefundsManagement() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="">{t('admin.allStatuses')}</option>
               <option value="PENDING">{t('admin.pending')}</option>
@@ -827,7 +828,7 @@ function DisputesManagement() {
   const getStatusBadge = (status: string) => {
     const statusStyles = {
       OPEN: 'bg-yellow-100 text-yellow-800',
-      INVESTIGATING: 'bg-blue-100 text-blue-800',
+      INVESTIGATING: 'bg-indigo-100 text-indigo-800',
       RESOLVED: 'bg-green-100 text-green-800',
       REJECTED: 'bg-red-100 text-red-800',
     };
@@ -854,7 +855,7 @@ function DisputesManagement() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="">{t('admin.allStatuses')}</option>
               <option value="OPEN">{t('admin.open')}</option>
@@ -929,7 +930,7 @@ function DisputesManagement() {
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         <button
                           onClick={() => handleDisputeClick(dispute)}
-                          className="text-blue-600 hover:text-blue-800 font-medium"
+                          className="text-indigo-600 hover:text-indigo-800 font-medium"
                         >
                           {t('admin.viewDetails')}
                         </button>
@@ -1080,7 +1081,7 @@ function DisputeModal({
                 <div className="mt-1">
                   <span className={`px-2 py-1 text-xs font-medium rounded-full ${
                     dispute.status === 'RESOLVED' ? 'bg-green-100 text-green-800' :
-                    dispute.status === 'INVESTIGATING' ? 'bg-blue-100 text-blue-800' :
+                    dispute.status === 'INVESTIGATING' ? 'bg-indigo-100 text-indigo-800' :
                     dispute.status === 'REJECTED' ? 'bg-red-100 text-red-800' :
                     'bg-yellow-100 text-yellow-800'
                   }`}>
@@ -1105,7 +1106,7 @@ function DisputeModal({
               <button
                 onClick={handleAssign}
                 disabled={processing}
-                className="w-full px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                className="w-full px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
               >
                 {t('admin.assignToMe')}
               </button>
@@ -1119,7 +1120,7 @@ function DisputeModal({
               value={adminNotes}
               onChange={(e) => setAdminNotes(e.target.value)}
               rows={3}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               placeholder={t('admin.addInternalNotes') + '...'}
             />
             <button
@@ -1142,7 +1143,7 @@ function DisputeModal({
                   <select
                     value={resolutionStatus}
                     onChange={(e) => setResolutionStatus(e.target.value as 'RESOLVED' | 'REJECTED')}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     <option value="RESOLVED">{t('admin.approveCustomerClaim')}</option>
                     <option value="REJECTED">{t('admin.denyCustomerClaim')}</option>
@@ -1155,7 +1156,7 @@ function DisputeModal({
                     value={resolutionNotes}
                     onChange={(e) => setResolutionNotes(e.target.value)}
                     rows={3}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     placeholder={t('admin.explainResolution')}
                   />
                 </div>
@@ -1168,7 +1169,7 @@ function DisputeModal({
                         id="issueRefund"
                         checked={issueRefund}
                         onChange={(e) => setIssueRefund(e.target.checked)}
-                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                        className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                       />
                       <label htmlFor="issueRefund" className="ml-2 block text-sm text-gray-900">
                         {t('admin.issueRefundToCustomer')}
@@ -1184,7 +1185,7 @@ function DisputeModal({
                           onChange={(e) => setRefundAmount(parseFloat(e.target.value))}
                           min={0}
                           step="0.01"
-                          className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         />
                       </div>
                     )}

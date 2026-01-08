@@ -14,6 +14,7 @@ import {
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, Input, CheckIcon } from '../components';
 
 export function SupportTickets() {
   const { t } = useI18n();
@@ -145,25 +146,25 @@ export function SupportTickets() {
     }
   };
 
-  const getStatusColor = (status: string) => {
-    const colors: Record<string, string> = {
-      OPEN: 'bg-blue-100 text-blue-800',
-      IN_PROGRESS: 'bg-yellow-100 text-yellow-800',
-      WAITING_CUSTOMER: 'bg-purple-100 text-purple-800',
-      RESOLVED: 'bg-green-100 text-green-800',
-      CLOSED: 'bg-gray-100 text-gray-800',
+  const getStatusBadgeVariant = (status: string): 'primary' | 'success' | 'error' | 'warning' | 'info' | 'gray' => {
+    const variants: Record<string, 'primary' | 'success' | 'error' | 'warning' | 'info' | 'gray'> = {
+      OPEN: 'primary',
+      IN_PROGRESS: 'warning',
+      WAITING_CUSTOMER: 'info',
+      RESOLVED: 'success',
+      CLOSED: 'gray',
     };
-    return colors[status] || 'bg-gray-100 text-gray-800';
+    return variants[status] || 'gray';
   };
 
-  const getPriorityColor = (priority: string) => {
-    const colors: Record<string, string> = {
-      LOW: 'bg-gray-100 text-gray-800',
-      MEDIUM: 'bg-blue-100 text-blue-800',
-      HIGH: 'bg-orange-100 text-orange-800',
-      URGENT: 'bg-red-100 text-red-800',
+  const getPriorityBadgeVariant = (priority: string): 'primary' | 'success' | 'error' | 'warning' | 'info' | 'gray' => {
+    const variants: Record<string, 'primary' | 'success' | 'error' | 'warning' | 'info' | 'gray'> = {
+      LOW: 'gray',
+      MEDIUM: 'primary',
+      HIGH: 'warning',
+      URGENT: 'error',
     };
-    return colors[priority] || 'bg-gray-100 text-gray-800';
+    return variants[priority] || 'gray';
   };
 
   const formatDate = (date: string) => {
@@ -177,22 +178,20 @@ export function SupportTickets() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">{t('admin.supportTicketsTitle')}</h1>
-          <p className="text-gray-500 mt-1">{t('admin.supportTicketsDescription')}</p>
-        </div>
-      </div>
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title={t('admin.supportTicketsTitle')}
+        description={t('admin.supportTicketsDescription')}
+      />
 
       {/* Tabs */}
       <div className="border-b border-gray-200">
         <nav className="-mb-px flex space-x-8">
           <button
             onClick={() => setActiveTab('tickets')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'tickets'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -200,9 +199,9 @@ export function SupportTickets() {
           </button>
           <button
             onClick={() => setActiveTab('statistics')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'statistics'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -214,52 +213,55 @@ export function SupportTickets() {
       {activeTab === 'tickets' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Tickets List */}
-          <div className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-gray-200">
-            <div className="p-4 border-b border-gray-200">
-              <h3 className="font-semibold mb-4">{t('admin.filters')}</h3>
+          <Card className="lg:col-span-1">
+            <CardHeader>
+              <CardTitle>{t('admin.filters')}</CardTitle>
+            </CardHeader>
+            <CardContent>
               <div className="space-y-3">
-                <select
+                <Select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                >
-                  <option value="">{t('admin.allStatus')}</option>
-                  <option value="OPEN">{t('admin.open')}</option>
-                  <option value="IN_PROGRESS">{t('admin.inProgress')}</option>
-                  <option value="WAITING_CUSTOMER">{t('admin.waitingCustomer')}</option>
-                  <option value="RESOLVED">{t('admin.resolved')}</option>
-                  <option value="CLOSED">{t('admin.closed')}</option>
-                </select>
-                <select
+                  options={[
+                    { value: '', label: t('admin.allStatus') },
+                    { value: 'OPEN', label: t('admin.open') },
+                    { value: 'IN_PROGRESS', label: t('admin.inProgress') },
+                    { value: 'WAITING_CUSTOMER', label: t('admin.waitingCustomer') },
+                    { value: 'RESOLVED', label: t('admin.resolved') },
+                    { value: 'CLOSED', label: t('admin.closed') },
+                  ]}
+                />
+                <Select
                   value={priorityFilter}
                   onChange={(e) => setPriorityFilter(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                >
-                  <option value="">{t('admin.allPriority')}</option>
-                  <option value="LOW">{t('admin.low')}</option>
-                  <option value="MEDIUM">{t('admin.medium')}</option>
-                  <option value="HIGH">{t('admin.high')}</option>
-                  <option value="URGENT">{t('admin.urgent')}</option>
-                </select>
-                <select
+                  options={[
+                    { value: '', label: t('admin.allPriority') },
+                    { value: 'LOW', label: t('admin.low') },
+                    { value: 'MEDIUM', label: t('admin.medium') },
+                    { value: 'HIGH', label: t('admin.high') },
+                    { value: 'URGENT', label: t('admin.urgent') },
+                  ]}
+                />
+                <Select
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                >
-                  <option value="">{t('admin.allCategories')}</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: t('admin.allCategories') },
+                    ...categories.map((cat) => ({
+                      value: cat.id,
+                      label: cat.name,
+                    })),
+                  ]}
+                />
               </div>
-            </div>
+            </CardContent>
+            <div className="overflow-y-auto max-h-[600px] border-t border-gray-200">
 
-            <div className="overflow-y-auto max-h-[600px]">
               {loadingTickets ? (
-                <div className="p-8 text-center">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                <div className="p-8">
+                  <Skeleton variant="text" width="100%" height={16} className="mb-2" />
+                  <Skeleton variant="text" width="100%" height={16} className="mb-2" />
+                  <Skeleton variant="text" width="100%" height={16} />
                 </div>
               ) : tickets.length > 0 ? (
                 tickets.map((ticket) => (
@@ -267,82 +269,87 @@ export function SupportTickets() {
                     key={ticket.id}
                     onClick={() => handleSelectTicket(ticket)}
                     className={`w-full text-left p-4 border-b border-gray-100 hover:bg-gray-50 transition-colors ${
-                      selectedTicket?.id === ticket.id ? 'bg-blue-50' : ''
+                      selectedTicket?.id === ticket.id ? 'bg-indigo-50' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between mb-2">
                       <span className="text-sm font-medium text-gray-900">#{ticket.ticketNumber}</span>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(ticket.priority)}`}>
+                      <Badge variant={getPriorityBadgeVariant(ticket.priority)} size="sm">
                         {ticket.priority}
-                      </span>
+                      </Badge>
                     </div>
                     <h4 className="font-medium text-gray-900 mb-1 line-clamp-1">{ticket.subject}</h4>
                     <div className="flex items-center gap-2 mb-2">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(ticket.status)}`}>
+                      <Badge variant={getStatusBadgeVariant(ticket.status)} size="sm">
                         {ticket.status.replace('_', ' ')}
-                      </span>
+                      </Badge>
                       {ticket.isSlaBreached && (
-                        <span className="px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                        <Badge variant="error" size="sm">
                           {t('admin.slaBreached')}
-                        </span>
+                        </Badge>
                       )}
                     </div>
                     <p className="text-xs text-gray-500">{formatDate(ticket.createdAt)}</p>
                   </button>
                 ))
               ) : (
-                <div className="p-8 text-center">
-                  <p className="text-gray-500 mb-2">{t('admin.noTicketsFound')}</p>
-                  <p className="text-xs text-gray-400">
-                    {statistics && statistics.total > 0
-                      ? `${t('admin.totalTicketsInSystem')}: ${statistics.total} (${t('admin.mayBeFiltered')})`
-                      : t('admin.submitContactForm')}
-                  </p>
+                <div className="p-8">
+                  <EmptyState
+                    title={t('admin.noTicketsFound')}
+                    description={
+                      statistics && statistics.total > 0
+                        ? `${t('admin.totalTicketsInSystem')}: ${statistics.total} (${t('admin.mayBeFiltered')})`
+                        : t('admin.submitContactForm')
+                    }
+                  />
                 </div>
               )}
             </div>
-          </div>
+          </Card>
 
           {/* Ticket Detail */}
-          <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200">
+          <Card className="lg:col-span-2">
             {selectedTicket ? (
               <div className="flex flex-col h-[700px]">
                 {/* Header */}
-                <div className="p-6 border-b border-gray-200">
+                <CardHeader className="border-b border-gray-200">
                   <div className="flex items-start justify-between mb-4">
                     <div>
-                      <h2 className="text-xl font-bold text-gray-900 mb-2">{selectedTicket.subject}</h2>
+                      <CardTitle className="mb-2">{selectedTicket.subject}</CardTitle>
                       <div className="flex items-center gap-2">
                         <span className="text-sm text-gray-500">#{selectedTicket.ticketNumber}</span>
                         <span className="text-gray-300">•</span>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(selectedTicket.status)}`}>
+                        <Badge variant={getStatusBadgeVariant(selectedTicket.status)} size="sm">
                           {selectedTicket.status.replace('_', ' ')}
-                        </span>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(selectedTicket.priority)}`}>
+                        </Badge>
+                        <Badge variant={getPriorityBadgeVariant(selectedTicket.priority)} size="sm">
                           {selectedTicket.priority}
-                        </span>
+                        </Badge>
                       </div>
                     </div>
                     <div className="flex gap-2">
                       {!selectedTicket.assignedToId && (
-                        <button
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon={<CheckIcon className="w-4 h-4" />}
                           onClick={handleAssignToMe}
-                          className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
                         >
                           {t('admin.assignToMe')}
-                        </button>
+                        </Button>
                       )}
-                      <select
+                      <Select
                         value={selectedTicket.status}
                         onChange={(e) => handleUpdateStatus(e.target.value)}
-                        className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                      >
-                        <option value="OPEN">{t('admin.open')}</option>
-                        <option value="IN_PROGRESS">{t('admin.inProgress')}</option>
-                        <option value="WAITING_CUSTOMER">{t('admin.waitingCustomer')}</option>
-                        <option value="RESOLVED">{t('admin.resolved')}</option>
-                        <option value="CLOSED">{t('admin.closed')}</option>
-                      </select>
+                        options={[
+                          { value: 'OPEN', label: t('admin.open') },
+                          { value: 'IN_PROGRESS', label: t('admin.inProgress') },
+                          { value: 'WAITING_CUSTOMER', label: t('admin.waitingCustomer') },
+                          { value: 'RESOLVED', label: t('admin.resolved') },
+                          { value: 'CLOSED', label: t('admin.closed') },
+                        ]}
+                        className="w-40"
+                      />
                     </div>
                   </div>
                   <div className="text-sm text-gray-600">
@@ -354,41 +361,45 @@ export function SupportTickets() {
                       </p>
                     )}
                   </div>
-                </div>
+                </CardHeader>
 
                 {/* Messages */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                <CardContent className="flex-1 overflow-y-auto">
                   {loadingMessages ? (
                     <div className="flex justify-center py-8">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                      <Skeleton variant="text" width="100%" height={20} className="mb-2" />
+                      <Skeleton variant="text" width="100%" height={16} />
                     </div>
                   ) : (
-                    messages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className={`p-4 rounded-lg ${
-                          msg.senderType === 'ADMIN'
-                            ? 'bg-blue-50 ml-8'
-                            : msg.senderType === 'CUSTOMER'
-                            ? 'bg-gray-50 mr-8'
-                            : 'bg-yellow-50'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="font-medium text-sm">
-                            {msg.senderType === 'ADMIN'
-                              ? msg.adminSender?.profileData?.firstName || t('admin.admin')
+                    <div className="space-y-4">
+                      {messages.map((msg) => (
+                        <Card
+                          key={msg.id}
+                          className={`${
+                            msg.senderType === 'ADMIN'
+                              ? 'bg-indigo-50 ml-8'
                               : msg.senderType === 'CUSTOMER'
-                              ? msg.customerSender?.profileData?.firstName || t('admin.customer')
-                              : t('admin.system')}
-                          </span>
-                          <span className="text-xs text-gray-500">{formatDate(msg.createdAt)}</span>
-                        </div>
-                        <p className="text-gray-700 text-sm whitespace-pre-wrap">{msg.message}</p>
-                      </div>
-                    ))
+                              ? 'bg-gray-50 mr-8'
+                              : 'bg-yellow-50'
+                          }`}
+                          padding="md"
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="font-medium text-sm">
+                              {msg.senderType === 'ADMIN'
+                                ? msg.adminSender?.profileData?.firstName || t('admin.admin')
+                                : msg.senderType === 'CUSTOMER'
+                                ? msg.customerSender?.profileData?.firstName || t('admin.customer')
+                                : t('admin.system')}
+                            </span>
+                            <span className="text-xs text-gray-500">{formatDate(msg.createdAt)}</span>
+                          </div>
+                          <p className="text-gray-700 text-sm whitespace-pre-wrap">{msg.message}</p>
+                        </Card>
+                      ))}
+                    </div>
                   )}
-                </div>
+                </CardContent>
 
                 {/* Reply Input */}
                 <div className="p-4 border-t border-gray-200">
@@ -398,62 +409,70 @@ export function SupportTickets() {
                       onChange={(e) => setMessageText(e.target.value)}
                       placeholder={t('admin.typeYourReply')}
                       rows={3}
-                      className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
-                    <button
+                    <Button
+                      variant="primary"
+                      icon={<CheckIcon className="w-4 h-4" />}
                       onClick={handleSendMessage}
                       disabled={!messageText.trim() || sendingMessage}
-                      className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed self-end"
+                      isLoading={sendingMessage}
+                      className="self-end"
                     >
-                      {sendingMessage ? t('admin.sending') : t('admin.send')}
-                    </button>
+                      {t('admin.send')}
+                    </Button>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center h-[700px] text-gray-500">
-                {t('admin.selectTicketToView')}
+              <div className="flex items-center justify-center h-[700px]">
+                <EmptyState
+                  title={t('admin.selectTicketToView')}
+                  description={t('admin.selectTicketToViewDescription')}
+                />
               </div>
             )}
-          </div>
+          </Card>
         </div>
       )}
 
       {activeTab === 'statistics' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {statistics && (
+          {statistics ? (
             <>
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+              <Card padding="md">
                 <div className="text-sm text-gray-600 mb-1">{t('admin.totalTickets')}</div>
                 <div className="text-3xl font-bold text-gray-900">{statistics.total}</div>
-              </div>
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+              </Card>
+              <Card padding="md">
                 <div className="text-sm text-gray-600 mb-1">{t('admin.open')}</div>
-                <div className="text-3xl font-bold text-blue-600">{statistics.open}</div>
-              </div>
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                <div className="text-3xl font-bold text-indigo-600">{statistics.open}</div>
+              </Card>
+              <Card padding="md">
                 <div className="text-sm text-gray-600 mb-1">{t('admin.inProgress')}</div>
                 <div className="text-3xl font-bold text-yellow-600">{statistics.inProgress}</div>
-              </div>
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+              </Card>
+              <Card padding="md">
                 <div className="text-sm text-gray-600 mb-1">{t('admin.resolved')}</div>
                 <div className="text-3xl font-bold text-green-600">{statistics.resolved}</div>
-              </div>
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+              </Card>
+              <Card padding="md">
                 <div className="text-sm text-gray-600 mb-1">{t('admin.slaBreached')}</div>
                 <div className="text-3xl font-bold text-red-600">{statistics.slaBreached}</div>
-              </div>
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+              </Card>
+              <Card padding="md">
                 <div className="text-sm text-gray-600 mb-1">{t('admin.unassigned')}</div>
                 <div className="text-3xl font-bold text-purple-600">{statistics.unassigned}</div>
-              </div>
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 md:col-span-2">
+              </Card>
+              <Card padding="md" className="md:col-span-2">
                 <div className="text-sm text-gray-600 mb-1">{t('admin.avgResponseTimeHours')}</div>
                 <div className="text-3xl font-bold text-gray-900">
                   {statistics.avgResponseTimeHours.toFixed(1)} {t('admin.hours')}
                 </div>
-              </div>
+              </Card>
             </>
+          ) : (
+            <Skeleton variant="card" count={7} />
           )}
         </div>
       )}

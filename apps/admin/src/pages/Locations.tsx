@@ -23,6 +23,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useI18n } from '../contexts/I18nContext';
 import { GooglePlacesAutocomplete } from '../components/GooglePlacesAutocomplete';
 import { ToastContainer, Toast, ToastType } from '../components/Toast';
+import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, EmptyState, Skeleton, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 export function Locations() {
   const { t } = useI18n();
@@ -53,6 +54,8 @@ export function Locations() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletingItem, setDeletingItem] = useState<{ type: 'city' | 'district' | 'township'; id: string; name: string } | null>(null);
 
   const showToast = (message: string, type: ToastType) => {
     const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
@@ -228,14 +231,26 @@ export function Locations() {
   };
 
   const handleDeleteCity = async (cityId: string) => {
-    const cityName = cities.find(c => c.id === cityId)?.name || 'city';
-    if (!confirm(t('common.confirm'))) {
-      return;
-    }
+    const city = cities.find(c => c.id === cityId);
+    if (!city) return;
+    setDeletingItem({ type: 'city', id: cityId, name: city.name });
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingItem) return;
     try {
       setError(null);
-      await deleteCity(cityId);
+      if (deletingItem.type === 'city') {
+        await deleteCity(deletingItem.id);
+      } else if (deletingItem.type === 'district') {
+        await deleteDistrict(deletingItem.id);
+      } else {
+        await deleteTownship(deletingItem.id);
+      }
       showToast(t('success.deleted'), 'success');
+      setShowDeleteModal(false);
+      setDeletingItem(null);
       await loadCities();
       await loadAllDistricts();
       await loadAllTownships();
@@ -321,27 +336,10 @@ export function Locations() {
   };
 
   const handleDeleteDistrict = async (districtId: string) => {
-    const districtName = districts.find(d => d.id === districtId)?.name || 'district';
-    if (!confirm(t('common.confirm'))) {
-      return;
-    }
-    try {
-      setError(null);
-      await deleteDistrict(districtId);
-      showToast(t('success.deleted'), 'success');
-      // Reload all lists
-      await loadCities();
-      if (selectedCity) {
-        await loadDistrictsByCity();
-      } else {
-        await loadAllDistricts();
-      }
-      await loadAllTownships();
-    } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
-      setError(errorMessage);
-      showToast(errorMessage, 'error');
-    }
+    const district = districts.find(d => d.id === districtId);
+    if (!district) return;
+    setDeletingItem({ type: 'district', id: districtId, name: district.name });
+    setShowDeleteModal(true);
   };
 
   const handleCreateTownship = async () => {
@@ -431,30 +429,10 @@ export function Locations() {
   };
 
   const handleDeleteTownship = async (townshipId: string) => {
-    const townshipName = townships.find(t => t.id === townshipId)?.name || 'township';
-    if (!confirm(t('common.confirm'))) {
-      return;
-    }
-    try {
-      setError(null);
-      await deleteTownship(townshipId);
-      showToast(t('success.deleted'), 'success');
-      // Reload all lists
-      await loadCities();
-      await loadAllDistricts();
-      // Reload townships based on current filter
-      if (selectedDistrict) {
-        await loadTownshipsByDistrict();
-      } else if (selectedCity) {
-        await loadTownshipsByCity();
-      } else {
-        await loadAllTownships();
-      }
-    } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
-      setError(errorMessage);
-      showToast(errorMessage, 'error');
-    }
+    const township = townships.find(t => t.id === townshipId);
+    if (!township) return;
+    setDeletingItem({ type: 'township', id: townshipId, name: township.name });
+    setShowDeleteModal(true);
   };
 
   const openEditCity = (city: City) => {
@@ -511,7 +489,7 @@ export function Locations() {
             onClick={() => setActiveTab('cities')}
             className={`py-4 px-1 border-b-2 font-medium text-sm ${
               activeTab === 'cities'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -521,7 +499,7 @@ export function Locations() {
             onClick={() => setActiveTab('districts')}
             className={`py-4 px-1 border-b-2 font-medium text-sm ${
               activeTab === 'districts'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -531,7 +509,7 @@ export function Locations() {
             onClick={() => setActiveTab('townships')}
             className={`py-4 px-1 border-b-2 font-medium text-sm ${
               activeTab === 'townships'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -543,75 +521,73 @@ export function Locations() {
       {/* Cities Tab */}
       {activeTab === 'cities' && (
         <div>
-          <div className="mb-4 flex justify-between items-center">
-            <h2 className="text-xl font-semibold text-gray-900">{t('admin.cities')}</h2>
-            {hasPermission('locations.create') && (
-              <button
-                onClick={() => {
-                  setEditingCity(null);
-                  setCityForm({ name: '', latitude: '', longitude: '' });
-                  setShowCityModal(true);
-                }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-              >
-                + {t('admin.createCity')}
-              </button>
-            )}
-          </div>
+          <Card padding="md">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-semibold text-gray-900">{t('admin.cities')}</h2>
+              {hasPermission('locations.create') && (
+                <Button
+                  icon={<PlusIcon className="w-4 h-4" />}
+                  onClick={() => {
+                    setEditingCity(null);
+                    setCityForm({ name: '', latitude: '', longitude: '' });
+                    setShowCityModal(true);
+                  }}
+                >
+                  + {t('admin.createCity')}
+                </Button>
+              )}
+            </div>
 
-          {loading ? (
-            <div className="text-center py-8">{t('common.loading')}</div>
-          ) : (
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.name')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.latitude')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.longitude')}</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {cities.map((city) => (
-                    <tr key={city.id}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{city.name}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{city.latitude || '-'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{city.longitude || '-'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+            {loading ? (
+              <Skeleton variant="table" rows={5} columns={4} />
+            ) : cities.length === 0 ? (
+              <EmptyState
+                title={t('common.noData')}
+                description={t('admin.noCitiesFound')}
+              />
+            ) : (
+              <DataTable
+                columns={[
+                  { key: 'name', label: t('common.name'), sortable: true },
+                  { key: 'latitude', label: t('admin.latitude'), render: (_, city) => city.latitude || '-' },
+                  { key: 'longitude', label: t('admin.longitude'), render: (_, city) => city.longitude || '-' },
+                  {
+                    key: 'actions',
+                    label: t('common.actions'),
+                    render: (_, city) => (
+                      <div className="flex gap-2 justify-end">
                         {hasPermission('locations.update') && (
-                          <button
-                            onClick={() => openEditCity(city)}
-                            className="text-blue-600 hover:text-blue-900 mr-4"
-                          >
+                          <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => openEditCity(city)}>
                             {t('common.edit')}
-                          </button>
+                          </Button>
                         )}
                         {hasPermission('locations.delete') && (
-                          <button
-                            onClick={() => handleDeleteCity(city.id)}
-                            className="text-red-600 hover:text-red-900"
-                          >
+                          <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDeleteCity(city.id)}>
                             {t('common.delete')}
-                          </button>
+                          </Button>
                         )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                      </div>
+                    ),
+                  },
+                ]}
+                data={cities}
+                loading={loading}
+                filterable={true}
+                searchable={true}
+                searchPlaceholder={t('common.search')}
+              />
+            )}
+          </Card>
         </div>
       )}
 
       {/* Districts Tab */}
       {activeTab === 'districts' && (
-        <div>
-          <div className="mb-4 flex justify-between items-center">
+        <Card padding="md">
+          <div className="flex justify-between items-center mb-4">
             <h2 className="text-xl font-semibold text-gray-900">{t('admin.districts')}</h2>
             {hasPermission('locations.create') && (
-              <button
+              <Button
                 onClick={() => {
                   setEditingDistrict(null);
                   setDistrictForm({ 
@@ -622,198 +598,194 @@ export function Locations() {
                   });
                   setShowDistrictModal(true);
                 }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
                 + {t('admin.createDistrict')}
-              </button>
+              </Button>
             )}
           </div>
 
           {/* City selector for districts */}
           <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectCity')}</label>
-            <select
+            <Select
+              label={t('admin.selectCity')}
               value={selectedCity?.id || ''}
               onChange={(e) => {
                 const city = cities.find(c => c.id === e.target.value);
                 setSelectedCity(city || null);
               }}
-              className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="">{t('admin.selectCity')}</option>
-              {cities.map((city) => (
-                <option key={city.id} value={city.id}>
-                  {city.name}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: t('admin.selectCity') },
+                ...cities.map((city) => ({ value: city.id, label: city.name })),
+              ]}
+              className="max-w-md"
+            />
           </div>
 
           {loading ? (
-            <div className="text-center py-8">{t('common.loading')}</div>
+            <Skeleton variant="table" rows={5} columns={5} />
+          ) : districts.length === 0 ? (
+            <EmptyState
+              title={t('common.noData')}
+              description={t('admin.noDistrictsFound')}
+            />
           ) : (
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.name')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.city')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.latitude')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.longitude')}</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {districts.map((district) => (
-                    <tr key={district.id}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{district.name}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {cities.find(c => c.id === district.cityId)?.name || '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{district.latitude || '-'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{district.longitude || '-'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        {hasPermission('locations.update') && (
-                          <button
-                            onClick={() => openEditDistrict(district)}
-                            className="text-blue-600 hover:text-blue-900 mr-4"
-                          >
-                            {t('common.edit')}
-                          </button>
-                        )}
-                        {hasPermission('locations.delete') && (
-                          <button
-                            onClick={() => handleDeleteDistrict(district.id)}
-                            className="text-red-600 hover:text-red-900"
-                          >
-                            {t('common.delete')}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={[
+                { key: 'name', label: t('common.name'), sortable: true },
+                { 
+                  key: 'city', 
+                  label: t('common.city'), 
+                  render: (_, district) => cities.find(c => c.id === district.cityId)?.name || '-'
+                },
+                { key: 'latitude', label: t('admin.latitude'), render: (_, district) => district.latitude || '-' },
+                { key: 'longitude', label: t('admin.longitude'), render: (_, district) => district.longitude || '-' },
+                {
+                  key: 'actions',
+                  label: t('common.actions'),
+                  align: 'right',
+                  render: (_, district) => (
+                    <div className="flex gap-2 justify-end">
+                      {hasPermission('locations.update') && (
+                        <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => openEditDistrict(district)}>
+                          {t('common.edit')}
+                        </Button>
+                      )}
+                      {hasPermission('locations.delete') && (
+                        <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDeleteDistrict(district.id)}>
+                          {t('common.delete')}
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+              data={districts}
+              loading={loading}
+              filterable={true}
+              searchable={true}
+              searchPlaceholder={t('common.search')}
+            />
           )}
-        </div>
+        </Card>
       )}
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={showDeleteModal}
+        onClose={() => {
+          setShowDeleteModal(false);
+          setDeletingItem(null);
+        }}
+        onConfirm={confirmDelete}
+        type="delete"
+        title={deletingItem ? t(`admin.delete${deletingItem.type.charAt(0).toUpperCase() + deletingItem.type.slice(1)}`) : ''}
+        message={deletingItem ? t('admin.confirmDeleteLocation', { name: deletingItem.name, type: t(`admin.${deletingItem.type}`) }) : ''}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+      />
 
       {/* Townships Tab */}
       {activeTab === 'townships' && (
-        <div>
-          <div className="mb-4 flex justify-between items-center">
+        <Card padding="md">
+          <div className="flex justify-between items-center mb-4">
             <h2 className="text-xl font-semibold text-gray-900">{t('admin.townships')}</h2>
             {hasPermission('locations.create') && (
-              <button
+              <Button
+                icon={<PlusIcon className="w-4 h-4" />}
                 onClick={() => {
                   setEditingTownship(null);
                   setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
                   setShowTownshipModal(true);
                 }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
                 + {t('admin.createTownship')}
-              </button>
+              </Button>
             )}
           </div>
 
           {/* City and District selectors for townships */}
           <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectCity')}</label>
-              <select
-                value={selectedCity?.id || ''}
-                onChange={(e) => {
-                  const city = cities.find(c => c.id === e.target.value);
-                  setSelectedCity(city || null);
-                  setSelectedDistrict(null);
-                }}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="">{t('admin.selectCity')}</option>
-                {cities.map((city) => (
-                  <option key={city.id} value={city.id}>
-                    {city.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.selectDistrict')}</label>
-              <select
-                value={selectedDistrict?.id || ''}
-                onChange={(e) => {
-                  const district = districts.find(d => d.id === e.target.value);
-                  setSelectedDistrict(district || null);
-                }}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                disabled={!selectedCity}
-              >
-                <option value="">{t('admin.selectDistrict')}</option>
-                {districts
+            <Select
+              label={t('admin.selectCity')}
+              value={selectedCity?.id || ''}
+              onChange={(e) => {
+                const city = cities.find(c => c.id === e.target.value);
+                setSelectedCity(city || null);
+                setSelectedDistrict(null);
+              }}
+              options={[
+                { value: '', label: t('admin.selectCity') },
+                ...cities.map((city) => ({ value: city.id, label: city.name })),
+              ]}
+            />
+            <Select
+              label={t('admin.selectDistrict')}
+              value={selectedDistrict?.id || ''}
+              onChange={(e) => {
+                const district = districts.find(d => d.id === e.target.value);
+                setSelectedDistrict(district || null);
+              }}
+              options={[
+                { value: '', label: t('admin.selectDistrict') },
+                ...districts
                   .filter(d => !selectedCity || d.cityId === selectedCity.id)
-                  .map((district) => (
-                    <option key={district.id} value={district.id}>
-                      {district.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
+                  .map((district) => ({ value: district.id, label: district.name })),
+              ]}
+              disabled={!selectedCity}
+            />
           </div>
 
           {loading ? (
-            <div className="text-center py-8">{t('common.loading')}</div>
+            <Skeleton variant="table" rows={5} columns={6} />
+          ) : townships.length === 0 ? (
+            <EmptyState
+              title={t('common.noData')}
+              description={t('admin.noTownshipsFound')}
+            />
           ) : (
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.name')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.city')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.district')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.latitude')}</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('admin.longitude')}</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {townships.map((township) => (
-                    <tr key={township.id}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{township.name}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {township.cityId ? cities.find(c => c.id === township.cityId)?.name || '-' : '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {township.districtId ? districts.find(d => d.id === township.districtId)?.name || '-' : '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{township.latitude || '-'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{township.longitude || '-'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        {hasPermission('locations.update') && (
-                          <button
-                            onClick={() => openEditTownship(township)}
-                            className="text-blue-600 hover:text-blue-900 mr-4"
-                          >
-                            {t('common.edit')}
-                          </button>
-                        )}
-                        {hasPermission('locations.delete') && (
-                          <button
-                            onClick={() => handleDeleteTownship(township.id)}
-                            className="text-red-600 hover:text-red-900"
-                          >
-                            {t('common.delete')}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={[
+                { key: 'name', label: t('common.name'), sortable: true },
+                { 
+                  key: 'city', 
+                  label: t('common.city'), 
+                  render: (_, township) => township.cityId ? cities.find(c => c.id === township.cityId)?.name || '-' : '-'
+                },
+                { 
+                  key: 'district', 
+                  label: t('common.district'), 
+                  render: (_, township) => township.districtId ? districts.find(d => d.id === township.districtId)?.name || '-' : '-'
+                },
+                { key: 'latitude', label: t('admin.latitude'), render: (_, township) => township.latitude || '-' },
+                { key: 'longitude', label: t('admin.longitude'), render: (_, township) => township.longitude || '-' },
+                {
+                  key: 'actions',
+                  label: t('common.actions'),
+                  align: 'right',
+                  render: (_, township) => (
+                    <div className="flex gap-2 justify-end">
+                      {hasPermission('locations.update') && (
+                        <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => openEditTownship(township)}>
+                          {t('common.edit')}
+                        </Button>
+                      )}
+                      {hasPermission('locations.delete') && (
+                        <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDeleteTownship(township.id)}>
+                          {t('common.delete')}
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+              data={townships}
+              loading={loading}
+              filterable={true}
+              searchable={true}
+              searchPlaceholder={t('common.search')}
+            />
           )}
-        </div>
+        </Card>
       )}
 
       {/* City Modal */}
@@ -828,7 +800,7 @@ export function Locations() {
                   type="text"
                   value={cityForm.name}
                   onChange={(e) => setCityForm({ ...cityForm, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                   placeholder={t('admin.cityNamePlaceholder')}
                 />
               </div>
@@ -840,7 +812,7 @@ export function Locations() {
                     step="any"
                     value={cityForm.latitude}
                     onChange={(e) => setCityForm({ ...cityForm, latitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                     placeholder="40.4093"
                   />
                 </div>
@@ -851,7 +823,7 @@ export function Locations() {
                     step="any"
                     value={cityForm.longitude}
                     onChange={(e) => setCityForm({ ...cityForm, longitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                     placeholder="49.8671"
                   />
                 </div>
@@ -870,7 +842,7 @@ export function Locations() {
               </button>
               <button
                 onClick={editingCity ? handleUpdateCity : handleCreateCity}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
               >
                 {editingCity ? t('common.update') : t('common.create')}
               </button>
@@ -890,7 +862,7 @@ export function Locations() {
                 <select
                   value={districtForm.cityId}
                   onChange={(e) => setDistrictForm({ ...districtForm, cityId: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                   disabled={!!editingDistrict}
                 >
                   <option value="">{t('admin.selectCity')}...</option>
@@ -907,7 +879,7 @@ export function Locations() {
                   type="text"
                   value={districtForm.name}
                   onChange={(e) => setDistrictForm({ ...districtForm, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                   placeholder={t('admin.districtNamePlaceholder')}
                 />
               </div>
@@ -934,7 +906,7 @@ export function Locations() {
                     step="any"
                     value={districtForm.latitude}
                     onChange={(e) => setDistrictForm({ ...districtForm, latitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                     placeholder="40.4093"
                   />
                 </div>
@@ -945,7 +917,7 @@ export function Locations() {
                     step="any"
                     value={districtForm.longitude}
                     onChange={(e) => setDistrictForm({ ...districtForm, longitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                     placeholder="49.8671"
                   />
                 </div>
@@ -964,7 +936,7 @@ export function Locations() {
               </button>
               <button
                 onClick={editingDistrict ? handleUpdateDistrict : handleCreateDistrict}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
               >
                 {editingDistrict ? t('common.update') : t('common.create')}
               </button>
@@ -1004,7 +976,7 @@ export function Locations() {
                       }
                     }
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                   disabled={!!editingTownship}
                 >
                   <option value="">{t('admin.selectCity')} ({t('common.optional')})...</option>
@@ -1020,7 +992,7 @@ export function Locations() {
                 <select
                   value={townshipForm.districtId}
                   onChange={(e) => setTownshipForm({ ...townshipForm, districtId: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                   disabled={!!editingTownship || !townshipForm.cityId}
                 >
                   <option value="">{t('admin.selectDistrict')} ({t('common.optional')})...</option>
@@ -1044,7 +1016,7 @@ export function Locations() {
                   type="text"
                   value={townshipForm.name}
                   onChange={(e) => setTownshipForm({ ...townshipForm, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                   placeholder={t('admin.townshipNamePlaceholder')}
                 />
               </div>
@@ -1056,7 +1028,7 @@ export function Locations() {
                     step="any"
                     value={townshipForm.latitude}
                     onChange={(e) => setTownshipForm({ ...townshipForm, latitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                     placeholder="40.4093"
                   />
                 </div>
@@ -1067,7 +1039,7 @@ export function Locations() {
                     step="any"
                     value={townshipForm.longitude}
                     onChange={(e) => setTownshipForm({ ...townshipForm, longitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                     placeholder="49.8671"
                   />
                 </div>
@@ -1086,7 +1058,7 @@ export function Locations() {
               </button>
               <button
                 onClick={editingTownship ? handleUpdateTownship : handleCreateTownship}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
               >
                 {editingTownship ? t('common.update') : t('common.create')}
               </button>

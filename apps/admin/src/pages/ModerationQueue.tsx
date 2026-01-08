@@ -4,6 +4,7 @@ import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, Select, EmptyState, ApproveIcon, RejectIcon, ViewIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '../components';
 
 export function ModerationQueue() {
   const { t } = useI18n();
@@ -138,17 +139,17 @@ export function ModerationQueue() {
     }
   }
 
-  const getStatusBadge = (status: ListingStatus) => {
-    const badges = {
-      [ListingStatus.DRAFT]: 'bg-gray-200 text-gray-800',
-      [ListingStatus.PENDING]: 'bg-yellow-200 text-yellow-800',
-      [ListingStatus.APPROVED]: 'bg-green-200 text-green-800',
-      [ListingStatus.REJECTED]: 'bg-red-200 text-red-800',
-      [ListingStatus.PUBLISHED]: 'bg-blue-200 text-blue-800',
-      [ListingStatus.EXPIRED]: 'bg-gray-300 text-gray-700',
-      [ListingStatus.ARCHIVED]: 'bg-gray-400 text-gray-900',
+  const getStatusBadgeVariant = (status: ListingStatus): 'primary' | 'success' | 'error' | 'warning' | 'gray' => {
+    const variants: Record<ListingStatus, 'primary' | 'success' | 'error' | 'warning' | 'gray'> = {
+      [ListingStatus.DRAFT]: 'gray',
+      [ListingStatus.PENDING]: 'warning',
+      [ListingStatus.APPROVED]: 'success',
+      [ListingStatus.REJECTED]: 'error',
+      [ListingStatus.PUBLISHED]: 'primary',
+      [ListingStatus.EXPIRED]: 'gray',
+      [ListingStatus.ARCHIVED]: 'gray',
     };
-    return badges[status] || 'bg-gray-200 text-gray-800';
+    return variants[status] || 'gray';
   };
 
   if (loading) {
@@ -160,115 +161,105 @@ export function ModerationQueue() {
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex justify-between items-center">
-        <div>
-          <h2 className="text-3xl font-bold text-gray-800">{t('listings.moderationQueue')}</h2>
-          <p className="text-gray-600 mt-1">{t('listings.moderationQueue')}</p>
-        </div>
-        <select
+    <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <PageHeader
+          title={t('listings.moderationQueue')}
+          description={t('listings.moderationQueueDescription')}
+        />
+        <Select
           value={selectedStatus}
           onChange={(e) => {
             setSelectedStatus(e.target.value as ListingStatus | 'all');
             setCurrentPage(1);
           }}
-          className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-        >
-          <option value="all">{t('common.all')}</option>
-          <option value={ListingStatus.PENDING}>{t('listings.pending')}</option>
-          <option value={ListingStatus.PUBLISHED}>{t('listings.approved')}</option>
-          <option value={ListingStatus.REJECTED}>{t('listings.rejected')}</option>
-        </select>
+          options={[
+            { value: 'all', label: t('common.all') },
+            { value: ListingStatus.PENDING, label: t('listings.pending') },
+            { value: ListingStatus.PUBLISHED, label: t('listings.approved') },
+            { value: ListingStatus.REJECTED, label: t('listings.rejected') },
+          ]}
+          className="w-48"
+        />
       </div>
 
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
           {error}
         </div>
       )}
 
       {listings.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-lg shadow">
-          <p className="text-gray-500 text-lg">{t('listings.noListingsFound')}</p>
-          <p className="text-gray-400 text-sm mt-2">
-            {selectedStatus === 'all'
-              ? t('listings.noListingsFound')
-              : t('listings.noListingsFound')}
-          </p>
-        </div>
+        <EmptyState
+          title={t('listings.noListingsFound')}
+          description={t('listings.noListingsFoundDescription')}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {listings.map((listing) => (
-            <div
-              key={listing.id}
-              className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow"
-            >
-              <div className="p-5">
-                <div className="flex justify-between items-start mb-3">
-                  <h3 className="text-xl font-semibold text-gray-800 line-clamp-2 flex-1">
-                    {listing.title}
-                  </h3>
-                  <span
-                    className={`ml-2 px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${getStatusBadge(
-                      listing.status
-                    )}`}
-                  >
+            <Card key={listing.id} hover>
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <CardTitle className="line-clamp-2 flex-1">{listing.title}</CardTitle>
+                  <Badge variant={getStatusBadgeVariant(listing.status)}>
                     {listing.status}
-                  </span>
+                  </Badge>
                 </div>
+              </CardHeader>
+              <CardContent>
 
                 {/* Validation Indicators */}
                 <div className="flex flex-wrap gap-2 mb-3">
                   {/* Validation Score */}
                   {listing.validationScore !== null && listing.validationScore !== undefined && (
-                    <span
-                      className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${
+                    <Badge
+                      variant={
                         listing.validationScore >= 0.9
-                          ? 'bg-green-100 text-green-800'
+                          ? 'success'
                           : listing.validationScore >= 0.7
-                          ? 'bg-yellow-100 text-yellow-800'
-                          : 'bg-red-100 text-red-800'
-                      }`}
+                          ? 'warning'
+                          : 'error'
+                      }
                       title={t('admin.validationScore')}
                     >
                       📊 {(listing.validationScore * 100).toFixed(0)}%
-                    </span>
+                    </Badge>
                   )}
 
                   {/* Auto-validated Indicator */}
                   {listing.autoValidated && (
-                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800" title={t('admin.autoValidated')}>
+                    <Badge variant="info" title={t('admin.autoValidated')}>
                       ✓ {t('admin.auto')}
-                    </span>
+                    </Badge>
                   )}
 
                   {/* Flagged for Review */}
                   {listing.flaggedForReview && (
-                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-orange-100 text-orange-800" title={t('admin.flaggedForReview')}>
+                    <Badge variant="warning" title={t('admin.flaggedForReview')}>
                       ⚠️ {t('admin.review')}
-                    </span>
+                    </Badge>
                   )}
 
                   {/* User Tier */}
                   {listing.owner?.tier && (
-                    <span
-                      className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${
+                    <Badge
+                      variant={
                         listing.owner.tier === 'agent'
-                          ? 'bg-purple-100 text-purple-800'
+                          ? 'primary'
                           : listing.owner.tier === 'premium'
-                          ? 'bg-indigo-100 text-indigo-800'
+                          ? 'info'
                           : listing.owner.tier === 'verified'
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-gray-100 text-gray-800'
-                      }`}
+                          ? 'success'
+                          : 'gray'
+                      }
                       title={t('admin.userTier')}
                     >
                       {listing.owner.tier.toUpperCase()}
-                    </span>
+                    </Badge>
                   )}
                 </div>
 
-                <p className="text-2xl font-bold text-blue-600 mb-2">
+                <p className="text-2xl font-bold text-indigo-600 mb-2">
                   ₼{listing.price.toLocaleString()}
                 </p>
 
@@ -298,32 +289,43 @@ export function ModerationQueue() {
 
                 {/* View Validation History Button */}
                 <div className="pt-3 border-t mb-2">
-                  <button
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<ViewIcon className="w-4 h-4" />}
                     onClick={() => openValidationHistoryModal(listing.id)}
-                    className="w-full text-sm bg-gray-100 text-gray-700 px-3 py-2 rounded hover:bg-gray-200 transition font-medium"
+                    className="w-full"
                   >
-                    📋 {t('admin.viewValidationHistory')}
-                  </button>
+                    {t('admin.viewValidationHistory')}
+                  </Button>
                 </div>
 
                 {listing.status === ListingStatus.PENDING && (
                   <div className="flex gap-2 pt-3 border-t">
                     {hasPermission('moderation_queue.update') && (
                       <>
-                        <button
+                        <Button
+                          variant="success"
+                          size="sm"
+                          icon={<ApproveIcon className="w-4 h-4" />}
                           onClick={() => openApproveModal(listing.id)}
                           disabled={actionLoading === listing.id}
-                          className="flex-1 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                          isLoading={actionLoading === listing.id}
+                          className="flex-1"
                         >
                           {t('listings.approve')}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<RejectIcon className="w-4 h-4" />}
                           onClick={() => openRejectModal(listing.id)}
                           disabled={actionLoading === listing.id}
-                          className="flex-1 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                          isLoading={actionLoading === listing.id}
+                          className="flex-1"
                         >
                           {t('listings.reject')}
-                        </button>
+                        </Button>
                       </>
                     )}
                     {!hasPermission('moderation_queue.update') && (
@@ -347,132 +349,127 @@ export function ModerationQueue() {
                     <p className="text-sm text-red-600 font-medium">{t('listings.rejected')}</p>
                   </div>
                 )}
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           ))}
         </div>
       )}
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-between bg-white rounded-lg shadow p-4">
-          <div className="text-sm text-gray-600">
-            {t('common.showing')} {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, totalItems)} {t('common.of')} {totalItems} {t('common.results')}
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1 || loading}
-              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {t('common.previous')}
-            </button>
-            <div className="flex gap-1">
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                let pageNum: number;
-                if (totalPages <= 5) {
-                  pageNum = i + 1;
-                } else if (currentPage <= 3) {
-                  pageNum = i + 1;
-                } else if (currentPage >= totalPages - 2) {
-                  pageNum = totalPages - 4 + i;
-                } else {
-                  pageNum = currentPage - 2 + i;
-                }
-                return (
-                  <button
-                    key={pageNum}
-                    onClick={() => setCurrentPage(pageNum)}
-                    disabled={loading}
-                    className={`px-4 py-2 border rounded-lg ${
-                      currentPage === pageNum
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'border-gray-300 hover:bg-gray-50'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    {pageNum}
-                  </button>
-                );
-              })}
+        <Card padding="md">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-gray-600">
+              {t('common.showing')} {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, totalItems)} {t('common.of')} {totalItems} {t('common.results')}
             </div>
-            <button
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages || loading}
-              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {t('common.next')}
-            </button>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<ChevronLeftIcon className="w-4 h-4" />}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1 || loading}
+              >
+                {t('common.previous')}
+              </Button>
+              <div className="flex gap-1">
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let pageNum: number;
+                  if (totalPages <= 5) {
+                    pageNum = i + 1;
+                  } else if (currentPage <= 3) {
+                    pageNum = i + 1;
+                  } else if (currentPage >= totalPages - 2) {
+                    pageNum = totalPages - 4 + i;
+                  } else {
+                    pageNum = currentPage - 2 + i;
+                  }
+                  return (
+                    <Button
+                      key={pageNum}
+                      variant={currentPage === pageNum ? 'primary' : 'secondary'}
+                      size="sm"
+                      onClick={() => setCurrentPage(pageNum)}
+                      disabled={loading}
+                    >
+                      {pageNum}
+                    </Button>
+                  );
+                })}
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<ChevronRightIcon className="w-4 h-4" />}
+                iconPosition="right"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages || loading}
+              >
+                {t('common.next')}
+              </Button>
+            </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Approve Modal */}
-      {showApproveModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">{t('listings.approve')}</h3>
-            <p className="text-gray-600 mb-6">
-              {t('listings.approve')}
-            </p>
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setShowApproveModal(false);
-                  setApprovingListingId(null);
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={handleApprove}
-                disabled={actionLoading === approvingListingId}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {actionLoading === approvingListingId ? t('common.loading') : t('listings.approve')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={showApproveModal}
+        onClose={() => {
+          setShowApproveModal(false);
+          setApprovingListingId(null);
+        }}
+        onConfirm={handleApprove}
+        type="approve"
+        title={t('listings.approve')}
+        message={t('listings.confirmApprove')}
+        confirmText={t('listings.approve')}
+        cancelText={t('common.cancel')}
+        isLoading={actionLoading === approvingListingId}
+      />
 
       {/* Reject Modal */}
       {showRejectModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">{t('listings.reject')}</h3>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                {t('listings.rejectReason')} *
-              </label>
-              <textarea
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                rows={4}
-                placeholder={t('listings.rejectReason')}
-              />
-            </div>
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setShowRejectModal(false);
-                  setRejectReason('');
-                  setRejectingListingId(null);
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={handleReject}
-                disabled={!rejectReason.trim() || actionLoading === rejectingListingId}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {actionLoading === rejectingListingId ? t('common.loading') : t('listings.reject')}
-              </button>
-            </div>
-          </div>
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader>
+              <CardTitle className="text-red-600">{t('listings.reject')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  {t('listings.rejectReason')} *
+                </label>
+                <textarea
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all duration-200 resize-none"
+                  rows={4}
+                  placeholder={t('listings.rejectReason')}
+                />
+              </div>
+              <div className="flex justify-end gap-3">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setShowRejectModal(false);
+                    setRejectReason('');
+                    setRejectingListingId(null);
+                  }}
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={handleReject}
+                  disabled={!rejectReason.trim() || actionLoading === rejectingListingId}
+                  isLoading={actionLoading === rejectingListingId}
+                >
+                  {t('listings.reject')}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       )}
 
@@ -495,7 +492,7 @@ export function ModerationQueue() {
             <div className="flex-1 overflow-y-auto p-6">
               {loadingHistory ? (
                 <div className="text-center py-12">
-                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
                   <p className="mt-2 text-gray-500">{t('admin.loadingValidationHistory')}</p>
                 </div>
               ) : validationHistory.length === 0 ? (
@@ -512,7 +509,7 @@ export function ModerationQueue() {
                           <span
                             className={`px-2 py-1 rounded text-xs font-medium ${
                               item.validationType === 'rule_based'
-                                ? 'bg-blue-100 text-blue-800'
+                                ? 'bg-indigo-100 text-indigo-800'
                                 : item.validationType === 'ai_text'
                                 ? 'bg-purple-100 text-purple-800'
                                 : item.validationType === 'ai_image'

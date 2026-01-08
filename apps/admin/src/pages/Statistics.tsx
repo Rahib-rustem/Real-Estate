@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { getStatistics, Statistics as StatisticsData } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
+import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton } from '../components';
 
 export function Statistics() {
   const { t } = useI18n();
@@ -29,19 +30,31 @@ export function Statistics() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-gray-600">{t('common.loading')}</div>
+      <div className="p-6 space-y-6">
+        <PageHeader title={t('admin.statistics')} description={t('admin.dashboard')} />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <Card key={i}>
+              <Skeleton variant="text" width="100%" height={20} className="mb-4" />
+              <Skeleton variant="text" width="100%" height={16} className="mb-2" />
+              <Skeleton variant="text" width="100%" height={16} />
+            </Card>
+          ))}
+        </div>
       </div>
     );
   }
 
   if (error || !statistics) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-red-600 mb-2">{t('common.error')}</h2>
-          <p className="text-gray-600">{error || t('errors.generic')}</p>
-        </div>
+      <div className="p-6">
+        <PageHeader title={t('admin.statistics')} description={t('admin.dashboard')} />
+        <Card>
+          <div className="text-center py-12">
+            <h2 className="text-2xl font-bold text-red-600 mb-2">{t('common.error')}</h2>
+            <p className="text-gray-600">{error || t('errors.generic')}</p>
+          </div>
+        </Card>
       </div>
     );
   }
@@ -57,7 +70,7 @@ export function Statistics() {
         </svg>
       ),
       stats: [
-        { label: t('admin.totalListings'), value: statistics.listings.total, color: 'bg-blue-500' },
+        { label: t('admin.totalListings'), value: statistics.listings.total, color: 'bg-indigo-500' },
         { label: t('listings.pending'), value: statistics.listings.pending, color: 'bg-yellow-500' },
         { label: t('listings.approved'), value: statistics.listings.published, color: 'bg-green-500' },
         { label: t('listings.rejected'), value: statistics.listings.rejected, color: 'bg-red-500' },
@@ -104,7 +117,7 @@ export function Statistics() {
         </svg>
       ),
       stats: [
-        { label: t('admin.totalUsers'), value: statistics.adminUsers.total, color: 'bg-blue-600' },
+        { label: t('admin.totalUsers'), value: statistics.adminUsers.total, color: 'bg-indigo-600' },
         { label: t('admin.active'), value: statistics.adminUsers.active, color: 'bg-green-500' },
         { label: t('admin.inactive'), value: statistics.adminUsers.inactive, color: 'bg-gray-500' },
       ],
@@ -143,32 +156,25 @@ export function Statistics() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 bg-clip-text text-transparent">
-            {t('admin.statistics')}
-          </h1>
-          <p className="text-gray-600 mt-2 font-medium">{t('admin.dashboard')}</p>
-        </div>
-      </div>
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title={t('admin.statistics')}
+        description={t('admin.dashboard')}
+      />
 
       {/* Module Statistics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {modules.map((module) => (
-          <div
-            key={module.id}
-            className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-gray-200/50 p-6 border border-gray-200/50 hover:shadow-2xl hover:shadow-gray-300/50 transition-all duration-300 card-hover"
-          >
-            {/* Module Header */}
-            <div className="flex items-center space-x-3 mb-6">
-              <div className="p-3 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl text-blue-600 shadow-sm ring-1 ring-blue-100">
-                {module.icon}
+          <Card key={module.id} hover>
+            <CardHeader>
+              <div className="flex items-center space-x-3">
+                <div className="p-3 bg-gradient-to-br from-indigo-50 to-blue-100 rounded-xl text-indigo-600 shadow-sm ring-1 ring-blue-100">
+                  {module.icon}
+                </div>
+                <CardTitle>{module.title}</CardTitle>
               </div>
-              <h2 className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                {module.title}
-              </h2>
-            </div>
+            </CardHeader>
+            <CardContent>
 
             {/* Stats Cards */}
             <div className="space-y-3 mb-6">
@@ -189,7 +195,7 @@ export function Statistics() {
             {module.chartData && module.chartType === 'pie' && (
               <div className="mt-6 pt-6 border-t border-gray-200/50">
                 <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center">
-                  <span className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-2"></span>
+                  <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full mr-2"></span>
                   {t('common.status')}
                 </h3>
                 <ResponsiveContainer width="100%" height={200}>
@@ -239,7 +245,7 @@ export function Statistics() {
             {module.chartData && module.chartType === 'bar' && (
               <div className="mt-6 pt-6 border-t border-gray-200/50">
                 <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center">
-                  <span className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-2"></span>
+                  <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full mr-2"></span>
                   {t('common.actions')}
                 </h3>
                 <ResponsiveContainer width="100%" height={200}>
@@ -274,7 +280,8 @@ export function Statistics() {
                 </ResponsiveContainer>
               </div>
             )}
-          </div>
+            </CardContent>
+          </Card>
         ))}
       </div>
     </div>

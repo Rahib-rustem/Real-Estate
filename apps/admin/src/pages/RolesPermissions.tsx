@@ -10,6 +10,7 @@ import {
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
+import { PageHeader, Button, Card, Input, Skeleton, EditIcon, PlusIcon, SaveIcon } from '../components';
 
 export function RolesPermissions() {
   const { t } = useI18n();
@@ -106,7 +107,6 @@ export function RolesPermissions() {
 
       await createRole(formData);
       setShowCreateModal(false);
-      const roleName = formData.name;
       setFormData({ name: '', description: '', permissionIds: [] });
       showToast(t('success.created'), 'success');
       await loadData();
@@ -140,7 +140,6 @@ export function RolesPermissions() {
 
       await updateRolePermissions(selectedRole.id, formData.permissionIds);
       setShowEditModal(false);
-      const roleName = selectedRole.name;
       setSelectedRole(null);
       setFormData({ name: '', description: '', permissionIds: [] });
       showToast(t('success.updated'), 'success');
@@ -155,37 +154,40 @@ export function RolesPermissions() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">{t('common.loading')}</div>
+      <div className="p-6 space-y-6">
+        <PageHeader title={`${t('admin.roles')} & ${t('admin.permissions')}`} description={t('admin.manageRolesPermissions')} />
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} variant="rectangular" width="100%" height={120} />
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex justify-between items-center">
-        <div>
-          <h2 className="text-3xl font-bold text-gray-800">{t('admin.roles')} & {t('admin.permissions')}</h2>
-          <p className="text-gray-600 mt-1">{t('admin.manageRolesPermissions')}</p>
-        </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
-        >
-          + {t('admin.createRole')}
-        </button>
-      </div>
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title={`${t('admin.roles')} & ${t('admin.permissions')}`}
+        description={t('admin.manageRolesPermissions')}
+        action={{
+          label: `+ ${t('admin.createRole')}`,
+          onClick: () => setShowCreateModal(true),
+          variant: 'primary',
+          icon: <PlusIcon className="w-5 h-5" />,
+        }}
+      />
 
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
-          {error}
+        <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-lg">
+          <p className="text-red-700">{error}</p>
         </div>
       )}
 
       {/* Roles List */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {roles.map((role) => (
-          <div key={role.id} className="bg-white rounded-lg shadow p-6">
+          <Card key={role.id} padding="md">
             <div className="flex justify-between items-start mb-4">
               <div>
                 <h3 className="text-lg font-semibold text-gray-900">{role.name}</h3>
@@ -194,12 +196,9 @@ export function RolesPermissions() {
                 )}
               </div>
               {role.name !== 'super_admin' && (
-                <button
-                  onClick={() => handleEdit(role)}
-                  className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                >
+                <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => handleEdit(role)}>
                   {t('common.edit')}
-                </button>
+                </Button>
               )}
             </div>
             <div className="mt-4">
@@ -222,7 +221,7 @@ export function RolesPermissions() {
                 )}
               </div>
             </div>
-          </div>
+          </Card>
         ))}
       </div>
 
@@ -234,19 +233,13 @@ export function RolesPermissions() {
               {showEditModal ? t('admin.updateRole') : t('admin.createRole')}
             </h3>
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.roleName')} *
-                </label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  disabled={showEditModal && selectedRole?.name === 'super_admin'}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
-                  placeholder={t('admin.roleNamePlaceholder')}
-                />
-              </div>
+              <Input
+                label={`${t('admin.roleName')} *`}
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                disabled={showEditModal && selectedRole?.name === 'super_admin'}
+                placeholder={t('admin.roleNamePlaceholder')}
+              />
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   {t('common.description')}
@@ -254,7 +247,7 @@ export function RolesPermissions() {
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                   rows={3}
                   placeholder={t('admin.roleDescriptionPlaceholder')}
                 />
@@ -286,7 +279,7 @@ export function RolesPermissions() {
                                 if (input) input.indeterminate = someSelected && !allSelected;
                               }}
                               onChange={() => handleModuleToggle(module)}
-                              className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                              className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                             />
                             <span className="font-semibold text-gray-900 capitalize">
                               {module.replace('_', ' ')}
@@ -305,7 +298,7 @@ export function RolesPermissions() {
                                   type="checkbox"
                                   checked={formData.permissionIds.includes(perm.id)}
                                   onChange={() => handlePermissionToggle(perm.id)}
-                                  className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                  className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                                 />
                                 <span className="text-sm text-gray-700 capitalize">
                                   {action}
@@ -331,13 +324,16 @@ export function RolesPermissions() {
               </div>
             </div>
             <div className="mt-6 flex gap-3">
-              <button
+              <Button
+                variant="primary"
                 onClick={showEditModal ? handleUpdate : handleCreate}
-                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                className="flex-1"
+                icon={<SaveIcon className="w-4 h-4" />}
               >
                 {showEditModal ? t('common.update') : t('common.create')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setShowCreateModal(false);
                   setShowEditModal(false);
@@ -345,10 +341,10 @@ export function RolesPermissions() {
                   setFormData({ name: '', description: '', permissionIds: [] });
                   setError(null);
                 }}
-                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
+                className="flex-1"
               >
                 {t('common.cancel')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

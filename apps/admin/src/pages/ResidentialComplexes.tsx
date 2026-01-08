@@ -14,6 +14,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { ImageUpload } from '../components/ImageUpload';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 export function ResidentialComplexes() {
   const { t } = useI18n();
@@ -23,6 +24,8 @@ export function ResidentialComplexes() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingComplex, setEditingComplex] = useState<ResidentialComplex | null>(null);
   const [includeInactive, setIncludeInactive] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletingComplexId, setDeletingComplexId] = useState<string | null>(null);
 
   useEffect(() => {
     loadComplexes();
@@ -63,13 +66,17 @@ export function ResidentialComplexes() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm(t('common.confirm'))) {
-      return;
-    }
+    setDeletingComplexId(id);
+    setShowDeleteModal(true);
+  }
 
+  async function confirmDelete() {
+    if (!deletingComplexId) return;
     try {
-      await deleteResidentialComplex(id);
+      await deleteResidentialComplex(deletingComplexId);
       showToast(t('success.deleted'), 'success');
+      setShowDeleteModal(false);
+      setDeletingComplexId(null);
       await loadComplexes();
     } catch (err: any) {
       showToast(err.response?.data?.message || t('errors.generic'), 'error');
@@ -96,137 +103,152 @@ export function ResidentialComplexes() {
     }
   }
 
-  return (
-    <div className="p-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">{t('admin.residentialComplexes')}</h1>
-        <div className="flex gap-4">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={includeInactive}
-              onChange={(e) => setIncludeInactive(e.target.checked)}
-              className="rounded"
+  const columns: Column<ResidentialComplex>[] = [
+    {
+      key: 'name',
+      label: t('admin.name'),
+      render: (_, complex) => (
+        <div className="flex items-center">
+          {complex.logoUrl && (
+            <img
+              src={complex.logoUrl}
+              alt={complex.name}
+              className="h-10 w-10 rounded-full mr-3 object-cover"
             />
-            <span>{t('admin.showInactive')}</span>
-          </label>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            + {t('admin.newComplex')}
-          </button>
+          )}
+          <div className="text-sm font-medium text-gray-900">
+            {complex.nameAz || complex.name}
+          </div>
         </div>
-      </div>
+      ),
+      sortable: true,
+    },
+    {
+      key: 'city',
+      label: t('admin.city'),
+      render: (_, complex) => <div className="text-sm text-gray-500">{complex.city}</div>,
+    },
+    {
+      key: 'developer',
+      label: t('admin.developer'),
+      render: (_, complex) => <div className="text-sm text-gray-500">{complex.developerName || '-'}</div>,
+    },
+    {
+      key: 'completion',
+      label: t('admin.completion'),
+      render: (_, complex) => <div className="text-sm text-gray-500">{complex.completionYear || '-'}</div>,
+    },
+    {
+      key: 'listings',
+      label: t('admin.listings'),
+      render: (_, complex) => <div className="text-sm text-gray-500">{complex.listingCount}</div>,
+    },
+    {
+      key: 'status',
+      label: t('admin.status'),
+      render: (_, complex) => (
+        <Select
+          value={complex.status}
+          onChange={(e) => handleStatusChange(complex.id, e.target.value)}
+          options={[
+            { value: 'active', label: t('admin.active') },
+            { value: 'inactive', label: t('admin.inactive') },
+            { value: 'upcoming', label: t('admin.upcoming') },
+            { value: 'completed', label: t('admin.completed') },
+          ]}
+          className="w-32"
+        />
+      ),
+    },
+    {
+      key: 'featured',
+      label: t('admin.premium'),
+      render: (_, complex) => (
+        <Badge variant={complex.isFeatured ? 'warning' : 'gray'}>
+          {complex.isFeatured ? t('admin.featured') : t('admin.notFeatured')}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      render: (_, complex) => (
+        <div className="flex gap-2">
+          <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => setEditingComplex(complex)}>
+            {t('common.edit')}
+          </Button>
+          <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDelete(complex.id)}>
+            {t('common.delete')}
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title={t('admin.residentialComplexes')}
+        description={t('admin.manageResidentialComplexes')}
+        action={
+          <div className="flex gap-4 items-center">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeInactive}
+                onChange={(e) => setIncludeInactive(e.target.checked)}
+                className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span className="text-sm text-gray-700">{t('admin.showInactive')}</span>
+            </label>
+            <Button icon={<PlusIcon className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
+              + {t('admin.newComplex')}
+            </Button>
+          </div>
+        }
+      />
 
       {loading ? (
-        <div className="text-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-        </div>
+        <Skeleton variant="table" rows={5} columns={8} />
+      ) : complexes.length === 0 ? (
+        <EmptyState
+          title={t('common.noData')}
+          description={t('admin.noComplexesFound')}
+          action={
+            <Button icon={<PlusIcon className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
+              {t('admin.newComplex')}
+            </Button>
+          }
+        />
       ) : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  {t('admin.name')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  {t('admin.city')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  {t('admin.developer')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  {t('admin.completion')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  {t('admin.listings')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  {t('admin.status')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  {t('admin.premium')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Əməliyyatlar
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {complexes.map((complex) => (
-                <tr key={complex.id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      {complex.logoUrl && (
-                        <img
-                          src={complex.logoUrl}
-                          alt={complex.name}
-                          className="h-10 w-10 rounded-full mr-3 object-cover"
-                        />
-                      )}
-                      <div className="text-sm font-medium text-gray-900">
-                        {complex.nameAz || complex.name}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {complex.city}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {complex.developerName || '-'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {complex.completionYear || '-'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {complex.listingCount}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <select
-                      value={complex.status}
-                      onChange={(e) => handleStatusChange(complex.id, e.target.value)}
-                      className="text-sm border rounded px-2 py-1"
-                    >
-                      <option value="active">Aktiv</option>
-                      <option value="inactive">Qeyri-aktiv</option>
-                      <option value="upcoming">Gələcək</option>
-                      <option value="completed">Tamamlanmış</option>
-                    </select>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <button
-                      onClick={() => handleToggleFeatured(complex.id)}
-                      className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                        complex.isFeatured
-                          ? 'bg-yellow-100 text-yellow-800'
-                          : 'bg-gray-100 text-gray-800'
-                      }`}
-                    >
-                      {complex.isFeatured ? '⭐ Premium' : 'Premium yox'}
-                    </button>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button
-                      onClick={() => setEditingComplex(complex)}
-                      className="text-blue-600 hover:text-blue-900 mr-4"
-                    >
-                      Redaktə et
-                    </button>
-                    <button
-                      onClick={() => handleDelete(complex.id)}
-                      className="text-red-600 hover:text-red-900"
-                    >
-                      Sil
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          data={complexes}
+          loading={loading}
+          filterable={true}
+          searchable={true}
+          searchPlaceholder={t('common.search')}
+          emptyTitle={t('common.noData')}
+          emptyDescription={t('admin.noComplexesFound')}
+        />
       )}
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={showDeleteModal}
+        onClose={() => {
+          setShowDeleteModal(false);
+          setDeletingComplexId(null);
+        }}
+        onConfirm={confirmDelete}
+        type="delete"
+        title={t('admin.deleteComplex')}
+        message={deletingComplexId ? t('admin.confirmDeleteComplex', { 
+          name: complexes.find(c => c.id === deletingComplexId)?.nameAz || complexes.find(c => c.id === deletingComplexId)?.name || 'complex' 
+        }) : ''}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+      />
 
       {/* Create Modal */}
       {showCreateModal && (
@@ -379,7 +401,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
       <div className="bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] flex flex-col my-8">
         {/* Fixed Header */}
-        <div className="px-6 sm:px-8 pt-6 pb-4 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50">
+        <div className="px-6 sm:px-8 pt-6 pb-4 border-b border-gray-200 bg-gradient-to-r from-indigo-50 to-indigo-50">
           <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">{title}</h2>
           <p className="text-sm text-gray-600 mt-1">Bütün lazımi məlumatları daxil edin</p>
         </div>
@@ -395,8 +417,8 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                 className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-                    <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="w-10 h-10 rounded-lg bg-indigo-100 flex items-center justify-center">
+                    <svg className="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                   </div>
@@ -432,7 +454,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                           onClick={() => setActiveLanguage(lang)}
                           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors relative ${
                             activeLanguage === lang
-                              ? 'border-blue-600 text-blue-600'
+                              ? 'border-indigo-600 text-indigo-600'
                               : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                           }`}
                         >
@@ -450,7 +472,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                         type="text"
                         value={formData.nameAz}
                         onChange={(e) => setFormData({ ...formData, nameAz: e.target.value })}
-                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
                         placeholder="Kompleksin adını daxil edin (Azərbaycan dilində)"
                         required
                       />
@@ -460,7 +482,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                         type="text"
                         value={formData.nameRu}
                         onChange={(e) => setFormData({ ...formData, nameRu: e.target.value })}
-                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
                         placeholder="Введите название комплекса (на русском)"
                       />
                     )}
@@ -469,7 +491,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                         type="text"
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
                         placeholder="Enter complex name (in English)"
                       />
                     )}
@@ -484,7 +506,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                         type="text"
                         value={formData.developerName}
                         onChange={(e) => setFormData({ ...formData, developerName: e.target.value })}
-                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
                         placeholder="İnşaat şirkətinin adı"
                       />
                     </div>
@@ -495,7 +517,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                       <select
                         value={formData.status}
                         onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all cursor-pointer"
+                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all cursor-pointer"
                       >
                         <option value="active">Aktiv</option>
                         <option value="inactive">Qeyri-aktiv</option>
@@ -510,7 +532,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                       <select
                         value={formData.finishType}
                         onChange={(e) => setFormData({ ...formData, finishType: e.target.value })}
-                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all cursor-pointer"
+                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all cursor-pointer"
                       >
                         <option value="">Seçin</option>
                         <option value="raw">Xam</option>
@@ -1439,7 +1461,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 min-w-[140px]"
+              className="px-6 py-2.5 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 min-w-[140px]"
             >
               {isSubmitting ? (
                 <>

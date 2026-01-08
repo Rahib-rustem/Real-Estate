@@ -23,6 +23,7 @@ import {
 } from '../lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 import { useI18n } from '../contexts/I18nContext';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 type TabType = 'pages' | 'banners' | 'email' | 'sms';
 
@@ -31,22 +32,20 @@ export function CMS() {
   const [activeTab, setActiveTab] = useState<TabType>('pages');
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">{t('admin.cmsManagement')}</h1>
-          <p className="text-gray-500 mt-1">{t('admin.cmsDescription')}</p>
-        </div>
-      </div>
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title={t('admin.cmsManagement')}
+        description={t('admin.cmsDescription')}
+      />
 
       {/* Tab Navigation */}
       <div className="border-b border-gray-200">
         <nav className="-mb-px flex space-x-8">
           <button
             onClick={() => setActiveTab('pages')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'pages'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -54,9 +53,9 @@ export function CMS() {
           </button>
           <button
             onClick={() => setActiveTab('banners')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'banners'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -64,9 +63,9 @@ export function CMS() {
           </button>
           <button
             onClick={() => setActiveTab('email')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'email'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -74,9 +73,9 @@ export function CMS() {
           </button>
           <button
             onClick={() => setActiveTab('sms')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'sms'
-                ? 'border-blue-500 text-blue-600'
+                ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
             }`}
           >
@@ -129,69 +128,92 @@ function PagesManagement() {
     }
   };
 
+  const columns: Column<CMSPage>[] = [
+    {
+      key: 'slug',
+      label: t('admin.slug'),
+      render: (_, page) => <div className="text-sm font-mono text-gray-900">{page.slug}</div>,
+      sortable: true,
+    },
+    {
+      key: 'title',
+      label: t('admin.title'),
+      render: (_, page) => <div className="text-sm text-gray-900">{page.titleAz || page.title}</div>,
+      sortable: true,
+    },
+    {
+      key: 'status',
+      label: t('common.status'),
+      render: (_, page) => (
+        <Badge variant={page.isPublished ? 'success' : 'gray'}>
+          {page.isPublished ? t('admin.published') : t('admin.draft')}
+        </Badge>
+      ),
+    },
+    {
+      key: 'views',
+      label: t('admin.views'),
+      render: (_, page) => <div className="text-sm text-gray-500">{page.viewCount || 0}</div>,
+    },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      render: (_, page) => (
+        <div className="flex gap-2">
+          <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => {
+            setEditingPage(page);
+            setShowModal(true);
+          }}>
+            {t('common.edit')}
+          </Button>
+          <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDelete(page.id)}>
+            {t('common.delete')}
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <button
+        <Button
+          icon={<PlusIcon className="w-4 h-4" />}
           onClick={() => {
             setEditingPage(null);
             setShowModal(true);
           }}
-          className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
         >
           {t('admin.createPage')}
-        </button>
+        </Button>
       </div>
 
       {loading ? (
-          <div className="p-8 text-center text-gray-500">{t('admin.loadingPages')}</div>
+        <Skeleton variant="table" rows={5} columns={5} />
+      ) : pages.length === 0 ? (
+        <EmptyState
+          title={t('admin.noPagesFound')}
+          description={t('admin.createFirstPage')}
+          action={
+            <Button onClick={() => {
+              setEditingPage(null);
+              setShowModal(true);
+            }}>
+              {t('admin.createPage')}
+            </Button>
+          }
+        />
       ) : (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.slug')}</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.title')}</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('common.status')}</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.views')}</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('common.actions')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {pages.map((page) => (
-                <tr key={page.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm font-mono text-gray-900">{page.slug}</td>
-                  <td className="px-6 py-4 text-sm text-gray-900">{page.titleAz}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2 py-1 text-xs rounded-full ${
-                      page.status === 'published' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
-                    }`}>
-                      {page.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-900">{page.views}</td>
-                  <td className="px-6 py-4 text-sm space-x-2">
-                    <button
-                      onClick={() => {
-                        setEditingPage(page);
-                        setShowModal(true);
-                      }}
-                      className="text-blue-600 hover:text-blue-800"
-                    >
-                        {t('common.edit')}
-                      </button>
-                      <button
-                        onClick={() => handleDelete(page.id)}
-                        className="text-red-600 hover:text-red-800"
-                      >
-                        {t('common.delete')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          data={pages}
+          loading={loading}
+          filterable={true}
+          searchable={true}
+          searchPlaceholder={t('common.search')}
+          emptyTitle={t('admin.noPagesFound')}
+          emptyDescription={t('admin.createFirstPage')}
+        />
       )}
 
       {showModal && (
@@ -269,7 +291,7 @@ function PageModal({
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
         <form onSubmit={handleSubmit}>
-          <div className="px-6 py-5 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50">
+          <div className="px-6 py-5 border-b border-gray-200 bg-gradient-to-r from-indigo-50 to-indigo-50">
             <h3 className="text-2xl font-bold text-gray-900">{page ? t('admin.editPage') : t('admin.createPage')}</h3>
             <p className="text-sm text-gray-600 mt-1">Səhifə məlumatlarını daxil edin</p>
           </div>
@@ -282,7 +304,7 @@ function PageModal({
                 value={formData.slug}
                 onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
                 required
-                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
                 placeholder="about-us"
               />
               <p className="text-xs text-gray-500 mt-1">URL-də istifadə olunacaq unikal identifikator</p>
@@ -361,7 +383,7 @@ function PageModal({
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all cursor-pointer"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all cursor-pointer"
               >
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
@@ -381,7 +403,7 @@ function PageModal({
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 px-6 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="flex-1 px-6 py-2.5 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
@@ -440,7 +462,7 @@ function BannersManagement() {
     <div className="space-y-4">
       <button
         onClick={() => { setEditingBanner(null); setShowModal(true); }}
-        className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+        className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700"
       >
         Create Banner
       </button>
@@ -458,7 +480,7 @@ function BannersManagement() {
                 </div>
               </div>
               <div className="space-x-2">
-                <button onClick={() => { setEditingBanner(banner); setShowModal(true); }} className="text-blue-600">Edit</button>
+                <button onClick={() => { setEditingBanner(banner); setShowModal(true); }} className="text-indigo-600">Edit</button>
                 <button onClick={() => handleDelete(banner.id)} className="text-red-600">Delete</button>
               </div>
             </div>
@@ -507,7 +529,7 @@ function BannerModal({ banner, onClose, onSuccess }: any) {
         </select>
         <div className="flex gap-3">
           <button type="button" onClick={onClose} className="flex-1 border rounded px-4 py-2">Cancel</button>
-          <button type="submit" className="flex-1 bg-blue-600 text-white rounded px-4 py-2">Save</button>
+          <button type="submit" className="flex-1 bg-indigo-600 text-white rounded px-4 py-2">Save</button>
         </div>
       </form>
     </div>
@@ -550,7 +572,7 @@ function EmailTemplatesManagement() {
 
   return (
     <div className="space-y-4">
-      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-blue-600 text-white rounded">{t('admin.createTemplate')}</button>
+      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-indigo-600 text-white rounded">{t('admin.createTemplate')}</button>
 
       {loading ? <div className="p-8 text-center">Loading...</div> : (
         <div className="bg-white border rounded">
@@ -572,7 +594,7 @@ function EmailTemplatesManagement() {
                   <td className="px-6 py-4 text-sm">{t.subject}</td>
                   <td className="px-6 py-4 text-sm">{t.usageCount}</td>
                   <td className="px-6 py-4 text-sm space-x-2">
-                    <button onClick={() => { setEditingTemplate(t); setShowModal(true); }} className="text-blue-600">Edit</button>
+                    <button onClick={() => { setEditingTemplate(t); setShowModal(true); }} className="text-indigo-600">Edit</button>
                     <button onClick={() => handleDelete(t.id)} className="text-red-600">Delete</button>
                   </td>
                 </tr>
@@ -620,7 +642,7 @@ function EmailTemplateModal({ template, onClose, onSuccess }: any) {
         </label>
         <div className="flex gap-3">
           <button type="button" onClick={onClose} className="flex-1 border rounded px-4 py-2">Cancel</button>
-          <button type="submit" className="flex-1 bg-blue-600 text-white rounded px-4 py-2">Save</button>
+          <button type="submit" className="flex-1 bg-indigo-600 text-white rounded px-4 py-2">Save</button>
         </div>
       </form>
     </div>
@@ -663,7 +685,7 @@ function SMSTemplatesManagement() {
 
   return (
     <div className="space-y-4">
-      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-blue-600 text-white rounded">{t('admin.createTemplate')}</button>
+      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-indigo-600 text-white rounded">{t('admin.createTemplate')}</button>
 
       {loading ? <div className="p-8 text-center">Loading...</div> : (
         <div className="bg-white border rounded">
@@ -685,7 +707,7 @@ function SMSTemplatesManagement() {
                   <td className="px-6 py-4 text-sm truncate max-w-xs">{t.message}</td>
                   <td className="px-6 py-4 text-sm">{t.usageCount}</td>
                   <td className="px-6 py-4 text-sm space-x-2">
-                    <button onClick={() => { setEditingTemplate(t); setShowModal(true); }} className="text-blue-600">Edit</button>
+                    <button onClick={() => { setEditingTemplate(t); setShowModal(true); }} className="text-indigo-600">Edit</button>
                     <button onClick={() => handleDelete(t.id)} className="text-red-600">Delete</button>
                   </td>
                 </tr>
@@ -732,7 +754,7 @@ function SMSTemplateModal({ template, onClose, onSuccess }: any) {
         </label>
         <div className="flex gap-3">
           <button type="button" onClick={onClose} className="flex-1 border rounded px-4 py-2">Cancel</button>
-          <button type="submit" className="flex-1 bg-blue-600 text-white rounded px-4 py-2">Save</button>
+          <button type="submit" className="flex-1 bg-indigo-600 text-white rounded px-4 py-2">Save</button>
         </div>
       </form>
     </div>

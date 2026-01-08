@@ -21,6 +21,7 @@ import {
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, DataTable, ConfirmModal, Select, Input, EmptyState, Skeleton, type Column } from '../components';
 
 export function UserManagement() {
   const { t } = useI18n();
@@ -242,7 +243,7 @@ export function UserManagement() {
 
   const getActivityTypeColor = (type: ActivityType) => {
     const colors: Record<string, string> = {
-      LOGIN: 'bg-blue-100 text-blue-800',
+      LOGIN: 'bg-indigo-100 text-indigo-800',
       LOGOUT: 'bg-gray-100 text-gray-800',
       PASSWORD_CHANGE: 'bg-yellow-100 text-yellow-800',
       LISTING_CREATED: 'bg-green-100 text-green-800',
@@ -267,7 +268,7 @@ export function UserManagement() {
   const getCommunicationStatusColor = (status: CommunicationStatus) => {
     const colors: Record<string, string> = {
       PENDING: 'bg-yellow-100 text-yellow-800',
-      SENT: 'bg-blue-100 text-blue-800',
+      SENT: 'bg-indigo-100 text-indigo-800',
       DELIVERED: 'bg-green-100 text-green-800',
       FAILED: 'bg-red-100 text-red-800',
       READ: 'bg-purple-100 text-purple-800',
@@ -276,25 +277,24 @@ export function UserManagement() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">{t('admin.userManagementTitle')}</h1>
-          <p className="text-gray-500 mt-1">{t('admin.userManagementDescription')}</p>
-        </div>
-        {selectedUser && (
-          <button
-            onClick={() => {
-              setSelectedUser(null);
-              setShowUserSearch(true);
-              setUserStats(null);
-            }}
-            className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-          >
-            {t('admin.changeUser')}
-          </button>
-        )}
-      </div>
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title={t('admin.userManagementTitle')}
+        description={t('admin.userManagementDescription')}
+        action={
+          selectedUser
+            ? {
+                label: t('admin.changeUser'),
+                onClick: () => {
+                  setSelectedUser(null);
+                  setShowUserSearch(true);
+                  setUserStats(null);
+                },
+                variant: 'secondary',
+              }
+            : undefined
+        }
+      />
 
       {/* User Search/Selection */}
       {showUserSearch ? (
@@ -305,11 +305,11 @@ export function UserManagement() {
             placeholder={t('admin.searchByNameOrMobile')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           {loadingUsers ? (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
             </div>
           ) : (
             <div className="mt-4 space-y-2">
@@ -351,10 +351,10 @@ export function UserManagement() {
       ) : selectedUser ? (
         <>
           {/* Selected User Info + Stats */}
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-100 p-6">
+          <div className="bg-gradient-to-r from-indigo-50 to-indigo-50 rounded-xl border border-blue-100 p-6">
             <div className="flex items-start justify-between">
               <div className="flex items-center space-x-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center">
                   <span className="text-2xl font-bold text-white">
                     {selectedUser.profileData?.firstName?.[0] || selectedUser.mobileNumber[0]}
                   </span>
@@ -374,7 +374,7 @@ export function UserManagement() {
               {userStats && (
                 <div className="grid grid-cols-3 gap-4">
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-blue-600">{userStats.totalListings}</div>
+                    <div className="text-2xl font-bold text-indigo-600">{userStats.totalListings}</div>
                     <div className="text-xs text-gray-600">{t('admin.totalListings')}</div>
                   </div>
                   <div className="text-center">
@@ -397,7 +397,7 @@ export function UserManagement() {
                 onClick={() => setActiveTab('activity')}
                 className={`py-4 px-1 border-b-2 font-medium text-sm ${
                   activeTab === 'activity'
-                    ? 'border-blue-500 text-blue-600'
+                    ? 'border-indigo-500 text-indigo-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
@@ -407,7 +407,7 @@ export function UserManagement() {
                 onClick={() => setActiveTab('suspensions')}
                 className={`py-4 px-1 border-b-2 font-medium text-sm ${
                   activeTab === 'suspensions'
-                    ? 'border-blue-500 text-blue-600'
+                    ? 'border-indigo-500 text-indigo-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
@@ -417,7 +417,7 @@ export function UserManagement() {
                 onClick={() => setActiveTab('communications')}
                 className={`py-4 px-1 border-b-2 font-medium text-sm ${
                   activeTab === 'communications'
-                    ? 'border-blue-500 text-blue-600'
+                    ? 'border-indigo-500 text-indigo-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
@@ -456,7 +456,7 @@ export function UserManagement() {
               <div className="p-6">
                 {loadingActivity ? (
                   <div className="text-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
                   </div>
                 ) : activityLogs.length > 0 ? (
                   <div className="space-y-4">
@@ -502,7 +502,7 @@ export function UserManagement() {
               <div className="p-6">
                 {loadingSuspensions ? (
                   <div className="text-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
                   </div>
                 ) : suspensions.length > 0 ? (
                   <div className="space-y-4">
@@ -535,12 +535,14 @@ export function UserManagement() {
                             </div>
                           </div>
                           {suspension.isActive && (
-                            <button
+                            <Button
+                              variant="success"
+                              size="sm"
+                              icon={<CheckIcon className="w-4 h-4" />}
                               onClick={() => handleLiftSuspension(suspension.id)}
-                              className="px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700"
                             >
                               {t('admin.liftSuspension')}
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -560,7 +562,7 @@ export function UserManagement() {
                   <h3 className="text-lg font-semibold">{t('admin.communications')}</h3>
                   <button
                     onClick={() => setShowSendModal(true)}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                    className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
                   >
                     {t('admin.sendMessage')}
                   </button>
@@ -569,7 +571,7 @@ export function UserManagement() {
               <div className="p-6">
                 {loadingCommunications ? (
                   <div className="text-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
                   </div>
                 ) : communications.length > 0 ? (
                   <div className="space-y-4">
@@ -743,7 +745,7 @@ export function UserManagement() {
               </button>
               <button
                 onClick={handleSendCommunication}
-                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
               >
                 {t('admin.send')}
               </button>

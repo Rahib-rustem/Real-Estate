@@ -15,6 +15,7 @@ import {
 } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 export function AdminUsers() {
   const { t } = useI18n();
@@ -332,132 +333,137 @@ export function AdminUsers() {
     );
   }
 
-  return (
-    <div className="p-6">
-      <div className="mb-6 flex justify-between items-center">
-        <div>
-          <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 bg-clip-text text-transparent">
-            {t('admin.adminUsers')}
-          </h2>
-          <p className="text-gray-600 mt-2 font-medium">{t('admin.manageAdminUsers')}</p>
+  const columns: Column<AdminUserWithRole>[] = [
+    {
+      key: 'profileData',
+      label: t('admin.user'),
+      render: (_, admin) => (
+        <div className="flex items-center">
+          <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
+            <span className="text-gray-600 font-medium">
+              {admin.profileData?.firstName?.charAt(0)?.toUpperCase() || 'A'}
+            </span>
+          </div>
+          <div className="ml-4">
+            <div className="text-sm font-medium text-gray-900">
+              {admin.profileData?.firstName && admin.profileData?.lastName
+                ? `${admin.profileData.firstName} ${admin.profileData.lastName}`
+                : admin.mobileNumber}
+            </div>
+            {admin.profileData?.email && (
+              <div className="text-sm text-gray-500">{admin.profileData.email}</div>
+            )}
+          </div>
         </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 hover:scale-105 active:scale-95 flex items-center space-x-2"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-          <span>{t('admin.createAdmin')}</span>
-        </button>
-      </div>
+      ),
+    },
+    {
+      key: 'mobileNumber',
+      label: t('common.phone'),
+      render: (value) => <div className="text-sm text-gray-900">{value}</div>,
+    },
+    {
+      key: 'role',
+      label: t('admin.roles'),
+      render: (_, admin) => (
+        <div>
+          {admin.role ? (
+            <Badge variant={admin.role.name === 'super_admin' ? 'warning' : 'primary'}>
+              {admin.role.name}
+            </Badge>
+          ) : (
+            <Badge variant="gray">{t('admin.noRole')}</Badge>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'permissions',
+      label: t('admin.permissions'),
+      render: (_, admin) => (
+        <div>
+          {admin.role ? (
+            <>
+              <div className="text-sm text-gray-900">
+                {admin.role.permissions?.length || 0} {t('admin.permissions')}
+              </div>
+              <div className="text-xs text-gray-500 mt-1">
+                {admin.role.permissions?.slice(0, 3).map((p) => p.key).join(', ')}
+                {(admin.role.permissions?.length || 0) > 3 && '...'}
+              </div>
+            </>
+          ) : (
+            <div className="text-sm text-gray-500">{t('admin.noPermission')}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'isActive',
+      label: t('common.status'),
+      render: (value) => (
+        <Badge variant={value ? 'success' : 'error'}>
+          {value ? t('admin.active') : t('admin.inactive')}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      render: (_, admin) => (
+        <div className="flex gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<EditIcon className="w-4 h-4" />}
+            onClick={() => handleEdit(admin)}
+          >
+            {t('common.edit')}
+          </Button>
+          {admin.role?.name !== 'super_admin' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<DeleteIcon className="w-4 h-4" />}
+              onClick={() => handleDeleteClick(admin)}
+            >
+              {t('common.delete')}
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title={t('admin.adminUsers')}
+        description={t('admin.manageAdminUsers')}
+        action={{
+          label: t('admin.createAdmin'),
+          onClick: () => setShowCreateModal(true),
+          variant: 'primary',
+          icon: <PlusIcon className="w-5 h-5" />,
+        }}
+      />
 
       {error && !showCreateModal && !showEditModal && !showDeleteModal && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
           {error}
         </div>
       )}
 
-      <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-gray-200/50 overflow-hidden border border-gray-200/50">
-        <table className="min-w-full divide-y divide-gray-200/50">
-          <thead className="bg-gradient-to-r from-gray-50 to-gray-50/50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {t('admin.user')}
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {t('common.phone')}
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {t('admin.roles')}
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {t('admin.permissions')}
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {t('common.status')}
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {t('common.actions')}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {adminUsers.map((admin) => (
-              <tr key={admin.id} className="hover:bg-blue-50/30 transition-colors duration-150">
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm font-medium text-gray-900">
-                    {admin.profileData?.firstName && admin.profileData?.lastName
-                      ? `${admin.profileData.firstName} ${admin.profileData.lastName}`
-                      : admin.mobileNumber}
-                  </div>
-                  {admin.profileData?.email && (
-                    <div className="text-sm text-gray-500">{admin.profileData.email}</div>
-                  )}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  {admin.mobileNumber}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  {admin.role ? (
-                    <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                      {admin.role.name}
-                    </span>
-                  ) : (
-                    <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
-                      {t('admin.noRole')}
-                    </span>
-                  )}
-                </td>
-                <td className="px-6 py-4">
-                  {admin.role ? (
-                    <>
-                      <div className="text-sm text-gray-900">
-                        {admin.role.permissions?.length || 0} {t('admin.permissions')}
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1">
-                        {admin.role.permissions?.slice(0, 3).map((p) => p.key).join(', ')}
-                        {(admin.role.permissions?.length || 0) > 3 && '...'}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="text-sm text-gray-500">{t('admin.noPermission')}</div>
-                  )}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span
-                    className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                      admin.isActive
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-red-100 text-red-800'
-                    }`}
-                  >
-                    {admin.isActive ? t('admin.active') : t('admin.inactive')}
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleEdit(admin)}
-                      className="px-4 py-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl font-medium transition-all duration-200 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md"
-                    >
-                      {t('common.edit')}
-                    </button>
-                    {admin.role?.name !== 'super_admin' && (
-                      <button
-                        onClick={() => handleDeleteClick(admin)}
-                        className="px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-xl font-medium transition-all duration-200 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md"
-                      >
-                        {t('common.delete')}
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        columns={columns}
+        data={adminUsers}
+        loading={loading}
+        filterable={true}
+        searchable={true}
+        searchPlaceholder={t('common.search')}
+        emptyTitle={t('admin.noAdminUsers')}
+        emptyDescription={t('admin.noAdminUsersDescription')}
+      />
 
       {/* Create Modal */}
       {showCreateModal && (
@@ -465,7 +471,7 @@ export function AdminUsers() {
           <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto border border-gray-200/50 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-200/50">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
                   <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
@@ -494,7 +500,7 @@ export function AdminUsers() {
                   type="text"
                   value={formData.mobileNumber}
                   onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('admin.phonePlaceholder')}
                 />
               </div>
@@ -506,7 +512,7 @@ export function AdminUsers() {
                   type="password"
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('auth.passwordMinLength')}
                 />
               </div>
@@ -521,7 +527,7 @@ export function AdminUsers() {
                       profileData: { ...formData.profileData, firstName: e.target.value },
                     })
                   }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('common.firstNamePlaceholder')}
                 />
               </div>
@@ -536,7 +542,7 @@ export function AdminUsers() {
                       profileData: { ...formData.profileData, lastName: e.target.value },
                     })
                   }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('common.lastNamePlaceholder')}
                 />
               </div>
@@ -551,7 +557,7 @@ export function AdminUsers() {
                       profileData: { ...formData.profileData, email: e.target.value },
                     })
                   }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('common.emailPlaceholder')}
                 />
               </div>
@@ -571,7 +577,7 @@ export function AdminUsers() {
                     <select
                       value={formData.roleId}
                       onChange={(e) => setFormData({ ...formData, roleId: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                     >
                       <option value="">{t('admin.selectRole')}</option>
                       {roles
@@ -593,7 +599,7 @@ export function AdminUsers() {
                     <span>{t('admin.createNewRole')}</span>
                   </label>
                   {createNewRole && (
-                    <div className="space-y-3 pl-6 border-l-2 border-blue-200">
+                    <div className="space-y-3 pl-6 border-l-2 border-indigo-200">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
                           {t('admin.roleName')} *
@@ -602,7 +608,7 @@ export function AdminUsers() {
                           type="text"
                           value={newRoleName}
                           onChange={(e) => setNewRoleName(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                           placeholder={t('admin.roleNamePlaceholder')}
                         />
                       </div>
@@ -613,7 +619,7 @@ export function AdminUsers() {
                         <textarea
                           value={newRoleDescription}
                           onChange={(e) => setNewRoleDescription(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                           rows={2}
                           placeholder={t('admin.roleDescriptionPlaceholder')}
                         />
@@ -642,7 +648,7 @@ export function AdminUsers() {
                                       if (input) input.indeterminate = someSelected && !allSelected;
                                     }}
                                     onChange={() => handleModuleToggle(module)}
-                                    className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                    className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                                   />
                                   <span className="font-semibold text-gray-900">
                                     {t(`admin.module.${module}`) || module.replace('_', ' ')}
@@ -660,7 +666,7 @@ export function AdminUsers() {
                                           type="checkbox"
                                           checked={selectedPermissions.includes(perm.id)}
                                           onChange={() => handlePermissionToggle(perm.id)}
-                                          className="mr-2 h-3 w-3 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                          className="mr-2 h-3 w-3 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                                         />
                                         <span className="text-gray-700">{t(`admin.action.${action}`) || action}</span>
                                       </label>
@@ -683,13 +689,16 @@ export function AdminUsers() {
               </div>
             </div>
             <div className="mt-6 flex gap-3">
-              <button
+              <Button
+                variant="primary"
                 onClick={handleCreate}
-                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                className="flex-1"
+                icon={<PlusIcon className="w-4 h-4" />}
               >
                 {t('common.create')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setShowCreateModal(false);
                   setError(null);
@@ -707,7 +716,7 @@ export function AdminUsers() {
                 className="flex-1 px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
               >
                 {t('common.cancel')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -719,7 +728,7 @@ export function AdminUsers() {
           <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-gray-200/50 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-200/50">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
                   <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
@@ -751,7 +760,7 @@ export function AdminUsers() {
                       profileData: { ...editFormData.profileData, firstName: e.target.value },
                     })
                   }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('common.firstNamePlaceholder')}
                 />
               </div>
@@ -766,7 +775,7 @@ export function AdminUsers() {
                       profileData: { ...editFormData.profileData, lastName: e.target.value },
                     })
                   }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('common.lastNamePlaceholder')}
                 />
               </div>
@@ -781,7 +790,7 @@ export function AdminUsers() {
                       profileData: { ...editFormData.profileData, email: e.target.value },
                     })
                   }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('common.emailPlaceholder')}
                 />
               </div>
@@ -793,7 +802,7 @@ export function AdminUsers() {
                   type="password"
                   value={editFormData.password}
                   onChange={(e) => setEditFormData({ ...editFormData, password: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder={t('admin.leaveEmptyToKeepPassword')}
                 />
               </div>
@@ -803,7 +812,7 @@ export function AdminUsers() {
                     type="checkbox"
                     checked={editFormData.isActive}
                     onChange={(e) => setEditFormData({ ...editFormData, isActive: e.target.checked })}
-                    className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                   />
                   <span className="text-sm font-medium text-gray-700">{t('admin.active')}</span>
                 </label>
@@ -824,7 +833,7 @@ export function AdminUsers() {
                     <select
                       value={editFormData.roleId}
                       onChange={(e) => setEditFormData({ ...editFormData, roleId: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                     >
                       <option value="">{t('admin.selectRole')}</option>
                       {roles
@@ -846,7 +855,7 @@ export function AdminUsers() {
                     <span>{t('admin.createNewRole')}</span>
                   </label>
                   {editCreateNewRole && (
-                    <div className="space-y-3 pl-6 border-l-2 border-blue-200">
+                    <div className="space-y-3 pl-6 border-l-2 border-indigo-200">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
                           {t('admin.roleName')} *
@@ -855,7 +864,7 @@ export function AdminUsers() {
                           type="text"
                           value={editNewRoleName}
                           onChange={(e) => setEditNewRoleName(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                           placeholder={t('admin.roleNamePlaceholder')}
                         />
                       </div>
@@ -866,7 +875,7 @@ export function AdminUsers() {
                         <textarea
                           value={editNewRoleDescription}
                           onChange={(e) => setEditNewRoleDescription(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                           rows={2}
                           placeholder={t('admin.roleDescriptionPlaceholder')}
                         />
@@ -906,7 +915,7 @@ export function AdminUsers() {
                                         ]);
                                       }
                                     }}
-                                    className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                    className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                                   />
                                   <span className="font-semibold text-gray-900">
                                     {t(`admin.module.${module}`) || module.replace('_', ' ')}
@@ -932,7 +941,7 @@ export function AdminUsers() {
                                               setEditSelectedPermissions([...editSelectedPermissions, perm.id]);
                                             }
                                           }}
-                                          className="mr-2 h-3 w-3 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                          className="mr-2 h-3 w-3 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                                         />
                                         <span className="text-gray-700">{t(`admin.action.${action}`) || action}</span>
                                       </label>
@@ -957,7 +966,7 @@ export function AdminUsers() {
             <div className="mt-6 flex gap-3">
               <button
                 onClick={handleUpdate}
-                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 font-semibold shadow-lg shadow-indigo-500/30 hover:shadow-xl hover:shadow-indigo-500/40 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
               >
                 {t('common.update')}
               </button>
