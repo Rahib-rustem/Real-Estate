@@ -498,8 +498,67 @@ export interface Statistics {
   };
 }
 
-export async function getStatistics(): Promise<Statistics> {
-  const response = await api.get('/admin/statistics');
+export async function getStatistics(startDate?: string, endDate?: string): Promise<Statistics> {
+  const params: any = {};
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  const response = await api.get('/admin/statistics', { params });
+  return response.data;
+}
+
+// Advanced Analytics Interfaces
+export interface TrendData {
+  date: string;
+  value: number;
+  previousValue?: number;
+}
+
+export interface ComparisonData {
+  current: number;
+  previous: number;
+  change: number;
+  changePercent: number;
+}
+
+export interface AdvancedStatistics {
+  listings: {
+    trends: TrendData[];
+    comparison: ComparisonData;
+    popularListings: Array<{ id: string; title: string; views: number; clicks: number }>;
+  };
+  users: {
+    trends: TrendData[];
+    comparison: ComparisonData;
+    engagement: {
+      activeUsers: number;
+      newUsers: number;
+      returningUsers: number;
+    };
+  };
+  financial: {
+    revenue: TrendData[];
+    transactions: TrendData[];
+    comparison: ComparisonData;
+    paymentMethods: Array<{ method: string; count: number; amount: number }>;
+  };
+}
+
+export async function getAdvancedStatistics(startDate: string, endDate: string): Promise<AdvancedStatistics> {
+  const response = await api.get('/admin/statistics/advanced', {
+    params: { startDate, endDate },
+  });
+  return response.data;
+}
+
+// Export functions
+export async function exportStatistics(format: 'csv' | 'pdf', startDate?: string, endDate?: string): Promise<Blob> {
+  const params: any = { format };
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  const response = await api.get('/admin/statistics/export', {
+    params,
+    responseType: 'blob',
+  });
   return response.data;
 }
 

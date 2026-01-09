@@ -1,34 +1,79 @@
 import { useEffect, useState } from 'react';
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { getStatistics, Statistics as StatisticsData } from '../lib/api';
+import { PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { getStatistics, Statistics as StatisticsData, getAdvancedStatistics, AdvancedStatistics, exportStatistics } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton } from '../components';
+import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton, DateRangePicker, Button, DownloadIcon } from '../components';
+
+type ViewMode = 'overview' | 'trends' | 'comparison' | 'analytics';
 
 export function Statistics() {
   const { t } = useI18n();
   const [statistics, setStatistics] = useState<StatisticsData | null>(null);
+  const [advancedStats, setAdvancedStats] = useState<AdvancedStatistics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<ViewMode>('overview');
+  const [dateRange, setDateRange] = useState({
+    startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    endDate: new Date().toISOString().split('T')[0],
+  });
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
-    async function loadStatistics() {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await getStatistics();
-        setStatistics(data);
-      } catch (err: any) {
-        console.error('Error loading statistics:', err);
-        setError(err.response?.data?.message || t('errors.generic'));
-      } finally {
-        setLoading(false);
-      }
-    }
-
     loadStatistics();
-  }, []);
+  }, [dateRange]);
 
-  if (loading) {
+  useEffect(() => {
+    if (viewMode === 'trends' || viewMode === 'comparison' || viewMode === 'analytics') {
+      loadAdvancedStatistics();
+    }
+  }, [viewMode, dateRange]);
+
+  async function loadStatistics() {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getStatistics(dateRange.startDate, dateRange.endDate);
+      setStatistics(data);
+    } catch (err: any) {
+      console.error('Error loading statistics:', err);
+      setError(err.response?.data?.message || t('errors.generic'));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadAdvancedStatistics() {
+    try {
+      const data = await getAdvancedStatistics(dateRange.startDate, dateRange.endDate);
+      setAdvancedStats(data);
+    } catch (err: any) {
+      console.error('Error loading advanced statistics:', err);
+      // Advanced stats are optional, don't show error
+    }
+  }
+
+  async function handleExport(format: 'csv' | 'pdf') {
+    try {
+      setExporting(true);
+      const blob = await exportStatistics(format, dateRange.startDate, dateRange.endDate);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `statistics-${dateRange.startDate}-${dateRange.endDate}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      console.error('Error exporting statistics:', err);
+      alert(t('errors.generic'));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  if (loading && !statistics) {
     return (
       <div className="p-6 space-y-6">
         <PageHeader title={t('admin.statistics')} description={t('admin.dashboard')} />
@@ -59,7 +104,84 @@ export function Statistics() {
     );
   }
 
-  // Extendable module configuration
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <PageHeader
+          title={t('admin.statistics')}
+          description={t('admin.dashboard')}
+        />
+        <div className="flex items-center space-x-3">
+          <DateRangePicker
+            startDate={dateRange.startDate}
+            endDate={dateRange.endDate}
+            onChange={(start, end) => setDateRange({ startDate: start, endDate: end })}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<DownloadIcon className="w-4 h-4" />}
+            onClick={() => handleExport('csv')}
+            disabled={exporting}
+          >
+            CSV
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<DownloadIcon className="w-4 h-4" />}
+            onClick={() => handleExport('pdf')}
+            disabled={exporting}
+          >
+            PDF
+          </Button>
+        </div>
+      </div>
+
+      {/* View Mode Tabs */}
+      <div className="border-b border-gray-200">
+        <nav className="-mb-px flex space-x-8">
+          {(['overview', 'trends', 'comparison', 'analytics'] as ViewMode[]).map((mode) => (
+            <button
+              key={mode}
+              onClick={() => setViewMode(mode)}
+              className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+                viewMode === mode
+                  ? 'border-indigo-500 text-indigo-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              {t(`admin.statisticsPage.${mode}`)}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {/* Overview Tab */}
+      {viewMode === 'overview' && (
+        <OverviewView statistics={statistics} t={t} />
+      )}
+
+      {/* Trends Tab */}
+      {viewMode === 'trends' && (
+        <TrendsView statistics={statistics} advancedStats={advancedStats} t={t} />
+      )}
+
+      {/* Comparison Tab */}
+      {viewMode === 'comparison' && (
+        <ComparisonView statistics={statistics} advancedStats={advancedStats} dateRange={dateRange} t={t} />
+      )}
+
+      {/* Analytics Tab */}
+      {viewMode === 'analytics' && (
+        <AnalyticsView advancedStats={advancedStats} t={t} />
+      )}
+    </div>
+  );
+}
+
+// Overview View Component
+function OverviewView({ statistics, t }: { statistics: StatisticsData; t: any }) {
   const modules = [
     {
       id: 'listings',
@@ -156,31 +278,22 @@ export function Statistics() {
   ];
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title={t('admin.statistics')}
-        description={t('admin.dashboard')}
-      />
-
-      {/* Module Statistics Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {modules.map((module) => (
-          <Card key={module.id} hover>
-            <CardHeader>
-              <div className="flex items-center space-x-3">
-                <div className="p-3 bg-gradient-to-br from-indigo-50 to-blue-100 rounded-xl text-indigo-600 shadow-sm ring-1 ring-blue-100">
-                  {module.icon}
-                </div>
-                <CardTitle>{module.title}</CardTitle>
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {modules.map((module) => (
+        <Card key={module.id}>
+          <CardHeader>
+            <div className="flex items-center space-x-3">
+              <div className="p-3 bg-gradient-to-br from-indigo-50 to-blue-100 rounded-xl text-indigo-600 shadow-sm ring-1 ring-blue-100">
+                {module.icon}
               </div>
-            </CardHeader>
-            <CardContent>
-
-            {/* Stats Cards */}
+              <CardTitle>{module.title}</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent>
             <div className="space-y-3 mb-6">
               {module.stats.map((stat, idx) => (
-                <div 
-                  key={idx} 
+                <div
+                  key={idx}
                   className={`flex items-center justify-between p-4 rounded-xl bg-gradient-to-r ${stat.color} bg-opacity-10 border border-${stat.color.replace('bg-', '')}/20 hover:shadow-md transition-all duration-200`}
                 >
                   <span className="text-sm font-semibold text-gray-700">{stat.label}</span>
@@ -191,7 +304,6 @@ export function Statistics() {
               ))}
             </div>
 
-            {/* Charts */}
             {module.chartData && module.chartType === 'pie' && (
               <div className="mt-6 pt-6 border-t border-gray-200/50">
                 <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center">
@@ -206,26 +318,15 @@ export function Statistics() {
                       cy="50%"
                       labelLine={false}
                       label={({ name, percent }) => {
-                        // Translate chart labels (backend sends English names)
-                        let translatedName = name;
                         const nameLower = name.toLowerCase();
-                        if (nameLower === 'verified' || name === 'təsdiqlənmiş') {
-                          translatedName = t('admin.verified');
-                        } else if (nameLower === 'unverified' || name === 'təsdiqlənməmiş') {
-                          translatedName = t('admin.unverified');
-                        } else if (nameLower === 'active' || name === 'aktiv') {
-                          translatedName = t('admin.active');
-                        } else if (nameLower === 'inactive' || name === 'qeyri-aktiv') {
-                          translatedName = t('admin.inactive');
-                        } else if (nameLower === 'pending' || name === 'gözləyir') {
-                          translatedName = t('listings.pending');
-                        } else if (nameLower === 'approved' || nameLower === 'published' || name === 'təsdiqləndi') {
-                          translatedName = t('listings.approved');
-                        } else if (nameLower === 'rejected' || name === 'rədd edildi') {
-                          translatedName = t('listings.rejected');
-                        } else if (nameLower === 'draft') {
-                          translatedName = t('listings.draft');
-                        }
+                        let translatedName = name;
+                        if (nameLower === 'verified') translatedName = t('admin.verified');
+                        else if (nameLower === 'unverified') translatedName = t('admin.unverified');
+                        else if (nameLower === 'active') translatedName = t('admin.active');
+                        else if (nameLower === 'inactive') translatedName = t('admin.inactive');
+                        else if (nameLower === 'pending') translatedName = t('listings.pending');
+                        else if (nameLower === 'approved' || nameLower === 'published') translatedName = t('listings.approved');
+                        else if (nameLower === 'rejected') translatedName = t('listings.rejected');
                         return `${translatedName} ${(percent * 100).toFixed(0)}%`;
                       }}
                       outerRadius={80}
@@ -251,28 +352,7 @@ export function Statistics() {
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={module.chartData}>
                     <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis 
-                      dataKey="name" 
-                      angle={-45} 
-                      textAnchor="end" 
-                      height={80}
-                      tickFormatter={(value) => {
-                        // Translate action names in bar chart
-                        const valueLower = value.toLowerCase();
-                        if (valueLower.includes('approved') || valueLower.includes('published')) {
-                          return t('listings.approved');
-                        } else if (valueLower.includes('rejected')) {
-                          return t('listings.rejected');
-                        } else if (valueLower.includes('created')) {
-                          return t('admin.actionCreated');
-                        } else if (valueLower.includes('updated')) {
-                          return t('admin.actionUpdated');
-                        } else if (valueLower.includes('deleted')) {
-                          return t('admin.actionDeleted');
-                        }
-                        return value;
-                      }}
-                    />
+                    <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
                     <YAxis />
                     <Tooltip />
                     <Bar dataKey="value" fill="#3B82F6" />
@@ -280,11 +360,264 @@ export function Statistics() {
                 </ResponsiveContainer>
               </div>
             )}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }
 
+// Trends View Component
+function TrendsView({ statistics, advancedStats, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; t: any }) {
+  return (
+    <div className="space-y-6">
+      {advancedStats ? (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('admin.statisticsPage.listingsTrend')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={advancedStats.listings.trends}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Line type="monotone" dataKey="value" stroke="#3B82F6" strokeWidth={2} name={t('admin.statisticsPage.current')} />
+                  {advancedStats.listings.trends[0]?.previousValue !== undefined && (
+                    <Line type="monotone" dataKey="previousValue" stroke="#94A3B8" strokeWidth={2} strokeDasharray="5 5" name={t('admin.statisticsPage.previous')} />
+                  )}
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('admin.statisticsPage.usersTrend')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={advancedStats.users.trends}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Line type="monotone" dataKey="value" stroke="#10B981" strokeWidth={2} name={t('admin.statisticsPage.current')} />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('admin.statisticsPage.revenueTrend')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={advancedStats.financial.revenue}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Line type="monotone" dataKey="value" stroke="#8B5CF6" strokeWidth={2} name={t('admin.statisticsPage.revenue')} />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </>
+      ) : (
+        <Card>
+          <CardContent>
+            <div className="text-center py-12 text-gray-500">
+              {t('admin.statisticsPage.loadingTrends')}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// Comparison View Component
+function ComparisonView({ statistics, advancedStats, dateRange, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; dateRange: { startDate: string; endDate: string }; t: any }) {
+  // Calculate previous period dates
+  const startDate = new Date(dateRange.startDate);
+  const endDate = new Date(dateRange.endDate);
+  const daysDiff = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+  const previousStartDate = new Date(startDate);
+  previousStartDate.setDate(previousStartDate.getDate() - daysDiff - 1);
+  const previousEndDate = new Date(startDate);
+  previousEndDate.setDate(previousEndDate.getDate() - 1);
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {advancedStats && (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('admin.statisticsPage.listingsComparison')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">{t('admin.statisticsPage.current')}</span>
+                  <span className="text-lg font-bold text-indigo-600">{advancedStats.listings.comparison.current}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">{t('admin.statisticsPage.previous')}</span>
+                  <span className="text-lg font-bold text-gray-600">{advancedStats.listings.comparison.previous}</span>
+                </div>
+                <div className="pt-4 border-t">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold">{t('admin.statisticsPage.change')}</span>
+                    <span className={`text-lg font-bold ${advancedStats.listings.comparison.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {advancedStats.listings.comparison.change >= 0 ? '+' : ''}{advancedStats.listings.comparison.change} ({advancedStats.listings.comparison.changePercent >= 0 ? '+' : ''}{advancedStats.listings.comparison.changePercent.toFixed(1)}%)
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('admin.statisticsPage.usersComparison')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">{t('admin.statisticsPage.current')}</span>
+                  <span className="text-lg font-bold text-indigo-600">{advancedStats.users.comparison.current}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">{t('admin.statisticsPage.previous')}</span>
+                  <span className="text-lg font-bold text-gray-600">{advancedStats.users.comparison.previous}</span>
+                </div>
+                <div className="pt-4 border-t">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold">{t('admin.statisticsPage.change')}</span>
+                    <span className={`text-lg font-bold ${advancedStats.users.comparison.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {advancedStats.users.comparison.change >= 0 ? '+' : ''}{advancedStats.users.comparison.change} ({advancedStats.users.comparison.changePercent >= 0 ? '+' : ''}{advancedStats.users.comparison.changePercent.toFixed(1)}%)
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('admin.statisticsPage.revenueComparison')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">{t('admin.statisticsPage.current')}</span>
+                  <span className="text-lg font-bold text-indigo-600">{advancedStats.financial.comparison.current.toFixed(2)} AZN</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">{t('admin.statisticsPage.previous')}</span>
+                  <span className="text-lg font-bold text-gray-600">{advancedStats.financial.comparison.previous.toFixed(2)} AZN</span>
+                </div>
+                <div className="pt-4 border-t">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold">{t('admin.statisticsPage.change')}</span>
+                    <span className={`text-lg font-bold ${advancedStats.financial.comparison.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {advancedStats.financial.comparison.change >= 0 ? '+' : ''}{advancedStats.financial.comparison.change.toFixed(2)} AZN ({advancedStats.financial.comparison.changePercent >= 0 ? '+' : ''}{advancedStats.financial.comparison.changePercent.toFixed(1)}%)
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
+
+// Analytics View Component
+function AnalyticsView({ advancedStats, t }: { advancedStats: AdvancedStatistics | null; t: any }) {
+  if (!advancedStats) {
+    return (
+      <Card>
+        <CardContent>
+          <div className="text-center py-12 text-gray-500">
+            {t('admin.statisticsPage.loadingAnalytics')}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Popular Listings */}
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('admin.statisticsPage.popularListings')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            {advancedStats.listings.popularListings.map((listing) => (
+              <div key={listing.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div className="flex-1">
+                  <p className="font-medium text-gray-900">{listing.title}</p>
+                  <p className="text-sm text-gray-500">{t('admin.statisticsPage.views')}: {listing.views} | {t('admin.statisticsPage.clicks')}: {listing.clicks}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* User Engagement */}
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('admin.statisticsPage.userEngagement')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="text-center p-4 bg-indigo-50 rounded-lg">
+              <p className="text-2xl font-bold text-indigo-600">{advancedStats.users.engagement.activeUsers}</p>
+              <p className="text-sm text-gray-600 mt-1">{t('admin.statisticsPage.activeUsers')}</p>
+            </div>
+            <div className="text-center p-4 bg-green-50 rounded-lg">
+              <p className="text-2xl font-bold text-green-600">{advancedStats.users.engagement.newUsers}</p>
+              <p className="text-sm text-gray-600 mt-1">{t('admin.statisticsPage.newUsers')}</p>
+            </div>
+            <div className="text-center p-4 bg-purple-50 rounded-lg">
+              <p className="text-2xl font-bold text-purple-600">{advancedStats.users.engagement.returningUsers}</p>
+              <p className="text-sm text-gray-600 mt-1">{t('admin.statisticsPage.returningUsers')}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Payment Methods */}
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('admin.statisticsPage.paymentMethods')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={advancedStats.financial.paymentMethods}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="method" />
+              <YAxis />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="count" fill="#3B82F6" name={t('admin.statisticsPage.count')} />
+              <Bar dataKey="amount" fill="#10B981" name={t('admin.statisticsPage.amount')} />
+            </BarChart>
+          </ResponsiveContainer>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -24,6 +24,10 @@ import { UserManagement } from './pages/UserManagement';
 import { SupportTickets } from './pages/SupportTickets';
 import { ResidentialComplexes } from './pages/ResidentialComplexes';
 import { NewsletterSubscribers } from './pages/NewsletterSubscribers';
+import { NotFound } from './pages/NotFound';
+import { ErrorPage } from './pages/ErrorPage';
+import { ServerError } from './pages/ServerError';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 function AppContent() {
   const navigate = useNavigate();
@@ -270,6 +274,10 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
+          {/* Error Pages */}
+          <Route path="/500" element={<ServerError />} />
+          <Route path="/error" element={<ErrorPage />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       </div>
@@ -279,13 +287,15 @@ function AppContent() {
 
 function App() {
   return (
-    <I18nProvider>
-      <AuthProvider>
-        <ToastProvider>
-          <AppContent />
-        </ToastProvider>
-      </AuthProvider>
-    </I18nProvider>
+    <ErrorBoundary>
+      <I18nProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <AppContent />
+          </ToastProvider>
+        </AuthProvider>
+      </I18nProvider>
+    </ErrorBoundary>
   );
 }
 
