@@ -11,7 +11,7 @@ import {
 } from '../lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, type Column, EditIcon, DeleteIcon, XIcon, ViewIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Input, type Column, EditIcon, DeleteIcon, XIcon, ViewIcon, SaveIcon, CancelIcon } from '../components';
 
 type TabType = 'active' | 'analytics' | 'pricing' | 'featured';
 
@@ -267,8 +267,8 @@ function ActivePromotions() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Select
             label={t('admin.status')}
-            value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+              value={filters.status}
+              onChange={(e) => setFilters({ ...filters, status: e.target.value })}
             options={[
               { value: '', label: t('admin.allStatuses') },
               { value: 'ACTIVE', label: t('admin.active') },
@@ -278,8 +278,8 @@ function ActivePromotions() {
           />
           <Select
             label={t('admin.type')}
-            value={filters.type}
-            onChange={(e) => setFilters({ ...filters, type: e.target.value })}
+              value={filters.type}
+              onChange={(e) => setFilters({ ...filters, type: e.target.value })}
             options={[
               { value: '', label: t('admin.allTypes') },
               { value: 'HIGHLIGHT', label: t('admin.highlight') },
@@ -349,11 +349,26 @@ function PromotionAnalyticsTab() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">{t('admin.loadingAnalytics')}</div>;
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} variant="card" />
+          ))}
+        </div>
+        <Skeleton variant="card" />
+        <Skeleton variant="card" />
+      </div>
+    );
   }
 
   if (!analytics) {
-    return <div className="p-8 text-center text-gray-500">{t('admin.noAnalyticsData')}</div>;
+    return (
+      <EmptyState
+        title={t('admin.noAnalyticsData')}
+        description={t('admin.noAnalyticsDataDescription')}
+      />
+    );
   }
 
   return (
@@ -387,7 +402,7 @@ function PromotionAnalyticsTab() {
       </div>
 
       {/* Revenue by Type */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+      <Card padding="md">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('admin.promotionsByType')}</h3>
         <div className="space-y-4">
           {Object.entries(analytics.byType).map(([type, data]) => (
@@ -403,10 +418,10 @@ function PromotionAnalyticsTab() {
             </div>
           ))}
         </div>
-      </div>
+      </Card>
 
       {/* Revenue Trend Chart Placeholder */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+      <Card padding="md">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('admin.revenueTrend')}</h3>
         <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
           <div className="text-center text-gray-500">
@@ -414,7 +429,7 @@ function PromotionAnalyticsTab() {
             <div>{t('admin.chartVisualizationComingSoon')}</div>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -439,7 +454,7 @@ function StatCard({
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+    <Card padding="md">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-medium text-gray-500">{title}</p>
@@ -449,7 +464,7 @@ function StatCard({
           {icon}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -503,65 +518,71 @@ function PricingConfiguration() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">{t('admin.loadingPricing')}</div>;
+    return (
+      <div className="space-y-4">
+        {[1, 2, 3].map((i) => (
+          <Skeleton key={i} variant="card" />
+        ))}
+      </div>
+    );
   }
 
   return (
     <div className="space-y-4">
       {pricing.map((item) => (
-        <div key={item.type} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <Card key={item.type} padding="md">
           <div className="flex justify-between items-start mb-4">
             <h3 className="text-lg font-semibold text-gray-900">{item.type.replace('_', ' ')}</h3>
             {editingType === item.type ? (
               <div className="flex gap-2">
-                <button
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={<SaveIcon className="w-4 h-4" />}
                   onClick={handleSave}
-                  className="px-3 py-1 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700"
                 >
-                  {t('admin.save')}
-                </button>
-                <button
+                  {t('common.save')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<CancelIcon className="w-4 h-4" />}
                   onClick={handleCancel}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
                   {t('common.cancel')}
-                </button>
+                </Button>
               </div>
             ) : (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<EditIcon className="w-4 h-4" />}
                 onClick={() => handleEdit(item)}
-                className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
               >
-                {t('admin.edit')}
-              </button>
+                {t('common.edit')}
+              </Button>
             )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.priceAZN')}</label>
-              <input
+            <Input
+              label={t('admin.priceAZN')}
                 type="number"
-                value={editingType === item.type ? editedPricing.price : item.price}
+              value={editingType === item.type ? editedPricing.price?.toString() || '' : item.price.toString()}
                 onChange={(e) =>
                   setEditedPricing({ ...editedPricing, price: parseFloat(e.target.value) })
                 }
                 disabled={editingType !== item.type}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-gray-50"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.durationDays')}</label>
-              <input
+            />
+            <Input
+              label={t('admin.durationDays')}
                 type="number"
-                value={editingType === item.type ? editedPricing.durationDays : item.durationDays}
+              value={editingType === item.type ? editedPricing.durationDays?.toString() || '' : item.durationDays.toString()}
                 onChange={(e) =>
                   setEditedPricing({ ...editedPricing, durationDays: parseInt(e.target.value) })
                 }
                 disabled={editingType !== item.type}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-gray-50"
               />
-            </div>
           </div>
 
           {editingType === item.type && (
@@ -654,7 +675,7 @@ function PricingConfiguration() {
               </div>
             </div>
           )}
-        </div>
+        </Card>
       ))}
     </div>
   );
@@ -687,27 +708,34 @@ function FeaturedManagement() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">{t('admin.loadingFeaturedListings')}</div>;
+    return (
+      <div className="space-y-4">
+        <Skeleton variant="card" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <Skeleton key={i} variant="card" />
+          ))}
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+      <Card padding="md">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">
           {t('admin.currentlyFeaturedListings')} ({featuredListings.length})
         </h3>
 
         {featuredListings.length === 0 ? (
-          <div className="text-center py-8 text-gray-500">
-            {t('admin.noFeaturedListingsAtMoment')}
-          </div>
+          <EmptyState
+            title={t('admin.noFeaturedListingsAtMoment')}
+            description={t('admin.noFeaturedListingsDescription')}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {featuredListings.map((promotion) => (
-              <div
-                key={promotion.id}
-                className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
-              >
+              <Card key={promotion.id} padding="md" className="hover:shadow-md transition-shadow">
                 <div className="font-medium text-gray-900 mb-2">
                   {promotion.listing?.title || t('admin.nA')}
                 </div>
@@ -721,22 +749,22 @@ function FeaturedManagement() {
                   <div className="text-gray-500">
                     👁️ {promotion.meta?.impressions || 0} {t('admin.impressions')} · 👆 {promotion.meta?.clicks || 0} {t('admin.clicks')}
                   </div>
-                  <a
-                    href={`/listings/${promotion.listingId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-indigo-600 hover:text-indigo-800 font-medium"
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<ViewIcon className="w-4 h-4" />}
+                    onClick={() => window.open(`/listings/${promotion.listingId}`, '_blank')}
                   >
                     {t('common.view')}
-                  </a>
+                  </Button>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         )}
-      </div>
+      </Card>
 
-      <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4">
+      <Card padding="md" className="bg-indigo-50 border-indigo-200">
         <div className="flex">
           <div className="flex-shrink-0">
             <svg
@@ -760,7 +788,7 @@ function FeaturedManagement() {
             </div>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

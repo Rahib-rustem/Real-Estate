@@ -23,7 +23,7 @@ import {
 } from '../lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Modal, Input, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 type TabType = 'pages' | 'banners' | 'email' | 'sms';
 
@@ -197,7 +197,7 @@ function PagesManagement() {
           action={
             <Button onClick={() => {
               setEditingPage(null);
-              setShowModal(true);
+                        setShowModal(true);
             }}>
               {t('admin.createPage')}
             </Button>
@@ -424,12 +424,14 @@ function PageModal({
   );
 }
 
-// Banners Management (simplified similar structure)
+// Banners Management
 function BannersManagement() {
   const { t } = useI18n();
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletingBanner, setDeletingBanner] = useState<Banner | null>(null);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
 
   useEffect(() => {
@@ -448,54 +450,150 @@ function BannersManagement() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure?')) return;
+  const handleDelete = async () => {
+    if (!deletingBanner) return;
     try {
-      await deleteBanner(id);
+      await deleteBanner(deletingBanner.id);
       fetchBanners();
+      setShowDeleteModal(false);
+      setDeletingBanner(null);
     } catch (error) {
-      alert('Failed to delete');
+      console.error('Error deleting banner:', error);
     }
   };
 
+  const columns: Column<Banner>[] = [
+    {
+      key: 'titleAz',
+      label: t('admin.title'),
+      render: (_, banner) => <div className="text-sm font-medium text-gray-900">{banner.titleAz}</div>,
+      sortable: true,
+    },
+    {
+      key: 'position',
+      label: t('admin.position'),
+      render: (_, banner) => <div className="text-sm text-gray-600">{banner.position}</div>,
+      sortable: true,
+    },
+    {
+      key: 'status',
+      label: t('common.status'),
+      render: (_, banner) => (
+        <Badge variant={banner.status === 'active' ? 'success' : 'gray'}>
+          {banner.status === 'active' ? t('admin.active') : t('admin.inactive')}
+        </Badge>
+      ),
+      sortable: true,
+    },
+    {
+      key: 'stats',
+      label: t('admin.statistics'),
+      render: (_, banner) => (
+        <div className="text-sm text-gray-600">
+          {banner.clicks || 0} {t('admin.clicks')} / {banner.impressions || 0} {t('admin.impressions')}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      align: 'right',
+      render: (_, banner) => (
+        <div className="flex gap-2 justify-end">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<EditIcon className="w-4 h-4" />}
+            onClick={() => {
+              setEditingBanner(banner);
+              setShowModal(true);
+            }}
+          >
+            {t('common.edit')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<DeleteIcon className="w-4 h-4" />}
+            onClick={() => {
+              setDeletingBanner(banner);
+              setShowDeleteModal(true);
+            }}
+          >
+            {t('common.delete')}
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-4">
-      <button
-        onClick={() => { setEditingBanner(null); setShowModal(true); }}
-        className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700"
-      >
-        Create Banner
-      </button>
+    <Card padding="md">
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-xl font-semibold text-gray-900">{t('admin.banners')}</h2>
+        <Button
+          icon={<PlusIcon className="w-4 h-4" />}
+          onClick={() => {
+            setEditingBanner(null);
+            setShowModal(true);
+          }}
+        >
+          {t('admin.createBanner')}
+        </Button>
+      </div>
 
       {loading ? (
-        <div className="p-8 text-center">Loading...</div>
+        <Skeleton variant="table" rows={5} columns={5} />
+      ) : banners.length === 0 ? (
+        <EmptyState
+          title={t('common.noData')}
+          description={t('admin.noBannersFound')}
+        />
       ) : (
-        <div className="grid gap-4">
-          {banners.map((banner) => (
-            <div key={banner.id} className="bg-white border rounded-lg p-4 flex justify-between items-center">
-              <div>
-                <div className="font-medium">{banner.titleAz}</div>
-                <div className="text-sm text-gray-500">
-                  {banner.position} • {banner.status} • {banner.clicks} clicks / {banner.impressions} impressions
-                </div>
-              </div>
-              <div className="space-x-2">
-                <button onClick={() => { setEditingBanner(banner); setShowModal(true); }} className="text-indigo-600">Edit</button>
-                <button onClick={() => handleDelete(banner.id)} className="text-red-600">Delete</button>
-              </div>
-            </div>
-          ))}
-        </div>
+        <DataTable
+          columns={columns}
+          data={banners}
+          loading={loading}
+          filterable={true}
+          searchable={true}
+          searchPlaceholder={t('common.search')}
+        />
       )}
 
       {showModal && (
-        <BannerModal banner={editingBanner} onClose={() => setShowModal(false)} onSuccess={() => { fetchBanners(); setShowModal(false); }} />
+        <BannerModal
+          banner={editingBanner}
+          onClose={() => {
+            setShowModal(false);
+            setEditingBanner(null);
+          }}
+          onSuccess={() => {
+            fetchBanners();
+            setShowModal(false);
+            setEditingBanner(null);
+          }}
+        />
       )}
-    </div>
+
+      <ConfirmModal
+        isOpen={showDeleteModal}
+        onClose={() => {
+          setShowDeleteModal(false);
+          setDeletingBanner(null);
+        }}
+        onConfirm={handleDelete}
+        type="delete"
+        title={t('admin.deleteBanner')}
+        message={deletingBanner ? t('admin.confirmDeleteBanner', { name: deletingBanner.titleAz }) : ''}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+      />
+    </Card>
   );
 }
 
-function BannerModal({ banner, onClose, onSuccess }: any) {
+function BannerModal({ banner, onClose, onSuccess }: { banner: Banner | null; onClose: () => void; onSuccess: () => void }) {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     titleAz: banner?.titleAz || '',
     imageUrl: banner?.imageUrl || '',
@@ -504,35 +602,88 @@ function BannerModal({ banner, onClose, onSuccess }: any) {
     status: banner?.status || 'active',
     priority: banner?.priority || 0,
   });
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoading(true);
     try {
       banner ? await updateBanner(banner.id, formData) : await createBanner(formData);
       onSuccess();
     } catch (error) {
-      alert('Failed to save');
+      console.error('Error saving banner:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <form onSubmit={handleSubmit} className="bg-white rounded-lg p-6 max-w-lg w-full space-y-4">
-        <h3 className="text-lg font-bold">{banner ? 'Edit' : 'Create'} Banner</h3>
-        <input placeholder="Title (AZ)" value={formData.titleAz} onChange={(e) => setFormData({ ...formData, titleAz: e.target.value })} required className="w-full border rounded px-3 py-2" />
-        <input placeholder="Image URL" value={formData.imageUrl} onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })} required className="w-full border rounded px-3 py-2" />
-        <input placeholder="Link URL" value={formData.linkUrl} onChange={(e) => setFormData({ ...formData, linkUrl: e.target.value })} className="w-full border rounded px-3 py-2" />
-        <input placeholder="Position" value={formData.position} onChange={(e) => setFormData({ ...formData, position: e.target.value })} required className="w-full border rounded px-3 py-2" />
-        <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as any })} className="w-full border rounded px-3 py-2">
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
-        <div className="flex gap-3">
-          <button type="button" onClick={onClose} className="flex-1 border rounded px-4 py-2">Cancel</button>
-          <button type="submit" className="flex-1 bg-indigo-600 text-white rounded px-4 py-2">Save</button>
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={banner ? t('admin.editBanner') : t('admin.createBanner')}
+      size="md"
+      footer={
+        <div className="flex justify-end space-x-3">
+          <Button variant="ghost" onClick={onClose} disabled={loading}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" onClick={handleSubmit} disabled={loading}>
+            {loading ? t('common.saving') : t('common.save')}
+          </Button>
         </div>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input
+          label={`${t('admin.title')} (AZ) *`}
+          type="text"
+          value={formData.titleAz}
+          onChange={(e) => setFormData({ ...formData, titleAz: e.target.value })}
+          required
+          placeholder={t('admin.bannerTitlePlaceholder')}
+        />
+        <Input
+          label={`${t('admin.imageUrl')} *`}
+          type="url"
+          value={formData.imageUrl}
+          onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+          required
+          placeholder="https://example.com/image.jpg"
+        />
+        <Input
+          label={t('admin.linkUrl')}
+          type="url"
+          value={formData.linkUrl}
+          onChange={(e) => setFormData({ ...formData, linkUrl: e.target.value })}
+          placeholder="https://example.com"
+        />
+        <Input
+          label={`${t('admin.position')} *`}
+          type="text"
+          value={formData.position}
+          onChange={(e) => setFormData({ ...formData, position: e.target.value })}
+          required
+          placeholder="homepage-hero"
+        />
+        <Select
+          label={t('common.status')}
+          value={formData.status}
+          onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+          options={[
+            { value: 'active', label: t('admin.active') },
+            { value: 'inactive', label: t('admin.inactive') },
+          ]}
+        />
+        <Input
+          label={t('admin.priority')}
+          type="number"
+          value={formData.priority.toString()}
+          onChange={(e) => setFormData({ ...formData, priority: parseInt(e.target.value) || 0 })}
+          placeholder="0"
+        />
       </form>
-    </div>
+    </Modal>
   );
 }
 
@@ -542,6 +693,8 @@ function EmailTemplatesManagement() {
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletingTemplate, setDeletingTemplate] = useState<EmailTemplate | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
 
   useEffect(() => {
@@ -560,56 +713,152 @@ function EmailTemplatesManagement() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete?')) return;
+  const handleDelete = async () => {
+    if (!deletingTemplate) return;
     try {
-      await deleteEmailTemplate(id);
+      await deleteEmailTemplate(deletingTemplate.id);
       fetchTemplates();
+      setShowDeleteModal(false);
+      setDeletingTemplate(null);
     } catch (error) {
-      alert('Failed');
+      console.error('Error deleting template:', error);
     }
   };
 
-  return (
-    <div className="space-y-4">
-      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-indigo-600 text-white rounded">{t('admin.createTemplate')}</button>
-
-      {loading ? <div className="p-8 text-center">Loading...</div> : (
-        <div className="bg-white border rounded">
-          <table className="min-w-full divide-y">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs">Name</th>
-                <th className="px-6 py-3 text-left text-xs">Type</th>
-                <th className="px-6 py-3 text-left text-xs">Subject</th>
-                <th className="px-6 py-3 text-left text-xs">Usage</th>
-                <th className="px-6 py-3 text-left text-xs">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {templates.map((t) => (
-                <tr key={t.id}>
-                  <td className="px-6 py-4 text-sm">{t.name}</td>
-                  <td className="px-6 py-4 text-sm">{t.type}</td>
-                  <td className="px-6 py-4 text-sm">{t.subject}</td>
-                  <td className="px-6 py-4 text-sm">{t.usageCount}</td>
-                  <td className="px-6 py-4 text-sm space-x-2">
-                    <button onClick={() => { setEditingTemplate(t); setShowModal(true); }} className="text-indigo-600">Edit</button>
-                    <button onClick={() => handleDelete(t.id)} className="text-red-600">Delete</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+  const columns: Column<EmailTemplate>[] = [
+    {
+      key: 'name',
+      label: t('common.name'),
+      render: (_, template) => <div className="text-sm font-medium text-gray-900">{template.name}</div>,
+      sortable: true,
+    },
+    {
+      key: 'type',
+      label: t('admin.type'),
+      render: (_, template) => <div className="text-sm text-gray-600">{template.type}</div>,
+      sortable: true,
+    },
+    {
+      key: 'subject',
+      label: t('admin.subject'),
+      render: (_, template) => <div className="text-sm text-gray-600">{template.subject}</div>,
+      sortable: true,
+    },
+    {
+      key: 'usageCount',
+      label: t('admin.usageCount'),
+      render: (_, template) => <div className="text-sm text-gray-600">{template.usageCount || 0}</div>,
+      sortable: true,
+    },
+    {
+      key: 'status',
+      label: t('common.status'),
+      render: (_, template) => (
+        <Badge variant={template.isActive ? 'success' : 'gray'}>
+          {template.isActive ? t('admin.active') : t('admin.inactive')}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      align: 'right',
+      render: (_, template) => (
+        <div className="flex gap-2 justify-end">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<EditIcon className="w-4 h-4" />}
+            onClick={() => {
+              setEditingTemplate(template);
+              setShowModal(true);
+            }}
+          >
+            {t('common.edit')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<DeleteIcon className="w-4 h-4" />}
+            onClick={() => {
+              setDeletingTemplate(template);
+              setShowDeleteModal(true);
+            }}
+          >
+            {t('common.delete')}
+          </Button>
         </div>
+      ),
+    },
+  ];
+
+  return (
+    <Card padding="md">
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-xl font-semibold text-gray-900">{t('admin.emailTemplates')}</h2>
+        <Button
+          icon={<PlusIcon className="w-4 h-4" />}
+          onClick={() => {
+            setEditingTemplate(null);
+            setShowModal(true);
+          }}
+        >
+          {t('admin.createTemplate')}
+        </Button>
+        </div>
+
+      {loading ? (
+        <Skeleton variant="table" rows={5} columns={6} />
+      ) : templates.length === 0 ? (
+        <EmptyState
+          title={t('common.noData')}
+          description={t('admin.noEmailTemplatesFound')}
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={templates}
+          loading={loading}
+          filterable={true}
+          searchable={true}
+          searchPlaceholder={t('common.search')}
+        />
       )}
 
-      {showModal && <EmailTemplateModal template={editingTemplate} onClose={() => setShowModal(false)} onSuccess={() => { fetchTemplates(); setShowModal(false); }} />}
-    </div>
+      {showModal && (
+        <EmailTemplateModal
+          template={editingTemplate}
+          onClose={() => {
+            setShowModal(false);
+            setEditingTemplate(null);
+          }}
+          onSuccess={() => {
+            fetchTemplates();
+            setShowModal(false);
+            setEditingTemplate(null);
+          }}
+        />
+      )}
+
+      <ConfirmModal
+        isOpen={showDeleteModal}
+        onClose={() => {
+          setShowDeleteModal(false);
+          setDeletingTemplate(null);
+        }}
+        onConfirm={handleDelete}
+        type="delete"
+        title={t('admin.deleteEmailTemplate')}
+        message={deletingTemplate ? t('admin.confirmDeleteEmailTemplate', { name: deletingTemplate.name }) : ''}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+      />
+    </Card>
   );
 }
 
-function EmailTemplateModal({ template, onClose, onSuccess }: any) {
+function EmailTemplateModal({ template, onClose, onSuccess }: { template: EmailTemplate | null; onClose: () => void; onSuccess: () => void }) {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     name: template?.name || '',
     type: template?.type || 'notification',
@@ -617,35 +866,90 @@ function EmailTemplateModal({ template, onClose, onSuccess }: any) {
     htmlContent: template?.htmlContent || '',
     isActive: template?.isActive ?? true,
   });
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoading(true);
     try {
       template ? await updateEmailTemplate(template.id, formData) : await createEmailTemplate(formData);
       onSuccess();
     } catch (error) {
-      alert('Failed');
+      console.error('Error saving template:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <form onSubmit={handleSubmit} className="bg-white rounded p-6 max-w-2xl w-full space-y-4 max-h-[90vh] overflow-y-auto">
-        <h3 className="text-lg font-bold">{template ? 'Edit' : 'Create'} Email Template</h3>
-        <input placeholder="Name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required className="w-full border rounded px-3 py-2" />
-        <input placeholder="Type" value={formData.type} onChange={(e) => setFormData({ ...formData, type: e.target.value })} required className="w-full border rounded px-3 py-2" />
-        <input placeholder="Subject" value={formData.subject} onChange={(e) => setFormData({ ...formData, subject: e.target.value })} required className="w-full border rounded px-3 py-2" />
-        <textarea placeholder="HTML Content" value={formData.htmlContent} onChange={(e) => setFormData({ ...formData, htmlContent: e.target.value })} required rows={10} className="w-full border rounded px-3 py-2" />
-        <label className="flex items-center">
-          <input type="checkbox" checked={formData.isActive} onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })} className="mr-2" />
-          Active
-        </label>
-        <div className="flex gap-3">
-          <button type="button" onClick={onClose} className="flex-1 border rounded px-4 py-2">Cancel</button>
-          <button type="submit" className="flex-1 bg-indigo-600 text-white rounded px-4 py-2">Save</button>
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={template ? t('admin.editEmailTemplate') : t('admin.createEmailTemplate')}
+      size="lg"
+      footer={
+        <div className="flex justify-end space-x-3">
+          <Button variant="ghost" onClick={onClose} disabled={loading}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" onClick={handleSubmit} disabled={loading}>
+            {loading ? t('common.saving') : t('common.save')}
+          </Button>
         </div>
-      </form>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input
+          label={`${t('common.name')} *`}
+          type="text"
+          value={formData.name}
+          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          required
+          placeholder={t('admin.templateNamePlaceholder')}
+        />
+        <Input
+          label={`${t('admin.type')} *`}
+          type="text"
+          value={formData.type}
+          onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+          required
+          placeholder="notification"
+        />
+        <Input
+          label={`${t('admin.subject')} *`}
+          type="text"
+          value={formData.subject}
+          onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+          required
+          placeholder={t('admin.emailSubjectPlaceholder')}
+        />
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            {t('admin.htmlContent')} *
+        </label>
+          <textarea
+            value={formData.htmlContent}
+            onChange={(e) => setFormData({ ...formData, htmlContent: e.target.value })}
+            required
+            rows={10}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+            placeholder={t('admin.htmlContentPlaceholder')}
+          />
+        </div>
+        <div className="flex items-center">
+          <input
+            type="checkbox"
+            id="isActive"
+            checked={formData.isActive}
+            onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+          />
+          <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900">
+            {t('admin.active')}
+          </label>
     </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -655,6 +959,8 @@ function SMSTemplatesManagement() {
   const [templates, setTemplates] = useState<SMSTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletingTemplate, setDeletingTemplate] = useState<SMSTemplate | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<SMSTemplate | null>(null);
 
   useEffect(() => {
@@ -673,90 +979,237 @@ function SMSTemplatesManagement() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete?')) return;
+  const handleDelete = async () => {
+    if (!deletingTemplate) return;
     try {
-      await deleteSMSTemplate(id);
+      await deleteSMSTemplate(deletingTemplate.id);
       fetchTemplates();
+      setShowDeleteModal(false);
+      setDeletingTemplate(null);
     } catch (error) {
-      alert('Failed');
+      console.error('Error deleting template:', error);
     }
   };
 
-  return (
-    <div className="space-y-4">
-      <button onClick={() => { setEditingTemplate(null); setShowModal(true); }} className="px-4 py-2 bg-indigo-600 text-white rounded">{t('admin.createTemplate')}</button>
-
-      {loading ? <div className="p-8 text-center">Loading...</div> : (
-        <div className="bg-white border rounded">
-          <table className="min-w-full divide-y">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs">Name</th>
-                <th className="px-6 py-3 text-left text-xs">Type</th>
-                <th className="px-6 py-3 text-left text-xs">{t('admin.messagePreview')}</th>
-                <th className="px-6 py-3 text-left text-xs">Usage</th>
-                <th className="px-6 py-3 text-left text-xs">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {templates.map((t) => (
-                <tr key={t.id}>
-                  <td className="px-6 py-4 text-sm">{t.name}</td>
-                  <td className="px-6 py-4 text-sm">{t.type}</td>
-                  <td className="px-6 py-4 text-sm truncate max-w-xs">{t.message}</td>
-                  <td className="px-6 py-4 text-sm">{t.usageCount}</td>
-                  <td className="px-6 py-4 text-sm space-x-2">
-                    <button onClick={() => { setEditingTemplate(t); setShowModal(true); }} className="text-indigo-600">Edit</button>
-                    <button onClick={() => handleDelete(t.id)} className="text-red-600">Delete</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+  const columns: Column<SMSTemplate>[] = [
+    {
+      key: 'name',
+      label: t('common.name'),
+      render: (_, template) => <div className="text-sm font-medium text-gray-900">{template.name}</div>,
+      sortable: true,
+    },
+    {
+      key: 'type',
+      label: t('admin.type'),
+      render: (_, template) => <div className="text-sm text-gray-600">{template.type}</div>,
+      sortable: true,
+    },
+    {
+      key: 'message',
+      label: t('admin.messagePreview'),
+      render: (_, template) => (
+        <div className="text-sm text-gray-600 truncate max-w-xs" title={template.message}>
+          {template.message}
         </div>
+      ),
+    },
+    {
+      key: 'usageCount',
+      label: t('admin.usageCount'),
+      render: (_, template) => <div className="text-sm text-gray-600">{template.usageCount || 0}</div>,
+      sortable: true,
+    },
+    {
+      key: 'status',
+      label: t('common.status'),
+      render: (_, template) => (
+        <Badge variant={template.isActive ? 'success' : 'gray'}>
+          {template.isActive ? t('admin.active') : t('admin.inactive')}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      align: 'right',
+      render: (_, template) => (
+        <div className="flex gap-2 justify-end">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<EditIcon className="w-4 h-4" />}
+            onClick={() => {
+              setEditingTemplate(template);
+              setShowModal(true);
+            }}
+          >
+            {t('common.edit')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<DeleteIcon className="w-4 h-4" />}
+            onClick={() => {
+              setDeletingTemplate(template);
+              setShowDeleteModal(true);
+            }}
+          >
+            {t('common.delete')}
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <Card padding="md">
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-xl font-semibold text-gray-900">{t('admin.smsTemplates')}</h2>
+        <Button
+          icon={<PlusIcon className="w-4 h-4" />}
+          onClick={() => {
+            setEditingTemplate(null);
+            setShowModal(true);
+          }}
+        >
+          {t('admin.createTemplate')}
+        </Button>
+        </div>
+
+      {loading ? (
+        <Skeleton variant="table" rows={5} columns={6} />
+      ) : templates.length === 0 ? (
+        <EmptyState
+          title={t('common.noData')}
+          description={t('admin.noSMSTemplatesFound')}
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={templates}
+          loading={loading}
+          filterable={true}
+          searchable={true}
+          searchPlaceholder={t('common.search')}
+        />
       )}
 
-      {showModal && <SMSTemplateModal template={editingTemplate} onClose={() => setShowModal(false)} onSuccess={() => { fetchTemplates(); setShowModal(false); }} />}
-    </div>
+      {showModal && (
+        <SMSTemplateModal
+          template={editingTemplate}
+          onClose={() => {
+            setShowModal(false);
+            setEditingTemplate(null);
+          }}
+          onSuccess={() => {
+            fetchTemplates();
+            setShowModal(false);
+            setEditingTemplate(null);
+          }}
+        />
+      )}
+
+      <ConfirmModal
+        isOpen={showDeleteModal}
+        onClose={() => {
+          setShowDeleteModal(false);
+          setDeletingTemplate(null);
+        }}
+        onConfirm={handleDelete}
+        type="delete"
+        title={t('admin.deleteSMSTemplate')}
+        message={deletingTemplate ? t('admin.confirmDeleteSMSTemplate', { name: deletingTemplate.name }) : ''}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+      />
+    </Card>
   );
 }
 
-function SMSTemplateModal({ template, onClose, onSuccess }: any) {
+function SMSTemplateModal({ template, onClose, onSuccess }: { template: SMSTemplate | null; onClose: () => void; onSuccess: () => void }) {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     name: template?.name || '',
     type: template?.type || 'notification',
     message: template?.message || '',
     isActive: template?.isActive ?? true,
   });
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoading(true);
     try {
       template ? await updateSMSTemplate(template.id, formData) : await createSMSTemplate(formData);
       onSuccess();
     } catch (error) {
-      alert('Failed');
+      console.error('Error saving template:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <form onSubmit={handleSubmit} className="bg-white rounded p-6 max-w-lg w-full space-y-4">
-        <h3 className="text-lg font-bold">{template ? 'Edit' : 'Create'} SMS Template</h3>
-        <input placeholder="Name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required className="w-full border rounded px-3 py-2" />
-        <input placeholder="Type" value={formData.type} onChange={(e) => setFormData({ ...formData, type: e.target.value })} required className="w-full border rounded px-3 py-2" />
-        <textarea placeholder="Message" value={formData.message} onChange={(e) => setFormData({ ...formData, message: e.target.value })} required rows={4} className="w-full border rounded px-3 py-2" />
-        <div className="text-xs text-gray-500">Max 160 characters recommended</div>
-        <label className="flex items-center">
-          <input type="checkbox" checked={formData.isActive} onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })} className="mr-2" />
-          Active
-        </label>
-        <div className="flex gap-3">
-          <button type="button" onClick={onClose} className="flex-1 border rounded px-4 py-2">Cancel</button>
-          <button type="submit" className="flex-1 bg-indigo-600 text-white rounded px-4 py-2">Save</button>
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={template ? t('admin.editSMSTemplate') : t('admin.createSMSTemplate')}
+      size="md"
+      footer={
+        <div className="flex justify-end space-x-3">
+          <Button variant="ghost" onClick={onClose} disabled={loading}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" onClick={handleSubmit} disabled={loading}>
+            {loading ? t('common.saving') : t('common.save')}
+          </Button>
         </div>
-      </form>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input
+          label={`${t('common.name')} *`}
+          type="text"
+          value={formData.name}
+          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          required
+          placeholder={t('admin.templateNamePlaceholder')}
+        />
+        <Input
+          label={`${t('admin.type')} *`}
+          type="text"
+          value={formData.type}
+          onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+          required
+          placeholder="notification"
+        />
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            {t('admin.message')} *
+        </label>
+          <textarea
+            value={formData.message}
+            onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+            required
+            rows={4}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+            placeholder={t('admin.smsMessagePlaceholder')}
+          />
+          <p className="mt-1 text-xs text-gray-500">{t('admin.max160Characters')}</p>
+        </div>
+        <div className="flex items-center">
+          <input
+            type="checkbox"
+            id="isActive"
+            checked={formData.isActive}
+            onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+          />
+          <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900">
+            {t('admin.active')}
+          </label>
     </div>
+      </form>
+    </Modal>
   );
 }

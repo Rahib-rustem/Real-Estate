@@ -15,7 +15,7 @@ import {
   TransactionAnalytics,
 } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, type Column, ViewIcon, FilterIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Input, Modal, type Column, ViewIcon, FilterIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon, EditIcon, CheckIcon, XIcon, SaveIcon } from '../components';
 
 type TabType = 'list' | 'analytics' | 'refunds' | 'disputes';
 
@@ -481,38 +481,48 @@ function TransactionsAnalytics() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">{t('admin.loadingAnalytics')}</div>;
+    return (
+      <div className="space-y-6">
+        <Skeleton variant="card" />
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} variant="card" />
+          ))}
+        </div>
+        <Skeleton variant="card" />
+        <Skeleton variant="card" />
+      </div>
+    );
   }
 
   if (!analytics) {
-    return <div className="p-8 text-center text-gray-500">{t('admin.noAnalyticsData')}</div>;
+    return (
+      <EmptyState
+        title={t('admin.noAnalyticsData')}
+        description={t('admin.noAnalyticsDataDescription')}
+      />
+    );
   }
 
   return (
     <div className="space-y-6">
       {/* Date Range Filter */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+      <Card padding="md">
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.startDate')}</label>
-            <input
-              type="date"
-              value={dateRange.startDate}
-              onChange={(e) => setDateRange({ ...dateRange, startDate: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.endDate')}</label>
-            <input
-              type="date"
-              value={dateRange.endDate}
-              onChange={(e) => setDateRange({ ...dateRange, endDate: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
+          <Input
+            label={t('admin.startDate')}
+            type="date"
+            value={dateRange.startDate}
+            onChange={(e) => setDateRange({ ...dateRange, startDate: e.target.value })}
+          />
+          <Input
+            label={t('admin.endDate')}
+            type="date"
+            value={dateRange.endDate}
+            onChange={(e) => setDateRange({ ...dateRange, endDate: e.target.value })}
+          />
         </div>
-      </div>
+      </Card>
 
       {/* Statistics Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -543,7 +553,7 @@ function TransactionsAnalytics() {
       </div>
 
       {/* Status Breakdown */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+      <Card padding="md">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('admin.transactionStatusBreakdown')}</h3>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           {Object.entries(analytics.statusBreakdown).map(([status, count]) => (
@@ -553,16 +563,16 @@ function TransactionsAnalytics() {
             </div>
           ))}
         </div>
-      </div>
+      </Card>
 
       {/* Success Rate */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+      <Card padding="md">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('admin.successRate')}</h3>
         <div className="text-center">
           <div className="text-5xl font-bold text-green-600">{analytics.successRate}</div>
           <div className="text-sm text-gray-500 mt-2">{t('admin.ofTransactionsCompleted')}</div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -587,7 +597,7 @@ function StatCard({
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+    <Card padding="md">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-medium text-gray-500">{title}</p>
@@ -597,7 +607,7 @@ function StatCard({
           {icon}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -643,140 +653,149 @@ function RefundsManagement() {
     });
   };
 
-  const getStatusBadge = (status: string) => {
-    const statusStyles = {
-      COMPLETED: 'bg-green-100 text-green-800',
-      PENDING: 'bg-yellow-100 text-yellow-800',
-      PROCESSING: 'bg-indigo-100 text-indigo-800',
-      FAILED: 'bg-red-100 text-red-800',
-      CANCELLED: 'bg-gray-100 text-gray-800',
-    };
 
-    return (
-      <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusStyles[status as keyof typeof statusStyles] || 'bg-gray-100 text-gray-800'}`}>
-        {status}
-      </span>
-    );
-  };
+  const columns: Column<Refund>[] = [
+    {
+      key: 'createdAt',
+      label: t('common.date'),
+      render: (_, refund) => <div className="text-sm text-gray-900">{formatDate(refund.createdAt)}</div>,
+      sortable: true,
+    },
+    {
+      key: 'id',
+      label: t('admin.refundId'),
+      render: (_, refund) => (
+        <div className="text-sm font-mono text-gray-600">{refund.id.substring(0, 8)}...</div>
+      ),
+      sortable: true,
+    },
+    {
+      key: 'transactionId',
+      label: t('admin.transactionsTab'),
+      render: (_, refund) => (
+        <div className="text-sm font-mono text-gray-600">{refund.transactionId.substring(0, 8)}...</div>
+      ),
+    },
+    {
+      key: 'amount',
+      label: t('admin.amount'),
+      render: (_, refund) => (
+        <div className="text-sm font-medium text-gray-900">{refund.amount} AZN</div>
+      ),
+      sortable: true,
+    },
+    {
+      key: 'reason',
+      label: t('admin.reason'),
+      render: (_, refund) => (
+        <div>
+          <div className="text-sm text-gray-900">{refund.reason}</div>
+          {refund.notes && (
+            <div className="text-xs text-gray-500 mt-1">{refund.notes}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      label: t('admin.status'),
+      render: (_, refund) => (
+        <Badge
+          variant={
+            refund.status === 'COMPLETED' ? 'success' :
+            refund.status === 'PENDING' ? 'warning' :
+            refund.status === 'PROCESSING' ? 'info' :
+            refund.status === 'FAILED' ? 'error' : 'gray'
+          }
+        >
+          {refund.status}
+        </Badge>
+      ),
+      sortable: true,
+    },
+    {
+      key: 'initiatedBy',
+      label: t('admin.initiatedBy'),
+      render: (_, refund) => (
+        <div className="text-sm text-gray-900">
+          {refund.initiatedBy?.profileData?.firstName || 'Admin'}
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-4">
       {/* Filter */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+      <Card padding="md">
         <div className="flex gap-4">
           <div className="flex-1">
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.status')}</label>
-            <select
+            <Select
+              label={t('admin.status')}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="">{t('admin.allStatuses')}</option>
-              <option value="PENDING">{t('admin.pending')}</option>
-              <option value="PROCESSING">{t('admin.processing')}</option>
-              <option value="COMPLETED">{t('admin.completed')}</option>
-              <option value="FAILED">{t('admin.failed')}</option>
-              <option value="CANCELLED">{t('admin.cancelled')}</option>
-            </select>
+              options={[
+                { value: '', label: t('admin.allStatuses') },
+                { value: 'PENDING', label: t('admin.pending') },
+                { value: 'PROCESSING', label: t('admin.processing') },
+                { value: 'COMPLETED', label: t('admin.completed') },
+                { value: 'FAILED', label: t('admin.failed') },
+                { value: 'CANCELLED', label: t('admin.cancelled') },
+              ]}
+            />
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Refunds Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-gray-500">{t('admin.loadingRefunds')}</div>
-        ) : refunds.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">{t('admin.noRefundsFound')}</div>
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('common.date')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.refundId')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.transactionsTab')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.amount')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.reason')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.status')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.initiatedBy')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {refunds.map((refund) => (
-                    <tr key={refund.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {formatDate(refund.createdAt)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600">
-                        {refund.id.substring(0, 8)}...
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600">
-                        {refund.transactionId.substring(0, 8)}...
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        {refund.amount} AZN
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {refund.reason}
-                        {refund.notes && (
-                          <div className="text-xs text-gray-500 mt-1">{refund.notes}</div>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {getStatusBadge(refund.status)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {refund.initiatedBy?.profileData?.firstName || 'Admin'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      {loading ? (
+        <Skeleton variant="table" rows={5} columns={7} />
+      ) : refunds.length === 0 ? (
+        <EmptyState
+          title={t('common.noData')}
+          description={t('admin.noRefundsFound')}
+        />
+      ) : (
+        <Card padding="none">
+          <DataTable
+            columns={columns}
+            data={refunds}
+            loading={loading}
+            filterable={true}
+            searchable={true}
+            searchPlaceholder={t('common.search')}
+          />
+          {/* Pagination */}
+          <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
+            <div className="text-sm text-gray-700">
+              {t('admin.showing')} <span className="font-medium">{(page - 1) * 20 + 1}</span> {t('admin.to')}{' '}
+              <span className="font-medium">{Math.min(page * 20, total)}</span> {t('admin.of')}{' '}
+              <span className="font-medium">{total}</span> {t('admin.results')}
             </div>
-
-            {/* Pagination */}
-            <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
-              <div className="text-sm text-gray-700">
-                Showing <span className="font-medium">{(page - 1) * 20 + 1}</span> to{' '}
-                <span className="font-medium">{Math.min(page * 20, total)}</span> of{' '}
-                <span className="font-medium">{total}</span> results
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPage(page - 1)}
-                  disabled={page === 1}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Previous
-                </button>
-                <button
-                  onClick={() => setPage(page + 1)}
-                  disabled={page >= totalPages}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<ChevronLeftIcon className="w-4 h-4" />}
+                onClick={() => setPage(page - 1)}
+                disabled={page === 1}
+              >
+                {t('admin.previous')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<ChevronRightIcon className="w-4 h-4" />}
+                iconPosition="right"
+                onClick={() => setPage(page + 1)}
+                disabled={page >= totalPages}
+              >
+                {t('admin.next')}
+              </Button>
             </div>
-          </>
-        )}
-      </div>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
@@ -825,149 +844,163 @@ function DisputesManagement() {
     });
   };
 
-  const getStatusBadge = (status: string) => {
-    const statusStyles = {
-      OPEN: 'bg-yellow-100 text-yellow-800',
-      INVESTIGATING: 'bg-indigo-100 text-indigo-800',
-      RESOLVED: 'bg-green-100 text-green-800',
-      REJECTED: 'bg-red-100 text-red-800',
-    };
-
-    return (
-      <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusStyles[status as keyof typeof statusStyles] || 'bg-gray-100 text-gray-800'}`}>
-        {status}
-      </span>
-    );
-  };
-
   const handleDisputeClick = (dispute: TransactionDispute) => {
     setSelectedDispute(dispute);
     setShowDisputeModal(true);
   };
 
+  const columns: Column<TransactionDispute>[] = [
+    {
+      key: 'createdAt',
+      label: t('common.date'),
+      render: (_, dispute) => <div className="text-sm text-gray-900">{formatDate(dispute.createdAt)}</div>,
+      sortable: true,
+    },
+    {
+      key: 'id',
+      label: t('admin.disputeId'),
+      render: (_, dispute) => (
+        <div className="text-sm font-mono text-gray-600">{dispute.id.substring(0, 8)}...</div>
+      ),
+      sortable: true,
+    },
+    {
+      key: 'customer',
+      label: t('admin.customer'),
+      render: (_, dispute) => (
+        <div>
+          <div className="text-sm text-gray-900">
+            {dispute.customer?.profileData?.firstName || t('admin.nA')}
+          </div>
+          <div className="text-xs text-gray-500">
+            {dispute.customer?.mobileNumber}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'reason',
+      label: t('admin.reason'),
+      render: (_, dispute) => (
+        <div>
+          <div className="font-medium text-sm text-gray-900">{dispute.reason}</div>
+          <div className="text-xs text-gray-500 mt-1">{dispute.description}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      label: t('admin.status'),
+      render: (_, dispute) => (
+        <Badge
+          variant={
+            dispute.status === 'RESOLVED' ? 'success' :
+            dispute.status === 'INVESTIGATING' ? 'info' :
+            dispute.status === 'REJECTED' ? 'error' : 'warning'
+          }
+        >
+          {dispute.status}
+        </Badge>
+      ),
+      sortable: true,
+    },
+    {
+      key: 'assignedTo',
+      label: t('admin.assignedTo'),
+      render: (_, dispute) => (
+        <div className="text-sm text-gray-900">
+          {dispute.assignedTo?.profileData?.firstName || t('admin.unassigned')}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      align: 'right',
+      render: (_, dispute) => (
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<ViewIcon className="w-4 h-4" />}
+          onClick={() => handleDisputeClick(dispute)}
+        >
+          {t('admin.viewDetails')}
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       {/* Filter */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+      <Card padding="md">
         <div className="flex gap-4">
           <div className="flex-1">
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.status')}</label>
-            <select
+            <Select
+              label={t('admin.status')}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="">{t('admin.allStatuses')}</option>
-              <option value="OPEN">{t('admin.open')}</option>
-              <option value="INVESTIGATING">{t('admin.investigating')}</option>
-              <option value="RESOLVED">{t('admin.resolved')}</option>
-              <option value="REJECTED">{t('admin.rejected')}</option>
-            </select>
+              options={[
+                { value: '', label: t('admin.allStatuses') },
+                { value: 'OPEN', label: t('admin.open') },
+                { value: 'INVESTIGATING', label: t('admin.investigating') },
+                { value: 'RESOLVED', label: t('admin.resolved') },
+                { value: 'REJECTED', label: t('admin.rejected') },
+              ]}
+            />
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Disputes Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-gray-500">{t('admin.loadingDisputes')}</div>
-        ) : disputes.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">{t('admin.noDisputesFound')}</div>
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('common.date')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.disputeId')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.customer')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.reason')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.status')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.assignedTo')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('common.actions')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {disputes.map((dispute) => (
-                    <tr key={dispute.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {formatDate(dispute.createdAt)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600">
-                        {dispute.id.substring(0, 8)}...
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {dispute.customer?.profileData?.firstName || t('admin.nA')}
-                        <div className="text-xs text-gray-500">
-                          {dispute.customer?.mobileNumber}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-900">
-                        <div className="font-medium">{dispute.reason}</div>
-                        <div className="text-xs text-gray-500 mt-1">{dispute.description}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {getStatusBadge(dispute.status)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {dispute.assignedTo?.profileData?.firstName || t('admin.unassigned')}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        <button
-                          onClick={() => handleDisputeClick(dispute)}
-                          className="text-indigo-600 hover:text-indigo-800 font-medium"
-                        >
-                          {t('admin.viewDetails')}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      {loading ? (
+        <Skeleton variant="table" rows={5} columns={7} />
+      ) : disputes.length === 0 ? (
+        <EmptyState
+          title={t('common.noData')}
+          description={t('admin.noDisputesFound')}
+        />
+      ) : (
+        <Card padding="none">
+          <DataTable
+            columns={columns}
+            data={disputes}
+            loading={loading}
+            filterable={true}
+            searchable={true}
+            searchPlaceholder={t('common.search')}
+          />
+          {/* Pagination */}
+          <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
+            <div className="text-sm text-gray-700">
+              {t('admin.showing')} <span className="font-medium">{(page - 1) * 20 + 1}</span> {t('admin.to')}{' '}
+              <span className="font-medium">{Math.min(page * 20, total)}</span> {t('admin.of')}{' '}
+              <span className="font-medium">{total}</span> {t('admin.results')}
             </div>
-
-            {/* Pagination */}
-            <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
-              <div className="text-sm text-gray-700">
-                Showing <span className="font-medium">{(page - 1) * 20 + 1}</span> to{' '}
-                <span className="font-medium">{Math.min(page * 20, total)}</span> of{' '}
-                <span className="font-medium">{total}</span> results
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPage(page - 1)}
-                  disabled={page === 1}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Previous
-                </button>
-                <button
-                  onClick={() => setPage(page + 1)}
-                  disabled={page >= totalPages}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<ChevronLeftIcon className="w-4 h-4" />}
+                onClick={() => setPage(page - 1)}
+                disabled={page === 1}
+              >
+                {t('admin.previous')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<ChevronRightIcon className="w-4 h-4" />}
+                iconPosition="right"
+                onClick={() => setPage(page + 1)}
+                disabled={page >= totalPages}
+              >
+                {t('admin.next')}
+              </Button>
             </div>
-          </>
-        )}
-      </div>
+          </div>
+        </Card>
+      )}
 
       {/* Dispute Detail Modal */}
       {showDisputeModal && selectedDispute && (
@@ -1051,181 +1084,172 @@ function DisputeModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex justify-between items-start">
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={t('admin.disputeDetails')}
+      size="lg"
+    >
+      <div className="space-y-6">
+        {/* Dispute Info */}
+        <Card padding="md" className="bg-gray-50">
+          <div className="grid grid-cols-2 gap-4">
             <div>
-              <h3 className="text-lg font-bold text-gray-900">{t('admin.disputeDetails')}</h3>
-              <p className="text-sm text-gray-500 mt-1">{t('admin.id')}: {dispute.id}</p>
+              <span className="text-sm font-medium text-gray-500">{t('admin.customer')}:</span>
+              <div className="text-sm text-gray-900">{dispute.customer?.profileData?.firstName || t('admin.nA')}</div>
+              <div className="text-xs text-gray-500">{dispute.customer?.mobileNumber}</div>
             </div>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+            <div>
+              <span className="text-sm font-medium text-gray-500">{t('admin.status')}:</span>
+              <div className="mt-1">
+                <Badge
+                  variant={
+                    dispute.status === 'RESOLVED' ? 'success' :
+                    dispute.status === 'INVESTIGATING' ? 'info' :
+                    dispute.status === 'REJECTED' ? 'error' : 'warning'
+                  }
+                >
+                  {dispute.status}
+                </Badge>
+              </div>
+            </div>
           </div>
+          <div className="mt-4">
+            <span className="text-sm font-medium text-gray-500">{t('admin.reason')}:</span>
+            <div className="text-sm text-gray-900 mt-1">{dispute.reason}</div>
+          </div>
+          <div className="mt-2">
+            <span className="text-sm font-medium text-gray-500">{t('common.description')}:</span>
+            <div className="text-sm text-gray-900 mt-1">{dispute.description}</div>
+          </div>
+        </Card>
+
+        {/* Assign to Me */}
+        {dispute.status === 'OPEN' && !dispute.assignedToId && (
+          <Button
+            variant="primary"
+            fullWidth
+            icon={<CheckIcon className="w-4 h-4" />}
+            onClick={handleAssign}
+            disabled={processing}
+            loading={processing}
+          >
+            {t('admin.assignToMe')}
+          </Button>
+        )}
+
+        {/* Admin Notes */}
+        <div>
+          <Input
+            label={t('admin.adminNotes')}
+            type="textarea"
+            value={adminNotes}
+            onChange={(e) => setAdminNotes(e.target.value)}
+            placeholder={t('admin.addInternalNotes') + '...'}
+            rows={3}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<SaveIcon className="w-4 h-4" />}
+            onClick={handleUpdateNotes}
+            disabled={processing}
+            loading={processing}
+            className="mt-2"
+          >
+            {t('admin.updateNotes')}
+          </Button>
         </div>
 
-        <div className="p-6 space-y-6">
-          {/* Dispute Info */}
-          <div className="bg-gray-50 rounded-lg p-4 space-y-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <span className="text-sm font-medium text-gray-500">{t('admin.customer')}:</span>
-                <div className="text-sm text-gray-900">{dispute.customer?.profileData?.firstName || t('admin.nA')}</div>
-                <div className="text-xs text-gray-500">{dispute.customer?.mobileNumber}</div>
-              </div>
-              <div>
-                <span className="text-sm font-medium text-gray-500">{t('admin.status')}:</span>
-                <div className="mt-1">
-                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                    dispute.status === 'RESOLVED' ? 'bg-green-100 text-green-800' :
-                    dispute.status === 'INVESTIGATING' ? 'bg-indigo-100 text-indigo-800' :
-                    dispute.status === 'REJECTED' ? 'bg-red-100 text-red-800' :
-                    'bg-yellow-100 text-yellow-800'
-                  }`}>
-                    {dispute.status}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div>
-              <span className="text-sm font-medium text-gray-500">{t('admin.reason')}:</span>
-              <div className="text-sm text-gray-900 mt-1">{dispute.reason}</div>
-            </div>
-            <div>
-              <span className="text-sm font-medium text-gray-500">{t('common.description')}:</span>
-              <div className="text-sm text-gray-900 mt-1">{dispute.description}</div>
-            </div>
-          </div>
+        {/* Resolution */}
+        {(dispute.status === 'OPEN' || dispute.status === 'INVESTIGATING') && (
+          <div className="border-t border-gray-200 pt-6">
+            <h4 className="font-medium text-gray-900 mb-4">{t('admin.resolveDispute')}</h4>
 
-          {/* Assign to Me */}
-          {dispute.status === 'OPEN' && !dispute.assignedToId && (
-            <div>
-              <button
-                onClick={handleAssign}
-                disabled={processing}
-                className="w-full px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
-              >
-                {t('admin.assignToMe')}
-              </button>
-            </div>
-          )}
+            <div className="space-y-4">
+              <Select
+                label={t('admin.resolution')}
+                value={resolutionStatus}
+                onChange={(e) => setResolutionStatus(e.target.value as 'RESOLVED' | 'REJECTED')}
+                options={[
+                  { value: 'RESOLVED', label: t('admin.approveCustomerClaim') },
+                  { value: 'REJECTED', label: t('admin.denyCustomerClaim') },
+                ]}
+              />
 
-          {/* Admin Notes */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.adminNotes')}</label>
-            <textarea
-              value={adminNotes}
-              onChange={(e) => setAdminNotes(e.target.value)}
-              rows={3}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              placeholder={t('admin.addInternalNotes') + '...'}
-            />
-            <button
-              onClick={handleUpdateNotes}
-              disabled={processing}
-              className="mt-2 px-4 py-2 bg-gray-600 text-white rounded-md text-sm font-medium hover:bg-gray-700 disabled:opacity-50"
-            >
-              {t('admin.updateNotes')}
-            </button>
-          </div>
+              <Input
+                label={t('admin.resolutionNotes')}
+                type="textarea"
+                value={resolutionNotes}
+                onChange={(e) => setResolutionNotes(e.target.value)}
+                placeholder={t('admin.explainResolution')}
+                rows={3}
+              />
 
-          {/* Resolution */}
-          {(dispute.status === 'OPEN' || dispute.status === 'INVESTIGATING') && (
-            <div className="border-t border-gray-200 pt-6">
-              <h4 className="font-medium text-gray-900 mb-4">{t('admin.resolveDispute')}</h4>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.resolution')}</label>
-                  <select
-                    value={resolutionStatus}
-                    onChange={(e) => setResolutionStatus(e.target.value as 'RESOLVED' | 'REJECTED')}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="RESOLVED">{t('admin.approveCustomerClaim')}</option>
-                    <option value="REJECTED">{t('admin.denyCustomerClaim')}</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.resolutionNotes')}</label>
-                  <textarea
-                    value={resolutionNotes}
-                    onChange={(e) => setResolutionNotes(e.target.value)}
-                    rows={3}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    placeholder={t('admin.explainResolution')}
-                  />
-                </div>
-
-                {resolutionStatus === 'RESOLVED' && (
-                  <div className="space-y-3">
-                    <div className="flex items-center">
-                      <input
-                        type="checkbox"
-                        id="issueRefund"
-                        checked={issueRefund}
-                        onChange={(e) => setIssueRefund(e.target.checked)}
-                        className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                      />
-                      <label htmlFor="issueRefund" className="ml-2 block text-sm text-gray-900">
-                        {t('admin.issueRefundToCustomer')}
-                      </label>
-                    </div>
-
-                    {issueRefund && (
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.refundAmountAZN')}</label>
-                        <input
-                          type="number"
-                          value={refundAmount}
-                          onChange={(e) => setRefundAmount(parseFloat(e.target.value))}
-                          min={0}
-                          step="0.01"
-                          className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
-                      </div>
-                    )}
+              {resolutionStatus === 'RESOLVED' && (
+                <div className="space-y-3">
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="issueRefund"
+                      checked={issueRefund}
+                      onChange={(e) => setIssueRefund(e.target.checked)}
+                      className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="issueRefund" className="ml-2 block text-sm text-gray-900">
+                      {t('admin.issueRefundToCustomer')}
+                    </label>
                   </div>
-                )}
 
-                <button
-                  onClick={handleResolve}
-                  disabled={processing || !resolutionNotes}
-                  className="w-full px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 disabled:opacity-50"
-                >
-                  {processing ? t('admin.processing') + '...' : t('admin.submitResolution')}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Resolution Info (if already resolved) */}
-          {dispute.status === 'RESOLVED' || dispute.status === 'REJECTED' ? (
-            <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-              <h4 className="font-medium text-green-900 mb-2">{t('admin.resolution')}</h4>
-              <div className="text-sm text-green-800">{dispute.resolutionNotes}</div>
-              {dispute.resolvedAt && (
-                <div className="text-xs text-green-600 mt-2">
-                  {t('admin.resolvedOn')} {new Date(dispute.resolvedAt).toLocaleString('az-AZ')}
+                  {issueRefund && (
+                    <Input
+                      label={t('admin.refundAmountAZN')}
+                      type="number"
+                      value={refundAmount}
+                      onChange={(e) => setRefundAmount(parseFloat(e.target.value))}
+                      min={0}
+                      step="0.01"
+                    />
+                  )}
                 </div>
               )}
-            </div>
-          ) : null}
-        </div>
 
-        <div className="p-6 border-t border-gray-200">
-          <button
+              <Button
+                variant="success"
+                fullWidth
+                icon={<CheckIcon className="w-4 h-4" />}
+                onClick={handleResolve}
+                disabled={processing || !resolutionNotes}
+                loading={processing}
+              >
+                {t('admin.submitResolution')}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Resolution Info (if already resolved) */}
+        {dispute.status === 'RESOLVED' || dispute.status === 'REJECTED' ? (
+          <Card padding="md" className="bg-green-50 border-green-200">
+            <h4 className="font-medium text-green-900 mb-2">{t('admin.resolution')}</h4>
+            <div className="text-sm text-green-800">{dispute.resolutionNotes}</div>
+            {dispute.resolvedAt && (
+              <div className="text-xs text-green-600 mt-2">
+                {t('admin.resolvedOn')} {new Date(dispute.resolvedAt).toLocaleString('az-AZ')}
+              </div>
+            )}
+          </Card>
+        ) : null}
+
+        <div className="flex justify-end gap-2 pt-4 border-t border-gray-200">
+          <Button
+            variant="ghost"
             onClick={onClose}
-            className="w-full px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
             {t('common.close')}
-          </button>
+          </Button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

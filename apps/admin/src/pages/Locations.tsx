@@ -23,7 +23,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useI18n } from '../contexts/I18nContext';
 import { GooglePlacesAutocomplete } from '../components/GooglePlacesAutocomplete';
 import { ToastContainer, Toast, ToastType } from '../components/Toast';
-import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, EmptyState, Skeleton, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, EmptyState, Skeleton, Modal, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 export function Locations() {
   const { t } = useI18n();
@@ -471,10 +471,10 @@ export function Locations() {
   return (
     <div className="p-6">
       <ToastContainer toasts={toasts} onClose={removeToast} />
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('admin.locations')}</h1>
-        <p className="text-gray-600">{t('admin.manageLocations')}</p>
-      </div>
+      <PageHeader
+        title={t('admin.locations')}
+        description={t('admin.manageLocations')}
+      />
 
       {error && (
         <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
@@ -789,283 +789,254 @@ export function Locations() {
       )}
 
       {/* City Modal */}
-      {showCityModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">{editingCity ? t('admin.editCity') : t('admin.createCity')}</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.cityName')} *</label>
-                <input
-                  type="text"
-                  value={cityForm.name}
-                  onChange={(e) => setCityForm({ ...cityForm, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  placeholder={t('admin.cityNamePlaceholder')}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.latitude')}</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={cityForm.latitude}
-                    onChange={(e) => setCityForm({ ...cityForm, latitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                    placeholder="40.4093"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.longitude')}</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={cityForm.longitude}
-                    onChange={(e) => setCityForm({ ...cityForm, longitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                    placeholder="49.8671"
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setShowCityModal(false);
-                  setEditingCity(null);
-                  setCityForm({ name: '', latitude: '', longitude: '' });
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={editingCity ? handleUpdateCity : handleCreateCity}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
-              >
-                {editingCity ? t('common.update') : t('common.create')}
-              </button>
-            </div>
+      <Modal
+        isOpen={showCityModal}
+        onClose={() => {
+          setShowCityModal(false);
+          setEditingCity(null);
+          setCityForm({ name: '', latitude: '', longitude: '' });
+        }}
+        title={editingCity ? t('admin.editCity') : t('admin.createCity')}
+        size="md"
+        footer={
+          <div className="flex justify-end space-x-3">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowCityModal(false);
+                setEditingCity(null);
+                setCityForm({ name: '', latitude: '', longitude: '' });
+              }}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={editingCity ? handleUpdateCity : handleCreateCity}
+            >
+              {editingCity ? t('common.update') : t('common.create')}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <Input
+            label={`${t('admin.cityName')} *`}
+            type="text"
+            value={cityForm.name}
+            onChange={(e) => setCityForm({ ...cityForm, name: e.target.value })}
+            placeholder={t('admin.cityNamePlaceholder')}
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label={t('admin.latitude')}
+              type="number"
+              step="any"
+              value={cityForm.latitude}
+              onChange={(e) => setCityForm({ ...cityForm, latitude: e.target.value })}
+              placeholder="40.4093"
+            />
+            <Input
+              label={t('admin.longitude')}
+              type="number"
+              step="any"
+              value={cityForm.longitude}
+              onChange={(e) => setCityForm({ ...cityForm, longitude: e.target.value })}
+              placeholder="49.8671"
+            />
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* District Modal */}
-      {showDistrictModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">{editingDistrict ? t('admin.editDistrict') : t('admin.createDistrict')}</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.city')} *</label>
-                <select
-                  value={districtForm.cityId}
-                  onChange={(e) => setDistrictForm({ ...districtForm, cityId: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  disabled={!!editingDistrict}
-                >
-                  <option value="">{t('admin.selectCity')}...</option>
-                  {cities.map((city) => (
-                    <option key={city.id} value={city.id}>
-                      {city.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.districtName')} *</label>
-                <input
-                  type="text"
-                  value={districtForm.name}
-                  onChange={(e) => setDistrictForm({ ...districtForm, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  placeholder={t('admin.districtNamePlaceholder')}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.searchLocation')}</label>
-                <GooglePlacesAutocomplete
-                  onPlaceSelect={(place) => {
-                    setDistrictForm({
-                      ...districtForm,
-                      latitude: place.lat.toString(),
-                      longitude: place.lng.toString(),
-                    });
-                  }}
-                  placeholder={t('admin.searchDistrictLocationPlaceholder')}
-                  className="mb-2"
-                />
-                <p className="text-xs text-gray-500 mb-2">{t('admin.enterCoordinatesManually')}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.latitude')}</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={districtForm.latitude}
-                    onChange={(e) => setDistrictForm({ ...districtForm, latitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                    placeholder="40.4093"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.longitude')}</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={districtForm.longitude}
-                    onChange={(e) => setDistrictForm({ ...districtForm, longitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                    placeholder="49.8671"
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setShowDistrictModal(false);
-                  setEditingDistrict(null);
-                  setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={editingDistrict ? handleUpdateDistrict : handleCreateDistrict}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
-              >
-                {editingDistrict ? t('common.update') : t('common.create')}
-              </button>
-            </div>
+      <Modal
+        isOpen={showDistrictModal}
+        onClose={() => {
+          setShowDistrictModal(false);
+          setEditingDistrict(null);
+          setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
+        }}
+        title={editingDistrict ? t('admin.editDistrict') : t('admin.createDistrict')}
+        size="md"
+        footer={
+          <div className="flex justify-end space-x-3">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowDistrictModal(false);
+                setEditingDistrict(null);
+                setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
+              }}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={editingDistrict ? handleUpdateDistrict : handleCreateDistrict}
+            >
+              {editingDistrict ? t('common.update') : t('common.create')}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <Select
+            label={`${t('common.city')} *`}
+            value={districtForm.cityId}
+            onChange={(e) => setDistrictForm({ ...districtForm, cityId: e.target.value })}
+            disabled={!!editingDistrict}
+            options={[
+              { value: '', label: `${t('admin.selectCity')}...` },
+              ...cities.map((city) => ({ value: city.id, label: city.name })),
+            ]}
+          />
+          <Input
+            label={`${t('admin.districtName')} *`}
+            type="text"
+            value={districtForm.name}
+            onChange={(e) => setDistrictForm({ ...districtForm, name: e.target.value })}
+            placeholder={t('admin.districtNamePlaceholder')}
+          />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.searchLocation')}</label>
+            <GooglePlacesAutocomplete
+              onPlaceSelect={(place) => {
+                setDistrictForm({
+                  ...districtForm,
+                  latitude: place.lat.toString(),
+                  longitude: place.lng.toString(),
+                });
+              }}
+              placeholder={t('admin.searchDistrictLocationPlaceholder')}
+              className="mb-2"
+            />
+            <p className="text-xs text-gray-500 mb-2">{t('admin.enterCoordinatesManually')}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label={t('admin.latitude')}
+              type="number"
+              step="any"
+              value={districtForm.latitude}
+              onChange={(e) => setDistrictForm({ ...districtForm, latitude: e.target.value })}
+              placeholder="40.4093"
+            />
+            <Input
+              label={t('admin.longitude')}
+              type="number"
+              step="any"
+              value={districtForm.longitude}
+              onChange={(e) => setDistrictForm({ ...districtForm, longitude: e.target.value })}
+              placeholder="49.8671"
+            />
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Township Modal */}
-      {showTownshipModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">{editingTownship ? t('admin.editTownship') : t('admin.createTownship')}</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.city')} ({t('common.optional')})</label>
-                <select
-                  value={townshipForm.cityId}
-                  onChange={async (e) => {
-                    const cityId = e.target.value;
-                    setTownshipForm({ ...townshipForm, cityId, districtId: '' });
-                    // Load districts for the selected city
-                    if (cityId) {
-                      try {
-                        const cityDistricts = await getDistrictsByCity(cityId);
-                        setDistricts(cityDistricts);
-                      } catch (err) {
-                        console.error('Failed to load districts:', err);
-                      }
-                    } else {
-                      // If no city selected, load all districts
-                      try {
-                        const allDistricts = await getAllDistricts();
-                        setDistricts(allDistricts);
-                      } catch (err) {
-                        console.error('Failed to load districts:', err);
-                      }
-                    }
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  disabled={!!editingTownship}
-                >
-                  <option value="">{t('admin.selectCity')} ({t('common.optional')})...</option>
-                  {cities.map((city) => (
-                    <option key={city.id} value={city.id}>
-                      {city.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.district')} ({t('common.optional')})</label>
-                <select
-                  value={townshipForm.districtId}
-                  onChange={(e) => setTownshipForm({ ...townshipForm, districtId: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  disabled={!!editingTownship || !townshipForm.cityId}
-                >
-                  <option value="">{t('admin.selectDistrict')} ({t('common.optional')})...</option>
-                  {districts
-                    .filter(d => !townshipForm.cityId || d.cityId === townshipForm.cityId)
-                    .map((district) => (
-                      <option key={district.id} value={district.id}>
-                        {district.name}
-                      </option>
-                    ))}
-                </select>
-                <p className="mt-1 text-xs text-gray-500">
-                  {townshipForm.cityId 
-                    ? t('admin.selectDistrictForCity', { cityName: cities.find(c => c.id === townshipForm.cityId)?.name || t('admin.selectedCity') })
-                    : t('admin.selectCityFirstForDistricts')}
-                </p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.townshipName')} *</label>
-                <input
-                  type="text"
-                  value={townshipForm.name}
-                  onChange={(e) => setTownshipForm({ ...townshipForm, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  placeholder={t('admin.townshipNamePlaceholder')}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.latitude')}</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={townshipForm.latitude}
-                    onChange={(e) => setTownshipForm({ ...townshipForm, latitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                    placeholder="40.4093"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.longitude')}</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={townshipForm.longitude}
-                    onChange={(e) => setTownshipForm({ ...townshipForm, longitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                    placeholder="49.8671"
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setShowTownshipModal(false);
-                  setEditingTownship(null);
-                  setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={editingTownship ? handleUpdateTownship : handleCreateTownship}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
-              >
-                {editingTownship ? t('common.update') : t('common.create')}
-              </button>
-            </div>
+      <Modal
+        isOpen={showTownshipModal}
+        onClose={() => {
+          setShowTownshipModal(false);
+          setEditingTownship(null);
+          setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
+        }}
+        title={editingTownship ? t('admin.editTownship') : t('admin.createTownship')}
+        size="md"
+        footer={
+          <div className="flex justify-end space-x-3">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowTownshipModal(false);
+                setEditingTownship(null);
+                setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
+              }}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={editingTownship ? handleUpdateTownship : handleCreateTownship}
+            >
+              {editingTownship ? t('common.update') : t('common.create')}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <Select
+            label={`${t('common.city')} (${t('common.optional')})`}
+            value={townshipForm.cityId}
+            onChange={async (e) => {
+              const cityId = e.target.value;
+              setTownshipForm({ ...townshipForm, cityId, districtId: '' });
+              // Load districts for the selected city
+              if (cityId) {
+                try {
+                  const cityDistricts = await getDistrictsByCity(cityId);
+                  setDistricts(cityDistricts);
+                } catch (err) {
+                  console.error('Failed to load districts:', err);
+                }
+              } else {
+                // If no city selected, load all districts
+                try {
+                  const allDistricts = await getAllDistricts();
+                  setDistricts(allDistricts);
+                } catch (err) {
+                  console.error('Failed to load districts:', err);
+                }
+              }
+            }}
+            disabled={!!editingTownship}
+            options={[
+              { value: '', label: `${t('admin.selectCity')} (${t('common.optional')})...` },
+              ...cities.map((city) => ({ value: city.id, label: city.name })),
+            ]}
+          />
+          <Select
+            label={`${t('common.district')} (${t('common.optional')})`}
+            value={townshipForm.districtId}
+            onChange={(e) => setTownshipForm({ ...townshipForm, districtId: e.target.value })}
+            disabled={!!editingTownship || !townshipForm.cityId}
+            helperText={townshipForm.cityId 
+              ? t('admin.selectDistrictForCity', { cityName: cities.find(c => c.id === townshipForm.cityId)?.name || t('admin.selectedCity') })
+              : t('admin.selectCityFirstForDistricts')}
+            options={[
+              { value: '', label: `${t('admin.selectDistrict')} (${t('common.optional')})...` },
+              ...districts
+                .filter(d => !townshipForm.cityId || d.cityId === townshipForm.cityId)
+                .map((district) => ({ value: district.id, label: district.name })),
+            ]}
+          />
+          <Input
+            label={`${t('admin.townshipName')} *`}
+            type="text"
+            value={townshipForm.name}
+            onChange={(e) => setTownshipForm({ ...townshipForm, name: e.target.value })}
+            placeholder={t('admin.townshipNamePlaceholder')}
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label={t('admin.latitude')}
+              type="number"
+              step="any"
+              value={townshipForm.latitude}
+              onChange={(e) => setTownshipForm({ ...townshipForm, latitude: e.target.value })}
+              placeholder="40.4093"
+            />
+            <Input
+              label={t('admin.longitude')}
+              type="number"
+              step="any"
+              value={townshipForm.longitude}
+              onChange={(e) => setTownshipForm({ ...townshipForm, longitude: e.target.value })}
+              placeholder="49.8671"
+            />
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

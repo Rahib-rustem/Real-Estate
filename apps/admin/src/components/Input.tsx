@@ -1,11 +1,13 @@
 import React from 'react';
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: string;
   error?: string;
   helperText?: string;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
+  type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'textarea';
+  rows?: number;
 }
 
 export function Input({
@@ -14,12 +16,16 @@ export function Input({
   helperText,
   icon,
   iconPosition = 'left',
+  type = 'text',
+  rows,
   className = '',
   ...props
 }: InputProps) {
-  const baseStyles = 'w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200';
+  const baseStyles = 'w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200';
   const errorStyles = error ? 'border-red-300 focus:ring-red-500' : 'border-gray-300';
-  const iconStyles = icon ? (iconPosition === 'left' ? 'pl-10' : 'pr-10') : '';
+  const iconStyles = icon && type !== 'textarea' ? (iconPosition === 'left' ? 'pl-10' : 'pr-10') : '';
+
+  const isTextarea = type === 'textarea';
 
   return (
     <div className="w-full">
@@ -29,16 +35,25 @@ export function Input({
         </label>
       )}
       <div className="relative">
-        {icon && iconPosition === 'left' && (
+        {icon && iconPosition === 'left' && !isTextarea && (
           <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
             {icon}
           </div>
         )}
-        <input
-          className={`${baseStyles} ${errorStyles} ${iconStyles} ${className}`}
-          {...props}
-        />
-        {icon && iconPosition === 'right' && (
+        {isTextarea ? (
+          <textarea
+            className={`${baseStyles} ${errorStyles} ${className}`}
+            rows={rows || 3}
+            {...(props as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
+          />
+        ) : (
+          <input
+            type={type}
+            className={`${baseStyles} ${errorStyles} ${iconStyles} ${className}`}
+            {...props}
+          />
+        )}
+        {icon && iconPosition === 'right' && !isTextarea && (
           <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
             {icon}
           </div>

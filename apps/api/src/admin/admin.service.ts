@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, Between } from 'typeorm';
 import {
   Listing,
   AuditLog,
@@ -11,8 +11,11 @@ import {
   AdminUser,
   ListingValidationEntity,
   TransactionEntity,
+  UserActivityLog,
+  Promotion,
+  Refund,
 } from '@apartments/database';
-import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse } from '@apartments/shared';
+import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse, TransactionStatus } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
 import { ListingExpirationService } from '../listings/services/listing-expiration.service';
 import { NotificationService } from '../notifications/notification.service';
@@ -38,6 +41,12 @@ export class AdminService {
     private validationRepository: Repository<ListingValidationEntity>,
     @InjectRepository(TransactionEntity)
     private transactionRepository: Repository<TransactionEntity>,
+    @InjectRepository(UserActivityLog)
+    private userActivityLogRepository: Repository<UserActivityLog>,
+    @InjectRepository(Promotion)
+    private promotionRepository: Repository<Promotion>,
+    @InjectRepository(Refund)
+    private refundRepository: Repository<Refund>,
     private readonly listingExpirationService: ListingExpirationService,
     private readonly notificationService: NotificationService,
   ) {}
@@ -735,24 +744,31 @@ export class AdminService {
   }
 
   // Statistics Methods
-  async getStatistics(): Promise<any> {
+  async getStatistics(startDate?: Date, endDate?: Date): Promise<any> {
     try {
+      // Build date filter if provided
+      const dateWhere = startDate && endDate
+        ? { createdAt: Between(startDate, endDate) }
+        : {};
+
       // Listings Statistics
-      const totalListings = await this.listingsRepository.count();
+      const totalListings = await this.listingsRepository.count({
+        where: dateWhere,
+      });
       const pendingListings = await this.listingsRepository.count({
-        where: { status: ListingStatus.PENDING },
+        where: { ...dateWhere, status: ListingStatus.PENDING },
       });
       const approvedListings = await this.listingsRepository.count({
-        where: { status: ListingStatus.APPROVED },
+        where: { ...dateWhere, status: ListingStatus.APPROVED },
       });
       const publishedListings = await this.listingsRepository.count({
-        where: { status: ListingStatus.PUBLISHED },
+        where: { ...dateWhere, status: ListingStatus.PUBLISHED },
       });
       const rejectedListings = await this.listingsRepository.count({
-        where: { status: ListingStatus.REJECTED },
+        where: { ...dateWhere, status: ListingStatus.REJECTED },
       });
       const draftListings = await this.listingsRepository.count({
-        where: { status: ListingStatus.DRAFT },
+        where: { ...dateWhere, status: ListingStatus.DRAFT },
       });
 
       // Listings by status (for chart)
@@ -771,9 +787,11 @@ export class AdminService {
       const agenciesCount = parseInt(totalAgencies[0]?.count || '0', 10);
 
       // Users Statistics (Public Customers)
-      const totalUsers = await this.customersRepository.count();
+      const totalUsers = await this.customersRepository.count({
+        where: dateWhere,
+      });
       const verifiedUsers = await this.customersRepository.count({
-        where: { isVerified: true },
+        where: { ...dateWhere, isVerified: true },
       });
       const unverifiedUsers = totalUsers - verifiedUsers;
 
@@ -784,9 +802,11 @@ export class AdminService {
       ];
 
       // Admin Users Statistics
-      const totalAdminUsers = await this.adminUsersRepository.count();
+      const totalAdminUsers = await this.adminUsersRepository.count({
+        where: dateWhere,
+      });
       const activeAdminUsers = await this.adminUsersRepository.count({
-        where: { isActive: true },
+        where: { ...dateWhere, isActive: true },
       });
       const inactiveAdminUsers = totalAdminUsers - activeAdminUsers;
 
@@ -805,20 +825,31 @@ export class AdminService {
         .having('COUNT(permission.id) > 0')
         .getCount();
 
-      // Audit Logs Statistics (last 30 days)
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      // Audit Logs Statistics
+      const defaultStartDate = startDate || (() => {
+        const date = new Date();
+        date.setDate(date.getDate() - 30);
+        return date;
+      })();
+      const defaultEndDate = endDate || new Date();
+
       const recentAuditLogs = await this.auditLogsRepository
         .createQueryBuilder('audit')
-        .where('audit.timestamp >= :date', { date: thirtyDaysAgo })
+        .where('audit.timestamp >= :startDate AND audit.timestamp <= :endDate', {
+          startDate: defaultStartDate,
+          endDate: defaultEndDate,
+        })
         .getCount();
 
-      // Audit logs by action type (last 30 days)
+      // Audit logs by action type
       const auditLogsByAction = await this.auditLogsRepository
         .createQueryBuilder('audit')
         .select('audit.action', 'action')
         .addSelect('COUNT(*)', 'count')
-        .where('audit.timestamp >= :date', { date: thirtyDaysAgo })
+        .where('audit.timestamp >= :startDate AND audit.timestamp <= :endDate', {
+          startDate: defaultStartDate,
+          endDate: defaultEndDate,
+        })
         .groupBy('audit.action')
         .orderBy('count', 'DESC')
         .limit(10)
@@ -867,6 +898,384 @@ export class AdminService {
       console.error('Error fetching statistics:', error);
       throw new BadRequestException(`Failed to fetch statistics: ${error.message || 'Unknown error'}`);
     }
+  }
+
+  // Advanced Statistics with Trends and Comparisons
+  async getAdvancedStatistics(startDate: Date, endDate: Date): Promise<any> {
+    try {
+      // Calculate previous period for comparison
+      const periodDays = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+      const previousStartDate = new Date(startDate);
+      previousStartDate.setDate(previousStartDate.getDate() - periodDays - 1);
+      const previousEndDate = new Date(startDate);
+      previousEndDate.setDate(previousEndDate.getDate() - 1);
+
+      // Generate daily trend data for listings
+      const listingsTrends = await this.generateDailyTrends(
+        this.listingsRepository,
+        'createdAt',
+        startDate,
+        endDate,
+        (qb) => qb.andWhere('listing.status IN (:...statuses)', {
+          statuses: [ListingStatus.PUBLISHED, ListingStatus.APPROVED],
+        }),
+      );
+
+      // Generate daily trend data for users
+      const usersTrends = await this.generateDailyTrends(
+        this.customersRepository,
+        'createdAt',
+        startDate,
+        endDate,
+      );
+
+      // Generate daily trend data for revenue
+      const revenueTrends = await this.generateRevenueTrends(startDate, endDate);
+
+      // Calculate comparisons
+      const listingsComparison = await this.calculateComparison(
+        this.listingsRepository,
+        'createdAt',
+        startDate,
+        endDate,
+        previousStartDate,
+        previousEndDate,
+        (qb) => qb.andWhere('listing.status IN (:...statuses)', {
+          statuses: [ListingStatus.PUBLISHED, ListingStatus.APPROVED],
+        }),
+      );
+
+      const usersComparison = await this.calculateComparison(
+        this.customersRepository,
+        'createdAt',
+        startDate,
+        endDate,
+        previousStartDate,
+        previousEndDate,
+      );
+
+      const financialComparison = await this.calculateFinancialComparison(
+        startDate,
+        endDate,
+        previousStartDate,
+        previousEndDate,
+      );
+
+      // Get popular listings (by view count)
+      const popularListings = await this.listingsRepository
+        .createQueryBuilder('listing')
+        .select(['listing.id', 'listing.title', 'listing.viewCount'])
+        .where('listing.status = :status', { status: ListingStatus.PUBLISHED })
+        .andWhere('listing.createdAt BETWEEN :startDate AND :endDate', { startDate, endDate })
+        .orderBy('listing.viewCount', 'DESC')
+        .limit(10)
+        .getMany();
+
+      // Calculate clicks from promotions meta
+      const listingsWithClicks = await Promise.all(
+        popularListings.map(async (listing) => {
+          const promotions = await this.promotionRepository.find({
+            where: { listingId: listing.id },
+          });
+          const totalClicks = promotions.reduce((sum, p) => sum + (p.meta?.clicks || 0), 0);
+          return {
+            id: listing.id,
+            title: listing.title,
+            views: listing.viewCount || 0,
+            clicks: totalClicks,
+          };
+        }),
+      );
+
+      // User engagement metrics
+      const activeUsers = await this.userActivityLogRepository
+        .createQueryBuilder('activity')
+        .select('COUNT(DISTINCT activity.customerId)', 'count')
+        .where('activity.createdAt BETWEEN :startDate AND :endDate', { startDate, endDate })
+        .getRawOne();
+
+      const newUsers = await this.customersRepository.count({
+        where: { createdAt: Between(startDate, endDate) },
+      });
+
+      const returningUsers = await this.userActivityLogRepository
+        .createQueryBuilder('activity')
+        .select('activity.customerId', 'customerId')
+        .addSelect('COUNT(*)', 'activityCount')
+        .where('activity.createdAt BETWEEN :startDate AND :endDate', { startDate, endDate })
+        .groupBy('activity.customerId')
+        .having('COUNT(*) > 1')
+        .getRawMany();
+
+      // Payment methods breakdown
+      const paymentMethods = await this.transactionRepository
+        .createQueryBuilder('transaction')
+        .select('transaction.paymentMethod', 'method')
+        .addSelect('COUNT(*)', 'count')
+        .addSelect('SUM(transaction.amount)', 'amount')
+        .where('transaction.createdAt BETWEEN :startDate AND :endDate', { startDate, endDate })
+        .andWhere('transaction.status = :status', { status: TransactionStatus.COMPLETED })
+        .groupBy('transaction.paymentMethod')
+        .getRawMany();
+
+      return {
+        listings: {
+          trends: listingsTrends,
+          comparison: listingsComparison,
+          popularListings: listingsWithClicks,
+        },
+        users: {
+          trends: usersTrends,
+          comparison: usersComparison,
+          engagement: {
+            activeUsers: parseInt(activeUsers?.count || '0', 10),
+            newUsers,
+            returningUsers: returningUsers.length,
+          },
+        },
+        financial: {
+          revenue: revenueTrends,
+          transactions: await this.generateDailyTrends(
+            this.transactionRepository,
+            'createdAt',
+            startDate,
+            endDate,
+            (qb) => qb.andWhere('transaction.status = :status', { status: TransactionStatus.COMPLETED }),
+          ),
+          comparison: financialComparison,
+          paymentMethods: paymentMethods.map((pm) => ({
+            method: pm.method || 'Unknown',
+            count: parseInt(pm.count || '0', 10),
+            amount: parseFloat(pm.amount || '0'),
+          })),
+        },
+      };
+    } catch (error: any) {
+      console.error('Error fetching advanced statistics:', error);
+      throw new BadRequestException(`Failed to fetch advanced statistics: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  // Helper: Generate daily trend data
+  private async generateDailyTrends(
+    repository: Repository<any>,
+    dateField: string,
+    startDate: Date,
+    endDate: Date,
+    additionalFilter?: (qb: any) => void,
+  ): Promise<Array<{ date: string; value: number }>> {
+    const queryBuilder = repository
+      .createQueryBuilder('entity')
+      .select(`DATE(entity.${dateField})`, 'date')
+      .addSelect('COUNT(*)', 'count')
+      .where(`entity.${dateField} >= :startDate`, { startDate })
+      .andWhere(`entity.${dateField} <= :endDate`, { endDate })
+      .groupBy(`DATE(entity.${dateField})`)
+      .orderBy(`DATE(entity.${dateField})`, 'ASC');
+
+    if (additionalFilter) {
+      additionalFilter(queryBuilder);
+    }
+
+    const results = await queryBuilder.getRawMany();
+
+    // Fill in missing dates with 0
+    const trends: Array<{ date: string; value: number }> = [];
+    const currentDate = new Date(startDate);
+    const end = new Date(endDate);
+
+    while (currentDate <= end) {
+      const dateStr = currentDate.toISOString().split('T')[0];
+      const result = results.find((r) => {
+        const resultDate = r.date instanceof Date 
+          ? r.date.toISOString().split('T')[0]
+          : r.date?.split('T')[0] || r.date;
+        return resultDate === dateStr;
+      });
+      trends.push({
+        date: dateStr,
+        value: result ? parseInt(result.count, 10) : 0,
+      });
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+
+    return trends;
+  }
+
+  // Helper: Generate revenue trends
+  private async generateRevenueTrends(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<Array<{ date: string; value: number }>> {
+    const results = await this.transactionRepository
+      .createQueryBuilder('transaction')
+      .select('DATE(transaction.createdAt)', 'date')
+      .addSelect('SUM(transaction.amount)', 'total')
+      .where('transaction.createdAt >= :startDate', { startDate })
+      .andWhere('transaction.createdAt <= :endDate', { endDate })
+      .andWhere('transaction.status = :status', { status: TransactionStatus.COMPLETED })
+      .groupBy('DATE(transaction.createdAt)')
+      .orderBy('DATE(transaction.createdAt)', 'ASC')
+      .getRawMany();
+
+    // Fill in missing dates with 0
+    const trends: Array<{ date: string; value: number }> = [];
+    const currentDate = new Date(startDate);
+    const end = new Date(endDate);
+
+    while (currentDate <= end) {
+      const dateStr = currentDate.toISOString().split('T')[0];
+      const result = results.find((r) => {
+        const resultDate = r.date instanceof Date 
+          ? r.date.toISOString().split('T')[0]
+          : r.date?.split('T')[0] || r.date;
+        return resultDate === dateStr;
+      });
+      trends.push({
+        date: dateStr,
+        value: result ? parseFloat(result.total || '0') : 0,
+      });
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+
+    return trends;
+  }
+
+  // Helper: Calculate comparison between two periods
+  private async calculateComparison(
+    repository: Repository<any>,
+    dateField: string,
+    currentStart: Date,
+    currentEnd: Date,
+    previousStart: Date,
+    previousEnd: Date,
+    additionalFilter?: (qb: any) => void,
+  ): Promise<{ current: number; previous: number; change: number; changePercent: number }> {
+    const currentQuery = repository
+      .createQueryBuilder('entity')
+      .where(`entity.${dateField} >= :startDate`, { startDate: currentStart })
+      .andWhere(`entity.${dateField} <= :endDate`, { endDate: currentEnd });
+
+    const previousQuery = repository
+      .createQueryBuilder('entity')
+      .where(`entity.${dateField} >= :startDate`, { startDate: previousStart })
+      .andWhere(`entity.${dateField} <= :endDate`, { endDate: previousEnd });
+
+    if (additionalFilter) {
+      additionalFilter(currentQuery);
+      additionalFilter(previousQuery);
+    }
+
+    const [current, previous] = await Promise.all([
+      currentQuery.getCount(),
+      previousQuery.getCount(),
+    ]);
+
+    const change = current - previous;
+    const changePercent = previous > 0 ? (change / previous) * 100 : (current > 0 ? 100 : 0);
+
+    return {
+      current,
+      previous,
+      change,
+      changePercent,
+    };
+  }
+
+  // Helper: Calculate financial comparison
+  private async calculateFinancialComparison(
+    currentStart: Date,
+    currentEnd: Date,
+    previousStart: Date,
+    previousEnd: Date,
+  ): Promise<{ current: number; previous: number; change: number; changePercent: number }> {
+    const [currentResult, previousResult] = await Promise.all([
+      this.transactionRepository
+        .createQueryBuilder('transaction')
+        .select('SUM(transaction.amount)', 'total')
+        .where('transaction.createdAt >= :startDate', { startDate: currentStart })
+        .andWhere('transaction.createdAt <= :endDate', { endDate: currentEnd })
+        .andWhere('transaction.status = :status', { status: TransactionStatus.COMPLETED })
+        .getRawOne(),
+      this.transactionRepository
+        .createQueryBuilder('transaction')
+        .select('SUM(transaction.amount)', 'total')
+        .where('transaction.createdAt >= :startDate', { startDate: previousStart })
+        .andWhere('transaction.createdAt <= :endDate', { endDate: previousEnd })
+        .andWhere('transaction.status = :status', { status: TransactionStatus.COMPLETED })
+        .getRawOne(),
+    ]);
+
+    const current = parseFloat(currentResult?.total || '0');
+    const previous = parseFloat(previousResult?.total || '0');
+    const change = current - previous;
+    const changePercent = previous > 0 ? (change / previous) * 100 : (current > 0 ? 100 : 0);
+
+    return {
+      current,
+      previous,
+      change,
+      changePercent,
+    };
+  }
+
+  // Export Statistics
+  async exportStatistics(format: 'csv' | 'pdf', startDate?: Date, endDate?: Date): Promise<Buffer> {
+    try {
+      const statistics = await this.getStatistics(startDate, endDate);
+
+      if (format === 'csv') {
+        return this.exportToCSV(statistics);
+      } else if (format === 'pdf') {
+        // PDF export would require a library like pdfkit or puppeteer
+        // For now, return CSV as placeholder
+        return this.exportToCSV(statistics);
+      }
+
+      throw new BadRequestException('Unsupported export format');
+    } catch (error: any) {
+      console.error('Error exporting statistics:', error);
+      throw new BadRequestException(`Failed to export statistics: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  // Helper: Export to CSV
+  private exportToCSV(statistics: any): Buffer {
+    const rows: string[] = [];
+    
+    // Header
+    rows.push('Category,Subcategory,Value');
+    
+    // Listings
+    rows.push(`Listings,Total,${statistics.listings.total}`);
+    rows.push(`Listings,Pending,${statistics.listings.pending}`);
+    rows.push(`Listings,Approved,${statistics.listings.approved}`);
+    rows.push(`Listings,Published,${statistics.listings.published}`);
+    rows.push(`Listings,Rejected,${statistics.listings.rejected}`);
+    rows.push(`Listings,Draft,${statistics.listings.draft}`);
+    
+    // Agencies
+    rows.push(`Agencies,Total,${statistics.agencies.total}`);
+    
+    // Users
+    rows.push(`Users,Total,${statistics.users.total}`);
+    rows.push(`Users,Verified,${statistics.users.verified}`);
+    rows.push(`Users,Unverified,${statistics.users.unverified}`);
+    
+    // Admin Users
+    rows.push(`Admin Users,Total,${statistics.adminUsers.total}`);
+    rows.push(`Admin Users,Active,${statistics.adminUsers.active}`);
+    rows.push(`Admin Users,Inactive,${statistics.adminUsers.inactive}`);
+    
+    // Roles
+    rows.push(`Roles,Total,${statistics.roles.total}`);
+    rows.push(`Roles,With Permissions,${statistics.roles.withPermissions}`);
+    
+    // Audit Logs
+    rows.push(`Audit Logs,Last 30 Days,${statistics.auditLogs.recent30Days}`);
+
+    const csvContent = rows.join('\n');
+    return Buffer.from(csvContent, 'utf-8');
   }
 
   // Enhanced Moderation Queue with Validation Results
