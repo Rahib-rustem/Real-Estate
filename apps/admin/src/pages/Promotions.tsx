@@ -11,7 +11,7 @@ import {
 } from '../lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Input, type Column, EditIcon, DeleteIcon, XIcon, ViewIcon, SaveIcon, CancelIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Input, Tabs, type Column, EditIcon, DeleteIcon, XIcon, ViewIcon, SaveIcon, CancelIcon } from '../components';
 
 type TabType = 'active' | 'analytics' | 'pricing' | 'featured';
 
@@ -27,50 +27,16 @@ export function Promotions() {
       />
 
       {/* Tab Navigation */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8">
-          <button
-            onClick={() => setActiveTab('active')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'active'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.activePromotionsTab')}
-          </button>
-          <button
-            onClick={() => setActiveTab('analytics')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'analytics'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.analyticsTab')}
-          </button>
-          <button
-            onClick={() => setActiveTab('pricing')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'pricing'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.pricingConfigurationTab')}
-          </button>
-          <button
-            onClick={() => setActiveTab('featured')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'featured'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.featuredManagementTab')}
-          </button>
-        </nav>
-      </div>
+      <Tabs
+        tabs={[
+          { id: 'active', label: t('admin.activePromotionsTab') },
+          { id: 'analytics', label: t('admin.analyticsTab') },
+          { id: 'pricing', label: t('admin.pricingConfigurationTab') },
+          { id: 'featured', label: t('admin.featuredManagementTab') },
+        ]}
+        activeTab={activeTab}
+        onChange={(tabId) => setActiveTab(tabId as TabType)}
+      />
 
       {/* Tab Content */}
       {activeTab === 'active' && <ActivePromotions />}

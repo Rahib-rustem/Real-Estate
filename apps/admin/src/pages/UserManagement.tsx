@@ -21,7 +21,7 @@ import {
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, DataTable, ConfirmModal, Select, Input, EmptyState, Skeleton, type Column } from '../components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, DataTable, ConfirmModal, Select, Input, EmptyState, Skeleton, Modal, Tabs, type Column, SearchIcon, AddIcon, CheckIcon } from '../components';
 
 export function UserManagement() {
   const { t } = useI18n();
@@ -300,12 +300,12 @@ export function UserManagement() {
       {showUserSearch ? (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <h2 className="text-lg font-semibold mb-4">{t('admin.selectUser')}</h2>
-          <input
+          <Input
             type="text"
             placeholder={t('admin.searchByNameOrMobile')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            icon={<SearchIcon className="w-4 h-4" />}
           />
           {loadingUsers ? (
             <div className="text-center py-8">
@@ -391,150 +391,185 @@ export function UserManagement() {
           </div>
 
           {/* Tabs */}
-          <div className="border-b border-gray-200">
-            <nav className="-mb-px flex space-x-8">
-              <button
-                onClick={() => setActiveTab('activity')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'activity'
-                    ? 'border-indigo-500 text-indigo-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {t('admin.activityLogs')}
-              </button>
-              <button
-                onClick={() => setActiveTab('suspensions')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'suspensions'
-                    ? 'border-indigo-500 text-indigo-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {t('admin.userSuspensions')}
-              </button>
-              <button
-                onClick={() => setActiveTab('communications')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'communications'
-                    ? 'border-indigo-500 text-indigo-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {t('admin.communications')}
-              </button>
-            </nav>
-          </div>
+          <Tabs
+            tabs={[
+              { id: 'activity', label: t('admin.activityLogs') },
+              { id: 'suspensions', label: t('admin.userSuspensions') },
+              { id: 'communications', label: t('admin.communications') },
+            ]}
+            activeTab={activeTab}
+            onChange={(tabId) => setActiveTab(tabId as 'activity' | 'suspensions' | 'communications')}
+          />
 
           {/* Tab Content */}
           {activeTab === 'activity' && (
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-              <div className="p-6 border-b border-gray-200">
+            <Card padding="none">
+              <CardHeader>
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">{t('admin.activityLogs')}</h3>
-                  <div className="flex items-center space-x-4">
-                    <select
-                      value={activityFilters.activityType || ''}
-                      onChange={(e) =>
-                        setActivityFilters({
-                          ...activityFilters,
-                          activityType: e.target.value as ActivityType | undefined,
-                        })
-                      }
-                      className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                    >
-                      <option value="">{t('admin.allTypes')}</option>
-                      {Object.values(ActivityType).map((type) => (
-                        <option key={type} value={type}>
-                          {type.replace(/_/g, ' ')}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <CardTitle>{t('admin.activityLogs')}</CardTitle>
+                  <Select
+                    value={activityFilters.activityType || ''}
+                    onChange={(e) =>
+                      setActivityFilters({
+                        ...activityFilters,
+                        activityType: e.target.value as ActivityType | undefined,
+                      })
+                    }
+                    className="w-48"
+                    options={[
+                      { value: '', label: t('admin.allTypes') },
+                      ...Object.values(ActivityType).map((type) => ({
+                        value: type,
+                        label: type.replace(/_/g, ' '),
+                      })),
+                    ]}
+                  />
                 </div>
-              </div>
-              <div className="p-6">
+              </CardHeader>
+              <CardContent>
                 {loadingActivity ? (
-                  <div className="text-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
-                  </div>
+                  <Skeleton variant="table" rows={5} columns={4} />
                 ) : activityLogs.length > 0 ? (
-                  <div className="space-y-4">
-                    {activityLogs.map((log) => (
-                      <div key={log.id} className="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-medium ${getActivityTypeColor(
-                            log.activityType,
-                          )}`}
-                        >
-                          {log.activityType.replace(/_/g, ' ')}
-                        </span>
-                        <div className="flex-1">
-                          {log.description && <p className="text-sm text-gray-900">{log.description}</p>}
-                          <div className="flex items-center space-x-4 mt-2 text-xs text-gray-500">
-                            <span>{formatDate(log.createdAt)}</span>
-                            {log.ipAddress && <span>IP: {log.ipAddress}</span>}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <DataTable
+                    columns={[
+                      {
+                        key: 'activityType',
+                        label: t('admin.type'),
+                        render: (_, log) => {
+                          const variant =
+                            log.activityType.includes('CREATED') || log.activityType.includes('APPROVED')
+                              ? 'success'
+                              : log.activityType.includes('DELETED') || log.activityType.includes('REJECTED')
+                              ? 'error'
+                              : log.activityType.includes('UPDATED')
+                              ? 'info'
+                              : 'gray';
+                          return (
+                            <Badge variant={variant as any}>
+                              {log.activityType.replace(/_/g, ' ')}
+                            </Badge>
+                          );
+                        },
+                        sortable: true,
+                      },
+                      {
+                        key: 'description',
+                        label: t('common.description'),
+                        render: (_, log) => (
+                          <div className="text-sm text-gray-900">{log.description || '-'}</div>
+                        ),
+                      },
+                      {
+                        key: 'createdAt',
+                        label: t('common.date'),
+                        render: (_, log) => (
+                          <div className="text-sm text-gray-600">{formatDate(log.createdAt)}</div>
+                        ),
+                        sortable: true,
+                      },
+                      {
+                        key: 'ipAddress',
+                        label: t('admin.ipAddress'),
+                        render: (_, log) => (
+                          <div className="text-sm text-gray-500">{log.ipAddress || '-'}</div>
+                        ),
+                      },
+                    ]}
+                    data={activityLogs}
+                    loading={loadingActivity}
+                    filterable={true}
+                    searchable={true}
+                    searchPlaceholder={t('common.search')}
+                  />
                 ) : (
-                  <div className="text-center py-12 text-gray-500">{t('admin.noActivityLogs')}</div>
+                  <EmptyState
+                    title={t('admin.noActivityLogs')}
+                    description={t('admin.noActivityLogsDescription')}
+                  />
                 )}
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           )}
 
           {activeTab === 'suspensions' && (
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-              <div className="p-6 border-b border-gray-200">
+            <Card padding="none">
+              <CardHeader>
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">{t('admin.userSuspensions')}</h3>
-                  <button
+                  <CardTitle>{t('admin.userSuspensions')}</CardTitle>
+                  <Button
+                    variant="primary"
+                    icon={<AddIcon className="w-4 h-4" />}
                     onClick={() => setShowSuspendModal(true)}
-                    className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
                   >
                     {t('admin.suspendUser')}
-                  </button>
+                  </Button>
                 </div>
-              </div>
-              <div className="p-6">
+              </CardHeader>
+              <CardContent>
                 {loadingSuspensions ? (
-                  <div className="text-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
-                  </div>
+                  <Skeleton variant="table" rows={5} columns={5} />
                 ) : suspensions.length > 0 ? (
-                  <div className="space-y-4">
-                    {suspensions.map((suspension) => (
-                      <div key={suspension.id} className="p-4 border border-gray-200 rounded-lg">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center space-x-2 mb-2">
-                              <span
-                                className={`px-3 py-1 rounded-full text-xs font-medium ${getSuspensionColor(
-                                  suspension,
-                                )}`}
-                              >
-                                {suspension.isActive ? t('admin.active') : t('admin.lifted')}
-                              </span>
-                              <span className="text-sm font-medium">{suspension.suspensionType}</span>
-                            </div>
-                            <p className="text-sm text-gray-900 font-medium mb-1">
-                              {t('admin.reason')}: {suspension.reason.replace(/_/g, ' ')}
+                  <DataTable
+                    columns={[
+                      {
+                        key: 'status',
+                        label: t('admin.status'),
+                        render: (_, suspension) => (
+                          <Badge
+                            variant={
+                              !suspension.isActive
+                                ? 'gray'
+                                : suspension.suspensionType === SuspensionType.PERMANENT
+                                ? 'error'
+                                : 'warning'
+                            }
+                          >
+                            {suspension.isActive ? t('admin.active') : t('admin.lifted')}
+                          </Badge>
+                        ),
+                        sortable: true,
+                      },
+                      {
+                        key: 'suspensionType',
+                        label: t('admin.suspensionType'),
+                        render: (_, suspension) => (
+                          <div className="text-sm font-medium">{suspension.suspensionType}</div>
+                        ),
+                        sortable: true,
+                      },
+                      {
+                        key: 'reason',
+                        label: t('admin.reason'),
+                        render: (_, suspension) => (
+                          <div>
+                            <p className="text-sm text-gray-900 font-medium">
+                              {suspension.reason.replace(/_/g, ' ')}
                             </p>
                             {suspension.reasonDetails && (
-                              <p className="text-sm text-gray-600 mb-2">{suspension.reasonDetails}</p>
+                              <p className="text-xs text-gray-600 mt-1">{suspension.reasonDetails}</p>
                             )}
-                            <div className="text-xs text-gray-500 space-y-1">
-                              <div>{t('admin.created')}: {formatDate(suspension.createdAt)}</div>
-                              {suspension.endsAt && <div>{t('admin.ends')}: {formatDate(suspension.endsAt)}</div>}
-                              {suspension.liftedAt && (
-                                <div>{t('admin.lifted')}: {formatDate(suspension.liftedAt)}</div>
-                              )}
-                            </div>
                           </div>
-                          {suspension.isActive && (
+                        ),
+                      },
+                      {
+                        key: 'dates',
+                        label: t('common.date'),
+                        render: (_, suspension) => (
+                          <div className="text-xs text-gray-500 space-y-1">
+                            <div>{t('admin.created')}: {formatDate(suspension.createdAt)}</div>
+                            {suspension.endsAt && <div>{t('admin.ends')}: {formatDate(suspension.endsAt)}</div>}
+                            {suspension.liftedAt && (
+                              <div>{t('admin.lifted')}: {formatDate(suspension.liftedAt)}</div>
+                            )}
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'actions',
+                        label: t('common.actions'),
+                        align: 'right',
+                        render: (_, suspension) =>
+                          suspension.isActive ? (
                             <Button
                               variant="success"
                               size="sm"
@@ -543,215 +578,243 @@ export function UserManagement() {
                             >
                               {t('admin.liftSuspension')}
                             </Button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                          ) : null,
+                      },
+                    ]}
+                    data={suspensions}
+                    loading={loadingSuspensions}
+                    filterable={true}
+                    searchable={true}
+                    searchPlaceholder={t('common.search')}
+                  />
                 ) : (
-                  <div className="text-center py-12 text-gray-500">{t('admin.noSuspensions')}</div>
+                  <EmptyState
+                    title={t('admin.noSuspensions')}
+                    description={t('admin.noSuspensionsDescription')}
+                  />
                 )}
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           )}
 
           {activeTab === 'communications' && (
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-              <div className="p-6 border-b border-gray-200">
+            <Card padding="none">
+              <CardHeader>
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">{t('admin.communications')}</h3>
-                  <button
+                  <CardTitle>{t('admin.communications')}</CardTitle>
+                  <Button
+                    variant="primary"
+                    icon={<AddIcon className="w-4 h-4" />}
                     onClick={() => setShowSendModal(true)}
-                    className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
                   >
                     {t('admin.sendMessage')}
-                  </button>
+                  </Button>
                 </div>
-              </div>
-              <div className="p-6">
+              </CardHeader>
+              <CardContent>
                 {loadingCommunications ? (
-                  <div className="text-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
-                  </div>
+                  <Skeleton variant="table" rows={5} columns={4} />
                 ) : communications.length > 0 ? (
-                  <div className="space-y-4">
-                    {communications.map((comm) => (
-                      <div key={comm.id} className="p-4 border border-gray-200 rounded-lg">
-                        <div className="flex items-start justify-between mb-2">
-                          <div className="flex items-center space-x-2">
-                            <span className="text-xs font-medium text-gray-500">{comm.type}</span>
-                            <span
-                              className={`px-2 py-1 rounded-full text-xs font-medium ${getCommunicationStatusColor(
-                                comm.status,
-                              )}`}
-                            >
-                              {comm.status}
-                            </span>
+                  <DataTable
+                    columns={[
+                      {
+                        key: 'type',
+                        label: t('admin.type'),
+                        render: (_, comm) => (
+                          <Badge variant="gray">{comm.type}</Badge>
+                        ),
+                        sortable: true,
+                      },
+                      {
+                        key: 'status',
+                        label: t('admin.status'),
+                        render: (_, comm) => {
+                          const variant =
+                            comm.status === 'DELIVERED' || comm.status === 'READ'
+                              ? 'success'
+                              : comm.status === 'FAILED'
+                              ? 'error'
+                              : comm.status === 'SENT'
+                              ? 'info'
+                              : 'warning';
+                          return <Badge variant={variant as any}>{comm.status}</Badge>;
+                        },
+                        sortable: true,
+                      },
+                      {
+                        key: 'subject',
+                        label: t('admin.subject'),
+                        render: (_, comm) => (
+                          <div>
+                            {comm.subject && (
+                              <h4 className="font-medium text-gray-900 mb-1">{comm.subject}</h4>
+                            )}
+                            <p className="text-sm text-gray-700">{comm.message}</p>
                           </div>
-                          <span className="text-xs text-gray-500">{formatDate(comm.createdAt)}</span>
-                        </div>
-                        {comm.subject && (
-                          <h4 className="font-medium text-gray-900 mb-2">{comm.subject}</h4>
-                        )}
-                        <p className="text-sm text-gray-700">{comm.message}</p>
-                      </div>
-                    ))}
-                  </div>
+                        ),
+                      },
+                      {
+                        key: 'createdAt',
+                        label: t('common.date'),
+                        render: (_, comm) => (
+                          <div className="text-sm text-gray-600">{formatDate(comm.createdAt)}</div>
+                        ),
+                        sortable: true,
+                      },
+                    ]}
+                    data={communications}
+                    loading={loadingCommunications}
+                    filterable={true}
+                    searchable={true}
+                    searchPlaceholder={t('common.search')}
+                  />
                 ) : (
-                  <div className="text-center py-12 text-gray-500">{t('admin.noCommunications')}</div>
+                  <EmptyState
+                    title={t('admin.noCommunications')}
+                    description={t('admin.noCommunicationsDescription')}
+                  />
                 )}
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           )}
         </>
       ) : null}
 
       {/* Suspend Modal */}
       {showSuspendModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">{t('admin.suspendUser')}</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.suspensionType')}</label>
-                <select
-                  value={suspendFormData.suspensionType}
-                  onChange={(e) =>
-                    setSuspendFormData({
-                      ...suspendFormData,
-                      suspensionType: e.target.value as SuspensionType,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                >
-                  <option value={SuspensionType.TEMPORARY}>{t('admin.temporary')}</option>
-                  <option value={SuspensionType.PERMANENT}>{t('admin.permanent')}</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.reason')}</label>
-                <select
-                  value={suspendFormData.reason}
-                  onChange={(e) =>
-                    setSuspendFormData({
-                      ...suspendFormData,
-                      reason: e.target.value as SuspensionReason,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                >
-                  {Object.values(SuspensionReason).map((reason) => (
-                    <option key={reason} value={reason}>
-                      {reason.replace(/_/g, ' ')}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.reasonDetails')}</label>
-                <textarea
-                  value={suspendFormData.reasonDetails}
-                  onChange={(e) =>
-                    setSuspendFormData({ ...suspendFormData, reasonDetails: e.target.value })
-                  }
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  placeholder={t('admin.additionalNotes') + '...'}
-                />
-              </div>
-              {suspendFormData.suspensionType === SuspensionType.TEMPORARY && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.endsAt')}</label>
-                  <input
-                    type="datetime-local"
-                    value={suspendFormData.endsAt}
-                    onChange={(e) =>
-                      setSuspendFormData({ ...suspendFormData, endsAt: e.target.value })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  />
-                </div>
-              )}
-            </div>
-            <div className="flex space-x-3 mt-6">
-              <button
+        <Modal
+          isOpen={showSuspendModal}
+          onClose={() => setShowSuspendModal(false)}
+          title={t('admin.suspendUser')}
+          size="md"
+        >
+          <div className="space-y-4">
+            <Select
+              label={t('admin.suspensionType')}
+              value={suspendFormData.suspensionType}
+              onChange={(e) =>
+                setSuspendFormData({
+                  ...suspendFormData,
+                  suspensionType: e.target.value as SuspensionType,
+                })
+              }
+              options={[
+                { value: SuspensionType.TEMPORARY, label: t('admin.temporary') },
+                { value: SuspensionType.PERMANENT, label: t('admin.permanent') },
+              ]}
+            />
+            <Select
+              label={t('admin.reason')}
+              value={suspendFormData.reason}
+              onChange={(e) =>
+                setSuspendFormData({
+                  ...suspendFormData,
+                  reason: e.target.value as SuspensionReason,
+                })
+              }
+              options={Object.values(SuspensionReason).map((reason) => ({
+                value: reason,
+                label: reason.replace(/_/g, ' '),
+              }))}
+            />
+            <Input
+              label={t('admin.reasonDetails')}
+              type="textarea"
+              value={suspendFormData.reasonDetails}
+              onChange={(e) =>
+                setSuspendFormData({ ...suspendFormData, reasonDetails: e.target.value })
+              }
+              rows={3}
+              placeholder={t('admin.additionalNotes') + '...'}
+            />
+            {suspendFormData.suspensionType === SuspensionType.TEMPORARY && (
+              <Input
+                label={t('admin.endsAt')}
+                type="datetime-local"
+                value={suspendFormData.endsAt}
+                onChange={(e) =>
+                  setSuspendFormData({ ...suspendFormData, endsAt: e.target.value })
+                }
+              />
+            )}
+            <div className="flex space-x-3 pt-4">
+              <Button
+                variant="ghost"
+                className="flex-1"
                 onClick={() => setShowSuspendModal(false)}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="danger"
+                className="flex-1"
                 onClick={handleSuspendUser}
-                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
               >
                 {t('admin.suspend')}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Send Communication Modal */}
       {showSendModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">{t('admin.sendMessage')}</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.type')}</label>
-                <select
-                  value={sendFormData.type}
-                  onChange={(e) =>
-                    setSendFormData({ ...sendFormData, type: e.target.value as CommunicationType })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                >
-                  <option value={CommunicationType.EMAIL}>{t('common.email')}</option>
-                  <option value={CommunicationType.SMS}>{t('admin.sms')}</option>
-                  <option value={CommunicationType.IN_APP}>{t('admin.inApp')}</option>
-                  <option value={CommunicationType.PUSH}>{t('admin.pushNotification')}</option>
-                </select>
-              </div>
-              {(sendFormData.type === CommunicationType.EMAIL ||
-                sendFormData.type === CommunicationType.IN_APP) && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.subject')}</label>
-                  <input
-                    type="text"
-                    value={sendFormData.subject}
-                    onChange={(e) => setSendFormData({ ...sendFormData, subject: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                    placeholder={t('common.subject') + '...'}
-                  />
-                </div>
-              )}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.message')}</label>
-                <textarea
-                  value={sendFormData.message}
-                  onChange={(e) => setSendFormData({ ...sendFormData, message: e.target.value })}
-                  rows={4}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  placeholder={t('admin.yourMessage')}
-                />
-              </div>
-            </div>
-            <div className="flex space-x-3 mt-6">
-              <button
+        <Modal
+          isOpen={showSendModal}
+          onClose={() => setShowSendModal(false)}
+          title={t('admin.sendMessage')}
+          size="md"
+        >
+          <div className="space-y-4">
+            <Select
+              label={t('admin.type')}
+              value={sendFormData.type}
+              onChange={(e) =>
+                setSendFormData({ ...sendFormData, type: e.target.value as CommunicationType })
+              }
+              options={[
+                { value: CommunicationType.EMAIL, label: t('common.email') },
+                { value: CommunicationType.SMS, label: t('admin.sms') },
+                { value: CommunicationType.IN_APP, label: t('admin.inApp') },
+                { value: CommunicationType.PUSH, label: t('admin.pushNotification') },
+              ]}
+            />
+            {(sendFormData.type === CommunicationType.EMAIL ||
+              sendFormData.type === CommunicationType.IN_APP) && (
+              <Input
+                label={t('common.subject')}
+                type="text"
+                value={sendFormData.subject}
+                onChange={(e) => setSendFormData({ ...sendFormData, subject: e.target.value })}
+                placeholder={t('common.subject') + '...'}
+              />
+            )}
+            <Input
+              label={t('common.message')}
+              type="textarea"
+              value={sendFormData.message}
+              onChange={(e) => setSendFormData({ ...sendFormData, message: e.target.value })}
+              rows={4}
+              placeholder={t('admin.yourMessage')}
+            />
+            <div className="flex space-x-3 pt-4">
+              <Button
+                variant="ghost"
+                className="flex-1"
                 onClick={() => setShowSendModal(false)}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="primary"
+                className="flex-1"
                 onClick={handleSendCommunication}
-                className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
               >
                 {t('admin.send')}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

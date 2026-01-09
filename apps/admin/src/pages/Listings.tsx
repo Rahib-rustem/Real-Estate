@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import {
   getAllListings,
-  getListingById,
   createListing,
   updateListing,
   deleteListing,
   bulkDeleteListings,
+  approveListing,
+  rejectListing,
 } from '../lib/api';
 import {
   ListingResponse,
@@ -19,7 +20,8 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, type Column, EditIcon, DeleteIcon, ViewIcon, RefreshIcon, PlusIcon } from '../components';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon } from '../components';
+import { downloadCSV, type ExportColumn } from '../utils/export';
 
 export function Listings() {
   const { t } = useI18n();
@@ -40,8 +42,16 @@ export function Listings() {
   const [page, setPage] = useState(1);
   const [limit] = useState(20);
   const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkApproving, setBulkApproving] = useState(false);
+  const [bulkRejecting, setBulkRejecting] = useState(false);
+  const [bulkStatusChanging, setBulkStatusChanging] = useState(false);
+  const [bulkCategoryChanging, setBulkCategoryChanging] = useState(false);
+  const [showBulkStatusModal, setShowBulkStatusModal] = useState(false);
+  const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
+  const [bulkStatus, setBulkStatus] = useState<ListingStatus>(ListingStatus.PENDING);
+  const [bulkCategory, setBulkCategory] = useState<PropertyCategory>(PropertyCategory.APARTMENTS);
+  const [exporting, setExporting] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState<Partial<CreateListingDto>>({
@@ -79,7 +89,6 @@ export function Listings() {
       const response = await getAllListings(filters);
       setListings(response.data || []);
       setTotal(response.total || 0);
-      setTotalPages(response.totalPages || 0);
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || t('errors.generic');
       setError(errorMessage);
@@ -216,6 +225,178 @@ export function Listings() {
     }
   }
 
+  async function handleBulkApprove() {
+    if (selectedIds.size === 0) {
+      showToast(t('listings.noListingsSelected'), 'warning');
+      return;
+    }
+
+    try {
+      setBulkApproving(true);
+      const ids = Array.from(selectedIds);
+      let successCount = 0;
+      let errorCount = 0;
+
+      for (const id of ids) {
+        try {
+          await approveListing(id);
+          successCount++;
+        } catch (err: any) {
+          errorCount++;
+          console.error(`Failed to approve listing ${id}:`, err);
+        }
+      }
+
+      if (successCount > 0) {
+        showToast(t('listings.listingsApproved', { count: successCount }), 'success');
+      }
+      if (errorCount > 0) {
+        showToast(t('listings.someListingsFailed', { count: errorCount }), 'warning');
+      }
+
+      setSelectedIds(new Set());
+      await loadListings();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || t('errors.generic');
+      showToast(errorMessage, 'error');
+    } finally {
+      setBulkApproving(false);
+    }
+  }
+
+  async function handleBulkReject() {
+    if (selectedIds.size === 0) {
+      showToast(t('listings.noListingsSelected'), 'warning');
+      return;
+    }
+
+    const reason = prompt(t('listings.rejectReason'));
+    if (!reason) return;
+
+    try {
+      setBulkRejecting(true);
+      const ids = Array.from(selectedIds);
+      let successCount = 0;
+      let errorCount = 0;
+
+      for (const id of ids) {
+        try {
+          await rejectListing(id, reason);
+          successCount++;
+        } catch (err: any) {
+          errorCount++;
+          console.error(`Failed to reject listing ${id}:`, err);
+        }
+      }
+
+      if (successCount > 0) {
+        showToast(t('listings.listingsRejected', { count: successCount }), 'success');
+      }
+      if (errorCount > 0) {
+        showToast(t('listings.someListingsFailed', { count: errorCount }), 'warning');
+      }
+
+      setSelectedIds(new Set());
+      await loadListings();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || t('errors.generic');
+      showToast(errorMessage, 'error');
+    } finally {
+      setBulkRejecting(false);
+    }
+  }
+
+  async function handleBulkStatusChange() {
+    if (selectedIds.size === 0) {
+      showToast(t('listings.noListingsSelected'), 'warning');
+      return;
+    }
+
+    try {
+      setBulkStatusChanging(true);
+      const ids = Array.from(selectedIds);
+      let successCount = 0;
+      let errorCount = 0;
+
+      for (const id of ids) {
+        try {
+          // Status can only be changed through specific admin endpoints
+          if (bulkStatus === ListingStatus.PUBLISHED) {
+            await approveListing(id);
+          } else if (bulkStatus === ListingStatus.REJECTED) {
+            // Reject requires a reason - use a default reason for bulk operations
+            await rejectListing(id, t('listings.bulkRejectReason', { defaultValue: 'Bulk rejection' }));
+          } else {
+            // For other statuses, we cannot update via bulk operation
+            // Only PUBLISHED and REJECTED are supported through admin endpoints
+            errorCount++;
+            continue;
+          }
+          successCount++;
+        } catch (err: any) {
+          errorCount++;
+          console.error(`Failed to update listing ${id}:`, err);
+        }
+      }
+
+      if (successCount > 0) {
+        showToast(t('listings.listingsUpdated', { count: successCount }), 'success');
+      }
+      if (errorCount > 0) {
+        showToast(t('listings.someListingsFailed', { count: errorCount }), 'warning');
+      }
+
+      setSelectedIds(new Set());
+      setShowBulkStatusModal(false);
+      await loadListings();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || t('errors.generic');
+      showToast(errorMessage, 'error');
+    } finally {
+      setBulkStatusChanging(false);
+    }
+  }
+
+  async function handleBulkCategoryChange() {
+    if (selectedIds.size === 0) {
+      showToast(t('listings.noListingsSelected'), 'warning');
+      return;
+    }
+
+    try {
+      setBulkCategoryChanging(true);
+      const ids = Array.from(selectedIds);
+      let successCount = 0;
+      let errorCount = 0;
+
+      for (const id of ids) {
+        try {
+          await updateListing(id, { propertyCategory: bulkCategory });
+          successCount++;
+        } catch (err: any) {
+          errorCount++;
+          console.error(`Failed to update listing ${id}:`, err);
+        }
+      }
+
+      if (successCount > 0) {
+        showToast(t('listings.listingsUpdated', { count: successCount }), 'success');
+      }
+      if (errorCount > 0) {
+        showToast(t('listings.someListingsFailed', { count: errorCount }), 'warning');
+      }
+
+      setSelectedIds(new Set());
+      setShowBulkCategoryModal(false);
+      await loadListings();
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || t('errors.generic');
+      showToast(errorMessage, 'error');
+    } finally {
+      setBulkCategoryChanging(false);
+    }
+  }
+
   const getStatusBadgeVariant = (status: ListingStatus): 'primary' | 'success' | 'error' | 'warning' | 'gray' => {
     const variants: Record<ListingStatus, 'primary' | 'success' | 'error' | 'warning' | 'gray'> = {
       [ListingStatus.DRAFT]: 'gray',
@@ -243,7 +424,7 @@ export function Listings() {
   };
 
   const getCategoryLabel = (category: PropertyCategory) => {
-    const labels = {
+    const labels: Partial<Record<PropertyCategory, string>> = {
       [PropertyCategory.APARTMENTS]: t('listings.categoryApartments'),
       [PropertyCategory.HOUSES]: t('listings.categoryHouses'),
       [PropertyCategory.NEW_CONSTRUCTION]: t('listings.categoryNewConstruction'),
@@ -252,6 +433,61 @@ export function Listings() {
     };
     return labels[category] || category;
   };
+
+  // Export columns for CSV
+  const exportColumns: ExportColumn<ListingResponse>[] = [
+    { key: 'title', label: t('listings.title') },
+    { key: 'description', label: t('common.description'), render: (_, listing) => listing.description || '' },
+    { key: 'price', label: t('common.price'), render: (value) => `₼${Number(value).toLocaleString()}` },
+    { key: 'listingType', label: t('listings.type'), render: (value) => value === ListingType.SALE ? t('listings.sale') : t('listings.rent') },
+    { key: 'propertyCategory', label: t('listings.category'), render: (value) => value ? getCategoryLabel(value as PropertyCategory) : '' },
+    { key: 'address', label: t('common.address'), render: (_, listing) => `${listing.address.city}${listing.address.district ? `, ${listing.address.district}` : ''}` },
+    { key: 'status', label: t('common.status'), render: (value) => getStatusLabel(value as ListingStatus) },
+    { key: 'owner', label: t('listings.owner'), render: (_, listing) => listing.owner?.profileData?.firstName || listing.owner?.mobileNumber || '' },
+    { key: 'createdAt', label: t('common.createdAt'), render: (value) => value ? new Date(value).toLocaleDateString() : '' },
+  ];
+
+  async function handleExport() {
+    try {
+      setExporting(true);
+      
+      // Load all listings for export (not just current page)
+      const allListings: ListingResponse[] = [];
+      let currentPage = 1;
+      let hasMore = true;
+      
+      while (hasMore) {
+        const filters: any = {
+          page: currentPage,
+          limit: 100, // Larger page size for export
+        };
+        if (selectedStatus !== 'all') {
+          filters.status = selectedStatus;
+        }
+        if (searchTerm) {
+          filters.search = searchTerm;
+        }
+        
+        const response = await getAllListings(filters);
+        const pageListings = response.data || [];
+        allListings.push(...pageListings);
+        
+        hasMore = pageListings.length === 100 && currentPage < (response.totalPages || 1);
+        currentPage++;
+      }
+      
+      // Export to CSV
+      const filename = `listings-${selectedStatus !== 'all' ? selectedStatus : 'all'}-${new Date().toISOString().split('T')[0]}`;
+      downloadCSV(allListings, exportColumns, filename);
+      
+      showToast(t('listings.exportSuccess', { count: allListings.length }), 'success');
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || t('errors.generic');
+      showToast(errorMessage, 'error');
+    } finally {
+      setExporting(false);
+    }
+  }
 
 
   const columns: Column<ListingResponse>[] = [
@@ -389,20 +625,20 @@ export function Listings() {
       {/* Filters */}
       <Card padding="md">
         <div className="flex gap-4 items-center">
-          <div className="flex-1">
+        <div className="flex-1">
             <Input
-              placeholder={t('common.search')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && loadListings()}
-            />
-          </div>
+            placeholder={t('common.search')}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && loadListings()}
+          />
+        </div>
           <Select
-            value={selectedStatus}
-            onChange={(e) => {
-              setSelectedStatus(e.target.value as ListingStatus | 'all');
-              setPage(1);
-            }}
+          value={selectedStatus}
+          onChange={(e) => {
+            setSelectedStatus(e.target.value as ListingStatus | 'all');
+            setPage(1);
+          }}
             options={[
               { value: 'all', label: t('common.all') },
               { value: ListingStatus.DRAFT, label: t('listings.draft') },
@@ -417,19 +653,70 @@ export function Listings() {
           <Button variant="secondary" size="sm" icon={<RefreshIcon className="w-4 h-4" />} onClick={loadListings}>
             {t('common.update')}
           </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<DownloadIcon className="w-4 h-4" />}
+            onClick={handleExport}
+            disabled={exporting}
+            isLoading={exporting}
+          >
+            {t('common.export')}
+          </Button>
           {selectedIds.size > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<DeleteIcon className="w-4 h-4" />}
-              onClick={handleBulkDelete}
-              disabled={bulkDeleting}
-              isLoading={bulkDeleting}
-            >
-              {t('common.delete')} ({selectedIds.size})
-            </Button>
-          )}
-        </div>
+            <div className="flex gap-2 items-center">
+              <span className="text-sm text-gray-600 mr-2">
+                {t('common.selected')}: {selectedIds.size}
+              </span>
+              <Button
+                variant="success"
+                size="sm"
+                icon={<ApproveIcon className="w-4 h-4" />}
+                onClick={handleBulkApprove}
+                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+                isLoading={bulkApproving}
+              >
+                {t('common.approve')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<RejectIcon className="w-4 h-4" />}
+                onClick={handleBulkReject}
+                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+                isLoading={bulkRejecting}
+              >
+                {t('common.reject')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowBulkStatusModal(true)}
+                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+              >
+                {t('listings.changeStatus')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowBulkCategoryModal(true)}
+                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+              >
+                {t('listings.changeCategory')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<DeleteIcon className="w-4 h-4" />}
+            onClick={handleBulkDelete}
+                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging || bulkDeleting}
+                isLoading={bulkDeleting}
+          >
+                {t('common.delete')}
+              </Button>
+            </div>
+        )}
+      </div>
       </Card>
 
       {error && (
@@ -441,10 +728,10 @@ export function Listings() {
       {/* Select All Checkbox */}
       <div className="mb-4">
         <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={selectedIds.size === listings.length && listings.length > 0}
-            onChange={handleSelectAll}
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.size === listings.length && listings.length > 0}
+                    onChange={handleSelectAll}
             className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
           />
           <span className="text-sm font-medium text-gray-700">{t('common.selectAll')}</span>
@@ -471,248 +758,215 @@ export function Listings() {
 
       {/* Create Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">{t('listings.createListing')}</h3>
+        <Modal
+          isOpen={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+          title={t('listings.createListing')}
+          size="lg"
+        >
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.title')} <span className="text-red-500">*</span></label>
-                <input
+            <Input
+              label={`${t('listings.title')} *`}
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.description')}</label>
-                <textarea
+            />
+            <Input
+              label={t('common.description')}
+              type="textarea"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   rows={4}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                 />
-              </div>
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.price')} <span className="text-red-500">*</span></label>
-                  <input
+              <Input
+                label={`${t('common.price')} *`}
                     type="number"
                     value={formData.price}
                     onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.type')}</label>
-                  <select
+              />
+              <Select
+                label={t('listings.type')}
                     value={formData.listingType}
                     onChange={(e) => setFormData({ ...formData, listingType: e.target.value as ListingType })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  >
-                    <option value={ListingType.SALE}>{t('listings.sale')}</option>
-                    <option value={ListingType.RENT}>{t('listings.rent')}</option>
-                  </select>
+                options={[
+                  { value: ListingType.SALE, label: t('listings.sale') },
+                  { value: ListingType.RENT, label: t('listings.rent') },
+                ]}
+              />
                 </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.category')}</label>
-                <select
+            <Select
+              label={t('listings.category')}
                   value={formData.propertyCategory}
                   onChange={(e) => setFormData({ ...formData, propertyCategory: e.target.value as PropertyCategory })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                >
-                  <option value={PropertyCategory.APARTMENTS}>{t('listings.categoryApartments')}</option>
-                  <option value={PropertyCategory.HOUSES}>{t('listings.categoryHouses')}</option>
-                  <option value={PropertyCategory.NEW_CONSTRUCTION}>{t('listings.categoryNewConstruction')}</option>
-                  <option value={PropertyCategory.COMMERCIAL}>{t('listings.categoryCommercial')}</option>
-                  <option value={PropertyCategory.LAND}>{t('listings.categoryLand')}</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.city')} <span className="text-red-500">*</span></label>
-                <input
+              options={[
+                { value: PropertyCategory.APARTMENTS, label: t('listings.categoryApartments') },
+                { value: PropertyCategory.HOUSES, label: t('listings.categoryHouses') },
+                { value: PropertyCategory.NEW_CONSTRUCTION, label: t('listings.categoryNewConstruction') },
+                { value: PropertyCategory.COMMERCIAL, label: t('listings.categoryCommercial') },
+                { value: PropertyCategory.LAND, label: t('listings.categoryLand') },
+              ]}
+            />
+            <Input
+              label={`${t('common.city')} *`}
                   type="text"
                   value={formData.address?.city || ''}
                   onChange={(e) => setFormData({
                     ...formData,
                     address: { ...formData.address, city: e.target.value },
                   })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                 />
-              </div>
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.street')}</label>
-                  <input
+              <Input
+                label={t('listings.street')}
                     type="text"
                     value={formData.address?.street || ''}
                     onChange={(e) => setFormData({
                       ...formData,
                       address: { ...formData.address, street: e.target.value },
                     })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.district')}</label>
-                  <input
+              />
+              <Input
+                label={t('common.district')}
                     type="text"
                     value={formData.address?.district || ''}
                     onChange={(e) => setFormData({
                       ...formData,
                       address: { ...formData.address, district: e.target.value },
                     })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                   />
                 </div>
-              </div>
-            </div>
-            <div className="flex justify-end space-x-3 mt-6">
-              <button
+            <div className="flex justify-end space-x-3 pt-4">
+              <Button
+                variant="ghost"
                 onClick={() => setShowCreateModal(false)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="primary"
                 onClick={handleSubmitCreate}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+                icon={<PlusIcon className="w-4 h-4" />}
               >
                 {t('common.create')}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Edit Modal */}
       {showEditModal && editingListing && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">{t('listings.editListing')}</h3>
+        <Modal
+          isOpen={showEditModal}
+          onClose={() => {
+            setShowEditModal(false);
+            setEditingListing(null);
+          }}
+          title={t('listings.editListing')}
+          size="lg"
+        >
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.title')} <span className="text-red-500">*</span></label>
-                <input
+            <Input
+              label={`${t('listings.title')} *`}
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.description')}</label>
-                <textarea
+            />
+            <Input
+              label={t('common.description')}
+              type="textarea"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   rows={4}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                 />
-              </div>
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.price')} <span className="text-red-500">*</span></label>
-                  <input
+              <Input
+                label={`${t('common.price')} *`}
                     type="number"
                     value={formData.price}
                     onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.type')}</label>
-                  <select
+              />
+              <Select
+                label={t('listings.type')}
                     value={formData.listingType}
                     onChange={(e) => setFormData({ ...formData, listingType: e.target.value as ListingType })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  >
-                    <option value={ListingType.SALE}>{t('listings.sale')}</option>
-                    <option value={ListingType.RENT}>{t('listings.rent')}</option>
-                  </select>
+                options={[
+                  { value: ListingType.SALE, label: t('listings.sale') },
+                  { value: ListingType.RENT, label: t('listings.rent') },
+                ]}
+              />
                 </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.category')}</label>
-                <select
+            <Select
+              label={t('listings.category')}
                   value={formData.propertyCategory}
                   onChange={(e) => setFormData({ ...formData, propertyCategory: e.target.value as PropertyCategory })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                >
-                  <option value={PropertyCategory.APARTMENTS}>{t('listings.categoryApartments')}</option>
-                  <option value={PropertyCategory.HOUSES}>{t('listings.categoryHouses')}</option>
-                  <option value={PropertyCategory.NEW_CONSTRUCTION}>{t('listings.categoryNewConstruction')}</option>
-                  <option value={PropertyCategory.COMMERCIAL}>{t('listings.categoryCommercial')}</option>
-                  <option value={PropertyCategory.LAND}>{t('listings.categoryLand')}</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.city')} <span className="text-red-500">*</span></label>
-                <input
+              options={[
+                { value: PropertyCategory.APARTMENTS, label: t('listings.categoryApartments') },
+                { value: PropertyCategory.HOUSES, label: t('listings.categoryHouses') },
+                { value: PropertyCategory.NEW_CONSTRUCTION, label: t('listings.categoryNewConstruction') },
+                { value: PropertyCategory.COMMERCIAL, label: t('listings.categoryCommercial') },
+                { value: PropertyCategory.LAND, label: t('listings.categoryLand') },
+              ]}
+            />
+            <Input
+              label={`${t('common.city')} *`}
                   type="text"
                   value={formData.address?.city || ''}
                   onChange={(e) => setFormData({
                     ...formData,
                     address: { ...formData.address, city: e.target.value },
                   })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                 />
-              </div>
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('listings.street')}</label>
-                  <input
+              <Input
+                label={t('listings.street')}
                     type="text"
                     value={formData.address?.street || ''}
                     onChange={(e) => setFormData({
                       ...formData,
                       address: { ...formData.address, street: e.target.value },
                     })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.district')}</label>
-                  <input
+              />
+              <Input
+                label={t('common.district')}
                     type="text"
                     value={formData.address?.district || ''}
                     onChange={(e) => setFormData({
                       ...formData,
                       address: { ...formData.address, district: e.target.value },
                     })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                   />
                 </div>
-              </div>
-            </div>
-            <div className="flex justify-end space-x-3 mt-6">
-              <button
+            <div className="flex justify-end space-x-3 pt-4">
+              <Button
+                variant="ghost"
                 onClick={() => {
                   setShowEditModal(false);
                   setEditingListing(null);
                 }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="primary"
                 onClick={handleSubmitUpdate}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+                icon={<SaveIcon className="w-4 h-4" />}
               >
                 {t('common.update')}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal
         isOpen={showDeleteModal}
         onClose={() => {
-          setShowDeleteModal(false);
-          setDeletingListing(null);
-        }}
+                  setShowDeleteModal(false);
+                  setDeletingListing(null);
+                }}
         onConfirm={handleDelete}
         type="delete"
         title={t('listings.deleteListing')}
@@ -720,6 +974,94 @@ export function Listings() {
         confirmText={t('common.delete')}
         cancelText={t('common.cancel')}
       />
+
+      {/* Bulk Status Change Modal */}
+      {showBulkStatusModal && (
+        <Modal
+          isOpen={showBulkStatusModal}
+          onClose={() => setShowBulkStatusModal(false)}
+          title={t('listings.bulkStatusChange')}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              {t('listings.selectStatusForBulk', { count: selectedIds.size })}
+            </p>
+            <Select
+              label={t('common.status')}
+              value={bulkStatus}
+              onChange={(e) => setBulkStatus(e.target.value as ListingStatus)}
+              options={[
+                { value: ListingStatus.DRAFT, label: t('listings.draft') },
+                { value: ListingStatus.PENDING, label: t('listings.pending') },
+                { value: ListingStatus.APPROVED, label: t('listings.approved') },
+                { value: ListingStatus.REJECTED, label: t('listings.rejected') },
+                { value: ListingStatus.PUBLISHED, label: t('listings.published') },
+                { value: ListingStatus.EXPIRED, label: t('listings.expired') },
+                { value: ListingStatus.ARCHIVED, label: t('listings.archived') },
+              ]}
+            />
+            <div className="flex justify-end gap-3 pt-4">
+              <Button
+                variant="ghost"
+                onClick={() => setShowBulkStatusModal(false)}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={handleBulkStatusChange}
+                isLoading={bulkStatusChanging}
+                icon={<SaveIcon className="w-4 h-4" />}
+              >
+                {t('common.update')}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Bulk Category Change Modal */}
+      {showBulkCategoryModal && (
+        <Modal
+          isOpen={showBulkCategoryModal}
+          onClose={() => setShowBulkCategoryModal(false)}
+          title={t('listings.bulkCategoryChange')}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              {t('listings.selectCategoryForBulk', { count: selectedIds.size })}
+            </p>
+            <Select
+              label={t('listings.category')}
+              value={bulkCategory}
+              onChange={(e) => setBulkCategory(e.target.value as PropertyCategory)}
+              options={[
+                { value: PropertyCategory.APARTMENTS, label: t('listings.categoryApartments') },
+                { value: PropertyCategory.HOUSES, label: t('listings.categoryHouses') },
+                { value: PropertyCategory.NEW_CONSTRUCTION, label: t('listings.categoryNewConstruction') },
+                { value: PropertyCategory.COMMERCIAL, label: t('listings.categoryCommercial') },
+                { value: PropertyCategory.LAND, label: t('listings.categoryLand') },
+              ]}
+            />
+            <div className="flex justify-end gap-3 pt-4">
+              <Button
+                variant="ghost"
+                onClick={() => setShowBulkCategoryModal(false)}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={handleBulkCategoryChange}
+                isLoading={bulkCategoryChanging}
+                icon={<SaveIcon className="w-4 h-4" />}
+              >
+                {t('common.update')}
+              </Button>
+        </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

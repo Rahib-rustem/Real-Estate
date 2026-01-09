@@ -23,7 +23,7 @@ import {
 } from '../lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Modal, Input, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Modal, Input, Tabs, type Column, type Tab, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 type TabType = 'pages' | 'banners' | 'email' | 'sms';
 
@@ -39,50 +39,16 @@ export function CMS() {
       />
 
       {/* Tab Navigation */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8">
-          <button
-            onClick={() => setActiveTab('pages')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'pages'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.pages')}
-          </button>
-          <button
-            onClick={() => setActiveTab('banners')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'banners'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.banners')}
-          </button>
-          <button
-            onClick={() => setActiveTab('email')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'email'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.emailTemplates')}
-          </button>
-          <button
-            onClick={() => setActiveTab('sms')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'sms'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.smsTemplates')}
-          </button>
-        </nav>
-      </div>
+      <Tabs
+        tabs={[
+          { id: 'pages', label: t('admin.pages') },
+          { id: 'banners', label: t('admin.banners') },
+          { id: 'email', label: t('admin.emailTemplates') },
+          { id: 'sms', label: t('admin.smsTemplates') },
+        ]}
+        activeTab={activeTab}
+        onChange={(tabId) => setActiveTab(tabId as TabType)}
+      />
 
       {/* Tab Content */}
       {activeTab === 'pages' && <PagesManagement />}

@@ -14,7 +14,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { ImageUpload } from '../components/ImageUpload';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Modal, Input, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon, XIcon } from '../components';
 
 export function ResidentialComplexes() {
   const { t } = useI18n();
@@ -398,17 +398,17 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
-      <div className="bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] flex flex-col my-8">
-        {/* Fixed Header */}
-        <div className="px-6 sm:px-8 pt-6 pb-4 border-b border-gray-200 bg-gradient-to-r from-indigo-50 to-indigo-50">
-          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">{title}</h2>
-          <p className="text-sm text-gray-600 mt-1">Bütün lazımi məlumatları daxil edin</p>
-        </div>
-
-        {/* Scrollable Body */}
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6 space-y-6 bg-gray-50">
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={title}
+      size="xl"
+    >
+      <div className="space-y-1 mb-4">
+        <p className="text-sm text-gray-600">Bütün lazımi məlumatları daxil edin</p>
+      </div>
+      <form onSubmit={handleSubmit} className="flex flex-col">
+        <div className="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
             {/* Basic Information Section */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
               <button
@@ -1449,35 +1449,26 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
           </div>
 
           {/* Fixed Footer */}
-          <div className="px-6 sm:px-8 py-4 border-t border-gray-200 bg-white flex flex-col sm:flex-row justify-end gap-3">
-            <button
+          <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t border-gray-200 mt-6">
+            <Button
               type="button"
+              variant="ghost"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-6 py-2.5 border-2 border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Ləğv et
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
               disabled={isSubmitting}
-              className="px-6 py-2.5 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 min-w-[140px]"
+              isLoading={isSubmitting}
+              icon={<SaveIcon className="w-4 h-4" />}
             >
-              {isSubmitting ? (
-                <>
-                  <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Yaddaşa verilir...
-                </>
-              ) : (
-                'Yadda saxla'
-              )}
-            </button>
+              Yadda saxla
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

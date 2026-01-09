@@ -18,7 +18,7 @@ import { Agency, User } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, EmptyState, Skeleton, EditIcon, DeleteIcon, ViewIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, EmptyState, Skeleton, Modal, Input, EditIcon, DeleteIcon, ViewIcon, PlusIcon, SaveIcon, XIcon } from '../components';
 
 export function Agencies() {
   const { t } = useI18n();
@@ -340,19 +340,13 @@ export function Agencies() {
 
       {/* Agency Detail Modal */}
       {viewingAgency && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={() => setViewingAgency(null)}>
-          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-900">{viewingAgency.name}</h2>
-              <button
-                onClick={() => setViewingAgency(null)}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
+        <Modal
+          isOpen={!!viewingAgency}
+          onClose={() => setViewingAgency(null)}
+          title={viewingAgency.name}
+          size="xl"
+        >
+          <div className="space-y-6">
             
             <div className="p-6">
               {/* Banner Image */}
@@ -445,32 +439,33 @@ export function Agencies() {
                   </div>
                   
                   <div className="flex space-x-3 pt-4">
-                    <button
+                    <Button
                       onClick={() => {
                         setViewingAgency(null);
                         handleViewMembers(viewingAgency);
                       }}
-                      className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+                      variant="primary"
                     >
                       {t('agencies.members')}
-                    </button>
+                    </Button>
                     {hasPermission('agencies.update') && (
-                      <button
+                      <Button
                         onClick={() => {
                           setViewingAgency(null);
                           setEditingAgency(viewingAgency);
                         }}
-                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                        variant="ghost"
+                        icon={<EditIcon className="w-4 h-4" />}
                       >
                         {t('common.edit')}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Create/Edit Modal */}
@@ -553,83 +548,64 @@ function AgencyFormModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6 border-b">
-          <h2 className="text-2xl font-bold text-gray-900">
-            {agency ? t('agencies.editAgency') : t('agencies.createAgency')}
-          </h2>
-        </div>
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={agency ? t('agencies.editAgency') : t('agencies.createAgency')}
+      size="lg"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            label={`${t('agencies.agencyName')} *`}
+            type="text"
+            required
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            placeholder={t('agencies.agencyName')}
+          />
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">{t('agencies.agencyName')} *</label>
-            <input
-              type="text"
-              required
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              placeholder={t('agencies.agencyName')}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">{t('agencies.agencyDescription')}</label>
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              rows={4}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              placeholder={t('agencies.agencyDescription')}
-            />
-          </div>
+          <Input
+            label={t('agencies.agencyDescription')}
+            type="textarea"
+            value={formData.description}
+            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            rows={4}
+            placeholder={t('agencies.agencyDescription')}
+          />
 
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('agencies.agencyLogo')}</label>
-              <input
-                type="url"
-                value={formData.logoUrl}
-                onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                placeholder="https://..."
-              />
-            </div>
+            <Input
+              label={t('agencies.agencyLogo')}
+              type="url"
+              value={formData.logoUrl}
+              onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
+              placeholder="https://..."
+            />
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('common.name')}</label>
-              <input
-                type="url"
-                value={formData.bannerUrl}
-                onChange={(e) => setFormData({ ...formData, bannerUrl: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                placeholder="https://..."
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">{t('common.address')}</label>
-            <input
-              type="text"
-              value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              placeholder={t('common.address')}
+            <Input
+              label={t('agencies.bannerUrl')}
+              type="url"
+              value={formData.bannerUrl}
+              onChange={(e) => setFormData({ ...formData, bannerUrl: e.target.value })}
+              placeholder="https://..."
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">{t('common.name')}</label>
-            <input
-              type="text"
-              value={formData.workingHours}
-              onChange={(e) => setFormData({ ...formData, workingHours: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              placeholder={t('common.name')}
-            />
-          </div>
+          <Input
+            label={t('common.address')}
+            type="text"
+            value={formData.address}
+            onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+            placeholder={t('common.address')}
+          />
+
+          <Input
+            label={t('agencies.workingHours')}
+            type="text"
+            value={formData.workingHours}
+            onChange={(e) => setFormData({ ...formData, workingHours: e.target.value })}
+            placeholder={t('agencies.workingHours')}
+          />
 
           {agency && (
             <div>
@@ -646,24 +622,25 @@ function AgencyFormModal({
           )}
 
           <div className="flex justify-end space-x-3 pt-4">
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={onClose}
-              className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
             >
               {t('common.cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
               disabled={loading}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:bg-gray-400"
+              isLoading={loading}
+              icon={<SaveIcon className="w-4 h-4" />}
             >
-              {loading ? t('common.loading') : agency ? t('common.update') : t('common.create')}
-            </button>
+              {agency ? t('common.update') : t('common.create')}
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </Modal>
   );
 }
 

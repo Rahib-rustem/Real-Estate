@@ -11,6 +11,7 @@ export { Input } from './Input';
 export { Select } from './Select';
 export { PageHeader } from './PageHeader';
 export { DateRangePicker } from './DateRangePicker';
+export { Tabs, type Tab } from './Tabs';
 
 // Icons
 export * from './icons';
@@ -21,6 +22,8 @@ export { Toast } from './Toast';
 export { LanguageSwitcher } from './LanguageSwitcher';
 export { ProtectedRoute } from './ProtectedRoute';
 export { ErrorBoundary } from './ErrorBoundary';
+export { NotificationButton } from './NotificationButton';
+export { NotificationDropdown, type Notification } from './NotificationDropdown';
 export { ImageUpload } from './ImageUpload';
 export { GooglePlacesAutocomplete } from './GooglePlacesAutocomplete';
 export { LanguageTabs } from './LanguageTabs';

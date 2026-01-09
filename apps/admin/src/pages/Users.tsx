@@ -3,7 +3,8 @@ import { User, PaginatedResponse } from '@apartments/shared';
 import * as api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon } from '../components';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon, SaveIcon, XIcon, DownloadIcon } from '../components';
+import { downloadCSV, type ExportColumn } from '../utils/export';
 
 export function Users() {
   const { t } = useI18n();
@@ -24,6 +25,7 @@ export function Users() {
   const [showTierModal, setShowTierModal] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'new' | 'verified' | 'premium' | 'agent'>('new');
   const [tierUpdating, setTierUpdating] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [editFormData, setEditFormData] = useState<{
     firstName: string;
     lastName: string;
@@ -221,6 +223,42 @@ export function Users() {
     }
   };
 
+  // Export columns for CSV
+  const exportColumns: ExportColumn<User>[] = [
+    { key: 'name', label: t('common.name'), render: (_, user) => `${user.profileData?.firstName || ''} ${user.profileData?.lastName || ''}`.trim() || user.mobileNumber },
+    { key: 'mobileNumber', label: t('common.phone') },
+    { key: 'email', label: t('common.email'), render: (_, user) => user.profileData?.email || '' },
+    { key: 'userType', label: t('admin.userType'), render: (_, user) => user.userType === 'agent' ? t('listings.agent') : t('listings.owner') },
+    { key: 'tier', label: t('admin.tier'), render: (_, user) => user.tier ? user.tier.toUpperCase() : 'NEW' },
+    { key: 'isVerified', label: t('admin.verified'), render: (_, user) => user.isVerified ? t('common.yes') : t('common.no') },
+    { key: 'createdAt', label: t('admin.createdAt'), render: (_, user) => formatDate(user.createdAt) },
+  ];
+
+  async function handleExport() {
+    try {
+      setExporting(true);
+      const allUsers: User[] = [];
+      let currentPage = 1;
+      let hasMore = true;
+      
+      while (hasMore) {
+        const response = await api.getAllUsers({ page: currentPage, limit: 100, search: searchTerm || undefined });
+        const pageUsers = Array.isArray(response) ? response : (response.data || []);
+        allUsers.push(...pageUsers);
+        hasMore = pageUsers.length === 100;
+        currentPage++;
+      }
+      
+      const filename = `users-${new Date().toISOString().split('T')[0]}`;
+      downloadCSV(allUsers, exportColumns, filename);
+      showToast(t('admin.exportSuccess', { count: allUsers.length, defaultValue: `${allUsers.length} users exported` }), 'success');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const columns: Column<User>[] = [
     {
       key: 'select',
@@ -346,6 +384,14 @@ export function Users() {
       <PageHeader
         title={t('admin.users')}
         description={t('admin.manageAllUsers')}
+        action={{
+          label: t('common.export'),
+          onClick: handleExport,
+          variant: 'ghost',
+          icon: <DownloadIcon className="w-5 h-5" />,
+          disabled: exporting,
+          isLoading: exporting,
+        }}
       />
 
       {/* Search and Filters */}
@@ -353,36 +399,36 @@ export function Users() {
         <div className="flex gap-4 items-center">
           <div className="flex-1">
             <Input
-              placeholder={t('common.search')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && (setPage(1), loadUsers())}
+            placeholder={t('common.search')}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && (setPage(1), loadUsers())}
               icon={<SearchIcon className="w-5 h-5" />}
-            />
-          </div>
+          />
+        </div>
           <Button
             variant="secondary"
             size="sm"
             icon={<RefreshIcon className="w-4 h-4" />}
-            onClick={() => {
-              setPage(1);
-              loadUsers();
-            }}
-          >
-            {t('common.update')}
+          onClick={() => {
+            setPage(1);
+            loadUsers();
+          }}
+        >
+          {t('common.update')}
           </Button>
-          {selectedIds.size > 0 && (
+        {selectedIds.size > 0 && (
             <Button
               variant="ghost"
               size="sm"
-              onClick={handleBulkDelete}
-              disabled={bulkDeleting}
+            onClick={handleBulkDelete}
+            disabled={bulkDeleting}
               isLoading={bulkDeleting}
-            >
+          >
               {t('common.delete')} ({selectedIds.size})
             </Button>
-          )}
-        </div>
+        )}
+      </div>
       </Card>
 
       {error && (
@@ -394,10 +440,10 @@ export function Users() {
       {/* Users Table */}
       <div className="mb-4">
         <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={selectedIds.size === users.length && users.length > 0}
-            onChange={handleSelectAll}
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.size === users.length && users.length > 0}
+                    onChange={handleSelectAll}
             className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
           />
           <span className="text-sm font-medium text-gray-700">{t('common.selectAll')}</span>
@@ -423,87 +469,58 @@ export function Users() {
 
       {/* Edit Modal */}
       {showEditModal && selectedUser && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-gray-200/50 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-bold text-gray-900">{t('admin.editUser')}</h2>
-              <button
-                onClick={() => {
+        <Modal
+          isOpen={showEditModal}
+          onClose={() => {
                   setShowEditModal(false);
                   setError(null);
                 }}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
+          title={t('admin.editUser')}
+          size="lg"
+        >
+          <div className="space-y-4">
             {error && (
-              <div className="mb-4 bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
+              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
                 <div className="flex items-center">
-                  <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                  </svg>
+                  <XIcon className="w-5 h-5 mr-2" />
                   <span className="font-medium">{error}</span>
                 </div>
               </div>
             )}
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  {t('common.firstName')}
-                </label>
-                <input
+            <Input
+              label={t('common.firstName')}
                   type="text"
                   value={editFormData.firstName}
                   onChange={(e) => setEditFormData({ ...editFormData, firstName: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                   placeholder={t('common.firstNamePlaceholder')}
                 />
-              </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  {t('common.lastName')}
-                </label>
-                <input
+            <Input
+              label={t('common.lastName')}
                   type="text"
                   value={editFormData.lastName}
                   onChange={(e) => setEditFormData({ ...editFormData, lastName: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                   placeholder={t('common.lastNamePlaceholder')}
                 />
-              </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  {t('common.email')}
-                </label>
-                <input
+            <Input
+              label={t('common.email')}
                   type="email"
                   value={editFormData.email}
                   onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                   placeholder={t('common.emailPlaceholder')}
                 />
-              </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  {t('admin.userType')}
-                </label>
-                <select
+            <Select
+              label={t('admin.userType')}
                   value={editFormData.userType}
                   onChange={(e) => setEditFormData({ ...editFormData, userType: e.target.value as 'owner' | 'agent' })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                >
-                  <option value="owner">{t('listings.owner')}</option>
-                  <option value="agent">{t('listings.agent')}</option>
-                </select>
-              </div>
+              options={[
+                { value: 'owner', label: t('listings.owner') },
+                { value: 'agent', label: t('listings.agent') },
+              ]}
+            />
 
               <div>
                 <label className="flex items-center gap-2">
@@ -511,59 +528,59 @@ export function Users() {
                     type="checkbox"
                     checked={editFormData.isVerified}
                     onChange={(e) => setEditFormData({ ...editFormData, isVerified: e.target.checked })}
-                    className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
+                  className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
                   />
                   <span className="text-sm font-medium text-gray-700">{t('admin.verified')}</span>
                 </label>
               </div>
 
               <div className="bg-gray-50 p-4 rounded-lg">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  {t('common.phone')}
-                </label>
-                <input
+              <Input
+                label={t('common.phone')}
                   type="tel"
                   value={selectedUser.mobileNumber}
                   readOnly
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 cursor-not-allowed"
+                className="bg-gray-100 cursor-not-allowed"
                 />
                 <p className="mt-1 text-xs text-gray-500">{t('admin.mobileNumberCannotBeChanged')}</p>
-              </div>
             </div>
 
-            <div className="flex gap-3 mt-6">
-              <button
+            <div className="flex gap-3 pt-4">
+              <Button
+                variant="primary"
+                className="flex-1"
+                icon={<SaveIcon className="w-4 h-4" />}
                 onClick={handleUpdate}
-                className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-medium"
               >
                 {t('common.update')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="ghost"
+                className="flex-1"
                 onClick={() => {
                   setShowEditModal(false);
                   setError(null);
                 }}
-                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
               >
                 {t('common.cancel')}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal
         isOpen={showDeleteModal}
         onClose={() => {
-          setShowDeleteModal(false);
-          setError(null);
-        }}
+                  setShowDeleteModal(false);
+                  setError(null);
+                }}
         onConfirm={handleDelete}
         type="delete"
         title={t('admin.deleteUser')}
         message={selectedUser ? t('admin.confirmDeleteUser', {
-          name: selectedUser.profileData?.firstName || selectedUser.mobileNumber,
+                name: selectedUser.profileData?.firstName || selectedUser.mobileNumber,
         }) : ''}
         confirmText={t('common.delete')}
         cancelText={t('common.cancel')}
@@ -571,68 +588,64 @@ export function Users() {
 
       {/* Tier Upgrade Modal */}
       {showTierModal && selectedUser && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 w-full max-w-md border border-gray-200/50 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-bold text-gray-900">Change User Tier</h2>
-              <button
-                onClick={() => {
+        <Modal
+          isOpen={showTierModal}
+          onClose={() => {
                   setShowTierModal(false);
                   setError(null);
                 }}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
+          title="Change User Tier"
+          size="md"
+        >
+          <div className="space-y-4">
             {error && (
-              <div className="mb-4 bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
+              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
                 <div className="flex items-center">
-                  <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                  </svg>
+                  <XIcon className="w-5 h-5 mr-2" />
                   <span className="font-medium">{error}</span>
                 </div>
               </div>
             )}
 
-            <div className="mb-6">
+            <div>
               <p className="text-gray-700 mb-4">
                 Change tier for{' '}
                 <span className="font-semibold">
                   {selectedUser.profileData?.firstName || selectedUser.mobileNumber}
                 </span>
               </p>
-              <p className="text-sm text-gray-600 mb-2">Current tier: <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+              <p className="text-sm text-gray-600 mb-2">
+                Current tier:{' '}
+                <Badge
+                  variant={
                 selectedUser.tier === 'agent'
-                  ? 'bg-purple-100 text-purple-800'
+                      ? 'info'
                   : selectedUser.tier === 'premium'
-                  ? 'bg-indigo-100 text-indigo-800'
+                      ? 'info'
                   : selectedUser.tier === 'verified'
-                  ? 'bg-green-100 text-green-800'
-                  : 'bg-gray-100 text-gray-800'
-              }`}>{selectedUser.tier ? selectedUser.tier.toUpperCase() : 'NEW'}</span></p>
+                      ? 'success'
+                      : 'gray'
+                  }
+                >
+                  {selectedUser.tier ? selectedUser.tier.toUpperCase() : 'NEW'}
+                </Badge>
+              </p>
             </div>
 
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Select New Tier</label>
-              <select
+            <Select
+              label="Select New Tier"
                 value={selectedTier}
                 onChange={(e) => setSelectedTier(e.target.value as 'new' | 'verified' | 'premium' | 'agent')}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              >
-                <option value="new">NEW - 3 listings, 5/week, manual approval</option>
-                <option value="verified">VERIFIED - 10 listings, 20/week, auto-approved</option>
-                <option value="premium">PREMIUM - 50 listings, 100/week, auto-approved</option>
-                <option value="agent">AGENT - Unlimited listings, auto-approved</option>
-              </select>
-            </div>
+              options={[
+                { value: 'new', label: 'NEW - 3 listings, 5/week, manual approval' },
+                { value: 'verified', label: 'VERIFIED - 10 listings, 20/week, auto-approved' },
+                { value: 'premium', label: 'PREMIUM - 50 listings, 100/week, auto-approved' },
+                { value: 'agent', label: 'AGENT - Unlimited listings, auto-approved' },
+              ]}
+            />
 
-            <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4 mb-6">
-              <h3 className="text-sm font-semibold text-blue-900 mb-2">Tier Limits</h3>
+            <Card padding="md" className="bg-indigo-50 border-indigo-200">
+              <h3 className="text-sm font-semibold text-indigo-900 mb-2">Tier Limits</h3>
               <div className="text-xs text-indigo-800 space-y-1">
                 {selectedTier === 'new' && (
                   <>
@@ -667,29 +680,33 @@ export function Users() {
                   </>
                 )}
               </div>
-            </div>
+            </Card>
 
-            <div className="flex gap-3">
-              <button
+            <div className="flex gap-3 pt-4">
+              <Button
+                variant="primary"
+                className="flex-1"
+                icon={<SaveIcon className="w-4 h-4" />}
                 onClick={handleTierUpgrade}
                 disabled={tierUpdating}
-                className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                isLoading={tierUpdating}
               >
-                {tierUpdating ? 'Updating...' : 'Update Tier'}
-              </button>
-              <button
+                Update Tier
+              </Button>
+              <Button
+                variant="ghost"
+                className="flex-1"
                 onClick={() => {
                   setShowTierModal(false);
                   setError(null);
                 }}
                 disabled={tierUpdating}
-                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium disabled:opacity-50"
               >
                 {t('common.cancel')}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

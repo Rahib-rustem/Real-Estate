@@ -14,7 +14,7 @@ import {
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, Input, CheckIcon } from '../components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, Input, Tabs, CheckIcon } from '../components';
 
 export function SupportTickets() {
   const { t } = useI18n();
@@ -185,30 +185,14 @@ export function SupportTickets() {
       />
 
       {/* Tabs */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8">
-          <button
-            onClick={() => setActiveTab('tickets')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'tickets'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.tickets')}
-          </button>
-          <button
-            onClick={() => setActiveTab('statistics')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'statistics'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.statisticsTab')}
-          </button>
-        </nav>
-      </div>
+      <Tabs
+        tabs={[
+          { id: 'tickets', label: t('admin.tickets') },
+          { id: 'statistics', label: t('admin.statisticsTab') },
+        ]}
+        activeTab={activeTab}
+        onChange={(tabId) => setActiveTab(tabId as 'tickets' | 'statistics')}
+      />
 
       {activeTab === 'tickets' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

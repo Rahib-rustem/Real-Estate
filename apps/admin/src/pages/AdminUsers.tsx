@@ -15,7 +15,7 @@ import {
 } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon, XIcon } from '../components';
 
 export function AdminUsers() {
   const { t } = useI18n();
@@ -181,7 +181,6 @@ export function AdminUsers() {
         ...formData,
         roleId,
       });
-      const userName = formData.profileData?.firstName || formData.mobileNumber;
       setFormData({
         mobileNumber: '',
         password: '',
@@ -467,163 +466,137 @@ export function AdminUsers() {
 
       {/* Create Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto border border-gray-200/50 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-200/50">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                  <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                  {t('admin.createAdmin')}
-                </h3>
-              </div>
-            </div>
+        <Modal
+          isOpen={showCreateModal}
+          onClose={() => {
+            setShowCreateModal(false);
+            setError(null);
+            setFormData({
+              mobileNumber: '',
+              password: '',
+              profileData: { firstName: '', lastName: '', email: '' },
+              roleId: '',
+            });
+            setCreateNewRole(false);
+            setNewRoleName('');
+            setNewRoleDescription('');
+            setSelectedPermissions([]);
+          }}
+          title={t('admin.createAdmin')}
+          size="lg"
+        >
+          <div className="space-y-4">
             {error && (
-              <div className="mb-4 bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
+              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
                 <div className="flex items-center">
-                  <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                  </svg>
+                  <XIcon className="w-5 h-5 mr-2" />
                   <span className="font-medium">{error}</span>
                 </div>
               </div>
             )}
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  {t('common.phone')} <span className="text-red-500">*</span>
+            <Input
+              label={`${t('common.phone')} *`}
+              type="text"
+              value={formData.mobileNumber}
+              onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
+              placeholder={t('admin.phonePlaceholder')}
+            />
+            <Input
+              label={`${t('auth.password')} *`}
+              type="password"
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              placeholder={t('auth.passwordMinLength')}
+            />
+            <Input
+              label={t('common.firstName')}
+              type="text"
+              value={formData.profileData?.firstName || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  profileData: { ...formData.profileData, firstName: e.target.value },
+                })
+              }
+              placeholder={t('common.firstNamePlaceholder')}
+            />
+            <Input
+              label={t('common.lastName')}
+              type="text"
+              value={formData.profileData?.lastName || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  profileData: { ...formData.profileData, lastName: e.target.value },
+                })
+              }
+              placeholder={t('common.lastNamePlaceholder')}
+            />
+            <Input
+              label={t('common.email')}
+              type="email"
+              value={formData.profileData?.email || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  profileData: { ...formData.profileData, email: e.target.value },
+                })
+              }
+              placeholder={t('common.emailPlaceholder')}
+            />
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.roles')} *</label>
+              <div className="space-y-3">
+                <label className="flex items-center">
+                  <input
+                    type="radio"
+                    checked={!createNewRole}
+                    onChange={() => setCreateNewRole(false)}
+                    className="mr-2"
+                  />
+                  <span>{t('admin.useExistingRole')}</span>
                 </label>
-                <input
-                  type="text"
-                  value={formData.mobileNumber}
-                  onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder={t('admin.phonePlaceholder')}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  {t('auth.password')} <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder={t('auth.passwordMinLength')}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.firstName')}</label>
-                <input
-                  type="text"
-                  value={formData.profileData?.firstName || ''}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      profileData: { ...formData.profileData, firstName: e.target.value },
-                    })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder={t('common.firstNamePlaceholder')}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.lastName')}</label>
-                <input
-                  type="text"
-                  value={formData.profileData?.lastName || ''}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      profileData: { ...formData.profileData, lastName: e.target.value },
-                    })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder={t('common.lastNamePlaceholder')}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.email')}</label>
-                <input
-                  type="email"
-                  value={formData.profileData?.email || ''}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      profileData: { ...formData.profileData, email: e.target.value },
-                    })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder={t('common.emailPlaceholder')}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.roles')} *</label>
-                <div className="space-y-3">
-                  <label className="flex items-center">
-                    <input
-                      type="radio"
-                      checked={!createNewRole}
-                      onChange={() => setCreateNewRole(false)}
-                      className="mr-2"
-                    />
-                    <span>{t('admin.useExistingRole')}</span>
-                  </label>
-                  {!createNewRole && (
-                    <select
-                      value={formData.roleId}
-                      onChange={(e) => setFormData({ ...formData, roleId: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <option value="">{t('admin.selectRole')}</option>
-                      {roles
+                {!createNewRole && (
+                  <Select
+                    value={formData.roleId}
+                    onChange={(e) => setFormData({ ...formData, roleId: e.target.value })}
+                    options={[
+                      { value: '', label: t('admin.selectRole') },
+                      ...roles
                         .filter((role) => role.name !== 'super_admin')
-                        .map((role) => (
-                          <option key={role.id} value={role.id}>
-                            {role.name}
-                          </option>
-                        ))}
-                    </select>
-                  )}
-                  <label className="flex items-center">
-                    <input
-                      type="radio"
-                      checked={createNewRole}
-                      onChange={() => setCreateNewRole(true)}
-                      className="mr-2"
+                        .map((role) => ({
+                          value: role.id,
+                          label: role.name,
+                        })),
+                    ]}
+                  />
+                )}
+                <label className="flex items-center">
+                  <input
+                    type="radio"
+                    checked={createNewRole}
+                    onChange={() => setCreateNewRole(true)}
+                    className="mr-2"
+                  />
+                  <span>{t('admin.createNewRole')}</span>
+                </label>
+                {createNewRole && (
+                  <div className="space-y-3 pl-6 border-l-2 border-indigo-200">
+                    <Input
+                      label={`${t('admin.roleName')} *`}
+                      type="text"
+                      value={newRoleName}
+                      onChange={(e) => setNewRoleName(e.target.value)}
+                      placeholder={t('admin.roleNamePlaceholder')}
                     />
-                    <span>{t('admin.createNewRole')}</span>
-                  </label>
-                  {createNewRole && (
-                    <div className="space-y-3 pl-6 border-l-2 border-indigo-200">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          {t('admin.roleName')} *
-                        </label>
-                        <input
-                          type="text"
-                          value={newRoleName}
-                          onChange={(e) => setNewRoleName(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                          placeholder={t('admin.roleNamePlaceholder')}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          {t('common.description')}
-                        </label>
-                        <textarea
-                          value={newRoleDescription}
-                          onChange={(e) => setNewRoleDescription(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                          rows={2}
-                          placeholder={t('admin.roleDescriptionPlaceholder')}
-                        />
-                      </div>
+                    <Input
+                      label={t('common.description')}
+                      type="textarea"
+                      value={newRoleDescription}
+                      onChange={(e) => setNewRoleDescription(e.target.value)}
+                      rows={2}
+                      placeholder={t('admin.roleDescriptionPlaceholder')}
+                    />
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           {t('admin.permissions')} *
@@ -687,8 +660,7 @@ export function AdminUsers() {
                   )}
                 </div>
               </div>
-            </div>
-            <div className="mt-6 flex gap-3">
+            <div className="flex gap-3 pt-4">
               <Button
                 variant="primary"
                 onClick={handleCreate}
@@ -698,7 +670,7 @@ export function AdminUsers() {
                 {t('common.create')}
               </Button>
               <Button
-                variant="secondary"
+                variant="ghost"
                 onClick={() => {
                   setShowCreateModal(false);
                   setError(null);
@@ -713,173 +685,143 @@ export function AdminUsers() {
                   setNewRoleDescription('');
                   setSelectedPermissions([]);
                 }}
-                className="flex-1 px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                className="flex-1"
               >
                 {t('common.cancel')}
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Edit Modal */}
       {showEditModal && selectedAdmin && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-gray-200/50 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-200/50">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                  <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                  {t('common.edit')} {t('admin.adminUsers')}
-                </h3>
-              </div>
-            </div>
+        <Modal
+          isOpen={showEditModal}
+          onClose={() => {
+            setShowEditModal(false);
+            setError(null);
+            setSelectedAdmin(null);
+          }}
+          title={`${t('common.edit')} ${t('admin.adminUsers')}`}
+          size="lg"
+        >
+          <div className="space-y-4">
             {error && (
-              <div className="mb-4 bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
+              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
                 <div className="flex items-center">
-                  <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                  </svg>
+                  <XIcon className="w-5 h-5 mr-2" />
                   <span className="font-medium">{error}</span>
                 </div>
               </div>
             )}
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.firstName')}</label>
+            <Input
+              label={t('common.firstName')}
+              type="text"
+              value={editFormData.profileData.firstName}
+              onChange={(e) =>
+                setEditFormData({
+                  ...editFormData,
+                  profileData: { ...editFormData.profileData, firstName: e.target.value },
+                })
+              }
+              placeholder={t('common.firstNamePlaceholder')}
+            />
+            <Input
+              label={t('common.lastName')}
+              type="text"
+              value={editFormData.profileData.lastName}
+              onChange={(e) =>
+                setEditFormData({
+                  ...editFormData,
+                  profileData: { ...editFormData.profileData, lastName: e.target.value },
+                })
+              }
+              placeholder={t('common.lastNamePlaceholder')}
+            />
+            <Input
+              label={t('common.email')}
+              type="email"
+              value={editFormData.profileData.email}
+              onChange={(e) =>
+                setEditFormData({
+                  ...editFormData,
+                  profileData: { ...editFormData.profileData, email: e.target.value },
+                })
+              }
+              placeholder={t('common.emailPlaceholder')}
+            />
+            <Input
+              label={`${t('auth.password')} (${t('common.optional')})`}
+              type="password"
+              value={editFormData.password}
+              onChange={(e) => setEditFormData({ ...editFormData, password: e.target.value })}
+              placeholder={t('admin.leaveEmptyToKeepPassword')}
+            />
+            <div>
+              <label className="flex items-center">
                 <input
-                  type="text"
-                  value={editFormData.profileData.firstName}
-                  onChange={(e) =>
-                    setEditFormData({
-                      ...editFormData,
-                      profileData: { ...editFormData.profileData, firstName: e.target.value },
-                    })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder={t('common.firstNamePlaceholder')}
+                  type="checkbox"
+                  checked={editFormData.isActive}
+                  onChange={(e) => setEditFormData({ ...editFormData, isActive: e.target.checked })}
+                  className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.lastName')}</label>
-                <input
-                  type="text"
-                  value={editFormData.profileData.lastName}
-                  onChange={(e) =>
-                    setEditFormData({
-                      ...editFormData,
-                      profileData: { ...editFormData.profileData, lastName: e.target.value },
-                    })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder={t('common.lastNamePlaceholder')}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('common.email')}</label>
-                <input
-                  type="email"
-                  value={editFormData.profileData.email}
-                  onChange={(e) =>
-                    setEditFormData({
-                      ...editFormData,
-                      profileData: { ...editFormData.profileData, email: e.target.value },
-                    })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder={t('common.emailPlaceholder')}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  {t('auth.password')} ({t('common.optional')})
-                </label>
-                <input
-                  type="password"
-                  value={editFormData.password}
-                  onChange={(e) => setEditFormData({ ...editFormData, password: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
-                  placeholder={t('admin.leaveEmptyToKeepPassword')}
-                />
-              </div>
-              <div>
+                <span className="text-sm font-medium text-gray-700">{t('admin.active')}</span>
+              </label>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.roles')} *</label>
+              <div className="space-y-3">
                 <label className="flex items-center">
                   <input
-                    type="checkbox"
-                    checked={editFormData.isActive}
-                    onChange={(e) => setEditFormData({ ...editFormData, isActive: e.target.checked })}
-                    className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                    type="radio"
+                    checked={!editCreateNewRole}
+                    onChange={() => setEditCreateNewRole(false)}
+                    className="mr-2"
                   />
-                  <span className="text-sm font-medium text-gray-700">{t('admin.active')}</span>
+                  <span>{t('admin.useExistingRole')}</span>
                 </label>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.roles')} *</label>
-                <div className="space-y-3">
-                  <label className="flex items-center">
-                    <input
-                      type="radio"
-                      checked={!editCreateNewRole}
-                      onChange={() => setEditCreateNewRole(false)}
-                      className="mr-2"
-                    />
-                    <span>{t('admin.useExistingRole')}</span>
-                  </label>
-                  {!editCreateNewRole && (
-                    <select
-                      value={editFormData.roleId}
-                      onChange={(e) => setEditFormData({ ...editFormData, roleId: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <option value="">{t('admin.selectRole')}</option>
-                      {roles
+                {!editCreateNewRole && (
+                  <Select
+                    value={editFormData.roleId}
+                    onChange={(e) => setEditFormData({ ...editFormData, roleId: e.target.value })}
+                    options={[
+                      { value: '', label: t('admin.selectRole') },
+                      ...roles
                         .filter((role) => role.name !== 'super_admin')
-                        .map((role) => (
-                          <option key={role.id} value={role.id}>
-                            {role.name}
-                          </option>
-                        ))}
-                    </select>
-                  )}
-                  <label className="flex items-center">
-                    <input
-                      type="radio"
-                      checked={editCreateNewRole}
-                      onChange={() => setEditCreateNewRole(true)}
-                      className="mr-2"
+                        .map((role) => ({
+                          value: role.id,
+                          label: role.name,
+                        })),
+                    ]}
+                  />
+                )}
+                <label className="flex items-center">
+                  <input
+                    type="radio"
+                    checked={editCreateNewRole}
+                    onChange={() => setEditCreateNewRole(true)}
+                    className="mr-2"
+                  />
+                  <span>{t('admin.createNewRole')}</span>
+                </label>
+                {editCreateNewRole && (
+                  <div className="space-y-3 pl-6 border-l-2 border-indigo-200">
+                    <Input
+                      label={`${t('admin.roleName')} *`}
+                      type="text"
+                      value={editNewRoleName}
+                      onChange={(e) => setEditNewRoleName(e.target.value)}
+                      placeholder={t('admin.roleNamePlaceholder')}
                     />
-                    <span>{t('admin.createNewRole')}</span>
-                  </label>
-                  {editCreateNewRole && (
-                    <div className="space-y-3 pl-6 border-l-2 border-indigo-200">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          {t('admin.roleName')} *
-                        </label>
-                        <input
-                          type="text"
-                          value={editNewRoleName}
-                          onChange={(e) => setEditNewRoleName(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                          placeholder={t('admin.roleNamePlaceholder')}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          {t('common.description')}
-                        </label>
-                        <textarea
-                          value={editNewRoleDescription}
-                          onChange={(e) => setEditNewRoleDescription(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                          rows={2}
-                          placeholder={t('admin.roleDescriptionPlaceholder')}
-                        />
-                      </div>
+                    <Input
+                      label={t('common.description')}
+                      type="textarea"
+                      value={editNewRoleDescription}
+                      onChange={(e) => setEditNewRoleDescription(e.target.value)}
+                      rows={2}
+                      placeholder={t('admin.roleDescriptionPlaceholder')}
+                    />
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           {t('admin.permissions')} *
@@ -962,80 +904,51 @@ export function AdminUsers() {
                   )}
                 </div>
               </div>
-            </div>
-            <div className="mt-6 flex gap-3">
-              <button
+            <div className="flex gap-3 pt-4">
+              <Button
+                variant="primary"
                 onClick={handleUpdate}
-                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 font-semibold shadow-lg shadow-indigo-500/30 hover:shadow-xl hover:shadow-indigo-500/40 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                className="flex-1"
+                icon={<SaveIcon className="w-4 h-4" />}
               >
                 {t('common.update')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="ghost"
                 onClick={() => {
                   setShowEditModal(false);
                   setError(null);
                   setSelectedAdmin(null);
                 }}
-                className="flex-1 px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                className="flex-1"
               >
                 {t('common.cancel')}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && selectedAdmin && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 w-full max-w-md border border-gray-200/50 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center space-x-3 mb-6 pb-4 border-b border-gray-200/50">
-              <div className="w-10 h-10 bg-gradient-to-br from-red-500 to-red-600 rounded-xl flex items-center justify-center shadow-lg shadow-red-500/20">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                {t('common.delete')} {t('admin.adminUsers')}
-              </h3>
-            </div>
-            {error && (
-              <div className="mb-4 bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
-                <div className="flex items-center">
-                  <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                  </svg>
-                  <span className="font-medium">{error}</span>
-                </div>
-              </div>
-            )}
-            <p className="text-gray-700 mb-6">
-              {t('admin.confirmDeleteAdmin', {
-                name: selectedAdmin.profileData?.firstName
-                  ? `${selectedAdmin.profileData.firstName} ${selectedAdmin.profileData.lastName || ''}`.trim()
-                  : selectedAdmin.mobileNumber,
-              })}
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={handleDelete}
-                className="flex-1 px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-xl hover:from-red-700 hover:to-red-800 font-semibold shadow-lg shadow-red-500/30 hover:shadow-xl hover:shadow-red-500/40 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
-              >
-                {t('common.delete')}
-              </button>
-              <button
-                onClick={() => {
-                  setShowDeleteModal(false);
-                  setError(null);
-                  setSelectedAdmin(null);
-                }}
-                className="flex-1 px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
-              >
-                {t('common.cancel')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal
+          isOpen={showDeleteModal}
+          onClose={() => {
+            setShowDeleteModal(false);
+            setError(null);
+            setSelectedAdmin(null);
+          }}
+          onConfirm={handleDelete}
+          type="delete"
+          title={`${t('common.delete')} ${t('admin.adminUsers')}`}
+          message={t('admin.confirmDeleteAdmin', {
+            name: selectedAdmin.profileData?.firstName
+              ? `${selectedAdmin.profileData.firstName} ${selectedAdmin.profileData.lastName || ''}`.trim()
+              : selectedAdmin.mobileNumber,
+          })}
+          confirmText={t('common.delete')}
+          cancelText={t('common.cancel')}
+        />
       )}
     </div>
   );

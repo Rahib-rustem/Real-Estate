@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { getAuditLogs } from '../lib/api';
 import { AuditLog } from '@apartments/shared';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, DataTable, Card, Badge, Input, Select, Button, EmptyState, Skeleton, type Column, ViewIcon, FilterIcon, SearchIcon } from '../components';
+import { PageHeader, DataTable, Card, Badge, Input, Select, Button, EmptyState, Skeleton, type Column, ViewIcon, FilterIcon, SearchIcon, DownloadIcon } from '../components';
+import { downloadCSV, type ExportColumn } from '../utils/export';
 
 export function AuditLogs() {
   const { t } = useI18n();
@@ -11,6 +12,7 @@ export function AuditLogs() {
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterAction, setFilterAction] = useState<string>('all');
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     loadLogs();
@@ -85,6 +87,27 @@ export function AuditLogs() {
     return matchesSearch && matchesFilter;
   });
 
+  const exportColumns: ExportColumn<AuditLog>[] = [
+    { key: 'timestamp', label: t('admin.timestamp'), render: (_, log) => new Date(log.timestamp).toLocaleString() },
+    { key: 'action', label: t('common.actions'), render: (value) => translateAction(value as string) },
+    { key: 'entityType', label: t('admin.entityType'), render: (value) => translateEntityType(value as string) },
+    { key: 'entityId', label: t('admin.entityId') },
+    { key: 'actorId', label: t('admin.actor') },
+    { key: 'metadata', label: t('admin.metadata'), render: (_, log) => log.metadata ? JSON.stringify(log.metadata) : '' },
+  ];
+
+  async function handleExport() {
+    try {
+      setExporting(true);
+      const filename = `audit-logs-${new Date().toISOString().split('T')[0]}`;
+      downloadCSV(filteredLogs, exportColumns, filename);
+    } catch (err: any) {
+      console.error('Export error:', err);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const columns: Column<AuditLog>[] = [
     {
       key: 'timestamp',
@@ -145,6 +168,14 @@ export function AuditLogs() {
       <PageHeader
         title={t('admin.auditLogs')}
         description={t('admin.auditLogDescription')}
+        action={{
+          label: t('common.export'),
+          onClick: handleExport,
+          variant: 'ghost',
+          icon: <DownloadIcon className="w-5 h-5" />,
+          disabled: exporting,
+          isLoading: exporting,
+        }}
       />
 
       {/* Filters and Search */}

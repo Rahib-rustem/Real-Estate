@@ -10,7 +10,7 @@ import {
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Card, Input, Skeleton, EditIcon, PlusIcon, SaveIcon } from '../components';
+import { PageHeader, Button, Card, Input, Skeleton, Modal, EditIcon, PlusIcon, SaveIcon } from '../components';
 
 export function RolesPermissions() {
   const { t } = useI18n();
@@ -227,31 +227,39 @@ export function RolesPermissions() {
 
       {/* Create/Edit Modal */}
       {(showCreateModal || showEditModal) && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-bold mb-4">
-              {showEditModal ? t('admin.updateRole') : t('admin.createRole')}
-            </h3>
-            <div className="space-y-4">
-              <Input
-                label={`${t('admin.roleName')} *`}
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                disabled={showEditModal && selectedRole?.name === 'super_admin'}
-                placeholder={t('admin.roleNamePlaceholder')}
-              />
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('common.description')}
-                </label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                  rows={3}
-                  placeholder={t('admin.roleDescriptionPlaceholder')}
-                />
+        <Modal
+          isOpen={showCreateModal || showEditModal}
+          onClose={() => {
+            setShowCreateModal(false);
+            setShowEditModal(false);
+            setSelectedRole(null);
+            setFormData({ name: '', description: '', permissionIds: [] });
+            setError(null);
+          }}
+          title={showEditModal ? t('admin.updateRole') : t('admin.createRole')}
+          size="lg"
+        >
+          <div className="space-y-4">
+            {error && (
+              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
+                <span className="font-medium">{error}</span>
               </div>
+            )}
+            <Input
+              label={`${t('admin.roleName')} *`}
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              disabled={showEditModal && selectedRole?.name === 'super_admin'}
+              placeholder={t('admin.roleNamePlaceholder')}
+            />
+            <Input
+              label={t('common.description')}
+              type="textarea"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              rows={3}
+              placeholder={t('admin.roleDescriptionPlaceholder')}
+            />
 
               {/* Permissions Selection */}
               <div>
@@ -322,8 +330,7 @@ export function RolesPermissions() {
                     : t('admin.selectedPermissionsPlural', { count: formData.permissionIds.length })}
                 </div>
               </div>
-            </div>
-            <div className="mt-6 flex gap-3">
+            <div className="flex gap-3 pt-4">
               <Button
                 variant="primary"
                 onClick={showEditModal ? handleUpdate : handleCreate}
@@ -333,7 +340,7 @@ export function RolesPermissions() {
                 {showEditModal ? t('common.update') : t('common.create')}
               </Button>
               <Button
-                variant="secondary"
+                variant="ghost"
                 onClick={() => {
                   setShowCreateModal(false);
                   setShowEditModal(false);
@@ -347,7 +354,7 @@ export function RolesPermissions() {
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -4,6 +4,42 @@ import { ListingResponse, ListingStatus, AuditLog, AuthResponse, OtpRequestDto, 
 // Re-export types that are used by components
 export type { User } from '@apartments/shared';
 
+// Notification types
+export interface Notification {
+  id: string;
+  type: 'info' | 'success' | 'warning' | 'error';
+  category?: 'listing' | 'user' | 'system' | 'moderation' | 'transaction';
+  title: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+  link?: string;
+  metadata?: Record<string, any>;
+}
+
+// Notification API functions
+export async function getNotifications(): Promise<Notification[]> {
+  const response = await api.get('/admin/notifications');
+  return response.data;
+}
+
+export async function markNotificationAsRead(id: string): Promise<void> {
+  await api.post(`/admin/notifications/${id}/read`);
+}
+
+export async function markAllNotificationsAsRead(): Promise<void> {
+  await api.post('/admin/notifications/read-all');
+}
+
+export async function deleteNotification(id: string): Promise<void> {
+  await api.delete(`/admin/notifications/${id}`);
+}
+
+export async function getUnreadNotificationCount(): Promise<number> {
+  const response = await api.get('/admin/notifications/unread-count');
+  return response.data.count;
+}
+
 const api = axios.create({
   baseURL: '/api',
   headers: {

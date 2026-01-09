@@ -15,7 +15,8 @@ import {
   TransactionAnalytics,
 } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Input, Modal, type Column, ViewIcon, FilterIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon, EditIcon, CheckIcon, XIcon, SaveIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Input, Modal, Tabs, type Column, ViewIcon, FilterIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon, EditIcon, CheckIcon, XIcon, SaveIcon, DownloadIcon } from '../components';
+import { downloadCSV, type ExportColumn } from '../utils/export';
 
 type TabType = 'list' | 'analytics' | 'refunds' | 'disputes';
 
@@ -31,50 +32,16 @@ export function Transactions() {
       />
 
       {/* Tab Navigation */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8">
-          <button
-            onClick={() => setActiveTab('list')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'list'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.transactionsTab')}
-          </button>
-          <button
-            onClick={() => setActiveTab('analytics')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'analytics'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.analyticsTab')}
-          </button>
-          <button
-            onClick={() => setActiveTab('refunds')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'refunds'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.refundsTab')}
-          </button>
-          <button
-            onClick={() => setActiveTab('disputes')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'disputes'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.disputesTab')}
-          </button>
-        </nav>
-      </div>
+      <Tabs
+        tabs={[
+          { id: 'list', label: t('admin.transactionsTab') },
+          { id: 'analytics', label: t('admin.analyticsTab') },
+          { id: 'refunds', label: t('admin.refundsTab') },
+          { id: 'disputes', label: t('admin.disputesTab') },
+        ]}
+        activeTab={activeTab}
+        onChange={(tabId) => setActiveTab(tabId as TabType)}
+      />
 
       {/* Tab Content */}
       {activeTab === 'list' && <TransactionsList />}
@@ -101,6 +68,7 @@ function TransactionsList() {
   });
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [showRefundModal, setShowRefundModal] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     fetchTransactions();
@@ -155,10 +123,60 @@ function TransactionsList() {
     setShowRefundModal(true);
   };
 
+  const exportColumns: ExportColumn<Transaction>[] = [
+    { key: 'createdAt', label: t('common.date'), render: (_, txn) => formatDate(txn.createdAt) },
+    { key: 'id', label: t('admin.transactionId') },
+    { key: 'customer', label: t('admin.user'), render: (_, txn) => `${txn.customer?.profileData?.firstName || ''} ${txn.customer?.mobileNumber || ''}`.trim() },
+    { key: 'amount', label: t('admin.amount'), render: (_, txn) => `${txn.amount} ${txn.currency}` },
+    { key: 'status', label: t('admin.status') },
+    { key: 'listing', label: t('admin.listing'), render: (_, txn) => txn.listing?.title || '-' },
+    { key: 'paymentMethod', label: t('admin.paymentMethod'), render: (_, txn) => txn.paymentMethod || '-' },
+  ];
+
+  async function handleExport() {
+    try {
+      setExporting(true);
+      const allTransactions: Transaction[] = [];
+      let currentPage = 1;
+      let hasMore = true;
+      
+      while (hasMore) {
+        const response = await getAllTransactions({
+          page: currentPage,
+          limit: 100,
+          ...filters,
+        });
+        const pageTransactions = response.data || [];
+        allTransactions.push(...pageTransactions);
+        hasMore = pageTransactions.length === 100 && currentPage < (response.totalPages || 1);
+        currentPage++;
+      }
+      
+      const filename = `transactions-${filters.status || 'all'}-${new Date().toISOString().split('T')[0]}`;
+      downloadCSV(allTransactions, exportColumns, filename);
+    } catch (err: any) {
+      console.error('Export error:', err);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       {/* Filters */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+        <div className="flex justify-end mb-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<DownloadIcon className="w-4 h-4" />}
+            onClick={handleExport}
+            disabled={exporting}
+            isLoading={exporting}
+          >
+            {t('common.export')}
+          </Button>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.status')}</label>
