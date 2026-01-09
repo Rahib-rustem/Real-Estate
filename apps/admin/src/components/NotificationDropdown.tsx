@@ -225,11 +225,23 @@ export function NotificationDropdown({
                   </p>
                   <div className="flex items-center justify-between">
                     <p className="text-xs text-gray-400 font-medium">{formatTime(notification.createdAt)}</p>
-                    {notification.category && (
-                      <Badge variant="gray" size="sm" className="text-xs">
-                        {t(`admin.notificationCategory${notification.category.charAt(0).toUpperCase() + notification.category.slice(1)}` as any)}
-                      </Badge>
-                    )}
+                    {notification.category && (() => {
+                      // Map category to translation key
+                      const categoryMap: Record<string, string> = {
+                        listing: 'admin.notificationCategoryListing',
+                        user: 'admin.notificationCategoryUser',
+                        system: 'admin.notificationCategorySystem',
+                        moderation: 'admin.notificationCategoryModeration',
+                        transaction: 'admin.notificationCategoryTransaction',
+                      };
+                      const translationKey = categoryMap[notification.category] || `admin.notificationCategory${notification.category.charAt(0).toUpperCase() + notification.category.slice(1)}`;
+                      const translated = t(translationKey);
+                      return (
+                        <Badge variant="gray" size="sm" className="text-xs">
+                          {translated}
+                        </Badge>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>

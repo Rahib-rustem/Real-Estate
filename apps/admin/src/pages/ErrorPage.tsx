@@ -10,7 +10,24 @@ interface ErrorPageProps {
 
 export function ErrorPage({ error, resetError }: ErrorPageProps) {
   const navigate = useNavigate();
-  const { t } = useI18n();
+  
+  // Safe translation hook - works even if I18nProvider is not available
+  let t: (key: string, fallback?: string) => string;
+  try {
+    const i18n = useI18n();
+    t = (key: string, fallback?: string) => {
+      try {
+        const translated = i18n.t(key);
+        // If translation returns the key itself, use fallback
+        return translated === key && fallback ? fallback : translated;
+      } catch {
+        return fallback || key;
+      }
+    };
+  } catch (err) {
+    // Fallback if I18nProvider is not available (shouldn't happen now, but safe)
+    t = (key: string, fallback?: string) => fallback || key;
+  }
 
   const handleRefresh = () => {
     if (resetError) {

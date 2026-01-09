@@ -13,7 +13,7 @@ const NOTIFICATION_STORAGE_KEY = 'admin_notifications';
 const NOTIFICATION_LAST_CHECK_KEY = 'admin_notifications_last_check';
 
 export function NotificationButton({ onNotificationClick }: NotificationButtonProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -25,21 +25,92 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   const notificationSoundRef = useRef<HTMLAudioElement | null>(null);
   const isInitialLoadRef = useRef(true);
 
-  // Load persisted notifications on mount
+  // Helper function to check if a string is a translation key (starts with admin. or common.)
+  const isTranslationKey = (str: string): boolean => {
+    return str.startsWith('admin.') || str.startsWith('common.');
+  };
+
+  // Helper function to check if a string contains placeholder variables
+  const hasPlaceholders = (str: string): boolean => {
+    return /\{\{[a-zA-Z0-9_]+\}\}/.test(str);
+  };
+
+  // Re-translate notifications if they contain raw translation keys or placeholders
+  const retranslateNotifications = useCallback((notifs: Notification[]): Notification[] => {
+    return notifs.map(notif => {
+      let newTitle = notif.title;
+      let newMessage = notif.message;
+
+      // If title is a translation key, re-translate it
+      if (isTranslationKey(notif.title)) {
+        newTitle = t(notif.title);
+      }
+
+      // If message is a translation key, re-translate it with params
+      if (isTranslationKey(notif.message)) {
+        const params = notif.metadata?.translationParams || {};
+        newMessage = t(notif.message, params);
+      }
+      // If message contains placeholders (like {{title}} or {{count}}), re-translate it
+      else if (hasPlaceholders(notif.message) && notif.metadata?.translationKey) {
+        const params = notif.metadata?.translationParams || {};
+        newMessage = t(notif.metadata.translationKey, params);
+      }
+
+      return {
+        ...notif,
+        title: newTitle,
+        message: newMessage,
+      };
+    });
+  }, [t]);
+
+  // Load persisted notifications on mount and re-translate if needed
   useEffect(() => {
     const stored = localStorage.getItem(NOTIFICATION_STORAGE_KEY);
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
-        setNotifications(parsed);
-        const unread = parsed.filter((n: Notification) => !n.read).length;
-        setUnreadCount(unread);
-        previousUnreadCountRef.current = unread;
+        // Check if any notification has raw translation keys or placeholders
+        const hasRawKeys = parsed.some((n: Notification) => 
+          isTranslationKey(n.title) || 
+          isTranslationKey(n.message) || 
+          hasPlaceholders(n.title) || 
+          hasPlaceholders(n.message)
+        );
+        
+        if (hasRawKeys) {
+          // Clear cache with raw keys - fresh notifications will be loaded by loadInitialNotifications
+          console.log('Clearing notification cache with raw translation keys');
+          localStorage.removeItem(NOTIFICATION_STORAGE_KEY);
+        } else {
+          // Re-translate notifications if needed (for language changes)
+          const retranslated = retranslateNotifications(parsed);
+          setNotifications(retranslated);
+          const unread = retranslated.filter((n: Notification) => !n.read).length;
+          setUnreadCount(unread);
+          previousUnreadCountRef.current = unread;
+          // Update localStorage with re-translated notifications
+          localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(retranslated));
+        }
       } catch (err) {
         console.error('Error loading stored notifications:', err);
+        // Clear corrupted cache - fresh notifications will be loaded by loadInitialNotifications
+        localStorage.removeItem(NOTIFICATION_STORAGE_KEY);
       }
     }
-  }, []);
+    // Fresh notifications will be loaded by loadInitialNotifications effect below
+  }, [retranslateNotifications]);
+
+  // Re-translate notifications when language changes
+  useEffect(() => {
+    if (notifications.length > 0) {
+      const retranslated = retranslateNotifications(notifications);
+      if (JSON.stringify(retranslated) !== JSON.stringify(notifications)) {
+        setNotifications(retranslated);
+      }
+    }
+  }, [language, retranslateNotifications]);
 
   // Persist notifications to localStorage
   useEffect(() => {
@@ -198,8 +269,12 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
           title: t('admin.newListingApproved'),
           message: t('admin.listingApprovedMessage', { title: 'Beautiful Apartment' }),
           read: false,
-          createdAt: new Date(Date.now() - 5 * 60000).toISOString(),
+          createdAt: new Date(Date.now() - 41 * 60000).toISOString(),
           link: '/listings',
+          metadata: { 
+            translationKey: 'admin.listingApprovedMessage',
+            translationParams: { title: 'Beautiful Apartment' } 
+          },
         },
         {
           id: '2',
@@ -208,8 +283,12 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
           title: t('admin.pendingModeration'),
           message: t('admin.pendingModerationMessage', { count: 5 }),
           read: false,
-          createdAt: new Date(Date.now() - 15 * 60000).toISOString(),
+          createdAt: new Date(Date.now() - 51 * 60000).toISOString(),
           link: '/moderation-queue',
+          metadata: { 
+            translationKey: 'admin.pendingModerationMessage',
+            translationParams: { count: 5 } 
+          },
         },
         {
           id: '3',
@@ -227,8 +306,12 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
           title: t('admin.transactionFailed'),
           message: t('admin.transactionFailedMessage', { id: '12345' }),
           read: false,
-          createdAt: new Date(Date.now() - 45 * 60000).toISOString(),
+          createdAt: new Date(Date.now() - 1 * 3600000).toISOString(),
           link: '/transactions',
+          metadata: { 
+            translationKey: 'admin.transactionFailedMessage',
+            translationParams: { id: '12345' } 
+          },
         },
         {
           id: '5',

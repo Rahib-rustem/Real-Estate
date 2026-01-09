@@ -270,15 +270,15 @@ function AppContent() {
 
 function App() {
   return (
-    <ErrorBoundary>
-      <I18nProvider>
+    <I18nProvider>
+      <ErrorBoundary>
         <AuthProvider>
           <ToastProvider>
             <AppContent />
           </ToastProvider>
         </AuthProvider>
-      </I18nProvider>
-    </ErrorBoundary>
+      </ErrorBoundary>
+    </I18nProvider>
   );
 }
 
