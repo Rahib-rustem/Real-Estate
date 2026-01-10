@@ -16,7 +16,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000, // 10 seconds - sufficient for API responses
+  timeout: 30000, // 30 seconds - increased for slow API responses
   // Enable HTTP keep-alive for connection reuse
   maxRedirects: 5,
   validateStatus: (status) => status < 500, // Don't throw on 4xx errors

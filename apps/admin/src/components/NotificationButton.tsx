@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useI18n } from '../contexts/I18nContext';
 import { NotificationDropdown, type Notification } from './NotificationDropdown';
 import { BellIcon } from './icons';
-import { useNotificationWebSocket } from '../hooks/useNotificationWebSocket';
+import { useNotificationSocketIO } from '../hooks/useNotificationSocketIO';
 import * as api from '../lib/api';
 
 interface NotificationButtonProps {
@@ -121,19 +121,28 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
 
   // Handle new notification from WebSocket
   const handleNewNotification = useCallback((notification: Notification) => {
+    console.log('🔔 [NotificationButton] Received new notification via WebSocket:', notification);
     setNotifications(prev => {
       // Avoid duplicates
       const exists = prev.find(n => n.id === notification.id);
-      if (exists) return prev;
+      if (exists) {
+        console.log('⚠️ [NotificationButton] Duplicate notification ignored:', notification.id);
+        return prev;
+      }
 
       const updated = [notification, ...prev].sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
+      console.log('✅ [NotificationButton] Added notification, total:', updated.length);
       return updated;
     });
 
     if (!notification.read) {
-      setUnreadCount(prev => prev + 1);
+      setUnreadCount(prev => {
+        const newCount = prev + 1;
+        console.log('📊 [NotificationButton] Unread count updated:', newCount);
+        return newCount;
+      });
       setHasNewNotifications(true);
       playNotificationSound();
 
@@ -194,14 +203,36 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     reconnect,
     markAsRead: wsMarkAsRead,
     markAllAsRead: wsMarkAllAsRead,
-  } = useNotificationWebSocket({
+  } = useNotificationSocketIO({
     enabled: true,
     onNotification: handleNewNotification,
     onNotificationRead: handleNotificationRead,
     onNotificationDeleted: handleNotificationDeleted,
     onUnreadCountUpdate: handleUnreadCountUpdate,
     onError: handleWebSocketError,
+    onOpen: () => {
+      console.log('✅ [NotificationButton] WebSocket connected');
+    },
+    onClose: () => {
+      console.log('⚠️ [NotificationButton] WebSocket disconnected');
+    },
   });
+
+  // Log WebSocket connection status - ALWAYS VISIBLE
+  useEffect(() => {
+    const status = isConnected ? '✅ Connected' : isConnecting ? '🔄 Connecting...' : '❌ Disconnected';
+    console.log(`%c🔌 [NotificationButton] WebSocket status: ${status}`, 
+      isConnected ? 'color: green; font-weight: bold; font-size: 14px;' : 
+      isConnecting ? 'color: blue; font-weight: bold; font-size: 14px;' : 
+      'color: red; font-weight: bold; font-size: 14px;');
+    
+    // Also log to help user debug
+    if (!isConnected && !isConnecting) {
+      console.warn('⚠️ [NotificationButton] WebSocket is disconnected. Notifications will be loaded via API polling.');
+      console.warn('💡 To enable WebSocket: Check browser console for connection errors and verify auth token exists.');
+      console.warn('💡 Check API server logs to see if WebSocket gateway is running.');
+    }
+  }, [isConnected, isConnecting]);
 
   // Load initial notifications from API
   useEffect(() => {
@@ -211,11 +242,16 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     }
   }, []);
 
-  // Check for new notifications when WebSocket connects
+  // Check for new notifications when WebSocket connects (only once)
+  const hasSyncedOnConnectRef = useRef(false);
   useEffect(() => {
-    if (isConnected && !isInitialLoadRef.current) {
-      // WebSocket connected, sync with server
+    if (isConnected && !hasSyncedOnConnectRef.current) {
+      // WebSocket connected, sync with server (only once)
+      hasSyncedOnConnectRef.current = true;
       loadInitialNotifications();
+    } else if (!isConnected) {
+      // Reset when disconnected so we sync again on next connect
+      hasSyncedOnConnectRef.current = false;
     }
   }, [isConnected]);
 
@@ -257,87 +293,43 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       setLoading(true);
       setError(null);
 
-      // TODO: Replace with actual API call
-      // const data = await api.getNotifications();
+      // Load notifications from API
+      console.log('🔔 Loading notifications from API...');
+      const data = await api.getNotifications();
+      console.log('📬 Received notifications from API:', data?.length || 0, 'notifications');
       
-      // For now, using enhanced mock data
-      const mockNotifications: Notification[] = [
-        {
-          id: '1',
-          type: 'success',
-          category: 'listing',
-          title: t('admin.newListingApproved'),
-          message: t('admin.listingApprovedMessage', { title: 'Beautiful Apartment' }),
-          read: false,
-          createdAt: new Date(Date.now() - 41 * 60000).toISOString(),
-          link: '/listings',
-          metadata: { 
-            translationKey: 'admin.listingApprovedMessage',
-            translationParams: { title: 'Beautiful Apartment' } 
-          },
-        },
-        {
-          id: '2',
-          type: 'warning',
-          category: 'moderation',
-          title: t('admin.pendingModeration'),
-          message: t('admin.pendingModerationMessage', { count: 5 }),
-          read: false,
-          createdAt: new Date(Date.now() - 51 * 60000).toISOString(),
-          link: '/moderation-queue',
-          metadata: { 
-            translationKey: 'admin.pendingModerationMessage',
-            translationParams: { count: 5 } 
-          },
-        },
-        {
-          id: '3',
-          type: 'info',
-          category: 'system',
-          title: t('admin.systemUpdate'),
-          message: t('admin.systemUpdateMessage'),
-          read: true,
-          createdAt: new Date(Date.now() - 2 * 3600000).toISOString(),
-        },
-        {
-          id: '4',
-          type: 'error',
-          category: 'transaction',
-          title: t('admin.transactionFailed'),
-          message: t('admin.transactionFailedMessage', { id: '12345' }),
-          read: false,
-          createdAt: new Date(Date.now() - 1 * 3600000).toISOString(),
-          link: '/transactions',
-          metadata: { 
-            translationKey: 'admin.transactionFailedMessage',
-            translationParams: { id: '12345' } 
-          },
-        },
-        {
-          id: '5',
-          type: 'success',
-          category: 'user',
-          title: t('admin.newUserRegistered'),
-          message: t('admin.newUserRegisteredMessage'),
-          read: true,
-          createdAt: new Date(Date.now() - 24 * 3600000).toISOString(),
-          link: '/users',
-        },
-      ];
-
-      setNotifications(mockNotifications);
-      const unread = mockNotifications.filter(n => !n.read).length;
-      setUnreadCount(unread);
-      previousUnreadCountRef.current = unread;
-
-      localStorage.setItem(NOTIFICATION_LAST_CHECK_KEY, new Date().toISOString());
+      if (data && Array.isArray(data)) {
+        // Use real API data (even if empty array)
+        console.log('✅ Setting notifications:', data.length);
+        setNotifications(data);
+        const unread = data.filter((n: Notification) => !n.read).length;
+        setUnreadCount(unread);
+        previousUnreadCountRef.current = unread;
+        localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(NOTIFICATION_LAST_CHECK_KEY, new Date().toISOString());
+      } else {
+        // No notifications or invalid response
+        console.warn('⚠️ Invalid notification data received:', data);
+        setNotifications([]);
+        setUnreadCount(0);
+        previousUnreadCountRef.current = 0;
+        localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify([]));
+        localStorage.setItem(NOTIFICATION_LAST_CHECK_KEY, new Date().toISOString());
+      }
+      
     } catch (err: any) {
-      console.error('Error loading notifications:', err);
+      console.error('❌ Error loading notifications:', err);
+      console.error('Error details:', err.response?.data || err.message);
       setError(err.message || t('errors.generic'));
+      // Set empty notifications on error
+      setNotifications([]);
+      setUnreadCount(0);
+      previousUnreadCountRef.current = 0;
     } finally {
       setLoading(false);
     }
   };
+
 
   const handleMarkAsRead = useCallback(
     async (id: string) => {
@@ -433,6 +425,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         aria-label={t('admin.notifications')}
         aria-expanded={isOpen}
         aria-haspopup="true"
+        title={`Notifications${isConnected ? ' (WebSocket Connected)' : isConnecting ? ' (Connecting...)' : ' (WebSocket Disconnected - Using Polling)'}`}
       >
         <BellIcon
           className={`
@@ -441,16 +434,21 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
           ${!isConnected && !isConnecting ? 'opacity-50' : ''}
         `}
         />
-        {!isConnected && !isConnecting && (
+        {/* WebSocket connection indicator */}
+        {isConnected ? (
           <span
-            className="absolute top-0 right-0 w-2 h-2 bg-gray-400 rounded-full ring-2 ring-white opacity-50"
-            title={t('admin.websocketNotAvailable')}
+            className="absolute top-0 right-0 w-2 h-2 bg-green-500 rounded-full ring-2 ring-white"
+            title="WebSocket Connected"
           />
-        )}
-        {isConnecting && (
+        ) : isConnecting ? (
           <span
             className="absolute top-0 right-0 w-2 h-2 bg-blue-500 rounded-full ring-2 ring-white animate-pulse"
-            title={t('admin.connecting')}
+            title="Connecting to WebSocket..."
+          />
+        ) : (
+          <span
+            className="absolute top-0 right-0 w-2 h-2 bg-gray-400 rounded-full ring-2 ring-white opacity-50"
+            title="WebSocket Disconnected - Using Polling"
           />
         )}
         {unreadCount > 0 && (

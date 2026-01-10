@@ -31,30 +31,59 @@ export class ProfanityDetectionService implements OnModuleInit {
 
   private async initializeFilter() {
     try {
-      // bad-words is a CommonJS module that may have compatibility issues
-      // Use a try-catch wrapper to handle the import gracefully
+      // bad-words is an ES module that has compatibility issues with NestJS/TypeScript
+      // Try multiple import strategies to handle different module systems
       let Filter: any;
       
       try {
-        // Try dynamic import first (works in ESM)
+        // Strategy 1: Try dynamic import (works in ESM environments)
         const badWordsModule = await import('bad-words');
-        Filter = badWordsModule.default || badWordsModule;
+        Filter = badWordsModule.default || badWordsModule.Filter || badWordsModule;
+        
+        // If it's a namespace, try to get the default export
+        if (typeof Filter === 'object' && Filter !== null && !Filter.prototype) {
+          Filter = Filter.default || Filter.Filter || Filter;
+        }
       } catch (importError: any) {
-        // If dynamic import fails, try using require (works in CommonJS)
-        // This requires the module to be available at runtime
+        // Strategy 2: Try using createRequire (works in Node.js with ESM support)
         try {
-          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const { createRequire } = await import('module');
+          // Use __dirname or process.cwd() as fallback (avoid import.meta.url for compatibility)
+          const requirePath = typeof __dirname !== 'undefined' ? __dirname : process.cwd();
+          const require = createRequire(requirePath + '/package.json');
           Filter = require('bad-words');
           if (Filter.default) {
             Filter = Filter.default;
           }
         } catch (requireError: any) {
-          throw new Error(`Both import and require failed: ${importError.message} / ${requireError.message}`);
+          // Strategy 3: Try direct require (works in CommonJS)
+          try {
+            // eslint-disable-next-line @typescript-eslint/no-var-requires
+            Filter = require('bad-words');
+            if (Filter.default) {
+              Filter = Filter.default;
+            }
+          } catch (directRequireError: any) {
+            // All methods failed - throw descriptive error
+            throw new Error(
+              `All import methods failed. ` +
+              `Import: ${importError.message}. ` +
+              `CreateRequire: ${requireError.message}. ` +
+              `DirectRequire: ${directRequireError.message}`
+            );
+          }
         }
       }
 
-      // Initialize the filter
-      this.filter = typeof Filter === 'function' ? new Filter() : Filter;
+      // Initialize the filter - handle both class and instance
+      if (typeof Filter === 'function') {
+        this.filter = new Filter();
+      } else if (Filter && typeof Filter.isProfane === 'function') {
+        // Already an instance
+        this.filter = Filter;
+      } else {
+        throw new Error('Filter is not a valid class or instance');
+      }
 
       // Add Azerbaijani profanity and inappropriate words
       this.addAzerbaijaniWords();

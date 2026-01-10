@@ -37,6 +37,7 @@ export * from './entities/user-suspension.entity';
 export * from './entities/user-communication.entity';
 export * from './entities/residential-complex.entity';
 export * from './entities/newsletter-subscriber.entity';
+export * from './entities/admin-notification.entity';
 
 // Explicitly export enum and entity for better TypeScript support
 export { JoinRequestStatus, AgencyJoinRequest } from './entities/agency-join-request.entity';
@@ -54,4 +55,5 @@ export { ActivityType, UserActivityLog } from './entities/user-activity-log.enti
 export { SuspensionType, SuspensionReason, UserSuspension } from './entities/user-suspension.entity';
 export { CommunicationType, CommunicationStatus, UserCommunication } from './entities/user-communication.entity';
 export { NewsletterSubscriber } from './entities/newsletter-subscriber.entity';
+export { NotificationType, NotificationCategory, AdminNotification } from './entities/admin-notification.entity';
 

@@ -11,7 +11,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000, // 10 seconds - faster timeout for better UX
+  timeout: 30000, // 30 seconds - increased for slow API responses
 });
 
 // Add auth token to requests

@@ -52,7 +52,7 @@ import { ImageValidationService } from './services/image-validation.service';
     forwardRef(() => AgenciesModule), // Import AgenciesModule to use AgenciesService
     forwardRef(() => AdminModule), // Import AdminModule to use AdminService for super admin checks
     forwardRef(() => ResidentialComplexesModule), // Import ResidentialComplexesModule to use ResidentialComplexesService
-    NotificationModule, // Import NotificationModule to send rejection notifications
+    forwardRef(() => NotificationModule), // Import NotificationModule to send notifications and WebSocket gateway
   ],
   controllers: [ListingsController],
   providers: [

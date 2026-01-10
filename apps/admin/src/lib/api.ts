@@ -19,16 +19,27 @@ export interface Notification {
 
 // Notification API functions
 export async function getNotifications(): Promise<Notification[]> {
-  const response = await api.get('/admin/notifications');
-  return response.data;
+  try {
+    console.log('🔔 Calling /admin/notifications API...');
+    const response = await api.get('/admin/notifications');
+    console.log('📬 API Response:', response.data);
+    // API returns { notifications: [...], total: ... }
+    const notifications = response.data.notifications || response.data || [];
+    console.log('✅ Extracted notifications:', notifications.length);
+    return notifications;
+  } catch (error: any) {
+    console.error('❌ Error calling getNotifications API:', error);
+    console.error('Error response:', error.response?.data);
+    throw error;
+  }
 }
 
 export async function markNotificationAsRead(id: string): Promise<void> {
-  await api.post(`/admin/notifications/${id}/read`);
+  await api.put(`/admin/notifications/${id}/read`);
 }
 
 export async function markAllNotificationsAsRead(): Promise<void> {
-  await api.post('/admin/notifications/read-all');
+  await api.put('/admin/notifications/read-all');
 }
 
 export async function deleteNotification(id: string): Promise<void> {
@@ -45,6 +56,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 30000, // 30 seconds - increased for slow API responses
 });
 
 // Add auth token to requests

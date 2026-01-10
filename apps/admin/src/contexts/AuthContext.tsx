@@ -101,6 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('authToken', response.accessToken);
     localStorage.setItem('refreshToken', response.refreshToken);
     
+    // Dispatch custom event to notify WebSocket hook of token change
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('authTokenChanged'));
+    }
+    
     // Set user state
     setUser(response.user);
     setIsAdmin(true); // If login succeeds, user is admin

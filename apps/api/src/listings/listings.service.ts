@@ -29,6 +29,8 @@ import { ListingExpirationService } from './services/listing-expiration.service'
 import { PromotionService } from './services/promotion.service';
 import { ResidentialComplexesService } from '../residential-complexes/residential-complexes.service';
 import { NotificationService } from '../notifications/notification.service';
+import { AdminNotificationService } from '../notifications/admin-notification.service';
+import { NotificationGateway } from '../notifications/notification.gateway';
 
 @Injectable()
 export class ListingsService {
@@ -59,6 +61,10 @@ export class ListingsService {
     @Inject(forwardRef(() => ResidentialComplexesService))
     private residentialComplexesService: ResidentialComplexesService,
     private readonly notificationService: NotificationService,
+    @Inject(forwardRef(() => AdminNotificationService))
+    private readonly adminNotificationService: AdminNotificationService,
+    @Inject(forwardRef(() => NotificationGateway))
+    private readonly notificationGateway: NotificationGateway,
   ) {}
 
   /**
@@ -433,6 +439,27 @@ export class ListingsService {
         console.error('Error sending rejection notification:', error);
       }
 
+      // Create admin notification for rejected listing
+      try {
+        const notification = await this.adminNotificationService.createNotification({
+          type: 'warning',
+          category: 'moderation',
+          title: 'Elan avtomatik rədd edildi',
+          message: `"${savedListing.title || 'Başlıqsız elan'}" adlı elan avtomatik rədd edildi: ${rejectionReason}`,
+          link: `/listings/${savedListing.id}`,
+          metadata: {
+            listingId: savedListing.id,
+            ownerId: userId,
+            action: 'listing.auto_rejected',
+            reason: rejectionReason,
+          },
+        });
+        await this.notificationGateway.broadcastNotification(notification);
+        console.log(`✅ Admin notification created for rejected listing ${savedListing.id}`);
+      } catch (error) {
+        console.error('❌ Error creating admin notification for rejected listing:', error);
+      }
+
       // Log to audit log - ensure it's saved properly
       try {
         const auditLog = await this.adminService.logAction(
@@ -496,6 +523,31 @@ export class ListingsService {
         console.log(`✅ Audit log created for pending listing ${savedListing.id}:`, auditLog.id);
       } catch (error) {
         console.error('❌ Error logging listing creation to audit log:', error);
+      }
+
+      // Create admin notification for new listing
+      try {
+        console.log(`📢 Creating admin notification for pending listing ${savedListing.id}...`);
+        const notification = await this.adminNotificationService.notifyNewListing(
+          savedListing.id,
+          savedListing.title || 'Başlıqsız elan',
+          userId,
+        );
+        
+        console.log(`✅ Admin notification created: ${notification.id} for listing ${savedListing.id}`);
+        
+        // Broadcast notification via WebSocket to all connected admins
+        try {
+          await this.notificationGateway.broadcastNotification(notification);
+          console.log(`📡 Notification broadcasted via WebSocket for listing ${savedListing.id}`);
+        } catch (wsError: any) {
+          console.warn(`⚠️ WebSocket broadcast failed (notification still saved):`, wsError.message);
+          // Don't fail - notification is saved in DB, admins will see it on refresh
+        }
+      } catch (error: any) {
+        console.error('❌ Error creating admin notification:', error);
+        console.error('Error details:', error.message, error.stack);
+        // Don't fail listing creation if notification fails
       }
     }
 

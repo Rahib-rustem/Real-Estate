@@ -243,43 +243,76 @@ export function useCreateListing() {
   };
 
   const completeListingCreation = async (cleanPayload: any) => {
+    let listing: any = null;
+    let listingCreated = false;
+    let imageUploadErrors: string[] = [];
+    
     try {
       setLoading(true);
       setError(null);
       
-      const listing = await createListing(cleanPayload);
+      // Create listing first
+      listing = await createListing(cleanPayload);
+      listingCreated = true;
       console.log('✅ Listing created:', listing.id, 'Status:', listing.status);
       
       if (formData.images && formData.images.length > 0) {
         try {
           for (let i = 0; i < formData.images.length; i++) {
             const imageFile = formData.images[i];
-            const uploadData = await generateUploadUrl(
-              listing.id,
-              MediaType.IMAGE,
-              imageFile.type
-            );
-            await uploadFileToS3(uploadData.uploadUrl, imageFile);
             try {
-              await completeMediaUpload({
-                listingId: listing.id,
-                mediaId: uploadData.id,
-                isPrimary: i === 0,
-              });
-            } catch (completeError: any) {
-              const errorMessage = completeError.response?.data?.messageAz || 
-                                  completeError.response?.data?.message || 
-                                  'Şəkillər yüklənərkən xəta baş verdi.';
-              console.error('Error completing media upload:', completeError);
-              showToast(errorMessage, 'error');
-              if (completeError.response?.status === 400) {
-                throw completeError;
+              const uploadData = await generateUploadUrl(
+                listing.id,
+                MediaType.IMAGE,
+                imageFile.type
+              );
+              await uploadFileToS3(uploadData.uploadUrl, imageFile);
+              try {
+                await completeMediaUpload({
+                  listingId: listing.id,
+                  mediaId: uploadData.id,
+                  isPrimary: i === 0,
+                });
+              } catch (completeError: any) {
+                const errorMessage = completeError.response?.data?.messageAz || 
+                                    completeError.response?.data?.message || 
+                                    'Şəkil yüklənərkən xəta baş verdi.';
+                console.error(`Error completing media upload for image ${i + 1}:`, completeError);
+                imageUploadErrors.push(`Şəkil ${i + 1}: ${errorMessage}`);
+                // Don't throw - continue with other images
               }
+            } catch (uploadError: any) {
+              // Handle network errors specifically
+              if (uploadError.code === 'ERR_NETWORK' || uploadError.message === 'Network Error') {
+                const networkErrorMsg = 'Şəbəkə xətası: API server ilə əlaqə qurula bilmədi. Zəhmət olmasa internet bağlantınızı yoxlayın.';
+                console.error(`❌ Network error uploading image ${i + 1}:`, uploadError);
+                imageUploadErrors.push(`Şəkil ${i + 1}: ${networkErrorMsg}`);
+              } else {
+                const errorMessage = uploadError.response?.data?.messageAz || 
+                                    uploadError.response?.data?.message || 
+                                    'Şəkil yüklənərkən xəta baş verdi.';
+                console.error(`Error uploading image ${i + 1}:`, uploadError);
+                imageUploadErrors.push(`Şəkil ${i + 1}: ${errorMessage}`);
+              }
+              // Don't throw - continue with other images
             }
           }
+          
+          // If some images failed, show warning but don't fail the whole process
+          if (imageUploadErrors.length > 0) {
+            showToast(
+              `Elan yaradıldı, lakin bəzi şəkillər yüklənə bilmədi: ${imageUploadErrors.join('; ')}`,
+              'warning'
+            );
+          }
         } catch (uploadError: any) {
-          console.error('Error uploading images:', uploadError);
-          throw uploadError;
+          // Only throw if it's a critical error that prevents all uploads
+          console.error('Critical error during image upload:', uploadError);
+          // Don't throw - listing is already created, just show warning
+          showToast(
+            'Elan yaradıldı, lakin şəkillər yüklənə bilmədi. Daha sonra şəkilləri əlavə edə bilərsiniz.',
+            'warning'
+          );
         }
       }
       
@@ -333,7 +366,46 @@ export function useCreateListing() {
       console.error('❌ Error creating listing:', err);
       console.error('❌ Error response:', err.response?.data);
       
-      // Extract error message from various possible locations
+      // Check if listing was already created (partial success)
+      // Capture variables before checking to avoid scope issues
+      const wasListingCreated = listingCreated;
+      const createdListing = listing;
+      
+      if (wasListingCreated && createdListing) {
+        // Listing was created but something else failed
+        const errorMessage = 
+          err.response?.data?.messageAz || 
+          err.response?.data?.message || 
+          err.message || 
+          'Elan yaradıldı, lakin bəzi əməliyyatlar tamamlanmadı.';
+        
+        const errorText = Array.isArray(errorMessage) 
+          ? errorMessage.join(', ') 
+          : errorMessage;
+        
+        console.warn('⚠️ Partial success - listing created but error occurred:', errorText);
+        showToast(
+          'Elan yaradıldı, lakin bəzi əməliyyatlar tamamlanmadı. Zəhmət olmasa elanı yoxlayın.',
+          'warning'
+        );
+        
+        // Still show success message and redirect
+        if (createdListing.status === 'pending') {
+          showToast(
+            'Elanınız yaradıldı və moderator təsdiqinə göndərildi.',
+            'success'
+          );
+        }
+        
+        // Still redirect to home after delay
+        setTimeout(() => {
+          router.push('/');
+        }, 3000);
+        setLoading(false);
+        return;
+      }
+      
+      // Listing creation failed completely
       const errorMessage = 
         err.response?.data?.messageAz || 
         err.response?.data?.message || 
