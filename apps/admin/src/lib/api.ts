@@ -18,15 +18,24 @@ export interface Notification {
 }
 
 // Notification API functions
-export async function getNotifications(): Promise<Notification[]> {
+export async function getNotifications(options?: { limit?: number; offset?: number; read?: boolean; category?: string }): Promise<{ notifications: Notification[]; total: number }> {
   try {
     console.log('🔔 Calling /admin/notifications API...');
-    const response = await api.get('/admin/notifications');
+    const params = new URLSearchParams();
+    if (options?.limit) params.append('limit', options.limit.toString());
+    if (options?.offset) params.append('offset', options.offset.toString());
+    if (options?.read !== undefined) params.append('read', options.read.toString());
+    if (options?.category) params.append('category', options.category);
+    
+    const queryString = params.toString();
+    const url = `/admin/notifications${queryString ? `?${queryString}` : ''}`;
+    const response = await api.get(url);
     console.log('📬 API Response:', response.data);
     // API returns { notifications: [...], total: ... }
-    const notifications = response.data.notifications || response.data || [];
-    console.log('✅ Extracted notifications:', notifications.length);
-    return notifications;
+    return {
+      notifications: response.data.notifications || [],
+      total: response.data.total || 0,
+    };
   } catch (error: any) {
     console.error('❌ Error calling getNotifications API:', error);
     console.error('Error response:', error.response?.data);
@@ -301,9 +310,16 @@ export async function getAuditLogs(
   entityType?: string,
   entityId?: string,
   limit?: number,
-): Promise<AuditLog[]> {
+  page?: number,
+): Promise<{
+  data: AuditLog[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
   const response = await api.get('/admin/audit-logs', {
-    params: { entityType, entityId, limit },
+    params: { entityType, entityId, limit, page },
   });
   return response.data;
 }

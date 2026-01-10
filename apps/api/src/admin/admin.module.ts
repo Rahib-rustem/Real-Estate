@@ -29,6 +29,8 @@ import {
   UserSuspension,
   UserCommunication,
   Promotion,
+  Agency,
+  Media,
 } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
 import { NotificationModule } from '../notifications/notification.module';
@@ -73,6 +75,8 @@ import { NotificationsAdminController } from './controllers/notifications-admin.
       UserSuspension,
       UserCommunication,
       Promotion,
+      Agency,
+      Media,
     ]),
     forwardRef(() => ListingsModule),
     NotificationModule,

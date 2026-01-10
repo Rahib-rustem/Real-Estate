@@ -14,11 +14,15 @@ import {
   UserActivityLog,
   Promotion,
   Refund,
+  Agency,
+  Media,
 } from '@apartments/database';
 import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse, TransactionStatus } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
 import { ListingExpirationService } from '../listings/services/listing-expiration.service';
 import { NotificationService } from '../notifications/notification.service';
+import { AdminNotificationService } from '../notifications/admin-notification.service';
+import { NotificationGateway } from '../notifications/notification.gateway';
 
 @Injectable()
 export class AdminService {
@@ -47,8 +51,14 @@ export class AdminService {
     private promotionRepository: Repository<Promotion>,
     @InjectRepository(Refund)
     private refundRepository: Repository<Refund>,
+    @InjectRepository(Agency)
+    private agenciesRepository: Repository<Agency>,
+    @InjectRepository(Media)
+    private mediaRepository: Repository<Media>,
     private readonly listingExpirationService: ListingExpirationService,
     private readonly notificationService: NotificationService,
+    private readonly adminNotificationService: AdminNotificationService,
+    private readonly notificationGateway: NotificationGateway,
   ) {}
 
   async approveListing(listingId: string, adminId: string, comment?: string): Promise<Listing> {
@@ -70,6 +80,24 @@ export class AdminService {
       comment,
       previousStatus,
     });
+
+    // Create admin notification for listing approval
+    try {
+      const notification = await this.adminNotificationService.notifyListingApproved(
+        listingId,
+        updated.title || 'Başlıqsız elan',
+      );
+      
+      // Broadcast notification via WebSocket
+      try {
+        await this.notificationGateway.broadcastNotification(notification);
+      } catch (wsError: any) {
+        console.warn(`⚠️ WebSocket broadcast failed for approval notification:`, wsError.message);
+      }
+    } catch (error: any) {
+      console.error('❌ Error creating approval notification:', error);
+      // Don't fail approval if notification fails
+    }
 
     return updated;
   }
@@ -97,11 +125,30 @@ export class AdminService {
       actionType: 'manual_rejection',
     });
 
-    // Send notification to user
+    // Send notification to user (customer notification)
     try {
       await this.notificationService.sendListingRejectedNotification(updated.id, reason);
     } catch (error) {
-      console.error('Error sending rejection notification:', error);
+      console.error('Error sending rejection notification to user:', error);
+    }
+
+    // Create admin notification for listing rejection
+    try {
+      const notification = await this.adminNotificationService.notifyListingRejected(
+        listingId,
+        updated.title || 'Başlıqsız elan',
+        reason,
+      );
+      
+      // Broadcast notification via WebSocket
+      try {
+        await this.notificationGateway.broadcastNotification(notification);
+      } catch (wsError: any) {
+        console.warn(`⚠️ WebSocket broadcast failed for rejection notification:`, wsError.message);
+      }
+    } catch (error: any) {
+      console.error('❌ Error creating rejection notification:', error);
+      // Don't fail rejection if notification fails
     }
 
     return updated;
@@ -235,18 +282,80 @@ export class AdminService {
     payload?: Record<string, any>,
   ): Promise<AuditLog> {
     try {
-      const log = this.auditLogsRepository.create({
-        actorId,
-        action,
-        entityType,
-        entityId,
-        payload,
-        timestamp: new Date(),
-      });
+      // Check if new columns exist (migration has been run)
+      const columnCheck = await this.auditLogsRepository.query(`
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'audit_logs' 
+        AND column_name = 'module'
+      `);
+      
+      const hasNewColumns = columnCheck.length > 0;
+      
+      // Map action string to enum value (with fallback)
+      const actionEnumMap: Record<string, string> = {
+        'approved': 'approved',
+        'rejected': 'rejected',
+        'created': 'created',
+        'updated': 'updated',
+        'deleted': 'deleted',
+      };
+      
+      const actionEnum = actionEnumMap[action.toLowerCase()] || 'created';
+      
+      // Map entityType to module
+      const moduleMap: Record<string, string> = {
+        'listing': 'listings',
+        'user': 'users',
+        'customer': 'users',
+        'agency': 'agencies',
+        'admin': 'admin_users',
+        'admin_user': 'admin_users',
+        'role': 'roles',
+        'permission': 'permissions',
+      };
+      
+      const module = moduleMap[entityType.toLowerCase()] || 'other';
+      
+      if (hasNewColumns) {
+        // Use new schema with enum types
+        const log = this.auditLogsRepository.create({
+          module: module as any,
+          actorType: 'admin' as any,
+          actorId,
+          action: actionEnum as any,
+          entityType,
+          entityId,
+          payload,
+          metadata: payload,
+        } as any);
 
-      const saved = await this.auditLogsRepository.save(log);
-      console.log(`✅ Audit log saved: ${action} on ${entityType} ${entityId} by ${actorId}`);
-      return saved;
+        const saved = await this.auditLogsRepository.save(log);
+        console.log(`✅ Audit log saved: ${action} on ${entityType} ${entityId} by ${actorId}`);
+        // TypeORM save() can return array or single entity, ensure we return single
+        return Array.isArray(saved) ? saved[0] : saved;
+      } else {
+        // Use old schema with raw SQL
+        const timestampCheck = await this.auditLogsRepository.query(`
+          SELECT column_name 
+          FROM information_schema.columns 
+          WHERE table_name = 'audit_logs' 
+          AND (column_name = 'created_at' OR column_name = 'timestamp')
+        `);
+        
+        const timestampColumn = timestampCheck.find((c: any) => c.column_name === 'created_at') 
+          ? 'created_at' 
+          : 'timestamp';
+        
+        const result = await this.auditLogsRepository.query(`
+          INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, payload, ${timestampColumn})
+          VALUES ($1, $2, $3, $4, $5, NOW())
+          RETURNING *
+        `, [actorId, action, entityType, entityId, payload ? JSON.stringify(payload) : null]);
+        
+        console.log(`✅ Audit log saved: ${action} on ${entityType} ${entityId} by ${actorId}`);
+        return result[0] as AuditLog;
+      }
     } catch (error) {
       console.error('❌ Failed to save audit log:', {
         actorId,
@@ -259,38 +368,300 @@ export class AdminService {
     }
   }
 
-  async getAuditLogs(entityType?: string, entityId?: string, limit = 100): Promise<AuditLog[]> {
+  async getAuditLogs(
+    entityType?: string,
+    entityId?: string,
+    limit = 500,
+    offset = 0,
+  ): Promise<{ data: AuditLog[]; total: number; page: number; limit: number; totalPages: number }> {
     try {
-      const queryBuilder = this.auditLogsRepository.createQueryBuilder('auditLog')
-        .orderBy('auditLog.timestamp', 'DESC')
-        .take(limit);
-
+      // Check if new columns exist (migration has been run)
+      const columnCheck = await this.auditLogsRepository.query(`
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'audit_logs' 
+        AND column_name = 'module'
+      `);
+      
+      const hasNewColumns = columnCheck.length > 0;
+      
+      // Determine timestamp column name
+      const timestampCheck = await this.auditLogsRepository.query(`
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'audit_logs' 
+        AND (column_name = 'created_at' OR column_name = 'timestamp')
+      `);
+      
+      const timestampColumn = timestampCheck.find((c: any) => c.column_name === 'created_at') 
+        ? 'created_at' 
+        : 'timestamp';
+      
+      // Use raw SQL query to avoid TypeORM entity metadata issues
+      // Build SELECT clause based on which columns exist
+      const selectColumns = [
+        'id',
+        'actor_id as "actorId"',
+        'action',
+        'entity_type as "entityType"',
+        'entity_id as "entityId"',
+        'payload',
+        `${timestampColumn} as "createdAt"`,
+      ];
+      
+      // Add new columns if they exist (check each one individually)
+      if (hasNewColumns) {
+        // Check which new columns actually exist
+        const newColumnsCheck = await this.auditLogsRepository.query(`
+          SELECT column_name 
+          FROM information_schema.columns 
+          WHERE table_name = 'audit_logs' 
+          AND column_name IN ('module', 'actor_type', 'actor_name', 'actor_email', 'action_description', 
+                              'entity_name', 'changes', 'ip_address', 'user_agent', 'request_id', 
+                              'session_id', 'metadata', 'success', 'error_message')
+        `);
+        
+        const existingNewColumns = newColumnsCheck.map((c: any) => c.column_name);
+        
+        if (existingNewColumns.includes('module')) {
+          selectColumns.push('module');
+        }
+        if (existingNewColumns.includes('actor_type')) {
+          selectColumns.push('actor_type as "actorType"');
+        }
+        if (existingNewColumns.includes('actor_name')) {
+          selectColumns.push('actor_name as "actorName"');
+        }
+        if (existingNewColumns.includes('actor_email')) {
+          selectColumns.push('actor_email as "actorEmail"');
+        }
+        if (existingNewColumns.includes('action_description')) {
+          selectColumns.push('action_description as "actionDescription"');
+        }
+        if (existingNewColumns.includes('entity_name')) {
+          selectColumns.push('entity_name as "entityName"');
+        }
+        if (existingNewColumns.includes('changes')) {
+          selectColumns.push('changes');
+        }
+        if (existingNewColumns.includes('ip_address')) {
+          selectColumns.push('ip_address as "ipAddress"');
+        }
+        if (existingNewColumns.includes('user_agent')) {
+          selectColumns.push('user_agent as "userAgent"');
+        }
+        if (existingNewColumns.includes('request_id')) {
+          selectColumns.push('request_id as "requestId"');
+        }
+        if (existingNewColumns.includes('session_id')) {
+          selectColumns.push('session_id as "sessionId"');
+        }
+        if (existingNewColumns.includes('metadata')) {
+          selectColumns.push('metadata');
+        }
+        if (existingNewColumns.includes('success')) {
+          selectColumns.push('success');
+        }
+        if (existingNewColumns.includes('error_message')) {
+          selectColumns.push('error_message as "errorMessage"');
+        }
+      }
+      
+      let query = `SELECT ${selectColumns.join(', ')}`;
+      
+      query += `
+        FROM audit_logs
+        WHERE 1=1
+      `;
+      
+      const params: any[] = [];
+      let paramIndex = 1;
+      
       if (entityType) {
-        queryBuilder.andWhere('auditLog.entityType = :entityType', { entityType });
+        query += ` AND entity_type = $${paramIndex}`;
+        params.push(entityType);
+        paramIndex++;
       }
+      
       if (entityId) {
-        queryBuilder.andWhere('auditLog.entityId = :entityId', { entityId });
+        query += ` AND entity_id = $${paramIndex}`;
+        params.push(entityId);
+        paramIndex++;
       }
-
-      const auditLogs = await queryBuilder.getMany();
+      
+      // Get total count for pagination
+      const countQuery = query.replace(/SELECT .* FROM/, 'SELECT COUNT(*) as total FROM');
+      const countResult = await this.auditLogsRepository.query(countQuery, params.slice(0, params.length));
+      const total = parseInt(countResult[0]?.total || '0', 10);
+      
+      // Add pagination and ordering
+      query += ` ORDER BY ${timestampColumn} DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+      params.push(limit);
+      params.push(offset);
+      
+      const auditLogs = await this.auditLogsRepository.query(query, params);
 
       console.log(
-        `✅ getAuditLogs: Found ${auditLogs.length} audit logs for entityType=${entityType || 'ALL'}, entityId=${entityId || 'ALL'}`,
+        `✅ getAuditLogs: Found ${auditLogs.length} audit logs (total: ${total}) for entityType=${entityType || 'ALL'}, entityId=${entityId || 'ALL'}`,
       );
 
-      // Enrich with parsed payload
-      return auditLogs.map((log) => {
-        const enriched: any = { ...log };
-        if (log.payload) {
-          try {
-            enriched.payload = typeof log.payload === 'string' ? JSON.parse(log.payload) : log.payload;
-          } catch (e) {
-            console.error('Error parsing audit log payload:', e);
-            enriched.payload = log.payload;
+      // Enrich with parsed payload/metadata and actor names
+      const enrichedLogs = await Promise.all(
+        auditLogs.map(async (log) => {
+          const enriched: any = { ...log };
+          // Handle both old payload and new metadata fields
+          if (log.payload) {
+            try {
+              enriched.payload = typeof log.payload === 'string' ? JSON.parse(log.payload) : log.payload;
+            } catch (e) {
+              console.error('Error parsing audit log payload:', e);
+              enriched.payload = log.payload;
+            }
           }
-        }
-        return enriched;
-      });
+          // If metadata exists, include it
+          if ((log as any).metadata) {
+            enriched.metadata = (log as any).metadata;
+          }
+
+          // Enrich actor name if missing
+          if (!enriched.actorName && enriched.actorId) {
+            try {
+              // Check actor_type to determine which repository to use
+              const actorType = enriched.actorType || 'admin'; // Default to admin for old logs
+              
+              if (actorType === 'admin' || actorType === 'admin_user') {
+                const adminUser = await this.adminUsersRepository.findOne({
+                  where: { id: enriched.actorId },
+                });
+                if (adminUser) {
+                  const firstName = adminUser.profileData?.firstName;
+                  const lastName = adminUser.profileData?.lastName;
+                  enriched.actorName =
+                    firstName && lastName
+                      ? `${firstName} ${lastName}`
+                      : firstName || adminUser.mobileNumber || enriched.actorId.substring(0, 8);
+                  enriched.actorEmail = adminUser.profileData?.email;
+                }
+              } else if (actorType === 'customer') {
+                const customer = await this.customersRepository.findOne({
+                  where: { id: enriched.actorId },
+                });
+                if (customer) {
+                  const firstName = customer.profileData?.firstName;
+                  const lastName = customer.profileData?.lastName;
+                  enriched.actorName =
+                    firstName && lastName
+                      ? `${firstName} ${lastName}`
+                      : firstName || customer.mobileNumber || enriched.actorId.substring(0, 8);
+                  enriched.actorEmail = customer.profileData?.email;
+                }
+              }
+            } catch (error) {
+              console.error(`Failed to enrich actor name for ${enriched.actorId}:`, error);
+            }
+          }
+
+          // Enrich entity details (name, image) if missing
+          if (enriched.entityId && !enriched.entityImage) {
+            try {
+              const entityType = enriched.entityType?.toLowerCase();
+              
+              if (entityType === 'listing' || entityType === 'listings') {
+                const listing = await this.listingsRepository.findOne({
+                  where: { id: enriched.entityId },
+                  relations: ['media'],
+                });
+                if (listing) {
+                  enriched.entityName = enriched.entityName || listing.title;
+                  // Get first image if available
+                  if (listing.media && listing.media.length > 0) {
+                    const firstImage = listing.media[0];
+                    enriched.entityImage = firstImage.url || 
+                      (firstImage.id ? `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}` : null);
+                  }
+                }
+              } else if (entityType === 'agency' || entityType === 'agencies') {
+                const agency = await this.agenciesRepository.findOne({
+                  where: { id: enriched.entityId },
+                });
+                if (agency) {
+                  enriched.entityName = enriched.entityName || agency.name;
+                  enriched.entityImage = agency.logoUrl || null;
+                }
+              } else if (entityType === 'user' || entityType === 'customer' || entityType === 'users' || entityType === 'customers') {
+                const customer = await this.customersRepository.findOne({
+                  where: { id: enriched.entityId },
+                });
+                if (customer) {
+                  const firstName = customer.profileData?.firstName;
+                  const lastName = customer.profileData?.lastName;
+                  enriched.entityName = enriched.entityName || 
+                    (firstName && lastName ? `${firstName} ${lastName}` : firstName || customer.mobileNumber);
+                  enriched.entityImage = customer.profileData?.avatarUrl || null;
+                }
+              } else if (entityType === 'admin' || entityType === 'admin_user' || entityType === 'admin_users') {
+                const adminUser = await this.adminUsersRepository.findOne({
+                  where: { id: enriched.entityId },
+                });
+                if (adminUser) {
+                  const firstName = adminUser.profileData?.firstName;
+                  const lastName = adminUser.profileData?.lastName;
+                  enriched.entityName = enriched.entityName || 
+                    (firstName && lastName ? `${firstName} ${lastName}` : firstName || adminUser.mobileNumber);
+                  enriched.entityImage = adminUser.profileData?.avatarUrl || null;
+                }
+              } else if (entityType === 'role' || entityType === 'roles') {
+                const role = await this.rolesRepository.findOne({
+                  where: { id: enriched.entityId },
+                });
+                if (role) {
+                  enriched.entityName = enriched.entityName || role.name;
+                }
+              } else if (entityType === 'permission' || entityType === 'permissions') {
+                const permission = await this.permissionsRepository.findOne({
+                  where: { id: enriched.entityId },
+                });
+                if (permission) {
+                  enriched.entityName = enriched.entityName || permission.key;
+                }
+              } else if (entityType === 'transaction' || entityType === 'transactions') {
+                const transaction = await this.transactionRepository.findOne({
+                  where: { id: enriched.entityId },
+                });
+                if (transaction) {
+                  enriched.entityName = enriched.entityName || 
+                    `Transaction ${transaction.id.substring(0, 8)}... (${transaction.amount} AZN)`;
+                }
+              } else if (entityType === 'promotion' || entityType === 'promotions') {
+                const promotion = await this.promotionRepository.findOne({
+                  where: { id: enriched.entityId },
+                  relations: ['listing'],
+                });
+                if (promotion) {
+                  // Use promotion type, or listing title if available
+                  enriched.entityName = enriched.entityName || 
+                    (promotion.listing?.title ? `${promotion.type} - ${promotion.listing.title}` : promotion.type);
+                }
+              }
+            } catch (error) {
+              console.error(`Failed to enrich entity details for ${enriched.entityType} ${enriched.entityId}:`, error);
+            }
+          }
+
+          return enriched;
+        }),
+      );
+
+      const page = Math.floor(offset / limit) + 1;
+      const totalPages = Math.ceil(total / limit);
+
+      return {
+        data: enrichedLogs,
+        total,
+        page,
+        limit,
+        totalPages,
+      };
     } catch (error: any) {
       console.error('Error in getAuditLogs:', error);
       console.error('Error details:', {
@@ -299,6 +670,14 @@ export class AdminService {
         code: error.code,
         detail: error.detail,
       });
+      
+      // If error is about missing columns, provide helpful message
+      if (error.message?.includes('does not exist')) {
+        throw new BadRequestException(
+          `Database migration required: Please run 'npm run db:migrate' to add new audit log columns. Error: ${error.message}`,
+        );
+      }
+      
       throw new BadRequestException(
         `Failed to fetch audit logs: ${error.message || 'Unknown error'}`,
       );
@@ -360,11 +739,38 @@ export class AdminService {
     }
 
     // Update verification status if provided
+    const wasVerified = customer.isVerified;
     if (updateData.isVerified !== undefined) {
       customer.isVerified = updateData.isVerified;
     }
 
-    return this.customersRepository.save(customer);
+    const updatedCustomer = await this.customersRepository.save(customer);
+
+    // Create admin notification if user was just verified
+    if (!wasVerified && updatedCustomer.isVerified) {
+      try {
+        const profileData = updatedCustomer.profileData || {};
+        const userName = profileData.firstName && profileData.lastName
+          ? `${profileData.firstName} ${profileData.lastName}`
+          : profileData.firstName || profileData.lastName || updatedCustomer.mobileNumber;
+        const notification = await this.adminNotificationService.notifyUserVerified(
+          updatedCustomer.id,
+          userName,
+        );
+        
+        // Broadcast notification via WebSocket
+        try {
+          await this.notificationGateway.broadcastNotification(notification);
+        } catch (wsError: any) {
+          console.warn(`⚠️ WebSocket broadcast failed for user verification notification:`, wsError.message);
+        }
+      } catch (error: any) {
+        console.error('❌ Error creating user verification notification:', error);
+        // Don't fail update if notification fails
+      }
+    }
+
+    return updatedCustomer;
   }
 
   async deletePublicUser(userId: string): Promise<void> {
@@ -835,7 +1241,7 @@ export class AdminService {
 
       const recentAuditLogs = await this.auditLogsRepository
         .createQueryBuilder('audit')
-        .where('audit.timestamp >= :startDate AND audit.timestamp <= :endDate', {
+        .where('audit.createdAt >= :startDate AND audit.createdAt <= :endDate', {
           startDate: defaultStartDate,
           endDate: defaultEndDate,
         })
@@ -846,7 +1252,7 @@ export class AdminService {
         .createQueryBuilder('audit')
         .select('audit.action', 'action')
         .addSelect('COUNT(*)', 'count')
-        .where('audit.timestamp >= :startDate AND audit.timestamp <= :endDate', {
+        .where('audit.createdAt >= :startDate AND audit.createdAt <= :endDate', {
           startDate: defaultStartDate,
           endDate: defaultEndDate,
         })

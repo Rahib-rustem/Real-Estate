@@ -7,7 +7,12 @@ import {
   Customer,
   AgencyJoinRequest,
   JoinRequestStatus,
+  AuditModule as AuditModuleEnum,
+  AuditAction,
+  ActorType,
 } from '@apartments/database';
+import { AuditLogService } from '../audit/audit-log.service';
+import { Request } from 'express';
 
 export interface CreateAgencyDto {
   name: string;
@@ -39,11 +44,38 @@ export class AgenciesService {
     private customersRepository: Repository<Customer>,
     @InjectRepository(AgencyJoinRequest)
     private joinRequestsRepository: Repository<AgencyJoinRequest>,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
-  async create(dto: CreateAgencyDto): Promise<Agency> {
+  async create(dto: CreateAgencyDto, adminUserId?: string, request?: Request): Promise<Agency> {
     const agency = this.agenciesRepository.create(dto);
-    return this.agenciesRepository.save(agency);
+    const savedAgency = await this.agenciesRepository.save(agency);
+
+    // Log audit entry
+    if (adminUserId) {
+      try {
+        await this.auditLogService.logCreate(
+          AuditModuleEnum.AGENCIES,
+          ActorType.ADMIN,
+          adminUserId,
+          'agency',
+          savedAgency.id,
+          {
+            name: savedAgency.name,
+            description: savedAgency.description,
+            isActive: savedAgency.isActive,
+          },
+          {
+            entityName: savedAgency.name,
+            request,
+          },
+        );
+      } catch (error) {
+        console.error('❌ Error logging agency creation to audit log:', error);
+      }
+    }
+
+    return savedAgency;
   }
 
   async findAll(includeInactive = false): Promise<Agency[]> {
@@ -207,20 +239,99 @@ export class AgenciesService {
     return agency;
   }
 
-  async update(id: string, dto: UpdateAgencyDto): Promise<Agency> {
+  async update(id: string, dto: UpdateAgencyDto, adminUserId?: string, request?: Request): Promise<Agency> {
     const agency = await this.findOne(id);
     if (!agency) {
       throw new NotFoundException('Agency not found');
     }
 
+    // Track changes for audit log
+    const before = {
+      name: agency.name,
+      description: agency.description,
+      logoUrl: agency.logoUrl,
+      bannerUrl: agency.bannerUrl,
+      address: agency.address,
+      workingHours: agency.workingHours,
+      isActive: agency.isActive,
+    };
+
     Object.assign(agency, dto);
-    return this.agenciesRepository.save(agency);
+    const updatedAgency = await this.agenciesRepository.save(agency);
+
+    // Log audit entry
+    if (adminUserId) {
+      try {
+        const after = {
+          name: updatedAgency.name,
+          description: updatedAgency.description,
+          logoUrl: updatedAgency.logoUrl,
+          bannerUrl: updatedAgency.bannerUrl,
+          address: updatedAgency.address,
+          workingHours: updatedAgency.workingHours,
+          isActive: updatedAgency.isActive,
+        };
+
+        // Determine which fields changed
+        const changedFields: string[] = [];
+        Object.keys(dto).forEach((key) => {
+          if (before[key as keyof typeof before] !== after[key as keyof typeof after]) {
+            changedFields.push(key);
+          }
+        });
+
+        await this.auditLogService.logUpdate(
+          AuditModuleEnum.AGENCIES,
+          ActorType.ADMIN,
+          adminUserId,
+          'agency',
+          updatedAgency.id,
+          {
+            before,
+            after,
+            fields: changedFields,
+          },
+          {
+            entityName: updatedAgency.name,
+            request,
+          },
+        );
+      } catch (error) {
+        console.error('❌ Error logging agency update to audit log:', error);
+      }
+    }
+
+    return updatedAgency;
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, adminUserId?: string, request?: Request): Promise<void> {
     const agency = await this.findOne(id);
     if (!agency) {
       throw new NotFoundException('Agency not found');
+    }
+
+    // Log audit entry before deletion
+    if (adminUserId) {
+      try {
+        await this.auditLogService.logDelete(
+          AuditModuleEnum.AGENCIES,
+          ActorType.ADMIN,
+          adminUserId,
+          'agency',
+          agency.id,
+          {
+            name: agency.name,
+            description: agency.description,
+            isActive: agency.isActive,
+          },
+          {
+            entityName: agency.name,
+            request,
+          },
+        );
+      } catch (error) {
+        console.error('❌ Error logging agency deletion to audit log:', error);
+      }
     }
 
     await this.agenciesRepository.remove(agency);

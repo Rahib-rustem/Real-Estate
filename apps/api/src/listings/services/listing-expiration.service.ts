@@ -5,6 +5,8 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { Listing } from '@apartments/database';
 import { ListingStatus } from '@apartments/shared';
 import { UserTierService } from './user-tier.service';
+import { AdminNotificationService } from '../../notifications/admin-notification.service';
+import { NotificationGateway } from '../../notifications/notification.gateway';
 
 @Injectable()
 export class ListingExpirationService {
@@ -14,6 +16,8 @@ export class ListingExpirationService {
     @InjectRepository(Listing)
     private readonly listingRepository: Repository<Listing>,
     private readonly userTierService: UserTierService,
+    private readonly adminNotificationService: AdminNotificationService,
+    private readonly notificationGateway: NotificationGateway,
   ) {}
 
   /**
@@ -44,13 +48,22 @@ export class ListingExpirationService {
 
         this.logger.log(`Expired listing ${listing.id} for user ${listing.ownerId}`);
 
-        // TODO: Send notification to user
-        // await this.notificationService.send(listing.ownerId, {
-        //   type: 'listing_expired',
-        //   listingId: listing.id,
-        //   message: 'Your listing has expired. Renew it to make it visible again.',
-        //   messageAz: 'Elanınızın müddəti bitib. Yenidən görünən etmək üçün yeniləyin.',
-        // });
+        // Create admin notification for expired listing
+        try {
+          const notification = await this.adminNotificationService.notifyListingExpired(
+            listing.id,
+            listing.title || 'Başlıqsız elan',
+          );
+          
+          // Broadcast notification via WebSocket
+          try {
+            await this.notificationGateway.broadcastNotification(notification);
+          } catch (wsError: any) {
+            this.logger.warn(`⚠️ WebSocket broadcast failed for expiration notification:`, wsError.message);
+          }
+        } catch (error: any) {
+          this.logger.error(`❌ Error creating expiration notification for listing ${listing.id}:`, error);
+        }
       }
 
       this.logger.log(`Successfully expired ${expiredListings.length} listings`);
@@ -112,7 +125,31 @@ export class ListingExpirationService {
       expiresAt: newExpiresAt,
     });
 
-    return this.listingRepository.findOne({ where: { id: listingId } }) as Promise<Listing>;
+    const renewedListing = await this.listingRepository.findOne({ where: { id: listingId } });
+
+    if (!renewedListing) {
+      throw new BadRequestException('Listing not found after renewal');
+    }
+
+    // Create admin notification for listing renewal
+    try {
+      const notification = await this.adminNotificationService.notifyListingRenewed(
+        listingId,
+        renewedListing.title || 'Başlıqsız elan',
+        requiresApproval,
+      );
+      
+      // Broadcast notification via WebSocket
+      try {
+        await this.notificationGateway.broadcastNotification(notification);
+      } catch (wsError: any) {
+        this.logger.warn(`⚠️ WebSocket broadcast failed for renewal notification:`, wsError.message);
+      }
+    } catch (error: any) {
+      this.logger.error(`❌ Error creating renewal notification for listing ${listingId}:`, error);
+    }
+
+    return renewedListing;
   }
 
   /**

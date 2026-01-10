@@ -153,9 +153,12 @@ export class AdminController {
     @Query('entityType') entityType?: string,
     @Query('entityId') entityId?: string,
     @Query('limit') limit?: string,
+    @Query('page') page?: string,
   ) {
-    const limitNum = limit ? parseInt(limit, 10) || 100 : 100;
-    return this.adminService.getAuditLogs(entityType, entityId, limitNum);
+    const limitNum = limit ? parseInt(limit, 10) || 500 : 500;
+    const pageNum = page ? parseInt(page, 10) || 1 : 1;
+    const offset = (pageNum - 1) * limitNum;
+    return this.adminService.getAuditLogs(entityType, entityId, limitNum, offset);
   }
 
   @Get('public-users')

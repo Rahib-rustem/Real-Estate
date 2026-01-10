@@ -4,6 +4,8 @@ import { Repository } from 'typeorm';
 import { TransactionEntity } from '@apartments/database';
 import { TransactionType, TransactionStatus, PromotionType } from '@apartments/shared';
 import { PromotionService } from './promotion.service';
+import { AdminNotificationService } from '../../notifications/admin-notification.service';
+import { NotificationGateway } from '../../notifications/notification.gateway';
 
 export interface CreatePaymentIntentDto {
   amount: number;
@@ -32,6 +34,8 @@ export class PaymentService {
     @InjectRepository(TransactionEntity)
     private readonly transactionRepository: Repository<TransactionEntity>,
     private readonly promotionService: PromotionService,
+    private readonly adminNotificationService: AdminNotificationService,
+    private readonly notificationGateway: NotificationGateway,
   ) {
     this.paymentProvider = process.env.PAYMENT_PROVIDER || 'mock';
 
@@ -155,6 +159,33 @@ export class PaymentService {
       paymentIntentId,
     );
 
+    // Get transaction for notification
+    const transaction = await this.transactionRepository.findOne({
+      where: { id: transactionId },
+    });
+
+    // Create admin notification for payment received
+    if (transaction) {
+      try {
+        const notification = await this.adminNotificationService.notifyTransaction(
+          transactionId,
+          'payment_received',
+          transaction.amount,
+          userId,
+        );
+        
+        // Broadcast notification via WebSocket
+        try {
+          await this.notificationGateway.broadcastNotification(notification);
+        } catch (wsError: any) {
+          this.logger.warn(`⚠️ WebSocket broadcast failed for payment notification:`, wsError.message);
+        }
+      } catch (error: any) {
+        this.logger.error('❌ Error creating payment notification:', error);
+        // Don't fail payment if notification fails
+      }
+    }
+
     console.log(`Payment successful for transaction ${transactionId}`);
   }
 
@@ -169,6 +200,33 @@ export class PaymentService {
       status: TransactionStatus.FAILED,
       paymentIntentId,
     });
+
+    // Get transaction for notification
+    const transaction = await this.transactionRepository.findOne({
+      where: { id: transactionId },
+    });
+
+    // Create admin notification for payment failure
+    if (transaction) {
+      try {
+        const notification = await this.adminNotificationService.notifyTransaction(
+          transactionId,
+          'payment_failed',
+          transaction.amount,
+          transaction.userId,
+        );
+        
+        // Broadcast notification via WebSocket
+        try {
+          await this.notificationGateway.broadcastNotification(notification);
+        } catch (wsError: any) {
+          this.logger.warn(`⚠️ WebSocket broadcast failed for payment failure notification:`, wsError.message);
+        }
+      } catch (error: any) {
+        this.logger.error('❌ Error creating payment failure notification:', error);
+        // Don't fail if notification fails
+      }
+    }
 
     console.log(`Payment failed for transaction ${transactionId}`);
   }
@@ -210,6 +268,27 @@ export class PaymentService {
     await this.transactionRepository.update(transactionId, {
       status: TransactionStatus.REFUNDED,
     });
+
+    // Create admin notification for refund
+    try {
+      const refundAmount = amount || transaction.amount;
+      const notification = await this.adminNotificationService.notifyTransaction(
+        transactionId,
+        'refund_processed',
+        refundAmount,
+        transaction.userId,
+      );
+      
+      // Broadcast notification via WebSocket
+      try {
+        await this.notificationGateway.broadcastNotification(notification);
+      } catch (wsError: any) {
+        this.logger.warn(`⚠️ WebSocket broadcast failed for refund notification:`, wsError.message);
+      }
+    } catch (error: any) {
+      this.logger.error('❌ Error creating refund notification:', error);
+      // Don't fail refund if notification fails
+    }
 
     this.logger.log(`Refunded transaction ${transactionId}`);
   }

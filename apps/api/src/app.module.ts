@@ -16,8 +16,11 @@ import { FavoritesModule } from './favorites/favorites.module';
 import { NotificationModule } from './notifications/notification.module';
 import { ResidentialComplexesModule } from './residential-complexes/residential-complexes.module';
 import { NewsletterModule } from './newsletter/newsletter.module';
-import { APP_GUARD } from '@nestjs/core';
+import { SystemModule } from './system/system.module';
+import { AuditModule } from './audit/audit.module';
+import { APP_GUARD, APP_FILTER } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 
 @Module({
   imports: [
@@ -66,14 +69,20 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     NotificationModule,
     ResidentialComplexesModule,
     NewsletterModule,
+    SystemModule,
+    AuditModule,
   ],
   // Global JWT guard is commented out to allow public endpoints
   // Individual routes can use @UseGuards(JwtAuthGuard) or @Public() decorator
-  // providers: [
-  //   {
-  //     provide: APP_GUARD,
-  //     useClass: JwtAuthGuard,
-  //   },
-  // ],
+  providers: [
+    {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
+    // {
+    //   provide: APP_GUARD,
+    //   useClass: JwtAuthGuard,
+    // },
+  ],
 })
 export class AppModule {}

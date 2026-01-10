@@ -11,6 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@apartments/shared': path.resolve(__dirname, '../../packages/shared/dist'),
     },
   },
   server: {

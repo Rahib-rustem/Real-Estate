@@ -1,16 +1,39 @@
-import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
+import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { ModuleRef } from '@nestjs/core';
+import { AdminNotificationService } from '../../notifications/admin-notification.service';
+import { NotificationGateway } from '../../notifications/notification.gateway';
 
 @Catch()
+@Injectable()
 export class AllExceptionsFilter implements ExceptionFilter {
-  catch(exception: unknown, host: ArgumentsHost) {
+  private readonly logger = new Logger(AllExceptionsFilter.name);
+  private notificationService: AdminNotificationService | null = null;
+  private notificationGateway: NotificationGateway | null = null;
+
+  constructor(private moduleRef: ModuleRef) {}
+
+  private async getNotificationServices() {
+    if (!this.notificationService) {
+      try {
+        this.notificationService = this.moduleRef.get(AdminNotificationService, { strict: false });
+        this.notificationGateway = this.moduleRef.get(NotificationGateway, { strict: false });
+      } catch (error) {
+        // Services not available, skip notification
+        this.logger.debug('Notification services not available');
+      }
+    }
+    return { notificationService: this.notificationService, notificationGateway: this.notificationGateway };
+  }
+
+  async catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    console.error('Unhandled exception:', exception);
+    this.logger.error('Unhandled exception:', exception);
     if (exception instanceof Error) {
-      console.error('Exception stack:', exception.stack);
+      this.logger.error('Exception stack:', exception.stack);
     }
 
     const status =
@@ -50,6 +73,41 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // Include messageAz if it exists
     if (messageAz) {
       responseBody.messageAz = messageAz;
+    }
+
+    // Send notification for critical errors (500+)
+    if (status >= 500) {
+      try {
+        const { notificationService, notificationGateway } = await this.getNotificationServices();
+        
+        if (notificationService && notificationGateway) {
+          const errorMessage = exception instanceof Error ? exception.message : String(exception);
+          const errorPath = request.url;
+          
+          // Only notify for critical server errors, not client errors
+          const notification = await notificationService.notifySystemEvent(
+            'Sistem xətası',
+            `${errorPath} üçün kritik xəta: ${errorMessage.substring(0, 100)}${errorMessage.length > 100 ? '...' : ''}`,
+            'error',
+            {
+              path: errorPath,
+              method: request.method,
+              error: errorMessage,
+              statusCode: status,
+              link: '/system/errors',
+            },
+          );
+
+          try {
+            await notificationGateway.broadcastNotification(notification);
+          } catch (wsError: any) {
+            this.logger.warn(`⚠️ WebSocket broadcast failed for error notification:`, wsError.message);
+          }
+        }
+      } catch (notifError: any) {
+        // Don't fail request if notification fails
+        this.logger.warn('Failed to send error notification:', notifError);
+      }
     }
 
     response.status(status).json(responseBody);

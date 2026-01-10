@@ -20,6 +20,8 @@ export { PlusIcon } from './PlusIcon';
 export { MinusIcon } from './MinusIcon';
 export { ChevronRightIcon } from './ChevronRightIcon';
 export { ChevronLeftIcon } from './ChevronLeftIcon';
+export { ChevronDownIcon } from './ChevronDownIcon';
+export { ChevronUpIcon } from './ChevronUpIcon';
 export { MoreVerticalIcon } from './MoreVerticalIcon';
 export { RefreshIcon } from './RefreshIcon';
 export { HomeIcon } from './HomeIcon';

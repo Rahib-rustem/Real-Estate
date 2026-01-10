@@ -18,6 +18,8 @@ import { AdminUsers } from './pages/AdminUsers';
 import { RolesPermissions } from './pages/RolesPermissions';
 import { Locations } from './pages/Locations';
 import { Listings } from './pages/Listings';
+import { ListingDetail } from './pages/ListingDetail';
+import { AllNotifications } from './pages/AllNotifications';
 import { Promotions } from './pages/Promotions';
 import { Transactions } from './pages/Transactions';
 import { CMS } from './pages/CMS';
@@ -198,6 +200,22 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <Listings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/listings/:id"
+            element={
+              <ProtectedRoute>
+                <ListingDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute>
+                <AllNotifications />
               </ProtectedRoute>
             }
           />

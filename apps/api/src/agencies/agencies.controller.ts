@@ -1,9 +1,11 @@
-import { Controller, Get, Post, Put, Delete, Param, Body, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Body, Query, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AgenciesService, CreateAgencyDto, UpdateAgencyDto } from './agencies.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AdminUser } from '@apartments/database';
 
 @ApiTags('agencies')
 @Controller('admin/agencies')
@@ -15,8 +17,8 @@ export class AgenciesController {
   @Post()
   @RequirePermission('agencies.create')
   @ApiOperation({ summary: 'Create a new agency' })
-  async create(@Body() dto: CreateAgencyDto) {
-    return this.agenciesService.create(dto);
+  async create(@Body() dto: CreateAgencyDto, @CurrentUser() user: AdminUser, @Request() request: any) {
+    return this.agenciesService.create(dto, user.id, request);
   }
 
   @Get()
@@ -51,15 +53,15 @@ export class AgenciesController {
   @Put(':id')
   @RequirePermission('agencies.update')
   @ApiOperation({ summary: 'Update agency' })
-  async update(@Param('id') id: string, @Body() dto: UpdateAgencyDto) {
-    return this.agenciesService.update(id, dto);
+  async update(@Param('id') id: string, @Body() dto: UpdateAgencyDto, @CurrentUser() user: AdminUser, @Request() request: any) {
+    return this.agenciesService.update(id, dto, user.id, request);
   }
 
   @Delete(':id')
   @RequirePermission('agencies.delete')
   @ApiOperation({ summary: 'Delete agency' })
-  async delete(@Param('id') id: string) {
-    await this.agenciesService.delete(id);
+  async delete(@Param('id') id: string, @CurrentUser() user: AdminUser, @Request() request: any) {
+    await this.agenciesService.delete(id, user.id, request);
     return { message: 'Agency deleted successfully' };
   }
 

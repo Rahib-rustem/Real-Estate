@@ -50,6 +50,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           if (text && typeof text === 'object' && defaultK in text) {
             text = text[defaultK];
           } else {
+            // Debug: Log missing translation
+            if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
+              console.warn(`⚠️ Translation key not found: ${key}`, { keys, current: k, text });
+            }
             return key; // Return key if not found in default language either
           }
         }

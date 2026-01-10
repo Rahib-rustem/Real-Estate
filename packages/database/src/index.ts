@@ -56,4 +56,5 @@ export { SuspensionType, SuspensionReason, UserSuspension } from './entities/use
 export { CommunicationType, CommunicationStatus, UserCommunication } from './entities/user-communication.entity';
 export { NewsletterSubscriber } from './entities/newsletter-subscriber.entity';
 export { NotificationType, NotificationCategory, AdminNotification } from './entities/admin-notification.entity';
+export { AuditModule, AuditAction, ActorType, AuditLog } from './entities/audit-log.entity';
 

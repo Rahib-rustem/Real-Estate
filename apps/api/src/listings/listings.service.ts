@@ -31,6 +31,9 @@ import { ResidentialComplexesService } from '../residential-complexes/residentia
 import { NotificationService } from '../notifications/notification.service';
 import { AdminNotificationService } from '../notifications/admin-notification.service';
 import { NotificationGateway } from '../notifications/notification.gateway';
+import { AuditLogService } from '../audit/audit-log.service';
+import { AuditModule as AuditModuleEnum, AuditAction, ActorType } from '@apartments/database';
+import { Request } from 'express';
 
 @Injectable()
 export class ListingsService {
@@ -65,6 +68,7 @@ export class ListingsService {
     private readonly adminNotificationService: AdminNotificationService,
     @Inject(forwardRef(() => NotificationGateway))
     private readonly notificationGateway: NotificationGateway,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   /**
@@ -462,21 +466,21 @@ export class ListingsService {
 
       // Log to audit log - ensure it's saved properly
       try {
-        const auditLog = await this.adminService.logAction(
+        await this.auditLogService.logListingRejection(
           userId,
-          'listing.rejected',
-          'listing',
           savedListing.id,
+          savedListing.title || 'Başlıqsız elan',
+          rejectionReason,
           {
-            reason: rejectionReason,
-            autoRejected: true,
-            duplicateDetected: !!duplicateRejectionReason,
-            listingTitle: savedListing.title || 'Başlıqsız elan',
-            ownerId: userId,
-            ownerPhone: dto.contactPhone || 'N/A',
+            metadata: {
+              autoRejected: true,
+              duplicateDetected: !!duplicateRejectionReason,
+              ownerId: userId,
+              ownerPhone: dto.contactPhone || 'N/A',
+            },
           },
         );
-        console.log(`✅ Audit log created for rejected listing ${savedListing.id}:`, auditLog.id);
+        console.log(`✅ Audit log created for rejected listing ${savedListing.id}`);
       } catch (error) {
         console.error('❌ Error logging rejection to audit log:', error);
         // Don't throw - we want the listing to be created even if audit log fails
@@ -485,21 +489,21 @@ export class ListingsService {
       // Log auto-approval to audit log
       try {
         const requiresManualApproval = await this.userTierService.requiresManualApproval(userId);
-        const auditLog = await this.adminService.logAction(
+        await this.auditLogService.logListingApproval(
           userId,
-          'listing.auto_approved',
-          'listing',
           savedListing.id,
+          savedListing.title || 'Başlıqsız elan',
           {
-            autoApproved: true,
-            validationScore: validationResult?.score || 0,
-            listingTitle: savedListing.title || 'Başlıqsız elan',
-            ownerId: userId,
-            ownerPhone: dto.contactPhone || 'N/A',
-            requiresManualApproval: requiresManualApproval || false,
+            metadata: {
+              autoApproved: true,
+              validationScore: validationResult?.score || 0,
+              ownerId: userId,
+              ownerPhone: dto.contactPhone || 'N/A',
+              requiresManualApproval: requiresManualApproval || false,
+            },
           },
         );
-        console.log(`✅ Audit log created for auto-approved listing ${savedListing.id}:`, auditLog.id);
+        console.log(`✅ Audit log created for auto-approved listing ${savedListing.id}`);
       } catch (error) {
         console.error('❌ Error logging auto-approval to audit log:', error);
       }
@@ -507,9 +511,10 @@ export class ListingsService {
       // Log listing creation (pending approval)
       try {
         const requiresManualApproval = await this.userTierService.requiresManualApproval(userId);
-        const auditLog = await this.adminService.logAction(
+        await this.auditLogService.logCreate(
+          AuditModuleEnum.LISTINGS,
+          ActorType.CUSTOMER,
           userId,
-          'listing.created',
           'listing',
           savedListing.id,
           {
@@ -519,8 +524,17 @@ export class ListingsService {
             ownerPhone: dto.contactPhone || 'N/A',
             requiresManualApproval: requiresManualApproval || false,
           },
+          {
+            entityName: savedListing.title || 'Başlıqsız elan',
+            metadata: {
+              status: 'pending',
+              ownerId: userId,
+              ownerPhone: dto.contactPhone || 'N/A',
+              requiresManualApproval: requiresManualApproval || false,
+            },
+          },
         );
-        console.log(`✅ Audit log created for pending listing ${savedListing.id}:`, auditLog.id);
+        console.log(`✅ Audit log created for pending listing ${savedListing.id}`);
       } catch (error) {
         console.error('❌ Error logging listing creation to audit log:', error);
       }
@@ -1058,6 +1072,39 @@ export class ListingsService {
     }
 
     const updated = await this.listingsRepository.save(listing);
+    
+    // Check if listing was published and now needs re-moderation after edit
+    // Only notify if listing was published and significant changes were made
+    if (listing.status === ListingStatus.PUBLISHED && (dto.title || dto.price || dto.description || dto.propertyCategory)) {
+      try {
+        // Check if user requires manual approval for edits
+        const requiresApproval = await this.userTierService.requiresManualApproval(userId);
+        
+        if (requiresApproval) {
+          // Change status to pending for re-moderation
+          updated.status = ListingStatus.PENDING;
+          await this.listingsRepository.save(updated);
+          
+          // Create admin notification for listing edit requiring re-moderation
+          const notification = await this.adminNotificationService.notifyListingEdited(
+            updated.id,
+            updated.title || 'Başlıqsız elan',
+            userId,
+          );
+          
+          // Broadcast notification via WebSocket
+          try {
+            await this.notificationGateway.broadcastNotification(notification);
+          } catch (wsError: any) {
+            console.warn(`⚠️ WebSocket broadcast failed for edit notification:`, wsError.message);
+          }
+        }
+      } catch (error: any) {
+        console.error('❌ Error creating edit notification:', error);
+        // Don't fail update if notification fails
+      }
+    }
+    
     return this.findOne(updated.id);
   }
 
@@ -1138,16 +1185,16 @@ export class ListingsService {
     // Log to audit log if userId provided (for user-initiated approval, not admin)
     if (userId && userId !== listing.ownerId) {
       try {
-        await this.adminService.logAction(
+        await this.auditLogService.logListingApproval(
           userId,
-          'listing.approved',
-          'listing',
           updated.id,
+          updated.title || 'Başlıqsız elan',
           {
-            previousStatus: ListingStatus.PENDING,
-            listingTitle: updated.title || 'Başlıqsız elan',
-            ownerId: listing.ownerId,
-            approvedBy: userId,
+            metadata: {
+              previousStatus: ListingStatus.PENDING,
+              ownerId: listing.ownerId,
+              approvedBy: userId,
+            },
           },
         );
       } catch (error) {
@@ -1183,14 +1230,15 @@ export class ListingsService {
     // Log to audit log
     if (adminId) {
       try {
-        await this.adminService.logAction(
+        await this.auditLogService.logListingRejection(
           adminId,
-          'listing_rejected',
-          'listing',
           updated.id,
+          updated.title || 'Başlıqsız elan',
+          reason,
           {
-            reason,
-            autoRejected: false,
+            metadata: {
+              autoRejected: false,
+            },
           },
         );
       } catch (error) {

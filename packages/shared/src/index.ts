@@ -185,12 +185,40 @@ export interface Admin {
 // Audit log types
 export interface AuditLog {
   id: string;
+  // Module (e.g., 'listings', 'users', 'agencies')
+  module?: string;
+  // Actor information (who did the action)
+  actorType?: string; // 'admin', 'customer', 'system', 'api'
   actorId: string;
+  actorName?: string; // User name (firstName + lastName or mobileNumber)
+  actorEmail?: string;
+  // Action (what was done - create, edit, delete, approve, reject)
   action: string;
+  actionDescription?: string; // Human-readable description
+  // Entity information (what was affected)
   entityType: string;
   entityId: string;
-  payload?: Record<string, any>;
-  timestamp: Date;
+  entityName?: string; // Entity name/title for display
+  // Changes (what was changed - for edit actions)
+  changes?: {
+    before?: Record<string, any>;
+    after?: Record<string, any>;
+    fields?: string[];
+  };
+  // Request context
+  ipAddress?: string;
+  userAgent?: string;
+  requestId?: string;
+  sessionId?: string;
+  // Additional metadata
+  metadata?: Record<string, any>;
+  payload?: Record<string, any>; // Legacy field
+  // Result
+  success?: boolean;
+  errorMessage?: string;
+  // Timestamps
+  timestamp?: Date; // Legacy field
+  createdAt?: Date; // New field
 }
 
 // Agency types

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AdminNotification, NotificationType, NotificationCategory } from '@apartments/database';
+import { AdminNotification, NotificationType, NotificationCategory, Listing, Customer } from '@apartments/database';
 
 export interface CreateAdminNotificationDto {
   adminUserId?: string; // null = for all admins
@@ -11,6 +11,7 @@ export interface CreateAdminNotificationDto {
   message: string;
   link?: string;
   metadata?: Record<string, any>;
+  priority?: 'low' | 'normal' | 'high' | 'urgent';
 }
 
 @Injectable()
@@ -20,12 +21,22 @@ export class AdminNotificationService {
   constructor(
     @InjectRepository(AdminNotification)
     private notificationRepository: Repository<AdminNotification>,
+    @InjectRepository(Listing)
+    private listingsRepository: Repository<Listing>,
+    @InjectRepository(Customer)
+    private customersRepository: Repository<Customer>,
   ) {}
 
   /**
    * Create a new admin notification
    */
   async createNotification(dto: CreateAdminNotificationDto): Promise<AdminNotification> {
+    // Add priority to metadata if provided
+    const metadata = {
+      ...dto.metadata,
+      ...(dto.priority && { priority: dto.priority }),
+    };
+
     const notification = this.notificationRepository.create({
       adminUserId: dto.adminUserId || null,
       type: dto.type,
@@ -33,7 +44,7 @@ export class AdminNotificationService {
       title: dto.title,
       message: dto.message,
       link: dto.link,
-      metadata: dto.metadata,
+      metadata,
       read: false,
     });
 
@@ -213,18 +224,103 @@ export class AdminNotificationService {
    * Create notification for new listing submission
    */
   async notifyNewListing(listingId: string, listingTitle: string, ownerId: string): Promise<AdminNotification> {
+    // Fetch rich metadata for the notification
+    let richMetadata: any = {
+      listingId,
+      ownerId,
+      action: 'listing.created',
+      priority: 'normal',
+    };
+
+    try {
+      // Fetch listing details for rich metadata
+      const listing = await this.listingsRepository.findOne({
+        where: { id: listingId },
+        relations: ['owner', 'media', 'address'],
+      });
+
+      if (listing) {
+        // Get owner information
+        const owner = listing.owner;
+        if (owner) {
+          const profileData = (owner as any).profileData || {};
+          richMetadata.ownerName = profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerAvatar = profileData.avatarUrl || null;
+        }
+
+        // Get listing image (first media item) - convert to API proxy URL
+        if (listing.media && listing.media.length > 0) {
+          const firstImage = listing.media.find((m: any) => m.type === 'image' && m.isPrimary) 
+            || listing.media.find((m: any) => m.type === 'image') 
+            || listing.media[0];
+          
+          if (firstImage) {
+            // Always use API proxy URL format for images (same as listings.service.ts)
+            if (firstImage.id) {
+              richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+            } else if (firstImage.thumbUrl) {
+              // Use thumbnail if available
+              richMetadata.listingImage = firstImage.thumbUrl.startsWith('http')
+                ? firstImage.thumbUrl
+                : `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}/thumb`;
+            } else if (firstImage.url) {
+              // Fallback: if URL is already a proxy URL, use it; otherwise try to construct it
+              if (firstImage.url.includes('/api/media/')) {
+                richMetadata.listingImage = firstImage.url;
+              } else {
+                // Try to extract media ID from URL or use the raw URL
+                richMetadata.listingImage = firstImage.url;
+              }
+            }
+          }
+        }
+
+        // Get listing price
+        if (listing.price) {
+          richMetadata.listingPrice = listing.price;
+        }
+
+        // Get listing location
+        if (listing.address) {
+          const addressParts = [];
+          if (listing.address.city) addressParts.push(listing.address.city);
+          if (listing.address.district) addressParts.push(listing.address.district);
+          if (listing.address.street) addressParts.push(listing.address.street);
+          richMetadata.listingLocation = addressParts.join(', ') || null;
+        }
+
+        // Get property details
+        if (listing.propertyCategory) {
+          richMetadata.propertyType = listing.propertyCategory;
+        }
+        if (listing.propertyDetails?.roomCount) {
+          richMetadata.rooms = listing.propertyDetails.roomCount;
+        }
+        if (listing.propertyDetails?.area) {
+          richMetadata.area = listing.propertyDetails.area;
+        }
+      }
+    } catch (error: any) {
+      this.logger.warn(`⚠️ Could not fetch rich metadata for listing ${listingId}:`, error.message);
+      // Continue with basic metadata if fetch fails
+    }
+
+    // Build message with owner name if available
+    const ownerName = richMetadata.ownerName || 'İstifadəçi';
+    const message = richMetadata.ownerName
+      ? `${ownerName} yeni elan yaratdı: "${listingTitle}"`
+      : `"${listingTitle}" adlı elan moderator təsdiqinə göndərildi`;
+
     const notification = await this.createNotification({
       adminUserId: null, // Explicitly set to null for all admins
       type: 'info',
       category: 'listing',
       title: 'Yeni elan göndərildi',
-      message: `"${listingTitle}" adlı elan moderator təsdiqinə göndərildi`,
+      message,
       link: `/listings/${listingId}`,
-      metadata: {
-        listingId,
-        ownerId,
-        action: 'listing.created',
-      },
+      metadata: richMetadata,
     });
     this.logger.log(`✅ Created notification for new listing ${listingId}: ${notification.id}`);
     return notification;
@@ -234,16 +330,146 @@ export class AdminNotificationService {
    * Create notification for listing approval
    */
   async notifyListingApproved(listingId: string, listingTitle: string): Promise<AdminNotification> {
+    // Fetch rich metadata similar to new listing
+    let richMetadata: any = {
+      listingId,
+      action: 'listing.approved',
+      priority: 'normal',
+    };
+
+    try {
+      const listing = await this.listingsRepository.findOne({
+        where: { id: listingId },
+        relations: ['owner', 'media', 'address'],
+      });
+
+      if (listing) {
+        const owner = listing.owner;
+        if (owner) {
+          const profileData = (owner as any).profileData || {};
+          richMetadata.ownerId = owner.id;
+          richMetadata.ownerName = profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerAvatar = profileData.avatarUrl || null;
+        }
+
+        if (listing.media && listing.media.length > 0) {
+          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          if (firstImage?.id) {
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+          } else if (firstImage?.url) {
+            richMetadata.listingImage = firstImage.url;
+          }
+        }
+
+        if (listing.price) {
+          richMetadata.listingPrice = listing.price;
+        }
+
+        if (listing.address) {
+          const addressParts = [];
+          if (listing.address.city) addressParts.push(listing.address.city);
+          if (listing.address.district) addressParts.push(listing.address.district);
+          if (listing.address.street) addressParts.push(listing.address.street);
+          richMetadata.listingLocation = addressParts.join(', ') || null;
+        }
+
+        if (listing.propertyCategory) {
+          richMetadata.propertyType = listing.propertyCategory;
+        }
+        if (listing.propertyDetails?.roomCount) {
+          richMetadata.rooms = listing.propertyDetails.roomCount;
+        }
+        if (listing.propertyDetails?.area) {
+          richMetadata.area = listing.propertyDetails.area;
+        }
+      }
+    } catch (error: any) {
+      this.logger.warn(`⚠️ Could not fetch rich metadata for approved listing ${listingId}:`, error.message);
+    }
+
     return this.createNotification({
       type: 'success',
       category: 'listing',
       title: 'Elan təsdiqləndi',
-      message: `"${listingTitle}" adlı elan təsdiqləndi`,
+      message: `"${listingTitle}" adlı elan təsdiqləndi və dərc edildi`,
       link: `/listings/${listingId}`,
-      metadata: {
-        listingId,
-        action: 'listing.approved',
-      },
+      metadata: richMetadata,
+    });
+  }
+
+  /**
+   * Create notification for listing rejection
+   */
+  async notifyListingRejected(listingId: string, listingTitle: string, reason: string): Promise<AdminNotification> {
+    // Fetch rich metadata similar to new listing
+    let richMetadata: any = {
+      listingId,
+      action: 'listing.rejected',
+      rejectionReason: reason,
+      priority: 'normal',
+    };
+
+    try {
+      const listing = await this.listingsRepository.findOne({
+        where: { id: listingId },
+        relations: ['owner', 'media', 'address'],
+      });
+
+      if (listing) {
+        const owner = listing.owner;
+        if (owner) {
+          const profileData = (owner as any).profileData || {};
+          richMetadata.ownerId = owner.id;
+          richMetadata.ownerName = profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerAvatar = profileData.avatarUrl || null;
+        }
+
+        if (listing.media && listing.media.length > 0) {
+          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          if (firstImage?.id) {
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+          } else if (firstImage?.url) {
+            richMetadata.listingImage = firstImage.url;
+          }
+        }
+
+        if (listing.price) {
+          richMetadata.listingPrice = listing.price;
+        }
+
+        if (listing.address) {
+          const addressParts = [];
+          if (listing.address.city) addressParts.push(listing.address.city);
+          if (listing.address.district) addressParts.push(listing.address.district);
+          if (listing.address.street) addressParts.push(listing.address.street);
+          richMetadata.listingLocation = addressParts.join(', ') || null;
+        }
+
+        if (listing.propertyCategory) {
+          richMetadata.propertyType = listing.propertyCategory;
+        }
+        if (listing.propertyDetails?.roomCount) {
+          richMetadata.rooms = listing.propertyDetails.roomCount;
+        }
+        if (listing.propertyDetails?.area) {
+          richMetadata.area = listing.propertyDetails.area;
+        }
+      }
+    } catch (error: any) {
+      this.logger.warn(`⚠️ Could not fetch rich metadata for rejected listing ${listingId}:`, error.message);
+    }
+
+    return this.createNotification({
+      type: 'warning',
+      category: 'listing',
+      title: 'Elan rədd edildi',
+      message: `"${listingTitle}" adlı elan rədd edildi. Səbəb: ${reason}`,
+      link: `/listings/${listingId}`,
+      metadata: richMetadata,
     });
   }
 
@@ -260,6 +486,299 @@ export class AdminNotificationService {
       metadata: {
         count,
         action: 'moderation.pending',
+      },
+    });
+  }
+
+  /**
+   * Create notification for listing expiration
+   */
+  async notifyListingExpired(listingId: string, listingTitle: string): Promise<AdminNotification> {
+    let richMetadata: any = {
+      listingId,
+      action: 'listing.expired',
+      priority: 'normal',
+    };
+
+    try {
+      const listing = await this.listingsRepository.findOne({
+        where: { id: listingId },
+        relations: ['owner', 'media', 'address'],
+      });
+
+      if (listing) {
+        const owner = listing.owner;
+        if (owner) {
+          const profileData = (owner as any).profileData || {};
+          richMetadata.ownerId = owner.id;
+          richMetadata.ownerName = profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerAvatar = profileData.avatarUrl || null;
+        }
+
+        if (listing.media && listing.media.length > 0) {
+          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          if (firstImage?.id) {
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+          } else if (firstImage?.url) {
+            richMetadata.listingImage = firstImage.url;
+          }
+        }
+
+        if (listing.price) {
+          richMetadata.listingPrice = listing.price;
+        }
+
+        if (listing.address) {
+          const addressParts = [];
+          if (listing.address.city) addressParts.push(listing.address.city);
+          if (listing.address.district) addressParts.push(listing.address.district);
+          if (listing.address.street) addressParts.push(listing.address.street);
+          richMetadata.listingLocation = addressParts.join(', ') || null;
+        }
+      }
+    } catch (error: any) {
+      this.logger.warn(`⚠️ Could not fetch rich metadata for expired listing ${listingId}:`, error.message);
+    }
+
+    return this.createNotification({
+      type: 'warning',
+      category: 'listing',
+      title: 'Elanın müddəti bitdi',
+      message: `"${listingTitle}" adlı elanın müddəti bitdi`,
+      link: `/listings/${listingId}`,
+      metadata: richMetadata,
+    });
+  }
+
+  /**
+   * Create notification for listing renewal
+   */
+  async notifyListingRenewed(listingId: string, listingTitle: string, requiresApproval: boolean): Promise<AdminNotification> {
+    let richMetadata: any = {
+      listingId,
+      action: 'listing.renewed',
+      requiresApproval,
+      priority: 'normal',
+    };
+
+    try {
+      const listing = await this.listingsRepository.findOne({
+        where: { id: listingId },
+        relations: ['owner', 'media', 'address'],
+      });
+
+      if (listing) {
+        const owner = listing.owner;
+        if (owner) {
+          const profileData = (owner as any).profileData || {};
+          richMetadata.ownerId = owner.id;
+          richMetadata.ownerName = profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerAvatar = profileData.avatarUrl || null;
+        }
+
+        if (listing.media && listing.media.length > 0) {
+          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          if (firstImage?.id) {
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+          } else if (firstImage?.url) {
+            richMetadata.listingImage = firstImage.url;
+          }
+        }
+
+        if (listing.price) {
+          richMetadata.listingPrice = listing.price;
+        }
+
+        if (listing.address) {
+          const addressParts = [];
+          if (listing.address.city) addressParts.push(listing.address.city);
+          if (listing.address.district) addressParts.push(listing.address.district);
+          if (listing.address.street) addressParts.push(listing.address.street);
+          richMetadata.listingLocation = addressParts.join(', ') || null;
+        }
+      }
+    } catch (error: any) {
+      this.logger.warn(`⚠️ Could not fetch rich metadata for renewed listing ${listingId}:`, error.message);
+    }
+
+    return this.createNotification({
+      type: requiresApproval ? 'warning' : 'success',
+      category: 'listing',
+      title: 'Elan yeniləndi',
+      message: `"${listingTitle}" adlı elan yeniləndi${requiresApproval ? ' və təsdiq gözləyir' : ''}`,
+      link: `/listings/${listingId}`,
+      metadata: richMetadata,
+    });
+  }
+
+  /**
+   * Create notification for listing edit requiring re-moderation
+   */
+  async notifyListingEdited(listingId: string, listingTitle: string, ownerId: string): Promise<AdminNotification> {
+    let richMetadata: any = {
+      listingId,
+      action: 'listing.edited',
+      ownerId,
+      priority: 'normal',
+    };
+
+    try {
+      const listing = await this.listingsRepository.findOne({
+        where: { id: listingId },
+        relations: ['owner', 'media', 'address'],
+      });
+
+      if (listing) {
+        const owner = listing.owner;
+        if (owner) {
+          const profileData = (owner as any).profileData || {};
+          richMetadata.ownerName = profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerAvatar = profileData.avatarUrl || null;
+        }
+
+        if (listing.media && listing.media.length > 0) {
+          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          if (firstImage?.id) {
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+          } else if (firstImage?.url) {
+            richMetadata.listingImage = firstImage.url;
+          }
+        }
+
+        if (listing.price) {
+          richMetadata.listingPrice = listing.price;
+        }
+
+        if (listing.address) {
+          const addressParts = [];
+          if (listing.address.city) addressParts.push(listing.address.city);
+          if (listing.address.district) addressParts.push(listing.address.district);
+          if (listing.address.street) addressParts.push(listing.address.street);
+          richMetadata.listingLocation = addressParts.join(', ') || null;
+        }
+      }
+    } catch (error: any) {
+      this.logger.warn(`⚠️ Could not fetch rich metadata for edited listing ${listingId}:`, error.message);
+    }
+
+    return this.createNotification({
+      type: 'warning',
+      category: 'listing',
+      title: 'Elan redaktə edildi',
+      message: `"${listingTitle}" adlı elan redaktə edildi və yenidən təsdiq gözləyir`,
+      link: `/listings/${listingId}`,
+      metadata: richMetadata,
+    });
+  }
+
+  /**
+   * Create notification for new user registration
+   */
+  async notifyNewUser(userId: string, userName: string, userEmail?: string): Promise<AdminNotification> {
+    return this.createNotification({
+      type: 'info',
+      category: 'user',
+      title: 'Yeni istifadəçi qeydiyyatdan keçdi',
+      message: `${userName} adlı istifadəçi qeydiyyatdan keçdi${userEmail ? ` (${userEmail})` : ''}`,
+      link: `/users/${userId}`,
+      metadata: {
+        userId,
+        userName,
+        userEmail,
+        action: 'user.created',
+        priority: 'normal',
+      },
+    });
+  }
+
+  /**
+   * Create notification for user verification
+   */
+  async notifyUserVerified(userId: string, userName: string): Promise<AdminNotification> {
+    return this.createNotification({
+      type: 'success',
+      category: 'user',
+      title: 'Istifadəçi təsdiqləndi',
+      message: `${userName} adlı istifadəçi təsdiqləndi`,
+      link: `/users/${userId}`,
+      metadata: {
+        userId,
+        userName,
+        action: 'user.verified',
+        priority: 'normal',
+      },
+    });
+  }
+
+  /**
+   * Create notification for user report
+   */
+  async notifyUserReported(userId: string, userName: string, reason: string, reportedBy: string): Promise<AdminNotification> {
+    return this.createNotification({
+      type: 'error',
+      category: 'user',
+      title: 'Istifadəçi şikayət edildi',
+      message: `${userName} adlı istifadəçi şikayət edildi. Səbəb: ${reason}`,
+      link: `/users/${userId}`,
+      metadata: {
+        userId,
+        userName,
+        reason,
+        reportedBy,
+        action: 'user.reported',
+        priority: 'high',
+      },
+    });
+  }
+
+  /**
+   * Create system notification
+   */
+  async notifySystemEvent(title: string, message: string, type: 'info' | 'warning' | 'error' = 'info', metadata?: Record<string, any>): Promise<AdminNotification> {
+    return this.createNotification({
+      type,
+      category: 'system',
+      title,
+      message,
+      link: metadata?.link,
+      metadata: {
+        ...metadata,
+        action: 'system.event',
+        priority: type === 'error' ? 'high' : 'normal',
+      },
+    });
+  }
+
+  /**
+   * Create transaction notification
+   */
+  async notifyTransaction(transactionId: string, type: 'payment_received' | 'payment_failed' | 'refund_processed', amount: number, userId: string): Promise<AdminNotification> {
+    const typeMap = {
+      payment_received: { title: 'Ödəniş alındı', type: 'success' as const },
+      payment_failed: { title: 'Ödəniş uğursuz oldu', type: 'error' as const },
+      refund_processed: { title: 'Geri qaytarma edildi', type: 'warning' as const },
+    };
+
+    const config = typeMap[type];
+
+    return this.createNotification({
+      type: config.type,
+      category: 'transaction',
+      title: config.title,
+      message: `${amount} ₼ məbləğində ${type === 'payment_received' ? 'ödəniş alındı' : type === 'payment_failed' ? 'ödəniş uğursuz oldu' : 'geri qaytarma edildi'}`,
+      link: `/transactions/${transactionId}`,
+      metadata: {
+        transactionId,
+        userId,
+        amount,
+        action: `transaction.${type}`,
+        priority: type === 'payment_failed' ? 'high' : 'normal',
       },
     });
   }

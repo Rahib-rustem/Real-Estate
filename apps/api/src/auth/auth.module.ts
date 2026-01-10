@@ -10,11 +10,13 @@ import { CustomersModule } from '../users/users.module';
 import { AdminUsersModule } from '../admin-users/admin-users.module';
 import { OtpService } from './otp.service';
 import { Admin, Role } from '@apartments/database';
+import { NotificationModule } from '../notifications/notification.module';
 
 @Module({
   imports: [
     CustomersModule,
     AdminUsersModule,
+    NotificationModule,
     PassportModule,
     TypeOrmModule.forFeature([Admin, Role]),
     JwtModule.registerAsync({

@@ -17,6 +17,8 @@ import { Repository } from 'typeorm';
 import { Admin, Role } from '@apartments/database';
 import { AdminRegisterDto } from './dto/admin-register.dto';
 import { AdminLoginDto } from './dto/admin-login.dto';
+import { AdminNotificationService } from '../notifications/admin-notification.service';
+import { NotificationGateway } from '../notifications/notification.gateway';
 
 @Injectable()
 export class AuthService {
@@ -30,6 +32,8 @@ export class AuthService {
     private adminsRepository: Repository<Admin>,
     @InjectRepository(Role)
     private rolesRepository: Repository<Role>,
+    private readonly adminNotificationService: AdminNotificationService,
+    private readonly notificationGateway: NotificationGateway,
   ) {}
 
   async requestOtp(dto: OtpRequestDto): Promise<{ message: string; otp?: string }> {
@@ -72,6 +76,9 @@ export class AuthService {
       profileData.email = dto.email.trim();
     }
 
+    const isNewUser = !customer;
+    const wasVerified = customer?.isVerified || false;
+
     if (!customer) {
       // Create new customer with profile data
       customer = await this.customersService.create({
@@ -80,6 +87,28 @@ export class AuthService {
         userType: dto.userType || 'owner',
         profileData: Object.keys(profileData).length > 0 ? profileData : undefined,
       });
+
+      // Create admin notification for new user
+      try {
+        const userName = profileData.firstName && profileData.lastName
+          ? `${profileData.firstName} ${profileData.lastName}`
+          : profileData.firstName || profileData.lastName || normalizedMobile;
+        const notification = await this.adminNotificationService.notifyNewUser(
+          customer.id,
+          userName,
+          profileData.email,
+        );
+        
+        // Broadcast notification via WebSocket
+        try {
+          await this.notificationGateway.broadcastNotification(notification);
+        } catch (wsError: any) {
+          console.warn(`⚠️ WebSocket broadcast failed for new user notification:`, wsError.message);
+        }
+      } catch (error: any) {
+        console.error('❌ Error creating new user notification:', error);
+        // Don't fail registration if notification fails
+      }
     } else {
       // Update existing customer - merge profile data if provided
       const updateData: any = { isVerified: true };
@@ -107,6 +136,30 @@ export class AuthService {
       }
       
       customer = await this.customersService.update(customer.id, updateData);
+
+      // Create admin notification if user was just verified
+      if (!wasVerified && customer.isVerified) {
+        try {
+          const profileData = customer.profileData || {};
+          const userName = profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || customer.mobileNumber;
+          const notification = await this.adminNotificationService.notifyUserVerified(
+            customer.id,
+            userName,
+          );
+          
+          // Broadcast notification via WebSocket
+          try {
+            await this.notificationGateway.broadcastNotification(notification);
+          } catch (wsError: any) {
+            console.warn(`⚠️ WebSocket broadcast failed for user verification notification:`, wsError.message);
+          }
+        } catch (error: any) {
+          console.error('❌ Error creating user verification notification:', error);
+          // Don't fail verification if notification fails
+        }
+      }
     }
 
     // Generate tokens

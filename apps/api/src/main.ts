@@ -5,21 +5,87 @@ import { IoAdapter } from '@nestjs/platform-socket.io';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 
+// Store reference to app for notifications (will be set after bootstrap)
+let appInstance: any = null;
+
 // Catch unhandled promise rejections
-process.on('unhandledRejection', (reason, promise) => {
+process.on('unhandledRejection', async (reason, promise) => {
   console.error('⚠️ Unhandled Promise Rejection:');
   console.error('Reason:', reason);
   console.error('Promise:', promise);
+
+  // Send notification if app is initialized
+  if (appInstance) {
+    try {
+      const notificationService = appInstance.get('AdminNotificationService', { strict: false });
+      const notificationGateway = appInstance.get('NotificationGateway', { strict: false });
+      
+      if (notificationService && notificationGateway) {
+        const errorMessage = reason instanceof Error ? reason.message : String(reason);
+        const notification = await notificationService.notifySystemEvent(
+          'Kritik sistem xətası',
+          `Unhandled Promise Rejection: ${errorMessage.substring(0, 150)}${errorMessage.length > 150 ? '...' : ''}`,
+          'error',
+          {
+            error: errorMessage,
+            type: 'unhandled_rejection',
+            link: '/system/errors',
+          },
+        );
+
+        try {
+          await notificationGateway.broadcastNotification(notification);
+        } catch (wsError: any) {
+          console.warn('⚠️ WebSocket broadcast failed for unhandled rejection notification');
+        }
+      }
+    } catch (error) {
+      // Ignore notification errors - app might not be fully initialized
+      console.warn('Failed to send unhandled rejection notification (app may not be initialized)');
+    }
+  }
 });
 
 // Catch uncaught exceptions
-process.on('uncaughtException', (error) => {
+process.on('uncaughtException', async (error) => {
   console.error('⚠️ Uncaught Exception:');
   console.error(error);
+
+  // Send notification if app is initialized
+  if (appInstance) {
+    try {
+      const notificationService = appInstance.get('AdminNotificationService');
+      const notificationGateway = appInstance.get('NotificationGateway');
+      
+      if (notificationService && notificationGateway) {
+        const notification = await notificationService.notifySystemEvent(
+          'Kritik sistem xətası',
+          `Uncaught Exception: ${error.message.substring(0, 150)}${error.message.length > 150 ? '...' : ''}`,
+          'error',
+          {
+            error: error.message,
+            stack: error.stack?.substring(0, 500),
+            type: 'uncaught_exception',
+            link: '/system/errors',
+          },
+        );
+
+        try {
+          await notificationGateway.broadcastNotification(notification);
+        } catch (wsError: any) {
+          console.warn('⚠️ WebSocket broadcast failed for uncaught exception notification');
+        }
+      }
+    } catch (notifError) {
+      // Ignore notification errors
+      console.warn('Failed to send uncaught exception notification');
+    }
+  }
 });
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });
+  appInstance = app; // Store for error handlers
 
   // Enable WebSocket adapter
   app.useWebSocketAdapter(new IoAdapter(app));
@@ -64,8 +130,8 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
 
-  // Global exception filter to catch all errors
-  app.useGlobalFilters(new AllExceptionsFilter());
+  // Global exception filter is registered via APP_FILTER in AppModule
+  // app.useGlobalFilters(new AllExceptionsFilter()); // Removed - using APP_FILTER instead
 
   const port = process.env.PORT || 9002;
   await app.listen(port, '0.0.0.0');
