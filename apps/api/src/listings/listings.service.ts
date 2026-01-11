@@ -189,6 +189,8 @@ export class ListingsService {
     if (dto.hasMortgage !== undefined) propertyDetails.hasMortgage = dto.hasMortgage;
     if (dto.rentalType !== undefined && dto.rentalType !== null) propertyDetails.rentalType = dto.rentalType;
     if (dto.officeType !== undefined) propertyDetails.officeType = dto.officeType;
+    if ((dto as any).commercialType !== undefined) propertyDetails.commercialType = (dto as any).commercialType;
+    if ((dto as any).buildingType !== undefined) propertyDetails.buildingType = (dto as any).buildingType;
     if (dto.contactName !== undefined) propertyDetails.contactName = dto.contactName;
     if (dto.contactEmail !== undefined) propertyDetails.contactEmail = dto.contactEmail;
     if (dto.contactPhone !== undefined) propertyDetails.contactPhone = dto.contactPhone;
@@ -511,7 +513,7 @@ export class ListingsService {
       // Log listing creation (pending approval)
       try {
         const requiresManualApproval = await this.userTierService.requiresManualApproval(userId);
-        await this.auditLogService.logCreate(
+        const auditLog = await this.auditLogService.logCreate(
           AuditModuleEnum.LISTINGS,
           ActorType.CUSTOMER,
           userId,
@@ -534,9 +536,27 @@ export class ListingsService {
             },
           },
         );
-        console.log(`✅ Audit log created for pending listing ${savedListing.id}`);
-      } catch (error) {
+        console.log(`✅ Audit log created for pending listing ${savedListing.id}:`, auditLog?.id || 'created');
+      } catch (error: any) {
         console.error('❌ Error logging listing creation to audit log:', error);
+        console.error('Error details:', error?.message, error?.stack);
+        // Try to log a minimal audit log entry
+        try {
+          await this.auditLogService.log({
+            module: AuditModuleEnum.LISTINGS,
+            actorType: ActorType.CUSTOMER,
+            actorId: userId,
+            action: AuditAction.CREATED,
+            entityType: 'listing',
+            entityId: savedListing.id,
+            entityName: savedListing.title || 'Başlıqsız elan',
+            success: false,
+            errorMessage: `Failed to create full audit log: ${error?.message || 'Unknown error'}`,
+          });
+          console.log(`⚠️ Minimal audit log created for listing ${savedListing.id} (full log failed)`);
+        } catch (minimalError) {
+          console.error('❌ Failed to create even minimal audit log:', minimalError);
+        }
       }
 
       // Create admin notification for new listing
@@ -815,10 +835,15 @@ export class ListingsService {
       }
 
       // Only show published listings for public (unless status filter is explicitly set)
+      // Also exclude expired listings (they should have status = EXPIRED, but double-check expiresAt)
       if (!filters.status && !filters.ownerId) {
         queryBuilder.andWhere('listing.status = :publishedStatus', {
           publishedStatus: ListingStatus.PUBLISHED,
         });
+        // Exclude listings that have expired (expiresAt < NOW)
+        queryBuilder.andWhere(
+          '(listing.expiresAt IS NULL OR listing.expiresAt > NOW())',
+        );
       }
 
       // Filter by residential complex (kompleks)
@@ -1264,7 +1289,95 @@ export class ListingsService {
       throw new ForbiddenException('You can only delete your own listings');
     }
 
+    // Log to audit log before deletion
+    try {
+      // Determine actor type
+      const isAdmin = await this.adminService.isUserSuperAdmin(userId);
+      const actorType = isAdmin ? 'admin' : 'customer';
+      
+      await this.auditLogService.logDelete(
+        AuditModuleEnum.LISTINGS,
+        actorType as any,
+        userId,
+        'listing',
+        listing.id,
+        {
+          title: listing.title,
+          status: listing.status,
+          propertyCategory: listing.propertyCategory,
+          price: listing.price,
+        },
+        {
+          entityName: listing.title || 'Başlıqsız elan',
+          request: undefined, // No request object available in service method
+        },
+      );
+    } catch (error) {
+      console.error('Error logging deletion to audit log:', error);
+    }
+
     await this.listingsRepository.remove(listing);
+  }
+
+  /**
+   * Bulk delete listings (admin only)
+   * @param ids Array of listing IDs to delete
+   * @param adminId ID of the admin performing the bulk delete
+   * @returns Number of successfully deleted listings
+   */
+  async bulkDelete(ids: string[], adminId: string): Promise<{ deleted: number }> {
+    if (!ids || ids.length === 0) {
+      throw new BadRequestException('No listing IDs provided');
+    }
+
+    let deletedCount = 0;
+    const errors: string[] = [];
+
+    for (const id of ids) {
+      try {
+        const listing = await this.listingsRepository.findOne({ where: { id } });
+        
+        if (!listing) {
+          errors.push(`Listing ${id} not found`);
+          continue;
+        }
+
+        // Log to audit log before deletion
+        try {
+          await this.auditLogService.logDelete(
+            AuditModuleEnum.LISTINGS,
+            'admin' as any,
+            adminId,
+            'listing',
+            listing.id,
+            {
+              title: listing.title,
+              status: listing.status,
+              propertyCategory: listing.propertyCategory,
+              price: listing.price,
+            },
+            {
+              entityName: listing.title || 'Başlıqsız elan',
+              request: undefined, // No request object available in service method
+            },
+          );
+        } catch (error) {
+          console.error(`Error logging deletion to audit log for listing ${id}:`, error);
+        }
+
+        await this.listingsRepository.remove(listing);
+        deletedCount++;
+      } catch (error: any) {
+        errors.push(`Failed to delete listing ${id}: ${error.message}`);
+        console.error(`Error deleting listing ${id}:`, error);
+      }
+    }
+
+    if (errors.length > 0 && deletedCount === 0) {
+      throw new BadRequestException(`Failed to delete listings: ${errors.join('; ')}`);
+    }
+
+    return { deleted: deletedCount };
   }
 
   async findByOwner(

@@ -150,6 +150,16 @@ export class CreateListingDtoClass implements CreateListingDto {
   @IsOptional()
   officeType?: 'business_center' | 'house_apartment' | 'villa';
 
+  @ApiProperty({ enum: ['office', 'garage', 'object'], required: false })
+  @IsEnum(['office', 'garage', 'object'])
+  @IsOptional()
+  commercialType?: 'office' | 'garage' | 'object';
+
+  @ApiProperty({ enum: ['new', 'old'], required: false })
+  @IsEnum(['new', 'old'])
+  @IsOptional()
+  buildingType?: 'new' | 'old';
+
   // Contact information
   @ApiProperty({ type: ContactInfoDto, required: false })
   @IsObject()

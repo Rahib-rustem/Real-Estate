@@ -5,7 +5,8 @@ import { Button } from './Button';
 import { Badge } from './Badge';
 import { Skeleton } from './Skeleton';
 import { EmptyState } from './EmptyState';
-import { XIcon, CheckIcon, FilterIcon, ChevronDownIcon, ChevronUpIcon, ApproveIcon, RejectIcon, ViewIcon } from './icons';
+import { XIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, ApproveIcon, RejectIcon, ViewIcon } from './icons';
+import { NOTIFICATION_CONSTANTS } from './NotificationDropdown.constants';
 
 export interface Notification {
   id: string;
@@ -111,13 +112,6 @@ export function NotificationDropdown({
     } else if (filter !== 'all') {
       filtered = notifications.filter(n => n.type === filter);
     }
-    // Debug log
-    console.log('🔔 [NotificationDropdown] Filtered notifications:', {
-      total: notifications.length,
-      filtered: filtered.length,
-      filter,
-      notifications: filtered.slice(0, 3).map(n => ({ id: n.id, title: n.title, read: n.read }))
-    });
     return filtered;
   }, [notifications, filter]);
 
@@ -155,30 +149,30 @@ export function NotificationDropdown({
   }, [filteredNotifications]);
 
   const getNotificationIcon = (type: Notification['type'], category?: Notification['category']) => {
-    const baseClasses = 'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-all duration-200';
+    const baseClasses = 'w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 shadow-sm';
     switch (type) {
       case 'success':
         return (
-          <div className={`${baseClasses} bg-green-100 text-green-600`}>
-            <CheckIcon className="w-4 h-4" />
+          <div className={`${baseClasses} bg-gradient-to-br from-green-500 to-emerald-600 text-white shadow-lg shadow-green-500/30`}>
+            <CheckIcon className="w-5 h-5" />
           </div>
         );
       case 'warning':
         return (
-          <div className={`${baseClasses} bg-yellow-100 text-yellow-600`}>
-            <span className="text-sm">⚠</span>
+          <div className={`${baseClasses} bg-gradient-to-br from-yellow-500 to-amber-600 text-white shadow-lg shadow-yellow-500/30`}>
+            <span className="text-base">⚠</span>
           </div>
         );
       case 'error':
         return (
-          <div className={`${baseClasses} bg-red-100 text-red-600`}>
-            <span className="text-sm">✕</span>
+          <div className={`${baseClasses} bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30`}>
+            <span className="text-base">✕</span>
           </div>
         );
       default:
         return (
-          <div className={`${baseClasses} bg-blue-100 text-blue-600`}>
-            <span className="text-sm">ℹ</span>
+          <div className={`${baseClasses} bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-lg shadow-indigo-500/30`}>
+            <span className="text-base">ℹ</span>
           </div>
         );
     }
@@ -273,156 +267,331 @@ export function NotificationDropdown({
     }
   };
 
+  const handleSeeAll = (category: string, action?: string) => {
+    onClose();
+    navigate(`/notifications?category=${category}${action ? `&action=${action}` : ''}`);
+  };
+
+  // Helper function to get translation with fallback
+  const getTranslation = (key: string, fallback: string): string => {
+    const translated = t(key);
+    // If translation returns the key itself, it means translation was not found
+    return translated === key ? fallback : translated;
+  };
+
   const renderNotificationGroup = (title: string, notifications: Notification[]) => {
     if (notifications.length === 0) return null;
 
-    // Group similar notifications (e.g., multiple new listings from same owner)
-    const groups: Map<string, Notification[]> = new Map();
+    // First group by module, then by category and action
+    const moduleGroups: Map<string, Map<string, { notifications: Notification[]; label: string; category: string }>> = new Map();
+    
     notifications.forEach(notification => {
-      let groupKey = `${notification.category || 'other'}_${notification.metadata?.action || 'default'}`;
-      if (notification.metadata?.ownerId) {
-        groupKey += `_${notification.metadata.ownerId}`;
-      } else if (notification.metadata?.userId) {
-        groupKey += `_${notification.metadata.userId}`;
+      const category = notification.category || 'other';
+      const action = notification.metadata?.action || 'default';
+      
+      // Determine module from metadata or infer from category/action
+      let module = notification.metadata?.module || 'general';
+      if (!notification.metadata?.module) {
+        // Infer module from category/action
+        if (category === 'listing') {
+          module = 'listings';
+        } else if (category === 'user') {
+          module = 'users';
+        } else if (category === 'system') {
+          module = 'system';
+        } else if (category === 'moderation') {
+          module = 'moderation';
+        } else if (category === 'transaction') {
+          module = 'transactions';
+        } else {
+          module = 'general';
+        }
       }
       
-      if (!groups.has(groupKey)) {
-        groups.set(groupKey, []);
+      // Get or create module group
+      if (!moduleGroups.has(module)) {
+        moduleGroups.set(module, new Map());
       }
-      groups.get(groupKey)!.push(notification);
+      const moduleGroup = moduleGroups.get(module)!;
+      
+      // Determine group key and label within module
+      let groupKey: string;
+      let label: string;
+      
+      if (category === 'listing') {
+        if (action === 'listing.created') {
+          groupKey = 'listing_created';
+          label = getTranslation('admin.notificationGroupListingCreated', 'Yeni elan');
+        } else if (action === 'listing.approved') {
+          groupKey = 'listing_approved';
+          label = getTranslation('admin.notificationGroupListingApproved', 'Təsdiqlənmiş elan');
+        } else {
+          groupKey = `listing_${action}`;
+          label = getTranslation('admin.notificationGroupListing', 'Elan bildirişləri');
+        }
+      } else if (category === 'system' && notification.type === 'error') {
+        groupKey = 'system_error';
+        label = getTranslation('admin.notificationGroupSystemError', 'Sistem xətası');
+      } else if (category === 'system') {
+        groupKey = 'system_other';
+        label = getTranslation('admin.notificationGroupSystem', 'Sistem bildirişləri');
+      } else if (category === 'user') {
+        groupKey = 'user';
+        label = getTranslation('admin.notificationGroupUser', 'İstifadəçi bildirişləri');
+      } else if (category === 'moderation') {
+        groupKey = 'moderation';
+        label = getTranslation('admin.notificationGroupModeration', 'Moderasiya bildirişləri');
+      } else if (category === 'transaction') {
+        groupKey = 'transaction';
+        label = getTranslation('admin.notificationGroupTransaction', 'Ödəniş bildirişləri');
+      } else {
+        groupKey = 'other';
+        label = getTranslation('admin.notificationGroupOther', 'Digər bildirişlər');
+      }
+      
+      const fullGroupKey = `${module}_${groupKey}`;
+      if (!moduleGroup.has(fullGroupKey)) {
+        moduleGroup.set(fullGroupKey, {
+          notifications: [],
+          label,
+          category,
+        });
+      }
+      moduleGroup.get(fullGroupKey)!.notifications.push(notification);
     });
 
-    return (
-      <div className="mb-4 last:mb-0">
-        <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 px-4">
-          {title}
-        </h4>
-        <div className="space-y-1">
-          {Array.from(groups.entries()).map(([groupKey, groupNotifications]) => {
-            const isGrouped = groupNotifications.length > 1 && groupNotifications[0].metadata?.action === 'listing.created';
-            const isExpanded = expandedGroups.has(groupKey);
-            const firstNotification = groupNotifications[0];
+    // Get module labels
+    const getModuleLabel = (module: string): string => {
+      const moduleLabels: Record<string, string> = {
+        listings: getTranslation('admin.notificationCategoryListing', 'Elan'),
+        users: getTranslation('admin.notificationCategoryUser', 'İstifadəçi'),
+        system: getTranslation('admin.notificationCategorySystem', 'Sistem'),
+        moderation: getTranslation('admin.notificationCategoryModeration', 'Moderasiya'),
+        transactions: getTranslation('admin.notificationCategoryTransaction', 'Əməliyyat'),
+        general: getTranslation('admin.notificationGroupOther', 'Digər'),
+      };
+      return moduleLabels[module] || module;
+    };
 
-            if (isGrouped) {
+    return (
+      <div className="mb-5 last:mb-0">
+        <div className="flex items-center gap-2 mb-3 px-4">
+          <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+            {title}
+          </h4>
+          <div className="flex-1 h-px bg-gradient-to-r from-gray-200 via-gray-300 to-transparent"></div>
+        </div>
+        <div className="space-y-4">
+          {Array.from(moduleGroups.entries()).map(([module, moduleGroup]) => (
+            <div key={module} className="space-y-1">
+              {/* Module Header */}
+              <div className="px-4 mb-2">
+                <h5 className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                  {getModuleLabel(module)}
+                </h5>
+              </div>
+              {/* Groups within module */}
+              {Array.from(moduleGroup.entries()).map(([groupKey, groupData]) => {
+            const groupNotifications = groupData.notifications;
+            const groupLabel = groupData.label;
+            const groupCategory = groupData.category;
+            const shouldGroup = groupNotifications.length > 1;
+            const isExpanded = expandedGroups.has(groupKey); // groupKey is already fullGroupKey (module_groupKey)
+            const firstNotification = groupNotifications[0];
+            const unreadCount = groupNotifications.filter(n => !n.read).length;
+
+            if (shouldGroup) {
               return (
-                <div key={groupKey} className="px-2">
-                  {/* Group Header - Compact */}
+                <div key={groupKey} className="px-4 mb-2">
+                  {/* Group Header - Premium Design */}
                   <div
                     className={`
-                      group relative px-3 py-2 mx-2 rounded-lg transition-all duration-200 cursor-pointer
-                      ${groupNotifications.some(n => !n.read)
-                        ? 'bg-gradient-to-r from-indigo-50/80 to-purple-50/80 border-l-2 border-indigo-500 shadow-sm' 
-                        : 'hover:bg-gray-50 border-l-2 border-transparent'
+                      group relative px-4 py-3.5 rounded-2xl transition-all duration-300 cursor-pointer
+                      ${unreadCount > 0
+                        ? 'bg-gradient-to-r from-indigo-50 via-purple-50/50 to-pink-50/30 border border-indigo-200/60 shadow-md shadow-indigo-500/10' 
+                        : 'bg-white border border-gray-200/60 hover:border-indigo-200 hover:shadow-md hover:shadow-indigo-500/5'
                       }
                     `}
                     onClick={(e) => toggleGroupExpand(groupKey, e)}
                   >
-                    <div className="flex gap-2 items-center">
-                      {firstNotification.metadata?.ownerAvatar ? (
-                        <img
-                          src={firstNotification.metadata.ownerAvatar}
-                          alt={firstNotification.metadata.ownerName || 'User'}
-                          className="w-8 h-8 rounded-full object-cover border border-gray-200 flex-shrink-0"
-                        />
-                      ) : (
-                        getNotificationIcon(firstNotification.type, firstNotification.category)
-                      )}
+                    <div className="flex gap-3 items-center">
+                      <div className="flex-shrink-0">
+                        {getNotificationIcon(firstNotification.type, firstNotification.category)}
+                      </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <h4 className="text-xs font-semibold text-gray-900">
-                              {groupNotifications.length} yeni elan
+                        <div className="flex items-center justify-between gap-3 mb-1">
+                          <div className="flex-1 min-w-0">
+                            <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                              <span>{groupNotifications.length} {groupLabel}</span>
+                              {unreadCount > 0 && (
+                                <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-gradient-to-r from-red-500 to-rose-600 text-white shadow-sm">
+                                  {unreadCount}
+                                </span>
+                              )}
                             </h4>
-                            {firstNotification.metadata?.ownerName && (
-                              <p className="text-xs text-gray-500">
-                                {firstNotification.metadata.ownerName}
+                            {firstNotification.category === 'listing' && firstNotification.metadata?.listingLocation && (
+                              <p className="text-xs text-gray-500 mt-1 line-clamp-1 flex items-center gap-1">
+                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                                {firstNotification.metadata.listingLocation}
                               </p>
                             )}
                           </div>
-                          <div className="flex items-center gap-1">
-                            {groupNotifications.some(n => !n.read) && (
-                              <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
-                            )}
+                          <div className="flex items-center gap-2 flex-shrink-0">
                             {isExpanded ? (
-                              <ChevronUpIcon className="w-3 h-3 text-gray-400" />
+                              <ChevronUpIcon className="w-5 h-5 text-indigo-600 transition-transform duration-200" />
                             ) : (
-                              <ChevronDownIcon className="w-3 h-3 text-gray-400" />
+                              <ChevronDownIcon className="w-5 h-5 text-gray-400 group-hover:text-indigo-600 transition-all duration-200" />
                             )}
                           </div>
                         </div>
-                        <p className="text-xs text-gray-400 mt-0.5">
-                          {formatTime(firstNotification.createdAt)}
-                        </p>
+                        <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100">
+                          <p className="text-xs text-gray-400 font-medium">
+                            {formatTime(firstNotification.createdAt)}
+                          </p>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSeeAll(groupCategory, firstNotification.metadata?.action);
+                            }}
+                            className="text-xs text-indigo-600 hover:text-indigo-700 font-semibold flex items-center gap-1 transition-colors duration-200"
+                          >
+                            {getTranslation('admin.seeAll', 'Hamısını gör')}
+                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Grouped Notifications - Expanded */}
+                  {/* Grouped Notifications - Expanded - Premium Design */}
                   {isExpanded && (
-                    <div className="ml-4 mt-1 space-y-1 border-l-2 border-gray-200 pl-2">
+                    <div className="ml-6 mt-3 space-y-2 border-l-2 border-indigo-200/60 pl-4">
                       {groupNotifications.map(notification => {
                         const isItemExpanded = expandedNotifications.has(notification.id);
                         return (
                           <div
                             key={notification.id}
                             className={`
-                              group relative px-3 py-2 mx-2 rounded-lg transition-all duration-200 cursor-pointer
+                              group relative px-4 py-3 rounded-xl transition-all duration-300 cursor-pointer
                               ${!notification.read 
-                                ? 'bg-gradient-to-r from-indigo-50/80 to-purple-50/80 border-l-2 border-indigo-500 shadow-sm' 
-                                : 'hover:bg-gray-50 border-l-2 border-transparent'
+                                ? 'bg-gradient-to-r from-indigo-50/90 via-purple-50/50 to-pink-50/30 border border-indigo-200/60 shadow-sm' 
+                                : 'bg-white border border-gray-200/60 hover:border-indigo-200 hover:shadow-md hover:shadow-indigo-500/5'
                               }
-                              ${notification.read ? 'opacity-90' : ''}
+                              ${notification.read ? 'opacity-85' : ''}
                             `}
-                            onClick={(e) => handleNotificationClick(notification, e)}
+                            onClick={(e) => {
+                              const target = e.target as HTMLElement;
+                              if (!target.closest('.expand-toggle') && !target.closest('.action-buttons')) {
+                                handleNotificationClick(notification, e);
+                              }
+                            }}
                           >
-                            <div className="flex gap-2 items-start">
-                              {getNotificationIcon(notification.type, notification.category)}
+                            <div className="flex gap-3 items-start">
+                              {/* Show listing image if available when expanded */}
+                              {isItemExpanded && notification.metadata?.listingImage ? (
+                                <div className="relative flex-shrink-0">
+                                  <img
+                                    src={notification.metadata.listingImage}
+                                    alt="Listing"
+                                    className="w-14 h-14 rounded-xl object-cover border-2 border-gray-200 shadow-sm"
+                                  />
+                                  {!notification.read && (
+                                    <div className="absolute -top-1 -right-1 w-3 h-3 bg-indigo-600 rounded-full border-2 border-white"></div>
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="flex-shrink-0">
+                                  {getNotificationIcon(notification.type, notification.category)}
+                                </div>
+                              )}
                               <div className="flex-1 min-w-0">
-                                <h4 className={`text-xs font-semibold leading-tight ${!notification.read ? 'text-gray-900' : 'text-gray-700'}`}>
-                                  {notification.title}
-                                </h4>
-                                <p className={`text-xs text-gray-600 ${isItemExpanded ? '' : 'line-clamp-1'} mt-0.5`}>
+                                <div className="flex items-start justify-between gap-2 mb-1">
+                                  <h4 className={`text-sm font-bold leading-tight ${!notification.read ? 'text-gray-900' : 'text-gray-700'}`}>
+                                    {notification.title}
+                                  </h4>
+                                  {!notification.read && (
+                                    <div className="w-2 h-2 bg-indigo-600 rounded-full flex-shrink-0 mt-1.5"></div>
+                                  )}
+                                </div>
+                                <p className={`text-xs text-gray-600 leading-relaxed ${isItemExpanded ? '' : 'line-clamp-2'} mt-0.5`}>
                                   {notification.message}
                                 </p>
                                 {notification.metadata?.listingPrice && (
-                                  <p className="text-xs font-semibold text-gray-900 mt-0.5">
+                                  <p className="text-sm font-bold text-gray-900 mt-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
                                     {new Intl.NumberFormat('az-AZ', { style: 'currency', currency: 'AZN', minimumFractionDigits: 0 }).format(notification.metadata.listingPrice)}
                                   </p>
                                 )}
-                                <div className="flex items-center justify-between mt-1">
-                                  <p className="text-xs text-gray-400">{formatTime(notification.createdAt)}</p>
+                                <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100">
+                                  <p className="text-xs text-gray-400 font-medium">{formatTime(notification.createdAt)}</p>
                                   <div className="flex items-center gap-1">
-                                    {notification.category && (
-                                      <Badge 
-                                        variant="gray" 
-                                        size="sm" 
-                                        className="text-xs cursor-pointer hover:bg-gray-200"
-                                        onClick={(e) => handleCategoryClick(notification, e)}
-                                      >
-                                        {notification.category === 'listing' ? 'Elan' : notification.category}
-                                      </Badge>
-                                    )}
                                     <div className="expand-toggle" onClick={(e) => toggleNotificationExpand(notification.id, e)}>
                                       {isItemExpanded ? (
-                                        <ChevronUpIcon className="w-3 h-3 text-gray-400 cursor-pointer hover:text-gray-600" />
+                                        <ChevronUpIcon className="w-4 h-4 text-indigo-600 cursor-pointer hover:text-indigo-700 transition-colors" />
                                       ) : (
-                                        <ChevronDownIcon className="w-3 h-3 text-gray-400 cursor-pointer hover:text-gray-600" />
+                                        <ChevronDownIcon className="w-4 h-4 text-gray-400 cursor-pointer hover:text-indigo-600 transition-colors" />
                                       )}
                                     </div>
                                   </div>
                                 </div>
                               </div>
                             </div>
-                            {/* Expanded content for grouped notifications */}
+                            {/* Expanded content for grouped notifications - Premium Details */}
                             {isItemExpanded && (
-                              <div className="mt-2 pt-2 border-t border-gray-100">
+                              <div className="mt-3 pt-3 border-t border-gray-200/60">
+                                {/* Show listing image and details */}
+                                {notification.metadata?.listingId && (
+                                  <div className="flex gap-3 mb-3 p-3 rounded-xl bg-gradient-to-br from-gray-50 to-white border border-gray-200/60">
+                                    {notification.metadata.listingImage && (
+                                      <img
+                                        src={notification.metadata.listingImage}
+                                        alt="Listing"
+                                        className="w-20 h-20 rounded-xl object-cover border-2 border-gray-200 shadow-md flex-shrink-0"
+                                        onError={(e) => {
+                                          const target = e.target as HTMLImageElement;
+                                          target.style.display = 'none';
+                                        }}
+                                        loading="lazy"
+                                      />
+                                    )}
+                                    <div className="flex-1 min-w-0">
+                                      {notification.metadata.listingPrice && (
+                                        <p className="text-base font-bold text-gray-900 mb-1">
+                                          {new Intl.NumberFormat('az-AZ', { style: 'currency', currency: 'AZN', minimumFractionDigits: 0 }).format(notification.metadata.listingPrice)}
+                                        </p>
+                                      )}
+                                      {notification.metadata.listingLocation && (
+                                        <p className="text-xs text-gray-600 mt-1 flex items-center gap-1.5">
+                                          <svg className="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                          </svg>
+                                          {notification.metadata.listingLocation}
+                                        </p>
+                                      )}
+                                      <div className="flex gap-2 mt-2">
+                                        {notification.metadata.rooms && (
+                                          <span className="px-2 py-1 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                            {notification.metadata.rooms} otaq
+                                          </span>
+                                        )}
+                                        {notification.metadata.area && (
+                                          <span className="px-2 py-1 text-xs font-medium rounded-lg bg-purple-50 text-purple-700 border border-purple-200">
+                                            {notification.metadata.area} m²
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                                {/* Action buttons for listing.created notifications - Premium Design */}
                                 {notification.metadata?.listingId && notification.metadata?.action === 'listing.created' && (
-                                  <div className="action-buttons flex gap-1.5" onClick={(e) => e.stopPropagation()}>
-                                    <Button
-                                      size="sm"
-                                      variant="success"
-                                      icon={<ApproveIcon className="w-3 h-3" />}
-                                      className="text-xs px-2 py-0.5 h-6"
+                                  <div className="action-buttons flex gap-2" onClick={(e) => e.stopPropagation()}>
+                                    <button
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         if (notification.metadata?.listingId) {
@@ -430,14 +599,12 @@ export function NotificationDropdown({
                                           onClose();
                                         }
                                       }}
+                                      className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:from-green-600 hover:to-emerald-700 shadow-md shadow-green-500/30 transition-all duration-200 flex items-center justify-center gap-1.5"
                                     >
+                                      <ApproveIcon className="w-3.5 h-3.5" />
                                       {t('listings.approve')}
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      icon={<RejectIcon className="w-3 h-3" />}
-                                      className="text-xs px-2 py-0.5 h-6"
+                                    </button>
+                                    <button
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         if (notification.metadata?.listingId) {
@@ -445,21 +612,21 @@ export function NotificationDropdown({
                                           onClose();
                                         }
                                       }}
+                                      className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 hover:border-red-300 hover:text-red-600 transition-all duration-200 flex items-center justify-center gap-1.5"
                                     >
+                                      <RejectIcon className="w-3.5 h-3.5" />
                                       {t('listings.reject')}
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      icon={<ViewIcon className="w-3 h-3" />}
-                                      className="text-xs px-2 py-0.5 h-6"
+                                    </button>
+                                    <button
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         handleNotificationClick(notification, e);
                                       }}
+                                      className="px-3 py-2 text-xs font-semibold rounded-xl bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 hover:border-indigo-300 transition-all duration-200 flex items-center justify-center gap-1.5"
                                     >
+                                      <ViewIcon className="w-3.5 h-3.5" />
                                       {t('common.view')}
-                                    </Button>
+                                    </button>
                                   </div>
                                 )}
                               </div>
@@ -472,141 +639,154 @@ export function NotificationDropdown({
                 </div>
               );
             } else {
-              // Single notification - render normally
+              // Single notification - Premium Design
               return (
                 <>
                   {groupNotifications.map((notification) => (
                     <div
                       key={notification.id}
                       className={`
-                        group relative px-3 py-2 mx-2 rounded-lg transition-all duration-200 cursor-pointer
+                        group relative px-4 py-3.5 mx-4 rounded-2xl transition-all duration-300 cursor-pointer
                         ${!notification.read 
-                          ? 'bg-gradient-to-r from-indigo-50/80 to-purple-50/80 border-l-2 border-indigo-500 shadow-sm' 
-                          : 'hover:bg-gray-50 border-l-2 border-transparent'
+                          ? 'bg-gradient-to-r from-indigo-50/90 via-purple-50/50 to-pink-50/30 border border-indigo-200/60 shadow-md shadow-indigo-500/10' 
+                          : 'bg-white border border-gray-200/60 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-500/5'
                         }
-                        ${notification.read ? 'opacity-90' : ''}
+                        ${notification.read ? 'opacity-85' : ''}
                       `}
                       onClick={(e) => handleNotificationClick(notification, e)}
-                      onMouseEnter={(e) => {
-                        if (notification.read) {
-                          e.currentTarget.classList.add('bg-gray-50');
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        if (notification.read) {
-                          e.currentTarget.classList.remove('bg-gray-50');
-                        }
-                      }}
                     >
                       <div className="flex gap-3 items-start">
                         {/* Avatar or Icon */}
                         {notification.metadata?.ownerAvatar && expandedNotifications.has(notification.id) ? (
-                          <img
-                            src={notification.metadata.ownerAvatar}
-                            alt={notification.metadata.ownerName || 'User'}
-                            className="w-8 h-8 rounded-full object-cover border border-gray-200 flex-shrink-0"
-                          />
+                          <div className="relative flex-shrink-0">
+                            <img
+                              src={notification.metadata.ownerAvatar}
+                              alt={notification.metadata.ownerName || 'User'}
+                              className="w-12 h-12 rounded-xl object-cover border-2 border-gray-200 shadow-sm"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.style.display = 'none';
+                              }}
+                              loading="lazy"
+                            />
+                            {!notification.read && (
+                              <div className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-indigo-600 rounded-full border-2 border-white"></div>
+                            )}
+                          </div>
                         ) : (
-                          getNotificationIcon(notification.type, notification.category)
+                          <div className="flex-shrink-0">
+                            {getNotificationIcon(notification.type, notification.category)}
+                          </div>
                         )}
                         
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2 mb-0.5">
+                          <div className="flex items-start justify-between gap-2 mb-1">
                             <div className="flex-1 min-w-0">
-                              <h4 className={`text-xs font-semibold leading-tight ${!notification.read ? 'text-gray-900' : 'text-gray-700'}`}>
+                              <h4 className={`text-sm font-bold leading-tight ${!notification.read ? 'text-gray-900' : 'text-gray-700'}`}>
                                 {notification.title}
                               </h4>
                               {expandedNotifications.has(notification.id) && notification.metadata?.ownerName && (
-                                <p className="text-xs text-gray-500 mt-0.5">
+                                <p className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
+                                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                  </svg>
                                   {notification.metadata.ownerName}
                                 </p>
                               )}
                             </div>
-                            <div className="flex items-center gap-1 flex-shrink-0">
+                            <div className="flex items-center gap-1.5 flex-shrink-0">
                               {notification.metadata?.priority === 'urgent' && (
-                                <Badge variant="error" size="sm" className="text-xs">!</Badge>
+                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-gradient-to-r from-red-500 to-rose-600 text-white">!</span>
                               )}
                               {notification.metadata?.priority === 'high' && (
-                                <Badge variant="warning" size="sm" className="text-xs">!</Badge>
+                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-gradient-to-r from-yellow-500 to-amber-600 text-white">!</span>
                               )}
                               {!notification.read && (
-                                <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full flex-shrink-0" />
+                                <div className="w-2.5 h-2.5 bg-indigo-600 rounded-full flex-shrink-0 shadow-sm shadow-indigo-500/50" />
                               )}
                             </div>
                           </div>
                           
-                          <p className={`text-xs text-gray-600 leading-relaxed ${expandedNotifications.has(notification.id) ? '' : 'line-clamp-1'} mb-1`}>
+                          <p className={`text-xs text-gray-600 leading-relaxed ${expandedNotifications.has(notification.id) ? '' : 'line-clamp-2'} mb-1.5`}>
                             {notification.message}
                           </p>
                           
-                          <div className="flex items-center justify-between mt-2">
+                          <div className="flex items-center justify-between mt-2.5 pt-2.5 border-t border-gray-100">
                             <p className="text-xs text-gray-400 font-medium">{formatTime(notification.createdAt)}</p>
-                            {notification.category && (() => {
-                              // Map category to translation key
-                              const categoryMap: Record<string, string> = {
-                                listing: 'admin.notificationCategoryListing',
-                                user: 'admin.notificationCategoryUser',
-                                system: 'admin.notificationCategorySystem',
-                                moderation: 'admin.notificationCategoryModeration',
-                                transaction: 'admin.notificationCategoryTransaction',
-                              };
-                              const translationKey = categoryMap[notification.category] || `admin.notificationCategory${notification.category.charAt(0).toUpperCase() + notification.category.slice(1)}`;
-                              const translated = t(translationKey);
-                              const categoryLabel = notification.category === 'listing' ? 'Elan' : 
-                                                   notification.category === 'user' ? 'Istifadəçi' :
-                                                   notification.category === 'transaction' ? 'Ödəniş' :
-                                                   notification.category === 'system' ? 'Sistem' : translated;
-                              return (
+                            <div className="flex items-center gap-2">
+                              {notification.category && (
                                 <Badge 
                                   variant="gray" 
                                   size="sm" 
-                                  className="text-xs cursor-pointer hover:bg-gray-200"
+                                  className="text-xs cursor-pointer hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-all duration-200"
                                   onClick={(e) => handleCategoryClick(notification, e)}
                                 >
-                                  {categoryLabel}
+                                  {notification.category === 'listing' ? 'Elan' : 
+                                   notification.category === 'user' ? 'Istifadəçi' :
+                                   notification.category === 'transaction' ? 'Ödəniş' :
+                                   notification.category === 'system' ? 'Sistem' : notification.category}
                                 </Badge>
-                              );
-                            })()}
-                            <div className="expand-toggle" onClick={(e) => toggleNotificationExpand(notification.id, e)}>
-                              {expandedNotifications.has(notification.id) ? (
-                                <ChevronUpIcon className="w-3 h-3 text-gray-400 cursor-pointer hover:text-gray-600" />
-                              ) : (
-                                <ChevronDownIcon className="w-3 h-3 text-gray-400 cursor-pointer hover:text-gray-600" />
                               )}
+                              <button
+                                type="button"
+                                className="expand-toggle"
+                                onClick={(e) => toggleNotificationExpand(notification.id, e)}
+                                aria-label={expandedNotifications.has(notification.id) ? t('common.collapse') : t('common.expand')}
+                                aria-expanded={expandedNotifications.has(notification.id)}
+                              >
+                                {expandedNotifications.has(notification.id) ? (
+                                  <ChevronUpIcon className="w-4 h-4 text-indigo-600 cursor-pointer hover:text-indigo-700 transition-colors" />
+                                ) : (
+                                  <ChevronDownIcon className="w-4 h-4 text-gray-400 cursor-pointer hover:text-indigo-600 transition-colors" />
+                                )}
+                              </button>
                             </div>
                           </div>
                         </div>
                       </div>
-                      {/* Expanded content - show rich metadata for all categories */}
+                      {/* Expanded content - Premium Rich Metadata */}
                       {expandedNotifications.has(notification.id) && (
-                        <div className="mt-2 pt-2 border-t border-gray-100">
+                        <div className="mt-3 pt-3 border-t border-gray-200/60">
                           {/* Listing metadata */}
                           {notification.metadata?.listingId && (
-                            <div className="flex gap-2 mb-2">
+                            <div className="flex gap-3 mb-3 p-3 rounded-xl bg-gradient-to-br from-gray-50 to-white border border-gray-200/60">
                               {notification.metadata.listingImage && (
                                 <img
                                   src={notification.metadata.listingImage}
                                   alt="Listing"
-                                  className="w-12 h-12 rounded object-cover border border-gray-200 flex-shrink-0"
+                                  className="w-20 h-20 rounded-xl object-cover border-2 border-gray-200 shadow-md flex-shrink-0"
+                                  onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    target.style.display = 'none';
+                                  }}
+                                  loading="lazy"
                                 />
                               )}
                               <div className="flex-1 min-w-0">
                                 {notification.metadata.listingPrice && (
-                                  <p className="text-xs font-semibold text-gray-900">
+                                  <p className="text-base font-bold text-gray-900 mb-1 bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
                                     {new Intl.NumberFormat('az-AZ', { style: 'currency', currency: 'AZN', minimumFractionDigits: 0 }).format(notification.metadata.listingPrice)}
                                   </p>
                                 )}
                                 {notification.metadata.listingLocation && (
-                                  <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">
-                                    📍 {notification.metadata.listingLocation}
+                                  <p className="text-xs text-gray-600 mt-1 flex items-center gap-1.5">
+                                    <svg className="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    </svg>
+                                    {notification.metadata.listingLocation}
                                   </p>
                                 )}
-                                <div className="flex gap-1.5 mt-0.5">
+                                <div className="flex gap-2 mt-2">
                                   {notification.metadata.rooms && (
-                                    <span className="text-xs text-gray-500">{notification.metadata.rooms} otaq</span>
+                                    <span className="px-2 py-1 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                      {notification.metadata.rooms} otaq
+                                    </span>
                                   )}
                                   {notification.metadata.area && (
-                                    <span className="text-xs text-gray-500">{notification.metadata.area} m²</span>
+                                    <span className="px-2 py-1 text-xs font-medium rounded-lg bg-purple-50 text-purple-700 border border-purple-200">
+                                      {notification.metadata.area} m²
+                                    </span>
                                   )}
                                 </div>
                               </div>
@@ -633,14 +813,10 @@ export function NotificationDropdown({
                               )}
                             </div>
                           )}
-                          {/* Quick action buttons for listing notifications */}
+                          {/* Quick action buttons for listing notifications - Premium Design */}
                           {notification.metadata?.listingId && notification.metadata?.action === 'listing.created' && (
-                            <div className="action-buttons flex gap-1.5 mt-1.5" onClick={(e) => e.stopPropagation()}>
-                              <Button
-                                size="sm"
-                                variant="success"
-                                icon={<ApproveIcon className="w-3 h-3" />}
-                                className="text-xs px-2 py-0.5 h-6"
+                            <div className="action-buttons flex gap-2 mt-2" onClick={(e) => e.stopPropagation()}>
+                              <button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (notification.metadata?.listingId) {
@@ -648,14 +824,12 @@ export function NotificationDropdown({
                                     onClose();
                                   }
                                 }}
+                                className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:from-green-600 hover:to-emerald-700 shadow-md shadow-green-500/30 transition-all duration-200 flex items-center justify-center gap-1.5"
                               >
+                                <ApproveIcon className="w-3.5 h-3.5" />
                                 {t('listings.approve')}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                icon={<RejectIcon className="w-3 h-3" />}
-                                className="text-xs px-2 py-0.5 h-6"
+                              </button>
+                              <button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (notification.metadata?.listingId) {
@@ -663,21 +837,21 @@ export function NotificationDropdown({
                                     onClose();
                                   }
                                 }}
+                                className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 hover:border-red-300 hover:text-red-600 transition-all duration-200 flex items-center justify-center gap-1.5"
                               >
+                                <RejectIcon className="w-3.5 h-3.5" />
                                 {t('listings.reject')}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                icon={<ViewIcon className="w-3 h-3" />}
-                                className="text-xs px-2 py-0.5 h-6"
+                              </button>
+                              <button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleNotificationClick(notification, e);
                                 }}
+                                className="px-3 py-2 text-xs font-semibold rounded-xl bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 hover:border-indigo-300 transition-all duration-200 flex items-center justify-center gap-1.5"
                               >
+                                <ViewIcon className="w-3.5 h-3.5" />
                                 {t('common.view')}
-                              </Button>
+                              </button>
                             </div>
                           )}
                         </div>
@@ -687,7 +861,9 @@ export function NotificationDropdown({
                 </>
               );
             }
-          })}
+              })}
+            </div>
+          ))}
         </div>
       </div>
     );
@@ -696,112 +872,112 @@ export function NotificationDropdown({
   const totalFiltered = filteredNotifications.length;
   const unreadFiltered = filteredNotifications.filter(n => !n.read).length;
 
-  // Debug log
-  useEffect(() => {
-    console.log('🔔 [NotificationDropdown] Render state:', {
-      totalNotifications: notifications.length,
-      filteredNotifications: filteredNotifications.length,
-      unreadCount,
-      groupedNotifications: {
-        today: groupedNotifications.today.length,
-        yesterday: groupedNotifications.yesterday.length,
-        thisWeek: groupedNotifications.thisWeek.length,
-        older: groupedNotifications.older.length,
-      }
-    });
-  }, [notifications, filteredNotifications, unreadCount, groupedNotifications]);
 
   return (
     <div
       ref={dropdownRef}
-      className="absolute right-0 top-full mt-2 w-[420px] bg-white rounded-2xl shadow-2xl border border-gray-200/80 backdrop-blur-sm z-[9999] max-h-[680px] flex flex-col overflow-hidden animate-fade-in"
+      className="absolute right-0 top-full mt-3 w-[480px] bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-gray-200/60 z-[9999] max-h-[720px] flex flex-col overflow-hidden animate-in fade-in-0 zoom-in-95 duration-200"
       role="dialog"
       aria-label={t('admin.notifications')}
       aria-modal="true"
+      style={{
+        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.05)',
+      }}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
-        <div className="flex items-center gap-2">
-          <h3 className="text-lg font-bold text-gray-900">{t('admin.notifications')}</h3>
-          {unreadCount > 0 && (
-            <Badge variant="error" size="sm" className="animate-pulse">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </Badge>
-          )}
-          {/* WebSocket connection indicator - can be passed as prop if needed */}
+      {/* Header - Premium Design */}
+      <div className="relative flex items-center justify-between px-6 py-5 border-b border-gray-200/80 bg-gradient-to-br from-white via-indigo-50/30 to-purple-50/20">
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+              </svg>
+            </div>
+            {unreadCount > 0 && (
+              <div className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-br from-red-500 to-red-600 rounded-full flex items-center justify-center shadow-lg shadow-red-500/50 border-2 border-white">
+                <span className="text-[10px] font-bold text-white">{unreadCount > NOTIFICATION_CONSTANTS.MAX_UNREAD_DISPLAY ? `${NOTIFICATION_CONSTANTS.MAX_UNREAD_DISPLAY}+` : unreadCount}</span>
+              </div>
+            )}
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-gray-900 tracking-tight">{t('admin.notifications')}</h3>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {totalFiltered} {t('common.total')}
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           {onRefresh && (
-            <Button
-              variant="ghost"
-              size="sm"
+            <button
               onClick={onRefresh}
               disabled={loading}
-              className="p-1.5"
+              className="p-2 rounded-xl text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 transition-all duration-200 disabled:opacity-50"
               aria-label={t('common.refresh')}
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-            </Button>
+            </button>
           )}
           {unreadCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
+            <button
               onClick={handleMarkAllAsRead}
               disabled={isMarkingAll}
-              isLoading={isMarkingAll}
-              className="text-xs px-2"
+              className="px-3 py-1.5 text-xs font-medium rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white hover:from-indigo-600 hover:to-purple-700 shadow-md shadow-indigo-500/30 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {t('admin.markAllAsRead')}
-            </Button>
+              {isMarkingAll ? t('common.loading') : t('admin.markAllAsRead')}
+            </button>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<XIcon className="w-4 h-4" />}
+          <button
             onClick={onClose}
-            className="p-1.5"
+            className="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all duration-200"
             aria-label={t('common.close')}
-          />
+          >
+            <XIcon className="w-5 h-5" />
+          </button>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="px-4 py-2 border-b border-gray-100 bg-gray-50/50">
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
+      {/* Filters - Premium Chip Design */}
+      <div className="px-6 py-4 border-b border-gray-200/60 bg-gradient-to-r from-gray-50/80 via-white to-gray-50/80">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1">
           <button
             onClick={() => setFilter('all')}
+            aria-label={t('common.all')}
+            aria-pressed={filter === 'all'}
             className={`
-              px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-all duration-200
+              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'all' 
-                ? 'bg-indigo-600 text-white shadow-sm' 
-                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 scale-105' 
+                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 hover:scale-102'
               }
             `}
           >
-            {t('common.all')} ({totalFiltered})
+            {t('common.all')} <span className="ml-1.5 opacity-80">({totalFiltered})</span>
           </button>
           <button
             onClick={() => setFilter('unread')}
+            aria-label={t('admin.unread')}
+            aria-pressed={filter === 'unread'}
             className={`
-              px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-all duration-200
+              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'unread' 
-                ? 'bg-indigo-600 text-white shadow-sm' 
-                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 scale-105' 
+                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 hover:scale-102'
               }
             `}
           >
-            {t('admin.unread')} ({unreadFiltered})
+            {t('admin.unread')} <span className="ml-1.5 opacity-80">({unreadFiltered})</span>
           </button>
           <button
             onClick={() => setFilter('success')}
+            aria-label={t('common.success')}
+            aria-pressed={filter === 'success'}
             className={`
-              px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-all duration-200
+              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'success' 
-                ? 'bg-green-600 text-white shadow-sm' 
-                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+                ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg shadow-green-500/30 scale-105' 
+                : 'bg-white text-gray-600 hover:bg-green-50 border border-gray-200 hover:border-green-200 hover:scale-102'
               }
             `}
           >
@@ -809,11 +985,13 @@ export function NotificationDropdown({
           </button>
           <button
             onClick={() => setFilter('warning')}
+            aria-label={t('common.warning')}
+            aria-pressed={filter === 'warning'}
             className={`
-              px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-all duration-200
+              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'warning' 
-                ? 'bg-yellow-600 text-white shadow-sm' 
-                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+                ? 'bg-gradient-to-r from-yellow-500 to-amber-600 text-white shadow-lg shadow-yellow-500/30 scale-105' 
+                : 'bg-white text-gray-600 hover:bg-yellow-50 border border-gray-200 hover:border-yellow-200 hover:scale-102'
               }
             `}
           >
@@ -821,11 +999,13 @@ export function NotificationDropdown({
           </button>
           <button
             onClick={() => setFilter('error')}
+            aria-label={t('common.error')}
+            aria-pressed={filter === 'error'}
             className={`
-              px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-all duration-200
+              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'error' 
-                ? 'bg-red-600 text-white shadow-sm' 
-                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+                ? 'bg-gradient-to-r from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30 scale-105' 
+                : 'bg-white text-gray-600 hover:bg-red-50 border border-gray-200 hover:border-red-200 hover:scale-102'
               }
             `}
           >
@@ -834,8 +1014,8 @@ export function NotificationDropdown({
         </div>
       </div>
 
-      {/* Notifications List */}
-      <div className="flex-1 overflow-y-auto py-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent hover:scrollbar-thumb-gray-400">
+      {/* Notifications List - Premium Scrollbar */}
+      <div className="flex-1 overflow-y-auto py-4 scrollbar-thin scrollbar-thumb-indigo-300 scrollbar-track-transparent hover:scrollbar-thumb-indigo-400">
         {loading ? (
           <div className="p-4 space-y-3">
             {[1, 2, 3].map((i) => (
@@ -853,17 +1033,23 @@ export function NotificationDropdown({
             )}
           </div>
         ) : filteredNotifications.length === 0 ? (
-          <EmptyState
-            icon="🔔"
-            title={t('admin.noNotifications')}
-            description={
-              filter === 'unread' 
-                ? t('admin.noUnreadNotifications')
-                : notifications.length === 0
-                ? 'No notifications available. Notifications will appear here when new events occur.'
-                : `No ${filter === 'all' ? '' : filter + ' '}notifications found.`
-            }
-          />
+          <div className="px-6 py-12">
+            <div className="text-center">
+              <div className="w-20 h-20 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
+                <svg className="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                </svg>
+              </div>
+              <h3 className="text-base font-semibold text-gray-900 mb-1">{t('admin.noNotifications')}</h3>
+              <p className="text-sm text-gray-500">
+                {filter === 'unread' 
+                  ? t('admin.noUnreadNotifications')
+                  : notifications.length === 0
+                  ? t('admin.noNotificationsAvailable')
+                  : t('admin.noNotificationsFiltered', { filter: filter === 'all' ? '' : filter + ' ' })}
+              </p>
+            </div>
+          </div>
         ) : (
           <div className="px-2">
             {groupedNotifications.today.length > 0 && renderNotificationGroup(t('common.today'), groupedNotifications.today)}
@@ -876,8 +1062,8 @@ export function NotificationDropdown({
              groupedNotifications.older.length === 0 && (
               <EmptyState
                 icon="🔔"
-                title="No notifications to display"
-                description="Notifications are being filtered or grouped. Try changing the filter."
+                title={t('admin.noNotificationsToDisplay')}
+                description={t('admin.notificationsFilteredOrGrouped')}
               />
             )}
           </div>

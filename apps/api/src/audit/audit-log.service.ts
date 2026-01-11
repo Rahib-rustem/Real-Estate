@@ -36,6 +36,7 @@ export interface CreateAuditLogDto {
 @Injectable()
 export class AuditLogService {
   private readonly logger = new Logger(AuditLogService.name);
+  private metadataColumnExists: boolean | undefined = undefined; // Cache metadata column existence
 
   constructor(
     @InjectRepository(AuditLog)
@@ -113,7 +114,26 @@ export class AuditLogService {
       const requestId = dto.request?.headers['x-request-id'] as string;
       const sessionId = (dto.request as any)?.session?.id || (dto.request as any)?.sessionID;
 
-      const auditLog = this.auditLogRepository.create({
+      // Check if metadata column exists before including it (cache the result)
+      // We check once and cache it to avoid repeated queries
+      if (this.metadataColumnExists === undefined) {
+        try {
+          const result = await this.auditLogRepository.query(`
+            SELECT column_name 
+            FROM information_schema.columns 
+            WHERE table_name = 'audit_logs' 
+            AND column_name = 'metadata'
+            LIMIT 1
+          `);
+          this.metadataColumnExists = Array.isArray(result) && result.length > 0;
+        } catch (error) {
+          // Column doesn't exist or query failed
+          this.metadataColumnExists = false;
+          this.logger.warn('Metadata column check failed, assuming it does not exist:', error);
+        }
+      }
+
+      const auditLogData: any = {
         module: dto.module,
         actorType: dto.actorType,
         actorId: dto.actorId,
@@ -125,20 +145,94 @@ export class AuditLogService {
         entityId: dto.entityId,
         entityName: dto.entityName,
         changes: dto.changes,
-        metadata: dto.metadata,
         ipAddress,
         userAgent,
         requestId,
         sessionId,
         success: dto.success !== false,
         errorMessage: dto.errorMessage,
-      });
+      };
 
-      const saved = await this.auditLogRepository.save(auditLog);
+      // Only include metadata if column exists - explicitly exclude it if column doesn't exist
+      if (this.metadataColumnExists && dto.metadata) {
+        auditLogData.metadata = dto.metadata;
+      } else if (dto.metadata) {
+        // Column doesn't exist but metadata was provided - log a warning
+        this.logger.warn(
+          `Metadata provided but column doesn't exist. Skipping metadata for ${dto.entityType} ${dto.entityId}`,
+        );
+      }
+
+      // Create audit log without metadata if column doesn't exist
+      const auditLog = this.auditLogRepository.create(auditLogData);
+
+      // Explicitly remove metadata from the entity if column doesn't exist
+      if (!this.metadataColumnExists && (auditLog as any).metadata !== undefined) {
+        delete (auditLog as any).metadata;
+      }
+
+      // Save audit log - use raw query if metadata column doesn't exist to avoid TypeORM issues
+      let saved: AuditLog;
+      if (!this.metadataColumnExists) {
+        // Use raw query to insert without metadata column
+        // Filter out undefined values and metadata
+        const columns = Object.keys(auditLogData).filter(
+          (key) => key !== 'metadata' && auditLogData[key] !== undefined,
+        );
+        const values: any[] = [];
+        const placeholders: string[] = [];
+        const columnNames: string[] = [];
+
+        columns.forEach((col, index) => {
+          const value = auditLogData[col];
+          columnNames.push(`"${col}"`);
+
+          // Handle different data types for PostgreSQL
+          if (value === null) {
+            placeholders.push('NULL');
+          } else if (typeof value === 'object' && value !== null) {
+            // JSONB fields (changes) need to be stringified
+            placeholders.push(`$${index + 1}::jsonb`);
+            values.push(JSON.stringify(value));
+          } else if (value instanceof Date) {
+            placeholders.push(`$${index + 1}::timestamptz`);
+            values.push(value);
+          } else {
+            placeholders.push(`$${index + 1}`);
+            values.push(value);
+          }
+        });
+
+        const query = `
+          INSERT INTO audit_logs (${columnNames.join(', ')})
+          VALUES (${placeholders.join(', ')})
+          RETURNING *
+        `;
+
+        try {
+          const result = await this.auditLogRepository.query(query, values);
+          const savedResult = Array.isArray(result) && result.length > 0 ? result[0] : result;
+          saved = savedResult as AuditLog;
+        } catch (queryError: any) {
+          this.logger.error(
+            'Raw query failed, falling back to TypeORM save without metadata:',
+            queryError,
+          );
+          // Fallback: try TypeORM save but explicitly exclude metadata
+          const auditLogWithoutMetadata = { ...auditLog };
+          delete (auditLogWithoutMetadata as any).metadata;
+          const saveResult = await this.auditLogRepository.save(auditLogWithoutMetadata);
+          saved = Array.isArray(saveResult) ? saveResult[0] : saveResult;
+        }
+      } else {
+        const saveResult = await this.auditLogRepository.save(auditLog);
+        saved = Array.isArray(saveResult) ? saveResult[0] : saveResult;
+      }
       this.logger.debug(
         `✅ Audit log saved: ${dto.action} on ${dto.entityType} ${dto.entityId} by ${dto.actorId}`,
       );
-      return saved;
+      // TypeORM save can return array or single entity, ensure we return single
+      return Array.isArray(saved) ? saved[0] : saved;
     } catch (error) {
       this.logger.error('❌ Failed to save audit log:', {
         module: dto.module,
@@ -146,9 +240,29 @@ export class AuditLogService {
         entityType: dto.entityType,
         entityId: dto.entityId,
         error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
       });
       // Don't throw - audit logging should not break the main flow
-      throw error;
+      // Return a minimal audit log object to satisfy the return type
+      // This allows the main operation to continue even if audit logging fails
+      const minimalLog = this.auditLogRepository.create({
+        module: dto.module,
+        actorType: dto.actorType,
+        actorId: dto.actorId,
+        action: dto.action,
+        entityType: dto.entityType,
+        entityId: dto.entityId,
+        success: false,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
+      // Try to save without metadata and other optional fields
+      try {
+        return await this.auditLogRepository.save(minimalLog);
+      } catch (saveError) {
+        // If save still fails, log and return the created object (won't be persisted)
+        this.logger.warn('Could not save minimal audit log, returning unpersisted object');
+        return minimalLog as AuditLog;
+      }
     }
   }
 
@@ -515,4 +629,3 @@ export class AuditLogService {
     return sanitized;
   }
 }
-

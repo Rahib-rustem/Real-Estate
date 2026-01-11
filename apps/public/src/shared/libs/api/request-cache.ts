@@ -11,7 +11,8 @@ interface CachedRequest {
 
 class RequestCache {
   private cache = new Map<string, CachedRequest>();
-  private readonly CACHE_TTL = 30000; // 30 seconds cache
+  private readonly CACHE_TTL = 30000; // 30 seconds cache (default)
+  private readonly LISTINGS_CACHE_TTL = 10000; // 10 seconds cache for listings (faster refresh)
   private readonly MAX_CACHE_SIZE = 100;
 
   /**
@@ -25,8 +26,10 @@ class RequestCache {
   /**
    * Check if cached data is still valid
    */
-  private isValid(cached: CachedRequest): boolean {
-    return Date.now() - cached.timestamp < this.CACHE_TTL;
+  private isValid(cached: CachedRequest, url?: string): boolean {
+    // Use shorter cache TTL for listings to show new listings faster
+    const ttl = url && url.includes('/listings') ? this.LISTINGS_CACHE_TTL : this.CACHE_TTL;
+    return Date.now() - cached.timestamp < ttl;
   }
 
   /**
@@ -52,7 +55,7 @@ class RequestCache {
     const key = this.getCacheKey(url, params);
     const cached = this.cache.get(key);
     
-    if (cached && this.isValid(cached)) {
+    if (cached && this.isValid(cached, url)) {
       return cached.data;
     }
     
@@ -80,7 +83,7 @@ class RequestCache {
     }
 
     // If there's valid cached data, return resolved promise
-    if (cached && this.isValid(cached)) {
+    if (cached && this.isValid(cached, url)) {
       return Promise.resolve(cached.data);
     }
 
@@ -131,6 +134,19 @@ class RequestCache {
   clearKey(url: string, params?: any): void {
     const key = this.getCacheKey(url, params);
     this.cache.delete(key);
+  }
+
+  /**
+   * Clear all cache entries matching a URL pattern
+   */
+  clearPattern(pattern: string): void {
+    const keysToDelete: string[] = [];
+    for (const key of this.cache.keys()) {
+      if (key.includes(pattern)) {
+        keysToDelete.push(key);
+      }
+    }
+    keysToDelete.forEach((key) => this.cache.delete(key));
   }
 }
 

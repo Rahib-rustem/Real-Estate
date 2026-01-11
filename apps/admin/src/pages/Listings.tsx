@@ -423,7 +423,33 @@ export function Listings() {
     return labels[status] || status;
   };
 
-  const getCategoryLabel = (category: PropertyCategory) => {
+  const getCategoryLabel = (category: PropertyCategory, listing?: ListingResponse) => {
+    // If listing is provided, check propertyDetails for sub-types
+    if (listing && listing.propertyDetails) {
+      const propertyDetails = listing.propertyDetails as any;
+      
+      // Check for commercial sub-types (Qaraj, Ofis, Obyekt)
+      if (category === PropertyCategory.COMMERCIAL && propertyDetails?.commercialType) {
+        if (propertyDetails.commercialType === 'garage') {
+          return t('listings.garage'); // Qaraj
+        } else if (propertyDetails.commercialType === 'office') {
+          return t('listings.office'); // Ofis
+        } else if (propertyDetails.commercialType === 'object') {
+          return 'Obyekt'; // Obyekt
+        }
+      }
+      
+      // Check for building type (Yeni tikili, Köhnə tikili)
+      if (category === PropertyCategory.APARTMENTS && propertyDetails?.buildingType) {
+        if (propertyDetails.buildingType === 'new') {
+          return t('listings.categoryNewConstruction'); // Yeni tikili
+        } else if (propertyDetails.buildingType === 'old') {
+          return 'Köhnə tikili'; // Köhnə tikili
+        }
+      }
+    }
+    
+    // Default category labels
     const labels: Partial<Record<PropertyCategory, string>> = {
       [PropertyCategory.APARTMENTS]: t('listings.categoryApartments'),
       [PropertyCategory.HOUSES]: t('listings.categoryHouses'),
@@ -533,9 +559,9 @@ export function Listings() {
     {
       key: 'propertyCategory',
       label: t('listings.category'),
-      render: (value) => (
+      render: (value, listing) => (
         <div className="text-sm text-gray-500">
-          {value ? getCategoryLabel(value as PropertyCategory) : t('common.notAvailable')}
+          {value ? getCategoryLabel(value as PropertyCategory, listing) : t('common.notAvailable')}
         </div>
       ),
     },

@@ -26,8 +26,10 @@ export class MediaController {
     @Param('mediaId') mediaId: string,
     @Res() res: Response,
   ): Promise<void> {
+    console.log(`[MediaController] GET /media/${mediaId}`);
     try {
       const { stream, contentType, contentLength } = await this.mediaService.getMediaStream(mediaId);
+      console.log(`[MediaController] ✅ Success, sending ${contentLength} bytes, type: ${contentType}`);
       
       res.set({
         'Content-Type': contentType,
@@ -37,12 +39,13 @@ export class MediaController {
       
       res.send(stream);
     } catch (error: any) {
+      console.error(`[MediaController] ❌ Error for mediaId ${mediaId}:`, error?.message || error);
       if (error instanceof NotFoundException) {
-        res.status(404).json({ message: 'Media not found' });
+        res.status(404).json({ message: 'Media not found', mediaId, error: error.message });
       } else {
-        console.error('Error serving media:', error);
         res.status(500).json({
           message: 'Error serving media file',
+          mediaId,
           error: error?.message || 'Unknown error',
         });
       }

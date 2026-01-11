@@ -82,6 +82,8 @@ export class Listing {
     hasMortgage?: boolean;
     rentalType?: 'long_term' | 'daily';
     officeType?: 'business_center' | 'house_apartment' | 'villa';
+    commercialType?: 'office' | 'garage' | 'object';
+    buildingType?: 'new' | 'old';
     contactName?: string;
     contactEmail?: string;
     contactPhone?: string;

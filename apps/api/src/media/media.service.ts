@@ -411,13 +411,14 @@ export class MediaService {
     });
 
     if (!media) {
-      console.error(`Media not found for ID: ${mediaId}`);
+      console.error(`[MediaService] Media not found for ID: ${mediaId}`);
       throw new NotFoundException(`Media not found for ID: ${mediaId}`);
     }
 
-    console.log(
-      `Fetching media ${mediaId}, stored URL: ${media.url}, listingId: ${media.listingId}`,
-    );
+    console.log(`[MediaService] Fetching media ${mediaId}`);
+    console.log(`[MediaService] Stored URL: ${media.url}`);
+    console.log(`[MediaService] ListingId: ${media.listingId}`);
+    console.log(`[MediaService] MimeType: ${media.meta?.mimeType || 'N/A'}`);
 
     // Check if this is a circular proxy URL (our own API endpoint)
     // This happens when media was created with a proxy URL instead of original URL
@@ -425,11 +426,15 @@ export class MediaService {
     
     // Check if this is an external URL (not from our S3/MinIO)
     const s3Endpoint = process.env.S3_ENDPOINT || 'localhost:9000';
+    const s3Port = process.env.S3_ENDPOINT?.split(':').pop() || '9000';
     const isExternalUrl = 
       (media.url.startsWith('http://') || media.url.startsWith('https://')) &&
       !media.url.includes(s3Endpoint) &&
+      !media.url.includes(`localhost:${s3Port}`) &&
+      !media.url.includes('9010') && // MinIO port
       !isProxyUrl &&
-      !media.url.includes('apartments-media'); // Our bucket name
+      !media.url.includes('apartments-media') && // Our bucket name
+      !media.url.includes('apartments/'); // Alternative bucket name
 
     // If it's a proxy URL (circular reference), we can't fetch it - this is a data issue
     if (isProxyUrl) {
@@ -493,17 +498,49 @@ export class MediaService {
         console.log(`Reconstructed key from proxy URL: ${key}`);
       } else {
         // Extract key from MinIO/S3 public URL format: http://host/bucket/key
-        // Handle patterns like: http://localhost:9010/apartments/listings/.../file.jpg
-        const urlMatch = media.url.match(/\/([^\/]+)\/(.+)$/);
+        // Handle patterns like: 
+        // - http://localhost:9000/apartments-media/listings/abc/123.jpg
+        // - http://localhost:9010/apartments/listings/abc/123.jpg
+        // - http://minio:9000/apartments-media/listings/abc/123.jpg
+        
+        // Try to extract bucket name and key
+        // Pattern: http://host:port/bucket/key or http://host/bucket/key
+        const urlPattern = /^https?:\/\/[^\/]+\/([^\/]+)\/(.+)$/;
+        const urlMatch = media.url.match(urlPattern);
+        
         if (urlMatch && urlMatch[2]) {
+          // Found bucket and key
+          const bucketInUrl = urlMatch[1];
           key = urlMatch[2]; // Get everything after bucket name
+          console.log(`[MediaService] Extracted key from URL: bucket=${bucketInUrl}, key=${key}`);
+          
+          // If the bucket in URL doesn't match our configured bucket, try both
+          // Some URLs might have 'apartments' but we use 'apartments-media'
+          if (bucketInUrl !== this.bucketName && bucketInUrl === 'apartments') {
+            // Try with the bucket from URL first, then fallback to configured bucket
+            console.log(`[MediaService] URL has bucket '${bucketInUrl}', will try both buckets`);
+          }
         } else {
-          // Fallback: reconstruct from media ID
-          const fileExtension = media.meta?.mimeType
-            ? this.getFileExtension(media.meta.mimeType)
-            : '.jpg';
-          key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
-          console.log(`Fallback: reconstructed key: ${key}`);
+          // Fallback: try simpler pattern (everything after last /)
+          const simpleMatch = media.url.match(/\/([^\/]+\/[^\/].+)$/);
+          if (simpleMatch && simpleMatch[1]) {
+            // This might include bucket name, try to remove it
+            const parts = simpleMatch[1].split('/');
+            if (parts.length > 1 && (parts[0] === this.bucketName || parts[0] === 'apartments')) {
+              // Remove bucket name
+              key = parts.slice(1).join('/');
+            } else {
+              key = simpleMatch[1];
+            }
+            console.log(`[MediaService] Extracted key using simple pattern: ${key}`);
+          } else {
+            // Final fallback: reconstruct from media ID
+            const fileExtension = media.meta?.mimeType
+              ? this.getFileExtension(media.meta.mimeType)
+              : '.jpg';
+            key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
+            console.log(`[MediaService] Fallback: reconstructed key: ${key}`);
+          }
         }
       }
     } else {
@@ -515,16 +552,20 @@ export class MediaService {
       console.log(`Unknown URL format, reconstructed key: ${key}`);
     }
 
-    console.log(`Using S3 key: ${key}, bucket: ${this.bucketName}`);
+    console.log(`[MediaService] Using S3 key: ${key}`);
+    console.log(`[MediaService] Bucket: ${this.bucketName}`);
+    console.log(`[MediaService] S3 Endpoint: ${process.env.S3_ENDPOINT || 'http://localhost:9000'}`);
 
     try {
       // Get object from S3
+      console.log(`[MediaService] Attempting S3 getObject...`);
       const object = await this.s3
         .getObject({
           Bucket: this.bucketName,
           Key: key,
         })
         .promise();
+      console.log(`[MediaService] ✅ Successfully fetched from S3: ${object.ContentLength} bytes`);
 
       return {
         stream: object.Body as Buffer,
@@ -532,36 +573,93 @@ export class MediaService {
         contentLength: object.ContentLength || media.meta?.size,
       };
     } catch (error: any) {
-      console.error(`Error fetching from S3 with key "${key}":`, error);
-      // If the first attempt failed, try alternative key patterns
+      console.error(`[MediaService] ❌ Error fetching from S3:`);
+      console.error(`[MediaService] Error code: ${error.code}`);
+      console.error(`[MediaService] Error message: ${error.message}`);
+      console.error(`[MediaService] Key tried: ${key}`);
+      console.error(`[MediaService] Bucket: ${this.bucketName}`);
+      
+      // If the first attempt failed, try alternative approaches
       if (error.code === 'NoSuchKey' || error.statusCode === 404) {
-        // Try alternative key patterns
+        console.log(`[MediaService] File not found (NoSuchKey), trying alternative buckets and file extensions...`);
+        
+        // Try alternative bucket first (some URLs point to 'apartments' but we use 'apartments-media')
+        const altBucketName = this.bucketName === 'apartments-media' ? 'apartments' : 'apartments-media';
+        try {
+          console.log(`[MediaService] Trying alternative bucket: ${altBucketName}`);
+          const object = await this.s3
+            .getObject({
+              Bucket: altBucketName,
+              Key: key,
+            })
+            .promise();
+          console.log(`[MediaService] ✅ Found media in alternative bucket: ${altBucketName}`);
+          return {
+            stream: object.Body as Buffer,
+            contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
+            contentLength: object.ContentLength || media.meta?.size,
+          };
+        } catch (altBucketError: any) {
+          console.log(`[MediaService] Alternative bucket also failed: ${altBucketError.code || altBucketError.message}`);
+        }
+        
+        // Try alternative key patterns (different file extensions) in both buckets
         const alternativeKeys = [
           `listings/${media.listingId}/${mediaId}.jpg`,
           `listings/${media.listingId}/${mediaId}.png`,
           `listings/${media.listingId}/${mediaId}.webp`,
-        ];
+          `listings/${media.listingId}/${mediaId}.jpeg`,
+        ].filter(altKey => altKey !== key); // Remove the one we already tried
 
+        // Try in primary bucket first
         for (const altKey of alternativeKeys) {
-          if (altKey === key) continue; // Skip the one we already tried
           try {
-            console.log(`Trying alternative key: ${altKey}`);
+            console.log(`[MediaService] Trying alternative key in ${this.bucketName}: ${altKey}`);
             const object = await this.s3
               .getObject({
                 Bucket: this.bucketName,
                 Key: altKey,
               })
               .promise();
-            console.log(`Found media with alternative key: ${altKey}`);
+            console.log(`[MediaService] ✅ Found media with alternative key: ${altKey}`);
             return {
               stream: object.Body as Buffer,
               contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
               contentLength: object.ContentLength || media.meta?.size,
             };
-          } catch (altError) {
+          } catch (altError: any) {
             // Continue to next alternative
           }
         }
+        
+        // Try in alternative bucket with alternative keys
+        for (const altKey of alternativeKeys) {
+          try {
+            console.log(`[MediaService] Trying alternative key in ${altBucketName}: ${altKey}`);
+            const object = await this.s3
+              .getObject({
+                Bucket: altBucketName,
+                Key: altKey,
+              })
+              .promise();
+            console.log(`[MediaService] ✅ Found media with alternative key in ${altBucketName}: ${altKey}`);
+            return {
+              stream: object.Body as Buffer,
+              contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
+              contentLength: object.ContentLength || media.meta?.size,
+            };
+          } catch (altError: any) {
+            // Continue to next alternative
+          }
+        }
+        
+        console.error(`[MediaService] ❌ All key patterns and buckets failed for media ${mediaId}`);
+      } else if (error.code === 'ECONNREFUSED' || error.code === 'NetworkingError') {
+        console.error(`[MediaService] ❌ Cannot connect to MinIO/S3. Is MinIO running?`);
+        console.error(`[MediaService] Endpoint: ${process.env.S3_ENDPOINT || 'http://localhost:9000'}`);
+        throw new NotFoundException(
+          `MinIO/S3 is not accessible. Please ensure MinIO is running. Error: ${error.message}`,
+        );
       }
       throw new NotFoundException(
         `Failed to fetch media from storage: ${error.message || 'File not found in S3'}`,

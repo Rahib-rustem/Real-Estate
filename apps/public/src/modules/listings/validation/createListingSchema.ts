@@ -112,9 +112,11 @@ export const createListingValidationSchema = (options: {
       }
     }
 
-    // For commercial (offices and objects) - require roomCount and area
+    // For commercial (offices only) - require roomCount and area
     // Note: Garage is simplified form (isSimplifiedForm=true), so it's excluded here
-    if (category === PropertyCategory.COMMERCIAL && !isSimplifiedForm) {
+    // Note: Objects (Obyekt) don't require roomCount, only area
+    if (category === PropertyCategory.COMMERCIAL && !isSimplifiedForm && !isObjectForm) {
+      // This applies to offices only
       if (!data.roomCount && data.roomCount !== 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -123,6 +125,17 @@ export const createListingValidationSchema = (options: {
         });
       }
 
+      if (!data.area || data.area <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Sahə tələb olunur',
+          path: ['area'],
+        });
+      }
+    }
+
+    // For objects (Obyekt) - only require area, not roomCount
+    if (category === PropertyCategory.COMMERCIAL && isObjectForm) {
       if (!data.area || data.area <= 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

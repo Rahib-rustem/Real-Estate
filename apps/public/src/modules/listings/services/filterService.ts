@@ -6,8 +6,12 @@ import type { FilterState } from '../types';
  * EXACT SAME LOGIC as in HomeView - just extracted
  */
 export function hasActiveFilters(filter: FilterState): boolean {
+  // Check if cities filter is active (excluding default "Bakı")
+  const hasActiveCityFilter = filter.cities && filter.cities.length > 0 && 
+    !(filter.cities.length === 1 && (filter.cities[0] === 'Bakı' || filter.cities[0] === 'Baku' || filter.cities[0].toLowerCase() === 'bakı'));
+  
   return !!(
-    (filter.cities && filter.cities.length > 0) ||
+    hasActiveCityFilter ||
     filter.district ||
     filter.minPrice !== undefined ||
     filter.maxPrice !== undefined ||

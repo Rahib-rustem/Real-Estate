@@ -60,6 +60,23 @@ export function AuditLogs() {
     return entityMap[entityType] || entityType;
   };
 
+  const getCategoryLabel = (category: string): string => {
+    // Map category values to translation keys
+    const categoryMap: Record<string, string> = {
+      'all': t('listings.categoryApartments'), // Default fallback
+      'apartments': t('listings.categoryApartments'),
+      'houses': t('listings.categoryHouses'),
+      'new_construction': t('listings.categoryNewConstruction'),
+      'old_construction': 'Köhnə tikili', // Old construction
+      'commercial': t('listings.categoryCommercial'),
+      'garage': t('listings.garage'), // Qaraj
+      'office': t('listings.office'), // Ofis
+      'object': 'Obyekt', // Obyekt
+      'land': t('listings.categoryLand'),
+    };
+    return categoryMap[category?.toLowerCase()] || category || '-';
+  };
+
   const getActionBadgeVariant = (action: string): 'primary' | 'success' | 'error' | 'warning' | 'gray' => {
     if (action.includes('approved')) return 'success';
     if (action.includes('rejected')) return 'error';
@@ -187,21 +204,18 @@ export function AuditLogs() {
       key: 'actionDescription',
       label: t('admin.actionLabel'),
       render: (_, log) => {
-        // Display: "Entity Name - Action by Actor • Time"
+        // Display: ONLY Entity Image + Entity Name (NO action, NO actor, NO time)
         const entityName = (log as any).entityName || translateEntityType(log.entityType);
-        const action = translateAction(log.action);
-        const actor = log.actorName || log.actorId?.substring(0, 8) || t('common.unknown');
-        const time = formatRelativeTime(log.createdAt || log.timestamp);
         const entityImage = (log as any).entityImage;
         
         return (
-          <div className="flex items-start gap-3">
+          <div className="flex items-center gap-3">
             {entityImage && (
               <div className="flex-shrink-0">
                 <img
                   src={entityImage}
                   alt={entityName}
-                  className="w-12 h-12 rounded-lg object-cover border border-gray-200"
+                  className="w-10 h-10 rounded-lg object-cover border border-gray-200"
                   onError={(e) => {
                     (e.target as HTMLImageElement).style.display = 'none';
                   }}
@@ -209,11 +223,8 @@ export function AuditLogs() {
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium text-gray-900 mb-1">
-                <span className="font-semibold">{entityName}</span> {action}
-              </div>
-              <div className="text-xs text-gray-500">
-                {t('admin.by')} <span className="font-medium text-gray-700">{actor}</span> • {time}
+              <div className="text-sm font-medium text-gray-900">
+                <span className="font-semibold">{entityName}</span>
               </div>
             </div>
           </div>
@@ -263,16 +274,142 @@ export function AuditLogs() {
     {
       key: 'entity',
       label: t('admin.subject'),
-      render: (_, log) => (
-        <div className="space-y-1">
-          <div className="text-sm font-medium text-gray-900">
-            {log.entityName || translateEntityType(log.entityType)}
+      render: (_, log) => {
+        const entityDetails = (log as any).entityDetails;
+        const entityType = log.entityType?.toLowerCase();
+        
+        // Render detailed info based on entity type
+        if (entityDetails) {
+          if (entityType === 'listing' || entityType === 'listings') {
+            const categoryLabel = getCategoryLabel(entityDetails.category);
+            return (
+              <div className="space-y-1 text-xs">
+                <div className="text-gray-900">
+                  <span className="font-medium">{categoryLabel}</span>
+                  {entityDetails.area !== '-' && ` • ${entityDetails.area}`}
+                  {entityDetails.rooms !== '-' && ` • ${entityDetails.rooms} otaq`}
+                </div>
+                <div className="text-gray-600">
+                  {entityDetails.city}
+                  {entityDetails.district && `, ${entityDetails.district}`}
+                  {entityDetails.street && `, ${entityDetails.street}`}
+                </div>
+                <div className="text-gray-500 font-mono">
+                  {log.entityId?.substring(0, 8)}...
+                </div>
+              </div>
+            );
+          } else if (entityType === 'agency' || entityType === 'agencies') {
+            return (
+              <div className="space-y-1 text-xs">
+                <div className="text-gray-900 font-medium">{entityDetails.name}</div>
+                {entityDetails.address !== '-' && (
+                  <div className="text-gray-600">{entityDetails.address}</div>
+                )}
+                {entityDetails.workingHours !== '-' && (
+                  <div className="text-gray-500">{entityDetails.workingHours}</div>
+                )}
+                <div className="text-gray-500 font-mono">
+                  {log.entityId?.substring(0, 8)}...
+                </div>
+              </div>
+            );
+          } else if (entityType === 'user' || entityType === 'customer' || entityType === 'users' || entityType === 'customers') {
+            return (
+              <div className="space-y-1 text-xs">
+                <div className="text-gray-900 font-medium">{entityDetails.name}</div>
+                <div className="text-gray-600">{entityDetails.phone}</div>
+                {entityDetails.email !== '-' && (
+                  <div className="text-gray-500">{entityDetails.email}</div>
+                )}
+                <div className="text-gray-500">
+                  {entityDetails.userType} • {entityDetails.isVerified}
+                </div>
+                <div className="text-gray-500 font-mono">
+                  {log.entityId?.substring(0, 8)}...
+                </div>
+              </div>
+            );
+          } else if (entityType === 'admin' || entityType === 'admin_user' || entityType === 'admin_users') {
+            return (
+              <div className="space-y-1 text-xs">
+                <div className="text-gray-900 font-medium">{entityDetails.name}</div>
+                <div className="text-gray-600">{entityDetails.phone}</div>
+                {entityDetails.email !== '-' && (
+                  <div className="text-gray-500">{entityDetails.email}</div>
+                )}
+                <div className="text-gray-500 font-mono">
+                  {log.entityId?.substring(0, 8)}...
+                </div>
+              </div>
+            );
+          } else if (entityType === 'role' || entityType === 'roles') {
+            return (
+              <div className="space-y-1 text-xs">
+                <div className="text-gray-900 font-medium">{entityDetails.name}</div>
+                {entityDetails.description !== '-' && (
+                  <div className="text-gray-500">{entityDetails.description}</div>
+                )}
+                <div className="text-gray-500 font-mono">
+                  {log.entityId?.substring(0, 8)}...
+                </div>
+              </div>
+            );
+          } else if (entityType === 'permission' || entityType === 'permissions') {
+            return (
+              <div className="space-y-1 text-xs">
+                <div className="text-gray-900 font-medium">{entityDetails.key}</div>
+                {entityDetails.description !== '-' && (
+                  <div className="text-gray-500">{entityDetails.description}</div>
+                )}
+                <div className="text-gray-500 font-mono">
+                  {log.entityId?.substring(0, 8)}...
+                </div>
+              </div>
+            );
+          } else if (entityType === 'transaction' || entityType === 'transactions') {
+            return (
+              <div className="space-y-1 text-xs">
+                <div className="text-gray-900 font-medium">{entityDetails.amount}</div>
+                <div className="text-gray-600">Status: {entityDetails.status}</div>
+                {entityDetails.paymentMethod !== '-' && (
+                  <div className="text-gray-500">{entityDetails.paymentMethod}</div>
+                )}
+                <div className="text-gray-500 font-mono">
+                  {entityDetails.transactionId}
+                </div>
+              </div>
+            );
+          } else if (entityType === 'promotion' || entityType === 'promotions') {
+            return (
+              <div className="space-y-1 text-xs">
+                <div className="text-gray-900 font-medium">{entityDetails.type}</div>
+                {entityDetails.listingTitle !== '-' && (
+                  <div className="text-gray-600">{entityDetails.listingTitle}</div>
+                )}
+                <div className="text-gray-500">
+                  {entityDetails.startAt} - {entityDetails.endAt}
+                </div>
+                <div className="text-gray-500 font-mono">
+                  {log.entityId?.substring(0, 8)}...
+                </div>
+              </div>
+            );
+          }
+        }
+        
+        // Fallback for entities without details
+        return (
+          <div className="space-y-1">
+            <div className="text-sm font-medium text-gray-900">
+              {log.entityName || translateEntityType(log.entityType)}
+            </div>
+            <div className="text-xs font-mono text-gray-500">
+              {log.entityId?.substring(0, 8)}...
+            </div>
           </div>
-          <div className="text-xs font-mono text-gray-500">
-            {log.entityId?.substring(0, 8)}...
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'actor',

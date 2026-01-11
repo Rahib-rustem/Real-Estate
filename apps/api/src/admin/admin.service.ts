@@ -74,12 +74,38 @@ export class AdminService {
     listing.status = ListingStatus.PUBLISHED;
     listing.publishedAt = new Date();
     const updated = await this.listingsRepository.save(listing);
+    
+    // Verify the listing was saved correctly
+    console.log(`✅ [AdminService] Listing approved: ${updated.id}`);
+    console.log(`   Status: ${updated.status}`);
+    console.log(`   PublishedAt: ${updated.publishedAt}`);
+    console.log(`   ExpiresAt: ${updated.expiresAt}`);
+    
+    // Double-check by reloading from database
+    const verified = await this.listingsRepository.findOne({ where: { id: listingId } });
+    if (verified) {
+      console.log(`   Verified Status: ${verified.status}`);
+      if (verified.status !== ListingStatus.PUBLISHED) {
+        console.error(`   ⚠️ WARNING: Listing status is ${verified.status}, not PUBLISHED!`);
+      }
+    }
 
-    // Log audit
-    await this.logAction(adminId, 'listing.approved', 'listing', listingId, {
-      comment,
-      previousStatus,
-    });
+    // Log audit - don't let audit logging errors prevent approval
+    try {
+      const auditLog = await this.logAction(adminId, 'listing.approved', 'listing', listingId, {
+        comment,
+        previousStatus,
+      });
+      if (!auditLog) {
+        console.warn('⚠️ Audit log returned null - log may not have been saved');
+      } else {
+        console.log(`✅ Audit log created: ${auditLog.id}`);
+      }
+    } catch (auditError: any) {
+      // Log the error but don't fail the approval
+      console.error('❌ Failed to log approval to audit log (approval still succeeded):', auditError?.message);
+      console.error('❌ Audit error stack:', auditError?.stack);
+    }
 
     // Create admin notification for listing approval
     try {
@@ -115,15 +141,20 @@ export class AdminService {
     listing.rejectionReason = reason; // Save rejection reason
     const updated = await this.listingsRepository.save(listing);
 
-    // Log audit with full details
-    await this.logAction(adminId, 'listing.rejected', 'listing', listingId, {
-      reason,
-      previousStatus,
-      listingTitle: updated.title || 'Başlıqsız elan',
-      ownerId: listing.ownerId,
-      adminId: adminId,
-      actionType: 'manual_rejection',
-    });
+    // Log audit with full details - don't let audit logging errors prevent rejection
+    try {
+      await this.logAction(adminId, 'listing.rejected', 'listing', listingId, {
+        reason,
+        previousStatus,
+        listingTitle: updated.title || 'Başlıqsız elan',
+        ownerId: listing.ownerId,
+        adminId: adminId,
+        actionType: 'manual_rejection',
+      });
+    } catch (auditError: any) {
+      // Log the error but don't fail the rejection
+      console.error('❌ Failed to log rejection to audit log (rejection still succeeded):', auditError?.message);
+    }
 
     // Send notification to user (customer notification)
     try {
@@ -170,12 +201,16 @@ export class AdminService {
     // Delete listings
     await this.listingsRepository.delete({ id: In(listingIds) });
 
-    // Log audit for each deleted listing
+    // Log audit for each deleted listing - don't let audit errors prevent deletion
     for (const listing of listings) {
-      await this.logAction(adminId, 'listing.bulk_deleted', 'listing', listing.id, {
-        title: listing.title,
-        status: listing.status,
-      });
+      try {
+        await this.logAction(adminId, 'listing.bulk_deleted', 'listing', listing.id, {
+          title: listing.title,
+          status: listing.status,
+        });
+      } catch (auditError: any) {
+        console.error('❌ Failed to log bulk delete to audit log (deletion still succeeded):', auditError?.message);
+      }
     }
 
     return { deleted: listings.length };
@@ -280,8 +315,16 @@ export class AdminService {
     entityType: string,
     entityId: string,
     payload?: Record<string, any>,
-  ): Promise<AuditLog> {
+  ): Promise<AuditLog | null> {
     try {
+      console.log(`[logAction] Starting audit log creation:`, {
+        actorId,
+        action,
+        entityType,
+        entityId,
+        hasPayload: !!payload,
+      });
+      
       // Check if new columns exist (migration has been run)
       const columnCheck = await this.auditLogsRepository.query(`
         SELECT column_name 
@@ -291,8 +334,10 @@ export class AdminService {
       `);
       
       const hasNewColumns = columnCheck.length > 0;
+      console.log(`[logAction] hasNewColumns: ${hasNewColumns}`);
       
       // Map action string to enum value (with fallback)
+      // Keep the original action string for old schema compatibility
       const actionEnumMap: Record<string, string> = {
         'approved': 'approved',
         'rejected': 'rejected',
@@ -301,7 +346,9 @@ export class AdminService {
         'deleted': 'deleted',
       };
       
-      const actionEnum = actionEnumMap[action.toLowerCase()] || 'created';
+      // Extract base action from "listing.approved" format
+      const baseAction = action.includes('.') ? action.split('.').pop() || action : action;
+      const actionEnum = actionEnumMap[baseAction.toLowerCase()] || baseAction;
       
       // Map entityType to module
       const moduleMap: Record<string, string> = {
@@ -318,24 +365,99 @@ export class AdminService {
       const module = moduleMap[entityType.toLowerCase()] || 'other';
       
       if (hasNewColumns) {
+        // Check if metadata column exists
+        let hasMetadataColumn = false;
+        try {
+          const metadataColumnCheck = await this.auditLogsRepository.query(`
+            SELECT column_name 
+            FROM information_schema.columns 
+            WHERE table_name = 'audit_logs' 
+            AND column_name = 'metadata'
+            LIMIT 1
+          `);
+          hasMetadataColumn = Array.isArray(metadataColumnCheck) && metadataColumnCheck.length > 0;
+        } catch (checkError) {
+          // If check fails, assume column doesn't exist
+          hasMetadataColumn = false;
+          console.warn('Could not check for metadata column, assuming it does not exist:', checkError);
+        }
+
         // Use new schema with enum types
-        const log = this.auditLogsRepository.create({
+        const logData: any = {
           module: module as any,
           actorType: 'admin' as any,
           actorId,
           action: actionEnum as any,
           entityType,
           entityId,
-          payload,
-          metadata: payload,
-        } as any);
+        };
 
-        const saved = await this.auditLogsRepository.save(log);
+        // Only include payload if provided
+        if (payload) {
+          logData.payload = payload;
+        }
+
+        // Only include metadata if column exists AND payload is provided
+        if (hasMetadataColumn && payload) {
+          logData.metadata = payload;
+        }
+
+        const log = this.auditLogsRepository.create(logData as any);
+
+        // Try to save - if it fails due to metadata column, catch and retry without it
+        let saved: AuditLog;
+        try {
+          const saveResult = await this.auditLogsRepository.save(log);
+          saved = Array.isArray(saveResult) ? saveResult[0] : saveResult;
+        } catch (saveError: any) {
+          // If save fails and error mentions metadata column, retry without it
+          const errorMessage = saveError?.message || '';
+          const errorCode = saveError?.code || '';
+          
+          if (
+            errorMessage.includes('metadata') ||
+            errorMessage.includes('column') && errorMessage.includes('does not exist') ||
+            errorCode === '42703' // PostgreSQL undefined column error
+          ) {
+            console.warn(
+              `Save failed due to metadata column issue (${errorMessage}), retrying without metadata field`,
+            );
+            
+            // Create new log data without metadata
+            const logDataWithoutMetadata: any = {
+              module: module as any,
+              actorType: 'admin' as any,
+              actorId,
+              action: actionEnum as any,
+              entityType,
+              entityId,
+            };
+            
+            if (payload) {
+              logDataWithoutMetadata.payload = payload;
+            }
+            
+            // Explicitly do NOT include metadata
+            const logWithoutMetadata = this.auditLogsRepository.create(logDataWithoutMetadata as any);
+            
+            // Double-check: remove metadata if it somehow got added
+            if ((logWithoutMetadata as any).metadata !== undefined) {
+              delete (logWithoutMetadata as any).metadata;
+            }
+            
+            const saveResult = await this.auditLogsRepository.save(logWithoutMetadata);
+            saved = Array.isArray(saveResult) ? saveResult[0] : saveResult;
+          } else {
+            // Re-throw if it's a different error
+            throw saveError;
+          }
+        }
+
         console.log(`✅ Audit log saved: ${action} on ${entityType} ${entityId} by ${actorId}`);
-        // TypeORM save() can return array or single entity, ensure we return single
-        return Array.isArray(saved) ? saved[0] : saved;
+        return saved;
       } else {
         // Use old schema with raw SQL
+        console.log(`[logAction] Using old schema (no new columns detected)`);
         const timestampCheck = await this.auditLogsRepository.query(`
           SELECT column_name 
           FROM information_schema.columns 
@@ -347,13 +469,27 @@ export class AdminService {
           ? 'created_at' 
           : 'timestamp';
         
+        console.log(`[logAction] Using timestamp column: ${timestampColumn}`);
+        console.log(`[logAction] Executing INSERT with params:`, {
+          actorId,
+          action,
+          entityType,
+          entityId,
+          payload: payload ? JSON.stringify(payload) : null,
+        });
+        
         const result = await this.auditLogsRepository.query(`
           INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, payload, ${timestampColumn})
           VALUES ($1, $2, $3, $4, $5, NOW())
           RETURNING *
         `, [actorId, action, entityType, entityId, payload ? JSON.stringify(payload) : null]);
         
-        console.log(`✅ Audit log saved: ${action} on ${entityType} ${entityId} by ${actorId}`);
+        if (!result || result.length === 0) {
+          console.error('❌ Audit log INSERT returned no rows');
+          return null;
+        }
+        
+        console.log(`✅ Audit log saved (old schema): ${action} on ${entityType} ${entityId} by ${actorId}, ID: ${result[0].id}`);
         return result[0] as AuditLog;
       }
     } catch (error) {
@@ -363,8 +499,11 @@ export class AdminService {
         entityType,
         entityId,
         error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
       });
-      throw error;
+      // Don't throw - audit logging should never break the main operation
+      // Return null to indicate failure, but allow the operation to continue
+      return null;
     }
   }
 
@@ -569,7 +708,7 @@ export class AdminService {
               if (entityType === 'listing' || entityType === 'listings') {
                 const listing = await this.listingsRepository.findOne({
                   where: { id: enriched.entityId },
-                  relations: ['media'],
+                  relations: ['media', 'address'],
                 });
                 if (listing) {
                   enriched.entityName = enriched.entityName || listing.title;
@@ -579,6 +718,47 @@ export class AdminService {
                     enriched.entityImage = firstImage.url || 
                       (firstImage.id ? `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}` : null);
                   }
+                  // Determine the actual category display name
+                  let categoryDisplay = listing.propertyCategory || '-';
+                  
+                  // Check for commercial sub-types (Qaraj, Ofis, Obyekt)
+                  if (listing.propertyCategory === 'commercial' && listing.propertyDetails) {
+                    const commercialType = (listing.propertyDetails as any).commercialType;
+                    if (commercialType === 'garage') {
+                      categoryDisplay = 'garage'; // Will be translated to "Qaraj" in frontend
+                    } else if (commercialType === 'office') {
+                      categoryDisplay = 'office'; // Will be translated to "Ofis" in frontend
+                    } else if (commercialType === 'object') {
+                      categoryDisplay = 'object'; // Will be translated to "Obyekt" in frontend
+                    }
+                  }
+                  
+                  // Check for building type (Yeni tikili, Köhnə tikili)
+                  if (listing.propertyCategory === 'apartments' && listing.propertyDetails) {
+                    const buildingType = (listing.propertyDetails as any).buildingType;
+                    if (buildingType === 'new') {
+                      categoryDisplay = 'new_construction'; // Yeni tikili
+                    } else if (buildingType === 'old') {
+                      categoryDisplay = 'old_construction'; // Köhnə tikili
+                    }
+                  }
+                  
+                  // Check for houses (Həyət evi/Bağ evi)
+                  if (listing.propertyCategory === 'houses') {
+                    categoryDisplay = 'houses'; // Həyət evi/Bağ evi
+                  }
+                  
+                  // Add detailed info for Mövzu column
+                  enriched.entityDetails = {
+                    category: categoryDisplay,
+                    area: listing.propertyDetails?.area ? `${listing.propertyDetails.area} m²` : '-',
+                    rooms: listing.propertyDetails?.roomCount || '-',
+                    city: listing.address?.city || '-',
+                    district: listing.address?.district || '-',
+                    street: listing.address?.street || '-',
+                    price: `${listing.price} AZN`,
+                    type: listing.listingType,
+                  };
                 }
               } else if (entityType === 'agency' || entityType === 'agencies') {
                 const agency = await this.agenciesRepository.findOne({
@@ -587,6 +767,14 @@ export class AdminService {
                 if (agency) {
                   enriched.entityName = enriched.entityName || agency.name;
                   enriched.entityImage = agency.logoUrl || null;
+                  // Add detailed info for Mövzu column
+                  enriched.entityDetails = {
+                    name: agency.name,
+                    address: agency.address || '-',
+                    workingHours: agency.workingHours || '-',
+                    isActive: agency.isActive ? 'Aktiv' : 'Qeyri-aktiv',
+                    description: agency.description || '-',
+                  };
                 }
               } else if (entityType === 'user' || entityType === 'customer' || entityType === 'users' || entityType === 'customers') {
                 const customer = await this.customersRepository.findOne({
@@ -598,6 +786,15 @@ export class AdminService {
                   enriched.entityName = enriched.entityName || 
                     (firstName && lastName ? `${firstName} ${lastName}` : firstName || customer.mobileNumber);
                   enriched.entityImage = customer.profileData?.avatarUrl || null;
+                  // Add detailed info for Mövzu column
+                  enriched.entityDetails = {
+                    name: firstName && lastName ? `${firstName} ${lastName}` : firstName || customer.mobileNumber,
+                    email: customer.profileData?.email || '-',
+                    phone: customer.mobileNumber,
+                    userType: customer.userType === 'agent' ? 'Vasitəçi' : 'Mülkiyyətçi',
+                    isVerified: customer.isVerified ? 'Təsdiqlənmiş' : 'Təsdiqlənməmiş',
+                    tier: customer.tier || '-',
+                  };
                 }
               } else if (entityType === 'admin' || entityType === 'admin_user' || entityType === 'admin_users') {
                 const adminUser = await this.adminUsersRepository.findOne({
@@ -609,6 +806,12 @@ export class AdminService {
                   enriched.entityName = enriched.entityName || 
                     (firstName && lastName ? `${firstName} ${lastName}` : firstName || adminUser.mobileNumber);
                   enriched.entityImage = adminUser.profileData?.avatarUrl || null;
+                  // Add detailed info for Mövzu column
+                  enriched.entityDetails = {
+                    name: firstName && lastName ? `${firstName} ${lastName}` : firstName || adminUser.mobileNumber,
+                    email: adminUser.profileData?.email || '-',
+                    phone: adminUser.mobileNumber,
+                  };
                 }
               } else if (entityType === 'role' || entityType === 'roles') {
                 const role = await this.rolesRepository.findOne({
@@ -616,6 +819,10 @@ export class AdminService {
                 });
                 if (role) {
                   enriched.entityName = enriched.entityName || role.name;
+                  enriched.entityDetails = {
+                    name: role.name,
+                    description: role.description || '-',
+                  };
                 }
               } else if (entityType === 'permission' || entityType === 'permissions') {
                 const permission = await this.permissionsRepository.findOne({
@@ -623,6 +830,10 @@ export class AdminService {
                 });
                 if (permission) {
                   enriched.entityName = enriched.entityName || permission.key;
+                  enriched.entityDetails = {
+                    key: permission.key,
+                    description: permission.description || '-',
+                  };
                 }
               } else if (entityType === 'transaction' || entityType === 'transactions') {
                 const transaction = await this.transactionRepository.findOne({
@@ -630,7 +841,13 @@ export class AdminService {
                 });
                 if (transaction) {
                   enriched.entityName = enriched.entityName || 
-                    `Transaction ${transaction.id.substring(0, 8)}... (${transaction.amount} AZN)`;
+                    `Transaction ${transaction.id.substring(0, 8)}...`;
+                  enriched.entityDetails = {
+                    amount: `${transaction.amount} AZN`,
+                    status: transaction.status || '-',
+                    paymentProvider: transaction.paymentProvider || '-',
+                    transactionId: transaction.id.substring(0, 8) + '...',
+                  };
                 }
               } else if (entityType === 'promotion' || entityType === 'promotions') {
                 const promotion = await this.promotionRepository.findOne({
@@ -638,9 +855,15 @@ export class AdminService {
                   relations: ['listing'],
                 });
                 if (promotion) {
-                  // Use promotion type, or listing title if available
                   enriched.entityName = enriched.entityName || 
                     (promotion.listing?.title ? `${promotion.type} - ${promotion.listing.title}` : promotion.type);
+                  enriched.entityDetails = {
+                    type: promotion.type,
+                    listingTitle: promotion.listing?.title || '-',
+                    status: promotion.status || '-',
+                    startAt: promotion.startAt ? new Date(promotion.startAt).toLocaleDateString('az-AZ') : '-',
+                    endAt: promotion.endAt ? new Date(promotion.endAt).toLocaleDateString('az-AZ') : '-',
+                  };
                 }
               }
             } catch (error) {

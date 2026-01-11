@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getNotifications, markNotificationAsRead, markAllNotificationsAsRead } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
@@ -11,15 +11,24 @@ export function AllNotifications() {
   const { t } = useI18n();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'unread' | Notification['type']>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [actionFilter, setActionFilter] = useState<string | null>(null);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
 
   useEffect(() => {
+    // Get filters from URL params
+    const category = searchParams.get('category');
+    const action = searchParams.get('action');
+    if (category) setCategoryFilter(category);
+    if (action) setActionFilter(action);
     loadNotifications();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const loadNotifications = async () => {
     try {
@@ -67,10 +76,27 @@ export function AllNotifications() {
   };
 
   const filteredNotifications = useMemo(() => {
-    if (filter === 'all') return notifications;
-    if (filter === 'unread') return notifications.filter(n => !n.read);
-    return notifications.filter(n => n.type === filter);
-  }, [notifications, filter]);
+    let filtered = notifications;
+    
+    // Apply type filter
+    if (filter === 'unread') {
+      filtered = filtered.filter(n => !n.read);
+    } else if (filter !== 'all') {
+      filtered = filtered.filter(n => n.type === filter);
+    }
+    
+    // Apply category filter
+    if (categoryFilter) {
+      filtered = filtered.filter(n => n.category === categoryFilter);
+    }
+    
+    // Apply action filter
+    if (actionFilter) {
+      filtered = filtered.filter(n => n.metadata?.action === actionFilter);
+    }
+    
+    return filtered;
+  }, [notifications, filter, categoryFilter, actionFilter]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -119,10 +145,46 @@ export function AllNotifications() {
     }
   };
 
+  const getFilterLabel = () => {
+    if (categoryFilter && actionFilter) {
+      return `${categoryFilter} - ${actionFilter}`;
+    }
+    if (categoryFilter) {
+      return categoryFilter;
+    }
+    if (actionFilter) {
+      return actionFilter;
+    }
+    return null;
+  };
+
+  const clearFilters = () => {
+    setCategoryFilter(null);
+    setActionFilter(null);
+    setSearchParams({});
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <PageHeader title={t('admin.allNotifications')} />
+        <div>
+          <PageHeader title={t('admin.allNotifications')} />
+          {getFilterLabel() && (
+            <div className="mt-2 flex items-center gap-2">
+              <Badge variant="info" size="sm">
+                {t('admin.filteredBy', { defaultValue: 'Filtered by' })}: {getFilterLabel()}
+              </Badge>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                className="text-xs"
+              >
+                {t('common.clear', { defaultValue: 'Clear' })}
+              </Button>
+            </div>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           {unreadCount > 0 && (
             <Button

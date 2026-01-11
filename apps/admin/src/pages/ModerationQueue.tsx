@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { getModerationQueue, approveListing, rejectListing, getValidationHistory, ValidationHistoryItem } from '../lib/api';
-import { ListingResponse, ListingStatus } from '@apartments/shared';
+import { ListingResponse, ListingStatus, PropertyCategory } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
@@ -139,6 +139,42 @@ export function ModerationQueue() {
     }
   }
 
+  const getCategoryLabel = (listing: ListingResponse): string => {
+    const category = listing.propertyCategory;
+    const propertyDetails = listing.propertyDetails as any;
+    
+    // Check for commercial sub-types (Qaraj, Ofis, Obyekt)
+    if (category === PropertyCategory.COMMERCIAL && propertyDetails?.commercialType) {
+      if (propertyDetails.commercialType === 'garage') {
+        return t('listings.garage'); // Qaraj
+      } else if (propertyDetails.commercialType === 'office') {
+        return t('listings.office'); // Ofis
+      } else if (propertyDetails.commercialType === 'object') {
+        return 'Obyekt'; // Obyekt
+      }
+    }
+    
+    // Check for building type (Yeni tikili, Köhnə tikili)
+    if (category === PropertyCategory.APARTMENTS && propertyDetails?.buildingType) {
+      if (propertyDetails.buildingType === 'new') {
+        return t('listings.categoryNewConstruction'); // Yeni tikili
+      } else if (propertyDetails.buildingType === 'old') {
+        return 'Köhnə tikili'; // Köhnə tikili
+      }
+    }
+    
+    // Default category labels
+    const categoryMap: Partial<Record<PropertyCategory, string>> = {
+      [PropertyCategory.APARTMENTS]: t('listings.categoryApartments'),
+      [PropertyCategory.HOUSES]: t('listings.categoryHouses'),
+      [PropertyCategory.NEW_CONSTRUCTION]: t('listings.categoryNewConstruction'),
+      [PropertyCategory.COMMERCIAL]: t('listings.categoryCommercial'),
+      [PropertyCategory.LAND]: t('listings.categoryLand'),
+    };
+    
+    return categoryMap[category] || category || '-';
+  };
+
   const getStatusBadgeVariant = (status: ListingStatus): 'primary' | 'success' | 'error' | 'warning' | 'gray' => {
     const variants: Record<ListingStatus, 'primary' | 'success' | 'error' | 'warning' | 'gray'> = {
       [ListingStatus.DRAFT]: 'gray',
@@ -259,9 +295,14 @@ export function ModerationQueue() {
                   )}
                 </div>
 
-                <p className="text-2xl font-bold text-indigo-600 mb-2">
-                  ₼{listing.price.toLocaleString()}
-                </p>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-2xl font-bold text-indigo-600">
+                    ₼{listing.price.toLocaleString()}
+                  </p>
+                  <Badge variant="gray" size="sm">
+                    {getCategoryLabel(listing)}
+                  </Badge>
+                </div>
 
                 <p className="text-gray-600 text-sm mb-3">
                   📍 {listing.address.city}{listing.address.district ? `, ${listing.address.district}` : ''}

@@ -203,6 +203,25 @@ export class EnhanceAuditLogsTable1768000000000 implements MigrationInterface {
       }),
     );
 
+    // Check if metadata column already exists before adding it
+    const metadataColumnExists = await queryRunner.query(`
+      SELECT column_name 
+      FROM information_schema.columns 
+      WHERE table_name = 'audit_logs' 
+      AND column_name = 'metadata'
+    `);
+    
+    if (metadataColumnExists.length === 0) {
+      await queryRunner.addColumn(
+        'audit_logs',
+        new TableColumn({
+          name: 'metadata',
+          type: 'jsonb',
+          isNullable: true,
+        }),
+      );
+    }
+
     await queryRunner.addColumn(
       'audit_logs',
       new TableColumn({
@@ -335,6 +354,7 @@ export class EnhanceAuditLogsTable1768000000000 implements MigrationInterface {
     // Drop columns
     await queryRunner.dropColumn('audit_logs', 'error_message');
     await queryRunner.dropColumn('audit_logs', 'success');
+    await queryRunner.dropColumn('audit_logs', 'metadata');
     await queryRunner.dropColumn('audit_logs', 'session_id');
     await queryRunner.dropColumn('audit_logs', 'request_id');
     await queryRunner.dropColumn('audit_logs', 'user_agent');

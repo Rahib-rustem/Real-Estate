@@ -47,6 +47,7 @@ import { UsersAdminController } from './controllers/users-admin.controller';
 import { PromotionsAdminService } from './services/promotions-admin.service';
 import { PromotionsAdminController } from './controllers/promotions-admin.controller';
 import { NotificationsAdminController } from './controllers/notifications-admin.controller';
+import { ListingsAdminController } from './controllers/listings-admin.controller';
 
 @Module({
   imports: [
@@ -90,6 +91,7 @@ import { NotificationsAdminController } from './controllers/notifications-admin.
     UsersAdminController,
     PromotionsAdminController,
     NotificationsAdminController,
+    ListingsAdminController,
   ],
   providers: [
     AdminService,

@@ -3,6 +3,7 @@ import { useI18n } from '../contexts/I18nContext';
 import { NotificationDropdown, type Notification } from './NotificationDropdown';
 import { BellIcon } from './icons';
 import { useNotificationSocketIO } from '../hooks/useNotificationSocketIO';
+import { ErrorBoundary } from './ErrorBoundary';
 import * as api from '../lib/api';
 
 interface NotificationButtonProps {
@@ -295,21 +296,24 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
 
       // Load notifications from API
       console.log('🔔 Loading notifications from API...');
-      const data = await api.getNotifications();
-      console.log('📬 Received notifications from API:', data?.length || 0, 'notifications');
+      const response = await api.getNotifications();
+      console.log('📬 Received notifications from API:', response?.notifications?.length || 0, 'notifications');
       
-      if (data && Array.isArray(data)) {
+      // API returns { notifications: [...], total: ... }
+      const notifications = response?.notifications || [];
+      
+      if (Array.isArray(notifications)) {
         // Use real API data (even if empty array)
-        console.log('✅ Setting notifications:', data.length);
-        setNotifications(data);
-        const unread = data.filter((n: Notification) => !n.read).length;
+        console.log('✅ Setting notifications:', notifications.length);
+        setNotifications(notifications);
+        const unread = notifications.filter((n: Notification) => !n.read).length;
         setUnreadCount(unread);
         previousUnreadCountRef.current = unread;
-        localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(notifications));
         localStorage.setItem(NOTIFICATION_LAST_CHECK_KEY, new Date().toISOString());
       } else {
         // No notifications or invalid response
-        console.warn('⚠️ Invalid notification data received:', data);
+        console.warn('⚠️ Invalid notification data received:', response);
         setNotifications([]);
         setUnreadCount(0);
         previousUnreadCountRef.current = 0;
@@ -468,16 +472,18 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       </button>
 
       {isOpen && (
-        <NotificationDropdown
-          notifications={notifications}
-          unreadCount={unreadCount}
-          loading={loading}
-          error={displayError}
-          onMarkAsRead={handleMarkAsRead}
-          onMarkAllAsRead={handleMarkAllAsRead}
-          onClose={() => setIsOpen(false)}
-          onRefresh={handleRefresh}
-        />
+        <ErrorBoundary fallback={<div className="p-4 text-red-600">Error loading notifications</div>}>
+          <NotificationDropdown
+            notifications={notifications}
+            unreadCount={unreadCount}
+            loading={loading}
+            error={displayError}
+            onMarkAsRead={handleMarkAsRead}
+            onMarkAllAsRead={handleMarkAllAsRead}
+            onClose={() => setIsOpen(false)}
+            onRefresh={handleRefresh}
+          />
+        </ErrorBoundary>
       )}
     </div>
   );
