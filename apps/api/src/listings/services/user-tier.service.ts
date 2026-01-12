@@ -35,34 +35,79 @@ export class UserTierService {
 
   /**
    * Create initial tier record for user
+   * Handles edge cases: missing user, tier calculation errors, duplicate records
    */
   private async createUserTierRecord(userId: string): Promise<UserTierEntity> {
+    // Check if tier record already exists (race condition protection)
+    const existingTier = await this.userTierRepository.findOne({
+      where: { customerId: userId },
+    });
+
+    if (existingTier) {
+      console.log(
+        `⚠️ [UserTierService] Tier record already exists for user ${userId}, returning existing`,
+      );
+      return existingTier;
+    }
+
     const user = await this.customerRepository.findOne({
       where: { id: userId },
     });
 
     if (!user) {
-      throw new Error(`User ${userId} not found`);
+      throw new Error(`User ${userId} not found - cannot create tier record`);
     }
 
-    // Calculate initial tier
-    const tier = await this.calculateUserTier(user);
+    try {
+      // Calculate initial tier
+      const tier = await this.calculateUserTier(user);
 
-    const userTier = this.userTierRepository.create({
-      customerId: userId,
-      tier,
-      upgradedAt: new Date(),
-    });
+      const userTier = this.userTierRepository.create({
+        customerId: userId,
+        tier,
+        upgradedAt: new Date(),
+      });
 
-    return this.userTierRepository.save(userTier);
+      const savedTier = await this.userTierRepository.save(userTier);
+      console.log(`✅ [UserTierService] Created tier record for user ${userId}: ${tier}`);
+      return savedTier;
+    } catch (error: any) {
+      // Handle potential duplicate key errors or other database issues
+      console.error(`❌ [UserTierService] Error creating tier record for user ${userId}:`, error);
+
+      // Try to fetch existing record in case of race condition
+      const existingTierAfterError = await this.userTierRepository.findOne({
+        where: { customerId: userId },
+      });
+
+      if (existingTierAfterError) {
+        console.log(`✅ [UserTierService] Found existing tier record after error, returning it`);
+        return existingTierAfterError;
+      }
+
+      // If still no record, throw the error
+      throw new Error(`Failed to create tier record for user ${userId}: ${error.message}`);
+    }
   }
 
   /**
    * Calculate user tier based on user properties
    */
   private async calculateUserTier(user: Customer): Promise<UserTier> {
+    const accountAge = Date.now() - new Date(user.createdAt).getTime();
+    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+    const accountAgeDays = Math.floor(accountAge / (24 * 60 * 60 * 1000));
+
+    console.log(`🔍 [UserTierService] Calculating tier for user ${user.id}:`, {
+      userType: user.userType,
+      isVerified: user.isVerified,
+      accountAgeDays: accountAgeDays,
+      createdAt: user.createdAt,
+    });
+
     // If user type is agent, return AGENT tier
     if (user.userType === 'agent') {
+      console.log(`✅ [UserTierService] User is agent, assigning AGENT tier`);
       return UserTier.AGENT;
     }
 
@@ -70,14 +115,17 @@ export class UserTierService {
     // For now, we'll check based on other criteria
 
     // If phone is verified and account is older than 30 days
-    const accountAge = Date.now() - new Date(user.createdAt).getTime();
-    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-
     if (user.isVerified && accountAge > thirtyDaysMs) {
+      console.log(
+        `✅ [UserTierService] User is verified and >30 days old (${accountAgeDays} days), assigning VERIFIED tier`,
+      );
       return UserTier.VERIFIED;
     }
 
     // Default to NEW
+    console.log(
+      `✅ [UserTierService] User assigned NEW tier (default) - isVerified: ${user.isVerified}, accountAge: ${accountAgeDays} days`,
+    );
     return UserTier.NEW;
   }
 
@@ -157,7 +205,16 @@ export class UserTierService {
   async requiresManualApproval(userId: string): Promise<boolean> {
     const tier = await this.getUserTier(userId);
     const config = this.getTierConfig(tier);
-    return config.requiresManualApproval;
+    const requiresApproval = config.requiresManualApproval;
+
+    console.log(`🔍 [UserTierService] Checking manual approval requirement for user ${userId}:`, {
+      tier,
+      requiresManualApproval: requiresApproval,
+      maxActiveListings: config.maxActiveListings,
+      maxPerWeek: config.maxPerWeek,
+    });
+
+    return requiresApproval;
   }
 
   /**
@@ -178,8 +235,49 @@ export class UserTierService {
       {
         tier: newTier,
         upgradedAt: new Date(),
-      }
+      },
     );
+  }
+
+  /**
+   * Recalculate and update user tier based on current user properties
+   * Useful for fixing tier assignment issues or after user properties change
+   */
+  async recalculateUserTier(userId: string): Promise<UserTier> {
+    const user = await this.customerRepository.findOne({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    // Calculate new tier
+    const newTier = await this.calculateUserTier(user);
+
+    // Find or create tier record
+    let userTier = await this.userTierRepository.findOne({
+      where: { customerId: userId },
+    });
+
+    if (!userTier) {
+      // Create new tier record
+      userTier = this.userTierRepository.create({
+        customerId: userId,
+        tier: newTier,
+        upgradedAt: new Date(),
+      });
+    } else {
+      // Update existing tier record
+      userTier.tier = newTier;
+      userTier.upgradedAt = new Date();
+    }
+
+    await this.userTierRepository.save(userTier);
+
+    console.log(`✅ [UserTierService] Recalculated tier for user ${userId}: ${newTier}`);
+
+    return newTier;
   }
 
   /**
@@ -240,7 +338,7 @@ export class UserTierService {
    */
   async incrementListingsCount(userId: string): Promise<void> {
     // Ensure tier record exists
-    let userTier = await this.userTierRepository.findOne({
+    const userTier = await this.userTierRepository.findOne({
       where: { customerId: userId },
     });
 
@@ -258,7 +356,7 @@ export class UserTierService {
    */
   async incrementRejectedCount(userId: string): Promise<void> {
     // Ensure tier record exists
-    let userTier = await this.userTierRepository.findOne({
+    const userTier = await this.userTierRepository.findOne({
       where: { customerId: userId },
     });
 

@@ -67,8 +67,21 @@ export class ListingValidationService {
     // Calculate validation score (0.0 to 1.0)
     const score = this.calculateValidationScore(errors, warnings);
 
+    const isValid = !hasCriticalErrors;
+
+    // Log validation results for debugging
+    console.log(`🔍 [ListingValidationService] Validation complete:`, {
+      isValid,
+      hasCriticalErrors,
+      errorCount: errors.length,
+      warningCount: warnings.length,
+      severity,
+      score: score?.toFixed(2),
+      criticalErrors: errors.filter(e => e.severity === ValidationSeverity.CRITICAL).map(e => e.field),
+    });
+
     return {
-      isValid: !hasCriticalErrors,
+      isValid,
       severity,
       errors,
       warnings,

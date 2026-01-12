@@ -81,9 +81,10 @@ export class AuthService {
 
     if (!customer) {
       // Create new customer with profile data
+      // CRITICAL: New users are NOT verified by default - requires admin approval
       customer = await this.customersService.create({
         mobileNumber: normalizedMobile,
-        isVerified: true,
+        isVerified: false, // Changed: Users must be approved by admin, not auto-verified
         userType: dto.userType || 'owner',
         profileData: Object.keys(profileData).length > 0 ? profileData : undefined,
       });
@@ -111,7 +112,8 @@ export class AuthService {
       }
     } else {
       // Update existing customer - merge profile data if provided
-      const updateData: any = { isVerified: true };
+      // CRITICAL: Do NOT auto-verify on OTP verification - only admins can verify users
+      const updateData: any = {}; // Removed: isVerified: true - only admins can verify
       if (dto.userType && customer.userType !== dto.userType) {
         updateData.userType = dto.userType;
       }

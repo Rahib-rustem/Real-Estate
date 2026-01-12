@@ -21,6 +21,7 @@ import {
   PropertyCategory,
   ValidationSeverity,
   PromotionType,
+  UserTier,
 } from '@apartments/shared';
 import { ListingValidationService } from './services/listing-validation.service';
 import { UserTierService } from './services/user-tier.service';
@@ -97,6 +98,17 @@ export class ListingsService {
     return degrees * (Math.PI / 180);
   }
 
+  /**
+   * Check if this is the user's first listing
+   * First listing ALWAYS requires manual approval regardless of tier
+   */
+  private async isFirstListing(userId: string): Promise<boolean> {
+    const count = await this.listingsRepository.count({
+      where: { ownerId: userId }
+    });
+    return count === 0;
+  }
+
   async create(userId: string, dto: any): Promise<ListingResponse> {
     // STEP 1: Check user limits
     await this.userTierService.enforceLimits(userId);
@@ -109,6 +121,16 @@ export class ListingsService {
 
     // STEP 3: Run validation
     const validationResult = await this.validationService.validateListing(dto);
+    
+    // Log validation results for debugging
+    console.log(`🔍 [ListingsService] Validation results:`, {
+      isValid: validationResult.isValid,
+      severity: validationResult.severity,
+      errorCount: validationResult.errors.length,
+      warningCount: validationResult.warnings.length,
+      score: validationResult.score,
+      errors: validationResult.errors.map(e => `${e.field}: ${e.messageAz}`),
+    });
 
     // STEP 4: Determine listing status based on validation and duplicate check
     let listingStatus = ListingStatus.PENDING;
@@ -135,10 +157,25 @@ export class ListingsService {
     } else {
       // Check if user requires manual approval
       const requiresManualApproval = await this.userTierService.requiresManualApproval(userId);
-      console.log(`📋 User requires manual approval: ${requiresManualApproval}`);
+      const isFirstListing = await this.isFirstListing(userId);
+      const userTier = await this.userTierService.getUserTier(userId);
 
+      console.log(`📋 User requires manual approval: ${requiresManualApproval}`);
+      console.log(`📋 Is first listing: ${isFirstListing}`);
+      console.log(`📋 User tier: ${userTier}`);
+
+      // CRITICAL FIX #1: First listing ALWAYS requires manual approval
+      if (isFirstListing) {
+        listingStatus = ListingStatus.PENDING;
+        console.log(`⏳ PENDING: First listing always requires manual approval (security measure)`);
+      }
+      // CRITICAL FIX #2: NEW tier users ALWAYS require approval (safety check)
+      else if (userTier === UserTier.NEW) {
+        listingStatus = ListingStatus.PENDING;
+        console.log(`⏳ PENDING: NEW tier users always require manual approval (safety check)`);
+      }
       // If validation passed and no manual approval required, auto-approve
-      if (validationResult.isValid && !requiresManualApproval) {
+      else if (validationResult.isValid && !requiresManualApproval) {
         listingStatus = ListingStatus.PUBLISHED;
         console.log(`✅ AUTO-APPROVED: Setting status to PUBLISHED`);
       } else {
