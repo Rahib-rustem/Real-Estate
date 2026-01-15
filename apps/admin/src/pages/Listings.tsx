@@ -20,7 +20,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon } from '../components';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Alert, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon } from '../components';
 import { downloadCSV, type ExportColumn } from '../utils/export';
 
 export function Listings() {
@@ -70,7 +70,10 @@ export function Listings() {
 
   useEffect(() => {
     loadListings();
-  }, [selectedStatus, page]);
+  }, [selectedStatus, searchTerm, page]);
+  useEffect(() => {
+    setPage(1);
+  }, [selectedStatus, searchTerm]);
 
   async function loadListings() {
     try {
@@ -435,7 +438,7 @@ export function Listings() {
         } else if (propertyDetails.commercialType === 'office') {
           return t('listings.office'); // Ofis
         } else if (propertyDetails.commercialType === 'object') {
-          return 'Obyekt'; // Obyekt
+          return t('listings.categoryObject');
         }
       }
       
@@ -444,7 +447,7 @@ export function Listings() {
         if (propertyDetails.buildingType === 'new') {
           return t('listings.categoryNewConstruction'); // Yeni tikili
         } else if (propertyDetails.buildingType === 'old') {
-          return 'Köhnə tikili'; // Köhnə tikili
+          return t('listings.categoryOldConstruction');
         }
       }
     }
@@ -522,11 +525,9 @@ export function Listings() {
       label: '',
       width: '50px',
       render: (_, listing) => (
-        <input
-          type="checkbox"
+        <Checkbox
           checked={selectedIds.has(listing.id)}
           onChange={() => handleSelectListing(listing.id)}
-          className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
         />
       ),
     },
@@ -745,23 +746,17 @@ export function Listings() {
       </div>
       </Card>
 
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-          {error}
-        </div>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {/* Select All Checkbox */}
       <div className="mb-4">
-        <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.size === listings.length && listings.length > 0}
-                    onChange={handleSelectAll}
-            className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-          />
-          <span className="text-sm font-medium text-gray-700">{t('common.selectAll')}</span>
-        </label>
+        <Checkbox
+          checked={selectedIds.size === listings.length && listings.length > 0}
+          indeterminate={selectedIds.size > 0 && selectedIds.size < listings.length}
+          onChange={handleSelectAll}
+          label={t('common.selectAll')}
+          className="items-center"
+        />
       </div>
 
       {/* Listings Table */}
@@ -1091,4 +1086,3 @@ export function Listings() {
     </div>
   );
 }
-

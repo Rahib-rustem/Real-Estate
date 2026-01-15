@@ -12,6 +12,11 @@ export { Select } from './Select';
 export { PageHeader } from './PageHeader';
 export { DateRangePicker } from './DateRangePicker';
 export { Tabs, type Tab } from './Tabs';
+export { Alert, type AlertVariant } from './Alert';
+export { Checkbox } from './Checkbox';
+export { Radio } from './Radio';
+export { Accordion, type AccordionItem, type AccordionTone } from './Accordion';
+export { SegmentedControl, type SegmentedControlOption } from './SegmentedControl';
 
 // Icons
 export * from './icons';
@@ -27,4 +32,3 @@ export { NotificationDropdown, type Notification } from './NotificationDropdown'
 export { ImageUpload } from './ImageUpload';
 export { GooglePlacesAutocomplete } from './GooglePlacesAutocomplete';
 export { LanguageTabs } from './LanguageTabs';
-

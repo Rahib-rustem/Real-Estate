@@ -18,7 +18,7 @@ import { Agency, User } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, EmptyState, Skeleton, Modal, Input, EditIcon, DeleteIcon, ViewIcon, PlusIcon, SaveIcon, XIcon } from '../components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, EmptyState, Skeleton, Modal, Input, Tabs, Alert, Checkbox, EditIcon, DeleteIcon, ViewIcon, PlusIcon, SaveIcon, XIcon } from '../components';
 
 export function Agencies() {
   const { t } = useI18n();
@@ -204,11 +204,7 @@ export function Agencies() {
         }
       />
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-          {error}
-        </div>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {agencies.length === 0 ? (
         <EmptyState
@@ -608,17 +604,12 @@ function AgencyFormModal({
           />
 
           {agency && (
-            <div>
-              <label className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  checked={formData.isActive}
-                  onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                  className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
-                />
-                <span className="text-sm font-medium text-gray-700">{t('admin.activeListings')}</span>
-              </label>
-            </div>
+            <Checkbox
+              checked={formData.isActive}
+              onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+              label={t('admin.activeListings')}
+              className="items-center"
+            />
           )}
 
           <div className="flex justify-end space-x-3 pt-4">
@@ -711,207 +702,179 @@ function MembersModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6 border-b">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900">{agency.name} - {t('agencies.members')}</h2>
-              <p className="text-sm text-gray-600 mt-1">
-                {activeTab === 'members' ? `${members.length} ${t('agencies.members')}` : `${pendingRequests.length} ${t('agencies.pendingRequests')}`}
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-        </div>
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={`${agency.name} - ${t('agencies.members')}`}
+      size="xl"
+    >
+      <div className="space-y-6">
+        <p className="text-sm text-gray-600">
+          {activeTab === 'members'
+            ? `${members.length} ${t('agencies.members')}`
+            : `${pendingRequests.length} ${t('agencies.pendingRequests')}`}
+        </p>
 
-        <div className="p-6">
-          {/* Search Agent Section */}
-          <div className="mb-6 p-4 bg-gray-50 rounded-lg">
-            <h3 className="font-semibold text-gray-900 mb-3">{t('agencies.searchAgent')}</h3>
-            <div className="flex space-x-2">
-              <input
+        <Card padding="md" className="bg-gray-50 border-gray-200">
+          <h3 className="font-semibold text-gray-900 mb-3">{t('agencies.searchAgent')}</h3>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex-1">
+              <Input
                 type="text"
                 value={searchMobile}
                 onChange={(e) => setSearchMobile(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                 placeholder="+994501234567"
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
               />
-              <button
-                onClick={handleSearch}
-                disabled={searching || !searchMobile.trim()}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:bg-gray-400"
-              >
-                {searching ? t('common.loading') : t('common.search')}
-              </button>
             </div>
-
-            {searchedAgent && showJoinRequestForm && (
-              <div className="mt-4 p-4 bg-white border border-gray-200 rounded-lg">
-                <div className="mb-3">
-                  <div className="font-medium text-gray-900">{searchedAgent.mobileNumber}</div>
-                  {searchedAgent.profileData?.firstName && (
-                    <div className="text-sm text-gray-600">
-                      {searchedAgent.profileData.firstName} {searchedAgent.profileData.lastName}
-                    </div>
-                  )}
-                </div>
-                <div className="mb-3">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {t('common.description')} ({t('common.name')})
-                  </label>
-                  <textarea
-                    value={joinRequestMessage}
-                    onChange={(e) => setJoinRequestMessage(e.target.value)}
-                    placeholder={t('agencies.sendJoinRequest')}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                    rows={2}
-                  />
-                </div>
-                <div className="flex space-x-2">
-                  <button
-                    onClick={handleSendJoinRequest}
-                    disabled={sendingRequest}
-                    className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:bg-gray-400"
-                  >
-                    {sendingRequest ? t('common.loading') : t('agencies.sendJoinRequest')}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowJoinRequestForm(false);
-                      setSearchedAgent(null);
-                    }}
-                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    {t('common.cancel')}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {searchedAgent === null && searchMobile && !searching && (
-              <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800">
-                Agent not found. Make sure the mobile number is correct and the user is registered as an agent.
-              </div>
-            )}
+            <Button
+              variant="secondary"
+              onClick={handleSearch}
+              disabled={searching || !searchMobile.trim()}
+              isLoading={searching}
+            >
+              {t('common.search')}
+            </Button>
           </div>
 
-          {/* Tabs */}
-          <div className="flex space-x-4 mb-4 border-b">
-            <button
-              onClick={() => setActiveTab('members')}
-              className={`pb-2 px-1 font-medium ${
-                activeTab === 'members'
-                  ? 'text-indigo-600 border-b-2 border-indigo-600'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              {t('agencies.members')} ({members.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('pending')}
-              className={`pb-2 px-1 font-medium ${
-                activeTab === 'pending'
-                  ? 'text-indigo-600 border-b-2 border-indigo-600'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              {t('agencies.pendingRequests')} ({pendingRequests.length})
-            </button>
-          </div>
-
-          {/* Members Tab */}
-          {activeTab === 'members' && (
-            <>
-              {members.length === 0 ? (
-                <div className="text-center py-8 text-gray-600">
-                  {t('common.noData')}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {members.map((member) => (
-                    <div
-                      key={member.id}
-                      className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
-                    >
-                      <div>
-                        <div className="font-medium text-gray-900">
-                          {member.customer?.mobileNumber || 'Unknown'}
-                        </div>
-                        {member.customer?.profileData?.firstName && (
-                          <div className="text-sm text-gray-600">
-                            {member.customer.profileData.firstName} {member.customer.profileData.lastName}
-                          </div>
-                        )}
-                        {member.joinedAt && (
-                          <div className="text-xs text-gray-500 mt-1">
-                            Joined: {new Date(member.joinedAt).toLocaleDateString()}
-                          </div>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => onRemoveMember(agency.id, member.customerId)}
-                        className="px-3 py-1 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      >
-                        {t('agencies.removeMember')}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
+          {searchedAgent && showJoinRequestForm && (
+            <div className="mt-4 p-4 bg-white border border-gray-200 rounded-lg">
+              <div className="mb-3">
+                <div className="font-medium text-gray-900">{searchedAgent.mobileNumber}</div>
+                {searchedAgent.profileData?.firstName && (
+                  <div className="text-sm text-gray-600">
+                    {searchedAgent.profileData.firstName} {searchedAgent.profileData.lastName}
+                  </div>
+                )}
+              </div>
+              <Input
+                label={`${t('common.description')} (${t('common.name')})`}
+                type="textarea"
+                value={joinRequestMessage}
+                onChange={(e) => setJoinRequestMessage(e.target.value)}
+                placeholder={t('agencies.sendJoinRequest')}
+                rows={2}
+              />
+              <div className="flex flex-col sm:flex-row gap-2 mt-3">
+                <Button
+                  onClick={handleSendJoinRequest}
+                  disabled={sendingRequest}
+                  isLoading={sendingRequest}
+                  className="flex-1"
+                >
+                  {t('agencies.sendJoinRequest')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setShowJoinRequestForm(false);
+                    setSearchedAgent(null);
+                  }}
+                >
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </div>
           )}
 
-          {/* Pending Requests Tab */}
-          {activeTab === 'pending' && (
-            <>
-              {pendingRequests.length === 0 ? (
-                <div className="text-center py-8 text-gray-600">
-                  {t('common.noData')}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {pendingRequests.map((request) => (
-                    <div
-                      key={request.id}
-                      className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg"
-                    >
+          {searchedAgent === null && searchMobile && !searching && (
+            <Alert variant="warning" className="mt-4">
+              Agent not found. Make sure the mobile number is correct and the user is registered as an agent.
+            </Alert>
+          )}
+        </Card>
+
+        <Tabs
+          tabs={[
+            { id: 'members', label: t('agencies.members'), count: members.length },
+            { id: 'pending', label: t('agencies.pendingRequests'), count: pendingRequests.length },
+          ]}
+          activeTab={activeTab}
+          onChange={(tabId) => setActiveTab(tabId as typeof activeTab)}
+        />
+
+        {activeTab === 'members' && (
+          <>
+            {members.length === 0 ? (
+              <div className="text-center py-8 text-gray-600">
+                {t('common.noData')}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {members.map((member) => (
+                  <div
+                    key={member.id}
+                    className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
+                  >
+                    <div>
                       <div className="font-medium text-gray-900">
-                        {request.customer?.mobileNumber || 'Unknown'}
+                        {member.customer?.mobileNumber || t('common.unknown')}
                       </div>
-                      {request.customer?.profileData?.firstName && (
+                      {member.customer?.profileData?.firstName && (
                         <div className="text-sm text-gray-600">
-                          {request.customer.profileData.firstName} {request.customer.profileData.lastName}
+                          {member.customer.profileData.firstName} {member.customer.profileData.lastName}
                         </div>
                       )}
-                      {request.message && (
-                        <div className="text-sm text-gray-700 mt-2 italic">
-                          "{request.message}"
+                      {member.joinedAt && (
+                        <div className="text-xs text-gray-500 mt-1">
+                          Joined: {new Date(member.joinedAt).toLocaleDateString()}
                         </div>
                       )}
-                      <div className="text-xs text-gray-500 mt-2">
-                        Sent: {new Date(request.createdAt).toLocaleDateString()}
-                      </div>
-                      <div className="text-xs text-yellow-700 mt-1 font-medium">
-                        Waiting for agent approval...
-                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onRemoveMember(agency.id, member.customerId)}
+                      className="text-red-600 hover:text-red-700"
+                    >
+                      {t('agencies.removeMember')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {activeTab === 'pending' && (
+          <>
+            {pendingRequests.length === 0 ? (
+              <div className="text-center py-8 text-gray-600">
+                {t('common.noData')}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {pendingRequests.map((request) => (
+                  <div
+                    key={request.id}
+                    className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg"
+                  >
+                    <div className="font-medium text-gray-900">
+                      {request.customer?.mobileNumber || t('common.unknown')}
+                    </div>
+                    {request.customer?.profileData?.firstName && (
+                      <div className="text-sm text-gray-600">
+                        {request.customer.profileData.firstName} {request.customer.profileData.lastName}
+                      </div>
+                    )}
+                    {request.message && (
+                      <div className="text-sm text-gray-700 mt-2 italic">
+                        "{request.message}"
+                      </div>
+                    )}
+                    <div className="text-xs text-gray-500 mt-2">
+                      Sent: {new Date(request.createdAt).toLocaleDateString()}
+                    </div>
+                    <div className="text-xs text-yellow-700 mt-1 font-medium">
+                      Waiting for agent approval...
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }
-

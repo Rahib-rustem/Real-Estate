@@ -23,7 +23,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useI18n } from '../contexts/I18nContext';
 import { GooglePlacesAutocomplete } from '../components/GooglePlacesAutocomplete';
 import { ToastContainer, Toast, ToastType } from '../components/Toast';
-import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, EmptyState, Skeleton, Modal, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, EmptyState, Skeleton, Modal, Tabs, Alert, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 export function Locations() {
   const { t } = useI18n();
@@ -476,46 +476,19 @@ export function Locations() {
         description={t('admin.manageLocations')}
       />
 
-      {error && (
-        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <Alert variant="error" className="mb-4">{error}</Alert>}
 
       {/* Tabs */}
-      <div className="mb-6 border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8">
-          <button
-            onClick={() => setActiveTab('cities')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'cities'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.cities')}
-          </button>
-          <button
-            onClick={() => setActiveTab('districts')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'districts'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.districts')}
-          </button>
-          <button
-            onClick={() => setActiveTab('townships')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'townships'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            {t('admin.townships')}
-          </button>
-        </nav>
+      <div className="mb-6">
+        <Tabs
+          tabs={[
+            { id: 'cities', label: t('admin.cities') },
+            { id: 'districts', label: t('admin.districts') },
+            { id: 'townships', label: t('admin.townships') },
+          ]}
+          activeTab={activeTab}
+          onChange={(tabId) => setActiveTab(tabId as typeof activeTab)}
+        />
       </div>
 
       {/* Cities Tab */}
@@ -1040,4 +1013,3 @@ export function Locations() {
     </div>
   );
 }
-

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../contexts/I18nContext';
-import { Button, Card } from '../components';
+import { Alert, Button, Card } from '../components';
 import { RefreshIcon, HomeIcon, ArrowLeftIcon } from '../components/icons';
 
 interface ErrorPageProps {
@@ -64,31 +64,29 @@ export function ErrorPage({ error, resetError }: ErrorPageProps) {
 
         {/* Title */}
         <h1 className="text-4xl font-bold text-gray-900 mb-3">
-          {t('errors.somethingWentWrong') || 'Something Went Wrong'}
+          {t('errors.somethingWentWrong')}
         </h1>
 
         {/* Description */}
         <p className="text-lg text-gray-600 mb-6 max-w-md mx-auto">
-          {t('errors.genericDescription') || 
-            "We encountered an unexpected error. Don't worry, our team has been notified and is working on fixing it."}
+          {t('errors.genericDescription')}
         </p>
 
         {/* Error Details (only in development) */}
         {error && process.env.NODE_ENV === 'development' && (
-          <div className="mb-8 p-4 bg-red-50 border border-red-200 rounded-lg text-left">
-            <p className="text-sm font-semibold text-red-900 mb-2">Error Details:</p>
-            <p className="text-xs text-red-700 font-mono break-all">{error.message}</p>
+          <Alert variant="error" title={t('errors.errorDetails')} className="mb-8 text-left">
+            <div className="text-xs text-red-700 font-mono break-all">{error.message}</div>
             {error.stack && (
               <details className="mt-2">
                 <summary className="text-xs text-red-600 cursor-pointer hover:text-red-700">
-                  Stack Trace
+                  {t('errors.stackTrace')}
                 </summary>
                 <pre className="text-xs text-red-600 mt-2 overflow-auto max-h-40">
                   {error.stack}
                 </pre>
               </details>
             )}
-          </div>
+          </Alert>
         )}
 
         {/* Actions */}
@@ -99,7 +97,7 @@ export function ErrorPage({ error, resetError }: ErrorPageProps) {
             icon={<RefreshIcon className="w-5 h-5" />}
             onClick={handleRefresh}
           >
-            {t('common.refresh') || 'Refresh Page'}
+            {t('common.refresh')}
           </Button>
           <Button
             variant="secondary"
@@ -122,17 +120,18 @@ export function ErrorPage({ error, resetError }: ErrorPageProps) {
         {/* Support Info */}
         <div className="mt-12 pt-8 border-t border-gray-200">
           <p className="text-sm text-gray-500 mb-2">
-            {t('errors.needHelp') || 'Need help?'}
+            {t('errors.needHelp')}
           </p>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => navigate('/support-tickets')}
-            className="text-sm text-indigo-600 hover:text-indigo-700 hover:underline transition-colors font-medium"
+            className="text-indigo-600 hover:text-indigo-700 font-medium"
           >
-            {t('errors.contactSupport') || 'Contact Support'}
-          </button>
+            {t('errors.contactSupport')}
+          </Button>
         </div>
       </Card>
     </div>
   );
 }
-

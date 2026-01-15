@@ -15,7 +15,7 @@ import {
 } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
-import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon, XIcon } from '../components';
+import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, Checkbox, Radio, Alert, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon, XIcon } from '../components';
 
 export function AdminUsers() {
   const { t } = useI18n();
@@ -448,9 +448,7 @@ export function AdminUsers() {
       />
 
       {error && !showCreateModal && !showEditModal && !showDeleteModal && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-          {error}
-        </div>
+        <Alert variant="error">{error}</Alert>
       )}
 
       <DataTable
@@ -486,14 +484,7 @@ export function AdminUsers() {
           size="lg"
         >
           <div className="space-y-4">
-            {error && (
-              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
-                <div className="flex items-center">
-                  <XIcon className="w-5 h-5 mr-2" />
-                  <span className="font-medium">{error}</span>
-                </div>
-              </div>
-            )}
+            {error && <Alert variant="error">{error}</Alert>}
             <Input
               label={`${t('common.phone')} *`}
               type="text"
@@ -547,15 +538,12 @@ export function AdminUsers() {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.roles')} *</label>
               <div className="space-y-3">
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    checked={!createNewRole}
-                    onChange={() => setCreateNewRole(false)}
-                    className="mr-2"
-                  />
-                  <span>{t('admin.useExistingRole')}</span>
-                </label>
+                <Radio
+                  checked={!createNewRole}
+                  onChange={() => setCreateNewRole(false)}
+                  label={t('admin.useExistingRole')}
+                  className="items-center"
+                />
                 {!createNewRole && (
                   <Select
                     value={formData.roleId}
@@ -571,15 +559,12 @@ export function AdminUsers() {
                     ]}
                   />
                 )}
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    checked={createNewRole}
-                    onChange={() => setCreateNewRole(true)}
-                    className="mr-2"
-                  />
-                  <span>{t('admin.createNewRole')}</span>
-                </label>
+                <Radio
+                  checked={createNewRole}
+                  onChange={() => setCreateNewRole(true)}
+                  label={t('admin.createNewRole')}
+                  className="items-center"
+                />
                 {createNewRole && (
                   <div className="space-y-3 pl-6 border-l-2 border-indigo-200">
                     <Input
@@ -613,36 +598,24 @@ export function AdminUsers() {
 
                             return (
                               <div key={module} className="border-b border-gray-200 pb-3 last:border-0">
-                                <label className="flex items-center cursor-pointer mb-2">
-                                  <input
-                                    type="checkbox"
-                                    checked={allSelected}
-                                    ref={(input) => {
-                                      if (input) input.indeterminate = someSelected && !allSelected;
-                                    }}
-                                    onChange={() => handleModuleToggle(module)}
-                                    className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                                  />
-                                  <span className="font-semibold text-gray-900">
-                                    {t(`admin.module.${module}`) || module.replace('_', ' ')}
-                                  </span>
-                                </label>
+                                <Checkbox
+                                  checked={allSelected}
+                                  indeterminate={someSelected && !allSelected}
+                                  onChange={() => handleModuleToggle(module)}
+                                  label={t(`admin.module.${module}`) || module.replace('_', ' ')}
+                                  className="mb-2"
+                                />
                                 <div className="ml-6 grid grid-cols-2 gap-2">
                                   {modulePerms.map((perm) => {
                                     const action = perm.key.split('.')[1];
                                     return (
-                                      <label
+                                      <Checkbox
                                         key={perm.id}
-                                        className="flex items-center cursor-pointer text-sm"
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={selectedPermissions.includes(perm.id)}
-                                          onChange={() => handlePermissionToggle(perm.id)}
-                                          className="mr-2 h-3 w-3 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                                        />
-                                        <span className="text-gray-700">{t(`admin.action.${action}`) || action}</span>
-                                      </label>
+                                        checked={selectedPermissions.includes(perm.id)}
+                                        onChange={() => handlePermissionToggle(perm.id)}
+                                        label={t(`admin.action.${action}`) || action}
+                                        className="text-sm"
+                                      />
                                     );
                                   })}
                                 </div>
@@ -707,14 +680,7 @@ export function AdminUsers() {
           size="lg"
         >
           <div className="space-y-4">
-            {error && (
-              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
-                <div className="flex items-center">
-                  <XIcon className="w-5 h-5 mr-2" />
-                  <span className="font-medium">{error}</span>
-                </div>
-              </div>
-            )}
+            {error && <Alert variant="error">{error}</Alert>}
             <Input
               label={t('common.firstName')}
               type="text"
@@ -758,29 +724,21 @@ export function AdminUsers() {
               onChange={(e) => setEditFormData({ ...editFormData, password: e.target.value })}
               placeholder={t('admin.leaveEmptyToKeepPassword')}
             />
-            <div>
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={editFormData.isActive}
-                  onChange={(e) => setEditFormData({ ...editFormData, isActive: e.target.checked })}
-                  className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                />
-                <span className="text-sm font-medium text-gray-700">{t('admin.active')}</span>
-              </label>
-            </div>
+            <Checkbox
+              checked={editFormData.isActive}
+              onChange={(e) => setEditFormData({ ...editFormData, isActive: e.target.checked })}
+              label={t('admin.active')}
+              className="items-center"
+            />
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.roles')} *</label>
               <div className="space-y-3">
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    checked={!editCreateNewRole}
-                    onChange={() => setEditCreateNewRole(false)}
-                    className="mr-2"
-                  />
-                  <span>{t('admin.useExistingRole')}</span>
-                </label>
+                <Radio
+                  checked={!editCreateNewRole}
+                  onChange={() => setEditCreateNewRole(false)}
+                  label={t('admin.useExistingRole')}
+                  className="items-center"
+                />
                 {!editCreateNewRole && (
                   <Select
                     value={editFormData.roleId}
@@ -796,15 +754,12 @@ export function AdminUsers() {
                     ]}
                   />
                 )}
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    checked={editCreateNewRole}
-                    onChange={() => setEditCreateNewRole(true)}
-                    className="mr-2"
-                  />
-                  <span>{t('admin.createNewRole')}</span>
-                </label>
+                <Radio
+                  checked={editCreateNewRole}
+                  onChange={() => setEditCreateNewRole(true)}
+                  label={t('admin.createNewRole')}
+                  className="items-center"
+                />
                 {editCreateNewRole && (
                   <div className="space-y-3 pl-6 border-l-2 border-indigo-200">
                     <Input
@@ -838,55 +793,43 @@ export function AdminUsers() {
 
                             return (
                               <div key={module} className="border-b border-gray-200 pb-3 last:border-0">
-                                <label className="flex items-center cursor-pointer mb-2">
-                                  <input
-                                    type="checkbox"
-                                    checked={allSelected}
-                                    ref={(input) => {
-                                      if (input) input.indeterminate = someSelected && !allSelected;
-                                    }}
-                                    onChange={() => {
-                                      if (allSelected) {
-                                        setEditSelectedPermissions(
-                                          editSelectedPermissions.filter((id) => !modulePermIds.includes(id)),
-                                        );
-                                      } else {
-                                        setEditSelectedPermissions([
-                                          ...editSelectedPermissions,
-                                          ...modulePermIds.filter((id) => !editSelectedPermissions.includes(id)),
-                                        ]);
-                                      }
-                                    }}
-                                    className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                                  />
-                                  <span className="font-semibold text-gray-900">
-                                    {t(`admin.module.${module}`) || module.replace('_', ' ')}
-                                  </span>
-                                </label>
+                                <Checkbox
+                                  checked={allSelected}
+                                  indeterminate={someSelected && !allSelected}
+                                  onChange={() => {
+                                    if (allSelected) {
+                                      setEditSelectedPermissions(
+                                        editSelectedPermissions.filter((id) => !modulePermIds.includes(id)),
+                                      );
+                                    } else {
+                                      setEditSelectedPermissions([
+                                        ...editSelectedPermissions,
+                                        ...modulePermIds.filter((id) => !editSelectedPermissions.includes(id)),
+                                      ]);
+                                    }
+                                  }}
+                                  label={t(`admin.module.${module}`) || module.replace('_', ' ')}
+                                  className="mb-2"
+                                />
                                 <div className="ml-6 grid grid-cols-2 gap-2">
                                   {modulePerms.map((perm) => {
                                     const action = perm.key.split('.')[1];
                                     return (
-                                      <label
+                                      <Checkbox
                                         key={perm.id}
-                                        className="flex items-center cursor-pointer text-sm"
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={editSelectedPermissions.includes(perm.id)}
-                                          onChange={() => {
-                                            if (editSelectedPermissions.includes(perm.id)) {
-                                              setEditSelectedPermissions(
-                                                editSelectedPermissions.filter((id) => id !== perm.id),
-                                              );
-                                            } else {
-                                              setEditSelectedPermissions([...editSelectedPermissions, perm.id]);
-                                            }
-                                          }}
-                                          className="mr-2 h-3 w-3 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                                        />
-                                        <span className="text-gray-700">{t(`admin.action.${action}`) || action}</span>
-                                      </label>
+                                        checked={editSelectedPermissions.includes(perm.id)}
+                                        onChange={() => {
+                                          if (editSelectedPermissions.includes(perm.id)) {
+                                            setEditSelectedPermissions(
+                                              editSelectedPermissions.filter((id) => id !== perm.id),
+                                            );
+                                          } else {
+                                            setEditSelectedPermissions([...editSelectedPermissions, perm.id]);
+                                          }
+                                        }}
+                                        label={t(`admin.action.${action}`) || action}
+                                        className="text-sm"
+                                      />
                                     );
                                   })}
                                 </div>
@@ -953,4 +896,3 @@ export function AdminUsers() {
     </div>
   );
 }
-

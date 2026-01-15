@@ -43,13 +43,12 @@ export function ServerError() {
 
         {/* Title */}
         <h2 className="text-3xl font-bold text-gray-900 mb-3">
-          {t('errors.serverError') || 'Internal Server Error'}
+          {t('errors.serverError')}
         </h2>
 
         {/* Description */}
         <p className="text-lg text-gray-600 mb-8 max-w-md mx-auto">
-          {t('errors.serverErrorDescription') || 
-            "We're experiencing some technical difficulties on our end. Our team has been automatically notified and is working to resolve the issue. Please try again in a few moments."}
+          {t('errors.serverErrorDescription')}
         </p>
 
         {/* Actions */}
@@ -60,7 +59,7 @@ export function ServerError() {
             icon={<RefreshIcon className="w-5 h-5" />}
             onClick={handleRefresh}
           >
-            {t('common.refresh') || 'Refresh Page'}
+            {t('common.refresh')}
           </Button>
           <Button
             variant="secondary"
@@ -85,7 +84,7 @@ export function ServerError() {
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-orange-50 border border-orange-200 rounded-lg">
             <div className="w-2 h-2 bg-orange-500 rounded-full animate-pulse"></div>
             <p className="text-sm text-orange-700">
-              {t('errors.serverMaintenance') || 'Server maintenance in progress'}
+              {t('errors.serverMaintenance')}
             </p>
           </div>
         </div>
@@ -93,17 +92,18 @@ export function ServerError() {
         {/* Support Info */}
         <div className="mt-8">
           <p className="text-sm text-gray-500 mb-2">
-            {t('errors.needHelp') || 'Need help?'}
+            {t('errors.needHelp')}
           </p>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => navigate('/support-tickets')}
-            className="text-sm text-indigo-600 hover:text-indigo-700 hover:underline transition-colors font-medium"
+            className="text-indigo-600 hover:text-indigo-700 font-medium"
           >
-            {t('errors.contactSupport') || 'Contact Support'}
-          </button>
+            {t('errors.contactSupport')}
+          </Button>
         </div>
       </Card>
     </div>
   );
 }
-

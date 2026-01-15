@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Button } from './Button';
 import { Card } from './Card';
+import { Input } from './Input';
+import { useI18n } from '../contexts/I18nContext';
 
 interface DateRangePickerProps {
   startDate: string;
@@ -17,46 +19,47 @@ export function DateRangePicker({
   presets,
   className = '',
 }: DateRangePickerProps) {
+  const { t } = useI18n();
   const [showPresets, setShowPresets] = useState(false);
 
   const defaultPresets = presets || [
     {
-      label: 'Today',
+      label: t('common.today'),
       startDate: new Date().toISOString().split('T')[0],
       endDate: new Date().toISOString().split('T')[0],
     },
     {
-      label: 'Last 7 Days',
+      label: t('common.last7Days'),
       startDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       endDate: new Date().toISOString().split('T')[0],
     },
     {
-      label: 'Last 30 Days',
+      label: t('common.last30Days'),
       startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       endDate: new Date().toISOString().split('T')[0],
     },
     {
-      label: 'Last 90 Days',
+      label: t('common.last90Days'),
       startDate: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       endDate: new Date().toISOString().split('T')[0],
     },
     {
-      label: 'This Month',
+      label: t('common.thisMonth'),
       startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
       endDate: new Date().toISOString().split('T')[0],
     },
     {
-      label: 'Last Month',
+      label: t('common.lastMonth'),
       startDate: new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toISOString().split('T')[0],
       endDate: new Date(new Date().getFullYear(), new Date().getMonth(), 0).toISOString().split('T')[0],
     },
     {
-      label: 'This Year',
+      label: t('common.thisYear'),
       startDate: new Date(new Date().getFullYear(), 0, 1).toISOString().split('T')[0],
       endDate: new Date().toISOString().split('T')[0],
     },
     {
-      label: 'Last Year',
+      label: t('common.lastYear'),
       startDate: new Date(new Date().getFullYear() - 1, 0, 1).toISOString().split('T')[0],
       endDate: new Date(new Date().getFullYear() - 1, 11, 31).toISOString().split('T')[0],
     },
@@ -71,26 +74,30 @@ export function DateRangePicker({
     <div className={`relative ${className}`}>
       <div className="flex items-center space-x-2">
         <div className="flex items-center space-x-2">
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => onChange(e.target.value, endDate)}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-          />
-          <span className="text-gray-500">to</span>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => onChange(startDate, e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-          />
+          <div className="w-36">
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(e) => onChange(e.target.value, endDate)}
+              className="text-sm"
+            />
+          </div>
+          <span className="text-gray-500">{t('common.to')}</span>
+          <div className="w-36">
+            <Input
+              type="date"
+              value={endDate}
+              onChange={(e) => onChange(startDate, e.target.value)}
+              className="text-sm"
+            />
+          </div>
         </div>
         <Button
           variant="secondary"
           size="sm"
           onClick={() => setShowPresets(!showPresets)}
         >
-          Presets
+          {t('common.presets')}
         </Button>
       </div>
 
@@ -103,13 +110,15 @@ export function DateRangePicker({
           <Card className="absolute top-full mt-2 z-20 w-48 shadow-lg">
             <div className="p-2 space-y-1">
               {defaultPresets.map((preset, index) => (
-                <button
+                <Button
                   key={index}
                   onClick={() => handlePresetClick(preset)}
-                  className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md transition-colors"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start text-gray-700 hover:bg-gray-100"
                 >
                   {preset.label}
-                </button>
+                </Button>
               ))}
             </div>
           </Card>
@@ -118,4 +127,3 @@ export function DateRangePicker({
     </div>
   );
 }
-

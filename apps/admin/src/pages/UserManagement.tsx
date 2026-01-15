@@ -83,7 +83,7 @@ export function UserManagement() {
       const result = await getAllUsers({ search: searchQuery, limit: 10 });
       setUsers(result.data);
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to load users', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToLoadUsers'), 'error');
     } finally {
       setLoadingUsers(false);
     }
@@ -122,7 +122,7 @@ export function UserManagement() {
       });
       setActivityLogs(result.data);
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to load activity logs', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToLoadActivityLogs'), 'error');
     } finally {
       setLoadingActivity(false);
     }
@@ -135,7 +135,7 @@ export function UserManagement() {
       const result = await getUserSuspensions(userId, true);
       setSuspensions(result);
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to load suspensions', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToLoadSuspensions'), 'error');
     } finally {
       setLoadingSuspensions(false);
     }
@@ -151,7 +151,7 @@ export function UserManagement() {
       });
       setCommunications(result.data);
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to load communications', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToLoadCommunications'), 'error');
     } finally {
       setLoadingCommunications(false);
     }
@@ -178,7 +178,7 @@ export function UserManagement() {
       });
       loadSuspensions(selectedUser.id);
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to suspend user', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToSuspendUser'), 'error');
     }
   };
 
@@ -191,7 +191,7 @@ export function UserManagement() {
       showToast('Suspension lifted successfully', 'success');
       loadSuspensions(selectedUser.id);
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to lift suspension', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToLiftSuspension'), 'error');
     }
   };
 
@@ -214,7 +214,7 @@ export function UserManagement() {
       });
       loadCommunications(selectedUser.id);
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to send communication', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToSendCommunication'), 'error');
     }
   };
 
@@ -314,33 +314,35 @@ export function UserManagement() {
           ) : (
             <div className="mt-4 space-y-2">
               {users.map((user) => (
-                <button
-                  key={user.id}
-                  onClick={() => selectUser(user)}
-                  className="w-full text-left p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="font-medium">
-                        {user.profileData?.firstName && user.profileData?.lastName
-                          ? `${user.profileData.firstName} ${user.profileData.lastName}`
-                          : user.mobileNumber}
+                <Card key={user.id} padding="none">
+                  <Button
+                    variant="ghost"
+                    onClick={() => selectUser(user)}
+                    className="w-full justify-between text-left h-auto px-4 py-4"
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <div>
+                        <div className="font-medium">
+                          {user.profileData?.firstName && user.profileData?.lastName
+                            ? `${user.profileData.firstName} ${user.profileData.lastName}`
+                            : user.mobileNumber}
+                        </div>
+                        <div className="text-sm text-gray-500">{user.mobileNumber}</div>
+                        {user.profileData?.email && (
+                          <div className="text-sm text-gray-500">{user.profileData.email}</div>
+                        )}
                       </div>
-                      <div className="text-sm text-gray-500">{user.mobileNumber}</div>
-                      {user.profileData?.email && (
-                        <div className="text-sm text-gray-500">{user.profileData.email}</div>
-                      )}
+                      <svg
+                        className="w-5 h-5 text-gray-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
                     </div>
-                    <svg
-                      className="w-5 h-5 text-gray-400"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </div>
-                </button>
+                  </Button>
+                </Card>
               ))}
               {users.length === 0 && searchQuery && (
                 <div className="text-center py-8 text-gray-500">{t('admin.noUsersFound')}</div>

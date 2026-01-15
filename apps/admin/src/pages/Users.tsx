@@ -3,7 +3,7 @@ import { User, PaginatedResponse } from '@apartments/shared';
 import * as api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon, SaveIcon, XIcon, DownloadIcon } from '../components';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Alert, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon, SaveIcon, XIcon, DownloadIcon } from '../components';
 import { downloadCSV, type ExportColumn } from '../utils/export';
 
 export function Users() {
@@ -42,7 +42,10 @@ export function Users() {
 
   useEffect(() => {
     loadUsers();
-  }, [page]);
+  }, [page, searchTerm]);
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm]);
 
   const loadUsers = async () => {
     try {
@@ -264,11 +267,9 @@ export function Users() {
       key: 'select',
       label: '',
       render: (_, user) => (
-        <input
-          type="checkbox"
+        <Checkbox
           checked={selectedIds.has(user.id)}
           onChange={() => handleSelectUser(user.id)}
-          className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
         />
       ),
       sortable: false,
@@ -431,23 +432,16 @@ export function Users() {
       </div>
       </Card>
 
-      {error && (
-        <div className="bg-gradient-to-r from-red-50 to-red-50/50 border-l-4 border-red-500 p-4 rounded-xl shadow-sm">
-          <p className="text-red-700 font-medium">{error}</p>
-        </div>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {/* Users Table */}
       <div className="mb-4">
-        <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.size === users.length && users.length > 0}
-                    onChange={handleSelectAll}
-            className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-          />
-          <span className="text-sm font-medium text-gray-700">{t('common.selectAll')}</span>
-        </label>
+        <Checkbox
+          label={t('common.selectAll')}
+          checked={selectedIds.size === users.length && users.length > 0}
+          indeterminate={selectedIds.size > 0 && selectedIds.size < users.length}
+          onChange={handleSelectAll}
+        />
       </div>
 
       <DataTable
@@ -479,14 +473,7 @@ export function Users() {
           size="lg"
         >
           <div className="space-y-4">
-            {error && (
-              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
-                <div className="flex items-center">
-                  <XIcon className="w-5 h-5 mr-2" />
-                  <span className="font-medium">{error}</span>
-                </div>
-              </div>
-            )}
+            {error && <Alert variant="error">{error}</Alert>}
 
             <Input
               label={t('common.firstName')}
@@ -523,15 +510,11 @@ export function Users() {
             />
 
               <div>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={editFormData.isVerified}
-                    onChange={(e) => setEditFormData({ ...editFormData, isVerified: e.target.checked })}
-                  className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
-                  />
-                  <span className="text-sm font-medium text-gray-700">{t('admin.verified')}</span>
-                </label>
+                <Checkbox
+                  label={t('admin.verified')}
+                  checked={editFormData.isVerified}
+                  onChange={(e) => setEditFormData({ ...editFormData, isVerified: e.target.checked })}
+                />
               </div>
 
               <div className="bg-gray-50 p-4 rounded-lg">
@@ -598,14 +581,7 @@ export function Users() {
           size="md"
         >
           <div className="space-y-4">
-            {error && (
-              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
-                <div className="flex items-center">
-                  <XIcon className="w-5 h-5 mr-2" />
-                  <span className="font-medium">{error}</span>
-                </div>
-              </div>
-            )}
+            {error && <Alert variant="error">{error}</Alert>}
 
             <div>
               <p className="text-gray-700 mb-4">
@@ -633,50 +609,50 @@ export function Users() {
             </div>
 
             <Select
-              label="Select New Tier"
+              label={t('admin.selectNewTier')}
                 value={selectedTier}
                 onChange={(e) => setSelectedTier(e.target.value as 'new' | 'verified' | 'premium' | 'agent')}
               options={[
-                { value: 'new', label: 'NEW - 3 listings, 5/week, manual approval' },
-                { value: 'verified', label: 'VERIFIED - 10 listings, 20/week, auto-approved' },
-                { value: 'premium', label: 'PREMIUM - 50 listings, 100/week, auto-approved' },
-                { value: 'agent', label: 'AGENT - Unlimited listings, auto-approved' },
+                { value: 'new', label: t('admin.tierNew') },
+                { value: 'verified', label: t('admin.tierVerified') },
+                { value: 'premium', label: t('admin.tierPremium') },
+                { value: 'agent', label: t('admin.tierAgent') },
               ]}
             />
 
             <Card padding="md" className="bg-indigo-50 border-indigo-200">
-              <h3 className="text-sm font-semibold text-indigo-900 mb-2">Tier Limits</h3>
+              <h3 className="text-sm font-semibold text-indigo-900 mb-2">{t('admin.tierLimits')}</h3>
               <div className="text-xs text-indigo-800 space-y-1">
                 {selectedTier === 'new' && (
                   <>
-                    <p>• Maximum 3 active listings</p>
-                    <p>• Maximum 5 listings per week</p>
-                    <p>• Requires manual approval</p>
-                    <p>• Listings expire after 30 days</p>
+                    <p>• {t('admin.tierNewMaxActive')}</p>
+                    <p>• {t('admin.tierNewMaxWeek')}</p>
+                    <p>• {t('admin.tierNewApproval')}</p>
+                    <p>• {t('admin.tierNewExpire')}</p>
                   </>
                 )}
                 {selectedTier === 'verified' && (
                   <>
-                    <p>• Maximum 10 active listings</p>
-                    <p>• Maximum 20 listings per week</p>
-                    <p>• Auto-approved listings</p>
-                    <p>• Listings expire after 60 days</p>
+                    <p>• {t('admin.tierVerifiedMaxActive')}</p>
+                    <p>• {t('admin.tierVerifiedMaxWeek')}</p>
+                    <p>• {t('admin.tierVerifiedApproval')}</p>
+                    <p>• {t('admin.tierVerifiedExpire')}</p>
                   </>
                 )}
                 {selectedTier === 'premium' && (
                   <>
-                    <p>• Maximum 50 active listings</p>
-                    <p>• Maximum 100 listings per week</p>
-                    <p>• Auto-approved listings</p>
-                    <p>• Listings expire after 90 days</p>
+                    <p>• {t('admin.tierPremiumMaxActive')}</p>
+                    <p>• {t('admin.tierPremiumMaxWeek')}</p>
+                    <p>• {t('admin.tierPremiumApproval')}</p>
+                    <p>• {t('admin.tierPremiumExpire')}</p>
                   </>
                 )}
                 {selectedTier === 'agent' && (
                   <>
-                    <p>• Unlimited active listings</p>
-                    <p>• Unlimited listings per week</p>
-                    <p>• Auto-approved listings</p>
-                    <p>• Listings expire after 90 days</p>
+                    <p>• {t('admin.tierAgentMaxActive')}</p>
+                    <p>• {t('admin.tierAgentMaxWeek')}</p>
+                    <p>• {t('admin.tierAgentApproval')}</p>
+                    <p>• {t('admin.tierAgentExpire')}</p>
                   </>
                 )}
               </div>
@@ -691,7 +667,7 @@ export function Users() {
                 disabled={tierUpdating}
                 isLoading={tierUpdating}
               >
-                Update Tier
+                {t('common.update')}
               </Button>
               <Button
                 variant="ghost"
@@ -711,4 +687,3 @@ export function Users() {
     </div>
   );
 }
-

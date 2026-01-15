@@ -1,19 +1,24 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { usePermissions } from '../hooks/usePermissions';
+import { useI18n } from '../contexts/I18nContext';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requireSuperAdmin?: boolean;
+  requiredPermission?: string | string[];
 }
 
-export function ProtectedRoute({ children, requireSuperAdmin = false }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, requireSuperAdmin = false, requiredPermission }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading, isSuperAdmin } = useAuth();
+  const { hasPermission } = usePermissions();
   const location = useLocation();
+  const { t } = useI18n();
 
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">Loading...</div>
+        <div className="text-lg text-gray-600">{t('common.loading')}</div>
       </div>
     );
   }
@@ -27,13 +32,27 @@ export function ProtectedRoute({ children, requireSuperAdmin = false }: Protecte
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Access Denied</h1>
-          <p className="text-gray-600">You need super admin privileges to access this page.</p>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('admin.accessDenied')}</h1>
+          <p className="text-gray-600">{t('admin.superAdminRequired')}</p>
         </div>
       </div>
     );
   }
 
+  if (requiredPermission) {
+    const permissionList = Array.isArray(requiredPermission) ? requiredPermission : [requiredPermission];
+    const hasRequiredPermission = permissionList.some((permission) => hasPermission(permission));
+    if (!hasRequiredPermission && !isSuperAdmin) {
+      return (
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('admin.accessDenied')}</h1>
+            <p className="text-gray-600">{t('admin.permissionRequired')}</p>
+          </div>
+        </div>
+      );
+    }
+  }
+
   return <>{children}</>;
 }
-

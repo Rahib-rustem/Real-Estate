@@ -5,7 +5,7 @@ import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, Input, Modal, ApproveIcon, RejectIcon, ArrowLeftIcon } from '../components';
+import { PageHeader, Button, Badge, Card, Input, Modal, Alert, ApproveIcon, RejectIcon, ArrowLeftIcon } from '../components';
 
 export function ListingDetail() {
   const { id } = useParams<{ id: string }>();
@@ -126,7 +126,9 @@ export function ListingDetail() {
         <PageHeader title={t('listings.listingDetails')} />
         <Card>
           <div className="p-6 text-center">
-            <p className="text-red-600 mb-4">{error || t('listings.listingNotFound')}</p>
+            <Alert variant="error" className="mb-4">
+              {error || t('listings.listingNotFound')}
+            </Alert>
             <Button variant="secondary" onClick={() => navigate('/listings')}>
               {t('common.back')}
             </Button>
@@ -396,4 +398,3 @@ export function ListingDetail() {
     </div>
   );
 }
-

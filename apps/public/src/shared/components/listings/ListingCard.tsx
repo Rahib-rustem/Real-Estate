@@ -82,9 +82,24 @@ export function ListingCard({ listing }: ListingCardProps) {
     features.push(`${listing.propertyDetails.floor} mərtəbə`);
   }
 
+  // Determine card styling based on promotion type
+  const getCardClasses = () => {
+    const baseClasses = "rounded-lg overflow-hidden transition-all duration-300";
+
+    if (isTopPlacement) {
+      return `${baseClasses} bg-white shadow-vip hover:shadow-vip border-2 border-transparent hover:border-vip-start`;
+    } else if (isFeatured) {
+      return `${baseClasses} bg-white shadow-premium hover:shadow-premium border-2 border-transparent hover:border-premium-start`;
+    } else if (isHighlight) {
+      return `${baseClasses} bg-white shadow-marked hover:shadow-marked border-2 border-transparent hover:border-marked-start`;
+    } else {
+      return `${baseClasses} bg-white shadow-card hover:shadow-card-hover`;
+    }
+  };
+
   return (
     <Link href={`/listings/${listing.id}`} className="group block">
-      <div className={`bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200 ${isHighlight ? 'ring-2 ring-yellow-400 bg-gradient-to-br from-yellow-50 to-white' : ''}`}>
+      <div className={getCardClasses()}>
         {/* Image Container */}
         <div className="relative w-full bg-gray-100 overflow-hidden" style={{ aspectRatio: '4/3', minHeight: '200px' }}>
           {primaryMedia ? (
@@ -140,9 +155,10 @@ export function ListingCard({ listing }: ListingCardProps) {
           {/* Promotion Badges */}
           {isTopPlacement && <PromotionBadge type="top_placement" position="top-right" />}
           {isFeatured && !isTopPlacement && <PromotionBadge type="featured" position="top-right" />}
+          {isHighlight && !isTopPlacement && !isFeatured && <PromotionBadge type="highlight" position="top-right" />}
 
           {/* Other Badges (Kompleks, Agentlik) - stacked below promotion badge if present */}
-          <div className={`absolute ${(isTopPlacement || isFeatured) ? 'top-14' : 'top-2'} right-2 flex flex-col gap-1 z-10`}>
+          <div className={`absolute ${(isTopPlacement || isFeatured || isHighlight) ? 'top-14' : 'top-2'} right-2 flex flex-col gap-1 z-10`}>
             {isFromComplex && (
               <div className="bg-green-600 text-white px-2 py-1 rounded text-xs font-medium">
                 Kompleks
@@ -155,6 +171,15 @@ export function ListingCard({ listing }: ListingCardProps) {
             )}
           </div>
         </div>
+
+        {/* Gradient accent bar for promoted listings */}
+        {(isTopPlacement || isFeatured || isHighlight) && (
+          <div className={`h-1 ${
+            isTopPlacement ? 'bg-gradient-vip' :
+            isFeatured ? 'bg-gradient-premium' :
+            'bg-gradient-marked'
+          }`} />
+        )}
 
         {/* Content */}
         <div className="p-4">

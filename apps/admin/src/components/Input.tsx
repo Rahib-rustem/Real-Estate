@@ -6,11 +6,11 @@ interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, '
   helperText?: string;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
-  type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'textarea';
+  type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'file' | 'textarea';
   rows?: number;
 }
 
-export function Input({
+export const Input = React.forwardRef<HTMLInputElement | HTMLTextAreaElement, InputProps>(function Input({
   label,
   error,
   helperText,
@@ -20,7 +20,7 @@ export function Input({
   rows,
   className = '',
   ...props
-}: InputProps) {
+}, ref) {
   const baseStyles = 'w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200';
   const errorStyles = error ? 'border-red-300 focus:ring-red-500' : 'border-gray-300';
   const iconStyles = icon && type !== 'textarea' ? (iconPosition === 'left' ? 'pl-10' : 'pr-10') : '';
@@ -44,12 +44,14 @@ export function Input({
           <textarea
             className={`${baseStyles} ${errorStyles} ${className}`}
             rows={rows || 3}
+            ref={ref as React.Ref<HTMLTextAreaElement>}
             {...(props as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
           />
         ) : (
           <input
             type={type}
             className={`${baseStyles} ${errorStyles} ${iconStyles} ${className}`}
+            ref={ref as React.Ref<HTMLInputElement>}
             {...props}
           />
         )}
@@ -67,5 +69,4 @@ export function Input({
       )}
     </div>
   );
-}
-
+});

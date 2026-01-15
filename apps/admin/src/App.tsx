@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
@@ -6,7 +6,7 @@ import { I18nProvider, useI18n } from './contexts/I18nContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Sidebar } from './components/Sidebar';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
-import { NotificationButton } from './components';
+import { Button, Card, CardContent, CardHeader, NotificationButton } from './components';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Statistics } from './pages/Statistics';
@@ -23,6 +23,8 @@ import { AllNotifications } from './pages/AllNotifications';
 import { Promotions } from './pages/Promotions';
 import { Transactions } from './pages/Transactions';
 import { CMS } from './pages/CMS';
+import { Settings } from './pages/Settings';
+import { Taxonomy } from './pages/Taxonomy';
 import { UserManagement } from './pages/UserManagement';
 import { SupportTickets } from './pages/SupportTickets';
 import { ResidentialComplexes } from './pages/ResidentialComplexes';
@@ -38,6 +40,19 @@ function AppContent() {
   const { user, logout, isAdmin } = useAuth();
   const { t } = useI18n();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (!profileMenuRef.current?.contains(event.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Check if we're on an auth page (login, register)
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
@@ -71,35 +86,15 @@ function AppContent() {
           <div className="px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
               {/* Mobile menu button */}
-              <button
+              <Button
                 onClick={() => setSidebarOpen(true)}
-                className="lg:hidden p-2.5 hover:bg-gray-100 active:bg-gray-200 rounded-xl transition-all duration-200 hover:scale-105 active:scale-95"
-                aria-label="Open menu"
-              >
-                <svg
-                  className="w-6 h-6 text-gray-700"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 6h16M4 12h16M4 18h16"
-                  />
-                </svg>
-              </button>
-
-
-              {/* Right side actions */}
-              <div className="flex items-center space-x-3 ml-auto">
-              <LanguageSwitcher />
-              <NotificationButton />
-              <div className="flex items-center space-x-3 pl-4 border-l border-gray-200">
-                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-md ring-2 ring-blue-100">
+                variant="ghost"
+                size="sm"
+                className="lg:hidden p-2.5 h-auto hover:bg-gray-100 active:bg-gray-200 rounded-xl transition-all duration-200 hover:scale-105 active:scale-95"
+                aria-label={t('common.openMenu')}
+                icon={(
                   <svg
-                    className="w-5 h-5 text-white"
+                    className="w-6 h-6 text-gray-700"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -108,22 +103,107 @@ function AppContent() {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
-                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                      d="M4 6h16M4 12h16M4 18h16"
                     />
                   </svg>
-                </div>
-                <div className="hidden md:block">
-                  <div className="text-sm font-semibold text-gray-900">
-                    {user?.profileData?.firstName 
-                      ? `${user.profileData.firstName} ${user.profileData.lastName || ''}`.trim()
-                      : user?.mobileNumber || 'Admin User'}
-                  </div>
-                  <div className="text-xs text-gray-500">
-                    {isAdmin ? t('admin.regularAdmin') : t('common.name')}
-                  </div>
+                )}
+              />
+
+
+              {/* Right side actions */}
+              <div className="flex items-center space-x-3 ml-auto">
+                <LanguageSwitcher />
+                <NotificationButton />
+                <div className="pl-4 border-l border-gray-200 relative" ref={profileMenuRef}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setProfileMenuOpen((open) => !open)}
+                    className="h-auto px-2.5 py-2 rounded-xl hover:bg-gray-100 justify-start"
+                    aria-haspopup="menu"
+                    aria-expanded={profileMenuOpen}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-md ring-2 ring-blue-100">
+                        <svg
+                          className="w-5 h-5 text-white"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                          />
+                        </svg>
+                      </div>
+                      <div className="hidden md:block text-left">
+                        <div className="text-sm font-semibold text-gray-900">
+                          {user?.profileData?.firstName
+                            ? `${user.profileData.firstName} ${user.profileData.lastName || ''}`.trim()
+                            : user?.mobileNumber || t('admin.adminUser')}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {isAdmin ? t('admin.regularAdmin') : t('common.name')}
+                        </div>
+                      </div>
+                      <svg
+                        className="w-4 h-4 text-gray-500"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </div>
+                  </Button>
+
+                  {profileMenuOpen && (
+                    <Card
+                      padding="none"
+                      shadow="lg"
+                      className="absolute right-0 mt-2 w-64 z-50 overflow-hidden"
+                      aria-label={t('common.profile')}
+                    >
+                      <CardHeader className="mb-0 border-b border-gray-100 p-4">
+                        <div className="text-sm font-semibold text-gray-900">
+                          {user?.profileData?.firstName
+                            ? `${user.profileData.firstName} ${user.profileData.lastName || ''}`.trim()
+                            : user?.mobileNumber || t('admin.adminUser')}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {isAdmin ? t('admin.regularAdmin') : t('common.name')}
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-2">
+                        <div className="space-y-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-full justify-start text-left"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            navigate('/settings');
+                          }}
+                        >
+                          {t('admin.settings')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-full justify-start text-left text-red-600 hover:text-red-700 hover:bg-red-50"
+                          onClick={handleLogout}
+                        >
+                          {t('auth.logout')}
+                        </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
                 </div>
               </div>
-            </div>
           </div>
         </div>
       </header>
@@ -244,6 +324,22 @@ function AppContent() {
             }
           />
           <Route
+            path="/settings"
+            element={
+              <ProtectedRoute requiredPermission="settings.manage">
+                <Settings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/taxonomy"
+            element={
+              <ProtectedRoute requiredPermission="taxonomy.manage">
+                <Taxonomy />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/user-management"
             element={
               <ProtectedRoute>
@@ -301,4 +397,3 @@ function App() {
 }
 
 export default App;
-

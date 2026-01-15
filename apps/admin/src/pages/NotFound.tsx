@@ -72,35 +72,42 @@ export function NotFound() {
           <p className="text-sm text-gray-500 mb-4">
             {t('errors.helpfulLinks')}
           </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <button
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => navigate('/statistics')}
-              className="text-sm text-indigo-600 hover:text-indigo-700 hover:underline transition-colors"
+              className="text-indigo-600 hover:text-indigo-700"
             >
-              {t('admin.statistics') || 'Statistics'}
-            </button>
-            <button
+              {t('admin.statistics')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => navigate('/listings')}
-              className="text-sm text-indigo-600 hover:text-indigo-700 hover:underline transition-colors"
+              className="text-indigo-600 hover:text-indigo-700"
             >
-              {t('listings.title') || 'Listings'}
-            </button>
-            <button
+              {t('listings.title')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => navigate('/users')}
-              className="text-sm text-indigo-600 hover:text-indigo-700 hover:underline transition-colors"
+              className="text-indigo-600 hover:text-indigo-700"
             >
-              {t('admin.users') || 'Users'}
-            </button>
-            <button
+              {t('admin.users')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => navigate('/support-tickets')}
-              className="text-sm text-indigo-600 hover:text-indigo-700 hover:underline transition-colors"
+              className="text-indigo-600 hover:text-indigo-700"
             >
-              {t('admin.supportTickets') || 'Support Tickets'}
-            </button>
+              {t('admin.supportTickets')}
+            </Button>
           </div>
         </div>
       </Card>
     </div>
   );
 }
-

@@ -5,6 +5,7 @@ import { usePendingCount } from '../hooks/usePendingCount';
 import { usePermissions } from '../hooks/usePermissions';
 import { useI18n } from '../contexts/I18nContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { Button } from './Button';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -301,6 +302,58 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
       ),
     },
     {
+      path: '/settings',
+      label: t('admin.settings'),
+      permission: 'settings.manage',
+      icon: (
+        <svg
+          className="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M11.983 5.993a1 1 0 011.034 0l2.5 1.5a1 1 0 00.75.125l2.828-.707a1 1 0 011.207.707l.707 2.828a1 1 0 00.125.75l1.5 2.5a1 1 0 010 1.034l-1.5 2.5a1 1 0 00-.125.75l.707 2.828a1 1 0 01-.707 1.207l-2.828.707a1 1 0 00-.75.125l-2.5 1.5a1 1 0 01-1.034 0l-2.5-1.5a1 1 0 00-.75-.125l-2.828.707a1 1 0 01-1.207-.707l-.707-2.828a1 1 0 00-.125-.75l-1.5-2.5a1 1 0 010-1.034l1.5-2.5a1 1 0 00.125-.75l-.707-2.828a1 1 0 01.707-1.207l2.828-.707a1 1 0 00.75-.125l2.5-1.5z"
+          />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 15a3 3 0 100-6 3 3 0 000 6z"
+          />
+        </svg>
+      ),
+    },
+    {
+      path: '/taxonomy',
+      label: t('admin.taxonomy'),
+      permission: 'taxonomy.manage',
+      icon: (
+        <svg
+          className="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M7 7h10M7 12h7M7 17h4"
+          />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"
+          />
+        </svg>
+      ),
+    },
+    {
       path: '/user-management',
       label: t('admin.userManagement'),
       permission: 'users.read',
@@ -422,25 +475,28 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
               </div>
             </div>
             {/* Close button for mobile */}
-            <button
+            <Button
               onClick={onClose}
-              className="lg:hidden p-2.5 hover:bg-gray-100/80 active:bg-gray-200 rounded-xl transition-all duration-200 hover:scale-110 active:scale-95 group"
-              aria-label="Close menu"
-            >
-              <svg
-                className="w-6 h-6 text-gray-500 group-hover:text-gray-700 transition-colors"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.5}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
+              variant="ghost"
+              size="sm"
+              className="lg:hidden p-2.5 h-auto hover:bg-gray-100/80 active:bg-gray-200 rounded-xl transition-all duration-200 hover:scale-110 active:scale-95 group"
+              aria-label={t('common.closeMenu')}
+              icon={(
+                <svg
+                  className="w-6 h-6 text-gray-500 group-hover:text-gray-700 transition-colors"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2.5}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              )}
+            />
           </div>
 
           {/* Navigation Menu */}
@@ -485,32 +541,35 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
 
           {/* Logout Button at Bottom */}
           <div className="border-t border-gray-200/60 p-4 bg-gradient-to-t from-gray-50/80 via-white to-transparent">
-            <button
+            <Button
               onClick={() => {
                 onLogout();
                 onClose();
               }}
+              variant="ghost"
+              size="md"
               className="w-full flex items-center space-x-3 px-4 py-3.5 rounded-xl text-gray-700 hover:bg-gradient-to-r hover:from-red-50 hover:to-red-50/80 hover:text-red-600 transition-all duration-200 hover:shadow-lg hover:shadow-red-100/50 group font-semibold"
+              icon={(
+                <svg
+                  className="w-5 h-5 text-gray-500 group-hover:text-red-600 transition-all duration-200 group-hover:scale-110"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2.5}
+                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+                  />
+                </svg>
+              )}
             >
-              <svg
-                className="w-5 h-5 text-gray-500 group-hover:text-red-600 transition-all duration-200 group-hover:scale-110"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.5}
-                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                />
-              </svg>
               <span className="text-sm">{t('auth.logout')}</span>
-            </button>
+            </Button>
           </div>
         </div>
       </aside>
     </>
   );
 }
-

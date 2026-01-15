@@ -1156,6 +1156,77 @@ export async function deleteTicketCategory(categoryId: string): Promise<void> {
   await api.delete(`/admin/support-tickets/categories/${categoryId}`);
 }
 
+export interface AdminSettingsPayload {
+  general: {
+    siteName: string;
+    defaultLanguage: string;
+    timezone: string;
+    currency: string;
+    supportEmail: string;
+    supportPhone: string;
+    officeAddress: string;
+    maintenanceMode: boolean;
+    allowRegistrations: boolean;
+  };
+  branding: {
+    logo: string[];
+    favicon: string[];
+    loginBackground: string[];
+    brandPrimary: string;
+    brandAccent: string;
+  };
+  notifications: {
+    emailEnabled: boolean;
+    smsEnabled: boolean;
+    pushEnabled: boolean;
+    senderName: string;
+    replyTo: string;
+  };
+  security: {
+    enforce2fa: boolean;
+    sessionTimeout: string;
+    passwordMinLength: string;
+    allowedIps: string;
+  };
+}
+
+export async function getAdminSettings(): Promise<AdminSettingsPayload> {
+  const response = await api.get('/admin/settings');
+  return response.data;
+}
+
+export async function updateAdminSettings(payload: AdminSettingsPayload): Promise<AdminSettingsPayload> {
+  const response = await api.put('/admin/settings', payload);
+  return response.data;
+}
+
+export interface TaxonomyItem {
+  id: string;
+  type: 'amenities' | 'features';
+  name: string;
+  key: string;
+  status: 'active' | 'inactive';
+}
+
+export async function getTaxonomyItems(type: TaxonomyItem['type']): Promise<TaxonomyItem[]> {
+  const response = await api.get('/admin/taxonomy/items', { params: { type } });
+  return response.data.items || response.data;
+}
+
+export async function createTaxonomyItem(payload: Omit<TaxonomyItem, 'id'>): Promise<TaxonomyItem> {
+  const response = await api.post('/admin/taxonomy/items', payload);
+  return response.data;
+}
+
+export async function updateTaxonomyItem(id: string, payload: Partial<TaxonomyItem>): Promise<TaxonomyItem> {
+  const response = await api.put(`/admin/taxonomy/items/${id}`, payload);
+  return response.data;
+}
+
+export async function deleteTaxonomyItem(id: string): Promise<void> {
+  await api.delete(`/admin/taxonomy/items/${id}`);
+}
+
 // Templates
 export async function getAllResponseTemplates(
   categoryId?: string,

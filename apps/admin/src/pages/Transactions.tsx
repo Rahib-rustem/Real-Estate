@@ -15,7 +15,7 @@ import {
   TransactionAnalytics,
 } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Input, Modal, Tabs, type Column, ViewIcon, FilterIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon, EditIcon, CheckIcon, XIcon, SaveIcon, DownloadIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, Select, EmptyState, Skeleton, Input, Modal, Tabs, SegmentedControl, Checkbox, type Column, ViewIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, SaveIcon, DownloadIcon } from '../components';
 import { downloadCSV, type ExportColumn } from '../utils/export';
 
 type TabType = 'list' | 'analytics' | 'refunds' | 'disputes';
@@ -60,6 +60,7 @@ function TransactionsList() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
+  const pageSize = 20;
   const [filters, setFilters] = useState({
     status: '',
     search: '',
@@ -73,13 +74,16 @@ function TransactionsList() {
   useEffect(() => {
     fetchTransactions();
   }, [page, filters]);
+  useEffect(() => {
+    setPage(1);
+  }, [filters.status, filters.search, filters.startDate, filters.endDate]);
 
   const fetchTransactions = async () => {
     try {
       setLoading(true);
       const response = await getAllTransactions({
         page,
-        limit: 20,
+        limit: pageSize,
         ...filters,
       });
       setTransactions(response.data);
@@ -102,21 +106,15 @@ function TransactionsList() {
     });
   };
 
-  const getStatusBadge = (status: string) => {
-    const statusStyles = {
-      COMPLETED: 'bg-green-100 text-green-800',
-      PENDING: 'bg-yellow-100 text-yellow-800',
-      PROCESSING: 'bg-indigo-100 text-indigo-800',
-      FAILED: 'bg-red-100 text-red-800',
-      REFUNDED: 'bg-purple-100 text-purple-800',
-    };
-
-    return (
-      <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusStyles[status as keyof typeof statusStyles] || 'bg-gray-100 text-gray-800'}`}>
-        {status}
-      </span>
-    );
+  const statusVariants: Record<string, 'success' | 'warning' | 'info' | 'error' | 'primary' | 'gray'> = {
+    COMPLETED: 'success',
+    PENDING: 'warning',
+    PROCESSING: 'info',
+    FAILED: 'error',
+    REFUNDED: 'primary',
   };
+
+  const getStatusVariant = (status: string) => statusVariants[status] || 'gray';
 
   const handleRefundClick = (transaction: Transaction) => {
     setSelectedTransaction(transaction);
@@ -161,10 +159,91 @@ function TransactionsList() {
     }
   }
 
+  const columns: Column<Transaction>[] = [
+    {
+      key: 'createdAt',
+      label: t('common.date'),
+      render: (_, transaction) => (
+        <div className="text-sm text-gray-900">{formatDate(transaction.createdAt)}</div>
+      ),
+      sortable: true,
+    },
+    {
+      key: 'id',
+      label: t('admin.transactionId'),
+      render: (_, transaction) => (
+        <div className="text-sm font-mono text-gray-600">{transaction.id.substring(0, 8)}...</div>
+      ),
+    },
+    {
+      key: 'customer',
+      label: t('admin.user'),
+      render: (_, transaction) => (
+        <div>
+          <div className="text-sm text-gray-900">
+            {transaction.customer?.profileData?.firstName || t('admin.nA')}
+          </div>
+          <div className="text-xs text-gray-500">{transaction.customer?.mobileNumber || '-'}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'amount',
+      label: t('admin.amount'),
+      render: (_, transaction) => (
+        <div className="text-sm font-medium text-gray-900">
+          {transaction.amount} {transaction.currency}
+        </div>
+      ),
+      sortable: true,
+    },
+    {
+      key: 'status',
+      label: t('admin.status'),
+      render: (_, transaction) => (
+        <Badge variant={getStatusVariant(transaction.status)}>
+          {transaction.status}
+        </Badge>
+      ),
+    },
+    {
+      key: 'listing',
+      label: t('admin.listing'),
+      render: (_, transaction) => (
+        transaction.listing ? (
+          <div>
+            <div className="text-sm text-gray-900">{transaction.listing.title}</div>
+            <div className="text-xs text-gray-500">ID: {transaction.listingId?.substring(0, 8)}</div>
+          </div>
+        ) : (
+          <div className="text-sm text-gray-500">-</div>
+        )
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      render: (_, transaction) => (
+        transaction.status === 'COMPLETED' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<RefreshIcon className="w-4 h-4" />}
+            onClick={() => handleRefundClick(transaction)}
+          >
+            {t('admin.refund')}
+          </Button>
+        ) : (
+          <span className="text-xs text-gray-400">{t('admin.nA')}</span>
+        )
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+      <Card padding="md">
         <div className="flex justify-end mb-4">
           <Button
             variant="ghost"
@@ -178,161 +257,79 @@ function TransactionsList() {
           </Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.status')}</label>
-            <select
-              value={filters.status}
-              onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="">{t('admin.allStatuses')}</option>
-              <option value="COMPLETED">{t('admin.completed')}</option>
-              <option value="PENDING">{t('admin.pending')}</option>
-              <option value="PROCESSING">{t('admin.processing')}</option>
-              <option value="FAILED">{t('admin.failed')}</option>
-              <option value="REFUNDED">{t('admin.refunded')}</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.search')}</label>
-            <input
-              type="text"
-              value={filters.search}
-              onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-              placeholder={t('admin.transactionId') + ', ' + t('admin.user').toLowerCase() + '...'}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.startDate')}</label>
-            <input
-              type="date"
-              value={filters.startDate}
-              onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.endDate')}</label>
-            <input
-              type="date"
-              value={filters.endDate}
-              onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
+          <Select
+            label={t('admin.status')}
+            value={filters.status}
+            onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+            options={[
+              { value: '', label: t('admin.allStatuses') },
+              { value: 'COMPLETED', label: t('admin.completed') },
+              { value: 'PENDING', label: t('admin.pending') },
+              { value: 'PROCESSING', label: t('admin.processing') },
+              { value: 'FAILED', label: t('admin.failed') },
+              { value: 'REFUNDED', label: t('admin.refunded') },
+            ]}
+          />
+          <Input
+            label={t('common.search')}
+            type="text"
+            value={filters.search}
+            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+            placeholder={`${t('admin.transactionId')}, ${t('admin.user').toLowerCase()}...`}
+          />
+          <Input
+            label={t('admin.startDate')}
+            type="date"
+            value={filters.startDate}
+            onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
+          />
+          <Input
+            label={t('admin.endDate')}
+            type="date"
+            value={filters.endDate}
+            onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
+          />
         </div>
-      </div>
+      </Card>
 
       {/* Transactions Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-gray-500">{t('admin.loadingTransactions')}</div>
-        ) : transactions.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">{t('admin.noTransactionsFound')}</div>
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('common.date')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.transactionId')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.user')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.amount')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.status')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('admin.listing')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {t('common.actions')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {transactions.map((transaction) => (
-                    <tr key={transaction.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {formatDate(transaction.createdAt)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600">
-                        {transaction.id.substring(0, 8)}...
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {transaction.customer?.profileData?.firstName || t('admin.nA')}
-                        <div className="text-xs text-gray-500">
-                          {transaction.customer?.mobileNumber}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        {transaction.amount} {transaction.currency}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {getStatusBadge(transaction.status)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {transaction.listing ? (
-                          <div>
-                            {transaction.listing.title}
-                            <div className="text-xs text-gray-500">ID: {transaction.listingId?.substring(0, 8)}</div>
-                          </div>
-                        ) : (
-                          '-'
-                        )}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        {transaction.status === 'COMPLETED' && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            icon={<RefreshIcon className="w-4 h-4" />}
-                            onClick={() => handleRefundClick(transaction)}
-                          >
-                            {t('admin.refund')}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <div className="space-y-2">
+        <DataTable
+          columns={columns}
+          data={transactions}
+          loading={loading}
+          emptyTitle={t('admin.noTransactionsFound')}
+          emptyDescription={t('admin.noTransactionsFound')}
+        />
+        {!loading && transactions.length > 0 && (
+          <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border border-gray-200 rounded-lg">
+            <div className="text-sm text-gray-700">
+              {t('common.showing')} <span className="font-medium">{(page - 1) * pageSize + 1}</span> {t('common.to')}{' '}
+              <span className="font-medium">{Math.min(page * pageSize, total)}</span> {t('common.of')}{' '}
+              <span className="font-medium">{total}</span> {t('common.results')}
             </div>
-
-            {/* Pagination */}
-            <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
-              <div className="text-sm text-gray-700">
-                Showing <span className="font-medium">{(page - 1) * 20 + 1}</span> to{' '}
-                <span className="font-medium">{Math.min(page * 20, total)}</span> of{' '}
-                <span className="font-medium">{total}</span> results
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPage(page - 1)}
-                  disabled={page === 1}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Previous
-                </button>
-                <button
-                  onClick={() => setPage(page + 1)}
-                  disabled={page >= totalPages}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<ChevronLeftIcon className="w-4 h-4" />}
+                onClick={() => setPage(page - 1)}
+                disabled={page === 1}
+              >
+                {t('common.previous')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<ChevronRightIcon className="w-4 h-4" />}
+                iconPosition="right"
+                onClick={() => setPage(page + 1)}
+                disabled={page >= totalPages}
+              >
+                {t('common.next')}
+              </Button>
             </div>
-          </>
+          </div>
         )}
       </div>
 
@@ -383,92 +380,89 @@ function RefundModal({
       onSuccess();
     } catch (error) {
       console.error('Error processing refund:', error);
-      alert('Failed to process refund');
+      alert(t('admin.failedToProcessRefund'));
     } finally {
       setProcessing(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-        <h3 className="text-lg font-bold text-gray-900 mb-4">{t('admin.processRefund')}</h3>
-
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.refundType')}</label>
-            <select
-              value={refundType}
-              onChange={(e) => setRefundType(e.target.value as 'full' | 'partial')}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="full">{t('admin.fullRefund')} ({transaction.amount} {transaction.currency})</option>
-              <option value="partial">{t('admin.partialRefund')}</option>
-            </select>
-          </div>
-
-          {refundType === 'partial' && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('admin.amount')} ({t('admin.max')}: {transaction.amount} {transaction.currency})
-              </label>
-              <input
-                type="number"
-                value={amount}
-                onChange={(e) => setAmount(parseFloat(e.target.value))}
-                max={transaction.amount}
-                min={0}
-                step="0.01"
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.reason')}</label>
-            <select
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="">{t('admin.selectReason')}</option>
-              <option value="customer_request">{t('admin.customerRequest')}</option>
-              <option value="service_issue">{t('admin.serviceIssue')}</option>
-              <option value="duplicate_charge">{t('admin.duplicateCharge')}</option>
-              <option value="other">{t('admin.other')}</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.additionalNotes')} ({t('common.optional')})</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              placeholder={t('admin.additionalNotes') + '...'}
-            />
-          </div>
-        </div>
-
-        <div className="mt-6 flex gap-3">
-          <button
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={t('admin.processRefund')}
+      size="md"
+      footer={(
+        <div className="flex gap-3">
+          <Button
+            variant="ghost"
             onClick={onClose}
             disabled={processing}
-            className="flex-1 px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            className="flex-1"
           >
             {t('common.cancel')}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="primary"
             onClick={handleSubmit}
             disabled={processing || !reason}
-            className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+            isLoading={processing}
+            className="flex-1"
           >
-            {processing ? t('admin.processing') + '...' : t('admin.processRefundButton')}
-          </button>
+            {t('admin.processRefundButton')}
+          </Button>
         </div>
+      )}
+    >
+      <div className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.refundType')}</label>
+          <SegmentedControl
+            value={refundType}
+            onChange={(value) => setRefundType(value as 'full' | 'partial')}
+            options={[
+              { value: 'full', label: `${t('admin.fullRefund')} (${transaction.amount} ${transaction.currency})` },
+              { value: 'partial', label: t('admin.partialRefund') },
+            ]}
+            className="w-full"
+          />
+        </div>
+
+        {refundType === 'partial' && (
+          <Input
+            label={`${t('admin.amount')} (${t('admin.max')}: ${transaction.amount} ${transaction.currency})`}
+            type="number"
+            value={amount}
+            onChange={(e) => setAmount(parseFloat(e.target.value))}
+            max={transaction.amount}
+            min={0}
+            step="0.01"
+          />
+        )}
+
+        <Select
+          label={t('admin.reason')}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          options={[
+            { value: '', label: t('admin.selectReason') },
+            { value: 'customer_request', label: t('admin.customerRequest') },
+            { value: 'service_issue', label: t('admin.serviceIssue') },
+            { value: 'duplicate_charge', label: t('admin.duplicateCharge') },
+            { value: 'other', label: t('admin.other') },
+          ]}
+        />
+
+        <Input
+          label={`${t('admin.additionalNotes')} (${t('common.optional')})`}
+          type="textarea"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={3}
+          placeholder={`${t('admin.additionalNotes')}...`}
+        />
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -637,18 +631,22 @@ function RefundsManagement() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
+  const pageSize = 20;
   const [statusFilter, setStatusFilter] = useState('');
 
   useEffect(() => {
     fetchRefunds();
   }, [page, statusFilter]);
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter]);
 
   const fetchRefunds = async () => {
     try {
       setLoading(true);
       const response = await getAllRefunds({
         page,
-        limit: 20,
+        limit: pageSize,
         status: statusFilter,
       });
       setRefunds(response.data);
@@ -736,7 +734,7 @@ function RefundsManagement() {
       label: t('admin.initiatedBy'),
       render: (_, refund) => (
         <div className="text-sm text-gray-900">
-          {refund.initiatedBy?.profileData?.firstName || 'Admin'}
+          {refund.initiatedBy?.profileData?.firstName || t('admin.adminUser')}
         </div>
       ),
     },
@@ -786,9 +784,9 @@ function RefundsManagement() {
           {/* Pagination */}
           <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
             <div className="text-sm text-gray-700">
-              {t('admin.showing')} <span className="font-medium">{(page - 1) * 20 + 1}</span> {t('admin.to')}{' '}
-              <span className="font-medium">{Math.min(page * 20, total)}</span> {t('admin.of')}{' '}
-              <span className="font-medium">{total}</span> {t('admin.results')}
+              {t('common.showing')} <span className="font-medium">{(page - 1) * pageSize + 1}</span> {t('common.to')}{' '}
+              <span className="font-medium">{Math.min(page * pageSize, total)}</span> {t('common.of')}{' '}
+              <span className="font-medium">{total}</span> {t('common.results')}
             </div>
             <div className="flex gap-2">
               <Button
@@ -798,7 +796,7 @@ function RefundsManagement() {
                 onClick={() => setPage(page - 1)}
                 disabled={page === 1}
               >
-                {t('admin.previous')}
+                {t('common.previous')}
               </Button>
               <Button
                 variant="ghost"
@@ -808,7 +806,7 @@ function RefundsManagement() {
                 onClick={() => setPage(page + 1)}
                 disabled={page >= totalPages}
               >
-                {t('admin.next')}
+                {t('common.next')}
               </Button>
             </div>
           </div>
@@ -826,6 +824,7 @@ function DisputesManagement() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
+  const pageSize = 20;
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedDispute, setSelectedDispute] = useState<TransactionDispute | null>(null);
   const [showDisputeModal, setShowDisputeModal] = useState(false);
@@ -833,13 +832,16 @@ function DisputesManagement() {
   useEffect(() => {
     fetchDisputes();
   }, [page, statusFilter]);
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter]);
 
   const fetchDisputes = async () => {
     try {
       setLoading(true);
       const response = await getAllDisputes({
         page,
-        limit: 20,
+        limit: pageSize,
         status: statusFilter,
       });
       setDisputes(response.data);
@@ -991,9 +993,9 @@ function DisputesManagement() {
           {/* Pagination */}
           <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
             <div className="text-sm text-gray-700">
-              {t('admin.showing')} <span className="font-medium">{(page - 1) * 20 + 1}</span> {t('admin.to')}{' '}
-              <span className="font-medium">{Math.min(page * 20, total)}</span> {t('admin.of')}{' '}
-              <span className="font-medium">{total}</span> {t('admin.results')}
+              {t('common.showing')} <span className="font-medium">{(page - 1) * pageSize + 1}</span> {t('common.to')}{' '}
+              <span className="font-medium">{Math.min(page * pageSize, total)}</span> {t('common.of')}{' '}
+              <span className="font-medium">{total}</span> {t('common.results')}
             </div>
             <div className="flex gap-2">
               <Button
@@ -1003,7 +1005,7 @@ function DisputesManagement() {
                 onClick={() => setPage(page - 1)}
                 disabled={page === 1}
               >
-                {t('admin.previous')}
+                {t('common.previous')}
               </Button>
               <Button
                 variant="ghost"
@@ -1013,7 +1015,7 @@ function DisputesManagement() {
                 onClick={() => setPage(page + 1)}
                 disabled={page >= totalPages}
               >
-                {t('admin.next')}
+                {t('common.next')}
               </Button>
             </div>
           </div>
@@ -1064,7 +1066,7 @@ function DisputeModal({
       onSuccess();
     } catch (error) {
       console.error('Error assigning dispute:', error);
-      alert('Failed to assign dispute');
+      alert(t('admin.failedToAssignDispute'));
     } finally {
       setProcessing(false);
     }
@@ -1077,7 +1079,7 @@ function DisputeModal({
       alert('Notes updated successfully');
     } catch (error) {
       console.error('Error updating notes:', error);
-      alert('Failed to update notes');
+      alert(t('admin.failedToUpdateNotes'));
     } finally {
       setProcessing(false);
     }
@@ -1095,7 +1097,7 @@ function DisputeModal({
       onSuccess();
     } catch (error) {
       console.error('Error resolving dispute:', error);
-      alert('Failed to resolve dispute');
+      alert(t('admin.failedToResolveDispute'));
     } finally {
       setProcessing(false);
     }
@@ -1206,18 +1208,11 @@ function DisputeModal({
 
               {resolutionStatus === 'RESOLVED' && (
                 <div className="space-y-3">
-                  <div className="flex items-center">
-                    <input
-                      type="checkbox"
-                      id="issueRefund"
-                      checked={issueRefund}
-                      onChange={(e) => setIssueRefund(e.target.checked)}
-                      className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                    />
-                    <label htmlFor="issueRefund" className="ml-2 block text-sm text-gray-900">
-                      {t('admin.issueRefundToCustomer')}
-                    </label>
-                  </div>
+                  <Checkbox
+                    checked={issueRefund}
+                    onChange={(e) => setIssueRefund(e.target.checked)}
+                    label={t('admin.issueRefundToCustomer')}
+                  />
 
                   {issueRefund && (
                     <Input

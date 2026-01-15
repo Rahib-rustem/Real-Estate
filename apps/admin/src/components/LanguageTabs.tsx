@@ -1,4 +1,6 @@
 import { ReactNode } from 'react';
+import { Button } from './Button';
+import { Input } from './Input';
 
 export type Language = 'az' | 'ru' | 'en';
 
@@ -32,11 +34,13 @@ export function LanguageTabs({
   return (
     <div className="flex gap-2 mb-3 border-b border-gray-200">
       {(['az', 'ru', 'en'] as Language[]).map((lang) => (
-        <button
+        <Button
           key={lang}
           type="button"
           onClick={() => onLanguageChange(lang)}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors relative ${
+          variant="ghost"
+          size="sm"
+          className={`px-4 py-2 text-sm font-medium border-b-2 rounded-none transition-colors relative ${
             activeLanguage === lang
               ? accentColors[accentColor]
               : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -46,7 +50,7 @@ export function LanguageTabs({
           {hasContent(lang) && (
             <span className="absolute -top-1 -right-1 w-2 h-2 bg-green-500 rounded-full"></span>
           )}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -100,29 +104,29 @@ export function LanguageInputField({
       {type === 'textarea' ? (
         <>
           {activeLanguage === 'az' && (
-            <textarea
+            <Input
+              type="textarea"
               value={values.az}
               onChange={(e) => onChange('az', e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-y"
               rows={rows}
               placeholder={placeholders.az}
               required={required}
             />
           )}
           {activeLanguage === 'ru' && (
-            <textarea
+            <Input
+              type="textarea"
               value={values.ru}
               onChange={(e) => onChange('ru', e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-y"
               rows={rows}
               placeholder={placeholders.ru}
             />
           )}
           {activeLanguage === 'en' && (
-            <textarea
+            <Input
+              type="textarea"
               value={values.en}
               onChange={(e) => onChange('en', e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-y"
               rows={rows}
               placeholder={placeholders.en}
             />
@@ -131,30 +135,27 @@ export function LanguageInputField({
       ) : (
         <>
           {activeLanguage === 'az' && (
-            <input
+            <Input
               type="text"
               value={values.az}
               onChange={(e) => onChange('az', e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               placeholder={placeholders.az}
               required={required}
             />
           )}
           {activeLanguage === 'ru' && (
-            <input
+            <Input
               type="text"
               value={values.ru}
               onChange={(e) => onChange('ru', e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               placeholder={placeholders.ru}
             />
           )}
           {activeLanguage === 'en' && (
-            <input
+            <Input
               type="text"
               value={values.en}
               onChange={(e) => onChange('en', e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               placeholder={placeholders.en}
             />
           )}

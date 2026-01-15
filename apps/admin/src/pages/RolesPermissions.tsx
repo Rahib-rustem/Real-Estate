@@ -10,7 +10,7 @@ import {
 } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Card, Input, Skeleton, Modal, EditIcon, PlusIcon, SaveIcon } from '../components';
+import { PageHeader, Button, Card, Input, Skeleton, Modal, Checkbox, Alert, EditIcon, PlusIcon, SaveIcon } from '../components';
 
 export function RolesPermissions() {
   const { t } = useI18n();
@@ -178,11 +178,7 @@ export function RolesPermissions() {
         }}
       />
 
-      {error && (
-        <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-lg">
-          <p className="text-red-700">{error}</p>
-        </div>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {/* Roles List */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -240,11 +236,7 @@ export function RolesPermissions() {
           size="lg"
         >
           <div className="space-y-4">
-            {error && (
-              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
-                <span className="font-medium">{error}</span>
-              </div>
-            )}
+            {error && <Alert variant="error">{error}</Alert>}
             <Input
               label={`${t('admin.roleName')} *`}
               value={formData.name}
@@ -278,45 +270,35 @@ export function RolesPermissions() {
 
                     return (
                       <div key={module} className="border-b border-gray-200 pb-4 last:border-0">
-                        <div className="flex items-center justify-between mb-2">
-                          <label className="flex items-center cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={allSelected}
-                              ref={(input) => {
-                                if (input) input.indeterminate = someSelected && !allSelected;
-                              }}
-                              onChange={() => handleModuleToggle(module)}
-                              className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                            />
-                            <span className="font-semibold text-gray-900 capitalize">
-                              {module.replace('_', ' ')}
-                            </span>
-                          </label>
+                        <div className="mb-2">
+                          <Checkbox
+                            checked={allSelected}
+                            indeterminate={someSelected && !allSelected}
+                            onChange={() => handleModuleToggle(module)}
+                            label={module.replace('_', ' ')}
+                            className="capitalize"
+                          />
                         </div>
                         <div className="ml-6 space-y-2">
                           {modulePerms.map((perm) => {
                             const action = perm.key.split('.')[1];
                             return (
-                              <label
+                              <Checkbox
                                 key={perm.id}
-                                className="flex items-center cursor-pointer hover:bg-gray-50 p-2 rounded"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={formData.permissionIds.includes(perm.id)}
-                                  onChange={() => handlePermissionToggle(perm.id)}
-                                  className="mr-2 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                                />
-                                <span className="text-sm text-gray-700 capitalize">
-                                  {action}
-                                </span>
-                                {perm.description && (
-                                  <span className="ml-2 text-xs text-gray-500">
-                                    ({perm.description})
+                                checked={formData.permissionIds.includes(perm.id)}
+                                onChange={() => handlePermissionToggle(perm.id)}
+                                label={
+                                  <span className="text-sm text-gray-700 capitalize">
+                                    {action}
+                                    {perm.description && (
+                                      <span className="ml-2 text-xs text-gray-500">
+                                        ({perm.description})
+                                      </span>
+                                    )}
                                   </span>
-                                )}
-                              </label>
+                                }
+                                className="p-2 rounded hover:bg-gray-50"
+                              />
                             );
                           })}
                         </div>
@@ -359,4 +341,3 @@ export function RolesPermissions() {
     </div>
   );
 }
-

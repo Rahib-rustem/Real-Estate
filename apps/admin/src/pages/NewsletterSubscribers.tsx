@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import * as api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { ConfirmModal, Button, DataTable, PageHeader, Badge, Card, ApproveIcon, DeleteIcon, RefreshIcon } from '../components';
+import { ConfirmModal, Button, DataTable, PageHeader, Badge, Card, Input, Checkbox, Alert, ApproveIcon, DeleteIcon, RefreshIcon } from '../components';
 import type { Column } from '../components/DataTable';
 
 interface NewsletterSubscriber {
@@ -129,7 +129,7 @@ export function NewsletterSubscribers() {
     {
       key: 'subscriptionSource',
       label: t('admin.source'),
-      render: (value) => value || 'N/A',
+      render: (value) => value || t('common.notAvailable'),
     },
     {
       key: 'createdAt',
@@ -244,24 +244,20 @@ export function NewsletterSubscribers() {
       <Card padding="md">
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
-            <input
+            <Input
               type="text"
               placeholder={t('admin.searchByEmail')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             />
           </div>
           <div className="flex items-center gap-4">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={activeOnly}
-                onChange={(e) => setActiveOnly(e.target.checked)}
-                className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
-              />
-              <span className="text-sm text-gray-700">{t('admin.activeOnly')}</span>
-            </label>
+            <Checkbox
+              checked={activeOnly}
+              onChange={(e) => setActiveOnly(e.target.checked)}
+              label={t('admin.activeOnly')}
+              className="items-center"
+            />
             <Button variant="secondary" size="sm" icon={<RefreshIcon className="w-4 h-4" />} onClick={loadSubscribers}>
               {t('admin.refresh')}
             </Button>
@@ -271,14 +267,7 @@ export function NewsletterSubscribers() {
 
       {/* Error State */}
       {error && (
-        <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
-          <div className="flex items-center">
-            <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-            </svg>
-            <span>{error}</span>
-          </div>
-        </div>
+        <Alert variant="error">{error}</Alert>
       )}
 
       {/* Subscribers Table */}
@@ -347,4 +336,3 @@ export function NewsletterSubscribers() {
     </div>
   );
 }
-

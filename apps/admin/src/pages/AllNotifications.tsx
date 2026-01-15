@@ -3,9 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getNotifications, markNotificationAsRead, markAllNotificationsAsRead } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
-import { PageHeader, Button, Badge, Card, Skeleton, EmptyState, type Notification } from '../components';
+import { PageHeader, Button, Badge, Card, Skeleton, EmptyState, SegmentedControl, type SegmentedControlOption, type Notification } from '../components';
 import { NotificationDropdown } from '../components/NotificationDropdown';
-import { CheckIcon, FilterIcon } from '../components/icons';
+import { CheckIcon } from '../components/icons';
 
 export function AllNotifications() {
   const { t } = useI18n();
@@ -99,6 +99,14 @@ export function AllNotifications() {
   }, [notifications, filter, categoryFilter, actionFilter]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
+  const filterOptions: SegmentedControlOption[] = [
+    { value: 'all', label: `${t('common.all')} (${notifications.length})` },
+    { value: 'unread', label: `${t('admin.unread')} (${unreadCount})` },
+    { value: 'info', label: t('common.info') },
+    { value: 'success', label: t('common.success') },
+    { value: 'warning', label: t('common.warning') },
+    { value: 'error', label: t('common.error') },
+  ];
 
   const formatTime = (dateString: string) => {
     const date = new Date(dateString);
@@ -206,67 +214,14 @@ export function AllNotifications() {
       {/* Filters */}
       <Card>
         <div className="p-4">
-          <div className="flex items-center gap-2 overflow-x-auto">
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap ${
-                filter === 'all'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {t('common.all')} ({notifications.length})
-            </button>
-            <button
-              onClick={() => setFilter('unread')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap ${
-                filter === 'unread'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {t('admin.unread')} ({unreadCount})
-            </button>
-            <button
-              onClick={() => setFilter('info')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap ${
-                filter === 'info'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {t('common.info')}
-            </button>
-            <button
-              onClick={() => setFilter('success')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap ${
-                filter === 'success'
-                  ? 'bg-green-600 text-white'
-                  : 'bg-white text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {t('common.success')}
-            </button>
-            <button
-              onClick={() => setFilter('warning')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap ${
-                filter === 'warning'
-                  ? 'bg-yellow-600 text-white'
-                  : 'bg-white text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {t('common.warning')}
-            </button>
-            <button
-              onClick={() => setFilter('error')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap ${
-                filter === 'error'
-                  ? 'bg-red-600 text-white'
-                  : 'bg-white text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {t('common.error')}
-            </button>
+          <div className="overflow-x-auto">
+            <SegmentedControl
+              options={filterOptions}
+              value={filter}
+              onChange={(value) => setFilter(value as typeof filter)}
+              size="sm"
+              className="min-w-max"
+            />
           </div>
         </div>
       </Card>
@@ -352,4 +307,3 @@ export function AllNotifications() {
     </div>
   );
 }
-

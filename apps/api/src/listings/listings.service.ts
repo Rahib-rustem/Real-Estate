@@ -28,6 +28,7 @@ import { UserTierService } from './services/user-tier.service';
 import { DuplicateDetectionService } from './services/duplicate-detection.service';
 import { ListingExpirationService } from './services/listing-expiration.service';
 import { PromotionService } from './services/promotion.service';
+import { FreeModerationService } from './services/free-moderation.service';
 import { ResidentialComplexesService } from '../residential-complexes/residential-complexes.service';
 import { NotificationService } from '../notifications/notification.service';
 import { AdminNotificationService } from '../notifications/admin-notification.service';
@@ -58,6 +59,7 @@ export class ListingsService {
     private readonly duplicateDetectionService: DuplicateDetectionService,
     private readonly expirationService: ListingExpirationService,
     private readonly promotionService: PromotionService,
+    private readonly freeModerationService: FreeModerationService,
     @Inject(forwardRef(() => AgenciesService))
     private agenciesService: AgenciesService,
     @Inject(forwardRef(() => AdminService))
@@ -113,7 +115,38 @@ export class ListingsService {
     // STEP 1: Check user limits
     await this.userTierService.enforceLimits(userId);
 
-    // STEP 2: Check for duplicates (bina.az rule: one listing per property per phone)
+    // STEP 2: FREE AI Content Moderation (NEW!)
+    console.log('🔍 Running FREE AI content moderation...');
+    try {
+      const moderationResult = await this.freeModerationService.moderateListing({
+        title: dto.title,
+        description: dto.description,
+        mediaUrls: dto.mediaUrls || [],
+        videoUrls: dto.videoUrls || [],
+      });
+
+      // Auto-reject if content is inappropriate
+      if (!moderationResult.approved) {
+        console.log(`❌ Listing AUTO-REJECTED by AI: ${moderationResult.rejectionReason}`);
+
+        // Increment user's rejected count
+        await this.userTierService.incrementRejectedCount(userId);
+
+        // Throw exception with rejection reason - listing will not be created
+        throw new BadRequestException(moderationResult.rejectionReason);
+      }
+
+      console.log('✅ Listing passed AI content moderation');
+    } catch (error) {
+      // If it's a BadRequestException (content rejected), re-throw it
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      // If moderation service fails, log error but continue (fail-open design)
+      console.error('⚠️ AI moderation service error (allowing listing):', error instanceof Error ? error.message : String(error));
+    }
+
+    // STEP 3: Check for duplicates (bina.az rule: one listing per property per phone)
     // Returns rejection reason if duplicate found, null otherwise
     console.log(`🔍 Checking for duplicates for user ${userId}, phone: ${dto.contactPhone}`);
     const duplicateRejectionReason = await this.duplicateDetectionService.checkDuplicates(userId, dto);

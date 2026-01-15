@@ -7,6 +7,7 @@ interface CarouselProps {
   title: string;
   viewMoreLink?: string;
   viewMoreText?: string;
+  sectionType?: 'vip' | 'premium' | 'marked' | 'default'; // NEW: Section accent colors
   itemsPerView?: {
     mobile: number;
     tablet: number;
@@ -19,8 +20,40 @@ export function Carousel({
   title,
   viewMoreLink,
   viewMoreText = 'Daha çox',
+  sectionType = 'default', // NEW: Default to standard styling
   itemsPerView = { mobile: 1, tablet: 2, desktop: 4 },
 }: CarouselProps) {
+  // Gradient accent colors based on section type
+  const getSectionColors = () => {
+    switch (sectionType) {
+      case 'vip':
+        return {
+          titleGradient: 'bg-gradient-to-r from-vip-start to-vip-end bg-clip-text text-transparent',
+          accentBar: 'bg-gradient-vip',
+          linkColor: 'text-vip-text hover:text-vip-start',
+        };
+      case 'premium':
+        return {
+          titleGradient: 'bg-gradient-to-r from-premium-start to-premium-end bg-clip-text text-transparent',
+          accentBar: 'bg-gradient-premium',
+          linkColor: 'text-premium-text hover:text-premium-start',
+        };
+      case 'marked':
+        return {
+          titleGradient: 'bg-gradient-to-r from-marked-start to-marked-end bg-clip-text text-transparent',
+          accentBar: 'bg-gradient-marked',
+          linkColor: 'text-marked-text hover:text-marked-start',
+        };
+      default:
+        return {
+          titleGradient: 'text-gray-900',
+          accentBar: 'bg-primary-500',
+          linkColor: 'text-blue-600 hover:text-blue-700',
+        };
+    }
+  };
+
+  const colors = getSectionColors();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -61,18 +94,24 @@ export function Carousel({
     <section className="py-8 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-900">{title}</h2>
-          {viewMoreLink && (
-            <a
-              href={viewMoreLink}
-              className="text-blue-600 hover:text-blue-700 font-semibold text-sm flex items-center gap-1 transition-colors"
-            >
-              {viewMoreText}
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </a>
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className={`text-3xl font-bold ${colors.titleGradient}`}>{title}</h2>
+            {viewMoreLink && (
+              <a
+                href={viewMoreLink}
+                className={`${colors.linkColor} font-semibold text-sm flex items-center gap-1 transition-colors`}
+              >
+                {viewMoreText}
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </a>
+            )}
+          </div>
+          {/* Gradient accent bar for promoted sections */}
+          {sectionType !== 'default' && (
+            <div className={`h-1 w-20 rounded-full ${colors.accentBar}`} />
           )}
         </div>
 

@@ -63,6 +63,7 @@ export function VIPListings() {
         title="VIP Elanlar"
         viewMoreLink="/listings?promotion=vip"
         viewMoreText="Daha çox"
+        sectionType="vip"
       >
         {listings.map((listing) => (
           <div key={listing.id} className="flex-shrink-0 w-[280px] sm:w-[300px]">

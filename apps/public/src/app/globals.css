@@ -2,6 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* VIP (Gold) Color System */
+  --vip-gradient-start: #D4AF37;
+  --vip-gradient-end: #FFBF00;
+  --vip-text: #8B6914;
+  --vip-bg: #FFF9E6;
+
+  /* Premium (Blue-Teal) Color System */
+  --premium-gradient-start: #4A90E2;
+  --premium-gradient-end: #50C9C3;
+  --premium-text: #2C5F8D;
+  --premium-bg: #EBF5FF;
+
+  /* Marked (Purple) Color System */
+  --marked-gradient-start: #9B59B6;
+  --marked-gradient-end: #B4A5D9;
+  --marked-text: #6B3FA0;
+  --marked-bg: #F5F0FF;
+
+  /* Gradients */
+  --gradient-vip: linear-gradient(135deg, var(--vip-gradient-start) 0%, var(--vip-gradient-end) 100%);
+  --gradient-premium: linear-gradient(135deg, var(--premium-gradient-start) 0%, var(--premium-gradient-end) 100%);
+  --gradient-marked: linear-gradient(135deg, var(--marked-gradient-start) 0%, var(--marked-gradient-end) 100%);
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.08);
+  --shadow-vip: 0 8px 24px rgba(212, 175, 55, 0.25), 0 4px 8px rgba(212, 175, 55, 0.15);
+  --shadow-premium: 0 8px 24px rgba(74, 144, 226, 0.25), 0 4px 8px rgba(74, 144, 226, 0.15);
+  --shadow-marked: 0 8px 24px rgba(155, 89, 182, 0.25), 0 4px 8px rgba(155, 89, 182, 0.15);
+}
+
 * {
   box-sizing: border-box;
   padding: 0;
@@ -19,6 +51,7 @@ a {
   text-decoration: none;
 }
 
+/* Animations */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -27,6 +60,62 @@ a {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Utility Classes for Promoted Listings */
+@layer utilities {
+  .card-vip {
+    background: var(--gradient-vip);
+    box-shadow: var(--shadow-vip);
+  }
+
+  .card-premium {
+    background: var(--gradient-premium);
+    box-shadow: var(--shadow-premium);
+  }
+
+  .card-marked {
+    background: var(--gradient-marked);
+    box-shadow: var(--shadow-marked);
+  }
+
+  .badge-vip {
+    background: var(--gradient-vip);
+    color: var(--vip-text);
+    font-weight: 600;
+  }
+
+  .badge-premium {
+    background: var(--gradient-premium);
+    color: var(--premium-text);
+    font-weight: 600;
+  }
+
+  .badge-marked {
+    background: var(--gradient-marked);
+    color: var(--marked-text);
+    font-weight: 600;
   }
 }
 

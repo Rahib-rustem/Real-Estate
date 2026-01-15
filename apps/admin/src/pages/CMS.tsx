@@ -23,7 +23,7 @@ import {
 } from '../lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Modal, Input, Tabs, type Column, type Tab, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Modal, Input, Tabs, Checkbox, type Column, type Tab, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 type TabType = 'pages' | 'banners' | 'email' | 'sms';
 
@@ -235,8 +235,10 @@ function PageModal({
     return false;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (
+    e?: React.FormEvent<HTMLFormElement> | React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    e?.preventDefault();
     setLoading(true);
     try {
       if (page) {
@@ -247,146 +249,119 @@ function PageModal({
       onSuccess();
     } catch (error) {
       console.error('Error saving page:', error);
-      alert('Failed to save page');
+      alert(t('admin.failedToSavePage'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        <form onSubmit={handleSubmit}>
-          <div className="px-6 py-5 border-b border-gray-200 bg-gradient-to-r from-indigo-50 to-indigo-50">
-            <h3 className="text-2xl font-bold text-gray-900">{page ? t('admin.editPage') : t('admin.createPage')}</h3>
-            <p className="text-sm text-gray-600 mt-1">Səhifə məlumatlarını daxil edin</p>
-          </div>
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={page ? t('admin.editPage') : t('admin.createPage')}
+      size="xl"
+      footer={
+        <div className="flex justify-end gap-3">
+          <Button variant="ghost" onClick={onClose} disabled={loading}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" onClick={handleSubmit} disabled={loading} isLoading={loading}>
+            {t('common.save')}
+          </Button>
+        </div>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <Input
+          label="Slug"
+          type="text"
+          value={formData.slug}
+          onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+          required
+          placeholder="about-us"
+          helperText="URL-də istifadə olunacaq unikal identifikator"
+        />
 
-          <div className="p-6 space-y-6">
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Slug</label>
-              <input
-                type="text"
-                value={formData.slug}
-                onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                required
-                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-                placeholder="about-us"
-              />
-              <p className="text-xs text-gray-500 mt-1">URL-də istifadə olunacaq unikal identifikator</p>
-            </div>
+        {/* Title with Language Tabs */}
+        <div>
+          <label className="block text-sm font-semibold text-gray-700 mb-3">
+            Başlıq <span className="text-red-500">*</span>
+          </label>
+          <LanguageTabs
+            activeLanguage={activeLanguage}
+            onLanguageChange={setActiveLanguage}
+            hasContent={(lang) => hasContent(lang, 'title')}
+            accentColor="blue"
+          />
+          <LanguageInputField
+            label=""
+            activeLanguage={activeLanguage}
+            values={{
+              az: formData.titleAz,
+              ru: formData.titleRu,
+              en: formData.titleEn,
+            }}
+            onChange={(lang, value) => {
+              if (lang === 'az') setFormData({ ...formData, titleAz: value });
+              if (lang === 'ru') setFormData({ ...formData, titleRu: value });
+              if (lang === 'en') setFormData({ ...formData, titleEn: value });
+            }}
+            required={activeLanguage === 'az'}
+            placeholder={{
+              az: 'Səhifə başlığı (Azərbaycan dilində)',
+              ru: 'Заголовок страницы (на русском)',
+              en: 'Page title (in English)',
+            }}
+          />
+        </div>
 
-            {/* Title with Language Tabs */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-3">
-                Başlıq <span className="text-red-500">*</span>
-              </label>
-              <LanguageTabs
-                activeLanguage={activeLanguage}
-                onLanguageChange={setActiveLanguage}
-                hasContent={(lang) => hasContent(lang, 'title')}
-                accentColor="blue"
-              />
-              <LanguageInputField
-                label=""
-                activeLanguage={activeLanguage}
-                values={{
-                  az: formData.titleAz,
-                  ru: formData.titleRu,
-                  en: formData.titleEn,
-                }}
-                onChange={(lang, value) => {
-                  if (lang === 'az') setFormData({ ...formData, titleAz: value });
-                  if (lang === 'ru') setFormData({ ...formData, titleRu: value });
-                  if (lang === 'en') setFormData({ ...formData, titleEn: value });
-                }}
-                required={activeLanguage === 'az'}
-                placeholder={{
-                  az: 'Səhifə başlığı (Azərbaycan dilində)',
-                  ru: 'Заголовок страницы (на русском)',
-                  en: 'Page title (in English)',
-                }}
-              />
-            </div>
+        {/* Content with Language Tabs */}
+        <div>
+          <label className="block text-sm font-semibold text-gray-700 mb-3">
+            Məzmun <span className="text-red-500">*</span>
+          </label>
+          <LanguageTabs
+            activeLanguage={activeLanguage}
+            onLanguageChange={setActiveLanguage}
+            hasContent={(lang) => hasContent(lang, 'content')}
+            accentColor="indigo"
+          />
+          <LanguageInputField
+            label=""
+            activeLanguage={activeLanguage}
+            values={{
+              az: formData.contentAz,
+              ru: formData.contentRu,
+              en: formData.contentEn,
+            }}
+            onChange={(lang, value) => {
+              if (lang === 'az') setFormData({ ...formData, contentAz: value });
+              if (lang === 'ru') setFormData({ ...formData, contentRu: value });
+              if (lang === 'en') setFormData({ ...formData, contentEn: value });
+            }}
+            required={activeLanguage === 'az'}
+            type="textarea"
+            rows={10}
+            placeholder={{
+              az: 'Səhifə məzmunu (Azərbaycan dilində)',
+              ru: 'Содержание страницы (на русском)',
+              en: 'Page content (in English)',
+            }}
+          />
+        </div>
 
-            {/* Content with Language Tabs */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-3">
-                Məzmun <span className="text-red-500">*</span>
-              </label>
-              <LanguageTabs
-                activeLanguage={activeLanguage}
-                onLanguageChange={setActiveLanguage}
-                hasContent={(lang) => hasContent(lang, 'content')}
-                accentColor="indigo"
-              />
-              <LanguageInputField
-                label=""
-                activeLanguage={activeLanguage}
-                values={{
-                  az: formData.contentAz,
-                  ru: formData.contentRu,
-                  en: formData.contentEn,
-                }}
-                onChange={(lang, value) => {
-                  if (lang === 'az') setFormData({ ...formData, contentAz: value });
-                  if (lang === 'ru') setFormData({ ...formData, contentRu: value });
-                  if (lang === 'en') setFormData({ ...formData, contentEn: value });
-                }}
-                required={activeLanguage === 'az'}
-                type="textarea"
-                rows={10}
-                placeholder={{
-                  az: 'Səhifə məzmunu (Azərbaycan dilində)',
-                  ru: 'Содержание страницы (на русском)',
-                  en: 'Page content (in English)',
-                }}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Status</label>
-              <select
-                value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all cursor-pointer"
-              >
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={loading}
-              className="flex-1 px-6 py-2.5 border-2 border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 px-6 py-2.5 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              {loading ? (
-                <>
-                  <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Saving...
-                </>
-              ) : (
-                'Save'
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <Select
+          label="Status"
+          value={formData.status}
+          onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+          options={[
+            { value: 'draft', label: 'Draft' },
+            { value: 'published', label: 'Published' },
+          ]}
+        />
+      </form>
+    </Modal>
   );
 }
 
@@ -570,8 +545,10 @@ function BannerModal({ banner, onClose, onSuccess }: { banner: Banner | null; on
   });
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (
+    e?: React.FormEvent<HTMLFormElement> | React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    e?.preventDefault();
     setLoading(true);
     try {
       banner ? await updateBanner(banner.id, formData) : await createBanner(formData);
@@ -834,8 +811,10 @@ function EmailTemplateModal({ template, onClose, onSuccess }: { template: EmailT
   });
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (
+    e?: React.FormEvent<HTMLFormElement> | React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    e?.preventDefault();
     setLoading(true);
     try {
       template ? await updateEmailTemplate(template.id, formData) : await createEmailTemplate(formData);
@@ -889,31 +868,21 @@ function EmailTemplateModal({ template, onClose, onSuccess }: { template: EmailT
           required
           placeholder={t('admin.emailSubjectPlaceholder')}
         />
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('admin.htmlContent')} *
-        </label>
-          <textarea
-            value={formData.htmlContent}
-            onChange={(e) => setFormData({ ...formData, htmlContent: e.target.value })}
-            required
-            rows={10}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-            placeholder={t('admin.htmlContentPlaceholder')}
-          />
-        </div>
-        <div className="flex items-center">
-          <input
-            type="checkbox"
-            id="isActive"
-            checked={formData.isActive}
-            onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-          />
-          <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900">
-            {t('admin.active')}
-          </label>
-    </div>
+        <Input
+          label={`${t('admin.htmlContent')} *`}
+          type="textarea"
+          value={formData.htmlContent}
+          onChange={(e) => setFormData({ ...formData, htmlContent: e.target.value })}
+          required
+          rows={10}
+          placeholder={t('admin.htmlContentPlaceholder')}
+        />
+        <Checkbox
+          checked={formData.isActive}
+          onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+          label={t('admin.active')}
+          className="items-center"
+        />
       </form>
     </Modal>
   );
@@ -1102,8 +1071,10 @@ function SMSTemplateModal({ template, onClose, onSuccess }: { template: SMSTempl
   });
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (
+    e?: React.FormEvent<HTMLFormElement> | React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    e?.preventDefault();
     setLoading(true);
     try {
       template ? await updateSMSTemplate(template.id, formData) : await createSMSTemplate(formData);
@@ -1149,32 +1120,22 @@ function SMSTemplateModal({ template, onClose, onSuccess }: { template: SMSTempl
           required
           placeholder="notification"
         />
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('admin.message')} *
-        </label>
-          <textarea
-            value={formData.message}
-            onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-            required
-            rows={4}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-            placeholder={t('admin.smsMessagePlaceholder')}
-          />
-          <p className="mt-1 text-xs text-gray-500">{t('admin.max160Characters')}</p>
-        </div>
-        <div className="flex items-center">
-          <input
-            type="checkbox"
-            id="isActive"
-            checked={formData.isActive}
-            onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-          />
-          <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900">
-            {t('admin.active')}
-          </label>
-    </div>
+        <Input
+          label={`${t('admin.message')} *`}
+          type="textarea"
+          value={formData.message}
+          onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+          required
+          rows={4}
+          placeholder={t('admin.smsMessagePlaceholder')}
+          helperText={t('admin.max160Characters')}
+        />
+        <Checkbox
+          checked={formData.isActive}
+          onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+          label={t('admin.active')}
+          className="items-center"
+        />
       </form>
     </Modal>
   );

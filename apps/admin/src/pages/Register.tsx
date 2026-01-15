@@ -2,6 +2,7 @@ import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import * as api from '../lib/api';
+import { Alert, Button, Card, Input } from '../components';
 
 export function Register() {
   const [mobileNumber, setMobileNumber] = useState('');
@@ -26,7 +27,7 @@ export function Register() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-gray-600">Loading...</div>
+        <div className="text-gray-600">{t('common.loading')}</div>
       </div>
     );
   }
@@ -62,7 +63,7 @@ export function Register() {
       // Redirect to dashboard
       navigate('/', { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Registration failed');
+      setError(err.response?.data?.message || t('auth.registrationFailed'));
     } finally {
       setLoading(false);
     }
@@ -70,7 +71,7 @@ export function Register() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8">
+      <Card padding="lg" shadow="lg" className="max-w-md w-full">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-lg">
             <svg
@@ -87,112 +88,98 @@ export function Register() {
               />
             </svg>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">Create Super Admin</h1>
-          <p className="text-gray-600 mt-2">Create the first admin account</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('auth.createSuperAdminTitle')}</h1>
+          <p className="text-gray-600 mt-2">{t('auth.createSuperAdminDescription')}</p>
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
+          <Alert variant="error" className="mb-6" title={t('auth.registrationFailed')}>
             {error}
-          </div>
+          </Alert>
         )}
 
         <form onSubmit={handleRegister}>
           <div className="mb-4">
-            <label htmlFor="mobile" className="block text-sm font-medium text-gray-700 mb-2">
-              Mobile Number (Username)
-            </label>
-            <input
+            <Input
               id="mobile"
+              label={t('auth.usernameMobileLabel')}
               type="tel"
               value={mobileNumber}
               onChange={(e) => setMobileNumber(e.target.value)}
-              placeholder="+994708346669"
+              placeholder={t('auth.mobileNumberPlaceholder')}
               required
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             />
           </div>
 
           <div className="mb-4">
-            <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-2">
-              First Name (Optional)
-            </label>
-            <input
+            <Input
               id="firstName"
+              label={`${t('common.firstName')} (${t('common.optional')})`}
               type="text"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              placeholder="John"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              placeholder={t('common.firstNamePlaceholder')}
             />
           </div>
 
           <div className="mb-4">
-            <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-2">
-              Last Name (Optional)
-            </label>
-            <input
+            <Input
               id="lastName"
+              label={`${t('common.lastName')} (${t('common.optional')})`}
               type="text"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              placeholder="Doe"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              placeholder={t('common.lastNamePlaceholder')}
             />
           </div>
 
           <div className="mb-4">
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-              Password
-            </label>
-            <input
+            <Input
               id="password"
+              label={t('auth.password')}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
+              placeholder={t('auth.passwordPlaceholder')}
               required
               minLength={8}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             />
           </div>
 
           <div className="mb-6">
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
-              Confirm Password
-            </label>
-            <input
+            <Input
               id="confirmPassword"
+              label={t('auth.confirmPassword')}
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm your password"
+              placeholder={t('auth.confirmPasswordPlaceholder')}
               required
               minLength={8}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             />
           </div>
 
-          <button
+          <Button
             type="submit"
             disabled={loading}
-            className="w-full bg-indigo-600 text-white py-3 rounded-lg font-semibold hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
+            isLoading={loading}
+            className="w-full mb-4"
           >
-            {loading ? 'Creating...' : 'Create Super Admin'}
-          </button>
+            {t('auth.createSuperAdmin')}
+          </Button>
 
           <div className="text-center">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => navigate('/login')}
-              className="text-gray-600 hover:text-gray-900 text-sm"
             >
-              Already have an account? Login
-            </button>
+              {t('auth.alreadyHaveAccountLogin')}
+            </Button>
           </div>
         </form>
-      </div>
+      </Card>
     </div>
   );
 }
-

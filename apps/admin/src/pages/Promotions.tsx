@@ -55,6 +55,7 @@ function ActivePromotions() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
+  const pageSize = 20;
   const [filters, setFilters] = useState({
     status: '',
     type: '',
@@ -63,13 +64,16 @@ function ActivePromotions() {
   useEffect(() => {
     fetchPromotions();
   }, [page, filters]);
+  useEffect(() => {
+    setPage(1);
+  }, [filters.status, filters.type]);
 
   const fetchPromotions = async () => {
     try {
       setLoading(true);
       const response = await getAllPromotions({
         page,
-        limit: 20,
+        limit: pageSize,
         ...filters,
       });
       setPromotions(response.data);
@@ -266,7 +270,7 @@ function ActivePromotions() {
         searchPlaceholder={t('common.search')}
         pagination={{
           page,
-          pageSize: 20,
+          pageSize,
           total,
           onPageChange: setPage,
         }}
@@ -555,7 +559,7 @@ function PricingConfiguration() {
             <>
               {/* Name with Language Tabs */}
               <div className="mt-6 pt-6 border-t border-gray-200">
-                <label className="block text-sm font-semibold text-gray-700 mb-3">Ad</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-3">{t('common.name')}</label>
                 <LanguageTabs
                   activeLanguage={activeLanguage}
                   onLanguageChange={setActiveLanguage}
@@ -590,7 +594,7 @@ function PricingConfiguration() {
 
               {/* Description with Language Tabs */}
               <div className="mt-6">
-                <label className="block text-sm font-semibold text-gray-700 mb-3">Təsvir</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-3">{t('common.description')}</label>
                 <LanguageTabs
                   activeLanguage={activeLanguage}
                   onLanguageChange={setActiveLanguage}
@@ -631,11 +635,11 @@ function PricingConfiguration() {
             <div className="mt-6 pt-6 border-t border-gray-200">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Ad</label>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">{t('common.name')}</label>
                   <p className="text-sm text-gray-900">{item.nameAz || item.name}</p>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Təsvir</label>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">{t('common.description')}</label>
                   <p className="text-sm text-gray-900">{item.descriptionAz || item.description}</p>
                 </div>
               </div>

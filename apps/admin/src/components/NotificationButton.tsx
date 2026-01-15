@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useI18n } from '../contexts/I18nContext';
+import { Button } from './Button';
 import { NotificationDropdown, type Notification } from './NotificationDropdown';
 import { BellIcon } from './icons';
 import { useNotificationSocketIO } from '../hooks/useNotificationSocketIO';
@@ -413,12 +414,19 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
 
   // Only show API errors, not WebSocket errors (WebSocket is optional, falls back to polling)
   const displayError = error || null;
+  const connectionStatusLabel = isConnected
+    ? t('admin.websocketConnected')
+    : isConnecting
+      ? t('admin.connecting')
+      : t('admin.websocketDisconnected');
 
   return (
     <div className="relative">
-      <button
+      <Button
         ref={buttonRef}
         onClick={handleToggle}
+        variant="ghost"
+        size="sm"
         className={`
           relative p-2.5 rounded-xl transition-all duration-200 
           hover:bg-gray-100 active:bg-gray-200 
@@ -429,7 +437,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         aria-label={t('admin.notifications')}
         aria-expanded={isOpen}
         aria-haspopup="true"
-        title={`Notifications${isConnected ? ' (WebSocket Connected)' : isConnecting ? ' (Connecting...)' : ' (WebSocket Disconnected - Using Polling)'}`}
+        title={`${t('admin.notifications')} - ${connectionStatusLabel}`}
       >
         <BellIcon
           className={`
@@ -469,7 +477,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
-      </button>
+      </Button>
 
       {isOpen && (
         <ErrorBoundary fallback={<div className="p-4 text-red-600">Error loading notifications</div>}>

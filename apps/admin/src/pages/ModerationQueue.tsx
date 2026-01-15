@@ -4,7 +4,7 @@ import { ListingResponse, ListingStatus, PropertyCategory } from '@apartments/sh
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, Select, EmptyState, ApproveIcon, RejectIcon, ViewIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '../components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, ApproveIcon, RejectIcon, ViewIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '../components';
 
 export function ModerationQueue() {
   const { t } = useI18n();
@@ -33,6 +33,9 @@ export function ModerationQueue() {
   useEffect(() => {
     loadListings();
   }, [selectedStatus, currentPage]);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedStatus]);
 
   async function loadListings() {
     // Prevent duplicate calls with same parameters
@@ -219,11 +222,7 @@ export function ModerationQueue() {
         />
       </div>
 
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-          {error}
-        </div>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {listings.length === 0 ? (
         <EmptyState
@@ -471,66 +470,65 @@ export function ModerationQueue() {
 
       {/* Reject Modal */}
       {showRejectModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-md">
-            <CardHeader>
-              <CardTitle className="text-red-600">{t('listings.reject')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  {t('listings.rejectReason')} *
-                </label>
-                <textarea
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all duration-200 resize-none"
-                  rows={4}
-                  placeholder={t('listings.rejectReason')}
-                />
-              </div>
-              <div className="flex justify-end gap-3">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setShowRejectModal(false);
-                    setRejectReason('');
-                    setRejectingListingId(null);
-                  }}
-                >
-                  {t('common.cancel')}
-                </Button>
-                <Button
-                  variant="danger"
-                  onClick={handleReject}
-                  disabled={!rejectReason.trim() || actionLoading === rejectingListingId}
-                  isLoading={actionLoading === rejectingListingId}
-                >
-                  {t('listings.reject')}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <Modal
+          isOpen={showRejectModal}
+          onClose={() => {
+            setShowRejectModal(false);
+            setRejectReason('');
+            setRejectingListingId(null);
+          }}
+          title={t('listings.reject')}
+          size="md"
+          footer={
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setShowRejectModal(false);
+                  setRejectReason('');
+                  setRejectingListingId(null);
+                }}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={handleReject}
+                disabled={!rejectReason.trim() || actionLoading === rejectingListingId}
+                isLoading={actionLoading === rejectingListingId}
+              >
+                {t('listings.reject')}
+              </Button>
+            </div>
+          }
+        >
+          <Input
+            label={`${t('listings.rejectReason')} *`}
+            type="textarea"
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            rows={4}
+            placeholder={t('listings.rejectReason')}
+          />
+        </Modal>
       )}
 
       {/* Validation History Modal */}
       {showValidationHistory && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg w-full max-w-3xl max-h-[80vh] overflow-hidden flex flex-col">
-            {/* Header */}
-            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-              <h3 className="text-lg font-semibold">{t('admin.validationHistory')}</h3>
-              <button
-                onClick={() => setShowValidationHistory(false)}
-                className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-              >
-                ×
-              </button>
+        <Modal
+          isOpen={showValidationHistory}
+          onClose={() => setShowValidationHistory(false)}
+          title={t('admin.validationHistory')}
+          size="xl"
+          footer={
+            <div className="flex justify-end">
+              <Button variant="ghost" onClick={() => setShowValidationHistory(false)}>
+                {t('common.close')}
+              </Button>
             </div>
-
-            {/* Content */}
-            <div className="flex-1 overflow-y-auto p-6">
+          }
+        >
+          <div className="max-h-[60vh] overflow-y-auto pr-1">
               {loadingHistory ? (
                 <div className="text-center py-12">
                   <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
@@ -589,7 +587,7 @@ export function ModerationQueue() {
                       {/* Errors */}
                       {item.errors && item.errors.length > 0 && (
                         <div className="mb-3">
-                          <p className="text-sm font-medium text-red-800 mb-2">Errors:</p>
+                          <p className="text-sm font-medium text-red-800 mb-2">{t('admin.errors')}:</p>
                           <div className="space-y-1">
                             {item.errors.map((error, idx) => (
                               <div key={idx} className="bg-red-50 border border-red-200 rounded p-2">
@@ -628,26 +626,14 @@ export function ModerationQueue() {
                       {(!item.errors || item.errors.length === 0) &&
                         (!item.warnings || item.warnings.length === 0) && (
                           <p className="text-sm text-gray-500">{t('admin.noIssuesFound')}</p>
-                        )}
+                      )}
                     </div>
                   ))}
                 </div>
               )}
-            </div>
-
-            {/* Footer */}
-            <div className="px-6 py-4 border-t border-gray-200 flex justify-end">
-              <button
-                onClick={() => setShowValidationHistory(false)}
-                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-              >
-                {t('common.close')}
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
 }
-

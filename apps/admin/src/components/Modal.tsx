@@ -1,5 +1,7 @@
 import React from 'react';
+import { Button } from './Button';
 import { XIcon } from './icons';
+import { useI18n } from '../contexts/I18nContext';
 
 interface ModalProps {
   isOpen: boolean;
@@ -28,6 +30,7 @@ export function Modal({
   size = 'md',
   showCloseButton = true,
 }: ModalProps) {
+  const { t } = useI18n();
   if (!isOpen) return null;
 
   return (
@@ -38,12 +41,14 @@ export function Modal({
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-gray-900">{title}</h2>
             {showCloseButton && (
-              <button
+              <Button
                 onClick={onClose}
-                className="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100"
-              >
-                <XIcon className="w-5 h-5" />
-              </button>
+                variant="ghost"
+                size="sm"
+                className="p-1 h-auto text-gray-400 hover:text-gray-600"
+                aria-label={t('common.close')}
+                icon={<XIcon className="w-5 h-5" />}
+              />
             )}
           </div>
         </div>
@@ -63,4 +68,3 @@ export function Modal({
     </div>
   );
 }
-

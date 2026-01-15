@@ -272,12 +272,7 @@ export function NotificationDropdown({
     navigate(`/notifications?category=${category}${action ? `&action=${action}` : ''}`);
   };
 
-  // Helper function to get translation with fallback
-  const getTranslation = (key: string, fallback: string): string => {
-    const translated = t(key);
-    // If translation returns the key itself, it means translation was not found
-    return translated === key ? fallback : translated;
-  };
+  const getTranslation = (key: string): string => t(key);
 
   const renderNotificationGroup = (title: string, notifications: Notification[]) => {
     if (notifications.length === 0) return null;
@@ -321,32 +316,32 @@ export function NotificationDropdown({
       if (category === 'listing') {
         if (action === 'listing.created') {
           groupKey = 'listing_created';
-          label = getTranslation('admin.notificationGroupListingCreated', 'Yeni elan');
+          label = getTranslation('admin.notificationGroupListingCreated');
         } else if (action === 'listing.approved') {
           groupKey = 'listing_approved';
-          label = getTranslation('admin.notificationGroupListingApproved', 'Təsdiqlənmiş elan');
+          label = getTranslation('admin.notificationGroupListingApproved');
         } else {
           groupKey = `listing_${action}`;
-          label = getTranslation('admin.notificationGroupListing', 'Elan bildirişləri');
+          label = getTranslation('admin.notificationGroupListing');
         }
       } else if (category === 'system' && notification.type === 'error') {
         groupKey = 'system_error';
-        label = getTranslation('admin.notificationGroupSystemError', 'Sistem xətası');
+        label = getTranslation('admin.notificationGroupSystemError');
       } else if (category === 'system') {
         groupKey = 'system_other';
-        label = getTranslation('admin.notificationGroupSystem', 'Sistem bildirişləri');
+        label = getTranslation('admin.notificationGroupSystem');
       } else if (category === 'user') {
         groupKey = 'user';
-        label = getTranslation('admin.notificationGroupUser', 'İstifadəçi bildirişləri');
+        label = getTranslation('admin.notificationGroupUser');
       } else if (category === 'moderation') {
         groupKey = 'moderation';
-        label = getTranslation('admin.notificationGroupModeration', 'Moderasiya bildirişləri');
+        label = getTranslation('admin.notificationGroupModeration');
       } else if (category === 'transaction') {
         groupKey = 'transaction';
-        label = getTranslation('admin.notificationGroupTransaction', 'Ödəniş bildirişləri');
+        label = getTranslation('admin.notificationGroupTransaction');
       } else {
         groupKey = 'other';
-        label = getTranslation('admin.notificationGroupOther', 'Digər bildirişlər');
+        label = getTranslation('admin.notificationGroupOther');
       }
       
       const fullGroupKey = `${module}_${groupKey}`;
@@ -363,12 +358,12 @@ export function NotificationDropdown({
     // Get module labels
     const getModuleLabel = (module: string): string => {
       const moduleLabels: Record<string, string> = {
-        listings: getTranslation('admin.notificationCategoryListing', 'Elan'),
-        users: getTranslation('admin.notificationCategoryUser', 'İstifadəçi'),
-        system: getTranslation('admin.notificationCategorySystem', 'Sistem'),
-        moderation: getTranslation('admin.notificationCategoryModeration', 'Moderasiya'),
-        transactions: getTranslation('admin.notificationCategoryTransaction', 'Əməliyyat'),
-        general: getTranslation('admin.notificationGroupOther', 'Digər'),
+        listings: getTranslation('admin.notificationCategoryListing'),
+        users: getTranslation('admin.notificationCategoryUser'),
+        system: getTranslation('admin.notificationCategorySystem'),
+        moderation: getTranslation('admin.notificationCategoryModeration'),
+        transactions: getTranslation('admin.notificationCategoryTransaction'),
+        general: getTranslation('admin.notificationGroupOther'),
       };
       return moduleLabels[module] || module;
     };
@@ -451,18 +446,23 @@ export function NotificationDropdown({
                           <p className="text-xs text-gray-400 font-medium">
                             {formatTime(firstNotification.createdAt)}
                           </p>
-                          <button
+                          <Button
                             onClick={(e) => {
                               e.stopPropagation();
                               handleSeeAll(groupCategory, firstNotification.metadata?.action);
                             }}
-                            className="text-xs text-indigo-600 hover:text-indigo-700 font-semibold flex items-center gap-1 transition-colors duration-200"
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs text-indigo-600 hover:text-indigo-700 font-semibold gap-1 p-0 h-auto"
+                            icon={(
+                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                              </svg>
+                            )}
+                            iconPosition="right"
                           >
-                            {getTranslation('admin.seeAll', 'Hamısını gör')}
-                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                            </svg>
-                          </button>
+                            {t('admin.seeAll')}
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -497,7 +497,7 @@ export function NotificationDropdown({
                                 <div className="relative flex-shrink-0">
                                   <img
                                     src={notification.metadata.listingImage}
-                                    alt="Listing"
+                                    alt={t('listings.title')}
                                     className="w-14 h-14 rounded-xl object-cover border-2 border-gray-200 shadow-sm"
                                   />
                                   {!notification.read && (
@@ -549,7 +549,7 @@ export function NotificationDropdown({
                                     {notification.metadata.listingImage && (
                                       <img
                                         src={notification.metadata.listingImage}
-                                        alt="Listing"
+                                        alt={t('listings.title')}
                                         className="w-20 h-20 rounded-xl object-cover border-2 border-gray-200 shadow-md flex-shrink-0"
                                         onError={(e) => {
                                           const target = e.target as HTMLImageElement;
@@ -576,7 +576,7 @@ export function NotificationDropdown({
                                       <div className="flex gap-2 mt-2">
                                         {notification.metadata.rooms && (
                                           <span className="px-2 py-1 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                            {notification.metadata.rooms} otaq
+                                            {notification.metadata.rooms} {t('common.rooms')}
                                           </span>
                                         )}
                                         {notification.metadata.area && (
@@ -591,7 +591,7 @@ export function NotificationDropdown({
                                 {/* Action buttons for listing.created notifications - Premium Design */}
                                 {notification.metadata?.listingId && notification.metadata?.action === 'listing.created' && (
                                   <div className="action-buttons flex gap-2" onClick={(e) => e.stopPropagation()}>
-                                    <button
+                                    <Button
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         if (notification.metadata?.listingId) {
@@ -599,12 +599,14 @@ export function NotificationDropdown({
                                           onClose();
                                         }
                                       }}
-                                      className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:from-green-600 hover:to-emerald-700 shadow-md shadow-green-500/30 transition-all duration-200 flex items-center justify-center gap-1.5"
+                                      variant="success"
+                                      size="sm"
+                                      className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:from-green-600 hover:to-emerald-700 shadow-md shadow-green-500/30"
+                                      icon={<ApproveIcon className="w-3.5 h-3.5" />}
                                     >
-                                      <ApproveIcon className="w-3.5 h-3.5" />
                                       {t('listings.approve')}
-                                    </button>
-                                    <button
+                                    </Button>
+                                    <Button
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         if (notification.metadata?.listingId) {
@@ -612,21 +614,25 @@ export function NotificationDropdown({
                                           onClose();
                                         }
                                       }}
-                                      className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 hover:border-red-300 hover:text-red-600 transition-all duration-200 flex items-center justify-center gap-1.5"
+                                      variant="secondary"
+                                      size="sm"
+                                      className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 hover:border-red-300 hover:text-red-600"
+                                      icon={<RejectIcon className="w-3.5 h-3.5" />}
                                     >
-                                      <RejectIcon className="w-3.5 h-3.5" />
                                       {t('listings.reject')}
-                                    </button>
-                                    <button
+                                    </Button>
+                                    <Button
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         handleNotificationClick(notification, e);
                                       }}
-                                      className="px-3 py-2 text-xs font-semibold rounded-xl bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 hover:border-indigo-300 transition-all duration-200 flex items-center justify-center gap-1.5"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="px-3 py-2 text-xs font-semibold rounded-xl bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 hover:border-indigo-300"
+                                      icon={<ViewIcon className="w-3.5 h-3.5" />}
                                     >
-                                      <ViewIcon className="w-3.5 h-3.5" />
                                       {t('common.view')}
-                                    </button>
+                                    </Button>
                                   </div>
                                 )}
                               </div>
@@ -661,7 +667,7 @@ export function NotificationDropdown({
                           <div className="relative flex-shrink-0">
                             <img
                               src={notification.metadata.ownerAvatar}
-                              alt={notification.metadata.ownerName || 'User'}
+                              alt={notification.metadata.ownerName || t('admin.user')}
                               className="w-12 h-12 rounded-xl object-cover border-2 border-gray-200 shadow-sm"
                               onError={(e) => {
                                 const target = e.target as HTMLImageElement;
@@ -721,25 +727,28 @@ export function NotificationDropdown({
                                   className="text-xs cursor-pointer hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-all duration-200"
                                   onClick={(e) => handleCategoryClick(notification, e)}
                                 >
-                                  {notification.category === 'listing' ? 'Elan' : 
-                                   notification.category === 'user' ? 'Istifadəçi' :
-                                   notification.category === 'transaction' ? 'Ödəniş' :
-                                   notification.category === 'system' ? 'Sistem' : notification.category}
+                                  {notification.category === 'listing' ? t('admin.notificationCategoryListing') : 
+                                   notification.category === 'user' ? t('admin.notificationCategoryUser') :
+                                   notification.category === 'transaction' ? t('admin.notificationCategoryTransaction') :
+                                   notification.category === 'system' ? t('admin.notificationCategorySystem') :
+                                   notification.category === 'moderation' ? t('admin.notificationCategoryModeration') :
+                                   t('common.unknown')}
                                 </Badge>
                               )}
-                              <button
+                              <Button
                                 type="button"
-                                className="expand-toggle"
+                                className="expand-toggle p-0 h-auto"
+                                variant="ghost"
+                                size="sm"
                                 onClick={(e) => toggleNotificationExpand(notification.id, e)}
                                 aria-label={expandedNotifications.has(notification.id) ? t('common.collapse') : t('common.expand')}
                                 aria-expanded={expandedNotifications.has(notification.id)}
-                              >
-                                {expandedNotifications.has(notification.id) ? (
-                                  <ChevronUpIcon className="w-4 h-4 text-indigo-600 cursor-pointer hover:text-indigo-700 transition-colors" />
+                                icon={expandedNotifications.has(notification.id) ? (
+                                  <ChevronUpIcon className="w-4 h-4 text-indigo-600 hover:text-indigo-700 transition-colors" />
                                 ) : (
-                                  <ChevronDownIcon className="w-4 h-4 text-gray-400 cursor-pointer hover:text-indigo-600 transition-colors" />
+                                  <ChevronDownIcon className="w-4 h-4 text-gray-400 hover:text-indigo-600 transition-colors" />
                                 )}
-                              </button>
+                              />
                             </div>
                           </div>
                         </div>
@@ -753,7 +762,7 @@ export function NotificationDropdown({
                               {notification.metadata.listingImage && (
                                 <img
                                   src={notification.metadata.listingImage}
-                                  alt="Listing"
+                                  alt={t('listings.title')}
                                   className="w-20 h-20 rounded-xl object-cover border-2 border-gray-200 shadow-md flex-shrink-0"
                                   onError={(e) => {
                                     const target = e.target as HTMLImageElement;
@@ -780,7 +789,7 @@ export function NotificationDropdown({
                                 <div className="flex gap-2 mt-2">
                                   {notification.metadata.rooms && (
                                     <span className="px-2 py-1 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                      {notification.metadata.rooms} otaq
+                                      {notification.metadata.rooms} {t('common.rooms')}
                                     </span>
                                   )}
                                   {notification.metadata.area && (
@@ -816,7 +825,7 @@ export function NotificationDropdown({
                           {/* Quick action buttons for listing notifications - Premium Design */}
                           {notification.metadata?.listingId && notification.metadata?.action === 'listing.created' && (
                             <div className="action-buttons flex gap-2 mt-2" onClick={(e) => e.stopPropagation()}>
-                              <button
+                              <Button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (notification.metadata?.listingId) {
@@ -824,12 +833,14 @@ export function NotificationDropdown({
                                     onClose();
                                   }
                                 }}
-                                className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:from-green-600 hover:to-emerald-700 shadow-md shadow-green-500/30 transition-all duration-200 flex items-center justify-center gap-1.5"
+                                variant="success"
+                                size="sm"
+                                className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:from-green-600 hover:to-emerald-700 shadow-md shadow-green-500/30"
+                                icon={<ApproveIcon className="w-3.5 h-3.5" />}
                               >
-                                <ApproveIcon className="w-3.5 h-3.5" />
                                 {t('listings.approve')}
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (notification.metadata?.listingId) {
@@ -837,21 +848,25 @@ export function NotificationDropdown({
                                     onClose();
                                   }
                                 }}
-                                className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 hover:border-red-300 hover:text-red-600 transition-all duration-200 flex items-center justify-center gap-1.5"
+                                variant="secondary"
+                                size="sm"
+                                className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 hover:border-red-300 hover:text-red-600"
+                                icon={<RejectIcon className="w-3.5 h-3.5" />}
                               >
-                                <RejectIcon className="w-3.5 h-3.5" />
                                 {t('listings.reject')}
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleNotificationClick(notification, e);
                                 }}
-                                className="px-3 py-2 text-xs font-semibold rounded-xl bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 hover:border-indigo-300 transition-all duration-200 flex items-center justify-center gap-1.5"
+                                variant="ghost"
+                                size="sm"
+                                className="px-3 py-2 text-xs font-semibold rounded-xl bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 hover:border-indigo-300"
+                                icon={<ViewIcon className="w-3.5 h-3.5" />}
                               >
-                                <ViewIcon className="w-3.5 h-3.5" />
                                 {t('common.view')}
-                              </button>
+                              </Button>
                             </div>
                           )}
                         </div>
@@ -908,43 +923,51 @@ export function NotificationDropdown({
         </div>
         <div className="flex items-center gap-2">
           {onRefresh && (
-            <button
+            <Button
               onClick={onRefresh}
               disabled={loading}
-              className="p-2 rounded-xl text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 transition-all duration-200 disabled:opacity-50"
+              variant="ghost"
+              size="sm"
+              className="p-2 h-auto rounded-xl text-gray-500 hover:text-indigo-600 hover:bg-indigo-50"
               aria-label={t('common.refresh')}
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            </button>
+              icon={(
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              )}
+            />
           )}
           {unreadCount > 0 && (
-            <button
+            <Button
               onClick={handleMarkAllAsRead}
               disabled={isMarkingAll}
-              className="px-3 py-1.5 text-xs font-medium rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white hover:from-indigo-600 hover:to-purple-700 shadow-md shadow-indigo-500/30 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              variant="primary"
+              size="sm"
+              className="px-3 py-1.5 text-xs font-medium rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white hover:from-indigo-600 hover:to-purple-700 shadow-md shadow-indigo-500/30"
             >
               {isMarkingAll ? t('common.loading') : t('admin.markAllAsRead')}
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             onClick={onClose}
-            className="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all duration-200"
+            variant="ghost"
+            size="sm"
+            className="p-2 h-auto rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100"
             aria-label={t('common.close')}
-          >
-            <XIcon className="w-5 h-5" />
-          </button>
+            icon={<XIcon className="w-5 h-5" />}
+          />
         </div>
       </div>
 
       {/* Filters - Premium Chip Design */}
       <div className="px-6 py-4 border-b border-gray-200/60 bg-gradient-to-r from-gray-50/80 via-white to-gray-50/80">
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1">
-          <button
+          <Button
             onClick={() => setFilter('all')}
             aria-label={t('common.all')}
             aria-pressed={filter === 'all'}
+            variant="ghost"
+            size="sm"
             className={`
               px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'all' 
@@ -954,11 +977,13 @@ export function NotificationDropdown({
             `}
           >
             {t('common.all')} <span className="ml-1.5 opacity-80">({totalFiltered})</span>
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => setFilter('unread')}
             aria-label={t('admin.unread')}
             aria-pressed={filter === 'unread'}
+            variant="ghost"
+            size="sm"
             className={`
               px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'unread' 
@@ -968,11 +993,13 @@ export function NotificationDropdown({
             `}
           >
             {t('admin.unread')} <span className="ml-1.5 opacity-80">({unreadFiltered})</span>
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => setFilter('success')}
             aria-label={t('common.success')}
             aria-pressed={filter === 'success'}
+            variant="ghost"
+            size="sm"
             className={`
               px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'success' 
@@ -982,11 +1009,13 @@ export function NotificationDropdown({
             `}
           >
             {t('common.success')}
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => setFilter('warning')}
             aria-label={t('common.warning')}
             aria-pressed={filter === 'warning'}
+            variant="ghost"
+            size="sm"
             className={`
               px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'warning' 
@@ -996,11 +1025,13 @@ export function NotificationDropdown({
             `}
           >
             {t('common.warning')}
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => setFilter('error')}
             aria-label={t('common.error')}
             aria-pressed={filter === 'error'}
+            variant="ghost"
+            size="sm"
             className={`
               px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
               ${filter === 'error' 
@@ -1010,7 +1041,7 @@ export function NotificationDropdown({
             `}
           >
             {t('common.error')}
-          </button>
+          </Button>
         </div>
       </div>
 

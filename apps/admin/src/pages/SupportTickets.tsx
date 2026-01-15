@@ -78,7 +78,7 @@ export function SupportTickets() {
     } catch (error: any) {
       console.error('Error loading tickets:', error);
       console.error('Error response:', error.response);
-      showToast(error.response?.data?.message || 'Failed to load tickets', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToLoadTickets'), 'error');
     } finally {
       setLoadingTickets(false);
     }
@@ -90,7 +90,7 @@ export function SupportTickets() {
       const data = await getTicketMessages(ticketId, true);
       setMessages(data);
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to load messages', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToLoadMessages'), 'error');
     } finally {
       setLoadingMessages(false);
     }
@@ -110,7 +110,7 @@ export function SupportTickets() {
       showToast('Ticket assigned to you', 'success');
       loadTickets();
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to assign ticket', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToAssignTicket'), 'error');
     }
   };
 
@@ -123,7 +123,7 @@ export function SupportTickets() {
       showToast('Ticket status updated', 'success');
       loadTickets();
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to update status', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToUpdateStatus'), 'error');
     }
   };
 
@@ -140,7 +140,7 @@ export function SupportTickets() {
       showToast('Message sent', 'success');
       await loadTicketMessages(selectedTicket.id);
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Failed to send message', 'error');
+      showToast(error.response?.data?.message || t('admin.failedToSendMessage'), 'error');
     } finally {
       setSendingMessage(false);
     }
@@ -248,34 +248,43 @@ export function SupportTickets() {
                   <Skeleton variant="text" width="100%" height={16} />
                 </div>
               ) : tickets.length > 0 ? (
-                tickets.map((ticket) => (
-                  <button
-                    key={ticket.id}
-                    onClick={() => handleSelectTicket(ticket)}
-                    className={`w-full text-left p-4 border-b border-gray-100 hover:bg-gray-50 transition-colors ${
-                      selectedTicket?.id === ticket.id ? 'bg-indigo-50' : ''
-                    }`}
-                  >
-                    <div className="flex items-start justify-between mb-2">
-                      <span className="text-sm font-medium text-gray-900">#{ticket.ticketNumber}</span>
-                      <Badge variant={getPriorityBadgeVariant(ticket.priority)} size="sm">
-                        {ticket.priority}
-                      </Badge>
-                    </div>
-                    <h4 className="font-medium text-gray-900 mb-1 line-clamp-1">{ticket.subject}</h4>
-                    <div className="flex items-center gap-2 mb-2">
-                      <Badge variant={getStatusBadgeVariant(ticket.status)} size="sm">
-                        {ticket.status.replace('_', ' ')}
-                      </Badge>
-                      {ticket.isSlaBreached && (
-                        <Badge variant="error" size="sm">
-                          {t('admin.slaBreached')}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-500">{formatDate(ticket.createdAt)}</p>
-                  </button>
-                ))
+                <div className="space-y-2 p-2">
+                  {tickets.map((ticket) => (
+                    <Button
+                      key={ticket.id}
+                      onClick={() => handleSelectTicket(ticket)}
+                      variant="ghost"
+                      size="sm"
+                      className="w-full text-left p-0 h-auto"
+                    >
+                      <Card
+                        padding="md"
+                        className={`transition-all border ${
+                          selectedTicket?.id === ticket.id ? 'border-indigo-200 bg-indigo-50' : 'border-gray-100'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between mb-2">
+                          <span className="text-sm font-medium text-gray-900">#{ticket.ticketNumber}</span>
+                          <Badge variant={getPriorityBadgeVariant(ticket.priority)} size="sm">
+                            {ticket.priority}
+                          </Badge>
+                        </div>
+                        <h4 className="font-medium text-gray-900 mb-1 line-clamp-1">{ticket.subject}</h4>
+                        <div className="flex items-center gap-2 mb-2">
+                          <Badge variant={getStatusBadgeVariant(ticket.status)} size="sm">
+                            {ticket.status.replace('_', ' ')}
+                          </Badge>
+                          {ticket.isSlaBreached && (
+                            <Badge variant="error" size="sm">
+                              {t('admin.slaBreached')}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-500">{formatDate(ticket.createdAt)}</p>
+                      </Card>
+                    </Button>
+                  ))}
+                </div>
               ) : (
                 <div className="p-8">
                   <EmptyState
@@ -388,13 +397,15 @@ export function SupportTickets() {
                 {/* Reply Input */}
                 <div className="p-4 border-t border-gray-200">
                   <div className="flex gap-2">
-                    <textarea
-                      value={messageText}
-                      onChange={(e) => setMessageText(e.target.value)}
-                      placeholder={t('admin.typeYourReply')}
-                      rows={3}
-                      className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
+                    <div className="flex-1">
+                      <Input
+                        type="textarea"
+                        value={messageText}
+                        onChange={(e) => setMessageText(e.target.value)}
+                        placeholder={t('admin.typeYourReply')}
+                        rows={3}
+                      />
+                    </div>
                     <Button
                       variant="primary"
                       icon={<CheckIcon className="w-4 h-4" />}

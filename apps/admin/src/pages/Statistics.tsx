@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { getStatistics, Statistics as StatisticsData, getAdvancedStatistics, AdvancedStatistics, exportStatistics } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton, DateRangePicker, Button, DownloadIcon } from '../components';
+import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton, DateRangePicker, Button, DownloadIcon, Tabs } from '../components';
 
 type ViewMode = 'overview' | 'trends' | 'comparison' | 'analytics';
 
@@ -104,6 +104,11 @@ export function Statistics() {
     );
   }
 
+  const viewTabs = (['overview', 'trends', 'comparison', 'analytics'] as ViewMode[]).map((mode) => ({
+    id: mode,
+    label: t(`admin.statisticsPage.${mode}`),
+  }));
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -139,23 +144,11 @@ export function Statistics() {
       </div>
 
       {/* View Mode Tabs */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8">
-          {(['overview', 'trends', 'comparison', 'analytics'] as ViewMode[]).map((mode) => (
-            <button
-              key={mode}
-              onClick={() => setViewMode(mode)}
-              className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                viewMode === mode
-                  ? 'border-indigo-500 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              {t(`admin.statisticsPage.${mode}`)}
-            </button>
-          ))}
-        </nav>
-      </div>
+      <Tabs
+        tabs={viewTabs}
+        activeTab={viewMode}
+        onChange={(tabId) => setViewMode(tabId as ViewMode)}
+      />
 
       {/* Overview Tab */}
       {viewMode === 'overview' && (

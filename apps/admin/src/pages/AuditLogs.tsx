@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { getAuditLogs } from '../lib/api';
 import { AuditLog } from '@apartments/shared';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, DataTable, Card, Badge, Input, Select, Button, Skeleton, type Column, SearchIcon, DownloadIcon, XIcon } from '../components';
+import { PageHeader, DataTable, Card, Badge, Input, Select, Button, Skeleton, Alert, type Column, SearchIcon, DownloadIcon, XIcon } from '../components';
 import { downloadCSV, type ExportColumn } from '../utils/export';
 
 export function AuditLogs() {
@@ -67,11 +67,11 @@ export function AuditLogs() {
       'apartments': t('listings.categoryApartments'),
       'houses': t('listings.categoryHouses'),
       'new_construction': t('listings.categoryNewConstruction'),
-      'old_construction': 'Köhnə tikili', // Old construction
+      'old_construction': t('listings.categoryOldConstruction'),
       'commercial': t('listings.categoryCommercial'),
       'garage': t('listings.garage'), // Qaraj
       'office': t('listings.office'), // Ofis
-      'object': 'Obyekt', // Obyekt
+      'object': t('listings.categoryObject'),
       'land': t('listings.categoryLand'),
     };
     return categoryMap[category?.toLowerCase()] || category || '-';
@@ -371,7 +371,9 @@ export function AuditLogs() {
             return (
               <div className="space-y-1 text-xs">
                 <div className="text-gray-900 font-medium">{entityDetails.amount}</div>
-                <div className="text-gray-600">Status: {entityDetails.status}</div>
+                <div className="text-gray-600">
+                  {t('common.status')}: {entityDetails.status}
+                </div>
                 {entityDetails.paymentMethod !== '-' && (
                   <div className="text-gray-500">{entityDetails.paymentMethod}</div>
                 )}
@@ -516,11 +518,7 @@ export function AuditLogs() {
       </Card>
 
       {/* Error State */}
-      {error && (
-        <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-lg">
-          <p className="text-red-700">{error}</p>
-        </div>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {/* Logs Table */}
       <DataTable
@@ -542,4 +540,3 @@ export function AuditLogs() {
     </div>
   );
 }
-

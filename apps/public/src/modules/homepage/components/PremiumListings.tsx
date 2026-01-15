@@ -63,6 +63,7 @@ export function PremiumListings() {
         title="Premium Elanlar"
         viewMoreLink="/listings?promotion=premium"
         viewMoreText="Daha çox"
+        sectionType="premium"
       >
         {listings.map((listing) => (
           <div key={listing.id} className="flex-shrink-0 w-[280px] sm:w-[300px]">

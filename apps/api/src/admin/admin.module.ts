@@ -31,6 +31,8 @@ import {
   Promotion,
   Agency,
   Media,
+  AdminSetting,
+  TaxonomyItem,
 } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
 import { NotificationModule } from '../notifications/notification.module';
@@ -48,6 +50,10 @@ import { PromotionsAdminService } from './services/promotions-admin.service';
 import { PromotionsAdminController } from './controllers/promotions-admin.controller';
 import { NotificationsAdminController } from './controllers/notifications-admin.controller';
 import { ListingsAdminController } from './controllers/listings-admin.controller';
+import { SettingsAdminController } from './controllers/settings-admin.controller';
+import { TaxonomyAdminController } from './controllers/taxonomy-admin.controller';
+import { SettingsAdminService } from './services/settings-admin.service';
+import { TaxonomyAdminService } from './services/taxonomy-admin.service';
 
 @Module({
   imports: [
@@ -78,6 +84,8 @@ import { ListingsAdminController } from './controllers/listings-admin.controller
       Promotion,
       Agency,
       Media,
+      AdminSetting,
+      TaxonomyItem,
     ]),
     forwardRef(() => ListingsModule),
     NotificationModule,
@@ -92,6 +100,8 @@ import { ListingsAdminController } from './controllers/listings-admin.controller
     PromotionsAdminController,
     NotificationsAdminController,
     ListingsAdminController,
+    SettingsAdminController,
+    TaxonomyAdminController,
   ],
   providers: [
     AdminService,
@@ -101,6 +111,8 @@ import { ListingsAdminController } from './controllers/listings-admin.controller
     CmsAdminService,
     UsersAdminService,
     PromotionsAdminService,
+    SettingsAdminService,
+    TaxonomyAdminService,
     AdminGuard,
     PermissionGuard,
   ],

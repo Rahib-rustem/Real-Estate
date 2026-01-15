@@ -33,6 +33,10 @@ import { NSFWDetectionService } from './services/nsfw-detection.service';
 import { ProfanityDetectionService } from './services/profanity-detection.service';
 import { AutoBoostService } from './services/auto-boost.service';
 import { ImageValidationService } from './services/image-validation.service';
+import { TextModerationService } from './services/text-moderation.service';
+import { VideoModerationService } from './services/video-moderation.service';
+import { FreeModerationService } from './services/free-moderation.service';
+import { CloudImageModerationService } from './services/cloud-image-moderation.service';
 
 @Module({
   imports: [
@@ -69,6 +73,10 @@ import { ImageValidationService } from './services/image-validation.service';
     ProfanityDetectionService,
     AutoBoostService,
     ImageValidationService,
+    TextModerationService,
+    VideoModerationService,
+    FreeModerationService,
+    CloudImageModerationService,
   ],
   exports: [
     ListingsService,
@@ -82,6 +90,10 @@ import { ImageValidationService } from './services/image-validation.service';
     ProfanityDetectionService,
     AutoBoostService,
     ImageValidationService,
+    TextModerationService,
+    VideoModerationService,
+    FreeModerationService,
+    CloudImageModerationService,
   ],
 })
 export class ListingsModule {}
