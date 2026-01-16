@@ -8,6 +8,7 @@ import {
   Permission,
   CreateRoleDto,
 } from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { PageHeader, Button, Card, Input, Skeleton, Modal, Checkbox, Alert, EditIcon, PlusIcon, SaveIcon } from '../components';
@@ -52,7 +53,7 @@ export function RolesPermissions() {
       setRoles(rolesData);
       setPermissions(permissionsData);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -111,7 +112,7 @@ export function RolesPermissions() {
       showToast(t('success.created'), 'success');
       await loadData();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -145,7 +146,7 @@ export function RolesPermissions() {
       showToast(t('success.updated'), 'success');
       await loadData();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);

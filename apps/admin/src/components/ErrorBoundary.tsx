@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { ErrorPage } from '../pages/ErrorPage';
+import { logErrorGroup } from '../utils/observability';
 
 interface Props {
   children: ReactNode;
@@ -30,6 +31,7 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     // Log error to error reporting service
     console.error('ErrorBoundary caught an error:', error, errorInfo);
+    logErrorGroup(error, errorInfo.componentStack, 'admin-ui');
     
     // You can also log to an error reporting service here
     // Example: logErrorToService(error, errorInfo);
@@ -59,4 +61,3 @@ export class ErrorBoundary extends Component<Props, State> {
     return this.props.children;
   }
 }
-

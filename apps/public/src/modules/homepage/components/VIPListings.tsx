@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { getVIPListings, ListingResponse } from '@/shared/libs/api';
+import { getVIPListings } from '@/shared/libs/api';
+import { ListingResponse } from '@apartments/shared';
 import { Carousel } from '@/shared/components/carousel';
 import { ListingCard } from '@/shared/components/listings';
 

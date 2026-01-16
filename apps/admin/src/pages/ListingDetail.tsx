@@ -6,6 +6,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { PageHeader, Button, Badge, Card, Input, Modal, Alert, ApproveIcon, RejectIcon, ArrowLeftIcon } from '../components';
+import { getApiErrorMessage } from '../utils/apiError';
 
 export function ListingDetail() {
   const { id } = useParams<{ id: string }>();
@@ -47,8 +48,8 @@ export function ListingDetail() {
       const data = await getListingById(id);
       setListing(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      setError(getApiErrorMessage(err, t('errors.generic')));
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setLoading(false);
     }
@@ -70,7 +71,7 @@ export function ListingDetail() {
       // Remove action from URL
       navigate(`/listings/${id}`, { replace: true });
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setApproving(false);
     }
@@ -97,7 +98,7 @@ export function ListingDetail() {
       // Remove action from URL
       navigate(`/listings/${id}`, { replace: true });
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setRejecting(false);
     }

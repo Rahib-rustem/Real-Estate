@@ -4,8 +4,9 @@ import { redirect } from 'next/navigation';
 export default async function AgencyPage({
   params,
 }: {
-  params: { ownerId: string };
+  params: Promise<{ ownerId: string }>;
 }) {
-  redirect(`/profile/${params.ownerId}`);
+  const { ownerId } = await params;
+  redirect(`/profile/${ownerId}`);
 }
 

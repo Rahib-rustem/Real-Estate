@@ -1,4 +1,4 @@
-import { forwardRef, InputHTMLAttributes } from 'react';
+import { forwardRef, InputHTMLAttributes, useEffect, useRef } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/design-system/utils';
 
@@ -75,6 +75,11 @@ export interface CheckboxProps
    * Custom container className
    */
   containerClassName?: string;
+
+  /**
+   * Indeterminate state (partially selected)
+   */
+  indeterminate?: boolean;
 }
 
 /**
@@ -94,6 +99,20 @@ const CheckIcon = () => (
   </svg>
 );
 
+const IndeterminateIcon = () => (
+  <svg
+    className="absolute inset-0 w-full h-full text-white p-0.5 pointer-events-none"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="3"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+);
+
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
   (
     {
@@ -105,25 +124,48 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       error,
       id,
       disabled,
+      indeterminate,
+      checked,
       ...props
     },
     ref
   ) => {
+    const internalRef = useRef<HTMLInputElement | null>(null);
     const checkboxId = id || `checkbox-${Math.random().toString(36).substr(2, 9)}`;
     const hasError = !!error;
     const currentVariant = hasError ? 'error' : variant;
+
+    // Handle indeterminate state
+    useEffect(() => {
+      const checkbox = internalRef.current;
+      if (checkbox) {
+        checkbox.indeterminate = indeterminate || false;
+      }
+    }, [indeterminate]);
+
+    // Merge refs
+    const setRefs = (element: HTMLInputElement | null) => {
+      (internalRef as React.MutableRefObject<HTMLInputElement | null>).current = element;
+      if (typeof ref === 'function') {
+        ref(element);
+      } else if (ref) {
+        (ref as React.MutableRefObject<HTMLInputElement | null>).current = element;
+      }
+    };
 
     return (
       <div className={cn('flex items-start', containerClassName)}>
         {/* Checkbox Container */}
         <div className="relative flex items-center h-5 mt-0.5">
           <input
-            ref={ref}
+            ref={setRefs}
             type="checkbox"
             id={checkboxId}
             disabled={disabled}
+            checked={checked}
             className={cn(
               checkboxVariants({ variant: currentVariant }),
+              indeterminate && 'bg-primary-600 border-primary-600',
               'peer',
               className
             )}
@@ -137,9 +179,15 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             }
             {...props}
           />
-          <div className="absolute inset-0 pointer-events-none hidden peer-checked:block">
-            <CheckIcon />
-          </div>
+          {indeterminate ? (
+            <div className="absolute inset-0 pointer-events-none">
+              <IndeterminateIcon />
+            </div>
+          ) : (
+            <div className="absolute inset-0 pointer-events-none hidden peer-checked:block">
+              <CheckIcon />
+            </div>
+          )}
         </div>
 
         {/* Label and Description */}

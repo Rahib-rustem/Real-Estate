@@ -1,4 +1,14 @@
-import type { OwnerType, CreateListingFormData } from '../../../types';
+import type { OwnerType, CreateListingFormData } from '../../types';
+import {
+  Modal,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  Button,
+  Input,
+  Alert,
+} from '@/design-system';
+import { Stack } from '@/design-system/layouts';
 
 interface OtpModalProps {
   isOpen: boolean;
@@ -29,78 +39,96 @@ export function OtpModal({
   onVerify,
   onResend,
 }: OtpModalProps) {
-  if (!isOpen) return null;
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onVerify(e);
+  };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-8">
-        {/* Show selected user type info */}
-        {(ownerType || formData.ownerType) && (
-          <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg text-sm mb-4">
-            <p>
-              Siz <strong>{ownerType === 'agent' || formData.ownerType === 'agent' ? 'Vasitəçi (Agent)' : 'Mülkiyyətçi (Owner)'}</strong> olaraq giriş edəcəksiniz
-            </p>
-          </div>
-        )}
+    <Modal isOpen={isOpen} onClose={onClose} size="md">
+      <form onSubmit={handleSubmit}>
+        <ModalHeader>OTP Təsdiqi</ModalHeader>
 
-        <form onSubmit={onVerify} className="space-y-4">
-          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
-            <p className="text-sm mb-2">OTP kodu {mobileNumber} nömrəsinə göndərildi.</p>
-            {receivedOtp && (
-              <div className="mt-2 pt-2 border-t border-green-300">
-                <p className="text-xs text-green-600 mb-1">Development - OTP:</p>
-                <p className="text-2xl font-bold text-green-800 tracking-widest text-center">{receivedOtp}</p>
-              </div>
+        <ModalBody>
+          <Stack gap={4}>
+            {/* User Type Info */}
+            {(ownerType || formData.ownerType) && (
+              <Alert variant="info">
+                Siz{' '}
+                <strong>
+                  {ownerType === 'agent' || formData.ownerType === 'agent'
+                    ? 'Vasitəçi (Agent)'
+                    : 'Mülkiyyətçi (Owner)'}
+                </strong>{' '}
+                olaraq giriş edəcəksiniz
+              </Alert>
             )}
-          </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              OTP Kodu
-            </label>
-            <input
+            {/* Success Message with OTP */}
+            <Alert variant="success">
+              <div>
+                <p className="text-sm mb-2">
+                  OTP kodu <strong>{mobileNumber}</strong> nömrəsinə göndərildi.
+                </p>
+                {receivedOtp && (
+                  <div className="mt-2 pt-2 border-t border-success-300">
+                    <p className="text-xs text-success-600 mb-1">Development rejimi - OTP kodu:</p>
+                    <p className="text-2xl font-bold text-success-800 tracking-widest text-center">
+                      {receivedOtp}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </Alert>
+
+            {/* OTP Input */}
+            <Input
+              label="OTP Kodu"
               type="text"
               maxLength={6}
               value={otp}
               onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-center text-2xl tracking-widest"
               placeholder="000000"
               autoFocus
+              className="text-center text-2xl tracking-widest"
             />
-          </div>
 
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-              {error}
-            </div>
-          )}
+            {/* Error Message */}
+            {error && (
+              <Alert variant="error">{error}</Alert>
+            )}
+          </Stack>
+        </ModalBody>
 
-          <div className="flex gap-3">
-            <button
+        <ModalFooter>
+          <div className="flex gap-3 w-full">
+            <Button
               type="button"
+              variant="outline"
               onClick={onClose}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              className="flex-1"
             >
               Ləğv et
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
               onClick={onResend}
               disabled={loading}
-              className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
               Yenidən göndər
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              disabled={loading}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
+              variant="primary"
+              isLoading={loading}
+              className="flex-1"
             >
               {loading ? 'Gözləyin...' : 'Təsdiqlə'}
-            </button>
+            </Button>
           </div>
-        </form>
-      </div>
-    </div>
+        </ModalFooter>
+      </form>
+    </Modal>
   );
 }

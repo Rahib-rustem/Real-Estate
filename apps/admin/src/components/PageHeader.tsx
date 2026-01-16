@@ -1,9 +1,14 @@
 import React from 'react';
 import { Button } from './Button';
+import { Badge } from './Badge';
+import { useRoutePermission } from './ProtectedRoute';
+import { useI18n } from '../contexts/I18nContext';
 
 interface PageHeaderProps {
   title: string;
   description?: string;
+  meta?: React.ReactNode;
+  showPermissions?: boolean;
   action?: {
     label: string;
     onClick: () => void;
@@ -13,7 +18,14 @@ interface PageHeaderProps {
   breadcrumbs?: Array<{ label: string; href?: string }>;
 }
 
-export function PageHeader({ title, description, action, breadcrumbs }: PageHeaderProps) {
+export function PageHeader({ title, description, meta, showPermissions = true, action, breadcrumbs }: PageHeaderProps) {
+  const { t } = useI18n();
+  const routePermissions = useRoutePermission();
+  const permissionList = routePermissions?.requiredPermission
+    ? Array.isArray(routePermissions.requiredPermission)
+      ? routePermissions.requiredPermission
+      : [routePermissions.requiredPermission]
+    : [];
   return (
     <div className="mb-6">
       {breadcrumbs && breadcrumbs.length > 0 && (
@@ -44,6 +56,21 @@ export function PageHeader({ title, description, action, breadcrumbs }: PageHead
           {description && (
             <p className="mt-2 text-sm text-gray-600">{description}</p>
           )}
+          {(meta || (showPermissions && (routePermissions?.requireSuperAdmin || permissionList.length > 0))) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {showPermissions && routePermissions?.requireSuperAdmin && (
+                <Badge variant="warning" size="sm">
+                  {t('admin.superAdminRequired')}
+                </Badge>
+              )}
+              {showPermissions && permissionList.map((permission) => (
+                <Badge key={permission} variant="info" size="sm">
+                  {permission}
+                </Badge>
+              ))}
+              {meta}
+            </div>
+          )}
         </div>
         {action && (
           <Button
@@ -58,4 +85,3 @@ export function PageHeader({ title, description, action, breadcrumbs }: PageHead
     </div>
   );
 }
-

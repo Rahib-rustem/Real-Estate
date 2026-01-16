@@ -4,6 +4,35 @@ import { useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { requestOtp, verifyOtp } from '@/shared/libs/api';
+import {
+  Button,
+  Input,
+  Alert,
+  Card,
+  CardBody,
+  PhoneInput,
+  Stepper,
+} from '@/design-system';
+import { Container, Stack } from '@/design-system/layouts';
+
+// Icons
+const PhoneIcon = () => (
+  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+  </svg>
+);
+
+const LockIcon = () => (
+  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+  </svg>
+);
+
+const BuildingIcon = () => (
+  <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+  </svg>
+);
 
 export function LoginForm() {
   const router = useRouter();
@@ -20,7 +49,12 @@ export function LoginForm() {
     setLoading(true);
 
     try {
-      const response = await requestOtp(mobileNumber);
+      // Format mobile number
+      const formattedNumber = mobileNumber.startsWith('+994')
+        ? mobileNumber
+        : `+994${mobileNumber}`;
+
+      const response = await requestOtp(formattedNumber);
       if (response.otp) {
         setReceivedOtp(response.otp);
       }
@@ -42,7 +76,11 @@ export function LoginForm() {
     setLoading(true);
 
     try {
-      await verifyOtp(mobileNumber, otp);
+      const formattedNumber = mobileNumber.startsWith('+994')
+        ? mobileNumber
+        : `+994${mobileNumber}`;
+
+      await verifyOtp(formattedNumber, otp);
       router.push('/');
     } catch (err: any) {
       if (err.response?.status === 401) {
@@ -57,166 +95,151 @@ export function LoginForm() {
     }
   };
 
+  const handleBack = () => {
+    setStep('mobile');
+    setOtp('');
+    setReceivedOtp('');
+    setError('');
+  };
+
   return (
-    <div className="min-h-screen bg-warm flex items-center justify-center px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        {/* Logo and Title */}
-        <div className="text-center">
-          <Link href="/" className="inline-flex items-center justify-center space-x-2 mb-6">
-            <div className="w-12 h-12 bg-primary-900 rounded-lg flex items-center justify-center">
-              <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-            </div>
-            <span className="text-2xl font-bold text-primary-900">Daşınmaz Əmlak</span>
-          </Link>
-          <h2 className="text-3xl font-bold text-primary-900">Daxil ol</h2>
-          <p className="mt-2 text-primary-600">Hesabınıza daxil olmaq üçün məlumatlarınızı daxil edin</p>
-        </div>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center px-4 py-12">
+      <Container size="sm">
+        <Stack gap={6} className="w-full max-w-md mx-auto">
+          {/* Logo and Title */}
+          <div className="text-center">
+            <Link href="/" className="inline-flex items-center justify-center gap-2 mb-6">
+              <div className="w-12 h-12 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg shadow-primary-600/30">
+                <BuildingIcon />
+              </div>
+              <span className="text-2xl font-bold text-gray-900">Apartments.az</span>
+            </Link>
+            <h1 className="text-3xl font-bold text-gray-900">Daxil ol</h1>
+            <p className="mt-2 text-gray-600">
+              Hesabınıza daxil olmaq üçün məlumatlarınızı daxil edin
+            </p>
+          </div>
 
-        {/* Login Form */}
-        <div className="bg-white rounded-xl shadow-lg p-8">
-          {step === 'mobile' ? (
-            <form onSubmit={handleMobileSubmit} className="space-y-6">
-              {/* Error Message */}
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                  {error}
-                </div>
+          {/* Steps Indicator */}
+          <div className="px-4">
+            <Stepper activeStep={step === 'mobile' ? 0 : 1}>
+              <Stepper.Step label="Mobil nömrə" description="Nömrənizi daxil edin" />
+              <Stepper.Step label="OTP Təsdiq" description="Kodu daxil edin" />
+            </Stepper>
+          </div>
+
+          {/* Login Form Card */}
+          <Card variant="elevated" className="shadow-xl">
+            <CardBody className="p-8">
+              {step === 'mobile' ? (
+                <form onSubmit={handleMobileSubmit}>
+                  <Stack gap={6}>
+                    {/* Error Message */}
+                    {error && (
+                      <Alert variant="error" dismissible onDismiss={() => setError('')}>
+                        {error}
+                      </Alert>
+                    )}
+
+                    {/* Mobile Number Field */}
+                    <PhoneInput
+                      label="Mobil nömrə"
+                      value={mobileNumber}
+                      onChange={setMobileNumber}
+                      placeholder="(XX) XXX-XX-XX"
+                      required
+                      error={error && !mobileNumber ? 'Mobil nömrə tələb olunur' : undefined}
+                    />
+
+                    {/* Submit Button */}
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      fullWidth
+                      isLoading={loading}
+                    >
+                      {loading ? 'Gözləyin...' : 'OTP göndər'}
+                    </Button>
+                  </Stack>
+                </form>
+              ) : (
+                <form onSubmit={handleOtpSubmit}>
+                  <Stack gap={6}>
+                    {/* Error Message */}
+                    {error && (
+                      <Alert variant="error" dismissible onDismiss={() => setError('')}>
+                        {error}
+                      </Alert>
+                    )}
+
+                    {/* Success Message with OTP */}
+                    <Alert variant="success">
+                      <div>
+                        <p className="text-sm">
+                          OTP kodu <strong>+994{mobileNumber}</strong> nömrəsinə göndərildi.
+                        </p>
+                        {receivedOtp && (
+                          <div className="mt-3 pt-3 border-t border-success-300">
+                            <p className="text-xs text-success-600 mb-1">Development rejimi - OTP kodu:</p>
+                            <p className="text-2xl font-bold text-success-800 tracking-widest text-center">
+                              {receivedOtp}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </Alert>
+
+                    {/* OTP Field */}
+                    <Input
+                      label="OTP Kodu"
+                      type="text"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                      placeholder="000000"
+                      maxLength={6}
+                      required
+                      leftElement={<LockIcon />}
+                      className="text-center text-2xl tracking-widest"
+                    />
+
+                    {/* Submit Button */}
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      fullWidth
+                      isLoading={loading}
+                    >
+                      {loading ? 'Gözləyin...' : 'Daxil ol'}
+                    </Button>
+
+                    {/* Back Button */}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      fullWidth
+                      onClick={handleBack}
+                    >
+                      ← Mobil nömrəni dəyiş
+                    </Button>
+                  </Stack>
+                </form>
               )}
+            </CardBody>
+          </Card>
 
-              {/* Mobile Number Field */}
-              <div>
-                <label htmlFor="mobileNumber" className="block text-sm font-medium text-primary-900 mb-2">
-                  Mobil nömrə
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                    </svg>
-                  </div>
-                  <input
-                    id="mobileNumber"
-                    name="mobileNumber"
-                    type="tel"
-                    required
-                    value={mobileNumber}
-                    onChange={(e) => setMobileNumber(e.target.value)}
-                    className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-green focus:border-transparent"
-                    placeholder="+994501234567"
-                  />
-                </div>
-              </div>
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex justify-center items-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-base font-semibold text-white bg-accent-green hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent-green disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-              >
-                {loading ? (
-                  <>
-                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Gözləyin...
-                  </>
-                ) : (
-                  'OTP göndər'
-                )}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleOtpSubmit} className="space-y-6">
-              {/* Error Message */}
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                  {error}
-                </div>
-              )}
-
-              {/* Success Message with OTP */}
-              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
-                <p className="text-sm mb-2">OTP kodu {mobileNumber} nömrəsinə göndərildi.</p>
-                {receivedOtp && (
-                  <div className="mt-3 pt-3 border-t border-green-300">
-                    <p className="text-xs text-green-600 mb-1">Development rejimi - OTP kodu:</p>
-                    <p className="text-2xl font-bold text-green-800 tracking-widest text-center">{receivedOtp}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* OTP Field */}
-              <div>
-                <label htmlFor="otp" className="block text-sm font-medium text-primary-900 mb-2">
-                  OTP Kodu
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                  </div>
-                  <input
-                    id="otp"
-                    name="otp"
-                    type="text"
-                    required
-                    maxLength={6}
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                    className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-green focus:border-transparent text-center text-2xl tracking-widest"
-                    placeholder="000000"
-                  />
-                </div>
-              </div>
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex justify-center items-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-base font-semibold text-white bg-accent-green hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent-green disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-              >
-                {loading ? (
-                  <>
-                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Gözləyin...
-                  </>
-                ) : (
-                  'Daxil ol'
-                )}
-              </button>
-
-              {/* Back Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  setStep('mobile');
-                  setOtp('');
-                  setReceivedOtp('');
-                  setError('');
-                }}
-                className="w-full text-sm text-primary-600 hover:text-primary-900 transition-colors"
-              >
-                ← Mobil nömrəni dəyiş
-              </button>
-            </form>
-          )}
-        </div>
-
-        {/* Back to Home */}
-        <div className="text-center">
-          <Link href="/" className="text-sm text-primary-600 hover:text-primary-900 transition-colors">
-            Ana səhifəyə qayıt
-          </Link>
-        </div>
-      </div>
+          {/* Back to Home */}
+          <div className="text-center">
+            <Link
+              href="/"
+              className="text-sm text-gray-600 hover:text-primary-600 transition-colors"
+            >
+              Ana səhifəyə qayıt
+            </Link>
+          </div>
+        </Stack>
+      </Container>
     </div>
   );
 }
-

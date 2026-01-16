@@ -31,7 +31,7 @@ export const ListingTypeDropdown = ({
     <div className="relative z-[120]">
       <button
         onClick={() => {
-          setShowListingType((v) => !v);
+          setShowListingType(!showListingType);
           setShowCategory(false);
           setShowRooms(false);
           setShowPrice(false);
@@ -51,8 +51,8 @@ export const ListingTypeDropdown = ({
             <button
               className={`w-full text-left px-4 py-3 hover:bg-gray-50 ${filter.listingType === 'sale' ? 'text-primary-900 font-semibold' : ''}`}
               onClick={() => {
-                const newFilter = { ...filter, listingType: 'sale' };
-                setFilter(newFilter);
+                const newFilter = { ...filter, listingType: 'sale' as const };
+                setFilter(() => newFilter);
                 setListingTypeFilter('sale');
                 setShowListingType(false);
                 updateUrl(newFilter, 'sale');
@@ -63,8 +63,8 @@ export const ListingTypeDropdown = ({
             <button
               className={`w-full text-left px-4 py-3 hover:bg-gray-50 ${filter.listingType === 'rent' ? 'text-primary-900 font-semibold' : ''}`}
               onClick={() => {
-                const newFilter = { ...filter, listingType: 'rent' };
-                setFilter(newFilter);
+                const newFilter = { ...filter, listingType: 'rent' as const };
+                setFilter(() => newFilter);
                 setListingTypeFilter('rent');
                 setShowListingType(false);
                 updateUrl(newFilter, 'rent');

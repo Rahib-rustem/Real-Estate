@@ -11,12 +11,13 @@ export const revalidate = 0;
 export default async function ListingPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
   let listing: ListingResponse | null = null;
 
   try {
-    listing = await getListing(params.id);
+    listing = await getListing(id);
   } catch (err) {
     console.error(err);
     notFound();
@@ -38,11 +39,12 @@ export default async function ListingPage({
 export async function generateMetadata({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }): Promise<Metadata> {
+  const { id } = await params;
   // Use skipViewCount to prevent incrementing view count for metadata generation
   try {
-    const listing = await getListing(params.id, true); // Skip view count increment
+    const listing = await getListing(id, true); // Skip view count increment
     return {
       title: `${listing.title} - Apartments`,
       description: listing.description?.substring(0, 160) || '',

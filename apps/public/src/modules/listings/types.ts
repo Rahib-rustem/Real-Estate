@@ -11,7 +11,7 @@ export type FilterState = {
   minPrice?: number;
   maxPrice?: number;
   rooms?: (number | '5+')[];
-  sortBy?: 'createdAt' | 'price';
+  sortBy?: 'createdAt' | 'price' | 'area' | 'pricePerSquareMeter';
   sortOrder?: 'asc' | 'desc';
   district?: string;
   metroStationIds?: string[]; // Array of metro station IDs

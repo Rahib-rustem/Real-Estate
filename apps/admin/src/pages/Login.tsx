@@ -5,6 +5,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import * as api from '../lib/api';
 import { Alert, Button, Card, Input } from '../components';
+import { getApiErrorMessage } from '../utils/apiError';
 
 export function Login() {
   const { t } = useI18n();
@@ -52,7 +53,7 @@ export function Login() {
       await login(mobileNumber, password);
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -72,7 +73,7 @@ export function Login() {
         setError(null);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setForgotPasswordLoading(false);
     }
@@ -110,7 +111,7 @@ export function Login() {
       setConfirmNewPassword('');
       setError(null);
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setResetPasswordLoading(false);
     }

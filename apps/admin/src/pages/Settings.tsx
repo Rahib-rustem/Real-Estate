@@ -3,6 +3,7 @@ import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
 import { getAdminSettings, updateAdminSettings, type AdminSettingsPayload } from '../lib/api';
 import { PageHeader, Card, CardHeader, CardTitle, CardContent, Tabs, Input, Select, Checkbox, Button, ImageUpload, Alert, Skeleton } from '../components';
+import { getApiErrorMessage } from '../utils/apiError';
 
 type SettingsTab = 'general' | 'branding' | 'notifications' | 'security';
 
@@ -77,7 +78,10 @@ export function Settings() {
           }
           setWarning(t('admin.settingsApiUnavailable'));
         } else {
-          setError(t('errors.generic'));
+          const message = getApiErrorMessage(err, t('errors.generic'));
+          if (message) {
+            setError(message);
+          }
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -123,8 +127,11 @@ export function Settings() {
         }
       }
     } catch (err: any) {
-      setError(t('errors.generic'));
-      showToast(t('errors.generic'), 'error');
+      const message = getApiErrorMessage(err, t('errors.generic'));
+      if (message) {
+        setError(message);
+        showToast(message, 'error');
+      }
     } finally {
       setSaving(false);
     }

@@ -9,6 +9,8 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
   isLoading?: boolean;
+  disabledReason?: string;
+  ariaLabel?: string;
   children?: React.ReactNode;
 }
 
@@ -32,6 +34,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
   icon,
   iconPosition = 'left',
   isLoading = false,
+  disabledReason,
+  ariaLabel,
   children,
   className = '',
   disabled,
@@ -56,12 +60,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
 
   // If only icon is provided (no children), make it icon-only button
   const isIconOnly = !children && icon;
+  const resolvedTitle = disabled && disabledReason ? disabledReason : props.title;
 
   return (
     <button
       className={combinedStyles}
       disabled={disabled || isLoading}
-      title={isIconOnly && typeof icon === 'object' ? undefined : undefined}
+      title={resolvedTitle}
+      aria-label={ariaLabel}
       ref={ref}
       {...props}
     >

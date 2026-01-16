@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   getAllAdminUsersWithRoles,
   getAllRoles,
@@ -13,9 +13,11 @@ import {
   Permission,
   CreateAdminUserWithRoleDto,
 } from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
 import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, Checkbox, Radio, Alert, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon, XIcon } from '../components';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 
 export function AdminUsers() {
   const { t } = useI18n();
@@ -24,7 +26,7 @@ export function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const deleteModal = useConfirmModal();
   const [selectedAdmin, setSelectedAdmin] = useState<AdminUserWithRole | null>(null);
   const [editFormData, setEditFormData] = useState<{
     profileData: { firstName: string; lastName: string; email: string };
@@ -85,7 +87,7 @@ export function AdminUsers() {
       setRoles(rolesData);
       setPermissions(permissionsData);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -159,7 +161,7 @@ export function AdminUsers() {
           });
           roleId = newRole.id;
         } catch (err: any) {
-          const errorMessage = err.response?.data?.message || t('errors.generic');
+          const errorMessage = getApiErrorMessage(err, t('errors.generic'));
           setError(errorMessage);
           return;
         }
@@ -197,7 +199,7 @@ export function AdminUsers() {
       showToast(t('success.created'), 'success');
       await loadData();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       // Don't show toast when modal is open - error is shown in modal
       console.error(err);
@@ -256,7 +258,7 @@ export function AdminUsers() {
           });
           roleId = newRole.id;
         } catch (err: any) {
-          const errorMessage = err.response?.data?.message || t('errors.generic');
+          const errorMessage = getApiErrorMessage(err, t('errors.generic'));
           setError(errorMessage);
           return;
         }
@@ -294,7 +296,7 @@ export function AdminUsers() {
       showToast(t('success.updated'), 'success');
       await loadData();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       console.error(err);
     }
@@ -306,12 +308,12 @@ export function AdminUsers() {
     try {
       setError(null);
       await deleteAdminUser(selectedAdmin.id);
-      setShowDeleteModal(false);
+      deleteModal.close();
       setSelectedAdmin(null);
       showToast(t('success.deleted'), 'success');
       await loadData();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -321,18 +323,10 @@ export function AdminUsers() {
   function handleDeleteClick(admin: AdminUserWithRole) {
     setSelectedAdmin(admin);
     setError(null);
-    setShowDeleteModal(true);
+    deleteModal.open();
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">{t('common.loading')}</div>
-      </div>
-    );
-  }
-
-  const columns: Column<AdminUserWithRole>[] = [
+  const columns: Column<AdminUserWithRole>[] = useMemo(() => [
     {
       key: 'profileData',
       label: t('admin.user'),
@@ -432,7 +426,15 @@ export function AdminUsers() {
         </div>
       ),
     },
-  ];
+  ], [t, handleEdit, handleDeleteClick]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-lg text-gray-600">{t('common.loading')}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6">
@@ -447,17 +449,19 @@ export function AdminUsers() {
         }}
       />
 
-      {error && !showCreateModal && !showEditModal && !showDeleteModal && (
-        <Alert variant="error">{error}</Alert>
-      )}
-
       <DataTable
         columns={columns}
         data={adminUsers}
         loading={loading}
+        error={error}
+        onRetry={loadData}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-admin-users"
+        virtualize={true}
+        showLastUpdated={true}
         emptyTitle={t('admin.noAdminUsers')}
         emptyDescription={t('admin.noAdminUsersDescription')}
       />
@@ -873,11 +877,11 @@ export function AdminUsers() {
       )}
 
       {/* Delete Confirmation Modal */}
-      {showDeleteModal && selectedAdmin && (
+      {deleteModal.isOpen && selectedAdmin && (
         <ConfirmModal
-          isOpen={showDeleteModal}
+          isOpen={deleteModal.isOpen}
           onClose={() => {
-            setShowDeleteModal(false);
+            deleteModal.close();
             setError(null);
             setSelectedAdmin(null);
           }}

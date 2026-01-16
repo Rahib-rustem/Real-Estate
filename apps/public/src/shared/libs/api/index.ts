@@ -372,6 +372,7 @@ export interface ListingNotification {
   rejectionReason: string | null;
   updatedAt: string;
   createdAt: string;
+  sortDate?: number; // Timestamp for sorting notifications
 }
 
 export async function getListingNotifications(): Promise<ListingNotification[]> {

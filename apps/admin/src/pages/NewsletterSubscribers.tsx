@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import * as api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { ConfirmModal, Button, DataTable, PageHeader, Badge, Card, Input, Checkbox, Alert, ApproveIcon, DeleteIcon, RefreshIcon } from '../components';
+import { ConfirmModal, Button, DataTable, PageHeader, Badge, Card, Input, Checkbox, ApproveIcon, DeleteIcon, RefreshIcon } from '../components';
 import type { Column } from '../components/DataTable';
+import { useConfirmModal } from '../hooks/useConfirmModal';
+import { getApiErrorMessage } from '../utils/apiError';
 
 interface NewsletterSubscriber {
   id: string;
@@ -33,8 +35,8 @@ export function NewsletterSubscribers() {
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeOnly, setActiveOnly] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showApproveModal, setShowApproveModal] = useState(false);
+  const deleteModal = useConfirmModal();
+  const approveModal = useConfirmModal();
   const [selectedSubscriber, setSelectedSubscriber] = useState<NewsletterSubscriber | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
@@ -51,7 +53,8 @@ export function NewsletterSubscribers() {
       const response = await api.getNewsletterSubscribers(activeOnly);
       setSubscribers(response);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('admin.failedToLoadSubscribers');
+      const errorMessage = getApiErrorMessage(err, t('admin.failedToLoadSubscribers'));
+      if (!errorMessage) return;
       setError(errorMessage);
       showToast(errorMessage, 'error');
     } finally {
@@ -75,13 +78,15 @@ export function NewsletterSubscribers() {
       setDeleting(true);
       await api.deleteNewsletterSubscriber(selectedSubscriber.id);
       showToast(t('admin.subscriberDeleted'), 'success');
-      setShowDeleteModal(false);
+      deleteModal.close();
       setSelectedSubscriber(null);
       loadSubscribers();
       loadStats();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('admin.failedToDeleteSubscriber');
-      showToast(errorMessage, 'error');
+      const errorMessage = getApiErrorMessage(err, t('admin.failedToDeleteSubscriber'));
+      if (errorMessage) {
+        showToast(errorMessage, 'error');
+      }
     } finally {
       setDeleting(false);
     }
@@ -94,19 +99,21 @@ export function NewsletterSubscribers() {
       setApprovingId(selectedSubscriber.id);
       await api.approveNewsletterSubscriber(selectedSubscriber.id);
       showToast(t('admin.subscriberApproved'), 'success');
-      setShowApproveModal(false);
+      approveModal.close();
       setSelectedSubscriber(null);
       loadSubscribers();
       loadStats();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('admin.failedToApproveSubscriber');
-      showToast(errorMessage, 'error');
+      const errorMessage = getApiErrorMessage(err, t('admin.failedToApproveSubscriber'));
+      if (errorMessage) {
+        showToast(errorMessage, 'error');
+      }
     } finally {
       setApprovingId(null);
     }
   };
 
-  const columns: Column<NewsletterSubscriber>[] = [
+  const columns: Column<NewsletterSubscriber>[] = useMemo(() => [
     {
       key: 'email',
       label: t('admin.email'),
@@ -148,7 +155,7 @@ export function NewsletterSubscribers() {
               size="sm"
               onClick={() => {
                 setSelectedSubscriber(subscriber);
-                setShowApproveModal(true);
+                approveModal.open();
               }}
               disabled={approvingId === subscriber.id}
               icon={<ApproveIcon className="w-4 h-4" />}
@@ -156,21 +163,21 @@ export function NewsletterSubscribers() {
               {t('admin.approve')}
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSelectedSubscriber(subscriber);
-              setShowDeleteModal(true);
-            }}
-            icon={<DeleteIcon className="w-4 h-4" />}
-          >
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSelectedSubscriber(subscriber);
+                deleteModal.open();
+              }}
+              icon={<DeleteIcon className="w-4 h-4" />}
+            >
             {t('admin.delete')}
           </Button>
         </div>
       ),
     },
-  ];
+  ], [t, approvingId]);
 
   return (
     <div className="space-y-6">
@@ -265,28 +272,29 @@ export function NewsletterSubscribers() {
         </div>
       </Card>
 
-      {/* Error State */}
-      {error && (
-        <Alert variant="error">{error}</Alert>
-      )}
-
       {/* Subscribers Table */}
       <DataTable
         columns={columns}
         data={subscribers}
         loading={loading}
+        error={error}
+        onRetry={loadSubscribers}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('admin.searchByEmail')}
+        enableSavedViews={true}
+        viewStorageKey="admin-newsletter-subscribers"
+        virtualize={true}
+        showLastUpdated={true}
         emptyTitle={t('admin.noSubscribersFound')}
         emptyDescription={searchTerm ? t('admin.tryAdjustingSearch') : t('admin.noSubscribersAdded')}
       />
 
       {/* Approve Confirmation Modal */}
       <ConfirmModal
-        isOpen={showApproveModal}
+        isOpen={approveModal.isOpen}
         onClose={() => {
-          setShowApproveModal(false);
+          approveModal.close();
           setSelectedSubscriber(null);
         }}
         onConfirm={handleApprove}
@@ -313,9 +321,9 @@ export function NewsletterSubscribers() {
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal
-        isOpen={showDeleteModal}
+        isOpen={deleteModal.isOpen}
         onClose={() => {
-          setShowDeleteModal(false);
+          deleteModal.close();
           setSelectedSubscriber(null);
         }}
         onConfirm={handleDelete}

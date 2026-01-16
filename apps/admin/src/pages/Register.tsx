@@ -1,7 +1,9 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useI18n } from '../contexts/I18nContext';
 import * as api from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { Alert, Button, Card, Input } from '../components';
 
 export function Register() {
@@ -14,6 +16,7 @@ export function Register() {
   const [error, setError] = useState<string | null>(null);
 
   const { login, isAuthenticated, isLoading } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
 
   // Redirect if already authenticated
@@ -63,7 +66,8 @@ export function Register() {
       // Redirect to dashboard
       navigate('/', { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.message || t('auth.registrationFailed'));
+      const message = getApiErrorMessage(err, t('auth.registrationFailed'));
+      setError(message || null);
     } finally {
       setLoading(false);
     }

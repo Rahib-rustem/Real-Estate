@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   getAllCMSPages,
   createCMSPage,
@@ -22,8 +22,10 @@ import {
   SMSTemplate,
 } from '../lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
+import { getApiErrorMessage } from '../utils/apiError';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Modal, Input, Tabs, Checkbox, type Column, type Tab, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, Modal, Input, Tabs, Checkbox, Alert, type Column, type Tab, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 
 type TabType = 'pages' | 'banners' | 'email' | 'sms';
 
@@ -64,6 +66,7 @@ function PagesManagement() {
   const { t } = useI18n();
   const [pages, setPages] = useState<CMSPage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [editingPage, setEditingPage] = useState<CMSPage | null>(null);
 
@@ -74,10 +77,11 @@ function PagesManagement() {
   const fetchPages = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await getAllCMSPages({ limit: 100 });
       setPages(response.data);
     } catch (error) {
-      console.error('Error fetching pages:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -89,12 +93,11 @@ function PagesManagement() {
       await deleteCMSPage(id);
       fetchPages();
     } catch (error) {
-      console.error('Error deleting page:', error);
-        alert(t('admin.failedToDeletePage'));
+      setError(getApiErrorMessage(error, t('admin.failedToDeletePage')));
     }
   };
 
-  const columns: Column<CMSPage>[] = [
+  const columns: Column<CMSPage>[] = useMemo(() => [
     {
       key: 'slug',
       label: t('admin.slug'),
@@ -138,7 +141,7 @@ function PagesManagement() {
         </div>
       ),
     },
-  ];
+  ], [t, handleDelete]);
 
   return (
     <div className="space-y-4">
@@ -154,33 +157,30 @@ function PagesManagement() {
         </Button>
       </div>
 
-      {loading ? (
-        <Skeleton variant="table" rows={5} columns={5} />
-      ) : pages.length === 0 ? (
-        <EmptyState
-          title={t('admin.noPagesFound')}
-          description={t('admin.createFirstPage')}
-          action={
-            <Button onClick={() => {
-              setEditingPage(null);
-                        setShowModal(true);
-            }}>
-              {t('admin.createPage')}
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={pages}
-          loading={loading}
-          filterable={true}
-          searchable={true}
-          searchPlaceholder={t('common.search')}
-          emptyTitle={t('admin.noPagesFound')}
-          emptyDescription={t('admin.createFirstPage')}
-        />
-      )}
+      <DataTable
+        columns={columns}
+        data={pages}
+        loading={loading}
+        error={error}
+        onRetry={fetchPages}
+        filterable={true}
+        searchable={true}
+        searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-cms-pages"
+        virtualize={true}
+        showLastUpdated={true}
+        emptyTitle={t('admin.noPagesFound')}
+        emptyDescription={t('admin.createFirstPage')}
+        emptyAction={
+          <Button onClick={() => {
+            setEditingPage(null);
+            setShowModal(true);
+          }}>
+            {t('admin.createPage')}
+          </Button>
+        }
+      />
 
       {showModal && (
         <PageModal
@@ -209,6 +209,7 @@ function PageModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     slug: page?.slug || '',
     titleAz: page?.titleAz || '',
@@ -220,6 +221,7 @@ function PageModal({
     status: page?.status || 'draft',
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [activeLanguage, setActiveLanguage] = useState<Language>('az');
 
   const hasContent = (lang: Language, field: 'title' | 'content') => {
@@ -240,6 +242,7 @@ function PageModal({
   ) => {
     e?.preventDefault();
     setLoading(true);
+    setError(null);
     try {
       if (page) {
         await updateCMSPage(page.id, formData);
@@ -248,8 +251,7 @@ function PageModal({
       }
       onSuccess();
     } catch (error) {
-      console.error('Error saving page:', error);
-      alert(t('admin.failedToSavePage'));
+      setError(getApiErrorMessage(error, t('admin.failedToSavePage')));
     } finally {
       setLoading(false);
     }
@@ -273,6 +275,7 @@ function PageModal({
       }
     >
       <form onSubmit={handleSubmit} className="space-y-6">
+        {error && <Alert variant="error">{error}</Alert>}
         <Input
           label="Slug"
           type="text"
@@ -370,8 +373,9 @@ function BannersManagement() {
   const { t } = useI18n();
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const deleteModal = useConfirmModal();
   const [deletingBanner, setDeletingBanner] = useState<Banner | null>(null);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
 
@@ -382,10 +386,11 @@ function BannersManagement() {
   const fetchBanners = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await getAllBanners({ limit: 100 });
       setBanners(response.data);
     } catch (error) {
-      console.error('Error fetching banners:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -396,14 +401,14 @@ function BannersManagement() {
     try {
       await deleteBanner(deletingBanner.id);
       fetchBanners();
-      setShowDeleteModal(false);
+      deleteModal.close();
       setDeletingBanner(null);
     } catch (error) {
-      console.error('Error deleting banner:', error);
+      setError(getApiErrorMessage(error, t('admin.failedToDeleteBanner')));
     }
   };
 
-  const columns: Column<Banner>[] = [
+  const columns: Column<Banner>[] = useMemo(() => [
     {
       key: 'titleAz',
       label: t('admin.title'),
@@ -458,7 +463,7 @@ function BannersManagement() {
             icon={<DeleteIcon className="w-4 h-4" />}
             onClick={() => {
               setDeletingBanner(banner);
-              setShowDeleteModal(true);
+              deleteModal.open();
             }}
           >
             {t('common.delete')}
@@ -466,7 +471,7 @@ function BannersManagement() {
         </div>
       ),
     },
-  ];
+  ], [t]);
 
   return (
     <Card padding="md">
@@ -483,23 +488,22 @@ function BannersManagement() {
         </Button>
       </div>
 
-      {loading ? (
-        <Skeleton variant="table" rows={5} columns={5} />
-      ) : banners.length === 0 ? (
-        <EmptyState
-          title={t('common.noData')}
-          description={t('admin.noBannersFound')}
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={banners}
-          loading={loading}
-          filterable={true}
-          searchable={true}
-          searchPlaceholder={t('common.search')}
-        />
-      )}
+      <DataTable
+        columns={columns}
+        data={banners}
+        loading={loading}
+        error={error}
+        onRetry={fetchBanners}
+        filterable={true}
+        searchable={true}
+        searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-cms-banners"
+        virtualize={true}
+        showLastUpdated={true}
+        emptyTitle={t('common.noData')}
+        emptyDescription={t('admin.noBannersFound')}
+      />
 
       {showModal && (
         <BannerModal
@@ -517,9 +521,9 @@ function BannersManagement() {
       )}
 
       <ConfirmModal
-        isOpen={showDeleteModal}
+        isOpen={deleteModal.isOpen}
         onClose={() => {
-          setShowDeleteModal(false);
+          deleteModal.close();
           setDeletingBanner(null);
         }}
         onConfirm={handleDelete}
@@ -544,17 +548,19 @@ function BannerModal({ banner, onClose, onSuccess }: { banner: Banner | null; on
     priority: banner?.priority || 0,
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (
     e?: React.FormEvent<HTMLFormElement> | React.MouseEvent<HTMLButtonElement>,
   ) => {
     e?.preventDefault();
     setLoading(true);
+    setError(null);
     try {
       banner ? await updateBanner(banner.id, formData) : await createBanner(formData);
       onSuccess();
     } catch (error) {
-      console.error('Error saving banner:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -578,6 +584,7 @@ function BannerModal({ banner, onClose, onSuccess }: { banner: Banner | null; on
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <Alert variant="error">{error}</Alert>}
         <Input
           label={`${t('admin.title')} (AZ) *`}
           type="text"
@@ -635,8 +642,9 @@ function EmailTemplatesManagement() {
   const { t } = useI18n();
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const deleteModal = useConfirmModal();
   const [deletingTemplate, setDeletingTemplate] = useState<EmailTemplate | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
 
@@ -647,10 +655,11 @@ function EmailTemplatesManagement() {
   const fetchTemplates = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await getAllEmailTemplates({ limit: 100 });
       setTemplates(response.data);
     } catch (error) {
-      console.error('Error:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -661,14 +670,14 @@ function EmailTemplatesManagement() {
     try {
       await deleteEmailTemplate(deletingTemplate.id);
       fetchTemplates();
-      setShowDeleteModal(false);
+      deleteModal.close();
       setDeletingTemplate(null);
     } catch (error) {
-      console.error('Error deleting template:', error);
+      setError(getApiErrorMessage(error, t('admin.failedToDeleteTemplate')));
     }
   };
 
-  const columns: Column<EmailTemplate>[] = [
+  const columns: Column<EmailTemplate>[] = useMemo(() => [
     {
       key: 'name',
       label: t('common.name'),
@@ -725,7 +734,7 @@ function EmailTemplatesManagement() {
             icon={<DeleteIcon className="w-4 h-4" />}
             onClick={() => {
               setDeletingTemplate(template);
-              setShowDeleteModal(true);
+              deleteModal.open();
             }}
           >
             {t('common.delete')}
@@ -733,7 +742,7 @@ function EmailTemplatesManagement() {
         </div>
       ),
     },
-  ];
+  ], [t]);
 
   return (
     <Card padding="md">
@@ -750,23 +759,22 @@ function EmailTemplatesManagement() {
         </Button>
         </div>
 
-      {loading ? (
-        <Skeleton variant="table" rows={5} columns={6} />
-      ) : templates.length === 0 ? (
-        <EmptyState
-          title={t('common.noData')}
-          description={t('admin.noEmailTemplatesFound')}
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={templates}
-          loading={loading}
-          filterable={true}
-          searchable={true}
-          searchPlaceholder={t('common.search')}
-        />
-      )}
+      <DataTable
+        columns={columns}
+        data={templates}
+        loading={loading}
+        error={error}
+        onRetry={fetchTemplates}
+        filterable={true}
+        searchable={true}
+        searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-cms-email-templates"
+        virtualize={true}
+        showLastUpdated={true}
+        emptyTitle={t('common.noData')}
+        emptyDescription={t('admin.noEmailTemplatesFound')}
+      />
 
       {showModal && (
         <EmailTemplateModal
@@ -784,9 +792,9 @@ function EmailTemplatesManagement() {
       )}
 
       <ConfirmModal
-        isOpen={showDeleteModal}
+        isOpen={deleteModal.isOpen}
         onClose={() => {
-          setShowDeleteModal(false);
+          deleteModal.close();
           setDeletingTemplate(null);
         }}
         onConfirm={handleDelete}
@@ -810,17 +818,19 @@ function EmailTemplateModal({ template, onClose, onSuccess }: { template: EmailT
     isActive: template?.isActive ?? true,
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (
     e?: React.FormEvent<HTMLFormElement> | React.MouseEvent<HTMLButtonElement>,
   ) => {
     e?.preventDefault();
     setLoading(true);
+    setError(null);
     try {
       template ? await updateEmailTemplate(template.id, formData) : await createEmailTemplate(formData);
       onSuccess();
     } catch (error) {
-      console.error('Error saving template:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -844,6 +854,7 @@ function EmailTemplateModal({ template, onClose, onSuccess }: { template: EmailT
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <Alert variant="error">{error}</Alert>}
         <Input
           label={`${t('common.name')} *`}
           type="text"
@@ -893,8 +904,9 @@ function SMSTemplatesManagement() {
   const { t } = useI18n();
   const [templates, setTemplates] = useState<SMSTemplate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const deleteModal = useConfirmModal();
   const [deletingTemplate, setDeletingTemplate] = useState<SMSTemplate | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<SMSTemplate | null>(null);
 
@@ -905,10 +917,11 @@ function SMSTemplatesManagement() {
   const fetchTemplates = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await getAllSMSTemplates({ limit: 100 });
       setTemplates(response.data);
     } catch (error) {
-      console.error('Error:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -919,14 +932,14 @@ function SMSTemplatesManagement() {
     try {
       await deleteSMSTemplate(deletingTemplate.id);
       fetchTemplates();
-      setShowDeleteModal(false);
+      deleteModal.close();
       setDeletingTemplate(null);
     } catch (error) {
-      console.error('Error deleting template:', error);
+      setError(getApiErrorMessage(error, t('admin.failedToDeleteTemplate')));
     }
   };
 
-  const columns: Column<SMSTemplate>[] = [
+  const columns: Column<SMSTemplate>[] = useMemo(() => [
     {
       key: 'name',
       label: t('common.name'),
@@ -986,7 +999,7 @@ function SMSTemplatesManagement() {
             icon={<DeleteIcon className="w-4 h-4" />}
             onClick={() => {
               setDeletingTemplate(template);
-              setShowDeleteModal(true);
+              deleteModal.open();
             }}
           >
             {t('common.delete')}
@@ -994,7 +1007,7 @@ function SMSTemplatesManagement() {
         </div>
       ),
     },
-  ];
+  ], [t]);
 
   return (
     <Card padding="md">
@@ -1011,23 +1024,22 @@ function SMSTemplatesManagement() {
         </Button>
         </div>
 
-      {loading ? (
-        <Skeleton variant="table" rows={5} columns={6} />
-      ) : templates.length === 0 ? (
-        <EmptyState
-          title={t('common.noData')}
-          description={t('admin.noSMSTemplatesFound')}
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={templates}
-          loading={loading}
-          filterable={true}
-          searchable={true}
-          searchPlaceholder={t('common.search')}
-        />
-      )}
+      <DataTable
+        columns={columns}
+        data={templates}
+        loading={loading}
+        error={error}
+        onRetry={fetchTemplates}
+        filterable={true}
+        searchable={true}
+        searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-cms-sms-templates"
+        virtualize={true}
+        showLastUpdated={true}
+        emptyTitle={t('common.noData')}
+        emptyDescription={t('admin.noSMSTemplatesFound')}
+      />
 
       {showModal && (
         <SMSTemplateModal
@@ -1045,9 +1057,9 @@ function SMSTemplatesManagement() {
       )}
 
       <ConfirmModal
-        isOpen={showDeleteModal}
+        isOpen={deleteModal.isOpen}
         onClose={() => {
-          setShowDeleteModal(false);
+          deleteModal.close();
           setDeletingTemplate(null);
         }}
         onConfirm={handleDelete}
@@ -1070,17 +1082,19 @@ function SMSTemplateModal({ template, onClose, onSuccess }: { template: SMSTempl
     isActive: template?.isActive ?? true,
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (
     e?: React.FormEvent<HTMLFormElement> | React.MouseEvent<HTMLButtonElement>,
   ) => {
     e?.preventDefault();
     setLoading(true);
+    setError(null);
     try {
       template ? await updateSMSTemplate(template.id, formData) : await createSMSTemplate(formData);
       onSuccess();
     } catch (error) {
-      console.error('Error saving template:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -1104,6 +1118,7 @@ function SMSTemplateModal({ template, onClose, onSuccess }: { template: SMSTempl
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <Alert variant="error">{error}</Alert>}
         <Input
           label={`${t('common.name')} *`}
           type="text"

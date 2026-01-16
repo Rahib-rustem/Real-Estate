@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useId, useRef } from 'react';
 import { Button } from './Button';
 import { useI18n } from '../contexts/I18nContext';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 export type ModalType = 'approve' | 'delete' | 'warning' | 'info';
 
@@ -73,6 +74,9 @@ export function ConfirmModal({
   details,
 }: ConfirmModalProps) {
   const { t } = useI18n();
+  const titleId = useId();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  useModalA11y(isOpen, onClose, containerRef);
   if (!isOpen) return null;
 
   const config = modalConfig[type];
@@ -85,14 +89,20 @@ export function ConfirmModal({
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4 border border-gray-200/50 animate-in zoom-in-95 duration-200">
+      <div
+        ref={containerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4 border border-gray-200/50 animate-in zoom-in-95 duration-200"
+      >
         <div className="p-6">
           <div className="flex items-center gap-4 mb-6">
             <div className={`w-12 h-12 ${config.iconBg} rounded-full flex items-center justify-center flex-shrink-0 ${config.iconColor}`}>
               {config.icon}
             </div>
             <div className="flex-1">
-              <h3 className="text-xl font-bold text-gray-900">{title}</h3>
+              <h3 id={titleId} className="text-xl font-bold text-gray-900">{title}</h3>
               <p className="text-sm text-gray-500 mt-1">{message}</p>
             </div>
           </div>

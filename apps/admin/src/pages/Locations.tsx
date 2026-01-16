@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   getAllCities,
   getAllDistricts,
@@ -19,11 +19,13 @@ import {
   District,
   Township,
 } from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { usePermissions } from '../hooks/usePermissions';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 import { useI18n } from '../contexts/I18nContext';
 import { GooglePlacesAutocomplete } from '../components/GooglePlacesAutocomplete';
 import { ToastContainer, Toast, ToastType } from '../components/Toast';
-import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, EmptyState, Skeleton, Modal, Tabs, Alert, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, Modal, Tabs, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
 
 export function Locations() {
   const { t } = useI18n();
@@ -54,7 +56,7 @@ export function Locations() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const deleteModal = useConfirmModal();
   const [deletingItem, setDeletingItem] = useState<{ type: 'city' | 'district' | 'township'; id: string; name: string } | null>(null);
 
   const showToast = (message: string, type: ToastType) => {
@@ -110,7 +112,7 @@ export function Locations() {
       const data = await getAllCities();
       setCities(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -122,7 +124,7 @@ export function Locations() {
       const data = await getAllDistricts();
       setDistricts(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -135,7 +137,7 @@ export function Locations() {
       const data = await getDistrictsByCity(selectedCity.id);
       setDistricts(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -147,7 +149,7 @@ export function Locations() {
       const data = await getAllTownships();
       setTownships(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -160,7 +162,7 @@ export function Locations() {
       const data = await getTownshipsByDistrict(selectedDistrict.id);
       setTownships(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -173,7 +175,7 @@ export function Locations() {
       const data = await getTownshipsByCity(selectedCity.id);
       setTownships(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -195,7 +197,7 @@ export function Locations() {
       await loadAllDistricts();
       await loadAllTownships();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -224,7 +226,8 @@ export function Locations() {
       }
     } catch (err: any) {
       console.error('Update city error:', err);
-        const errorMessage = err.response?.data?.message || err.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
+      if (!errorMessage) return;
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -234,7 +237,7 @@ export function Locations() {
     const city = cities.find(c => c.id === cityId);
     if (!city) return;
     setDeletingItem({ type: 'city', id: cityId, name: city.name });
-    setShowDeleteModal(true);
+    deleteModal.open();
   };
 
   const confirmDelete = async () => {
@@ -249,13 +252,13 @@ export function Locations() {
         await deleteTownship(deletingItem.id);
       }
       showToast(t('success.deleted'), 'success');
-      setShowDeleteModal(false);
+      deleteModal.close();
       setDeletingItem(null);
       await loadCities();
       await loadAllDistricts();
       await loadAllTownships();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -291,7 +294,7 @@ export function Locations() {
       // Reload townships
       await loadAllTownships();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -329,7 +332,8 @@ export function Locations() {
       }
     } catch (err: any) {
       console.error('Update district error:', err);
-        const errorMessage = err.response?.data?.message || err.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
+      if (!errorMessage) return;
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -339,7 +343,7 @@ export function Locations() {
     const district = districts.find(d => d.id === districtId);
     if (!district) return;
     setDeletingItem({ type: 'district', id: districtId, name: district.name });
-    setShowDeleteModal(true);
+    deleteModal.open();
   };
 
   const handleCreateTownship = async () => {
@@ -374,7 +378,7 @@ export function Locations() {
         await loadAllTownships();
       }
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
     }
@@ -415,16 +419,10 @@ export function Locations() {
     } catch (err: any) {
       console.error('Update township error:', err);
       // Only show error for actual HTTP errors (4xx, 5xx)
-      if (err.response?.status && err.response.status >= 400) {
-        const errorMessage = err.response?.data?.message || err.message || t('errors.generic');
-        setError(errorMessage);
-        showToast(errorMessage, 'error');
-      } else {
-        // For network errors or other issues, show the error
-        const errorMessage = err.message || t('errors.generic');
-        setError(errorMessage);
-        showToast(errorMessage, 'error');
-      }
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
+      if (!errorMessage) return;
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
     }
   };
 
@@ -432,7 +430,7 @@ export function Locations() {
     const township = townships.find(t => t.id === townshipId);
     if (!township) return;
     setDeletingItem({ type: 'township', id: townshipId, name: township.name });
-    setShowDeleteModal(true);
+    deleteModal.open();
   };
 
   const openEditCity = (city: City) => {
@@ -468,6 +466,125 @@ export function Locations() {
     setShowTownshipModal(true);
   };
 
+  const cityColumns = useMemo(() => [
+    { key: 'name', label: t('common.name'), sortable: true },
+    { key: 'latitude', label: t('admin.latitude'), render: (_: any, city: City) => city.latitude || '-' },
+    { key: 'longitude', label: t('admin.longitude'), render: (_: any, city: City) => city.longitude || '-' },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      render: (_: any, city: City) => (
+        <div className="flex gap-2 justify-end">
+          {hasPermission('locations.update') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<EditIcon className="w-4 h-4" />}
+              onClick={() => openEditCity(city)}
+            >
+              {t('common.edit')}
+            </Button>
+          )}
+          {hasPermission('locations.delete') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<DeleteIcon className="w-4 h-4" />}
+              onClick={() => handleDeleteCity(city.id)}
+            >
+              {t('common.delete')}
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ], [t, hasPermission, openEditCity, handleDeleteCity]);
+
+  const districtColumns = useMemo(() => [
+    { key: 'name', label: t('common.name'), sortable: true },
+    {
+      key: 'city',
+      label: t('common.city'),
+      render: (_: any, district: District) => cities.find(c => c.id === district.cityId)?.name || '-',
+    },
+    { key: 'latitude', label: t('admin.latitude'), render: (_: any, district: District) => district.latitude || '-' },
+    { key: 'longitude', label: t('admin.longitude'), render: (_: any, district: District) => district.longitude || '-' },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      align: 'right',
+      render: (_: any, district: District) => (
+        <div className="flex gap-2 justify-end">
+          {hasPermission('locations.update') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<EditIcon className="w-4 h-4" />}
+              onClick={() => openEditDistrict(district)}
+            >
+              {t('common.edit')}
+            </Button>
+          )}
+          {hasPermission('locations.delete') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<DeleteIcon className="w-4 h-4" />}
+              onClick={() => handleDeleteDistrict(district.id)}
+            >
+              {t('common.delete')}
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ], [t, cities, hasPermission, openEditDistrict, handleDeleteDistrict]);
+
+  const townshipColumns = useMemo(() => [
+    { key: 'name', label: t('common.name'), sortable: true },
+    {
+      key: 'city',
+      label: t('common.city'),
+      render: (_: any, township: Township) => township.cityId ? cities.find(c => c.id === township.cityId)?.name || '-' : '-',
+    },
+    {
+      key: 'district',
+      label: t('common.district'),
+      render: (_: any, township: Township) => township.districtId ? districts.find(d => d.id === township.districtId)?.name || '-' : '-',
+    },
+    { key: 'latitude', label: t('admin.latitude'), render: (_: any, township: Township) => township.latitude || '-' },
+    { key: 'longitude', label: t('admin.longitude'), render: (_: any, township: Township) => township.longitude || '-' },
+    {
+      key: 'actions',
+      label: t('common.actions'),
+      align: 'right',
+      render: (_: any, township: Township) => (
+        <div className="flex gap-2 justify-end">
+          {hasPermission('locations.update') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<EditIcon className="w-4 h-4" />}
+              onClick={() => openEditTownship(township)}
+            >
+              {t('common.edit')}
+            </Button>
+          )}
+          {hasPermission('locations.delete') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<DeleteIcon className="w-4 h-4" />}
+              onClick={() => handleDeleteTownship(township.id)}
+            >
+              {t('common.delete')}
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ], [t, cities, districts, hasPermission, openEditTownship, handleDeleteTownship]);
+
   return (
     <div className="p-6">
       <ToastContainer toasts={toasts} onClose={removeToast} />
@@ -475,8 +592,6 @@ export function Locations() {
         title={t('admin.locations')}
         description={t('admin.manageLocations')}
       />
-
-      {error && <Alert variant="error" className="mb-4">{error}</Alert>}
 
       {/* Tabs */}
       <div className="mb-6">
@@ -511,45 +626,36 @@ export function Locations() {
               )}
             </div>
 
-            {loading ? (
-              <Skeleton variant="table" rows={5} columns={4} />
-            ) : cities.length === 0 ? (
-              <EmptyState
-                title={t('common.noData')}
-                description={t('admin.noCitiesFound')}
-              />
-            ) : (
-              <DataTable
-                columns={[
-                  { key: 'name', label: t('common.name'), sortable: true },
-                  { key: 'latitude', label: t('admin.latitude'), render: (_, city) => city.latitude || '-' },
-                  { key: 'longitude', label: t('admin.longitude'), render: (_, city) => city.longitude || '-' },
-                  {
-                    key: 'actions',
-                    label: t('common.actions'),
-                    render: (_, city) => (
-                      <div className="flex gap-2 justify-end">
-                        {hasPermission('locations.update') && (
-                          <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => openEditCity(city)}>
-                            {t('common.edit')}
-                          </Button>
-                        )}
-                        {hasPermission('locations.delete') && (
-                          <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDeleteCity(city.id)}>
-                            {t('common.delete')}
-                          </Button>
-                        )}
-                      </div>
-                    ),
-                  },
-                ]}
-                data={cities}
-                loading={loading}
-                filterable={true}
-                searchable={true}
-                searchPlaceholder={t('common.search')}
-              />
-            )}
+            <DataTable
+              columns={cityColumns}
+              data={cities}
+              loading={loading}
+              error={error}
+              onRetry={loadCities}
+              filterable={true}
+              searchable={true}
+              searchPlaceholder={t('common.search')}
+            enableSavedViews={true}
+            viewStorageKey="admin-locations-cities"
+            virtualize={true}
+            showLastUpdated={true}
+            emptyTitle={t('common.noData')}
+              emptyDescription={t('admin.noCitiesFound')}
+              emptyAction={
+                hasPermission('locations.create') ? (
+                  <Button
+                    icon={<PlusIcon className="w-4 h-4" />}
+                    onClick={() => {
+                      setEditingCity(null);
+                      setCityForm({ name: '', latitude: '', longitude: '' });
+                      setShowCityModal(true);
+                    }}
+                  >
+                    {t('admin.createCity')}
+                  </Button>
+                ) : undefined
+              }
+            />
           </Card>
         </div>
       )}
@@ -594,59 +700,48 @@ export function Locations() {
             />
           </div>
 
-          {loading ? (
-            <Skeleton variant="table" rows={5} columns={5} />
-          ) : districts.length === 0 ? (
-            <EmptyState
-              title={t('common.noData')}
-              description={t('admin.noDistrictsFound')}
-            />
-          ) : (
-            <DataTable
-              columns={[
-                { key: 'name', label: t('common.name'), sortable: true },
-                { 
-                  key: 'city', 
-                  label: t('common.city'), 
-                  render: (_, district) => cities.find(c => c.id === district.cityId)?.name || '-'
-                },
-                { key: 'latitude', label: t('admin.latitude'), render: (_, district) => district.latitude || '-' },
-                { key: 'longitude', label: t('admin.longitude'), render: (_, district) => district.longitude || '-' },
-                {
-                  key: 'actions',
-                  label: t('common.actions'),
-                  align: 'right',
-                  render: (_, district) => (
-                    <div className="flex gap-2 justify-end">
-                      {hasPermission('locations.update') && (
-                        <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => openEditDistrict(district)}>
-                          {t('common.edit')}
-                        </Button>
-                      )}
-                      {hasPermission('locations.delete') && (
-                        <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDeleteDistrict(district.id)}>
-                          {t('common.delete')}
-                        </Button>
-                      )}
-                    </div>
-                  ),
-                },
-              ]}
-              data={districts}
-              loading={loading}
-              filterable={true}
-              searchable={true}
-              searchPlaceholder={t('common.search')}
-            />
-          )}
+          <DataTable
+            columns={districtColumns}
+            data={districts}
+            loading={loading}
+            error={error}
+            onRetry={() => (selectedCity ? loadDistrictsByCity() : loadCities())}
+            filterable={true}
+            searchable={true}
+            searchPlaceholder={t('common.search')}
+            enableSavedViews={true}
+            viewStorageKey="admin-locations-districts"
+            virtualize={true}
+            showLastUpdated={true}
+            emptyTitle={t('common.noData')}
+            emptyDescription={t('admin.noDistrictsFound')}
+            emptyAction={
+              hasPermission('locations.create') ? (
+                <Button
+                  onClick={() => {
+                    setEditingDistrict(null);
+                    setDistrictForm({ 
+                      cityId: selectedCity?.id || '', 
+                      name: '', 
+                      latitude: '', 
+                      longitude: '' 
+                    });
+                    setShowDistrictModal(true);
+                  }}
+                >
+                  {t('admin.createDistrict')}
+                </Button>
+              ) : undefined
+            }
+          />
         </Card>
       )}
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal
-        isOpen={showDeleteModal}
+        isOpen={deleteModal.isOpen}
         onClose={() => {
-          setShowDeleteModal(false);
+          deleteModal.close();
           setDeletingItem(null);
         }}
         onConfirm={confirmDelete}
@@ -708,56 +803,44 @@ export function Locations() {
             />
           </div>
 
-          {loading ? (
-            <Skeleton variant="table" rows={5} columns={6} />
-          ) : townships.length === 0 ? (
-            <EmptyState
-              title={t('common.noData')}
-              description={t('admin.noTownshipsFound')}
-            />
-          ) : (
-            <DataTable
-              columns={[
-                { key: 'name', label: t('common.name'), sortable: true },
-                { 
-                  key: 'city', 
-                  label: t('common.city'), 
-                  render: (_, township) => township.cityId ? cities.find(c => c.id === township.cityId)?.name || '-' : '-'
-                },
-                { 
-                  key: 'district', 
-                  label: t('common.district'), 
-                  render: (_, township) => township.districtId ? districts.find(d => d.id === township.districtId)?.name || '-' : '-'
-                },
-                { key: 'latitude', label: t('admin.latitude'), render: (_, township) => township.latitude || '-' },
-                { key: 'longitude', label: t('admin.longitude'), render: (_, township) => township.longitude || '-' },
-                {
-                  key: 'actions',
-                  label: t('common.actions'),
-                  align: 'right',
-                  render: (_, township) => (
-                    <div className="flex gap-2 justify-end">
-                      {hasPermission('locations.update') && (
-                        <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => openEditTownship(township)}>
-                          {t('common.edit')}
-                        </Button>
-                      )}
-                      {hasPermission('locations.delete') && (
-                        <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDeleteTownship(township.id)}>
-                          {t('common.delete')}
-                        </Button>
-                      )}
-                    </div>
-                  ),
-                },
-              ]}
-              data={townships}
-              loading={loading}
-              filterable={true}
-              searchable={true}
-              searchPlaceholder={t('common.search')}
-            />
-          )}
+          <DataTable
+            columns={townshipColumns}
+            data={townships}
+            loading={loading}
+            error={error}
+            onRetry={() => {
+              if (selectedDistrict) {
+                return loadTownshipsByDistrict();
+              }
+              if (selectedCity) {
+                return loadTownshipsByCity();
+              }
+              return loadCities();
+            }}
+            filterable={true}
+            searchable={true}
+            searchPlaceholder={t('common.search')}
+            enableSavedViews={true}
+            viewStorageKey="admin-locations-townships"
+            virtualize={true}
+            showLastUpdated={true}
+            emptyTitle={t('common.noData')}
+            emptyDescription={t('admin.noTownshipsFound')}
+            emptyAction={
+              hasPermission('locations.create') ? (
+                <Button
+                  icon={<PlusIcon className="w-4 h-4" />}
+                  onClick={() => {
+                    setEditingTownship(null);
+                    setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
+                    setShowTownshipModal(true);
+                  }}
+                >
+                  {t('admin.createTownship')}
+                </Button>
+              ) : undefined
+            }
+          />
         </Card>
       )}
 

@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { User, PaginatedResponse } from '@apartments/shared';
 import * as api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Alert, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon, SaveIcon, XIcon, DownloadIcon } from '../components';
 import { downloadCSV, type ExportColumn } from '../utils/export';
+import { getApiErrorMessage } from '../utils/apiError';
+import { usePagedQuery } from '../hooks/usePagedQuery';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 
 export function Users() {
   const { t } = useI18n();
@@ -12,15 +15,20 @@ export function Users() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
-  const [searchTerm, setSearchTerm] = useState('');
   const [showEditModal, setShowEditModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const deleteModal = useConfirmModal();
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [page, setPage] = useState(1);
-  const [limit] = useState(20);
+  const {
+    page,
+    setPage,
+    pageSize: limit,
+    setPageSize: setLimit,
+    search: searchTerm,
+    setSearch: setSearchTerm,
+    debouncedSearch,
+  } = usePagedQuery({ initialPageSize: 10 });
   const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [showTierModal, setShowTierModal] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'new' | 'verified' | 'premium' | 'agent'>('new');
@@ -42,49 +50,34 @@ export function Users() {
 
   useEffect(() => {
     loadUsers();
-  }, [page, searchTerm]);
-  useEffect(() => {
-    setPage(1);
-  }, [searchTerm]);
+  }, [page, debouncedSearch, limit]);
 
   const loadUsers = async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await api.getAllUsers({ page, limit, search: searchTerm || undefined });
-      console.log('API Response:', response);
-      console.log('Response data:', response.data);
-      console.log('Response type:', typeof response.data);
-      console.log('Is array:', Array.isArray(response.data));
-      
+      const response = await api.getAllUsers({ page, limit, search: debouncedSearch || undefined });
       // Handle both array and paginated response formats
       let usersData = [];
       let totalCount = 0;
-      let totalPagesCount = 0;
-      
       if (Array.isArray(response)) {
         // If response is directly an array
         usersData = response;
         totalCount = response.length;
-        totalPagesCount = 1;
       } else if (response && response.data) {
         // If response has data property (paginated)
         usersData = Array.isArray(response.data) ? response.data : [];
         totalCount = response.total || usersData.length;
-        totalPagesCount = response.totalPages || Math.ceil(totalCount / limit);
       } else if (response && typeof response === 'object') {
         // If response is an object, try to convert to array
         usersData = Object.values(response).filter(item => item && typeof item === 'object' && item.id);
         totalCount = usersData.length;
-        totalPagesCount = Math.ceil(totalCount / limit);
       }
       
-      console.log('Setting users:', usersData);
       setUsers(usersData);
       setTotal(totalCount);
-      setTotalPages(totalPagesCount);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error('Error loading users:', err);
@@ -128,7 +121,7 @@ export function Users() {
       setSelectedIds(new Set());
       await loadUsers();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
       setBulkDeleting(false);
@@ -175,14 +168,14 @@ export function Users() {
       setShowEditModal(false);
       loadUsers();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
     }
   };
 
   const handleDeleteClick = (user: User) => {
     setSelectedUser(user);
-    setShowDeleteModal(true);
+    deleteModal.open();
     setError(null);
   };
 
@@ -193,10 +186,10 @@ export function Users() {
     try {
       await api.deletePublicUser(selectedUser.id);
       showToast(t('admin.userDeleted'), 'success');
-      setShowDeleteModal(false);
+      deleteModal.close();
       loadUsers();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
     }
   };
@@ -219,7 +212,7 @@ export function Users() {
       setShowTierModal(false);
       loadUsers();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
     } finally {
       setTierUpdating(false);
@@ -245,7 +238,7 @@ export function Users() {
       let hasMore = true;
       
       while (hasMore) {
-        const response = await api.getAllUsers({ page: currentPage, limit: 100, search: searchTerm || undefined });
+        const response = await api.getAllUsers({ page: currentPage, limit: 100, search: debouncedSearch || undefined });
         const pageUsers = Array.isArray(response) ? response : (response.data || []);
         allUsers.push(...pageUsers);
         hasMore = pageUsers.length === 100;
@@ -256,13 +249,13 @@ export function Users() {
       downloadCSV(allUsers, exportColumns, filename);
       showToast(t('admin.exportSuccess', { count: allUsers.length, defaultValue: `${allUsers.length} users exported` }), 'success');
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setExporting(false);
     }
   }
 
-  const columns: Column<User>[] = [
+  const columns: Column<User>[] = useMemo(() => [
     {
       key: 'select',
       label: '',
@@ -370,7 +363,7 @@ export function Users() {
       ),
       sortable: false,
     },
-  ];
+  ], [t, selectedIds, formatDate, handleSelectUser, handleEdit, handleTierClick, handleDeleteClick]);
 
   if (loading) {
     return (
@@ -424,6 +417,7 @@ export function Users() {
               size="sm"
             onClick={handleBulkDelete}
             disabled={bulkDeleting}
+            disabledReason={t('common.processing')}
               isLoading={bulkDeleting}
           >
               {t('common.delete')} ({selectedIds.size})
@@ -431,8 +425,6 @@ export function Users() {
         )}
       </div>
       </Card>
-
-      {error && <Alert variant="error">{error}</Alert>}
 
       {/* Users Table */}
       <div className="mb-4">
@@ -448,14 +440,23 @@ export function Users() {
         columns={columns}
         data={users}
         loading={loading}
+        error={error}
+        onRetry={loadUsers}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-users"
+        showLastUpdated={true}
         pagination={{
           page,
           pageSize: limit,
           total,
           onPageChange: setPage,
+          onPageSizeChange: (nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          },
         }}
         emptyTitle={t('common.noData')}
         emptyDescription={t('admin.noUsersFound')}
@@ -554,16 +555,16 @@ export function Users() {
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal
-        isOpen={showDeleteModal}
+        isOpen={deleteModal.isOpen}
         onClose={() => {
-                  setShowDeleteModal(false);
-                  setError(null);
-                }}
+          deleteModal.close();
+          setError(null);
+        }}
         onConfirm={handleDelete}
         type="delete"
         title={t('admin.deleteUser')}
         message={selectedUser ? t('admin.confirmDeleteUser', {
-                name: selectedUser.profileData?.firstName || selectedUser.mobileNumber,
+          name: selectedUser.profileData?.firstName || selectedUser.mobileNumber,
         }) : ''}
         confirmText={t('common.delete')}
         cancelText={t('common.cancel')}

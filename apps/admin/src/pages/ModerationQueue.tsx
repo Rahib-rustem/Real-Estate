@@ -2,9 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { getModerationQueue, approveListing, rejectListing, getValidationHistory, ValidationHistoryItem } from '../lib/api';
 import { ListingResponse, ListingStatus, PropertyCategory } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, ApproveIcon, RejectIcon, ViewIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '../components';
+import { getApiErrorMessage } from '../utils/apiError';
 
 export function ModerationQueue() {
   const { t } = useI18n();
@@ -15,10 +17,10 @@ export function ModerationQueue() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const { hasPermission } = usePermissions();
   const { showToast } = useToast();
+  const approveModal = useConfirmModal();
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectingListingId, setRejectingListingId] = useState<string | null>(null);
-  const [showApproveModal, setShowApproveModal] = useState(false);
   const [approvingListingId, setApprovingListingId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(20);
@@ -54,7 +56,10 @@ export function ModerationQueue() {
       setTotalItems(response.total || 0);
       setTotalPages(response.totalPages || 0);
     } catch (err) {
-      setError(t('errors.generic'));
+      const message = getApiErrorMessage(err, t('errors.generic'));
+      if (message) {
+        setError(message);
+      }
       console.error(err);
     } finally {
       setLoading(false);
@@ -63,7 +68,7 @@ export function ModerationQueue() {
 
   function openApproveModal(id: string) {
     setApprovingListingId(id);
-    setShowApproveModal(true);
+    approveModal.open();
   }
 
   async function handleApprove() {
@@ -73,7 +78,7 @@ export function ModerationQueue() {
       setActionLoading(approvingListingId);
       await approveListing(approvingListingId);
       showToast(t('listings.listingUpdated'), 'success');
-      setShowApproveModal(false);
+      approveModal.close();
       setApprovingListingId(null);
       // Reset to first page if current page becomes empty
       if (listings.length === 1 && currentPage > 1) {
@@ -82,7 +87,7 @@ export function ModerationQueue() {
         await loadListings();
       }
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
       console.error(err);
     } finally {
@@ -116,7 +121,7 @@ export function ModerationQueue() {
         await loadListings();
       }
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
       console.error(err);
     } finally {
@@ -133,7 +138,7 @@ export function ModerationQueue() {
       const response = await getValidationHistory(listingId);
       setValidationHistory(response.data || []);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
       console.error(err);
       setValidationHistory([]);
@@ -454,9 +459,9 @@ export function ModerationQueue() {
 
       {/* Approve Modal */}
       <ConfirmModal
-        isOpen={showApproveModal}
+        isOpen={approveModal.isOpen}
         onClose={() => {
-          setShowApproveModal(false);
+          approveModal.close();
           setApprovingListingId(null);
         }}
         onConfirm={handleApprove}

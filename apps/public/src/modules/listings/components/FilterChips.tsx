@@ -3,12 +3,13 @@
 import { FilterState } from '../types';
 import { PropertyCategory } from '@apartments/shared';
 import { PROPERTY_CATEGORY_OPTIONS } from '../constants';
+import { City } from '@/shared/libs/api';
 
 interface FilterChipsProps {
   filter: FilterState;
   setFilter: (updater: (prev: FilterState) => FilterState) => void;
-  selectedCities: Array<{ name: string }>;
-  setSelectedCities: (cities: Array<{ name: string }>) => void;
+  selectedCities: City[];
+  setSelectedCities: (cities: City[]) => void;
   showLocation: boolean;
   setShowLocation: (value: boolean) => void;
   setSelectedLocations: (locations: string[]) => void;

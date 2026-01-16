@@ -10,7 +10,7 @@ interface LocationModalProps {
   filter: FilterState;
   setFilter: (updater: (prev: FilterState) => FilterState) => void;
   selectedLocations: string[];
-  setSelectedLocations: React.Dispatch<React.SetStateAction<string[]>>;
+  setSelectedLocations: (locations: string[]) => void;
   districts: District[];
   townships: Township[];
   metroStations: MetroStation[];
@@ -21,7 +21,7 @@ interface LocationModalProps {
   setShowCityModal: (value: boolean) => void;
   setBakuCityId: (id: string) => void;
   setDistricts: (districts: District[]) => void;
-  setTownships: React.Dispatch<React.SetStateAction<Township[]>>;
+  setTownships: (townships: Township[]) => void;
   getDistrictsByCity: (cityId: string) => Promise<District[]>;
   getTownshipsByCity: (cityId: string) => Promise<Township[]>;
   getTownshipsByDistrict: (districtId: string) => Promise<Township[]>;
@@ -115,11 +115,9 @@ export const LocationModal = ({
             return newMap;
           });
           // Also update the main townships state
-          setTownships((prevTownships: Township[]) => {
-            const existingIds = new Set(prevTownships.map((t: Township) => t.id));
-            const newTownships = districtTownships.filter((t: Township) => !existingIds.has(t.id));
-            return [...prevTownships, ...newTownships];
-          });
+          const existingIds = new Set(townships.map((t: Township) => t.id));
+          const newTownships = districtTownships.filter((t: Township) => !existingIds.has(t.id));
+          setTownships([...townships, ...newTownships]);
         } catch (error) {
           console.error(`Failed to load townships for district ${district.id}:`, error);
         } finally {
@@ -419,8 +417,8 @@ export const LocationModal = ({
                                   if (allTownshipsSelected || districtIsSelected) {
                                     // Deselect district and all its townships
                                     const townshipNames = filteredTownships.map((t) => t.name);
-                                    setSelectedLocations((prev) => 
-                                      prev.filter((l) => l !== group.district.name && !townshipNames.includes(l))
+                                    setSelectedLocations(
+                                      selectedLocations.filter((l) => l !== group.district.name && !townshipNames.includes(l))
                                     );
                                   } else {
                                     // Select district and all its townships

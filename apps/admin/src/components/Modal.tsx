@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useId, useRef } from 'react';
 import { Button } from './Button';
 import { XIcon } from './icons';
 import { useI18n } from '../contexts/I18nContext';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface ModalProps {
   isOpen: boolean;
@@ -31,15 +32,24 @@ export function Modal({
   showCloseButton = true,
 }: ModalProps) {
   const { t } = useI18n();
+  const titleId = useId();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  useModalA11y(isOpen, onClose, containerRef);
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-      <div className={`bg-white rounded-2xl shadow-2xl w-full ${sizeClasses[size]} max-h-[90vh] flex flex-col border border-gray-200/50 animate-in zoom-in-95 duration-200`}>
+      <div
+        ref={containerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`bg-white rounded-2xl shadow-2xl w-full ${sizeClasses[size]} max-h-[90vh] flex flex-col border border-gray-200/50 animate-in zoom-in-95 duration-200`}
+      >
         {/* Header */}
         <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-gray-100/50">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-gray-900">{title}</h2>
+            <h2 id={titleId} className="text-xl font-bold text-gray-900">{title}</h2>
             {showCloseButton && (
               <Button
                 onClick={onClose}

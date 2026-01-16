@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { getAuditLogs } from '../lib/api';
 import { AuditLog } from '@apartments/shared';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, DataTable, Card, Badge, Input, Select, Button, Skeleton, Alert, type Column, SearchIcon, DownloadIcon, XIcon } from '../components';
+import { PageHeader, DataTable, Card, Badge, Input, Select, Button, Skeleton, type Column, SearchIcon, DownloadIcon, XIcon } from '../components';
 import { downloadCSV, type ExportColumn } from '../utils/export';
+import { getApiErrorMessage } from '../utils/apiError';
+import { usePagedQuery } from '../hooks/usePagedQuery';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
 export function AuditLogs() {
   const { t } = useI18n();
@@ -11,16 +14,15 @@ export function AuditLogs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
   const [filterAction, setFilterAction] = useState<string>('all');
   const [exporting, setExporting] = useState(false);
-  const [page, setPage] = useState(1);
-  const [limit] = useState(100);
+  const { page, setPage, pageSize: limit, setPageSize: setLimit } = usePagedQuery({ initialPageSize: 10 });
   const [total, setTotal] = useState(0);
-  const [, setTotalPages] = useState(0);
 
   useEffect(() => {
     loadLogs();
-  }, [page]);
+  }, [page, limit]);
 
   async function loadLogs() {
     try {
@@ -29,9 +31,8 @@ export function AuditLogs() {
       const response = await getAuditLogs(undefined, undefined, limit, page);
       setLogs(response.data);
       setTotal(response.total);
-      setTotalPages(response.totalPages);
     } catch (err) {
-      setError(t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
       console.error(err);
     } finally {
       setLoading(false);
@@ -99,11 +100,11 @@ export function AuditLogs() {
 
   const filteredLogs = logs.filter((log) => {
     const matchesSearch =
-      searchTerm === '' ||
-      log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.entityType.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.entityId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.actorId.toLowerCase().includes(searchTerm.toLowerCase());
+      debouncedSearch === '' ||
+      log.action.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      log.entityType.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      log.entityId.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      log.actorId.toLowerCase().includes(debouncedSearch.toLowerCase());
 
     const matchesFilter = filterAction === 'all' || log.action === filterAction;
 
@@ -199,7 +200,7 @@ export function AuditLogs() {
     return formatDateTime(d);
   };
 
-  const columns: Column<AuditLog>[] = [
+  const columns: Column<AuditLog>[] = useMemo(() => [
     {
       key: 'actionDescription',
       label: t('admin.actionLabel'),
@@ -450,7 +451,16 @@ export function AuditLogs() {
       },
       sortable: true,
     },
-  ];
+  ], [
+    t,
+    translateEntityType,
+    getActionIcon,
+    getActionBadgeVariant,
+    translateAction,
+    getCategoryLabel,
+    formatDateTime,
+    formatRelativeTime,
+  ]);
 
   if (loading) {
     return (
@@ -517,22 +527,28 @@ export function AuditLogs() {
         </div>
       </Card>
 
-      {/* Error State */}
-      {error && <Alert variant="error">{error}</Alert>}
-
       {/* Logs Table */}
       <DataTable
         columns={columns}
         data={filteredLogs}
         loading={loading}
+        error={error}
+        onRetry={loadLogs}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-audit-logs"
+        showLastUpdated={true}
         pagination={{
           page,
           pageSize: limit,
           total,
           onPageChange: setPage,
+          onPageSizeChange: (nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          },
         }}
         emptyTitle={t('common.noData')}
         emptyDescription={t('admin.noAuditLogsFound')}

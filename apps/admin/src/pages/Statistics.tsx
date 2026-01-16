@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { getStatistics, Statistics as StatisticsData, getAdvancedStatistics, AdvancedStatistics, exportStatistics } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
 import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton, DateRangePicker, Button, DownloadIcon, Tabs } from '../components';
+import { getApiErrorMessage } from '../utils/apiError';
 
 type ViewMode = 'overview' | 'trends' | 'comparison' | 'analytics';
 
@@ -18,6 +19,7 @@ export function Statistics() {
     endDate: new Date().toISOString().split('T')[0],
   });
   const [exporting, setExporting] = useState(false);
+  const statsRequestIdRef = useRef(0);
 
   useEffect(() => {
     loadStatistics();
@@ -30,16 +32,24 @@ export function Statistics() {
   }, [viewMode, dateRange]);
 
   async function loadStatistics() {
+    const requestId = ++statsRequestIdRef.current;
     try {
       setLoading(true);
       setError(null);
       const data = await getStatistics(dateRange.startDate, dateRange.endDate);
+      if (requestId !== statsRequestIdRef.current) return;
       setStatistics(data);
     } catch (err: any) {
       console.error('Error loading statistics:', err);
-      setError(err.response?.data?.message || t('errors.generic'));
+      if (requestId !== statsRequestIdRef.current) return;
+      const message = getApiErrorMessage(err, t('errors.generic'));
+      if (message) {
+        setError(message);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === statsRequestIdRef.current) {
+        setLoading(false);
+      }
     }
   }
 

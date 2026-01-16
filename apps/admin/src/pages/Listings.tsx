@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   getAllListings,
   createListing,
@@ -20,8 +20,11 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Alert, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon } from '../components';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon } from '../components';
 import { downloadCSV, type ExportColumn } from '../utils/export';
+import { getApiErrorMessage } from '../utils/apiError';
+import { usePagedQuery } from '../hooks/usePagedQuery';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 
 export function Listings() {
   const { t } = useI18n();
@@ -33,14 +36,20 @@ export function Listings() {
   const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const deleteModal = useConfirmModal();
   const [deletingListing, setDeletingListing] = useState<ListingResponse | null>(null);
   const [editingListing, setEditingListing] = useState<ListingResponse | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>('all');
-  const [searchTerm, setSearchTerm] = useState('');
+  const {
+    page,
+    setPage,
+    pageSize: limit,
+    setPageSize: setLimit,
+    search: searchTerm,
+    setSearch: setSearchTerm,
+    debouncedSearch,
+  } = usePagedQuery({ initialPageSize: 10 });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [page, setPage] = useState(1);
-  const [limit] = useState(20);
   const [total, setTotal] = useState(0);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkApproving, setBulkApproving] = useState(false);
@@ -70,10 +79,10 @@ export function Listings() {
 
   useEffect(() => {
     loadListings();
-  }, [selectedStatus, searchTerm, page]);
+  }, [selectedStatus, debouncedSearch, page, limit]);
   useEffect(() => {
     setPage(1);
-  }, [selectedStatus, searchTerm]);
+  }, [selectedStatus]);
 
   async function loadListings() {
     try {
@@ -86,14 +95,14 @@ export function Listings() {
       if (selectedStatus !== 'all') {
         filters.status = selectedStatus;
       }
-      if (searchTerm) {
-        filters.search = searchTerm;
+      if (debouncedSearch) {
+        filters.search = debouncedSearch;
       }
       const response = await getAllListings(filters);
       setListings(response.data || []);
       setTotal(response.total || 0);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
     } finally {
@@ -147,7 +156,7 @@ export function Listings() {
       setShowCreateModal(false);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
@@ -161,14 +170,14 @@ export function Listings() {
       setEditingListing(null);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
 
   function openDeleteModal(listing: ListingResponse) {
     setDeletingListing(listing);
-    setShowDeleteModal(true);
+    deleteModal.open();
   }
 
   async function handleDelete() {
@@ -177,11 +186,11 @@ export function Listings() {
     try {
       await deleteListing(deletingListing.id);
       showToast(t('listings.listingDeleted'), 'success');
-      setShowDeleteModal(false);
+      deleteModal.close();
       setDeletingListing(null);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
@@ -221,7 +230,7 @@ export function Listings() {
       setSelectedIds(new Set());
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
       setBulkDeleting(false);
@@ -260,7 +269,7 @@ export function Listings() {
       setSelectedIds(new Set());
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
       setBulkApproving(false);
@@ -302,7 +311,7 @@ export function Listings() {
       setSelectedIds(new Set());
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
       setBulkRejecting(false);
@@ -353,7 +362,7 @@ export function Listings() {
       setShowBulkStatusModal(false);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
       setBulkStatusChanging(false);
@@ -393,7 +402,7 @@ export function Listings() {
       setShowBulkCategoryModal(false);
       await loadListings();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
       setBulkCategoryChanging(false);
@@ -493,8 +502,8 @@ export function Listings() {
         if (selectedStatus !== 'all') {
           filters.status = selectedStatus;
         }
-        if (searchTerm) {
-          filters.search = searchTerm;
+        if (debouncedSearch) {
+          filters.search = debouncedSearch;
         }
         
         const response = await getAllListings(filters);
@@ -511,7 +520,7 @@ export function Listings() {
       
       showToast(t('listings.exportSuccess', { count: allListings.length }), 'success');
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
       setExporting(false);
@@ -519,7 +528,7 @@ export function Listings() {
   }
 
 
-  const columns: Column<ListingResponse>[] = [
+  const columns: Column<ListingResponse>[] = useMemo(() => [
     {
       key: 'checkbox',
       label: '',
@@ -622,7 +631,18 @@ export function Listings() {
         </div>
       ),
     },
-  ];
+  ], [
+    t,
+    selectedIds,
+    handleSelectListing,
+    getCategoryLabel,
+    getStatusBadgeVariant,
+    getStatusLabel,
+    hasPermission,
+    isSuperAdmin,
+    handleEdit,
+    openDeleteModal,
+  ]);
 
   if (loading) {
     return (
@@ -720,6 +740,7 @@ export function Listings() {
                 size="sm"
                 onClick={() => setShowBulkStatusModal(true)}
                 disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+                disabledReason={t('common.processing')}
               >
                 {t('listings.changeStatus')}
               </Button>
@@ -728,6 +749,7 @@ export function Listings() {
                 size="sm"
                 onClick={() => setShowBulkCategoryModal(true)}
                 disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+                disabledReason={t('common.processing')}
               >
                 {t('listings.changeCategory')}
               </Button>
@@ -737,6 +759,7 @@ export function Listings() {
                 icon={<DeleteIcon className="w-4 h-4" />}
             onClick={handleBulkDelete}
                 disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging || bulkDeleting}
+                disabledReason={t('common.processing')}
                 isLoading={bulkDeleting}
           >
                 {t('common.delete')}
@@ -745,8 +768,6 @@ export function Listings() {
         )}
       </div>
       </Card>
-
-      {error && <Alert variant="error">{error}</Alert>}
 
       {/* Select All Checkbox */}
       <div className="mb-4">
@@ -764,14 +785,23 @@ export function Listings() {
         columns={columns}
         data={listings}
         loading={loading}
+        error={error}
+        onRetry={loadListings}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-listings"
+        showLastUpdated={true}
         pagination={{
           page,
           pageSize: limit,
           total,
           onPageChange: setPage,
+          onPageSizeChange: (nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          },
         }}
         emptyTitle={t('listings.noListingsFound')}
         emptyDescription={t('listings.noListingsFoundDescription')}
@@ -983,11 +1013,11 @@ export function Listings() {
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal
-        isOpen={showDeleteModal}
+        isOpen={deleteModal.isOpen}
         onClose={() => {
-                  setShowDeleteModal(false);
-                  setDeletingListing(null);
-                }}
+          deleteModal.close();
+          setDeletingListing(null);
+        }}
         onConfirm={handleDelete}
         type="delete"
         title={t('listings.deleteListing')}

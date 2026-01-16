@@ -1,74 +1,79 @@
 import { PropertyCategory } from '@apartments/shared';
+import { Card, CardBody, Button } from '@/design-system';
+import { Stack, Grid } from '@/design-system/layouts';
 
 interface CategorySectionProps {
   onBack: () => void;
   onSelect: (category: PropertyCategory, displayName: string) => void;
 }
 
-export function CategorySection({ onBack, onSelect }: CategorySectionProps) {
-  return (
-    <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
-      <button
-        onClick={onBack}
-        className="mb-6 text-blue-600 hover:text-blue-800 flex items-center"
-      >
-        ← Geri
-      </button>
-      <h2 className="text-3xl font-bold text-gray-900 mb-8 text-center">
-        Əmlakın növünü seçin
-      </h2>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <button
-          onClick={() => onSelect(PropertyCategory.NEW_CONSTRUCTION, 'Yeni tikili')}
-          className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
-        >
-          <div className="text-4xl mb-3">🏗️</div>
-          <div className="font-semibold text-gray-900">Yeni tikili</div>
-        </button>
-        <button
-          onClick={() => onSelect(PropertyCategory.APARTMENTS, 'Köhnə tikili')}
-          className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
-        >
-          <div className="text-4xl mb-3">🏢</div>
-          <div className="font-semibold text-gray-900">Köhnə tikili</div>
-        </button>
-        <button
-          onClick={() => onSelect(PropertyCategory.HOUSES, 'Həyət evi/Bağ evi')}
-          className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
-        >
-          <div className="text-4xl mb-3">🏡</div>
-          <div className="font-semibold text-gray-900">Həyət evi/Bağ evi</div>
-        </button>
-        <button
-          onClick={() => onSelect(PropertyCategory.COMMERCIAL, 'Ofis')}
-          className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
-        >
-          <div className="text-4xl mb-3">🏢</div>
-          <div className="font-semibold text-gray-900">Ofis</div>
-        </button>
-        <button
-          onClick={() => onSelect(PropertyCategory.COMMERCIAL, 'Qaraj')}
-          className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
-        >
-          <div className="text-4xl mb-3">🚗</div>
-          <div className="font-semibold text-gray-900">Qaraj</div>
-        </button>
-        <button
-          onClick={() => onSelect(PropertyCategory.COMMERCIAL, 'Obyekt')}
-          className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
-        >
-          <div className="text-4xl mb-3">🏬</div>
-          <div className="font-semibold text-gray-900">Obyekt</div>
-        </button>
-        <button
-          onClick={() => onSelect(PropertyCategory.LAND, 'Torpaq')}
-          className="p-6 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
-        >
-          <div className="text-4xl mb-3">🌾</div>
-          <div className="font-semibold text-gray-900">Torpaq</div>
-        </button>
-      </div>
+// Category Option Component
+const CategoryOption = ({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: string;
+  label: string;
+  onClick: () => void;
+}) => (
+  <button
+    onClick={onClick}
+    className="group p-6 border-2 border-gray-200 rounded-xl hover:border-primary-600 hover:bg-primary-50 transition-all duration-200 text-center focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+  >
+    <div className="text-4xl mb-3 group-hover:scale-110 transition-transform duration-200">
+      {icon}
     </div>
+    <div className="font-semibold text-gray-900 group-hover:text-primary-700">
+      {label}
+    </div>
+  </button>
+);
+
+export function CategorySection({ onBack, onSelect }: CategorySectionProps) {
+  const categories = [
+    { icon: '🏗️', label: 'Yeni tikili', category: PropertyCategory.NEW_CONSTRUCTION },
+    { icon: '🏢', label: 'Köhnə tikili', category: PropertyCategory.APARTMENTS },
+    { icon: '🏡', label: 'Həyət evi/Bağ evi', category: PropertyCategory.HOUSES },
+    { icon: '🏢', label: 'Ofis', category: PropertyCategory.COMMERCIAL, displayName: 'Ofis' },
+    { icon: '🚗', label: 'Qaraj', category: PropertyCategory.COMMERCIAL, displayName: 'Qaraj' },
+    { icon: '🏬', label: 'Obyekt', category: PropertyCategory.COMMERCIAL, displayName: 'Obyekt' },
+    { icon: '🌾', label: 'Torpaq', category: PropertyCategory.LAND },
+  ];
+
+  return (
+    <Card variant="elevated" className="shadow-xl">
+      <CardBody className="p-8 md:p-10">
+        <Stack gap={8}>
+          <Button
+            variant="ghost"
+            onClick={onBack}
+            className="self-start"
+          >
+            ← Geri
+          </Button>
+
+          <div className="text-center">
+            <h2 className="text-3xl font-bold text-gray-900">
+              Əmlakın növünü seçin
+            </h2>
+            <p className="text-gray-600 mt-2">
+              Yerləşdirmək istədiyiniz əmlak növünü seçin
+            </p>
+          </div>
+
+          <Grid cols={3} gap={4}>
+            {categories.map((cat) => (
+              <CategoryOption
+                key={cat.displayName || cat.label}
+                icon={cat.icon}
+                label={cat.label}
+                onClick={() => onSelect(cat.category, cat.displayName || cat.label)}
+              />
+            ))}
+          </Grid>
+        </Stack>
+      </CardBody>
+    </Card>
   );
 }
-

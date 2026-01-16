@@ -1,41 +1,72 @@
 import type { OwnerType } from '../../../types';
+import { Card, CardBody, Button } from '@/design-system';
+import { Stack } from '@/design-system/layouts';
 
 interface OwnerTypeSectionProps {
   onBack: () => void;
   onSelect: (type: OwnerType) => void;
 }
 
+// Selection Card Component
+const SelectionCard = ({
+  icon,
+  title,
+  description,
+  onClick,
+}: {
+  icon: string;
+  title: string;
+  description: string;
+  onClick: () => void;
+}) => (
+  <button
+    onClick={onClick}
+    className="group p-8 border-2 border-gray-200 rounded-xl hover:border-primary-600 hover:bg-primary-50 transition-all duration-200 text-center focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+  >
+    <div className="text-5xl mb-4 group-hover:scale-110 transition-transform duration-200">
+      {icon}
+    </div>
+    <div className="font-bold text-xl text-gray-900 group-hover:text-primary-700">
+      {title}
+    </div>
+    <div className="text-sm text-gray-600 mt-2">{description}</div>
+  </button>
+);
+
 export function OwnerTypeSection({ onBack, onSelect }: OwnerTypeSectionProps) {
   return (
-    <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
-      <button
-        onClick={onBack}
-        className="mb-6 text-blue-600 hover:text-blue-800 flex items-center"
-      >
-        ← Geri
-      </button>
-      <h2 className="text-3xl font-bold text-gray-900 mb-8 text-center">
-        Elanın sahibi
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
-        <button
-          onClick={() => onSelect('owner')}
-          className="p-8 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
-        >
-          <div className="text-5xl mb-4">👤</div>
-          <div className="font-bold text-xl text-gray-900">Elanın sahibi</div>
-          <div className="text-sm text-gray-600 mt-2">Mən əmlakın sahibiyəm</div>
-        </button>
-        <button
-          onClick={() => onSelect('agent')}
-          className="p-8 border-2 border-gray-200 rounded-xl hover:border-blue-600 hover:bg-blue-50 transition-all text-center"
-        >
-          <div className="text-5xl mb-4">🤝</div>
-          <div className="font-bold text-xl text-gray-900">Mən vasitəçiyəm</div>
-          <div className="text-sm text-gray-600 mt-2">Mən vasitəçiyəm</div>
-        </button>
-      </div>
-    </div>
+    <Card variant="elevated" className="shadow-xl">
+      <CardBody className="p-8 md:p-10">
+        <Stack gap={8}>
+          <Button
+            variant="ghost"
+            onClick={onBack}
+            className="self-start"
+          >
+            ← Geri
+          </Button>
+
+          <div className="text-center">
+            <h2 className="text-3xl font-bold text-gray-900">Elanın sahibi</h2>
+            <p className="text-gray-600 mt-2">Elanı kimin adından yerləşdirirsiniz?</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+            <SelectionCard
+              icon="👤"
+              title="Elanın sahibi"
+              description="Mən əmlakın sahibiyəm"
+              onClick={() => onSelect('owner')}
+            />
+            <SelectionCard
+              icon="🤝"
+              title="Mən vasitəçiyəm"
+              description="Mən vasitəçiyəm"
+              onClick={() => onSelect('agent')}
+            />
+          </div>
+        </Stack>
+      </CardBody>
+    </Card>
   );
 }
-

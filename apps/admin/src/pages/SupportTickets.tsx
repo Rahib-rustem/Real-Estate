@@ -12,6 +12,7 @@ import {
   TicketCategory,
   TicketStatistics,
 } from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, Input, Tabs, CheckIcon } from '../components';
@@ -52,7 +53,10 @@ export function SupportTickets() {
       const data = await getAllTicketCategories();
       setCategories(data);
     } catch (error: any) {
-      console.error('Failed to load categories:', error);
+      const message = getApiErrorMessage(error, t('errors.generic'));
+      if (message) {
+        showToast(message, 'error');
+      }
     }
   };
 
@@ -61,7 +65,10 @@ export function SupportTickets() {
       const data = await getTicketStatistics();
       setStatistics(data);
     } catch (error: any) {
-      console.error('Failed to load statistics:', error);
+      const message = getApiErrorMessage(error, t('errors.generic'));
+      if (message) {
+        showToast(message, 'error');
+      }
     }
   };
 
@@ -76,9 +83,10 @@ export function SupportTickets() {
       const result = await getAllTickets(filters);
       setTickets(result.data || []);
     } catch (error: any) {
-      console.error('Error loading tickets:', error);
-      console.error('Error response:', error.response);
-      showToast(error.response?.data?.message || t('admin.failedToLoadTickets'), 'error');
+      const message = getApiErrorMessage(error, t('admin.failedToLoadTickets'));
+      if (message) {
+        showToast(message, 'error');
+      }
     } finally {
       setLoadingTickets(false);
     }
@@ -90,7 +98,10 @@ export function SupportTickets() {
       const data = await getTicketMessages(ticketId, true);
       setMessages(data);
     } catch (error: any) {
-      showToast(error.response?.data?.message || t('admin.failedToLoadMessages'), 'error');
+      const message = getApiErrorMessage(error, t('admin.failedToLoadMessages'));
+      if (message) {
+        showToast(message, 'error');
+      }
     } finally {
       setLoadingMessages(false);
     }
@@ -110,7 +121,10 @@ export function SupportTickets() {
       showToast('Ticket assigned to you', 'success');
       loadTickets();
     } catch (error: any) {
-      showToast(error.response?.data?.message || t('admin.failedToAssignTicket'), 'error');
+      const message = getApiErrorMessage(error, t('admin.failedToAssignTicket'));
+      if (message) {
+        showToast(message, 'error');
+      }
     }
   };
 
@@ -123,7 +137,10 @@ export function SupportTickets() {
       showToast('Ticket status updated', 'success');
       loadTickets();
     } catch (error: any) {
-      showToast(error.response?.data?.message || t('admin.failedToUpdateStatus'), 'error');
+      const message = getApiErrorMessage(error, t('admin.failedToUpdateStatus'));
+      if (message) {
+        showToast(message, 'error');
+      }
     }
   };
 
@@ -140,7 +157,10 @@ export function SupportTickets() {
       showToast('Message sent', 'success');
       await loadTicketMessages(selectedTicket.id);
     } catch (error: any) {
-      showToast(error.response?.data?.message || t('admin.failedToSendMessage'), 'error');
+      const message = getApiErrorMessage(error, t('admin.failedToSendMessage'));
+      if (message) {
+        showToast(message, 'error');
+      }
     } finally {
       setSendingMessage(false);
     }

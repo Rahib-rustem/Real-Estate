@@ -120,7 +120,6 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
               'peer',
               className
             )}
-            aria-invalid={hasError}
             aria-describedby={
               hasError
                 ? `${radioId}-error`

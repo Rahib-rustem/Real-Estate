@@ -14,8 +14,10 @@ import {
   CreateAgencyDto,
   UpdateAgencyDto,
 } from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { Agency, User } from '@apartments/shared';
 import { usePermissions } from '../hooks/usePermissions';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, EmptyState, Skeleton, Modal, Input, Tabs, Alert, Checkbox, EditIcon, DeleteIcon, ViewIcon, PlusIcon, SaveIcon, XIcon } from '../components';
@@ -36,6 +38,7 @@ export function Agencies() {
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
   const [viewingAgency, setViewingAgency] = useState<Agency | null>(null);
+  const deleteModal = useConfirmModal();
 
   useEffect(() => {
     loadAgencies();
@@ -48,7 +51,7 @@ export function Agencies() {
       const data = await getAgencies(true);
       setAgencies(data);
     } catch (err: any) {
-      setError(err.response?.data?.message || t('errors.generic'));
+      setError(getApiErrorMessage(err, t('errors.generic')));
       console.error(err);
     } finally {
       setLoading(false);
@@ -62,7 +65,7 @@ export function Agencies() {
       showToast(t('success.created'), 'success');
       await loadAgencies();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
@@ -74,17 +77,16 @@ export function Agencies() {
       showToast(t('success.updated'), 'success');
       await loadAgencies();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
 
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletingAgencyId, setDeletingAgencyId] = useState<string | null>(null);
 
   async function handleDelete(id: string) {
     setDeletingAgencyId(id);
-    setShowDeleteModal(true);
+    deleteModal.open();
   }
 
   async function confirmDelete() {
@@ -93,11 +95,11 @@ export function Agencies() {
     try {
       await deleteAgency(deletingAgencyId);
       showToast(t('success.deleted'), 'success');
-      setShowDeleteModal(false);
+      deleteModal.close();
       setDeletingAgencyId(null);
       await loadAgencies();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
@@ -107,7 +109,7 @@ export function Agencies() {
       const data = await getAgencyMembers(agencyId);
       setMembers(data);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
@@ -117,7 +119,7 @@ export function Agencies() {
       const data = await getAvailableAgents();
       setAvailableAgents(data);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
@@ -145,7 +147,7 @@ export function Agencies() {
       await loadAvailableAgents();
       showToast(t('success.created'), 'success');
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
@@ -161,7 +163,7 @@ export function Agencies() {
       await loadAgencyMembers(agencyId);
       await loadAvailableAgents();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
@@ -319,9 +321,9 @@ export function Agencies() {
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal
-        isOpen={showDeleteModal}
+        isOpen={deleteModal.isOpen}
         onClose={() => {
-          setShowDeleteModal(false);
+          deleteModal.close();
           setDeletingAgencyId(null);
         }}
         onConfirm={confirmDelete}
@@ -674,7 +676,7 @@ function MembersModal({
         setShowJoinRequestForm(true);
       }
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
       setSearchedAgent(null);
     } finally {
@@ -694,7 +696,7 @@ function MembersModal({
       setJoinRequestMessage('');
       await onRefresh();
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || t('errors.generic');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
       setSendingRequest(false);

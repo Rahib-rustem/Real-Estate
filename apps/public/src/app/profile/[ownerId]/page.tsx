@@ -116,9 +116,10 @@ async function getOwnerListings(ownerId: string): Promise<{ listings: ListingRes
 export default async function ProfilePage({
   params,
 }: {
-  params: { ownerId: string };
+  params: Promise<{ ownerId: string }>;
 }) {
-  const { listings, owner, displayName } = await getOwnerListings(params.ownerId);
+  const { ownerId } = await params;
+  const { listings, owner, displayName } = await getOwnerListings(ownerId);
 
   if (!owner) {
     notFound();

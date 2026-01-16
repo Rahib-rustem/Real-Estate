@@ -3,6 +3,8 @@ import { ListingType, PropertyCategory } from '@apartments/shared';
 import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
 import { createTaxonomyItem, deleteTaxonomyItem, getTaxonomyItems, updateTaxonomyItem } from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 import {
   PageHeader,
   Card,
@@ -56,7 +58,7 @@ export function Taxonomy() {
   const [features, setFeatures] = useState<TaxonomyItem[]>([]);
   const [editingItem, setEditingItem] = useState<TaxonomyItem | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const deleteModal = useConfirmModal();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,7 +117,10 @@ export function Taxonomy() {
           }
           setWarning(t('admin.taxonomyApiUnavailable'));
         } else {
-          setError(t('errors.generic'));
+          const message = getApiErrorMessage(err, t('errors.generic'));
+          if (message) {
+            setError(message);
+          }
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -209,8 +214,11 @@ export function Taxonomy() {
       }
       setShowModal(false);
     } catch (err: any) {
-      setError(t('errors.generic'));
-      showToast(t('errors.generic'), 'error');
+      const message = getApiErrorMessage(err, t('errors.generic'));
+      if (message) {
+        setError(message);
+        showToast(message, 'error');
+      }
     } finally {
       setSaving(false);
     }
@@ -240,15 +248,18 @@ export function Taxonomy() {
         }
       }
     } catch (err: any) {
-      setError(t('errors.generic'));
-      showToast(t('errors.generic'), 'error');
+      const message = getApiErrorMessage(err, t('errors.generic'));
+      if (message) {
+        setError(message);
+        showToast(message, 'error');
+      }
     } finally {
       setSaving(false);
-      setShowDeleteModal(false);
+      deleteModal.close();
     }
   };
 
-  const columns: Column<TaxonomyItem>[] = [
+  const columns: Column<TaxonomyItem>[] = useMemo(() => [
     {
       key: 'name',
       label: t('admin.itemName'),
@@ -268,7 +279,7 @@ export function Taxonomy() {
         </Badge>
       ),
     },
-  ];
+  ], [t]);
 
   const showCreate = activeTab === 'amenities' || activeTab === 'features';
   const actions = (row: TaxonomyItem) => (
@@ -282,7 +293,7 @@ export function Taxonomy() {
         icon={<DeleteIcon className="w-4 h-4" />}
         onClick={() => {
           setEditingItem(row);
-          setShowDeleteModal(true);
+          deleteModal.open();
         }}
       >
         {t('common.delete')}
@@ -313,7 +324,6 @@ export function Taxonomy() {
       />
 
       {warning && <Alert variant="warning">{warning}</Alert>}
-      {error && <Alert variant="error">{error}</Alert>}
 
       <Card>
         <CardHeader>
@@ -333,6 +343,25 @@ export function Taxonomy() {
             data={currentItems()}
             searchable={true}
             filterable={true}
+            error={error}
+            onRetry={async () => {
+              if (activeTab !== 'amenities' && activeTab !== 'features') return;
+              try {
+                setLoading(true);
+                const items = await getTaxonomyItems(activeTab);
+                localStorage.setItem(storageKey(activeTab), JSON.stringify(items));
+                setCurrentItems(items);
+                setError(null);
+              } catch (err: any) {
+                setError(getApiErrorMessage(err, t('errors.generic')));
+              } finally {
+                setLoading(false);
+              }
+            }}
+            enableSavedViews={true}
+            viewStorageKey={`admin-taxonomy-${activeTab}`}
+            virtualize={true}
+            showLastUpdated={true}
             actions={showCreate ? actions : undefined}
             emptyTitle={t('admin.noItemsFound')}
             emptyDescription={t('admin.tryAdjustingSearch')}
@@ -380,8 +409,8 @@ export function Taxonomy() {
       </Modal>
 
       <ConfirmModal
-        isOpen={showDeleteModal}
-        onClose={() => setShowDeleteModal(false)}
+        isOpen={deleteModal.isOpen}
+        onClose={deleteModal.close}
         title={t('admin.deleteItem')}
         message={t('admin.confirmDeleteItem', { name: editingItem?.name || '' })}
         confirmText={t('common.delete')}

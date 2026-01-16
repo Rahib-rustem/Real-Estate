@@ -6,6 +6,7 @@ import { BellIcon } from './icons';
 import { useNotificationSocketIO } from '../hooks/useNotificationSocketIO';
 import { ErrorBoundary } from './ErrorBoundary';
 import * as api from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 
 interface NotificationButtonProps {
   onNotificationClick?: () => void;
@@ -26,6 +27,9 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   const previousUnreadCountRef = useRef(0);
   const notificationSoundRef = useRef<HTMLAudioElement | null>(null);
   const isInitialLoadRef = useRef(true);
+  const loadInFlightRef = useRef(false);
+  const hasLoadedOnceRef = useRef(false);
+  const lastLoadAtRef = useRef(0);
 
   // Helper function to check if a string is a translation key (starts with admin. or common.)
   const isTranslationKey = (str: string): boolean => {
@@ -83,7 +87,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         
         if (hasRawKeys) {
           // Clear cache with raw keys - fresh notifications will be loaded by loadInitialNotifications
-          console.log('Clearing notification cache with raw translation keys');
           localStorage.removeItem(NOTIFICATION_STORAGE_KEY);
         } else {
           // Re-translate notifications if needed (for language changes)
@@ -123,26 +126,22 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
 
   // Handle new notification from WebSocket
   const handleNewNotification = useCallback((notification: Notification) => {
-    console.log('🔔 [NotificationButton] Received new notification via WebSocket:', notification);
     setNotifications(prev => {
       // Avoid duplicates
       const exists = prev.find(n => n.id === notification.id);
       if (exists) {
-        console.log('⚠️ [NotificationButton] Duplicate notification ignored:', notification.id);
         return prev;
       }
 
       const updated = [notification, ...prev].sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
-      console.log('✅ [NotificationButton] Added notification, total:', updated.length);
       return updated;
     });
 
     if (!notification.read) {
       setUnreadCount(prev => {
         const newCount = prev + 1;
-        console.log('📊 [NotificationButton] Unread count updated:', newCount);
         return newCount;
       });
       setHasNewNotifications(true);
@@ -212,33 +211,11 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     onNotificationDeleted: handleNotificationDeleted,
     onUnreadCountUpdate: handleUnreadCountUpdate,
     onError: handleWebSocketError,
-    onOpen: () => {
-      console.log('✅ [NotificationButton] WebSocket connected');
-    },
-    onClose: () => {
-      console.log('⚠️ [NotificationButton] WebSocket disconnected');
-    },
   });
-
-  // Log WebSocket connection status - ALWAYS VISIBLE
-  useEffect(() => {
-    const status = isConnected ? '✅ Connected' : isConnecting ? '🔄 Connecting...' : '❌ Disconnected';
-    console.log(`%c🔌 [NotificationButton] WebSocket status: ${status}`, 
-      isConnected ? 'color: green; font-weight: bold; font-size: 14px;' : 
-      isConnecting ? 'color: blue; font-weight: bold; font-size: 14px;' : 
-      'color: red; font-weight: bold; font-size: 14px;');
-    
-    // Also log to help user debug
-    if (!isConnected && !isConnecting) {
-      console.warn('⚠️ [NotificationButton] WebSocket is disconnected. Notifications will be loaded via API polling.');
-      console.warn('💡 To enable WebSocket: Check browser console for connection errors and verify auth token exists.');
-      console.warn('💡 Check API server logs to see if WebSocket gateway is running.');
-    }
-  }, [isConnected, isConnecting]);
 
   // Load initial notifications from API
   useEffect(() => {
-    if (isInitialLoadRef.current) {
+    if (isInitialLoadRef.current && !hasLoadedOnceRef.current) {
       loadInitialNotifications();
       isInitialLoadRef.current = false;
     }
@@ -247,14 +224,14 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   // Check for new notifications when WebSocket connects (only once)
   const hasSyncedOnConnectRef = useRef(false);
   useEffect(() => {
-    if (isConnected && !hasSyncedOnConnectRef.current) {
-      // WebSocket connected, sync with server (only once)
-      hasSyncedOnConnectRef.current = true;
-      loadInitialNotifications();
-    } else if (!isConnected) {
-      // Reset when disconnected so we sync again on next connect
+    if (!isConnected) {
       hasSyncedOnConnectRef.current = false;
+      return;
     }
+    if (hasLoadedOnceRef.current || hasSyncedOnConnectRef.current) return;
+    // WebSocket connected, sync with server (only once)
+    hasSyncedOnConnectRef.current = true;
+    loadInitialNotifications();
   }, [isConnected]);
 
   // Play sound when new notifications arrive
@@ -291,21 +268,23 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   };
 
   const loadInitialNotifications = async () => {
+    const now = Date.now();
+    if (loadInFlightRef.current) return;
+    if (now - lastLoadAtRef.current < 500) return;
     try {
+      loadInFlightRef.current = true;
+      lastLoadAtRef.current = now;
       setLoading(true);
       setError(null);
 
       // Load notifications from API
-      console.log('🔔 Loading notifications from API...');
       const response = await api.getNotifications();
-      console.log('📬 Received notifications from API:', response?.notifications?.length || 0, 'notifications');
       
       // API returns { notifications: [...], total: ... }
       const notifications = response?.notifications || [];
       
       if (Array.isArray(notifications)) {
         // Use real API data (even if empty array)
-        console.log('✅ Setting notifications:', notifications.length);
         setNotifications(notifications);
         const unread = notifications.filter((n: Notification) => !n.read).length;
         setUnreadCount(unread);
@@ -314,7 +293,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         localStorage.setItem(NOTIFICATION_LAST_CHECK_KEY, new Date().toISOString());
       } else {
         // No notifications or invalid response
-        console.warn('⚠️ Invalid notification data received:', response);
         setNotifications([]);
         setUnreadCount(0);
         previousUnreadCountRef.current = 0;
@@ -323,14 +301,21 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       }
       
     } catch (err: any) {
-      console.error('❌ Error loading notifications:', err);
-      console.error('Error details:', err.response?.data || err.message);
-      setError(err.message || t('errors.generic'));
+      const message = getApiErrorMessage(err, t('errors.generic'));
+      if (message) {
+        console.error('❌ Error loading notifications:', err);
+        console.error('Error details:', err.response?.data || err.message);
+        setError(message);
+      } else {
+        setError(null);
+      }
       // Set empty notifications on error
       setNotifications([]);
       setUnreadCount(0);
       previousUnreadCountRef.current = 0;
     } finally {
+      hasLoadedOnceRef.current = true;
+      loadInFlightRef.current = false;
       setLoading(false);
     }
   };

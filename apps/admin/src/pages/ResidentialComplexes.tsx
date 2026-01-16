@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   getResidentialComplexes,
   createResidentialComplex,
@@ -10,21 +10,24 @@ import {
   UpdateResidentialComplexDto,
   ResidentialComplex,
 } from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
 import { ImageUpload } from '../components/ImageUpload';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
-import { PageHeader, Button, Badge, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Modal, Input, Accordion, Checkbox, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../components';
+import { PageHeader, Button, Badge, DataTable, ConfirmModal, Select, Modal, Input, Accordion, Checkbox, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../components';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 
 export function ResidentialComplexes() {
   const { t } = useI18n();
   const { showToast } = useToast();
   const [complexes, setComplexes] = useState<ResidentialComplex[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingComplex, setEditingComplex] = useState<ResidentialComplex | null>(null);
   const [includeInactive, setIncludeInactive] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const deleteModal = useConfirmModal();
   const [deletingComplexId, setDeletingComplexId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,10 +37,15 @@ export function ResidentialComplexes() {
   async function loadComplexes() {
     try {
       setLoading(true);
+      setError(null);
       const data = await getResidentialComplexes(includeInactive);
       setComplexes(data);
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      const message = getApiErrorMessage(err, t('errors.generic'));
+      if (message) {
+        setError(message);
+        showToast(message, 'error');
+      }
     } finally {
       setLoading(false);
     }
@@ -50,7 +58,7 @@ export function ResidentialComplexes() {
       showToast(t('success.created'), 'success');
       await loadComplexes();
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
@@ -61,13 +69,13 @@ export function ResidentialComplexes() {
       showToast(t('success.updated'), 'success');
       await loadComplexes();
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
   async function handleDelete(id: string) {
     setDeletingComplexId(id);
-    setShowDeleteModal(true);
+    deleteModal.open();
   }
 
   async function confirmDelete() {
@@ -75,11 +83,11 @@ export function ResidentialComplexes() {
     try {
       await deleteResidentialComplex(deletingComplexId);
       showToast(t('success.deleted'), 'success');
-      setShowDeleteModal(false);
+      deleteModal.close();
       setDeletingComplexId(null);
       await loadComplexes();
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
@@ -89,7 +97,7 @@ export function ResidentialComplexes() {
       showToast(t('success.updated'), 'success');
       await loadComplexes();
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
@@ -99,11 +107,11 @@ export function ResidentialComplexes() {
       showToast(t('success.updated'), 'success');
       await loadComplexes();
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
-  const columns: Column<ResidentialComplex>[] = [
+  const columns: Column<ResidentialComplex>[] = useMemo(() => [
     {
       key: 'name',
       label: t('common.name'),
@@ -183,7 +191,171 @@ export function ResidentialComplexes() {
         </div>
       ),
     },
-  ];
+  ], [t, handleStatusChange, handleDelete]);
+
+  return (
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title={t('admin.residentialComplexes')}
+        description={t('admin.manageResidentialComplexes')}
+        action={
+          <div className="flex gap-4 items-center">
+            <Checkbox
+              checked={includeInactive}
+              onChange={(e) => setIncludeInactive(e.target.checked)}
+              label={t('admin.showInactive')}
+              className="items-center"
+            />
+            <Button icon={<PlusIcon className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
+              + {t('admin.newComplex')}
+            </Button>
+          </div>
+        }
+      />
+
+      <DataTable
+        columns={columns}
+        data={complexes}
+        loading={loading}
+        error={error}
+        onRetry={loadComplexes}
+        filterable={true}
+        searchable={true}
+        searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-residential-complexes"
+        virtualize={true}
+        showLastUpdated={true}
+        emptyTitle={t('common.noData')}
+        emptyDescription={t('admin.noComplexesFound')}
+        emptyAction={
+          <Button icon={<PlusIcon className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
+            {t('admin.newComplex')}
+          </Button>
+        }
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteModal.isOpen}
+        onClose={() => {
+          deleteModal.close();
+          setDeletingComplexId(null);
+        }}
+        onConfirm={confirmDelete}
+        type="delete"
+        title={t('admin.deleteComplex')}
+        message={deletingComplexId ? t('admin.confirmDeleteComplex', { 
+          name: complexes.find(c => c.id === deletingComplexId)?.nameAz || complexes.find(c => c.id === deletingComplexId)?.name || t('admin.complex') 
+        }) : ''}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+      />
+
+      {/* Create Modal */}
+      {showCreateModal && (
+        <ComplexModal
+          onClose={() => setShowCreateModal(false)}
+          onSubmit={handleCreate}
+          title={t('admin.createComplex')}
+        />
+      )}
+
+      {/* Edit Modal */}
+      {editingComplex && (
+        <ComplexModal
+          complex={editingComplex}
+          onClose={() => setEditingComplex(null)}
+          onSubmit={(data) => handleUpdate(editingComplex.id, data)}
+          title={t('admin.editComplex')}
+        />
+      )}
+    </div>
+  );
+}
+
+interface ComplexModalProps {
+  complex?: ResidentialComplex;
+  onClose: () => void;
+  onSubmit: (data: CreateResidentialComplexDto | UpdateResidentialComplexDto) => void;
+  title: string;
+}
+
+function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) {
+  const { t } = useI18n();
+  const [formData, setFormData] = useState({
+    name: complex?.name || '',
+    nameAz: complex?.nameAz || '',
+    nameRu: complex?.nameRu || '',
+    description: complex?.description || '',
+    descriptionAz: complex?.descriptionAz || '',
+    descriptionRu: complex?.descriptionRu || '',
+    developerName: complex?.developerName || '',
+    developerDescription: complex?.developerDescription || '',
+    developerDescriptionAz: complex?.developerDescriptionAz || '',
+    developerDescriptionRu: complex?.developerDescriptionRu || '',
+    logoUrl: complex?.logoUrl || '',
+    coverImageUrl: complex?.coverImageUrl || '',
+    images: complex?.images || [],
+    city: complex?.city || '',
+    district: complex?.district || '',
+    address: complex?.address || '',
+    lat: complex?.lat || 0,
+    lng: complex?.lng || 0,
+    locationDescription: complex?.locationDescription || '',
+    locationDescriptionAz: complex?.locationDescriptionAz || '',
+    locationDescriptionRu: complex?.locationDescriptionRu || '',
+    totalBuildings: complex?.totalBuildings || 0,
+    totalApartments: complex?.totalApartments || 0,
+    totalFloors: complex?.totalFloors || '',
+    elevatorsPerBlock: complex?.elevatorsPerBlock || 0,
+    apartmentsPerFloor: complex?.apartmentsPerFloor || '',
+    finishType: complex?.finishType || '',
+    completionYear: complex?.completionYear || new Date().getFullYear(),
+    status: complex?.status || 'active',
+    priceRangeMin: complex?.priceRangeMin || 0,
+    priceRangeMax: complex?.priceRangeMax || 0,
+    amenities: complex?.amenities?.join(', ') || '',
+    features: complex?.features?.join(', ') || '',
+    contactPhone: complex?.contactPhone || '',
+    contactEmail: complex?.contactEmail || '',
+    workingHours: complex?.workingHours || '',
+    mainOfficeAddress: complex?.mainOfficeAddress || '',
+    salesOfficeAddress: complex?.salesOfficeAddress || '',
+    landmarkNearby: complex?.landmarkNearby || '',
+    financing: {
+      available: complex?.financing?.available || false,
+      downPaymentPercent: complex?.financing?.downPaymentPercent || 30,
+      durationMonths: complex?.financing?.durationMonths || 48,
+      interestRate: complex?.financing?.interestRate || 0,
+      description: complex?.financing?.description || '',
+    },
+    apartmentTypes: complex?.apartmentTypes || [],
+  });
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeLanguage, setActiveLanguage] = useState<Language>('az');
+
+  const hasContent = (lang: Language, field: 'name' | 'description' | 'developerDescription' | 'locationDescription') => {
+    if (field === 'name') {
+      if (lang === 'az') return !!formData.nameAz;
+      if (lang === 'ru') return !!formData.nameRu;
+      if (lang === 'en') return !!formData.name;
+    } else if (field === 'description') {
+      if (lang === 'az') return !!formData.descriptionAz;
+      if (lang === 'ru') return !!formData.descriptionRu;
+      if (lang === 'en') return !!formData.description;
+    } else if (field === 'developerDescription') {
+      if (lang === 'az') return !!formData.developerDescriptionAz;
+      if (lang === 'ru') return !!formData.developerDescriptionRu;
+      if (lang === 'en') return !!formData.developerDescription;
+    } else if (field === 'locationDescription') {
+      if (lang === 'az') return !!formData.locationDescriptionAz;
+      if (lang === 'ru') return !!formData.locationDescriptionRu;
+      if (lang === 'en') return !!formData.locationDescription;
+    }
+    return false;
+  };
 
   const handleAddPlan = () => {
     setFormData((prev) => ({
@@ -925,172 +1097,6 @@ export function ResidentialComplexes() {
       ),
     },
   ];
-
-  return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title={t('admin.residentialComplexes')}
-        description={t('admin.manageResidentialComplexes')}
-        action={
-          <div className="flex gap-4 items-center">
-            <Checkbox
-              checked={includeInactive}
-              onChange={(e) => setIncludeInactive(e.target.checked)}
-              label={t('admin.showInactive')}
-              className="items-center"
-            />
-            <Button icon={<PlusIcon className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
-              + {t('admin.newComplex')}
-            </Button>
-          </div>
-        }
-      />
-
-      {loading ? (
-        <Skeleton variant="table" rows={5} columns={8} />
-      ) : complexes.length === 0 ? (
-        <EmptyState
-          title={t('common.noData')}
-          description={t('admin.noComplexesFound')}
-          action={
-            <Button icon={<PlusIcon className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
-              {t('admin.newComplex')}
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={complexes}
-          loading={loading}
-          filterable={true}
-          searchable={true}
-          searchPlaceholder={t('common.search')}
-          emptyTitle={t('common.noData')}
-          emptyDescription={t('admin.noComplexesFound')}
-        />
-      )}
-
-      {/* Delete Confirmation Modal */}
-      <ConfirmModal
-        isOpen={showDeleteModal}
-        onClose={() => {
-          setShowDeleteModal(false);
-          setDeletingComplexId(null);
-        }}
-        onConfirm={confirmDelete}
-        type="delete"
-        title={t('admin.deleteComplex')}
-        message={deletingComplexId ? t('admin.confirmDeleteComplex', { 
-          name: complexes.find(c => c.id === deletingComplexId)?.nameAz || complexes.find(c => c.id === deletingComplexId)?.name || t('admin.complex') 
-        }) : ''}
-        confirmText={t('common.delete')}
-        cancelText={t('common.cancel')}
-      />
-
-      {/* Create Modal */}
-      {showCreateModal && (
-        <ComplexModal
-          onClose={() => setShowCreateModal(false)}
-          onSubmit={handleCreate}
-          title={t('admin.createComplex')}
-        />
-      )}
-
-      {/* Edit Modal */}
-      {editingComplex && (
-        <ComplexModal
-          complex={editingComplex}
-          onClose={() => setEditingComplex(null)}
-          onSubmit={(data) => handleUpdate(editingComplex.id, data)}
-          title={t('admin.editComplex')}
-        />
-      )}
-    </div>
-  );
-}
-
-interface ComplexModalProps {
-  complex?: ResidentialComplex;
-  onClose: () => void;
-  onSubmit: (data: CreateResidentialComplexDto | UpdateResidentialComplexDto) => void;
-  title: string;
-}
-
-function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) {
-  const [formData, setFormData] = useState({
-    name: complex?.name || '',
-    nameAz: complex?.nameAz || '',
-    nameRu: complex?.nameRu || '',
-    description: complex?.description || '',
-    descriptionAz: complex?.descriptionAz || '',
-    descriptionRu: complex?.descriptionRu || '',
-    developerName: complex?.developerName || '',
-    developerDescription: complex?.developerDescription || '',
-    developerDescriptionAz: complex?.developerDescriptionAz || '',
-    developerDescriptionRu: complex?.developerDescriptionRu || '',
-    logoUrl: complex?.logoUrl || '',
-    coverImageUrl: complex?.coverImageUrl || '',
-    images: complex?.images || [],
-    city: complex?.city || '',
-    district: complex?.district || '',
-    address: complex?.address || '',
-    lat: complex?.lat || 0,
-    lng: complex?.lng || 0,
-    locationDescription: complex?.locationDescription || '',
-    locationDescriptionAz: complex?.locationDescriptionAz || '',
-    locationDescriptionRu: complex?.locationDescriptionRu || '',
-    totalBuildings: complex?.totalBuildings || 0,
-    totalApartments: complex?.totalApartments || 0,
-    totalFloors: complex?.totalFloors || '',
-    elevatorsPerBlock: complex?.elevatorsPerBlock || 0,
-    apartmentsPerFloor: complex?.apartmentsPerFloor || '',
-    finishType: complex?.finishType || '',
-    completionYear: complex?.completionYear || new Date().getFullYear(),
-    status: complex?.status || 'active',
-    priceRangeMin: complex?.priceRangeMin || 0,
-    priceRangeMax: complex?.priceRangeMax || 0,
-    amenities: complex?.amenities?.join(', ') || '',
-    features: complex?.features?.join(', ') || '',
-    contactPhone: complex?.contactPhone || '',
-    contactEmail: complex?.contactEmail || '',
-    workingHours: complex?.workingHours || '',
-    mainOfficeAddress: complex?.mainOfficeAddress || '',
-    salesOfficeAddress: complex?.salesOfficeAddress || '',
-    landmarkNearby: complex?.landmarkNearby || '',
-    financing: {
-      available: complex?.financing?.available || false,
-      downPaymentPercent: complex?.financing?.downPaymentPercent || 30,
-      durationMonths: complex?.financing?.durationMonths || 48,
-      interestRate: complex?.financing?.interestRate || 0,
-      description: complex?.financing?.description || '',
-    },
-    apartmentTypes: complex?.apartmentTypes || [],
-  });
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [activeLanguage, setActiveLanguage] = useState<Language>('az');
-
-  const hasContent = (lang: Language, field: 'name' | 'description' | 'developerDescription' | 'locationDescription') => {
-    if (field === 'name') {
-      if (lang === 'az') return !!formData.nameAz;
-      if (lang === 'ru') return !!formData.nameRu;
-      if (lang === 'en') return !!formData.name;
-    } else if (field === 'description') {
-      if (lang === 'az') return !!formData.descriptionAz;
-      if (lang === 'ru') return !!formData.descriptionRu;
-      if (lang === 'en') return !!formData.description;
-    } else if (field === 'developerDescription') {
-      if (lang === 'az') return !!formData.developerDescriptionAz;
-      if (lang === 'ru') return !!formData.developerDescriptionRu;
-      if (lang === 'en') return !!formData.developerDescription;
-    } else if (field === 'locationDescription') {
-      if (lang === 'az') return !!formData.locationDescriptionAz;
-      if (lang === 'ru') return !!formData.locationDescriptionRu;
-      if (lang === 'en') return !!formData.locationDescription;
-    }
-    return false;
-  };
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

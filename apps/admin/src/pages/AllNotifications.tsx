@@ -6,6 +6,7 @@ import { useToast } from '../contexts/ToastContext';
 import { PageHeader, Button, Badge, Card, Skeleton, EmptyState, SegmentedControl, type SegmentedControlOption, type Notification } from '../components';
 import { NotificationDropdown } from '../components/NotificationDropdown';
 import { CheckIcon } from '../components/icons';
+import { getApiErrorMessage } from '../utils/apiError';
 
 export function AllNotifications() {
   const { t } = useI18n();
@@ -37,9 +38,11 @@ export function AllNotifications() {
       const response = await getNotifications({ limit: 1000 }); // Get all notifications
       setNotifications(response.notifications || []);
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || err.message || t('errors.generic');
-      setError(errorMessage);
-      showToast(errorMessage, 'error');
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
+      if (errorMessage) {
+        setError(errorMessage);
+        showToast(errorMessage, 'error');
+      }
     } finally {
       setLoading(false);
     }
@@ -50,7 +53,7 @@ export function AllNotifications() {
       await markNotificationAsRead(id);
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   };
 
@@ -61,7 +64,7 @@ export function AllNotifications() {
       setNotifications(prev => prev.map(n => ({ ...n, read: true })));
       showToast(t('admin.allNotificationsMarkedAsRead'), 'success');
     } catch (err: any) {
-      showToast(err.response?.data?.message || t('errors.generic'), 'error');
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setIsMarkingAll(false);
     }

@@ -11,6 +11,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const showToast = (message: string, type: ToastType) => {
+    if (!message || !message.trim()) {
+      return;
+    }
     const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
     setToasts((prev) => [...prev, { id, message, type }]);
   };
@@ -34,4 +37,3 @@ export function useToast() {
   }
   return context;
 }
-

@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { usePendingCount } from '../hooks/usePendingCount';
@@ -19,14 +18,6 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
   const { count: pendingCount } = usePendingCount();
   const { hasPermission, permissions, loading: permissionsLoading } = usePermissions();
   const { t } = useI18n();
-
-  // Debug logging
-  useEffect(() => {
-    if (!permissionsLoading) {
-      console.log('Sidebar - Current permissions:', permissions);
-      console.log('Sidebar - Has moderation_queue.read:', hasPermission('moderation_queue.read'));
-    }
-  }, [permissions, permissionsLoading, hasPermission]);
 
   const isActive = (path: string) => {
     return location.pathname === path;

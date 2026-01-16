@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
-import { getAllAgencyListings, ListingResponse } from '@/shared/libs/api';
+import { getAllAgencyListings } from '@/shared/libs/api';
+import { ListingResponse } from '@apartments/shared';
 import { Carousel } from '@/shared/components/carousel';
 import { ListingCard } from '@/shared/components/listings';
 

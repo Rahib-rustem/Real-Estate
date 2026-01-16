@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
@@ -7,6 +8,17 @@ interface ProtectedRouteProps {
   children: React.ReactNode;
   requireSuperAdmin?: boolean;
   requiredPermission?: string | string[];
+}
+
+interface RoutePermissionContextValue {
+  requireSuperAdmin: boolean;
+  requiredPermission?: string | string[];
+}
+
+const RoutePermissionContext = createContext<RoutePermissionContextValue | null>(null);
+
+export function useRoutePermission() {
+  return useContext(RoutePermissionContext);
 }
 
 export function ProtectedRoute({ children, requireSuperAdmin = false, requiredPermission }: ProtectedRouteProps) {
@@ -54,5 +66,9 @@ export function ProtectedRoute({ children, requireSuperAdmin = false, requiredPe
     }
   }
 
-  return <>{children}</>;
+  return (
+    <RoutePermissionContext.Provider value={{ requireSuperAdmin, requiredPermission }}>
+      {children}
+    </RoutePermissionContext.Provider>
+  );
 }

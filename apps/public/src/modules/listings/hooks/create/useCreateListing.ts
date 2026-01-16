@@ -443,8 +443,8 @@ export function useCreateListing() {
     }
 
     // Check if city has districts and townships
-    const hasDistricts = locationData?.districts && locationData.districts.length > 0;
-    const hasTownships = locationData?.townships && locationData.townships.length > 0 && locationData.selectedDistrictId;
+    const hasDistricts = !!(locationData?.districts && locationData.districts.length > 0);
+    const hasTownships = !!(locationData?.townships && locationData.townships.length > 0 && locationData.selectedDistrictId);
 
     // Create validation schema with dynamic requirements
     const validationSchema = createListingValidationSchema({

@@ -6,7 +6,7 @@
  * @see https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data
  */
 
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse, PropertyCategory } from '@apartments/shared';
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
 
@@ -78,9 +78,9 @@ export function generateListingSchema(listing: ListingResponse, locale: string =
     'https://schema.org/OutOfStock';
 
   // Property category mapping
-  const propertyCategory = listing.propertyCategory === 'apartment' ? 'Apartment' :
-                          listing.propertyCategory === 'house' ? 'House' :
-                          listing.propertyCategory === 'land' ? 'LandParcel' :
+  const propertyCategory = listing.propertyCategory === PropertyCategory.APARTMENTS ? 'Apartment' :
+                          listing.propertyCategory === PropertyCategory.HOUSES ? 'House' :
+                          listing.propertyCategory === PropertyCategory.LAND ? 'LandParcel' :
                           'RealEstateListing';
 
   const schema: any = {
@@ -103,8 +103,10 @@ export function generateListingSchema(listing: ListingResponse, locale: string =
       ...(listing.expiresAt && { priceValidUntil: listing.expiresAt }),
       seller: {
         '@type': listing.owner?.userType === 'agent' ? 'RealEstateAgent' : 'Person',
-        name: listing.owner?.name || 'Property Owner',
-        ...(listing.owner?.phone && { telephone: listing.owner.phone })
+        name: listing.owner?.profileData?.firstName
+          ? `${listing.owner.profileData.firstName} ${listing.owner.profileData.lastName || ''}`.trim()
+          : 'Property Owner',
+        ...(listing.owner?.mobileNumber && { telephone: listing.owner.mobileNumber })
       }
     },
 
@@ -113,50 +115,50 @@ export function generateListingSchema(listing: ListingResponse, locale: string =
       {
         '@type': 'PropertyValue',
         name: locale === 'az' ? 'Otaq sayı' : locale === 'ru' ? 'Количество комнат' : 'Number of Rooms',
-        value: listing.roomCount?.toString() || 'N/A'
+        value: listing.propertyDetails?.roomCount?.toString() || 'N/A'
       },
       {
         '@type': 'PropertyValue',
         name: locale === 'az' ? 'Sahə' : locale === 'ru' ? 'Площадь' : 'Area',
-        value: `${listing.area} m²`
+        value: `${listing.propertyDetails?.area || 0} m²`
       },
-      ...(listing.floor ? [{
+      ...(listing.propertyDetails?.floor ? [{
         '@type': 'PropertyValue',
         name: locale === 'az' ? 'Mərtəbə' : locale === 'ru' ? 'Этаж' : 'Floor',
-        value: listing.floor.toString()
+        value: listing.propertyDetails.floor.toString()
       }] : []),
-      ...(listing.totalFloors ? [{
+      ...(listing.propertyDetails?.totalFloors ? [{
         '@type': 'PropertyValue',
         name: locale === 'az' ? 'Mərtəbə sayı' : locale === 'ru' ? 'Всего этажей' : 'Total Floors',
-        value: listing.totalFloors.toString()
+        value: listing.propertyDetails.totalFloors.toString()
       }] : []),
-      ...(listing.hasTitleDeed !== undefined ? [{
+      ...(listing.propertyDetails?.hasTitleDeed !== undefined ? [{
         '@type': 'PropertyValue',
         name: locale === 'az' ? 'Çıxarış' : locale === 'ru' ? 'Выписка' : 'Title Deed',
-        value: listing.hasTitleDeed ? (locale === 'az' ? 'Var' : locale === 'ru' ? 'Есть' : 'Yes') : (locale === 'az' ? 'Yox' : locale === 'ru' ? 'Нет' : 'No')
+        value: listing.propertyDetails.hasTitleDeed ? (locale === 'az' ? 'Var' : locale === 'ru' ? 'Есть' : 'Yes') : (locale === 'az' ? 'Yox' : locale === 'ru' ? 'Нет' : 'No')
       }] : []),
-      ...(listing.hasMortgage !== undefined ? [{
+      ...(listing.propertyDetails?.hasMortgage !== undefined ? [{
         '@type': 'PropertyValue',
         name: locale === 'az' ? 'İpoteka' : locale === 'ru' ? 'Ипотека' : 'Mortgage',
-        value: listing.hasMortgage ? (locale === 'az' ? 'Mümkündür' : locale === 'ru' ? 'Возможна' : 'Available') : (locale === 'az' ? 'Mümkün deyil' : locale === 'ru' ? 'Невозможна' : 'Not Available')
+        value: listing.propertyDetails.hasMortgage ? (locale === 'az' ? 'Mümkündür' : locale === 'ru' ? 'Возможна' : 'Available') : (locale === 'az' ? 'Mümkün deyil' : locale === 'ru' ? 'Невозможна' : 'Not Available')
       }] : [])
     ],
 
     // Location
-    ...(listing.city || listing.district ? {
+    ...(listing.address?.city || listing.address?.district ? {
       locationCreated: {
         '@type': 'Place',
         address: {
           '@type': 'PostalAddress',
-          addressLocality: listing.city?.name,
-          addressRegion: listing.district?.name,
+          addressLocality: listing.address?.city,
+          addressRegion: listing.address?.district,
           addressCountry: 'AZ'
         },
-        ...(listing.latitude && listing.longitude ? {
+        ...(listing.address?.lat && listing.address?.lng ? {
           geo: {
             '@type': 'GeoCoordinates',
-            latitude: listing.latitude,
-            longitude: listing.longitude
+            latitude: listing.address.lat,
+            longitude: listing.address.lng
           }
         } : {})
       }
@@ -306,9 +308,9 @@ export function renderStructuredData(schema: object): string {
  * Helper to generate meta description from listing
  */
 export function generateListingMetaDescription(listing: ListingResponse, locale: string = 'az'): string {
-  const location = [listing.district?.name, listing.city?.name].filter(Boolean).join(', ');
-  const rooms = listing.roomCount ? `${listing.roomCount} ${locale === 'az' ? 'otaq' : locale === 'ru' ? 'комн.' : 'rooms'}` : '';
-  const area = listing.area ? `${listing.area}m²` : '';
+  const location = [listing.address?.district, listing.address?.city].filter(Boolean).join(', ');
+  const rooms = listing.propertyDetails?.roomCount ? `${listing.propertyDetails.roomCount} ${locale === 'az' ? 'otaq' : locale === 'ru' ? 'комн.' : 'rooms'}` : '';
+  const area = listing.propertyDetails?.area ? `${listing.propertyDetails.area}m²` : '';
   const price = listing.price ? `${listing.price.toLocaleString()} AZN` : '';
 
   const parts = [
@@ -336,7 +338,7 @@ export function generateListingMetaDescription(listing: ListingResponse, locale:
  * Helper to generate page title
  */
 export function generateListingTitle(listing: ListingResponse, locale: string = 'az'): string {
-  const location = listing.district?.name || listing.city?.name || '';
+  const location = listing.address?.district || listing.address?.city || '';
   const type = listing.listingType === 'sale' ?
     (locale === 'az' ? 'Satılır' : locale === 'ru' ? 'Продаётся' : 'For Sale') :
     (locale === 'az' ? 'Kirayə' : locale === 'ru' ? 'Аренда' : 'For Rent');

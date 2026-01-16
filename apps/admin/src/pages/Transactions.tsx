@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   getAllTransactions,
   getTransactionAnalytics,
@@ -14,9 +14,12 @@ import {
   TransactionDispute,
   TransactionAnalytics,
 } from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, Select, EmptyState, Skeleton, Input, Modal, Tabs, SegmentedControl, Checkbox, type Column, ViewIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, SaveIcon, DownloadIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, Select, EmptyState, Skeleton, Input, Modal, Tabs, SegmentedControl, Checkbox, type Column, ViewIcon, RefreshIcon, CheckIcon, SaveIcon, DownloadIcon } from '../components';
 import { downloadCSV, type ExportColumn } from '../utils/export';
+import { usePagedQuery } from '../hooks/usePagedQuery';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
 type TabType = 'list' | 'analytics' | 'refunds' | 'disputes';
 
@@ -57,23 +60,23 @@ function TransactionsList() {
   const { t } = useI18n();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
   const [total, setTotal] = useState(0);
-  const pageSize = 20;
   const [filters, setFilters] = useState({
     status: '',
     search: '',
     startDate: '',
     endDate: '',
   });
+  const debouncedSearch = useDebouncedValue(filters.search, 300);
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [showRefundModal, setShowRefundModal] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     fetchTransactions();
-  }, [page, filters]);
+  }, [page, pageSize, filters.status, filters.startDate, filters.endDate, debouncedSearch]);
   useEffect(() => {
     setPage(1);
   }, [filters.status, filters.search, filters.startDate, filters.endDate]);
@@ -81,16 +84,17 @@ function TransactionsList() {
   const fetchTransactions = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await getAllTransactions({
         page,
         limit: pageSize,
         ...filters,
+        search: debouncedSearch,
       });
       setTransactions(response.data);
       setTotal(response.total);
-      setTotalPages(response.totalPages);
     } catch (error) {
-      console.error('Error fetching transactions:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -159,7 +163,7 @@ function TransactionsList() {
     }
   }
 
-  const columns: Column<Transaction>[] = [
+  const columns: Column<Transaction>[] = useMemo(() => [
     {
       key: 'createdAt',
       label: t('common.date'),
@@ -238,7 +242,7 @@ function TransactionsList() {
         )
       ),
     },
-  ];
+  ], [t, formatDate, getStatusVariant, handleRefundClick]);
 
   return (
     <div className="space-y-4">
@@ -251,6 +255,7 @@ function TransactionsList() {
             icon={<DownloadIcon className="w-4 h-4" />}
             onClick={handleExport}
             disabled={exporting}
+            disabledReason={t('common.processing')}
             isLoading={exporting}
           >
             {t('common.export')}
@@ -298,39 +303,24 @@ function TransactionsList() {
           columns={columns}
           data={transactions}
           loading={loading}
-          emptyTitle={t('admin.noTransactionsFound')}
+        error={error}
+        onRetry={fetchTransactions}
+        enableSavedViews={true}
+        viewStorageKey="admin-transactions"
+        showLastUpdated={true}
+        emptyTitle={t('admin.noTransactionsFound')}
           emptyDescription={t('admin.noTransactionsFound')}
+          pagination={{
+            page,
+            pageSize,
+            total,
+            onPageChange: setPage,
+            onPageSizeChange: (nextLimit) => {
+              setPageSize(nextLimit);
+              setPage(1);
+            },
+          }}
         />
-        {!loading && transactions.length > 0 && (
-          <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border border-gray-200 rounded-lg">
-            <div className="text-sm text-gray-700">
-              {t('common.showing')} <span className="font-medium">{(page - 1) * pageSize + 1}</span> {t('common.to')}{' '}
-              <span className="font-medium">{Math.min(page * pageSize, total)}</span> {t('common.of')}{' '}
-              <span className="font-medium">{total}</span> {t('common.results')}
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<ChevronLeftIcon className="w-4 h-4" />}
-                onClick={() => setPage(page - 1)}
-                disabled={page === 1}
-              >
-                {t('common.previous')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<ChevronRightIcon className="w-4 h-4" />}
-                iconPosition="right"
-                onClick={() => setPage(page + 1)}
-                disabled={page >= totalPages}
-              >
-                {t('common.next')}
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Refund Modal */}
@@ -628,15 +618,14 @@ function RefundsManagement() {
   const { t } = useI18n();
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
   const [total, setTotal] = useState(0);
-  const pageSize = 20;
   const [statusFilter, setStatusFilter] = useState('');
 
   useEffect(() => {
     fetchRefunds();
-  }, [page, statusFilter]);
+  }, [page, statusFilter, pageSize]);
   useEffect(() => {
     setPage(1);
   }, [statusFilter]);
@@ -644,6 +633,7 @@ function RefundsManagement() {
   const fetchRefunds = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await getAllRefunds({
         page,
         limit: pageSize,
@@ -651,9 +641,8 @@ function RefundsManagement() {
       });
       setRefunds(response.data);
       setTotal(response.total);
-      setTotalPages(response.totalPages);
     } catch (error) {
-      console.error('Error fetching refunds:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -670,7 +659,7 @@ function RefundsManagement() {
   };
 
 
-  const columns: Column<Refund>[] = [
+  const columns: Column<Refund>[] = useMemo(() => [
     {
       key: 'createdAt',
       label: t('common.date'),
@@ -738,7 +727,7 @@ function RefundsManagement() {
         </div>
       ),
     },
-  ];
+  ], [t, formatDate]);
 
   return (
     <div className="space-y-4">
@@ -764,54 +753,31 @@ function RefundsManagement() {
       </Card>
 
       {/* Refunds Table */}
-      {loading ? (
-        <Skeleton variant="table" rows={5} columns={7} />
-      ) : refunds.length === 0 ? (
-        <EmptyState
-          title={t('common.noData')}
-          description={t('admin.noRefundsFound')}
-        />
-      ) : (
-        <Card padding="none">
-          <DataTable
-            columns={columns}
-            data={refunds}
-            loading={loading}
-            filterable={true}
-            searchable={true}
-            searchPlaceholder={t('common.search')}
-          />
-          {/* Pagination */}
-          <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
-            <div className="text-sm text-gray-700">
-              {t('common.showing')} <span className="font-medium">{(page - 1) * pageSize + 1}</span> {t('common.to')}{' '}
-              <span className="font-medium">{Math.min(page * pageSize, total)}</span> {t('common.of')}{' '}
-              <span className="font-medium">{total}</span> {t('common.results')}
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<ChevronLeftIcon className="w-4 h-4" />}
-                onClick={() => setPage(page - 1)}
-                disabled={page === 1}
-              >
-                {t('common.previous')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<ChevronRightIcon className="w-4 h-4" />}
-                iconPosition="right"
-                onClick={() => setPage(page + 1)}
-                disabled={page >= totalPages}
-              >
-                {t('common.next')}
-              </Button>
-            </div>
-          </div>
-        </Card>
-      )}
+      <DataTable
+        columns={columns}
+        data={refunds}
+        loading={loading}
+        error={error}
+        onRetry={fetchRefunds}
+        filterable={true}
+        searchable={true}
+        searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-refunds"
+        showLastUpdated={true}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: setPage,
+          onPageSizeChange: (nextLimit) => {
+            setPageSize(nextLimit);
+            setPage(1);
+          },
+        }}
+        emptyTitle={t('common.noData')}
+        emptyDescription={t('admin.noRefundsFound')}
+      />
     </div>
   );
 }
@@ -821,17 +787,16 @@ function DisputesManagement() {
   const { t } = useI18n();
   const [disputes, setDisputes] = useState<TransactionDispute[]>([]);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
   const [total, setTotal] = useState(0);
-  const pageSize = 20;
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedDispute, setSelectedDispute] = useState<TransactionDispute | null>(null);
   const [showDisputeModal, setShowDisputeModal] = useState(false);
 
   useEffect(() => {
     fetchDisputes();
-  }, [page, statusFilter]);
+  }, [page, statusFilter, pageSize]);
   useEffect(() => {
     setPage(1);
   }, [statusFilter]);
@@ -839,6 +804,7 @@ function DisputesManagement() {
   const fetchDisputes = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await getAllDisputes({
         page,
         limit: pageSize,
@@ -846,9 +812,8 @@ function DisputesManagement() {
       });
       setDisputes(response.data);
       setTotal(response.total);
-      setTotalPages(response.totalPages);
     } catch (error) {
-      console.error('Error fetching disputes:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -869,7 +834,7 @@ function DisputesManagement() {
     setShowDisputeModal(true);
   };
 
-  const columns: Column<TransactionDispute>[] = [
+  const columns: Column<TransactionDispute>[] = useMemo(() => [
     {
       key: 'createdAt',
       label: t('common.date'),
@@ -948,7 +913,7 @@ function DisputesManagement() {
         </Button>
       ),
     },
-  ];
+  ], [t, formatDate, handleDisputeClick]);
 
   return (
     <div className="space-y-4">
@@ -973,54 +938,31 @@ function DisputesManagement() {
       </Card>
 
       {/* Disputes Table */}
-      {loading ? (
-        <Skeleton variant="table" rows={5} columns={7} />
-      ) : disputes.length === 0 ? (
-        <EmptyState
-          title={t('common.noData')}
-          description={t('admin.noDisputesFound')}
-        />
-      ) : (
-        <Card padding="none">
-          <DataTable
-            columns={columns}
-            data={disputes}
-            loading={loading}
-            filterable={true}
-            searchable={true}
-            searchPlaceholder={t('common.search')}
-          />
-          {/* Pagination */}
-          <div className="bg-gray-50 px-4 py-3 flex items-center justify-between border-t border-gray-200">
-            <div className="text-sm text-gray-700">
-              {t('common.showing')} <span className="font-medium">{(page - 1) * pageSize + 1}</span> {t('common.to')}{' '}
-              <span className="font-medium">{Math.min(page * pageSize, total)}</span> {t('common.of')}{' '}
-              <span className="font-medium">{total}</span> {t('common.results')}
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<ChevronLeftIcon className="w-4 h-4" />}
-                onClick={() => setPage(page - 1)}
-                disabled={page === 1}
-              >
-                {t('common.previous')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<ChevronRightIcon className="w-4 h-4" />}
-                iconPosition="right"
-                onClick={() => setPage(page + 1)}
-                disabled={page >= totalPages}
-              >
-                {t('common.next')}
-              </Button>
-            </div>
-          </div>
-        </Card>
-      )}
+      <DataTable
+        columns={columns}
+        data={disputes}
+        loading={loading}
+        error={error}
+        onRetry={fetchDisputes}
+        filterable={true}
+        searchable={true}
+        searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-disputes"
+        showLastUpdated={true}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: setPage,
+          onPageSizeChange: (nextLimit) => {
+            setPageSize(nextLimit);
+            setPage(1);
+          },
+        }}
+        emptyTitle={t('common.noData')}
+        emptyDescription={t('admin.noDisputesFound')}
+      />
 
       {/* Dispute Detail Modal */}
       {showDisputeModal && selectedDispute && (

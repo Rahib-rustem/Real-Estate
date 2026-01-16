@@ -9,6 +9,7 @@ interface GoogleMapProps {
   className?: string;
   height?: string;
   markerPosition?: { lat: number; lng: number } | null;
+  onMapReady?: () => void;
 }
 
 declare global {
@@ -29,8 +30,9 @@ export function GoogleMap({
   className = '',
   height = '400px',
   markerPosition,
+  onMapReady,
 }: GoogleMapProps) {
-  const mapRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
   const initializationAttemptedRef = useRef(false); // Track if we've attempted initialization
@@ -331,6 +333,7 @@ export function GoogleMap({
       setIsInitialized(true);
       setIsLoading(false);
       console.log('✅ Google Map initialized successfully');
+      onMapReady?.();
       
       // Trigger resize event to ensure map renders properly
       setTimeout(() => {

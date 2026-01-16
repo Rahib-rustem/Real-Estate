@@ -52,7 +52,7 @@ export const CategoryDropdown = ({
     <div className="relative z-[120]">
       <button
         onClick={() => {
-          setShowCategory((v) => !v);
+          setShowCategory(!showCategory);
           setShowListingType(false);
           setShowRooms(false);
           setShowPrice(false);
@@ -72,10 +72,12 @@ export const CategoryDropdown = ({
             {PROPERTY_CATEGORY_OPTIONS.map((item) => {
               // Check if this option is selected
               let isSelected = false;
-              if (item.isSub) {
+              const isSub = 'isSub' in item && item.isSub;
+              const isMain = 'isMain' in item && item.isMain;
+              if (isSub) {
                 // For subcategories (Yeni/Köhnə tikili), check both propertyCategory and buildingType
                 isSelected = filter.propertyCategory === item.value && filter.buildingType === item.buildingType;
-              } else if (item.isMain) {
+              } else if (isMain) {
                 // For main categories, ensure buildingType is null for APARTMENTS
                 // and check commercialType for COMMERCIAL
                 if (item.value === PropertyCategory.APARTMENTS) {
@@ -92,7 +94,7 @@ export const CategoryDropdown = ({
                   key={`${item.label}-${item.value}-${item.buildingType || ''}-${item.commercialType || ''}`}
                   onClick={() => {
                     let newFilter: FilterState;
-                    if (item.isSub) {
+                    if (isSub) {
                       // Subcategory selected (Yeni/Köhnə tikili)
                       newFilter = {
                         ...filter,
@@ -111,7 +113,7 @@ export const CategoryDropdown = ({
                         officeType: null,
                       };
                     }
-                    setFilter(newFilter);
+                    setFilter(() => newFilter);
                     setShowCategory(false);
                     updateUrl(newFilter, listingTypeFilter);
                   }}
@@ -126,8 +128,8 @@ export const CategoryDropdown = ({
                       <div className="w-2 h-2 rounded-full bg-primary-900" />
                     )}
                   </div>
-                  {item.isSub && <span className="text-gray-400 text-xs">•</span>}
-                  <span className={item.isSub ? 'pl-2' : ''}>{item.label}</span>
+                  {isSub && <span className="text-gray-400 text-xs">•</span>}
+                  <span className={isSub ? 'pl-2' : ''}>{item.label}</span>
                 </button>
               );
             })}

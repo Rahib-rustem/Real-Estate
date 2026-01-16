@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   getAllPromotions,
   getPromotionAnalytics,
@@ -9,9 +9,11 @@ import {
   PromotionAnalytics,
   PromotionPricing,
 } from '../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 import { useI18n } from '../contexts/I18nContext';
 import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, EmptyState, Skeleton, Input, Tabs, type Column, EditIcon, DeleteIcon, XIcon, ViewIcon, SaveIcon, CancelIcon } from '../components';
+import { usePagedQuery } from '../hooks/usePagedQuery';
 
 type TabType = 'active' | 'analytics' | 'pricing' | 'featured';
 
@@ -52,10 +54,9 @@ function ActivePromotions() {
   const { t } = useI18n();
   const [promotions, setPromotions] = useState<PromotionWithListing[]>([]);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
   const [total, setTotal] = useState(0);
-  const pageSize = 20;
   const [filters, setFilters] = useState({
     status: '',
     type: '',
@@ -63,7 +64,7 @@ function ActivePromotions() {
 
   useEffect(() => {
     fetchPromotions();
-  }, [page, filters]);
+  }, [page, filters, pageSize]);
   useEffect(() => {
     setPage(1);
   }, [filters.status, filters.type]);
@@ -71,6 +72,7 @@ function ActivePromotions() {
   const fetchPromotions = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await getAllPromotions({
         page,
         limit: pageSize,
@@ -78,9 +80,8 @@ function ActivePromotions() {
       });
       setPromotions(response.data);
       setTotal(response.total);
-      setTotalPages(response.totalPages);
     } catch (error) {
-      console.error('Error fetching promotions:', error);
+      setError(getApiErrorMessage(error, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -129,7 +130,7 @@ function ActivePromotions() {
     }
   };
 
-  const columns: Column<PromotionWithListing>[] = [
+  const columns: Column<PromotionWithListing>[] = useMemo(() => [
     {
       key: 'listing',
       label: t('admin.listing'),
@@ -228,7 +229,7 @@ function ActivePromotions() {
         </div>
       ),
     },
-  ];
+  ], [t, formatDate, getTypeBadgeVariant, getStatusBadgeVariant, handleDeactivate]);
 
   return (
     <div className="space-y-4">
@@ -265,14 +266,23 @@ function ActivePromotions() {
         columns={columns}
         data={promotions}
         loading={loading}
+        error={error}
+        onRetry={fetchPromotions}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
+        enableSavedViews={true}
+        viewStorageKey="admin-promotions"
+        showLastUpdated={true}
         pagination={{
           page,
           pageSize,
           total,
           onPageChange: setPage,
+          onPageSizeChange: (nextLimit) => {
+            setPageSize(nextLimit);
+            setPage(1);
+          },
         }}
         emptyTitle={t('admin.noPromotionsFound')}
         emptyDescription={t('admin.noPromotionsFoundDescription')}

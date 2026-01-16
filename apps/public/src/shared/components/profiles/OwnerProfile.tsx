@@ -36,8 +36,6 @@ const getCategoryName = (category?: PropertyCategory): string => {
     [PropertyCategory.NEW_CONSTRUCTION]: 'Yeni tikililər',
     [PropertyCategory.COMMERCIAL]: 'Kommersiya',
     [PropertyCategory.LAND]: 'Torpaq',
-    [PropertyCategory.GARAGE]: 'Qaraj',
-    [PropertyCategory.OBJECT]: 'Obyekt',
   };
   return categoryNames[category || ''] || 'Digər';
 };

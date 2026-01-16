@@ -145,6 +145,14 @@ export const Toast = forwardRef<HTMLDivElement, ToastProps & { onRemove: () => v
   ) => {
     const [isVisible, setIsVisible] = useState(false);
 
+    const handleDismiss = useCallback(() => {
+      setIsVisible(false);
+      setTimeout(() => {
+        onDismiss?.();
+        onRemove();
+      }, 300); // Wait for exit animation
+    }, [onDismiss, onRemove]);
+
     useEffect(() => {
       // Trigger enter animation
       requestAnimationFrame(() => setIsVisible(true));
@@ -156,15 +164,7 @@ export const Toast = forwardRef<HTMLDivElement, ToastProps & { onRemove: () => v
         }, duration);
         return () => clearTimeout(timer);
       }
-    }, [duration]);
-
-    const handleDismiss = useCallback(() => {
-      setIsVisible(false);
-      setTimeout(() => {
-        onDismiss?.();
-        onRemove();
-      }, 300); // Wait for exit animation
-    }, [onDismiss, onRemove]);
+    }, [duration, handleDismiss]);
 
     return (
       <div
