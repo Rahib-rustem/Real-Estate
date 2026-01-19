@@ -197,12 +197,13 @@ export function useNotificationSocketIO({
     }
 
     // If socket exists and is connected with the same token, don't reconnect
-    if (socketRef.current && socketRef.current.connected && socketRef.current.auth?.token === token) {
+    const socketAuth = (socketRef.current as any)?.auth;
+    if (socketRef.current && socketRef.current.connected && socketAuth?.token === token) {
       return;
     }
 
     // If socket exists but token changed, disconnect first
-    if (socketRef.current && socketRef.current.auth?.token !== token) {
+    if (socketRef.current && socketAuth?.token !== token) {
       console.log('[NotificationSocketIO] Token changed, reconnecting WebSocket with new token');
       socketRef.current.disconnect();
       socketRef.current = null;
@@ -215,8 +216,8 @@ export function useNotificationSocketIO({
       return;
     }
 
-    // If socket exists and is connecting/connected, don't create a new one
-    if (socketRef.current && (socketRef.current.connecting || socketRef.current.connected)) {
+    // If socket exists and is connected, don't create a new one
+    if (socketRef.current && socketRef.current.connected) {
       return;
     }
 

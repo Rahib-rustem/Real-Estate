@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { Language, getTranslation, t as translate, defaultLanguage, supportedLanguages } from '@apartments/shared';
+import { Language, getTranslation, defaultLanguage, supportedLanguages } from '@apartments/shared';
 
 interface I18nContextType {
   language: Language;

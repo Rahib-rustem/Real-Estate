@@ -6,7 +6,7 @@ interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, '
   helperText?: string;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
-  type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'file' | 'textarea';
+  type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'file' | 'textarea' | 'url' | 'tel';
   rows?: number;
 }
 

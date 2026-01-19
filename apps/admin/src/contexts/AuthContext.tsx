@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
-import { User, AuthResponse } from '@apartments/shared';
+import { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import { User } from '@apartments/shared';
 import * as api from '../lib/api';
 
 interface AuthContextType {

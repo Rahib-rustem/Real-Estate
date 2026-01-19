@@ -58,8 +58,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     </svg>
   );
 
-  // If only icon is provided (no children), make it icon-only button
-  const isIconOnly = !children && icon;
   const resolvedTitle = disabled && disabledReason ? disabledReason : props.title;
 
   return (

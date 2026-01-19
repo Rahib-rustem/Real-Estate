@@ -20,7 +20,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useConfirmModal } from '../hooks/useConfirmModal';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, EmptyState, Skeleton, Modal, Input, Tabs, Alert, Checkbox, EditIcon, DeleteIcon, ViewIcon, PlusIcon, SaveIcon, XIcon } from '../components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, EmptyState, Skeleton, Modal, Input, Tabs, Alert, Checkbox, EditIcon, DeleteIcon, ViewIcon, PlusIcon, SaveIcon } from '../components';
 
 export function Agencies() {
   const { t } = useI18n();
@@ -33,9 +33,7 @@ export function Agencies() {
   const [editingAgency, setEditingAgency] = useState<Agency | null>(null);
   const [selectedAgency, setSelectedAgency] = useState<Agency | null>(null);
   const [members, setMembers] = useState<any[]>([]);
-  const [availableAgents, setAvailableAgents] = useState<User[]>([]);
   const [showMembersModal, setShowMembersModal] = useState(false);
-  const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
   const [viewingAgency, setViewingAgency] = useState<Agency | null>(null);
   const deleteModal = useConfirmModal();

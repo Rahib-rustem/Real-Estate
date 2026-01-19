@@ -39,13 +39,6 @@ export interface Notification {
   };
 }
 
-interface NotificationGroup {
-  key: string;
-  notifications: Notification[];
-  count: number;
-  isExpanded: boolean;
-}
-
 interface NotificationDropdownProps {
   notifications: Notification[];
   unreadCount: number;
@@ -148,7 +141,7 @@ export function NotificationDropdown({
     return groups;
   }, [filteredNotifications]);
 
-  const getNotificationIcon = (type: Notification['type'], category?: Notification['category']) => {
+  const getNotificationIcon = (type: Notification['type']) => {
     const baseClasses = 'w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 shadow-sm';
     switch (type) {
       case 'success':
@@ -411,7 +404,7 @@ export function NotificationDropdown({
                   >
                     <div className="flex gap-3 items-center">
                       <div className="flex-shrink-0">
-                        {getNotificationIcon(firstNotification.type, firstNotification.category)}
+                        {getNotificationIcon(firstNotification.type)}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-3 mb-1">
@@ -506,7 +499,7 @@ export function NotificationDropdown({
                                 </div>
                               ) : (
                                 <div className="flex-shrink-0">
-                                  {getNotificationIcon(notification.type, notification.category)}
+                                  {getNotificationIcon(notification.type)}
                                 </div>
                               )}
                               <div className="flex-1 min-w-0">
@@ -681,7 +674,7 @@ export function NotificationDropdown({
                           </div>
                         ) : (
                           <div className="flex-shrink-0">
-                            {getNotificationIcon(notification.type, notification.category)}
+                            {getNotificationIcon(notification.type)}
                           </div>
                         )}
                         
@@ -725,7 +718,7 @@ export function NotificationDropdown({
                                   variant="gray" 
                                   size="sm" 
                                   className="text-xs cursor-pointer hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-all duration-200"
-                                  onClick={(e) => handleCategoryClick(notification, e)}
+                                  onClick={(e: React.MouseEvent<HTMLSpanElement>) => handleCategoryClick(notification, e)}
                                 >
                                   {notification.category === 'listing' ? t('admin.notificationCategoryListing') : 
                                    notification.category === 'user' ? t('admin.notificationCategoryUser') :

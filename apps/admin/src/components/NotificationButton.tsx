@@ -46,7 +46,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const previousUnreadCountRef = useRef(0);
-  const notificationSoundRef = useRef<HTMLAudioElement | null>(null);
   const isInitialLoadRef = useRef(true);
   const loadInFlightRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
@@ -308,7 +307,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   const {
     isConnected,
     isConnecting,
-    error: wsError,
     reconnect,
     markAsRead: wsMarkAsRead,
     markAllAsRead: wsMarkAllAsRead,

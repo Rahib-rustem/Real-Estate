@@ -16,7 +16,7 @@ import {
 import { getApiErrorMessage } from '../utils/apiError';
 import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
-import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, Checkbox, Radio, Alert, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon, XIcon } from '../components';
+import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, Checkbox, Radio, Alert, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../components';
 import { useConfirmModal } from '../hooks/useConfirmModal';
 
 export function AdminUsers() {

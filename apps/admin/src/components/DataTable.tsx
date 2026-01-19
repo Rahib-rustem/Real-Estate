@@ -172,7 +172,7 @@ export function DataTable<T extends Record<string, any>>({
         }
       } else if (parsed?.visible && Array.isArray(parsed.visible)) {
         const known = Array.isArray(parsed.known) ? parsed.known : [];
-        const next = new Set(parsed.visible.filter((key: string) => columns.some(col => col.key === key)));
+        const next = new Set<string>(parsed.visible.filter((key: string) => columns.some(col => col.key === key)));
         columns.forEach((col) => {
           if (!known.includes(col.key) && !col.hidden) {
             next.add(col.key);

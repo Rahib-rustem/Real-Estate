@@ -6,6 +6,7 @@ interface CardProps {
   hover?: boolean;
   padding?: 'none' | 'sm' | 'md' | 'lg';
   shadow?: 'none' | 'sm' | 'md' | 'lg';
+  onClick?: () => void;
 }
 
 const paddingStyles = {
@@ -28,12 +29,28 @@ export function Card({
   hover = false,
   padding = 'md',
   shadow = 'md',
+  onClick,
 }: CardProps) {
   const baseStyles = 'bg-white rounded-xl border border-gray-200';
   const hoverStyles = hover ? 'transition-all duration-200 hover:shadow-xl hover:scale-[1.02]' : '';
   const combinedStyles = `${baseStyles} ${paddingStyles[padding]} ${shadowStyles[shadow]} ${hoverStyles} ${className}`;
 
-  return <div className={combinedStyles}>{children}</div>;
+  return (
+    <div 
+      className={combinedStyles}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      } : undefined}
+    >
+      {children}
+    </div>
+  );
 }
 
 interface CardHeaderProps {

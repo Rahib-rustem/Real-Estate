@@ -8,6 +8,7 @@ interface BadgeProps {
   variant?: BadgeVariant;
   size?: BadgeSize;
   className?: string;
+  onClick?: (e: React.MouseEvent<HTMLSpanElement>) => void;
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
@@ -30,10 +31,26 @@ export function Badge({
   variant = 'primary',
   size = 'md',
   className = '',
+  onClick,
 }: BadgeProps) {
   const baseStyles = 'inline-flex items-center font-semibold rounded-full';
   const combinedStyles = `${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`;
 
-  return <span className={combinedStyles}>{children}</span>;
+  return (
+    <span 
+      className={combinedStyles}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick(e as any);
+        }
+      } : undefined}
+    >
+      {children}
+    </span>
+  );
 }
 

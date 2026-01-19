@@ -1,5 +1,5 @@
 import axios, { AxiosRequestConfig } from 'axios';
-import { ListingResponse, ListingStatus, AuditLog, AuthResponse, OtpRequestDto, OtpVerifyDto, User, Agency, CreateListingDto, UpdateListingDto, ListingFilters, PaginatedResponse } from '@apartments/shared';
+import { ListingResponse, ListingStatus, AuditLog, AuthResponse, User, Agency, CreateListingDto, UpdateListingDto, ListingFilters, PaginatedResponse } from '@apartments/shared';
 import { logApiEvent, trackAdminAction } from '../utils/observability';
 
 // Re-export types that are used by components
@@ -20,27 +20,23 @@ export interface Notification {
 
 // Notification API functions
 export async function getNotifications(options?: { limit?: number; offset?: number; read?: boolean; category?: string }): Promise<{ notifications: Notification[]; total: number }> {
-  try {
-    const params = new URLSearchParams();
-    if (options?.limit) params.append('limit', options.limit.toString());
-    if (options?.offset) params.append('offset', options.offset.toString());
-    if (options?.read !== undefined) params.append('read', options.read.toString());
-    if (options?.category) params.append('category', options.category);
-    
-    const queryString = params.toString();
-    const url = `/admin/notifications${queryString ? `?${queryString}` : ''}`;
-    const response = await cachedGet<{ notifications: Notification[]; total: number }>(url, undefined, {
-      requestGroup: '/admin/notifications',
-      ttlMs: 10000,
-    });
-    // API returns { notifications: [...], total: ... }
-    return {
-      notifications: response.data.notifications || [],
-      total: response.data.total || 0,
-    };
-  } catch (error: any) {
-    throw error;
-  }
+  const params = new URLSearchParams();
+  if (options?.limit) params.append('limit', options.limit.toString());
+  if (options?.offset) params.append('offset', options.offset.toString());
+  if (options?.read !== undefined) params.append('read', options.read.toString());
+  if (options?.category) params.append('category', options.category);
+  
+  const queryString = params.toString();
+  const url = `/admin/notifications${queryString ? `?${queryString}` : ''}`;
+  const response = await cachedGet<{ notifications: Notification[]; total: number }>(url, undefined, {
+    requestGroup: '/admin/notifications',
+    ttlMs: 10000,
+  });
+  // API returns { notifications: [...], total: ... }
+  return {
+    notifications: response.data.notifications || [],
+    total: response.data.total || 0,
+  };
 }
 
 export async function markNotificationAsRead(id: string): Promise<void> {
@@ -56,7 +52,7 @@ export async function deleteNotification(id: string): Promise<void> {
 }
 
 export async function getUnreadNotificationCount(): Promise<number> {
-  const response = await cachedGet('/admin/notifications/unread-count');
+  const response = await cachedGet<{ count: number }>('/admin/notifications/unread-count');
   return response.data.count;
 }
 
@@ -229,17 +225,17 @@ export async function resetPassword(mobileNumber: string, code: string, newPassw
 }
 
 export async function checkIsAdmin(): Promise<{ isAdmin: boolean }> {
-  const response = await cachedGet('/admin/me/is-admin');
+  const response = await cachedGet<{ isAdmin: boolean }>('/admin/me/is-admin');
   return response.data;
 }
 
 export async function checkIsSuperAdmin(): Promise<{ isSuperAdmin: boolean }> {
-  const response = await cachedGet('/admin/me/is-super-admin');
+  const response = await cachedGet<{ isSuperAdmin: boolean }>('/admin/me/is-super-admin');
   return response.data;
 }
 
 export async function getAllUsers(filters?: { page?: number; limit?: number; search?: string }): Promise<PaginatedResponse<User>> {
-  const response = await cachedGet('/admin/public-users', { params: filters });
+  const response = await cachedGet<PaginatedResponse<User>>('/admin/public-users', { params: filters });
   return response.data;
 }
 
@@ -261,7 +257,7 @@ export async function bulkDeleteUsers(ids: string[]): Promise<{ deleted: number 
 }
 
 export async function getCurrentUser(): Promise<User> {
-  const response = await cachedGet('/users/me');
+  const response = await cachedGet<User>('/users/me');
   return response.data;
 }
 
@@ -274,7 +270,7 @@ export async function getModerationQueue(
   if (status) params.status = status;
   if (page) params.page = page;
   if (limit) params.limit = limit;
-  const response = await cachedGet('/admin/moderation-queue', { params });
+  const response = await cachedGet<PaginatedResponse<ListingResponse>>('/admin/moderation-queue', { params });
   return response.data;
 }
 
@@ -372,17 +368,17 @@ export interface RevenueStats {
 export async function getValidationHistory(
   listingId: string,
 ): Promise<{ data: ValidationHistoryItem[] }> {
-  const response = await cachedGet(`/admin/listings/${listingId}/validation-history`);
+  const response = await cachedGet<{ data: ValidationHistoryItem[] }>(`/admin/listings/${listingId}/validation-history`);
   return response.data;
 }
 
 export async function getModerationStats(): Promise<ModerationStats> {
-  const response = await cachedGet('/admin/moderation-stats');
+  const response = await cachedGet<ModerationStats>('/admin/moderation-stats');
   return response.data;
 }
 
 export async function getUserTierStats(): Promise<UserTierStats> {
-  const response = await cachedGet('/admin/user-tier-stats');
+  const response = await cachedGet<UserTierStats>('/admin/user-tier-stats');
   return response.data;
 }
 
@@ -393,7 +389,7 @@ export async function getRevenueStats(
   const params: any = {};
   if (startDate) params.startDate = startDate;
   if (endDate) params.endDate = endDate;
-  const response = await cachedGet('/admin/revenue-stats', { params });
+  const response = await cachedGet<RevenueStats>('/admin/revenue-stats', { params });
   return response.data;
 }
 
@@ -417,7 +413,13 @@ export async function getAuditLogs(
   limit: number;
   totalPages: number;
 }> {
-  const response = await cachedGet('/admin/audit-logs', {
+  const response = await cachedGet<{
+    data: AuditLog[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>('/admin/audit-logs', {
     params: { entityType, entityId, limit, page },
   });
   return response.data;
@@ -444,14 +446,14 @@ export interface UpdateAgencyDto {
 }
 
 export async function getAgencies(includeInactive?: boolean): Promise<Agency[]> {
-  const response = await cachedGet('/admin/agencies', {
+  const response = await cachedGet<Agency[]>('/admin/agencies', {
     params: includeInactive ? { includeInactive: 'true' } : {},
   });
   return response.data;
 }
 
 export async function getAgency(id: string): Promise<Agency> {
-  const response = await cachedGet(`/admin/agencies/${id}`);
+  const response = await cachedGet<Agency>(`/admin/agencies/${id}`);
   return response.data;
 }
 
@@ -479,18 +481,18 @@ export async function removeAgencyMember(agencyId: string, customerId: string): 
 }
 
 export async function getAgencyMembers(agencyId: string): Promise<any[]> {
-  const response = await cachedGet(`/admin/agencies/${agencyId}/members`);
+  const response = await cachedGet<any[]>(`/admin/agencies/${agencyId}/members`);
   return response.data;
 }
 
 export async function getAvailableAgents(): Promise<User[]> {
-  const response = await cachedGet('/admin/agencies/agents/available');
+  const response = await cachedGet<User[]>('/admin/agencies/agents/available');
   return response.data;
 }
 
 // Search agent by mobile number
 export async function searchAgent(mobileNumber: string): Promise<User | null> {
-  const response = await cachedGet('/admin/agencies/agents/search', {
+  const response = await cachedGet<User | null>('/admin/agencies/agents/search', {
     params: { mobileNumber },
   });
   return response.data;
@@ -507,7 +509,7 @@ export async function sendJoinRequest(agencyId: string, customerId: string, mess
 
 // Get pending join requests for an agency
 export async function getAgencyPendingRequests(agencyId: string): Promise<any[]> {
-  const response = await cachedGet(`/admin/agencies/${agencyId}/join-requests/pending`);
+  const response = await cachedGet<any[]>(`/admin/agencies/${agencyId}/join-requests/pending`);
   return response.data;
 }
 
@@ -547,12 +549,12 @@ export interface AdminUserWithRole {
 }
 
 export async function getAllRoles(): Promise<Role[]> {
-  const response = await cachedGet('/admin/roles');
+  const response = await cachedGet<Role[]>('/admin/roles');
   return response.data;
 }
 
 export async function getAllPermissions(): Promise<Permission[]> {
-  const response = await cachedGet('/admin/permissions');
+  const response = await cachedGet<Permission[]>('/admin/permissions');
   return response.data;
 }
 
@@ -567,12 +569,12 @@ export async function updateRolePermissions(roleId: string, permissionIds: strin
 }
 
 export async function getRoleWithPermissions(roleId: string): Promise<Role> {
-  const response = await cachedGet(`/admin/roles/${roleId}`);
+  const response = await cachedGet<Role>(`/admin/roles/${roleId}`);
   return response.data;
 }
 
 export async function getAllAdminUsersWithRoles(): Promise<AdminUserWithRole[]> {
-  const response = await cachedGet('/admin/admin-users');
+  const response = await cachedGet<AdminUserWithRole[]>('/admin/admin-users');
   return response.data;
 }
 
@@ -667,7 +669,7 @@ export async function getStatistics(startDate?: string, endDate?: string): Promi
   const params: any = {};
   if (startDate) params.startDate = startDate;
   if (endDate) params.endDate = endDate;
-  const response = await cachedGet('/admin/statistics', { params });
+  const response = await cachedGet<Statistics>('/admin/statistics', { params });
   return response.data;
 }
 
@@ -709,7 +711,7 @@ export interface AdvancedStatistics {
 }
 
 export async function getAdvancedStatistics(startDate: string, endDate: string): Promise<AdvancedStatistics> {
-  const response = await cachedGet('/admin/statistics/advanced', {
+  const response = await cachedGet<AdvancedStatistics>('/admin/statistics/advanced', {
     params: { startDate, endDate },
   });
   return response.data;
@@ -720,10 +722,10 @@ export async function exportStatistics(format: 'csv' | 'pdf', startDate?: string
   const params: any = { format };
   if (startDate) params.startDate = startDate;
   if (endDate) params.endDate = endDate;
-  const response = await cachedGet('/admin/statistics/export', {
+  const response = await cachedGet<Blob>('/admin/statistics/export', {
     params,
     responseType: 'blob',
-  });
+  } as any);
   return response.data;
 }
 
@@ -759,12 +761,12 @@ export interface Township {
 }
 
 export async function getAllCities(): Promise<City[]> {
-  const response = await cachedGet('/locations/cities');
+  const response = await cachedGet<City[]>('/locations/cities');
   return response.data;
 }
 
 export async function getCityById(cityId: string): Promise<City> {
-  const response = await cachedGet(`/locations/cities/${cityId}`);
+  const response = await cachedGet<City>(`/locations/cities/${cityId}`);
   return response.data;
 }
 
@@ -783,17 +785,17 @@ export async function deleteCity(cityId: string): Promise<void> {
 }
 
 export async function getAllDistricts(): Promise<District[]> {
-  const response = await cachedGet('/locations/districts');
+  const response = await cachedGet<District[]>('/locations/districts');
   return response.data;
 }
 
 export async function getDistrictsByCity(cityId: string): Promise<District[]> {
-  const response = await cachedGet(`/locations/cities/${cityId}/districts`);
+  const response = await cachedGet<District[]>(`/locations/cities/${cityId}/districts`);
   return response.data;
 }
 
 export async function getDistrictById(districtId: string): Promise<District> {
-  const response = await cachedGet(`/locations/districts/${districtId}`);
+  const response = await cachedGet<District>(`/locations/districts/${districtId}`);
   return response.data;
 }
 
@@ -812,17 +814,17 @@ export async function deleteDistrict(districtId: string): Promise<void> {
 }
 
 export async function getTownshipsByDistrict(districtId: string): Promise<Township[]> {
-  const response = await cachedGet(`/locations/districts/${districtId}/townships`);
+  const response = await cachedGet<Township[]>(`/locations/districts/${districtId}/townships`);
   return response.data;
 }
 
 export async function getAllTownships(): Promise<Township[]> {
-  const response = await cachedGet('/locations/townships');
+  const response = await cachedGet<Township[]>('/locations/townships');
   return response.data;
 }
 
 export async function getTownshipsByCity(cityId: string): Promise<Township[]> {
-  const response = await cachedGet(`/locations/cities/${cityId}/townships`);
+  const response = await cachedGet<Township[]>(`/locations/cities/${cityId}/townships`);
   return response.data;
 }
 
@@ -842,12 +844,12 @@ export async function deleteTownship(townshipId: string): Promise<void> {
 
 // Listings endpoints
 export async function getAllListings(filters?: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
-  const response = await cachedGet('/listings', { params: filters });
+  const response = await cachedGet<PaginatedResponse<ListingResponse>>('/listings', { params: filters });
   return response.data;
 }
 
 export async function getListingById(id: string): Promise<ListingResponse> {
-  const response = await cachedGet(`/listings/${id}`);
+  const response = await cachedGet<ListingResponse>(`/listings/${id}`);
   return response.data;
 }
 
@@ -945,7 +947,7 @@ export async function getAllTransactions(filters?: {
   customerId?: string;
   search?: string;
 }): Promise<{ data: Transaction[]; total: number; page: number; limit: number; totalPages: number }> {
-  const response = await cachedGet('/admin/transactions', { params: filters });
+  const response = await cachedGet<{ data: Transaction[]; total: number; page: number; limit: number; totalPages: number }>('/admin/transactions', { params: filters });
   return response.data;
 }
 
@@ -953,7 +955,7 @@ export async function getTransactionAnalytics(
   startDate: string,
   endDate: string,
 ): Promise<TransactionAnalytics> {
-  const response = await cachedGet('/admin/transactions/analytics', {
+  const response = await cachedGet<TransactionAnalytics>('/admin/transactions/analytics', {
     params: { startDate, endDate },
   });
   return response.data;
@@ -963,7 +965,7 @@ export async function getFailedTransactions(
   page?: number,
   limit?: number,
 ): Promise<{ data: Transaction[]; total: number; page: number; limit: number; totalPages: number }> {
-  const response = await cachedGet('/admin/transactions/failed', {
+  const response = await cachedGet<{ data: Transaction[]; total: number; page: number; limit: number; totalPages: number }>('/admin/transactions/failed', {
     params: { page, limit },
   });
   return response.data;
@@ -988,7 +990,7 @@ export async function getAllRefunds(filters?: {
   startDate?: string;
   endDate?: string;
 }): Promise<{ data: Refund[]; total: number; page: number; limit: number; totalPages: number }> {
-  const response = await cachedGet('/admin/transactions/refunds', { params: filters });
+  const response = await cachedGet<{ data: Refund[]; total: number; page: number; limit: number; totalPages: number }>('/admin/transactions/refunds', { params: filters });
   return response.data;
 }
 
@@ -1004,7 +1006,13 @@ export async function getAllDisputes(filters?: {
   limit: number;
   totalPages: number;
 }> {
-  const response = await cachedGet('/admin/transactions/disputes', { params: filters });
+  const response = await cachedGet<{
+    data: TransactionDispute[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>('/admin/transactions/disputes', { params: filters });
   return response.data;
 }
 
@@ -1015,7 +1023,13 @@ export async function getDisputeStatistics(): Promise<{
   resolved: number;
   rejected: number;
 }> {
-  const response = await cachedGet('/admin/transactions/disputes/stats');
+  const response = await cachedGet<{
+    total: number;
+    open: number;
+    investigating: number;
+    resolved: number;
+    rejected: number;
+  }>('/admin/transactions/disputes/stats');
   return response.data;
 }
 
@@ -1167,12 +1181,18 @@ export async function getAllTickets(filters?: {
   limit: number;
   totalPages: number;
 }> {
-  const response = await cachedGet('/admin/support-tickets', { params: filters });
+  const response = await cachedGet<{
+    data: SupportTicket[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>('/admin/support-tickets', { params: filters });
   return response.data;
 }
 
 export async function getTicketById(ticketId: string): Promise<SupportTicket> {
-  const response = await cachedGet(`/admin/support-tickets/${ticketId}`);
+  const response = await cachedGet<SupportTicket>(`/admin/support-tickets/${ticketId}`);
   return response.data;
 }
 
@@ -1198,7 +1218,7 @@ export async function updateTicketPriority(
 }
 
 export async function getTicketStatistics(): Promise<TicketStatistics> {
-  const response = await cachedGet('/admin/support-tickets/statistics');
+  const response = await cachedGet<TicketStatistics>('/admin/support-tickets/statistics');
   return response.data;
 }
 
@@ -1219,7 +1239,7 @@ export async function getTicketMessages(
   ticketId: string,
   includeInternal?: boolean,
 ): Promise<TicketMessage[]> {
-  const response = await cachedGet(`/admin/support-tickets/${ticketId}/messages`, {
+  const response = await cachedGet<TicketMessage[]>(`/admin/support-tickets/${ticketId}/messages`, {
     params: { includeInternal },
   });
   return response.data;
@@ -1231,7 +1251,7 @@ export async function markTicketMessagesAsRead(ticketId: string): Promise<void> 
 
 // Categories
 export async function getAllTicketCategories(): Promise<TicketCategory[]> {
-  const response = await cachedGet('/admin/support-tickets/categories/all');
+  const response = await cachedGet<TicketCategory[]>('/admin/support-tickets/categories/all');
   return response.data;
 }
 
@@ -1292,7 +1312,7 @@ export interface AdminSettingsPayload {
 }
 
 export async function getAdminSettings(): Promise<AdminSettingsPayload> {
-  const response = await cachedGet('/admin/settings');
+  const response = await cachedGet<AdminSettingsPayload>('/admin/settings');
   return response.data;
 }
 
@@ -1310,8 +1330,8 @@ export interface TaxonomyItem {
 }
 
 export async function getTaxonomyItems(type: TaxonomyItem['type']): Promise<TaxonomyItem[]> {
-  const response = await cachedGet('/admin/taxonomy/items', { params: { type } });
-  return response.data.items || response.data;
+  const response = await cachedGet<{ items?: TaxonomyItem[] } | TaxonomyItem[]>('/admin/taxonomy/items', { params: { type } });
+  return Array.isArray(response.data) ? response.data : (response.data.items || []);
 }
 
 export async function createTaxonomyItem(payload: Omit<TaxonomyItem, 'id'>): Promise<TaxonomyItem> {
@@ -1332,7 +1352,7 @@ export async function deleteTaxonomyItem(id: string): Promise<void> {
 export async function getAllResponseTemplates(
   categoryId?: string,
 ): Promise<ResponseTemplate[]> {
-  const response = await cachedGet('/admin/support-tickets/templates/all', {
+  const response = await cachedGet<ResponseTemplate[]>('/admin/support-tickets/templates/all', {
     params: { categoryId },
   });
   return response.data;
@@ -1410,7 +1430,12 @@ export async function getUserActivityLogs(
   page: number;
   limit: number;
 }> {
-  const response = await cachedGet(`/admin/users/${userId}/activity-logs`, { params: filters });
+  const response = await cachedGet<{
+    data: UserActivityLog[];
+    total: number;
+    page: number;
+    limit: number;
+  }>(`/admin/users/${userId}/activity-logs`, { params: filters });
   return response.data;
 }
 
@@ -1490,14 +1515,14 @@ export async function getUserSuspensions(
   userId: string,
   includeInactive?: boolean,
 ): Promise<UserSuspension[]> {
-  const response = await cachedGet(`/admin/users/${userId}/suspensions`, {
+  const response = await cachedGet<UserSuspension[]>(`/admin/users/${userId}/suspensions`, {
     params: { includeInactive },
   });
   return response.data;
 }
 
 export async function isUserSuspended(userId: string): Promise<{ isSuspended: boolean }> {
-  const response = await cachedGet(`/admin/users/${userId}/is-suspended`);
+  const response = await cachedGet<{ isSuspended: boolean }>(`/admin/users/${userId}/is-suspended`);
   return response.data;
 }
 
@@ -1566,7 +1591,12 @@ export async function getUserCommunications(
   page: number;
   limit: number;
 }> {
-  const response = await cachedGet(`/admin/users/${userId}/communications`, { params: filters });
+  const response = await cachedGet<{
+    data: UserCommunication[];
+    total: number;
+    page: number;
+    limit: number;
+  }>(`/admin/users/${userId}/communications`, { params: filters });
   return response.data;
 }
 
@@ -1577,7 +1607,13 @@ export async function getCommunicationStatistics(): Promise<{
   failed: number;
   byType: Record<string, number>;
 }> {
-  const response = await cachedGet('/admin/communications/statistics');
+  const response = await cachedGet<{
+    total: number;
+    sent: number;
+    delivered: number;
+    failed: number;
+    byType: Record<string, number>;
+  }>('/admin/communications/statistics');
   return response.data;
 }
 
@@ -1597,7 +1633,7 @@ export interface UserStatistics {
 }
 
 export async function getUserStatistics(userId: string): Promise<UserStatistics> {
-  const response = await cachedGet(`/admin/users/${userId}/statistics`);
+  const response = await cachedGet<UserStatistics>(`/admin/users/${userId}/statistics`);
   return response.data;
 }
 
@@ -1658,17 +1694,23 @@ export async function getAllPromotions(filters?: {
   limit: number;
   totalPages: number;
 }> {
-  const response = await cachedGet('/admin/promotions', { params: filters });
+  const response = await cachedGet<{
+    data: PromotionWithListing[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>('/admin/promotions', { params: filters });
   return response.data;
 }
 
 export async function getPromotionAnalytics(): Promise<PromotionAnalytics> {
-  const response = await cachedGet('/admin/promotions/analytics');
+  const response = await cachedGet<PromotionAnalytics>('/admin/promotions/analytics');
   return response.data;
 }
 
 export async function getPromotionPricing(): Promise<PromotionPricing[]> {
-  const response = await cachedGet('/admin/promotions/pricing');
+  const response = await cachedGet<PromotionPricing[]>('/admin/promotions/pricing');
   return response.data;
 }
 
@@ -1760,12 +1802,18 @@ export async function getAllCMSPages(filters?: {
   limit: number;
   totalPages: number;
 }> {
-  const response = await cachedGet('/admin/cms/pages', { params: filters });
+  const response = await cachedGet<{
+    data: CMSPage[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>('/admin/cms/pages', { params: filters });
   return response.data;
 }
 
 export async function getCMSPageById(id: string): Promise<CMSPage> {
-  const response = await cachedGet(`/admin/cms/pages/${id}`);
+  const response = await cachedGet<CMSPage>(`/admin/cms/pages/${id}`);
   return response.data;
 }
 
@@ -1796,12 +1844,18 @@ export async function getAllBanners(filters?: {
   limit: number;
   totalPages: number;
 }> {
-  const response = await cachedGet('/admin/cms/banners', { params: filters });
+  const response = await cachedGet<{
+    data: Banner[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>('/admin/cms/banners', { params: filters });
   return response.data;
 }
 
 export async function getBannerById(id: string): Promise<Banner> {
-  const response = await cachedGet(`/admin/cms/banners/${id}`);
+  const response = await cachedGet<Banner>(`/admin/cms/banners/${id}`);
   return response.data;
 }
 
@@ -1832,12 +1886,18 @@ export async function getAllEmailTemplates(filters?: {
   limit: number;
   totalPages: number;
 }> {
-  const response = await cachedGet('/admin/cms/email-templates', { params: filters });
+  const response = await cachedGet<{
+    data: EmailTemplate[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>('/admin/cms/email-templates', { params: filters });
   return response.data;
 }
 
 export async function getEmailTemplateById(id: string): Promise<EmailTemplate> {
-  const response = await cachedGet(`/admin/cms/email-templates/${id}`);
+  const response = await cachedGet<EmailTemplate>(`/admin/cms/email-templates/${id}`);
   return response.data;
 }
 
@@ -1868,12 +1928,18 @@ export async function getAllSMSTemplates(filters?: {
   limit: number;
   totalPages: number;
 }> {
-  const response = await cachedGet('/admin/cms/sms-templates', { params: filters });
+  const response = await cachedGet<{
+    data: SMSTemplate[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>('/admin/cms/sms-templates', { params: filters });
   return response.data;
 }
 
 export async function getSMSTemplateById(id: string): Promise<SMSTemplate> {
-  const response = await cachedGet(`/admin/cms/sms-templates/${id}`);
+  const response = await cachedGet<SMSTemplate>(`/admin/cms/sms-templates/${id}`);
   return response.data;
 }
 
@@ -2050,14 +2116,14 @@ export interface UpdateResidentialComplexDto {
 }
 
 export async function getResidentialComplexes(includeInactive: boolean = false): Promise<ResidentialComplex[]> {
-  const response = await cachedGet('/admin/residential-complexes', {
+  const response = await cachedGet<ResidentialComplex[]>('/admin/residential-complexes', {
     params: { includeInactive },
   });
   return response.data;
 }
 
 export async function getResidentialComplex(id: string): Promise<ResidentialComplex> {
-  const response = await cachedGet(`/admin/residential-complexes/${id}`);
+  const response = await cachedGet<ResidentialComplex>(`/admin/residential-complexes/${id}`);
   return response.data;
 }
 
@@ -2106,14 +2172,14 @@ export interface NewsletterStats {
 }
 
 export async function getNewsletterSubscribers(activeOnly?: boolean): Promise<NewsletterSubscriber[]> {
-  const response = await cachedGet('/newsletter/subscribers', {
+  const response = await cachedGet<NewsletterSubscriber[]>('/newsletter/subscribers', {
     params: activeOnly ? { activeOnly: 'true' } : {},
   });
   return response.data;
 }
 
 export async function getNewsletterStats(): Promise<NewsletterStats> {
-  const response = await cachedGet('/newsletter/stats');
+  const response = await cachedGet<NewsletterStats>('/newsletter/stats');
   return response.data;
 }
 
