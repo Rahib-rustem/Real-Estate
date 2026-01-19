@@ -1246,6 +1246,33 @@ export class AdminService {
     return admin.role.name === 'super_admin';
   }
 
+  // Create or get permission by key
+  async createOrGetPermission(key: string, description?: string): Promise<Permission> {
+    let permission = await this.permissionsRepository.findOne({ where: { key } });
+    
+    if (!permission) {
+      permission = this.permissionsRepository.create({
+        key,
+        description: description || `Permission for ${key}`,
+      });
+      permission = await this.permissionsRepository.save(permission);
+    }
+    
+    return permission;
+  }
+
+  // Create multiple permissions by keys
+  async createOrGetPermissions(permissionKeys: string[]): Promise<Permission[]> {
+    const permissions: Permission[] = [];
+    
+    for (const key of permissionKeys) {
+      const permission = await this.createOrGetPermission(key);
+      permissions.push(permission);
+    }
+    
+    return permissions;
+  }
+
   // Role Management Methods
   async createRole(name: string, description: string, permissionIds: string[]): Promise<Role> {
     // Check if role already exists

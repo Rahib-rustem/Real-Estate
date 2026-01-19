@@ -23,7 +23,7 @@ export function useRoutePermission() {
 
 export function ProtectedRoute({ children, requireSuperAdmin = false, requiredPermission }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading, isSuperAdmin } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
   const location = useLocation();
   const { t } = useI18n();
 
@@ -38,6 +38,16 @@ export function ProtectedRoute({ children, requireSuperAdmin = false, requiredPe
   if (!isAuthenticated) {
     // Redirect to login with return url
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  // Wait for permissions to load before checking them (only for non-super admins)
+  // Super admins don't need permission checks, so we can skip loading for them
+  if (requiredPermission && !isSuperAdmin && permissionsLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-lg text-gray-600">{t('common.loading')}</div>
+      </div>
+    );
   }
 
   if (requireSuperAdmin && !isSuperAdmin) {

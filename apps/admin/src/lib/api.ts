@@ -68,6 +68,21 @@ const requestCache = new Map<string, { timestamp: number; response: any }>();
 const requestGroups = new Map<string, AbortController>();
 const DEFAULT_CACHE_TTL = 30000;
 
+// Function to invalidate cache for a specific URL or pattern
+export function invalidateCache(urlPattern?: string) {
+  if (!urlPattern) {
+    // Clear all cache
+    requestCache.clear();
+    return;
+  }
+  // Clear cache entries that match the pattern
+  for (const key of requestCache.keys()) {
+    if (key.includes(urlPattern)) {
+      requestCache.delete(key);
+    }
+  }
+}
+
 function stableStringify(value: any): string {
   if (value === null || value === undefined) return '';
   if (Array.isArray(value)) {
@@ -548,7 +563,12 @@ export interface AdminUserWithRole {
   updatedAt: string;
 }
 
-export async function getAllRoles(): Promise<Role[]> {
+export async function getAllRoles(useCache = true): Promise<Role[]> {
+  if (!useCache) {
+    // Direct API call without cache
+    const response = await api.get<Role[]>('/admin/roles');
+    return response.data;
+  }
   const response = await cachedGet<Role[]>('/admin/roles');
   return response.data;
 }
@@ -558,13 +578,27 @@ export async function getAllPermissions(): Promise<Permission[]> {
   return response.data;
 }
 
+export async function createPermission(key: string, description?: string): Promise<Permission> {
+  const response = await api.post('/admin/permissions', { key, description });
+  return response.data;
+}
+
+export async function createPermissions(keys: string[]): Promise<Permission[]> {
+  const response = await api.post('/admin/permissions/batch', { keys });
+  return response.data;
+}
+
 export async function createRole(data: CreateRoleDto): Promise<Role> {
   const response = await api.post('/admin/roles', data);
+  // Invalidate roles cache after creating a role
+  invalidateCache('/admin/roles');
   return response.data;
 }
 
 export async function updateRolePermissions(roleId: string, permissionIds: string[]): Promise<Role> {
   const response = await api.put(`/admin/roles/${roleId}/permissions`, { permissionIds });
+  // Invalidate roles cache after updating role permissions
+  invalidateCache('/admin/roles');
   return response.data;
 }
 

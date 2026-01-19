@@ -347,6 +347,22 @@ export class AdminController {
     return this.adminService.getAllPermissions();
   }
 
+  @Post('permissions')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('roles.manage')
+  @ApiOperation({ summary: 'Create a new permission or get existing one' })
+  async createPermission(@Body() data: { key: string; description?: string }) {
+    return this.adminService.createOrGetPermission(data.key, data.description);
+  }
+
+  @Post('permissions/batch')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('roles.manage')
+  @ApiOperation({ summary: 'Create multiple permissions by keys' })
+  async createPermissions(@Body() data: { keys: string[] }) {
+    return this.adminService.createOrGetPermissions(data.keys);
+  }
+
   // Role Management Endpoints
   @Post('roles')
   @UseGuards(AdminGuard, PermissionGuard)

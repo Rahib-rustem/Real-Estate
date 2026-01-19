@@ -231,7 +231,7 @@ function AppContent() {
           <Route
             path="/moderation-queue"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="moderation_queue.read">
                 <ModerationQueue />
               </ProtectedRoute>
             }
@@ -239,7 +239,7 @@ function AppContent() {
           <Route
             path="/agencies"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="agencies.read">
                 <Agencies />
               </ProtectedRoute>
             }
@@ -247,7 +247,7 @@ function AppContent() {
           <Route
             path="/audit-logs"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="audit_logs.read">
                 <AuditLogs />
               </ProtectedRoute>
             }
@@ -255,7 +255,7 @@ function AppContent() {
           <Route
             path="/users"
             element={
-              <ProtectedRoute requireSuperAdmin>
+              <ProtectedRoute requiredPermission="users.read">
                 <Users />
               </ProtectedRoute>
             }
@@ -279,7 +279,7 @@ function AppContent() {
           <Route
             path="/locations"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="locations.read">
                 <Locations />
               </ProtectedRoute>
             }
@@ -287,7 +287,7 @@ function AppContent() {
           <Route
             path="/listings"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="listings.read">
                 <Listings />
               </ProtectedRoute>
             }
@@ -295,7 +295,7 @@ function AppContent() {
           <Route
             path="/listings/:id"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="listings.read">
                 <ListingDetail />
               </ProtectedRoute>
             }
@@ -311,7 +311,7 @@ function AppContent() {
           <Route
             path="/promotions"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="listings.read">
                 <Promotions />
               </ProtectedRoute>
             }
@@ -319,7 +319,7 @@ function AppContent() {
           <Route
             path="/transactions"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="listings.read">
                 <Transactions />
               </ProtectedRoute>
             }
@@ -327,7 +327,7 @@ function AppContent() {
           <Route
             path="/cms"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="listings.read">
                 <CMS />
               </ProtectedRoute>
             }
@@ -351,7 +351,7 @@ function AppContent() {
           <Route
             path="/user-management"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="user_management.read">
                 <UserManagement />
               </ProtectedRoute>
             }
@@ -359,7 +359,7 @@ function AppContent() {
           <Route
             path="/support-tickets"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="support.read">
                 <SupportTickets />
               </ProtectedRoute>
             }
@@ -367,7 +367,7 @@ function AppContent() {
           <Route
             path="/residential-complexes"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="listings.read">
                 <ResidentialComplexes />
               </ProtectedRoute>
             }
@@ -375,7 +375,7 @@ function AppContent() {
           <Route
             path="/newsletter-subscribers"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="newsletter_subscribers.read">
                 <NewsletterSubscribers />
               </ProtectedRoute>
             }

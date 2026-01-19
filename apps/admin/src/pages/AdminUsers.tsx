@@ -160,6 +160,9 @@ export function AdminUsers() {
             permissionIds: selectedPermissions,
           });
           roleId = newRole.id;
+          // Reload roles immediately after creating a new role so it appears in dropdown (bypass cache)
+          const updatedRoles = await getAllRoles(false);
+          setRoles(updatedRoles);
         } catch (err: any) {
           const errorMessage = getApiErrorMessage(err, t('errors.generic'));
           setError(errorMessage);
@@ -206,7 +209,15 @@ export function AdminUsers() {
     }
   }
 
-  function handleEdit(admin: AdminUserWithRole) {
+  async function handleEdit(admin: AdminUserWithRole) {
+    // Reload roles when opening edit modal to ensure we have latest roles (bypass cache)
+    try {
+      const updatedRoles = await getAllRoles(false);
+      setRoles(updatedRoles);
+    } catch (err) {
+      console.error('Failed to reload roles:', err);
+    }
+    
     setSelectedAdmin(admin);
     setEditFormData({
       profileData: {
@@ -257,6 +268,9 @@ export function AdminUsers() {
             permissionIds: editSelectedPermissions,
           });
           roleId = newRole.id;
+          // Reload roles immediately after creating a new role so it appears in dropdown (bypass cache)
+          const updatedRoles = await getAllRoles(false);
+          setRoles(updatedRoles);
         } catch (err: any) {
           const errorMessage = getApiErrorMessage(err, t('errors.generic'));
           setError(errorMessage);
@@ -454,7 +468,16 @@ export function AdminUsers() {
         description={t('admin.manageAdminUsers')}
         action={{
           label: t('admin.createAdmin'),
-          onClick: () => setShowCreateModal(true),
+          onClick: async () => {
+            // Reload roles when opening modal to ensure we have latest roles (bypass cache)
+            try {
+              const updatedRoles = await getAllRoles(false);
+              setRoles(updatedRoles);
+            } catch (err) {
+              console.error('Failed to reload roles:', err);
+            }
+            setShowCreateModal(true);
+          },
           variant: 'primary',
           icon: <PlusIcon className="w-5 h-5" />,
         }}
@@ -481,7 +504,14 @@ export function AdminUsers() {
       {showCreateModal && (
         <Modal
           isOpen={showCreateModal}
-          onClose={() => {
+          onClose={async () => {
+            // Reload roles when closing modal to ensure we have latest roles (bypass cache)
+            try {
+              const updatedRoles = await getAllRoles(false);
+              setRoles(updatedRoles);
+            } catch (err) {
+              console.error('Failed to reload roles:', err);
+            }
             setShowCreateModal(false);
             setError(null);
             setFormData({
@@ -659,7 +689,14 @@ export function AdminUsers() {
               </Button>
               <Button
                 variant="ghost"
-                onClick={() => {
+                onClick={async () => {
+                  // Reload roles when closing modal to ensure we have latest roles
+                  try {
+                    const updatedRoles = await getAllRoles();
+                    setRoles(updatedRoles);
+                  } catch (err) {
+                    console.error('Failed to reload roles:', err);
+                  }
                   setShowCreateModal(false);
                   setError(null);
                   setFormData({
@@ -873,7 +910,14 @@ export function AdminUsers() {
               </Button>
               <Button
                 variant="ghost"
-                onClick={() => {
+                onClick={async () => {
+                  // Reload roles when closing modal to ensure we have latest roles (bypass cache)
+                  try {
+                    const updatedRoles = await getAllRoles(false);
+                    setRoles(updatedRoles);
+                  } catch (err) {
+                    console.error('Failed to reload roles:', err);
+                  }
                   setShowEditModal(false);
                   setError(null);
                   setSelectedAdmin(null);

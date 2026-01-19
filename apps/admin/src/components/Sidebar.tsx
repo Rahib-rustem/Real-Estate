@@ -355,7 +355,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     {
       path: '/user-management',
       label: t('admin.userManagement'),
-      permission: 'users.read',
+      permission: 'user_management.read',
       icon: (
         <svg
           className="w-5 h-5"
@@ -401,7 +401,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     {
       path: '/newsletter-subscribers',
       label: t('admin.newsletterSubscribers'),
-      permission: 'users.read',
+      permission: 'newsletter_subscribers.read',
       icon: (
         <svg
           className="w-5 h-5"
@@ -421,7 +421,8 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
   ];
 
   // Check if user has permission for a module
-  // Simple check: if user has the exact permission OR any permission in that module
+  // IMPORTANT: Only check for exact permission match to prevent showing menu items
+  // that share the same permission key (e.g., users.read for multiple menu items)
   const hasModuleAccess = (permission: string | null): boolean => {
     if (!permission) return true; // No permission required
     
@@ -430,39 +431,12 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
       return false;
     }
     
-    // First, check exact permission match (e.g., 'agencies.read')
-    if (hasPermission(permission)) {
-      return true;
-    }
-
-    // Extract module name from permission (e.g., 'agencies' from 'agencies.read')
-    const moduleName = permission.split('.')[0];
-    
-    // Check if user has ANY permission in this module
-    // For example, if menu requires 'agencies.read' but user has 'agencies.create', they should still see it
-    const hasAnyModulePermission = permissions.some(perm => {
-      if (!perm || typeof perm !== 'string') {
-        return false;
-      }
-      
-      // Check if permission starts with the module name
-      // e.g., 'agencies.read', 'agencies.create', 'agencies.update' all start with 'agencies'
-      const permLower = perm.toLowerCase().trim();
-      const permModule = permLower.split('.')[0];
-      const moduleNameLower = moduleName.toLowerCase().trim();
-      
-      if (permModule === moduleNameLower) {
-        return true;
-      }
-      
-      return false;
-    });
-    
-    if (hasAnyModulePermission) {
-      return true;
-    }
-    
-    return false;
+    // Only check for exact permission match
+    // This ensures that if multiple menu items use the same permission,
+    // they will all show/hide together (which is the intended behavior)
+    // If you want different menu items to have different visibility,
+    // they should use different permission keys
+    return hasPermission(permission);
   };
 
   // Determine if we should show loading skeleton
