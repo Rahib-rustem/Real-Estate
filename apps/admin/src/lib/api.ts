@@ -558,18 +558,20 @@ export interface AdminUserWithRole {
     avatarUrl?: string;
   };
   isActive: boolean;
-  role: Role;
+  role: Role | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export async function getAllRoles(useCache = true): Promise<Role[]> {
+export async function getAllRoles(useCache = true, sortFirstByName?: string): Promise<Role[]> {
+  const params = sortFirstByName ? { sortFirstByName } : {};
+  
   if (!useCache) {
     // Direct API call without cache
-    const response = await api.get<Role[]>('/admin/roles');
+    const response = await api.get<Role[]>('/admin/roles', { params });
     return response.data;
   }
-  const response = await cachedGet<Role[]>('/admin/roles');
+  const response = await cachedGet<Role[]>('/admin/roles', { params });
   return response.data;
 }
 
@@ -605,6 +607,12 @@ export async function updateRolePermissions(roleId: string, permissionIds: strin
 export async function getRoleWithPermissions(roleId: string): Promise<Role> {
   const response = await cachedGet<Role>(`/admin/roles/${roleId}`);
   return response.data;
+}
+
+export async function deleteRole(roleId: string): Promise<void> {
+  await api.delete(`/admin/roles/${roleId}`);
+  // Invalidate roles cache after deleting a role
+  invalidateCache('/admin/roles');
 }
 
 export async function getAllAdminUsersWithRoles(): Promise<AdminUserWithRole[]> {
@@ -659,8 +667,8 @@ export async function deleteAdminUser(adminUserId: string): Promise<void> {
   await api.delete(`/admin/admin-users/${adminUserId}`);
 }
 
-export async function assignRoleToAdminUser(adminUserId: string, roleId: string): Promise<any> {
-  const response = await api.post(`/admin/admin-users/${adminUserId}/assign-role`, { roleId });
+export async function assignRoleToAdminUser(adminUserId: string, roleId: string | null): Promise<any> {
+  const response = await api.post(`/admin/admin-users/${adminUserId}/assign-role`, { roleId: roleId || null });
   return response.data;
 }
 

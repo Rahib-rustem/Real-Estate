@@ -16,12 +16,14 @@ import {
 import { getApiErrorMessage } from '../utils/apiError';
 import { useI18n } from '../contexts/I18nContext';
 import { useToast } from '../contexts/ToastContext';
+import { useAuth } from '../contexts/AuthContext';
 import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, Checkbox, Radio, Alert, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../components';
 import { useConfirmModal } from '../hooks/useConfirmModal';
 
 export function AdminUsers() {
   const { t } = useI18n();
   const { showToast } = useToast();
+  const { isSuperAdmin } = useAuth();
   const [adminUsers, setAdminUsers] = useState<AdminUserWithRole[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -278,10 +280,11 @@ export function AdminUsers() {
         }
       }
 
-      // Prevent assigning super_admin role
+      // Prevent assigning super_admin role (unless current user is super admin and editing super admin)
+      const isEditingSuperAdmin = selectedAdmin.role?.name === 'super_admin';
       if (roleId) {
         const selectedRole = roles.find((r) => r.id === roleId);
-        if (selectedRole && selectedRole.name === 'super_admin') {
+        if (selectedRole && selectedRole.name === 'super_admin' && (!isSuperAdmin || !isEditingSuperAdmin)) {
           setError(t('admin.cannotAssignSuperAdmin'));
           return;
         }
@@ -300,9 +303,12 @@ export function AdminUsers() {
 
       await updateAdminUser(selectedAdmin.id, updateData);
 
-      // Update role if changed
-      if (roleId && roleId !== selectedAdmin.role?.id) {
-        await assignRoleToAdminUser(selectedAdmin.id, roleId);
+      // Update role if changed, or remove role if empty and different from current
+      const roleChanged = roleId !== selectedAdmin.role?.id;
+      const removingRole = !roleId && selectedAdmin.role?.id;
+      if (roleChanged || removingRole) {
+        // Pass empty string to remove role
+        await assignRoleToAdminUser(selectedAdmin.id, roleId || null);
       }
 
       setShowEditModal(false);
@@ -376,7 +382,7 @@ export function AdminUsers() {
         <div>
           {admin.role ? (
             <Badge variant={admin.role.name === 'super_admin' ? 'warning' : 'primary'}>
-              {admin.role.name}
+              {admin.role.name === 'super_admin' ? t('admin.superAdmin') : admin.role.name}
             </Badge>
           ) : (
             <Badge variant="gray">{t('admin.noRole')}</Badge>
@@ -419,10 +425,14 @@ export function AdminUsers() {
       label: t('common.actions'),
       render: (_, admin) => {
         const isSuperAdminUser = admin.role?.name === 'super_admin';
+        // Super admin users cannot be edited or deleted, even by super admin
+        // Only non-super-admin users can be edited/deleted
+        const canEdit = !isSuperAdminUser;
+        const canDelete = !isSuperAdminUser;
         return (
-          <div className="flex gap-2">
-            {/* Edit button - hide for super_admin users as they should not be edited */}
-            {!isSuperAdminUser && (
+          <div className="flex gap-2 items-center">
+            {/* Edit button - only show for non-super-admin users */}
+            {canEdit && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -432,8 +442,8 @@ export function AdminUsers() {
                 {t('common.edit')}
               </Button>
             )}
-            {/* Delete button - also hide for super_admin users */}
-            {!isSuperAdminUser && (
+            {/* Delete button - only show for non-super-admin users */}
+            {canDelete && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -443,9 +453,9 @@ export function AdminUsers() {
                 {t('common.delete')}
               </Button>
             )}
-            {/* Show a badge for super_admin users */}
+            {/* Show translated badge for super_admin users instead of Edit/Delete buttons */}
             {isSuperAdminUser && (
-              <span className="text-sm text-gray-500 italic">{t('admin.systemAdmin')}</span>
+              <span className="text-sm text-gray-600 font-medium">{t('admin.systemAdmin')}</span>
             )}
           </div>
         );
@@ -783,7 +793,7 @@ export function AdminUsers() {
               className="items-center"
             />
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.roles')} *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('admin.roles')}{isSuperAdmin ? '' : ' *'}</label>
               <div className="space-y-3">
                 <Radio
                   checked={!editCreateNewRole}
@@ -796,9 +806,21 @@ export function AdminUsers() {
                     value={editFormData.roleId}
                     onChange={(e) => setEditFormData({ ...editFormData, roleId: e.target.value })}
                     options={[
-                      { value: '', label: t('admin.selectRole') },
+                      { 
+                        value: '', 
+                        label: selectedAdmin?.role 
+                          ? t('admin.removeRole') 
+                          : t('admin.selectRole') 
+                      },
                       ...roles
-                        .filter((role) => role.name !== 'super_admin')
+                        .filter((role) => {
+                          // Super admin can see all roles when editing super admin users
+                          if (isSuperAdmin && selectedAdmin?.role?.name === 'super_admin') {
+                            return true;
+                          }
+                          // Regular admins cannot assign super_admin role
+                          return role.name !== 'super_admin';
+                        })
                         .map((role) => ({
                           value: role.id,
                           label: role.name,

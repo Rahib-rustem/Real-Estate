@@ -5,6 +5,7 @@ import {
   createRole,
   updateRolePermissions,
   createPermissions,
+  deleteRole,
   invalidateCache,
   Role,
   Permission,
@@ -13,17 +14,59 @@ import {
 import { getApiErrorMessage } from '../utils/apiError';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Card, Input, Skeleton, Modal, Checkbox, Alert, EditIcon, PlusIcon, SaveIcon } from '../components';
+import { PageHeader, Button, Card, Input, Skeleton, Modal, Checkbox, Alert, EditIcon, DeleteIcon, PlusIcon, SaveIcon, ConfirmModal } from '../components';
+import { useConfirmModal } from '../hooks/useConfirmModal';
 import { getAllSystemPermissions } from '../utils/permissions';
+import { translatePermission } from '../utils/translatePermission';
+
+/**
+ * Convert snake_case or kebab-case module name to translation key
+ * e.g., "cms" -> "moduleCMS", "residential_complexes" -> "moduleResidentialComplexes"
+ */
+function getModuleTranslationKey(module: string): string {
+  // Handle common acronyms that should stay uppercase
+  const acronyms: Record<string, string> = {
+    'cms': 'CMS',
+  };
+  
+  // Check if entire module is an acronym
+  if (acronyms[module.toLowerCase()]) {
+    return `admin.module${acronyms[module.toLowerCase()]}`;
+  }
+  
+  // Convert snake_case/kebab-case to PascalCase
+  const pascalCase = module
+    .split(/[_-]/)
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join('');
+  return `admin.module${pascalCase}`;
+}
+
+/**
+ * Translate module name to human-readable text
+ */
+function translateModuleName(module: string, t: (key: string) => string, translations?: any): string {
+  const translationKey = getModuleTranslationKey(module);
+  const translated = t(translationKey);
+  
+  // If translation key not found, fallback to formatted module name
+  if (translated === translationKey) {
+    return module.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  }
+  
+  return translated;
+}
 
 export function RolesPermissions() {
-  const { t } = useI18n();
+  const { t, translations } = useI18n();
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [roleToDelete, setRoleToDelete] = useState<Role | null>(null);
+  const deleteModal = useConfirmModal();
   const [formData, setFormData] = useState<CreateRoleDto>({
     name: '',
     description: '',
@@ -39,9 +82,14 @@ export function RolesPermissions() {
   }, [permissions]);
 
   // Group permissions by module (using all system permissions, not just DB ones)
+  // Exclude 'settings' and 'roles' modules as they are super admin only
   const groupedPermissions = useMemo(() => {
     return allSystemPermissions.reduce((acc, perm) => {
       const [module] = perm.key.split('.');
+      // Skip settings and roles modules (super admin only)
+      if (module === 'settings' || module === 'roles') {
+        return acc;
+      }
       if (!acc[module]) {
         acc[module] = [];
       }
@@ -60,7 +108,7 @@ export function RolesPermissions() {
       // Invalidate roles cache before loading to ensure fresh data
       invalidateCache('/admin/roles');
       const [rolesData, permissionsData] = await Promise.all([
-        getAllRoles(false), // Use non-cached version to get fresh data
+        getAllRoles(false, 'super_admin'), // Use non-cached version to get fresh data, sort super_admin first
         getAllPermissions(),
       ]);
       setRoles(rolesData);
@@ -149,7 +197,7 @@ export function RolesPermissions() {
       if (virtualPermissionKeys.length > 0) {
         try {
           showToast('Creating missing permissions...', 'info');
-          const createdPermissions = await createPermissions(virtualPermissionKeys);
+          await createPermissions(virtualPermissionKeys);
           
           // Invalidate permissions cache and reload permissions to get the newly created ones
           invalidateCache('/admin/permissions');
@@ -183,7 +231,7 @@ export function RolesPermissions() {
         return;
       }
 
-      const newRole = await createRole({
+      await createRole({
         ...formData,
         permissionIds: dbPermissionIds,
       });
@@ -249,10 +297,12 @@ export function RolesPermissions() {
           const updatedPermissions = await getAllPermissions();
           setPermissions(updatedPermissions);
           
-          showToast(
-            `Successfully created ${createdPermissions.length} permission(s): ${virtualPermissionKeys.join(', ')}`,
-            'success'
-          );
+          if (createdPermissions.length > 0) {
+            showToast(
+              `Successfully created ${createdPermissions.length} permission(s): ${virtualPermissionKeys.join(', ')}`,
+              'success'
+            );
+          }
         } catch (permErr: any) {
           console.error('Failed to create permissions:', permErr);
           // Continue anyway - we'll use existing permissions
@@ -280,6 +330,39 @@ export function RolesPermissions() {
       showToast(t('success.updated'), 'success');
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
+      setError(errorMessage);
+      showToast(errorMessage, 'error');
+      console.error(err);
+    }
+  }
+
+  function handleDeleteClick(role: Role) {
+    setRoleToDelete(role);
+    setError(null);
+    deleteModal.open();
+  }
+
+  async function handleDelete() {
+    if (!roleToDelete) return;
+
+    try {
+      setError(null);
+      await deleteRole(roleToDelete.id);
+      deleteModal.close();
+      setRoleToDelete(null);
+      showToast(t('success.deleted'), 'success');
+      await loadData();
+    } catch (err: any) {
+      let errorMessage = getApiErrorMessage(err, t('errors.generic'));
+      
+      // Translate the "Cannot delete role" error message
+      const cannotDeletePattern = /Cannot delete role "([^"]+)" because it is assigned to (\d+) admin user\(s\)\. Please reassign or remove these users first\./;
+      const match = errorMessage.match(cannotDeletePattern);
+      if (match) {
+        const [, roleName, count] = match;
+        errorMessage = t('admin.cannotDeleteRoleAssigned', { roleName, count: parseInt(count, 10) });
+      }
+      
       setError(errorMessage);
       showToast(errorMessage, 'error');
       console.error(err);
@@ -320,21 +403,19 @@ export function RolesPermissions() {
       {/* Roles List */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {roles.map((role) => (
-          <Card key={role.id} padding="md">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">{role.name}</h3>
-                {role.description && (
-                  <p className="text-sm text-gray-600 mt-1">{role.description}</p>
-                )}
-              </div>
-              {role.name !== 'super_admin' && (
-                <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => handleEdit(role)}>
-                  {t('common.edit')}
-                </Button>
+          <Card key={role.id} padding="md" className="flex flex-col">
+            {/* Title and Description at Top */}
+            <div className="mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                {role.name === 'super_admin' ? t('admin.superAdmin') : role.name}
+              </h3>
+              {role.description && (
+                <p className="text-sm text-gray-600 mt-1">{role.description}</p>
               )}
             </div>
-            <div className="mt-4">
+            
+            {/* Permissions Info in Middle */}
+            <div className="mt-4 flex-grow">
               <div className="text-sm text-gray-700 mb-2">
                 <strong>{role.permissions?.length || 0}</strong> {t('admin.permissions')}
               </div>
@@ -343,17 +424,49 @@ export function RolesPermissions() {
                   <span
                     key={perm.id}
                     className="px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded"
+                    title={perm.key}
                   >
-                    {perm.key}
+                    {translatePermission(perm.key, t, translations)}
                   </span>
                 ))}
                 {(role.permissions?.length || 0) > 5 && (
-                  <span className="px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded">
-                    {t('admin.morePermissions', { count: (role.permissions?.length || 0) - 5 })}
-                  </span>
+                  <div className="relative group">
+                    <span className="px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded cursor-help">
+                      {t('admin.morePermissions', { count: (role.permissions?.length || 0) - 5 })}
+                    </span>
+                    <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block z-50">
+                      <div className="bg-gray-900 text-white text-xs rounded-lg py-2 px-3 shadow-lg max-w-xs min-w-[200px]">
+                        <div className="font-semibold mb-2 pb-2 border-b border-gray-700">
+                          {t('admin.permissions')}:
+                        </div>
+                        <div className="max-h-64 overflow-y-auto space-y-1">
+                          {role.permissions?.slice(5).map((perm) => (
+                            <div key={perm.id} className="text-gray-200">
+                              {translatePermission(perm.key, t, translations)}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="absolute top-full left-4 -mt-1">
+                          <div className="w-2 h-2 bg-gray-900 transform rotate-45"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
+
+            {/* Edit and Delete Buttons at Bottom */}
+            {role.name !== 'super_admin' && (
+              <div className="flex gap-2 mt-4 pt-4 border-t border-gray-200">
+                <Button variant="ghost" size="sm" icon={<EditIcon className="w-4 h-4" />} onClick={() => handleEdit(role)} className="flex-1 whitespace-nowrap">
+                  {t('common.edit')}
+                </Button>
+                <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDeleteClick(role)} className="flex-1 whitespace-nowrap">
+                  {t('common.delete')}
+                </Button>
+              </div>
+            )}
           </Card>
         ))}
       </div>
@@ -419,34 +532,28 @@ export function RolesPermissions() {
                             checked={allSelected}
                             indeterminate={someSelected && !allSelected}
                             onChange={() => handleModuleToggle(module)}
-                            label={module.replace('_', ' ')}
-                            className="capitalize"
+                            label={translateModuleName(module, t, translations)}
                           />
                         </div>
                         <div className="ml-6 space-y-2">
                           {modulePerms.map((perm) => {
-                            const action = perm.key.split('.')[1];
                             const existsInDb = 'existsInDb' in perm ? perm.existsInDb : true;
+                            const translatedPermission = translatePermission(perm.key, t, translations);
                             return (
                               <div key={perm.id} className="flex items-center gap-2">
                                 <Checkbox
                                   checked={formData.permissionIds.includes(perm.id)}
                                   onChange={() => handlePermissionToggle(perm.key)}
                                   label={
-                                    <span className="text-sm text-gray-700 capitalize">
-                                      {action}
-                                      {perm.description && (
-                                        <span className="ml-2 text-xs text-gray-500">
-                                          ({perm.description})
-                                        </span>
-                                      )}
+                                    <span className="text-sm text-gray-700">
+                                      {translatedPermission}
                                     </span>
                                   }
                                   className="p-2 rounded hover:bg-gray-50 flex-1"
                                 />
                                 {!existsInDb && (
-                                  <span className="text-xs px-2 py-1 bg-yellow-100 text-yellow-800 rounded" title="This permission is not in database yet">
-                                    New
+                                  <span className="text-xs px-2 py-1 bg-yellow-100 text-yellow-800 rounded" title={t('admin.newPermission') || "This permission is not in database yet"}>
+                                    {t('admin.new')}
                                   </span>
                                 )}
                               </div>
@@ -488,6 +595,26 @@ export function RolesPermissions() {
             </div>
           </div>
         </Modal>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteModal.isOpen && roleToDelete && (
+        <ConfirmModal
+          isOpen={deleteModal.isOpen}
+          onClose={() => {
+            deleteModal.close();
+            setError(null);
+            setRoleToDelete(null);
+          }}
+          onConfirm={handleDelete}
+          type="delete"
+          title={`${t('common.delete')} ${t('admin.roles')}: ${roleToDelete.name}`}
+          message={t('admin.confirmDeleteRole', {
+            name: roleToDelete.name,
+          }) || `Are you sure you want to delete the role "${roleToDelete.name}"? This action cannot be undone.`}
+          confirmText={t('common.delete')}
+          cancelText={t('common.cancel')}
+        />
       )}
     </div>
   );

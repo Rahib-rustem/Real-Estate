@@ -278,10 +278,10 @@ export class AdminController {
   @Post('admin-users/:adminUserId/assign-role')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('admin_users.manage')
-  @ApiOperation({ summary: 'Assign role to an admin user' })
+  @ApiOperation({ summary: 'Assign or remove role from an admin user (empty roleId removes role)' })
   async assignRoleToAdminUser(
     @Param('adminUserId') adminUserId: string,
-    @Body('roleId') roleId: string,
+    @Body('roleId') roleId: string | null,
     @CurrentUser() admin: Customer | AdminUser,
   ) {
     return this.adminService.assignRoleToAdminUser(adminUserId, roleId, admin.id);
@@ -335,8 +335,8 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Get all roles' })
-  async getAllRoles() {
-    return this.adminService.getAllRoles();
+  async getAllRoles(@Query('sortFirstByName') sortFirstByName?: string) {
+    return this.adminService.getAllRoles(sortFirstByName);
   }
 
   @Get('permissions')
@@ -389,6 +389,18 @@ export class AdminController {
   @ApiOperation({ summary: 'Get role with permissions' })
   async getRoleWithPermissions(@Param('roleId') roleId: string) {
     return this.adminService.getRoleWithPermissions(roleId);
+  }
+
+  @Delete('roles/:roleId')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('roles.manage')
+  @ApiOperation({ summary: 'Delete a role' })
+  async deleteRole(
+    @Param('roleId') roleId: string,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    await this.adminService.deleteRole(roleId, admin.id);
+    return { message: 'Role deleted successfully' };
   }
 
   @Get('statistics')

@@ -1157,12 +1157,35 @@ export class AdminService {
 
   async assignRoleToAdminUser(
     adminUserId: string,
-    roleId: string,
+    roleId: string | null,
     adminId: string,
-  ): Promise<Admin> {
+  ): Promise<Admin | null> {
     const adminUser = await this.adminUsersRepository.findOne({ where: { id: adminUserId } });
     if (!adminUser) {
       throw new NotFoundException('Admin user not found');
+    }
+
+    // Check if admin user already has an admin role
+    const existingAdmin = await this.adminsRepository.findOne({
+      where: { adminUserId },
+    });
+
+    // If roleId is null or empty, remove the role
+    if (!roleId || roleId.trim() === '') {
+      if (existingAdmin) {
+        const previousRoleId = existingAdmin.roleId;
+        await this.adminsRepository.remove(existingAdmin);
+
+        // Log audit
+        await this.logAction(adminId, 'admin_user.role.removed', 'admin', existingAdmin.id, {
+          adminUserId,
+          previousRoleId,
+        });
+
+        return null;
+      }
+      // No existing admin role, nothing to remove
+      return null;
     }
 
     const role = await this.rolesRepository.findOne({ where: { id: roleId } });
@@ -1174,11 +1197,6 @@ export class AdminService {
     if (role.name === 'super_admin') {
       throw new BadRequestException('Cannot assign super_admin role. Super admin can only be the first registered user.');
     }
-
-    // Check if admin user already has an admin role
-    const existingAdmin = await this.adminsRepository.findOne({
-      where: { adminUserId },
-    });
 
     if (existingAdmin) {
       // Update existing admin role
@@ -1213,11 +1231,22 @@ export class AdminService {
     }
   }
 
-  async getAllRoles(): Promise<Role[]> {
-    return this.rolesRepository.find({
+  async getAllRoles(sortFirstByName?: string): Promise<Role[]> {
+    const roles = await this.rolesRepository.find({
       relations: ['permissions'],
       order: { name: 'ASC' },
     });
+
+    // If sortFirstByName is provided, move that role to the beginning
+    if (sortFirstByName) {
+      const priorityIndex = roles.findIndex(role => role.name === sortFirstByName);
+      if (priorityIndex > 0) {
+        const [priorityRole] = roles.splice(priorityIndex, 1);
+        roles.unshift(priorityRole);
+      }
+    }
+
+    return roles;
   }
 
   async getAllPermissions(): Promise<Permission[]> {
@@ -1334,6 +1363,42 @@ export class AdminService {
     });
   }
 
+  async deleteRole(roleId: string, adminId: string): Promise<void> {
+    const role = await this.rolesRepository.findOne({
+      where: { id: roleId },
+      relations: ['permissions'],
+    });
+
+    if (!role) {
+      throw new NotFoundException('Role not found');
+    }
+
+    // Prevent deleting super_admin role
+    if (role.name === 'super_admin') {
+      throw new BadRequestException('Cannot delete super_admin role');
+    }
+
+    // Check if any admin users are assigned to this role
+    const adminsWithRole = await this.adminsRepository.find({
+      where: { roleId },
+    });
+
+    if (adminsWithRole.length > 0) {
+      throw new BadRequestException(
+        `Cannot delete role "${role.name}" because it is assigned to ${adminsWithRole.length} admin user(s). Please reassign or remove these users first.`
+      );
+    }
+
+    // Log audit before deletion
+    await this.logAction(adminId, 'role.deleted', 'role', roleId, {
+      roleName: role.name,
+      roleId,
+    });
+
+    // Delete the role (TypeORM will automatically remove the many-to-many relations)
+    await this.rolesRepository.remove(role);
+  }
+
   // Admin User Management Methods
   async getAdminUserWithRole(adminUserId: string): Promise<any> {
     const admin = await this.adminsRepository.findOne({
@@ -1362,24 +1427,34 @@ export class AdminService {
   }
 
   async getAllAdminUsersWithRoles(): Promise<any[]> {
-    const admins = await this.adminsRepository.find({
-      relations: ['role', 'role.permissions', 'adminUser'],
+    // Query from admin_users table and left join with admins and roles
+    // This ensures admin users without roles are still included
+    const adminUsers = await this.adminUsersRepository.find({
+      relations: ['adminRoles', 'adminRoles.role', 'adminRoles.role.permissions'],
     });
 
-    return admins.map((admin) => ({
-      id: admin.adminUser.id,
-      mobileNumber: admin.adminUser.mobileNumber,
-      profileData: admin.adminUser.profileData,
-      isActive: admin.adminUser.isActive,
-      role: {
-        id: admin.role.id,
-        name: admin.role.name,
-        description: admin.role.description,
-        permissions: admin.role.permissions || [],
-      },
-      createdAt: admin.adminUser.createdAt,
-      updatedAt: admin.adminUser.updatedAt,
-    }));
+    return adminUsers.map((adminUser) => {
+      // Get the first admin role (admin users can have multiple roles, but we'll use the first one)
+      const adminRole = adminUser.adminRoles?.[0];
+      const role = adminRole?.role;
+
+      return {
+        id: adminUser.id,
+        mobileNumber: adminUser.mobileNumber,
+        profileData: adminUser.profileData,
+        isActive: adminUser.isActive,
+        role: role
+          ? {
+              id: role.id,
+              name: role.name,
+              description: role.description,
+              permissions: role.permissions || [],
+            }
+          : null,
+        createdAt: adminUser.createdAt,
+        updatedAt: adminUser.updatedAt,
+      };
+    });
   }
 
   async createAdminUserWithRole(

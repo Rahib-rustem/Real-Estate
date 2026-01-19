@@ -21,6 +21,22 @@ export const SIDEBAR_PERMISSIONS = [
   'user_management.read',
   'support.read',
   'newsletter_subscribers.read',
+  // CMS permissions
+  'cms.read',
+  'cms.write',
+  'cms.delete',
+  // Promotions permissions
+  'promotions.read',
+  'promotions.write',
+  'promotions.delete',
+  // Transactions permissions
+  'transactions.read',
+  'transactions.write',
+  'transactions.refund',
+  // Residential Complexes permissions
+  'residential_complexes.read',
+  'residential_complexes.write',
+  'residential_complexes.delete',
 ] as const;
 
 /**
