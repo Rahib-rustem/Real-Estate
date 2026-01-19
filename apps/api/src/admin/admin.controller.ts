@@ -1,4 +1,16 @@
-import { Controller, Get, Post, Put, Delete, Param, Body, Query, UseGuards, Res, BadRequestException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Param,
+  Body,
+  Query,
+  UseGuards,
+  Res,
+  BadRequestException,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Response } from 'express';
 import { AdminService } from './admin.service';
@@ -364,19 +376,18 @@ export class AdminController {
   }
 
   @Get('statistics')
-  @UseGuards(AdminGuard)
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('statistics.read')
   @ApiOperation({ summary: 'Get statistics for all modules' })
-  async getStatistics(
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
-  ) {
+  async getStatistics(@Query('startDate') startDate?: string, @Query('endDate') endDate?: string) {
     const start = startDate ? new Date(startDate) : undefined;
     const end = endDate ? new Date(endDate) : undefined;
     return this.adminService.getStatistics(start, end);
   }
 
   @Get('statistics/advanced')
-  @UseGuards(AdminGuard)
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('statistics.read')
   @ApiOperation({ summary: 'Get advanced statistics with trends and comparisons' })
   async getAdvancedStatistics(
     @Query('startDate') startDate: string,
@@ -389,7 +400,8 @@ export class AdminController {
   }
 
   @Get('statistics/export')
-  @UseGuards(AdminGuard)
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('statistics.read')
   @ApiOperation({ summary: 'Export statistics as CSV or PDF' })
   async exportStatistics(
     @Query('format') format: 'csv' | 'pdf',
@@ -400,7 +412,7 @@ export class AdminController {
     const start = startDate ? new Date(startDate) : undefined;
     const end = endDate ? new Date(endDate) : undefined;
     const buffer = await this.adminService.exportStatistics(format, start, end);
-    
+
     const filename = `statistics-${startDate || 'all'}-${endDate || 'all'}.${format}`;
     res.setHeader('Content-Type', format === 'csv' ? 'text/csv' : 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

@@ -2,13 +2,28 @@ import { useEffect, useRef, useState } from 'react';
 import { PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { getStatistics, Statistics as StatisticsData, getAdvancedStatistics, AdvancedStatistics, exportStatistics } from '../lib/api';
 import { useI18n } from '../contexts/I18nContext';
+import { useAuth } from '../contexts/AuthContext';
+import { usePermissions } from '../hooks/usePermissions';
 import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton, DateRangePicker, Button, DownloadIcon, Tabs } from '../components';
 import { getApiErrorMessage } from '../utils/apiError';
+
+// Mapping of statistics module IDs to their required permissions
+const MODULE_PERMISSION_MAP: Record<string, string[]> = {
+  listings: ['listings.read', 'moderation_queue.read'],
+  agencies: ['agencies.read'],
+  agentlik: ['agencies.read', 'agentlik.read'], // Support custom module names
+  users: ['users.read'],
+  adminUsers: ['admin_users.manage'],
+  roles: ['roles.manage'],
+  auditLogs: ['audit_logs.read'],
+};
 
 type ViewMode = 'overview' | 'trends' | 'comparison' | 'analytics';
 
 export function Statistics() {
   const { t } = useI18n();
+  const { isSuperAdmin } = useAuth();
+  const { hasAnyPermission, loading: permissionsLoading } = usePermissions();
   const [statistics, setStatistics] = useState<StatisticsData | null>(null);
   const [advancedStats, setAdvancedStats] = useState<AdvancedStatistics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -20,6 +35,71 @@ export function Statistics() {
   });
   const [exporting, setExporting] = useState(false);
   const statsRequestIdRef = useRef(0);
+
+  // Check if user has permission for a specific module
+  const hasModulePermission = (moduleId: string): boolean => {
+    if (isSuperAdmin) return true;
+    
+    let requiredPermissions = MODULE_PERMISSION_MAP[moduleId];
+    
+    // If no mapping found, try to infer from module ID
+    if (!requiredPermissions || requiredPermissions.length === 0) {
+      // Support custom module names like "agentlik" that might map to "agencies"
+      const moduleVariations = [
+        moduleId.toLowerCase(),
+        moduleId.toLowerCase().replace('lik', 'cies'), // agentlik -> agencies
+        moduleId.toLowerCase().replace('cies', 'lik'), // agencies -> agentlik
+      ];
+      
+      // Try to find matching permissions for custom module names
+      for (const variation of moduleVariations) {
+        const mappedPerms = MODULE_PERMISSION_MAP[variation];
+        if (mappedPerms && mappedPerms.length > 0) {
+          requiredPermissions = mappedPerms;
+          break;
+        }
+      }
+      
+      // If still no permissions found, check if user has any permission matching the module name
+      if (!requiredPermissions || requiredPermissions.length === 0) {
+        const moduleName = moduleId.toLowerCase();
+        const directPermissions = [
+          `${moduleName}.read`,
+          `${moduleName}.create`,
+          `${moduleName}.update`,
+          `${moduleName}.delete`,
+          `${moduleName}.manage`,
+          moduleName, // Direct module name match
+        ];
+        return hasAnyPermission(directPermissions);
+      }
+    }
+
+    // Check any of the required permissions
+    if (hasAnyPermission(requiredPermissions)) return true;
+
+    // Also check module-level permissions (e.g., 'agencies' without action)
+    const moduleNames = requiredPermissions.map(p => p.split('.')[0]);
+    if (hasAnyPermission(moduleNames)) return true;
+
+    // Check for custom module name variations (e.g., "agentlik" should match "agencies" permissions)
+    const moduleVariations = moduleNames.flatMap(moduleName => [
+      moduleName,
+      moduleName.replace('lik', 'cies'),
+      moduleName.replace('cies', 'lik'),
+    ]);
+    if (hasAnyPermission(moduleVariations)) return true;
+
+    // Check any action in the module
+    const allModulePermissions = moduleNames.flatMap(moduleName => [
+      `${moduleName}.read`,
+      `${moduleName}.create`,
+      `${moduleName}.update`,
+      `${moduleName}.delete`,
+      `${moduleName}.manage`,
+    ]);
+    return hasAnyPermission(allModulePermissions);
+  };
 
   useEffect(() => {
     loadStatistics();
@@ -83,7 +163,7 @@ export function Statistics() {
     }
   }
 
-  if (loading && !statistics) {
+  if ((loading && !statistics) || permissionsLoading) {
     return (
       <div className="p-6 space-y-6">
         <PageHeader title={t('admin.statistics')} description={t('admin.dashboard')} />
@@ -162,7 +242,7 @@ export function Statistics() {
 
       {/* Overview Tab */}
       {viewMode === 'overview' && (
-        <OverviewView statistics={statistics} t={t} />
+        <OverviewView statistics={statistics} t={t} hasModulePermission={hasModulePermission} />
       )}
 
       {/* Trends Tab */}
@@ -184,8 +264,8 @@ export function Statistics() {
 }
 
 // Overview View Component
-function OverviewView({ statistics, t }: { statistics: StatisticsData; t: any }) {
-  const modules = [
+function OverviewView({ statistics, t, hasModulePermission }: { statistics: StatisticsData; t: any; hasModulePermission: (moduleId: string) => boolean }) {
+  const allModules = [
     {
       id: 'listings',
       title: t('listings.title'),
@@ -279,6 +359,9 @@ function OverviewView({ statistics, t }: { statistics: StatisticsData; t: any })
       chartType: statistics.auditLogs.byAction.length > 0 ? ('bar' as const) : null,
     },
   ];
+
+  // Filter modules based on user permissions
+  const modules = allModules.filter(module => hasModulePermission(module.id));
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

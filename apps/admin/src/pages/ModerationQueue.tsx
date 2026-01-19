@@ -229,7 +229,23 @@ export function ModerationQueue() {
 
       {error && <Alert variant="error">{error}</Alert>}
 
-      {listings.length === 0 ? (
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <Card key={i}>
+              <CardHeader>
+                <Skeleton variant="text" width="70%" height={20} className="mb-2" />
+                <Skeleton variant="text" width="40%" height={16} />
+              </CardHeader>
+              <CardContent>
+                <Skeleton variant="rectangular" width="100%" height={120} className="mb-3" />
+                <Skeleton variant="text" width="80%" height={14} className="mb-2" />
+                <Skeleton variant="text" width="90%" height={14} />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : listings.length === 0 ? (
         <EmptyState
           title={t('listings.noListingsFound')}
           description={t('listings.noListingsFoundDescription')}

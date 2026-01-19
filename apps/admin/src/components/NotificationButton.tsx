@@ -1,12 +1,31 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useI18n } from '../contexts/I18nContext';
 import { Button } from './Button';
 import { NotificationDropdown, type Notification } from './NotificationDropdown';
 import { BellIcon } from './icons';
 import { useNotificationSocketIO } from '../hooks/useNotificationSocketIO';
 import { ErrorBoundary } from './ErrorBoundary';
+import { usePermissions } from '../hooks/usePermissions';
+import { useAuth } from '../contexts/AuthContext';
 import * as api from '../lib/api';
 import { getApiErrorMessage } from '../utils/apiError';
+
+// Mapping of notification categories/modules to permissions
+const CATEGORY_PERMISSION_MAP: Record<string, string[]> = {
+  listing: ['listings.read', 'moderation_queue.read'],
+  listings: ['listings.read', 'moderation_queue.read'],
+  moderation: ['moderation_queue.read'],
+  user: ['users.read'],
+  users: ['users.read'],
+  transaction: ['listings.read'], // Transactions are related to listings
+  transactions: ['listings.read'],
+  agency: ['agencies.read'],
+  agencies: ['agencies.read'],
+  agentlik: ['agencies.read', 'agentlik.read'], // Support custom module names
+  system: [], // System notifications visible to all
+  audit: ['audit_logs.read'],
+  audit_logs: ['audit_logs.read'],
+};
 
 interface NotificationButtonProps {
   onNotificationClick?: () => void;
@@ -17,8 +36,10 @@ const NOTIFICATION_LAST_CHECK_KEY = 'admin_notifications_last_check';
 
 export function NotificationButton({ onNotificationClick }: NotificationButtonProps) {
   const { t, language } = useI18n();
+  const { isSuperAdmin } = useAuth();
+  const { hasAnyPermission, loading: permissionsLoading } = usePermissions();
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [allNotifications, setAllNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +51,93 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   const loadInFlightRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
   const lastLoadAtRef = useRef(0);
+
+  // Filter notifications based on user permissions
+  const filterNotificationsByPermission = useCallback((notifs: Notification[]): Notification[] => {
+    // Super admin sees all notifications
+    if (isSuperAdmin) return notifs;
+
+    return notifs.filter(notification => {
+      const category = (notification.category || notification.metadata?.module || 'system').toLowerCase();
+      let requiredPermissions = CATEGORY_PERMISSION_MAP[category];
+
+      // If no permissions required (system notifications), show to all
+      if (!requiredPermissions || requiredPermissions.length === 0) {
+        // Check if it's a system notification
+        if (category === 'system') {
+          return true;
+        }
+        // For unknown categories, try to infer from module name
+        // Support custom module names like "agentlik" that might map to "agencies"
+        const moduleVariations = [
+          category,
+          category.replace('lik', 'cies'), // agentlik -> agencies
+          category.replace('cies', 'lik'), // agencies -> agentlik
+        ];
+        
+        // Try to find matching permissions for custom module names
+        for (const variation of moduleVariations) {
+          const mappedPerms = CATEGORY_PERMISSION_MAP[variation];
+          if (mappedPerms && mappedPerms.length > 0) {
+            requiredPermissions = mappedPerms;
+            break;
+          }
+        }
+        
+        // If still no permissions found, check if user has any permission matching the module name
+        if (!requiredPermissions || requiredPermissions.length === 0) {
+          // Check if user has any permission that matches the module name
+          // This handles custom modules like "agentlik" where permission might be "agentlik.read"
+          const hasModulePermission = hasAnyPermission([
+            `${category}.read`,
+            `${category}.create`,
+            `${category}.update`,
+            `${category}.delete`,
+            `${category}.manage`,
+            category, // Direct module name match
+          ]);
+          
+          if (hasModulePermission) {
+            return true;
+          }
+          
+          // For unknown categories without permissions, hide them (safer default)
+          return false;
+        }
+      }
+
+      // Check if user has any of the required permissions
+      const hasRequired = hasAnyPermission(requiredPermissions);
+      
+      // Also check for custom module name variations (e.g., "agentlik" should match "agencies" permissions)
+      if (!hasRequired) {
+        const moduleVariations = requiredPermissions.map(perm => {
+          const moduleName = perm.split('.')[0];
+          return [
+            moduleName,
+            moduleName.replace('lik', 'cies'),
+            moduleName.replace('cies', 'lik'),
+          ];
+        }).flat();
+        
+        return hasAnyPermission(moduleVariations);
+      }
+      
+      return hasRequired;
+    });
+  }, [isSuperAdmin, hasAnyPermission]);
+
+  // Filtered notifications based on permissions
+  const notifications = useMemo(() => {
+    if (permissionsLoading) return [];
+    return filterNotificationsByPermission(allNotifications);
+  }, [allNotifications, filterNotificationsByPermission, permissionsLoading]);
+
+  // Update unread count based on filtered notifications
+  useEffect(() => {
+    const filteredUnread = notifications.filter(n => !n.read).length;
+    setUnreadCount(filteredUnread);
+  }, [notifications]);
 
   // Helper function to check if a string is a translation key (starts with admin. or common.)
   const isTranslationKey = (str: string): boolean => {
@@ -91,7 +199,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         } else {
           // Re-translate notifications if needed (for language changes)
           const retranslated = retranslateNotifications(parsed);
-          setNotifications(retranslated);
+          setAllNotifications(retranslated);
           const unread = retranslated.filter((n: Notification) => !n.read).length;
           setUnreadCount(unread);
           previousUnreadCountRef.current = unread;
@@ -109,24 +217,24 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
 
   // Re-translate notifications when language changes
   useEffect(() => {
-    if (notifications.length > 0) {
-      const retranslated = retranslateNotifications(notifications);
-      if (JSON.stringify(retranslated) !== JSON.stringify(notifications)) {
-        setNotifications(retranslated);
+    if (allNotifications.length > 0) {
+      const retranslated = retranslateNotifications(allNotifications);
+      if (JSON.stringify(retranslated) !== JSON.stringify(allNotifications)) {
+        setAllNotifications(retranslated);
       }
     }
-  }, [language, retranslateNotifications]);
+  }, [language, retranslateNotifications, allNotifications]);
 
   // Persist notifications to localStorage
   useEffect(() => {
-    if (notifications.length > 0) {
-      localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(notifications));
+    if (allNotifications.length > 0) {
+      localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(allNotifications));
     }
-  }, [notifications]);
+  }, [allNotifications]);
 
   // Handle new notification from WebSocket
   const handleNewNotification = useCallback((notification: Notification) => {
-    setNotifications(prev => {
+    setAllNotifications(prev => {
       // Avoid duplicates
       const exists = prev.find(n => n.id === notification.id);
       if (exists) {
@@ -161,10 +269,10 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   // Handle notification read from WebSocket
   const handleNotificationRead = useCallback((notificationId: string) => {
     if (notificationId === 'all') {
-      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+      setAllNotifications(prev => prev.map(n => ({ ...n, read: true })));
       setUnreadCount(0);
     } else {
-      setNotifications(prev => {
+      setAllNotifications(prev => {
         const updated = prev.map(n => (n.id === notificationId ? { ...n, read: true } : n));
         const unread = updated.filter(n => !n.read).length;
         setUnreadCount(unread);
@@ -175,7 +283,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
 
   // Handle notification deleted from WebSocket
   const handleNotificationDeleted = useCallback((notificationId: string) => {
-    setNotifications(prev => {
+    setAllNotifications(prev => {
       const updated = prev.filter(n => n.id !== notificationId);
       const unread = updated.filter(n => !n.read).length;
       setUnreadCount(unread);
@@ -285,7 +393,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       
       if (Array.isArray(notifications)) {
         // Use real API data (even if empty array)
-        setNotifications(notifications);
+        setAllNotifications(notifications);
         const unread = notifications.filter((n: Notification) => !n.read).length;
         setUnreadCount(unread);
         previousUnreadCountRef.current = unread;
@@ -293,7 +401,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         localStorage.setItem(NOTIFICATION_LAST_CHECK_KEY, new Date().toISOString());
       } else {
         // No notifications or invalid response
-        setNotifications([]);
+        setAllNotifications([]);
         setUnreadCount(0);
         previousUnreadCountRef.current = 0;
         localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify([]));
@@ -310,7 +418,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         setError(null);
       }
       // Set empty notifications on error
-      setNotifications([]);
+      setAllNotifications([]);
       setUnreadCount(0);
       previousUnreadCountRef.current = 0;
     } finally {
@@ -335,7 +443,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
             // If API fails, update locally anyway
             console.debug('API mark as read failed, updating locally:', apiErr);
           }
-          setNotifications(prev => {
+          setAllNotifications(prev => {
             const updated = prev.map(n => (n.id === id ? { ...n, read: true } : n));
             const unread = updated.filter(n => !n.read).length;
             setUnreadCount(unread);
@@ -363,7 +471,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
           // If API fails, update locally anyway
           console.debug('API mark all as read failed, updating locally:', apiErr);
         }
-        setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+        setAllNotifications(prev => prev.map(n => ({ ...n, read: true })));
         setUnreadCount(0);
       }
     } catch (err) {

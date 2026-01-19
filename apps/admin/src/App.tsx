@@ -10,6 +10,7 @@ import { Button, Card, CardContent, CardHeader, NotificationButton } from './com
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Statistics } from './pages/Statistics';
+import { Home } from './pages/Home';
 import { ModerationQueue } from './pages/ModerationQueue';
 import { AuditLogs } from './pages/AuditLogs';
 import { Agencies } from './pages/Agencies';
@@ -215,6 +216,14 @@ function AppContent() {
             path="/"
             element={
               <ProtectedRoute>
+                <Home />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/statistics"
+            element={
+              <ProtectedRoute requiredPermission="statistics.read">
                 <Statistics />
               </ProtectedRoute>
             }

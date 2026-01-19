@@ -403,28 +403,39 @@ export function AdminUsers() {
     {
       key: 'actions',
       label: t('common.actions'),
-      render: (_, admin) => (
-        <div className="flex gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<EditIcon className="w-4 h-4" />}
-            onClick={() => handleEdit(admin)}
-          >
-            {t('common.edit')}
-          </Button>
-          {admin.role?.name !== 'super_admin' && (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<DeleteIcon className="w-4 h-4" />}
-              onClick={() => handleDeleteClick(admin)}
-            >
-              {t('common.delete')}
-            </Button>
-          )}
-        </div>
-      ),
+      render: (_, admin) => {
+        const isSuperAdminUser = admin.role?.name === 'super_admin';
+        return (
+          <div className="flex gap-2">
+            {/* Edit button - hide for super_admin users as they should not be edited */}
+            {!isSuperAdminUser && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<EditIcon className="w-4 h-4" />}
+                onClick={() => handleEdit(admin)}
+              >
+                {t('common.edit')}
+              </Button>
+            )}
+            {/* Delete button - also hide for super_admin users */}
+            {!isSuperAdminUser && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<DeleteIcon className="w-4 h-4" />}
+                onClick={() => handleDeleteClick(admin)}
+              >
+                {t('common.delete')}
+              </Button>
+            )}
+            {/* Show a badge for super_admin users */}
+            {isSuperAdminUser && (
+              <span className="text-sm text-gray-500 italic">{t('admin.systemAdmin')}</span>
+            )}
+          </div>
+        );
+      },
     },
   ], [t, handleEdit, handleDeleteClick]);
 

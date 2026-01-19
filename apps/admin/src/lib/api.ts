@@ -578,13 +578,15 @@ export async function getAllAdminUsersWithRoles(): Promise<AdminUserWithRole[]> 
 
 export async function getAdminUserWithRole(adminUserId: string): Promise<AdminUserWithRole> {
   // Try to get own permissions first (doesn't require admin_users.manage)
+  // IMPORTANT: Don't cache permissions - always fetch fresh to avoid stale data on page refresh
   try {
-    const response = await cachedGet('/admin/me/permissions');
+    const response = await api.get('/admin/me/permissions');
     return response.data;
   } catch (error: any) {
     // Fallback to the admin-users endpoint if me/permissions doesn't work
     // This requires admin_users.manage permission
-    const response = await cachedGet(`/admin/admin-users/${adminUserId}`);
+    // Don't cache this either - always fetch fresh
+    const response = await api.get(`/admin/admin-users/${adminUserId}`);
     return response.data;
   }
 }

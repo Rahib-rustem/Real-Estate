@@ -3,13 +3,21 @@ import { useAuth } from '../contexts/AuthContext';
 import { usePendingCount } from '../hooks/usePendingCount';
 import { usePermissions } from '../hooks/usePermissions';
 import { useI18n } from '../contexts/I18nContext';
-import { LanguageSwitcher } from './LanguageSwitcher';
 import { Button } from './Button';
+import { Skeleton } from './Skeleton';
 
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
-  onLogout: () => void;
+  onLogout: () => void; 
+}
+
+interface MenuItem {
+  path: string;
+  label: string;
+  permission: string | null;
+  superAdminOnly?: boolean;
+  icon: React.ReactNode;
 }
 
 export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
@@ -23,11 +31,11 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     return location.pathname === path;
   };
 
-  const menuItems = [
+  const menuItems: MenuItem[] = [
     {
-      path: '/',
+      path: '/statistics',
       label: t('admin.statistics'),
-      permission: null, // Statistics is accessible to all admins
+      permission: 'statistics.read',
       icon: (
         <svg
           className="w-5 h-5"
@@ -412,16 +420,96 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
   ];
 
+  // Check if user has permission for a module
+  // Simple check: if user has the exact permission OR any permission in that module
+  const hasModuleAccess = (permission: string | null): boolean => {
+    if (!permission) return true; // No permission required
+    
+    // If permissions are still loading or empty, don't grant access (wait for permissions to load)
+    if (permissionsLoading || permissions.length === 0) {
+      return false;
+    }
+    
+    // First, check exact permission match (e.g., 'agencies.read')
+    if (hasPermission(permission)) {
+      return true;
+    }
+
+    // Extract module name from permission (e.g., 'agencies' from 'agencies.read')
+    const moduleName = permission.split('.')[0];
+    
+    // Check if user has ANY permission in this module
+    // For example, if menu requires 'agencies.read' but user has 'agencies.create', they should still see it
+    const hasAnyModulePermission = permissions.some(perm => {
+      if (!perm || typeof perm !== 'string') {
+        return false;
+      }
+      
+      // Check if permission starts with the module name
+      // e.g., 'agencies.read', 'agencies.create', 'agencies.update' all start with 'agencies'
+      const permLower = perm.toLowerCase().trim();
+      const permModule = permLower.split('.')[0];
+      const moduleNameLower = moduleName.toLowerCase().trim();
+      
+      if (permModule === moduleNameLower) {
+        return true;
+      }
+      
+      return false;
+    });
+    
+    if (hasAnyModulePermission) {
+      return true;
+    }
+    
+    return false;
+  };
+
+  // Determine if we should show loading skeleton
+  // Show skeleton if: permissions are loading OR permissions are empty (waiting for API response)
+  // This ensures we keep showing skeleton until permissions API response is received
+  const showSkeleton = !isSuperAdmin && (permissionsLoading || permissions.length === 0);
+  
   // Filter menu items based on permissions and super admin status
-  const visibleMenuItems = menuItems.filter((item) => {
-    // Statistics is accessible to all admins (no permission check)
-    if (item.path === '/' && !item.permission) return true;
-    // Super admin only items
-    if (item.superAdminOnly && !isSuperAdmin) return false;
-    // Permission-based items
-    if (item.permission && !hasPermission(item.permission)) return false;
-    return true;
-  });
+  // IMPORTANT: Only filter when permissions are fully loaded (not loading AND not empty)
+  const visibleMenuItems = (() => {
+    // If we should show skeleton, return empty array (will show skeleton)
+    if (showSkeleton) {
+      return [];
+    }
+    
+    // Permissions are loaded, filter menu items
+    return menuItems.filter((item) => {
+      // Super admin has access to everything
+      if (isSuperAdmin) {
+        return true;
+      }
+
+      // Super admin only items - hide for non-super admins
+      if (item.superAdminOnly) {
+        return false;
+      }
+
+      // Permission-based items - show only if user has the permission
+      if (item.permission) {
+        return hasModuleAccess(item.permission);
+      }
+
+      return true;
+    });
+  })();
+
+  // Skeleton component for sidebar loading state
+  const SidebarSkeleton = () => (
+    <div className="space-y-2 px-3">
+      {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+        <div key={i} className="flex items-center space-x-3 px-4 py-3">
+          <Skeleton variant="rectangular" width={20} height={20} className="rounded-md" />
+          <Skeleton variant="text" width="70%" height={16} />
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <>
@@ -442,7 +530,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
         <div className="flex flex-col h-full">
           {/* Logo/Brand */}
           <div className="flex items-center justify-between p-6 border-b border-gray-200/60 bg-gradient-to-br from-blue-50/80 via-white to-white">
-            <div className="flex items-center space-x-3">
+            <Link to="/" className="flex items-center space-x-3 hover:opacity-80 transition-opacity">
               <div className="w-14 h-14 bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 rounded-2xl flex items-center justify-center shadow-xl shadow-blue-500/40 ring-4 ring-blue-100/50">
                 <svg
                   className="w-8 h-8 text-white"
@@ -464,7 +552,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
                 </h1>
                 <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mt-0.5">{t('admin.dashboard')}</p>
               </div>
-            </div>
+            </Link>
             {/* Close button for mobile */}
             <Button
               onClick={onClose}
@@ -492,42 +580,53 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
 
           {/* Navigation Menu */}
           <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent hover:scrollbar-thumb-gray-400">
-            {visibleMenuItems.map((item) => {
-              const active = isActive(item.path);
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={onClose}
-                  className={`group relative flex items-center space-x-3.5 px-4 py-3 rounded-xl transition-all duration-200 ${
-                    active
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 font-semibold scale-[1.02]'
-                      : 'text-gray-700 hover:bg-gray-100/80 hover:text-gray-900 hover:shadow-md hover:scale-[1.01]'
-                  }`}
-                >
-                  <span className={`transition-all duration-200 flex-shrink-0 ${
-                    active 
-                      ? 'text-white scale-110' 
-                      : 'text-gray-500 group-hover:text-blue-600 group-hover:scale-110'
-                  }`}>
-                    {item.icon}
-                  </span>
-                  <span className="flex-1 font-medium text-sm">{item.label}</span>
-                  {item.path === '/moderation-queue' && pendingCount > 0 && (
-                    <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold rounded-full px-2.5 py-1 min-w-[26px] text-center shadow-lg ring-2 ${
+            {showSkeleton ? (
+              <SidebarSkeleton />
+            ) : visibleMenuItems.length === 0 ? (
+              <div className="px-4 py-8 text-center text-gray-500 text-sm">
+                <p>{t('admin.noMenuItems') || 'No menu items available'}</p>
+                <p className="text-xs mt-2 text-gray-400">
+                  Permissions: {permissions.length > 0 ? permissions.join(', ') : 'None loaded'}
+                </p>
+              </div>
+            ) : (
+              visibleMenuItems.map((item) => {
+                const active = isActive(item.path);
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={onClose}
+                    className={`group relative flex items-center space-x-3.5 px-4 py-3 rounded-xl transition-all duration-200 ${
                       active
-                        ? 'bg-white/20 text-white ring-white/30'
-                        : 'bg-gradient-to-r from-red-500 to-red-600 text-white ring-red-100 animate-pulse'
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 font-semibold scale-[1.02]'
+                        : 'text-gray-700 hover:bg-gray-100/80 hover:text-gray-900 hover:shadow-md hover:scale-[1.01]'
+                    }`}
+                  >
+                    <span className={`transition-all duration-200 flex-shrink-0 ${
+                      active
+                        ? 'text-white scale-110'
+                        : 'text-gray-500 group-hover:text-blue-600 group-hover:scale-110'
                     }`}>
-                      {pendingCount > 99 ? '99+' : pendingCount}
+                      {item.icon}
                     </span>
-                  )}
-                  {active && (
-                    <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-10 bg-white/40 rounded-l-full"></div>
-                  )}
-                </Link>
-              );
-            })}
+                    <span className="flex-1 font-medium text-sm">{item.label}</span>
+                    {item.path === '/moderation-queue' && pendingCount > 0 && (
+                      <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold rounded-full px-2.5 py-1 min-w-[26px] text-center shadow-lg ring-2 ${
+                        active
+                          ? 'bg-white/20 text-white ring-white/30'
+                          : 'bg-gradient-to-r from-red-500 to-red-600 text-white ring-red-100 animate-pulse'
+                      }`}>
+                        {pendingCount > 99 ? '99+' : pendingCount}
+                      </span>
+                    )}
+                    {active && (
+                      <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-10 bg-white/40 rounded-l-full"></div>
+                    )}
+                  </Link>
+                );
+              })
+            )}
           </nav>
 
           {/* Logout Button at Bottom */}

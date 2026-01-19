@@ -8,51 +8,87 @@ export function usePermissions() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let isMounted = true; // Track if component is still mounted
+    
     async function loadPermissions() {
+      // Reset state at start
+      setLoading(true);
+      setPermissions([]);
+      
       if (!user || !isAdmin) {
-        setPermissions([]);
-        setLoading(false);
+        if (isMounted) {
+          setPermissions([]);
+          setLoading(false);
+        }
         return;
       }
 
       if (isSuperAdmin) {
         // Super admin has all permissions
-        setPermissions(['*']);
-        setLoading(false);
+        if (isMounted) {
+          setPermissions(['*']);
+          setLoading(false);
+        }
         return;
       }
 
       try {
         // For non-super admins, fetch their permissions
+        // IMPORTANT: This now uses direct API call (not cached) to ensure fresh data on refresh
         const adminUser = await getAdminUserWithRole(user.id);
-        console.log('Admin user with role:', adminUser);
-        if (adminUser?.role?.permissions) {
-          const permissionKeys = adminUser.role.permissions.map((p: any) => p.key);
-          console.log('Loaded permissions:', permissionKeys);
-          setPermissions(permissionKeys);
+        
+        if (!isMounted) {
+          return;
+        }
+        
+        if (adminUser?.role?.permissions && Array.isArray(adminUser.role.permissions) && adminUser.role.permissions.length > 0) {
+          // Extract permission keys - handle both object format {key: "...", ...} and string format
+          const permissionKeys = adminUser.role.permissions.map((p: any) => {
+            if (typeof p === 'string') {
+              return p;
+            }
+            // Handle object format: {id: "...", key: "agencies.read", description: "..."}
+            const key = p.key || p.id || p;
+            return key;
+          }).filter(Boolean);
+          
+          // CRITICAL: Set permissions first, then loading to false
+          // React batches state updates, but setting permissions first ensures they're available
+          if (isMounted) {
+            setPermissions(permissionKeys);
+            setLoading(false);
+          }
         } else {
-          console.warn('No permissions found for admin user:', adminUser);
-          setPermissions([]);
+          if (isMounted) {
+            setPermissions([]);
+            setLoading(false);
+          }
         }
       } catch (error) {
-        console.error('Failed to load permissions:', error);
-        setPermissions([]);
-      } finally {
-        setLoading(false);
+        if (isMounted) {
+          setPermissions([]);
+          setLoading(false);
+        }
       }
     }
 
     loadPermissions();
+    
+    // Cleanup function
+    return () => {
+      isMounted = false;
+    };
   }, [user, isAdmin, isSuperAdmin]);
 
   const hasPermission = (permission: string): boolean => {
     if (isSuperAdmin) return true; // Super admin has all permissions
     if (permissions.includes('*')) return true; // Wildcard permission
-    const hasPerm = permissions.includes(permission);
-    if (!hasPerm) {
-      console.log(`Permission check failed: ${permission}. Available permissions:`, permissions);
-    }
-    return hasPerm;
+    
+    // Simple exact match (case-insensitive)
+    const normalizedPermission = permission.toLowerCase().trim();
+    const normalizedPermissions = permissions.map(p => String(p).toLowerCase().trim());
+    
+    return normalizedPermissions.includes(normalizedPermission);
   };
 
   const hasAnyPermission = (permissionList: string[]): boolean => {

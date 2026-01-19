@@ -440,6 +440,9 @@ export const PermissionKeys = {
   LISTINGS_CREATE: 'listings.create',
   LISTINGS_UPDATE: 'listings.update',
   LISTINGS_DELETE: 'listings.delete',
+
+  // Statistics permissions
+  STATISTICS_READ: 'statistics.read',
   
   // Super Admin only permissions
   ADMIN_USERS_MANAGE: 'admin_users.manage', // Create/edit/delete other admins
@@ -546,4 +549,3 @@ export interface PromotionPricing {
 // i18n exports
 export * from './i18n/index.js';
 export type { Language, TranslationKey } from './i18n/index.js';
-

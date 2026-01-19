@@ -208,7 +208,23 @@ export function Agencies() {
 
       {error && <Alert variant="error">{error}</Alert>}
 
-      {agencies.length === 0 ? (
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <Card key={i}>
+              <Skeleton variant="rectangular" width="100%" height={128} className="mb-4" />
+              <CardHeader>
+                <Skeleton variant="text" width="60%" height={20} className="mb-2" />
+                <Skeleton variant="text" width="100%" height={16} />
+              </CardHeader>
+              <CardContent>
+                <Skeleton variant="text" width="80%" height={14} className="mb-2" />
+                <Skeleton variant="text" width="90%" height={14} />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : agencies.length === 0 ? (
         <EmptyState
           icon={
             <svg className="w-16 h-16 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
