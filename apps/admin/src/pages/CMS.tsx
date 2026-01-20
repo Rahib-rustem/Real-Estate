@@ -24,8 +24,9 @@ import {
 import { LanguageTabs, LanguageInputField, Language } from '../components/LanguageTabs';
 import { getApiErrorMessage } from '../utils/apiError';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, Modal, Input, Tabs, Checkbox, Alert, type Column, type Tab, EditIcon, DeleteIcon, PlusIcon } from '../components';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, Modal, Input, Tabs, Checkbox, Alert, type Column, EditIcon, DeleteIcon, PlusIcon } from '../components';
 import { useConfirmModal } from '../hooks/useConfirmModal';
+import { generateSlug, validateSlug, isSlugUnique, suggestUniqueSlug } from '../utils/slugGenerator';
 
 type TabType = 'pages' | 'banners' | 'email' | 'sms';
 
@@ -34,7 +35,7 @@ export function CMS() {
   const [activeTab, setActiveTab] = useState<TabType>('pages');
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="ui-page">
       <PageHeader
         title={t('admin.cmsManagement')}
         description={t('admin.cmsDescription')}
@@ -107,7 +108,7 @@ function PagesManagement() {
     {
       key: 'title',
       label: t('admin.title'),
-      render: (_, page) => <div className="text-sm text-gray-900">{page.titleAz || page.title}</div>,
+      render: (_, page) => <div className="text-sm text-gray-900">{page.titleAz || page.title || 'Untitled'}</div>,
       sortable: true,
     },
     {
@@ -122,7 +123,7 @@ function PagesManagement() {
     {
       key: 'views',
       label: t('admin.views'),
-      render: (_, page) => <div className="text-sm text-gray-500">{page.viewCount || 0}</div>,
+      render: (_, page) => <div className="text-sm text-gray-500">{page.viewCount || page.views || 0}</div>,
     },
     {
       key: 'actions',
@@ -210,19 +211,58 @@ function PageModal({
   onSuccess: () => void;
 }) {
   const { t } = useI18n();
+  const [pages, setPages] = useState<CMSPage[]>([]);
+  const [autoGenerateSlug, setAutoGenerateSlug] = useState(!page); // Auto-generate for new pages
+  const [slugError, setSlugError] = useState<string | null>(null);
+  
   const [formData, setFormData] = useState({
     slug: page?.slug || '',
-    titleAz: page?.titleAz || '',
+    // Handle both backend format (title) and frontend format (titleAz)
+    titleAz: page?.titleAz || (page as any)?.title || '',
     titleEn: page?.titleEn || '',
     titleRu: page?.titleRu || '',
-    contentAz: page?.contentAz || '',
+    // Handle both backend format (content) and frontend format (contentAz)
+    contentAz: page?.contentAz || (page as any)?.content || '',
     contentEn: page?.contentEn || '',
     contentRu: page?.contentRu || '',
-    status: page?.status || 'draft',
+    excerpt: (page as any)?.excerpt || '',
+    // SEO fields
+    metaTitle: (page as any)?.metaTitle || '',
+    metaDescription: (page as any)?.metaDescription || '',
+    metaKeywords: (page as any)?.metaKeywords || '',
+    featuredImage: (page as any)?.featuredImage || '',
+    isFeatured: (page as any)?.isFeatured || false,
+    // Map backend status (PUBLISHED/DRAFT) to frontend format (published/draft)
+    status: page?.status 
+      ? (page.status === 'PUBLISHED' || page.status === 'published' ? 'published' : 'draft')
+      : 'draft',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeLanguage, setActiveLanguage] = useState<Language>('az');
+
+  // Fetch all pages to check slug uniqueness
+  useEffect(() => {
+    const fetchAllPages = async () => {
+      try {
+        const response = await getAllCMSPages({ limit: 1000 });
+        setPages(response.data);
+      } catch (err) {
+        console.error('Failed to fetch pages for slug validation:', err);
+      }
+    };
+    fetchAllPages();
+  }, []);
+
+  // Auto-generate slug from title when title changes (only if auto-generate is enabled)
+  useEffect(() => {
+    if (autoGenerateSlug && formData.titleAz && !page) {
+      const generatedSlug = generateSlug(formData.titleAz);
+      const existingSlugs = pages.map(p => p.slug);
+      const uniqueSlug = suggestUniqueSlug(generatedSlug, existingSlugs);
+      setFormData(prev => ({ ...prev, slug: uniqueSlug }));
+    }
+  }, [formData.titleAz, autoGenerateSlug, page, pages]);
 
   const hasContent = (lang: Language, field: 'title' | 'content') => {
     if (field === 'title') {
@@ -237,17 +277,84 @@ function PageModal({
     return false;
   };
 
+  // Validate slug
+  const validateSlugField = (slug: string): boolean => {
+    const validation = validateSlug(slug);
+    if (!validation.isValid) {
+      setSlugError(validation.error || 'Invalid slug');
+      return false;
+    }
+
+    // Check uniqueness
+    const existingSlugs = pages.map(p => p.slug);
+    if (!isSlugUnique(slug, existingSlugs, page?.slug)) {
+      setSlugError('This slug is already in use. Please choose a different one.');
+      return false;
+    }
+
+    setSlugError(null);
+    return true;
+  };
+
+  const handleSlugChange = (newSlug: string) => {
+    setFormData(prev => ({ ...prev, slug: newSlug }));
+    setAutoGenerateSlug(false); // Disable auto-generation when user manually edits
+    validateSlugField(newSlug);
+  };
+
+  const handleGenerateSlug = () => {
+    if (formData.titleAz) {
+      const generatedSlug = generateSlug(formData.titleAz);
+      const existingSlugs = pages.map(p => p.slug);
+      const uniqueSlug = suggestUniqueSlug(generatedSlug, existingSlugs);
+      setFormData(prev => ({ ...prev, slug: uniqueSlug }));
+      setAutoGenerateSlug(true);
+      validateSlugField(uniqueSlug);
+    }
+  };
+
   const handleSubmit = async (
     e?: React.FormEvent<HTMLFormElement> | React.MouseEvent<HTMLButtonElement>,
   ) => {
     e?.preventDefault();
     setLoading(true);
     setError(null);
+    setSlugError(null);
+    
+    // Validate required fields
+    if (!formData.titleAz || !formData.contentAz) {
+      setError(t('admin.titleAndContentRequired') || 'Başlıq və məzmun (Azərbaycan dilində) mütləqdir');
+      setLoading(false);
+      return;
+    }
+
+    // Validate slug
+    if (!formData.slug || !validateSlugField(formData.slug)) {
+      setError(slugError || 'Please fix the slug error');
+      setLoading(false);
+      return;
+    }
+    
     try {
+      // Map multi-language fields to backend format
+      const pagePayload = {
+        title: formData.titleAz, // Use Azerbaijani title as primary
+        slug: formData.slug,
+        content: formData.contentAz, // Use Azerbaijani content as primary
+        excerpt: formData.excerpt || null,
+        status: formData.status === 'published' ? 'PUBLISHED' : 'DRAFT',
+        // SEO fields
+        metaTitle: formData.metaTitle || null,
+        metaDescription: formData.metaDescription || null,
+        metaKeywords: formData.metaKeywords || null,
+        featuredImage: formData.featuredImage || null,
+        isFeatured: formData.isFeatured,
+      };
+      
       if (page) {
-        await updateCMSPage(page.id, formData);
+        await updateCMSPage(page.id, pagePayload);
       } else {
-        await createCMSPage(formData);
+        await createCMSPage(pagePayload);
       }
       onSuccess();
     } catch (error) {
@@ -276,15 +383,39 @@ function PageModal({
     >
       <form onSubmit={handleSubmit} className="space-y-6">
         {error && <Alert variant="error">{error}</Alert>}
-        <Input
-          label="Slug"
-          type="text"
-          value={formData.slug}
-          onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-          required
-          placeholder="about-us"
-          helperText="URL-də istifadə olunacaq unikal identifikator"
-        />
+        
+        {/* Slug Section */}
+        <div>
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <Input
+                label="Slug (URL)"
+                type="text"
+                value={formData.slug}
+                onChange={(e) => handleSlugChange(e.target.value)}
+                required
+                placeholder="special-offers"
+                helperText={slugError || "URL-də istifadə olunacaq unikal identifikator. Avtomatik yaradıla bilər."}
+                error={slugError || undefined}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleGenerateSlug}
+              disabled={!formData.titleAz}
+              title="Başlıqdan avtomatik slug yarat"
+            >
+              🔄 Avtomatik
+            </Button>
+          </div>
+          {autoGenerateSlug && (
+            <p className="text-xs text-gray-500 mt-1">
+              ℹ️ Slug avtomatik olaraq başlıqdan yaradılır
+            </p>
+          )}
+        </div>
 
         {/* Title with Language Tabs */}
         <div>
@@ -328,7 +459,7 @@ function PageModal({
             activeLanguage={activeLanguage}
             onLanguageChange={setActiveLanguage}
             hasContent={(lang) => hasContent(lang, 'content')}
-            accentColor="indigo"
+            accentColor="blue"
           />
           <LanguageInputField
             label=""
@@ -354,15 +485,79 @@ function PageModal({
           />
         </div>
 
-        <Select
-          label="Status"
-          value={formData.status}
-          onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-          options={[
-            { value: 'draft', label: 'Draft' },
-            { value: 'published', label: 'Published' },
-          ]}
+        {/* Excerpt */}
+        <Input
+          label="Qısa təsvir (Excerpt)"
+          type="textarea"
+          value={formData.excerpt}
+          onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
+          placeholder="Səhifənin qısa təsviri (SEO üçün faydalıdır)"
+          rows={3}
+          helperText="Bu mətn axtarış nəticələrində və sosial şəbəkələrdə görünəcək"
         />
+
+        {/* SEO Section */}
+        <div className="border-t pt-6">
+          <h3 className="ui-section-title mb-4">SEO Parametrləri</h3>
+          <div className="space-y-4">
+            <Input
+              label="Meta Başlıq (Meta Title)"
+              type="text"
+              value={formData.metaTitle}
+              onChange={(e) => setFormData({ ...formData, metaTitle: e.target.value })}
+              placeholder={formData.titleAz || "SEO üçün başlıq (boş olsa, əsas başlıq istifadə olunacaq)"}
+              helperText="Axtarış nəticələrində görünəcək başlıq (60 simvoldan az olmalıdır)"
+              maxLength={60}
+            />
+            <Input
+              label="Meta Təsvir (Meta Description)"
+              type="textarea"
+              value={formData.metaDescription}
+              onChange={(e) => setFormData({ ...formData, metaDescription: e.target.value })}
+              placeholder="Səhifənin SEO təsviri"
+              rows={3}
+              helperText="Axtarış nəticələrində görünəcək təsvir (155-160 simvoldan az olmalıdır)"
+              maxLength={160}
+            />
+            <Input
+              label="Açar Sözlər (Meta Keywords)"
+              type="text"
+              value={formData.metaKeywords}
+              onChange={(e) => setFormData({ ...formData, metaKeywords: e.target.value })}
+              placeholder="keyword1, keyword2, keyword3"
+              helperText="Vergüllə ayrılmış açar sözlər (SEO üçün)"
+            />
+            <Input
+              label="Əsas Şəkil URL (Featured Image)"
+              type="url"
+              value={formData.featuredImage}
+              onChange={(e) => setFormData({ ...formData, featuredImage: e.target.value })}
+              placeholder="https://example.com/image.jpg"
+              helperText="Sosial şəbəkələrdə paylaşılarkən görünəcək şəkil"
+            />
+          </div>
+        </div>
+
+        {/* Settings Section */}
+        <div className="border-t pt-6">
+          <h3 className="ui-section-title mb-4">Parametrlər</h3>
+          <div className="space-y-4">
+            <Select
+              label="Status"
+              value={formData.status}
+              onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+              options={[
+                { value: 'draft', label: 'Draft (Qaralama)' },
+                { value: 'published', label: 'Published (Yayımlanmış)' },
+              ]}
+            />
+            <Checkbox
+              checked={formData.isFeatured}
+              onChange={(e) => setFormData({ ...formData, isFeatured: e.target.checked })}
+              label="Əsas səhifədə göstər (Featured)"
+            />
+          </div>
+        </div>
       </form>
     </Modal>
   );

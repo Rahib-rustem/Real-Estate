@@ -118,7 +118,7 @@ export async function cachedGet<T>(
 
   let controller: AbortController | null = null;
   let signal = config?.signal;
-  let groupKey = options?.requestGroup ?? url;
+  const groupKey = options?.requestGroup ?? url;
   if (!signal) {
     const existing = requestGroups.get(groupKey);
     if (existing) existing.abort();
@@ -1772,17 +1772,29 @@ export async function deactivatePromotion(promotionId: string): Promise<void> {
 export interface CMSPage {
   id: string;
   slug: string;
-  titleAz: string;
+  title: string; // Backend uses single title field
+  titleAz?: string; // Frontend may use multi-language
   titleEn?: string;
   titleRu?: string;
-  contentAz: string;
+  content: string; // Backend uses single content field
+  contentAz?: string; // Frontend may use multi-language
   contentEn?: string;
   contentRu?: string;
-  status: 'published' | 'draft';
-  views: number;
-  createdById: string;
+  excerpt?: string;
+  status: 'published' | 'draft' | 'PUBLISHED' | 'DRAFT';
+  metaTitle?: string;
+  metaDescription?: string;
+  metaKeywords?: string;
+  featuredImage?: string;
+  isFeatured?: boolean;
+  viewCount?: number;
+  views?: number; // Legacy field
+  isPublished?: boolean; // Computed field
+  createdById?: string;
+  authorId?: string;
   createdAt: string;
   updatedAt: string;
+  publishedAt?: string;
 }
 
 export interface Banner {

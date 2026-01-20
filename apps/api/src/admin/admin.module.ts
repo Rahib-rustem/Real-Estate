@@ -44,6 +44,7 @@ import { ContactService } from './services/contact.service';
 import { ContactController } from './controllers/contact.controller';
 import { CmsAdminService } from './services/cms-admin.service';
 import { CmsAdminController } from './controllers/cms-admin.controller';
+import { PublicCmsController } from './controllers/public-cms.controller';
 import { UsersAdminService } from './services/users-admin.service';
 import { UsersAdminController } from './controllers/users-admin.controller';
 import { PromotionsAdminService } from './services/promotions-admin.service';
@@ -96,6 +97,7 @@ import { TaxonomyAdminService } from './services/taxonomy-admin.service';
     SupportTicketsAdminController,
     ContactController,
     CmsAdminController,
+    PublicCmsController,
     UsersAdminController,
     PromotionsAdminController,
     NotificationsAdminController,

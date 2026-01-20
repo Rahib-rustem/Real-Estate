@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next';
-import { getListings } from '@/shared/libs/api';
+import { getListings, getAllPublishedCMSPages } from '@/shared/libs/api';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
@@ -54,7 +54,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       // },
     ];
 
-    return [...staticPages, ...listingUrls];
+    // Fetch published CMS pages
+    let cmsPages: MetadataRoute.Sitemap = [];
+    try {
+      const pages = await getAllPublishedCMSPages();
+      cmsPages = pages.map((page) => ({
+        url: `${baseUrl}/${page.slug}`,
+        lastModified: page.updatedAt ? new Date(page.updatedAt) : new Date(),
+        changeFrequency: 'weekly' as const,
+        priority: page.isFeatured ? 0.9 : 0.7,
+        images: page.featuredImage ? [{ url: page.featuredImage }] : [],
+      }));
+    } catch (error) {
+      console.error('Error fetching CMS pages for sitemap:', error);
+    }
+
+    return [...staticPages, ...listingUrls, ...cmsPages];
   } catch (error) {
     console.error('Error generating sitemap:', error);
     // Return minimal sitemap on error

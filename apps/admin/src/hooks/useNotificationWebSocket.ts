@@ -99,7 +99,7 @@ export function useNotificationWebSocket({
     }
   }, []);
 
-  const handleError = useCallback((_error: Event) => {
+  const handleError = useCallback(() => {
     // Don't show error if backend WebSocket is not available
     // This is expected when backend hasn't implemented WebSocket yet
     console.debug('[NotificationWebSocket] Connection error (backend may not be available)');
@@ -180,4 +180,3 @@ export function useNotificationWebSocket({
     deleteNotification,
   };
 }
-

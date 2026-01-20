@@ -879,5 +879,40 @@ export async function verifyNewsletterEmail(token: string): Promise<void> {
   await api.get(`/newsletter/verify/${token}`);
 }
 
+// CMS Page functions
+export interface CMSPage {
+  id: string;
+  slug: string;
+  title: string;
+  content: string;
+  excerpt?: string;
+  status: string;
+  metaTitle?: string;
+  metaDescription?: string;
+  metaKeywords?: string;
+  featuredImage?: string;
+  viewCount: number;
+  isFeatured: boolean;
+  publishedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getCMSPageBySlug(slug: string): Promise<CMSPage> {
+  const response = await api.get(`/cms/pages/${slug}`);
+  return response.data;
+}
+
+// Get all published CMS pages (for sitemap)
+export async function getAllPublishedCMSPages(): Promise<CMSPage[]> {
+  try {
+    const response = await api.get('/cms/pages');
+    return response.data || [];
+  } catch (error) {
+    console.warn('Could not fetch CMS pages for sitemap:', error);
+    return [];
+  }
+}
+
 // REMOVED: Health check on page load - was causing pending requests
 // Health check is now only called explicitly when needed

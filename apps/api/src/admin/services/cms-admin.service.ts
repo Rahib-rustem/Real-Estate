@@ -77,6 +77,23 @@ export class CmsAdminService {
     return page;
   }
 
+  async getPageBySlug(slug: string) {
+    const page = await this.cmsPageRepository.findOne({
+      where: { slug, status: PageStatus.PUBLISHED },
+      relations: ['author'],
+    });
+
+    if (!page) {
+      throw new NotFoundException('Page not found');
+    }
+
+    // Increment view count
+    page.viewCount += 1;
+    await this.cmsPageRepository.save(page);
+
+    return page;
+  }
+
   async createPage(adminUserId: string, pageData: {
     title: string;
     slug: string;
@@ -100,7 +117,17 @@ export class CmsAdminService {
     }
 
     const page = this.cmsPageRepository.create({
-      ...pageData,
+      title: pageData.title,
+      slug: pageData.slug,
+      excerpt: pageData.excerpt || null,
+      content: pageData.content,
+      status: pageData.status || PageStatus.DRAFT,
+      metaTitle: pageData.metaTitle || null,
+      metaDescription: pageData.metaDescription || null,
+      metaKeywords: pageData.metaKeywords || null,
+      featuredImage: pageData.featuredImage || null,
+      isFeatured: pageData.isFeatured || false,
+      displayOrder: pageData.displayOrder || 0,
       authorId: adminUserId,
       publishedAt: pageData.status === PageStatus.PUBLISHED ? new Date() : null,
     });
@@ -138,6 +165,25 @@ export class CmsAdminService {
     }
     page.viewCount += 1;
     return this.cmsPageRepository.save(page);
+  }
+
+  async getAllPublishedPages() {
+    return this.cmsPageRepository.find({
+      where: { status: PageStatus.PUBLISHED },
+      select: [
+        'id',
+        'slug',
+        'title',
+        'excerpt',
+        'featuredImage',
+        'isFeatured',
+        'updatedAt',
+        'createdAt',
+        'publishedAt',
+        'viewCount',
+      ],
+      order: { displayOrder: 'ASC', createdAt: 'DESC' },
+    });
   }
 
   // ==================== BANNERS ====================
