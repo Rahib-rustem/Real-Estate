@@ -207,10 +207,13 @@ export function ModerationQueue() {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
+        <figure className="flex-1">
         <PageHeader
           title={t('listings.moderationQueue')}
           description={t('listings.moderationQueueDescription')}
         />
+        </figure>
+        <figure className="flex-2">
         <Select
           value={selectedStatus}
           onChange={(e) => {
@@ -225,6 +228,7 @@ export function ModerationQueue() {
           ]}
           className="w-48"
         />
+        </figure>
       </div>
 
       {error && <Alert variant="error">{error}</Alert>}

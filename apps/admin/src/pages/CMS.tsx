@@ -35,7 +35,7 @@ export function CMS() {
   const [activeTab, setActiveTab] = useState<TabType>('pages');
 
   return (
-    <div className="ui-page">
+    <div className="p-6 space-y-6">
       <PageHeader
         title={t('admin.cmsManagement')}
         description={t('admin.cmsDescription')}

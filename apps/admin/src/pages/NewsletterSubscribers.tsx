@@ -180,7 +180,7 @@ export function NewsletterSubscribers() {
   ], [t, approvingId]);
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader
         title={t('admin.newsletterSubscribers')}
         description={t('admin.newsletterSubscribersDescription')}

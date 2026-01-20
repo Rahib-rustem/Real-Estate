@@ -669,104 +669,141 @@ export function Listings() {
         }
       />
 
-      {/* Filters */}
+      {/* Filters and Actions */}
       <Card padding="md">
-        <div className="flex gap-4 items-center">
-        <div className="flex-1">
-            <Input
-            placeholder={t('common.search')}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && loadListings()}
-          />
-        </div>
-          <Select
-          value={selectedStatus}
-          onChange={(e) => {
-            setSelectedStatus(e.target.value as ListingStatus | 'all');
-            setPage(1);
-          }}
-            options={[
-              { value: 'all', label: t('common.all') },
-              { value: ListingStatus.DRAFT, label: t('listings.draft') },
-              { value: ListingStatus.PENDING, label: t('listings.pending') },
-              { value: ListingStatus.APPROVED, label: t('listings.approved') },
-              { value: ListingStatus.REJECTED, label: t('listings.rejected') },
-              { value: ListingStatus.PUBLISHED, label: t('listings.published') },
-              { value: ListingStatus.EXPIRED, label: t('listings.expired') },
-              { value: ListingStatus.ARCHIVED, label: t('listings.archived') },
-            ]}
-          />
-          <Button variant="secondary" size="sm" icon={<RefreshIcon className="w-4 h-4" />} onClick={loadListings}>
-            {t('common.update')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<DownloadIcon className="w-4 h-4" />}
-            onClick={handleExport}
-            disabled={exporting}
-            isLoading={exporting}
-          >
-            {t('common.export')}
-          </Button>
-          {selectedIds.size > 0 && (
-            <div className="flex gap-2 items-center">
-              <span className="text-sm text-gray-600 mr-2">
-                {t('common.selected')}: {selectedIds.size}
-              </span>
-              <Button
-                variant="success"
-                size="sm"
-                icon={<ApproveIcon className="w-4 h-4" />}
-                onClick={handleBulkApprove}
-                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
-                isLoading={bulkApproving}
-              >
-                {t('common.approve')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<RejectIcon className="w-4 h-4" />}
-                onClick={handleBulkReject}
-                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
-                isLoading={bulkRejecting}
-              >
-                {t('common.reject')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowBulkStatusModal(true)}
-                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
-                disabledReason={t('common.processing')}
-              >
-                {t('listings.changeStatus')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowBulkCategoryModal(true)}
-                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
-                disabledReason={t('common.processing')}
-              >
-                {t('listings.changeCategory')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<DeleteIcon className="w-4 h-4" />}
-            onClick={handleBulkDelete}
-                disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging || bulkDeleting}
-                disabledReason={t('common.processing')}
-                isLoading={bulkDeleting}
-          >
-                {t('common.delete')}
-              </Button>
+        <div className="space-y-4">
+          {/* Top Row: Search, Filters, and General Actions */}
+          <div className="flex flex-wrap gap-3 items-center">
+            <div className="flex-1 min-w-[200px]">
+              <Input
+                placeholder={t('common.search')}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && loadListings()}
+              />
             </div>
-        )}
-      </div>
+            <Select
+              value={selectedStatus}
+              onChange={(e) => {
+                setSelectedStatus(e.target.value as ListingStatus | 'all');
+                setPage(1);
+              }}
+              options={[
+                { value: 'all', label: t('common.all') },
+                { value: ListingStatus.DRAFT, label: t('listings.draft') },
+                { value: ListingStatus.PENDING, label: t('listings.pending') },
+                { value: ListingStatus.APPROVED, label: t('listings.approved') },
+                { value: ListingStatus.REJECTED, label: t('listings.rejected') },
+                { value: ListingStatus.PUBLISHED, label: t('listings.published') },
+                { value: ListingStatus.EXPIRED, label: t('listings.expired') },
+                { value: ListingStatus.ARCHIVED, label: t('listings.archived') },
+              ]}
+            />
+            <Button variant="secondary" size="sm" icon={<RefreshIcon className="w-4 h-4" />} onClick={loadListings}>
+              {t('common.update')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<DownloadIcon className="w-4 h-4" />}
+              onClick={handleExport}
+              disabled={exporting}
+              isLoading={exporting}
+            >
+              {t('common.export')}
+            </Button>
+          </div>
+
+          {/* Batch Actions Bar - Only shown when items are selected */}
+          {selectedIds.size > 0 && (
+            <div className="border-t border-gray-200 pt-4 mt-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                {/* Selection Info Badge */}
+                <div className="flex items-center gap-2 px-4 py-2 bg-primary-50 rounded-lg border border-primary-200 min-w-fit">
+                  <div className="w-2 h-2 bg-primary-600 rounded-full"></div>
+                  <span className="text-sm font-semibold text-primary-900 whitespace-nowrap">
+                    {t('common.selected')}: <span className="text-primary-700 font-bold">{selectedIds.size}</span>
+                  </span>
+                </div>
+
+                {/* Action Buttons - Organized in groups */}
+                <div className="flex flex-wrap items-center gap-2 flex-1">
+                  {/* Primary Actions Group */}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="success"
+                      size="sm"
+                      icon={<ApproveIcon className="w-4 h-4" />}
+                      onClick={handleBulkApprove}
+                      disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+                      isLoading={bulkApproving}
+                      className="whitespace-nowrap"
+                    >
+                      {t('common.approve')}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<RejectIcon className="w-4 h-4" />}
+                      onClick={handleBulkReject}
+                      disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+                      isLoading={bulkRejecting}
+                      className="whitespace-nowrap"
+                    >
+                      {t('common.reject')}
+                    </Button>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="hidden sm:block w-px h-6 bg-gray-300"></div>
+
+                  {/* Secondary Actions Group */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowBulkStatusModal(true)}
+                      disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+                      disabledReason={t('common.processing')}
+                      className="whitespace-nowrap"
+                    >
+                      {t('listings.changeStatus')}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowBulkCategoryModal(true)}
+                      disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
+                      disabledReason={t('common.processing')}
+                      className="whitespace-nowrap"
+                    >
+                      {t('listings.changeCategory')}
+                    </Button>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="hidden sm:block w-px h-6 bg-gray-300"></div>
+
+                  {/* Destructive Actions Group */}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<DeleteIcon className="w-4 h-4" />}
+                      onClick={handleBulkDelete}
+                      disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging || bulkDeleting}
+                      disabledReason={t('common.processing')}
+                      isLoading={bulkDeleting}
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50 whitespace-nowrap"
+                    >
+                      {t('common.delete')}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </Card>
 
       {/* Select All Checkbox */}

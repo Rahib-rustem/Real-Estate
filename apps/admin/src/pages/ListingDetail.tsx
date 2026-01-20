@@ -106,7 +106,7 @@ export function ListingDetail() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="p-6 space-y-6">
         <PageHeader title={t('listings.listingDetails')} />
         <Card>
           <div className="p-6">
@@ -123,7 +123,7 @@ export function ListingDetail() {
 
   if (error || !listing) {
     return (
-      <div className="space-y-4">
+      <div className="p-6 space-y-6">
         <PageHeader title={t('listings.listingDetails')} />
         <Card>
           <div className="p-6 text-center">
@@ -143,7 +143,7 @@ export function ListingDetail() {
   const canReject = hasPermission('listings.reject') && listing.status === ListingStatus.PENDING;
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Button
