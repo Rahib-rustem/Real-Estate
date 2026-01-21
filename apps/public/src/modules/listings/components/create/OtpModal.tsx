@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { OwnerType, CreateListingFormData } from '../../types';
 import {
   Modal,
@@ -43,6 +43,7 @@ export function OtpModal({
   otpSentTime: propOtpSentTime,
 }: OtpModalProps) {
   const [resendCooldown, setResendCooldown] = useState(0);
+  const hasAutoSubmitted = useRef(false);
 
   // Initialize cooldown when OTP is sent (from prop or when received)
   useEffect(() => {
@@ -70,7 +71,6 @@ export function OtpModal({
   useEffect(() => {
     if (!isOpen) {
       setResendCooldown(0);
-      setOtpSentTime(null);
     }
   }, [isOpen]);
 
@@ -102,6 +102,35 @@ export function OtpModal({
   const isOtpComplete = otp.length === 6;
   const canResend = resendCooldown === 0;
 
+  // Auto-submit when OTP is complete
+  useEffect(() => {
+    if (isOtpComplete && !loading && !error && otp.length === 6 && !hasAutoSubmitted.current) {
+      hasAutoSubmitted.current = true;
+      // Small delay to ensure state is updated and user sees the completion
+      const timer = setTimeout(() => {
+        if (otp.length === 6) {
+          const fakeEvent = {
+            preventDefault: () => {},
+          } as React.FormEvent;
+          onVerify(fakeEvent);
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+    
+    // Reset auto-submit flag when OTP changes
+    if (otp.length < 6) {
+      hasAutoSubmitted.current = false;
+    }
+  }, [otp, isOtpComplete, loading, error, onVerify]);
+
+  // Reset auto-submit flag when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      hasAutoSubmitted.current = false;
+    }
+  }, [isOpen]);
+
   return (
     <Modal 
       isOpen={isOpen} 
@@ -111,10 +140,10 @@ export function OtpModal({
     >
       <form onSubmit={handleSubmit} className="flex flex-col h-full">
         <ModalHeader className="pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center">
+          <div className="flex flex-col items-center text-center">
+            <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center mb-3">
               <svg
-                className="w-5 h-5 text-primary-600"
+                className="w-6 h-6 text-primary-600"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -127,10 +156,8 @@ export function OtpModal({
                 />
               </svg>
             </div>
-            <div>
-              <h2 className="text-xl font-semibold text-gray-900">OTP Təsdiqi</h2>
-              <p className="text-sm text-gray-500 mt-0.5">Telefon nömrənizə göndərilən kodu daxil edin</p>
-            </div>
+            <h2 className="text-xl font-semibold text-gray-900">OTP Təsdiqi</h2>
+            <p className="text-sm text-gray-500 mt-1">Telefon nömrənizə göndərilən kodu daxil edin</p>
           </div>
         </ModalHeader>
 
@@ -207,7 +234,7 @@ export function OtpModal({
               />
               <p className="text-xs text-gray-500 mt-3 text-center">
                 {isOtpComplete 
-                  ? '✓ Kod tam daxil edildi' 
+                  ? '✓ Kod tam daxil edildi, təsdiqlənir...' 
                   : `${otp.length}/6 rəqəm daxil edildi`}
               </p>
             </div>
@@ -223,66 +250,37 @@ export function OtpModal({
 
         <ModalFooter className="pt-3 border-t border-gray-200">
           <div className="flex flex-col sm:flex-row gap-2 w-full">
-            <div className="flex gap-2 flex-1">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                className="flex-1 !h-8 !px-2.5 !text-xs !py-0"
-                size="sm"
-                leftIcon={
-                  <svg
-                    className="w-3.5 h-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                }
-              >
-                Ləğv et
-              </Button>
-              <Button
-                type="submit"
-                variant="outline"
-                isLoading={loading}
-                disabled={!isOtpComplete || loading}
-                className="flex-1 !h-8 !px-2.5 !text-xs !py-0 border-primary-600 text-primary-600 hover:bg-primary-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                size="sm"
-                leftIcon={
-                  !loading ? (
-                    <svg
-                      className="w-3.5 h-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M5 13l4 4L19 7"
-                      />
-                    </svg>
-                  ) : undefined
-                }
-              >
-                Təsdiqlə
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="flex-1 !h-8 !px-2.5 !text-xs !py-0"
+              size="sm"
+              leftIcon={
+                <svg
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              }
+            >
+              Ləğv et
+            </Button>
             <Button
               type="button"
               variant="outline"
               onClick={handleResend}
               disabled={loading || !canResend}
               size="sm"
-              className="w-full sm:w-auto !h-8 !px-2.5 !text-xs !py-0"
+              className="flex-1 !h-8 !px-2.5 !text-xs !py-0"
               leftIcon={
                 <svg
                   className="w-3.5 h-3.5"
