@@ -1,10 +1,10 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import { useI18n } from '../contexts/I18nContext';
+import { useAuth } from '../shared/contexts/AuthContext';
+import { useI18n } from '../shared/contexts/I18nContext';
 import * as api from '../lib/api';
-import { getApiErrorMessage } from '../utils/apiError';
-import { Alert, Button, Card, Input } from '../components';
+import { getApiErrorMessage } from '../shared/utils/apiError';
+import { Alert, Button, Card, Input } from '../shared/components';
 
 export function Register() {
   const [mobileNumber, setMobileNumber] = useState('');

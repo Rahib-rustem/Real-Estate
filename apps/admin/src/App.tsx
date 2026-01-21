@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { ToastProvider } from './contexts/ToastContext';
-import { I18nProvider, useI18n } from './contexts/I18nContext';
-import { ProtectedRoute } from './components/ProtectedRoute';
-import { Sidebar } from './components/Sidebar';
-import { LanguageSwitcher } from './components/LanguageSwitcher';
-import { Button, Card, CardContent, CardHeader, NotificationButton } from './components';
+import { AuthProvider, useAuth } from './shared/contexts/AuthContext';
+import { ToastProvider } from './shared/contexts/ToastContext';
+import { I18nProvider, useI18n } from './shared/contexts/I18nContext';
+import { ProtectedRoute, Sidebar, LanguageSwitcher, Button, Card, CardContent, CardHeader, NotificationButton } from './shared/components';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Statistics } from './pages/Statistics';
@@ -33,7 +30,7 @@ import { NewsletterSubscribers } from './pages/NewsletterSubscribers';
 import { NotFound } from './pages/NotFound';
 import { ErrorPage } from './pages/ErrorPage';
 import { ServerError } from './pages/ServerError';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { ErrorBoundary } from './shared/components/ErrorBoundary';
 
 function AppContent() {
   const navigate = useNavigate();

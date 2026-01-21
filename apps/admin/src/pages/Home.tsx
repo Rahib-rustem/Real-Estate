@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { useI18n } from '../contexts/I18nContext';
-import { Card, CardContent, Button } from '../components';
+import { useI18n } from '../shared/contexts/I18nContext';
+import { Card, CardContent, Button } from '../shared/components';
 
 export function Home() {
   const { t } = useI18n();

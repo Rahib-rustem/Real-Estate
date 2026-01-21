@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import { useI18n } from '../contexts/I18nContext';
-import { Alert, Button, Card } from '../components';
-import { RefreshIcon, HomeIcon, ArrowLeftIcon } from '../components/icons';
+import { useI18n } from '../shared/contexts/I18nContext';
+import { Alert, Button, Card } from '../shared/components';
+import { RefreshIcon, HomeIcon, ArrowLeftIcon } from '../shared/components/icons';
 
 interface ErrorPageProps {
   error?: Error;

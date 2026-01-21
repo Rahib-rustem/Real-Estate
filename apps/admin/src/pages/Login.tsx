@@ -1,11 +1,11 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import { useToast } from '../contexts/ToastContext';
-import { useI18n } from '../contexts/I18nContext';
+import { useAuth } from '../shared/contexts/AuthContext';
+import { useToast } from '../shared/contexts/ToastContext';
+import { useI18n } from '../shared/contexts/I18nContext';
 import * as api from '../lib/api';
-import { Alert, Button, Card, Input } from '../components';
-import { getApiErrorMessage } from '../utils/apiError';
+import { Alert, Button, Card, Input } from '../shared/components';
+import { getApiErrorMessage } from '../shared/utils/apiError';
 
 export function Login() {
   const { t } = useI18n();
