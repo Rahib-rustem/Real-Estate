@@ -97,17 +97,17 @@ export function useCreateListing() {
       // Always validate user from API if token exists
       if (loggedInStatus) {
         try {
-          const freshUser = await getCurrentUserFromApi();
-          if (freshUser && freshUser.mobileNumber) {
-            // User is valid and logged in
+          // First, try to get user from localStorage (faster, works even if API is slow)
+          const cachedUser = getCurrentUser();
+          if (cachedUser && cachedUser.mobileNumber) {
             setLoggedIn(true);
-            setCurrentUser(freshUser);
+            setCurrentUser(cachedUser);
             
-            const firstName = freshUser.profileData?.firstName || '';
-            const lastName = freshUser.profileData?.lastName || '';
+            const firstName = cachedUser.profileData?.firstName || '';
+            const lastName = cachedUser.profileData?.lastName || '';
             const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
-            const userMobile = freshUser.mobileNumber || '';
-            const userEmail = freshUser.profileData?.email || '';
+            const userMobile = cachedUser.mobileNumber || '';
+            const userEmail = cachedUser.profileData?.email || '';
             
             setFormData((prev) => ({
               ...prev,
@@ -115,31 +115,69 @@ export function useCreateListing() {
               contactPhone: userMobile ? formatPhoneNumber(userMobile) : prev.contactPhone,
               contactEmail: userEmail || prev.contactEmail,
             }));
-          } else {
-            // User data is invalid - clear localStorage
-            console.warn('Invalid user data, clearing localStorage');
-            if (typeof window !== 'undefined') {
-              localStorage.removeItem('authToken');
-              localStorage.removeItem('refreshToken');
-              localStorage.removeItem('user');
+          }
+          
+          // Then try to refresh from API (but don't fail if it doesn't work)
+          try {
+            const freshUser = await getCurrentUserFromApi();
+            if (freshUser && freshUser.mobileNumber) {
+              // User is valid and logged in - update with fresh data
+              setLoggedIn(true);
+              setCurrentUser(freshUser);
+              
+              const firstName = freshUser.profileData?.firstName || '';
+              const lastName = freshUser.profileData?.lastName || '';
+              const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
+              const userMobile = freshUser.mobileNumber || '';
+              const userEmail = freshUser.profileData?.email || '';
+              
+              setFormData((prev) => ({
+                ...prev,
+                contactName: fullName || prev.contactName,
+                contactPhone: userMobile ? formatPhoneNumber(userMobile) : prev.contactPhone,
+                contactEmail: userEmail || prev.contactEmail,
+              }));
             }
-            setLoggedIn(false);
-            setCurrentUser(null);
+          } catch (apiError: any) {
+            // API call failed, but we have cached user - keep using cached data
+            console.warn('Failed to refresh user from API, using cached data:', apiError);
+            // Don't clear localStorage - token might still be valid
+            // Only clear if we're certain the token is invalid
+            if (apiError.response?.status === 401) {
+              // Check if token still exists - if not, it was cleared by interceptor
+              if (typeof window !== 'undefined') {
+                const token = localStorage.getItem('authToken');
+                if (!token || token === 'undefined' || token === 'null') {
+                  // Token was cleared by interceptor, so user is definitely logged out
+                  console.warn('Token was cleared by interceptor, user is logged out');
+                  setLoggedIn(false);
+                  setCurrentUser(null);
+                } else {
+                  // Token still exists - might be a temporary API issue or new user setup
+                  console.warn('Token exists but API returned 401 - might be new user or API issue');
+                  // Keep the cached user data
+                }
+              }
+            }
           }
         } catch (error: any) {
-          // API call failed - user is not actually logged in
-          console.error('Error validating user:', error);
-          if (error.response?.status === 401 || error.response?.status === 403) {
-            // Token is invalid - clear localStorage
-            console.warn('Token invalid, clearing localStorage');
-            if (typeof window !== 'undefined') {
-              localStorage.removeItem('authToken');
-              localStorage.removeItem('refreshToken');
-              localStorage.removeItem('user');
+          // Unexpected error - log but don't clear localStorage
+          console.error('Unexpected error loading user data:', error);
+          // Only clear if we're certain there's no valid token
+          if (typeof window !== 'undefined') {
+            const token = localStorage.getItem('authToken');
+            if (!token || token === 'undefined' || token === 'null') {
+              setLoggedIn(false);
+              setCurrentUser(null);
+            } else {
+              // Token exists - keep cached user if available
+              const cachedUser = getCurrentUser();
+              if (cachedUser) {
+                setLoggedIn(true);
+                setCurrentUser(cachedUser);
+              }
             }
           }
-          setLoggedIn(false);
-          setCurrentUser(null);
         }
       } else {
         // Not logged in - make sure localStorage is clean
@@ -267,6 +305,7 @@ export function useCreateListing() {
       
       setLoggedIn(true);
       setCurrentUser(authResponse.user);
+      setOtp(''); // Clear OTP immediately to prevent re-submission
       setShowOtpModal(false);
       
       // Verify token is still available after modal close
@@ -286,7 +325,7 @@ export function useCreateListing() {
       try {
         const updatedUser = await getCurrentUserFromApi();
         if (updatedUser && typeof window !== 'undefined') {
-          localStorage.setItem('user', JSON.stringify(updatedUser));
+          // getCurrentUserFromApi already saves to localStorage and dispatches event
           setCurrentUser(updatedUser);
           
           // Verify token is still there after user refresh
@@ -295,6 +334,11 @@ export function useCreateListing() {
             console.error('[useCreateListing] Token lost after user refresh');
             throw new Error('Token was cleared during user refresh');
           }
+        } else if (authResponse.user && typeof window !== 'undefined') {
+          // Fallback: if getCurrentUserFromApi didn't return user, use the one from verifyOtp
+          // This ensures localStorage is updated even if API call fails
+          localStorage.setItem('user', JSON.stringify(authResponse.user));
+          window.dispatchEvent(new Event('authStateChanged'));
         }
       } catch (error: any) {
         console.error('Error refreshing user data:', error);

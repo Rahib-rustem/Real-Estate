@@ -333,6 +333,7 @@ export default function CreateListingView() {
         onVerify={handleOtpVerify}
         onResend={handleOtpResend}
         otpSentTime={otpSentTime}
+        onErrorClear={() => setError(null)}
       />
     </div>
   );

@@ -15,10 +15,34 @@ export function Header() {
   const [user, setUser] = useState<any>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
 
-  useEffect(() => {
-    // Check login status on mount
+  const checkAuthStatus = () => {
     setLoggedIn(isLoggedIn());
     setUser(getCurrentUser());
+  };
+
+  useEffect(() => {
+    // Check login status on mount
+    checkAuthStatus();
+
+    // Listen for storage changes (when user logs in/out in other tabs or components)
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'authToken' || e.key === 'user') {
+        checkAuthStatus();
+      }
+    };
+
+    // Listen for custom auth events (for same-tab updates)
+    const handleAuthChange = () => {
+      checkAuthStatus();
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('authStateChanged', handleAuthChange);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('authStateChanged', handleAuthChange);
+    };
   }, []);
 
   const handleLogout = () => {

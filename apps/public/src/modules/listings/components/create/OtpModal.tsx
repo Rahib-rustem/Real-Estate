@@ -25,6 +25,7 @@ interface OtpModalProps {
   onVerify: (e: React.FormEvent) => void;
   onResend: () => void;
   otpSentTime?: number | null;
+  onErrorClear?: () => void;
 }
 
 export function OtpModal({
@@ -41,9 +42,13 @@ export function OtpModal({
   onVerify,
   onResend,
   otpSentTime: propOtpSentTime,
+  onErrorClear,
 }: OtpModalProps) {
   const [resendCooldown, setResendCooldown] = useState(0);
   const hasAutoSubmitted = useRef(false);
+  
+  // Default no-op function if onErrorClear is not provided
+  const handleErrorClear = onErrorClear || (() => {});
 
   // Initialize cooldown when OTP is sent (from prop or when received)
   useEffect(() => {
@@ -102,34 +107,48 @@ export function OtpModal({
   const isOtpComplete = otp.length === 6;
   const canResend = resendCooldown === 0;
 
+  // Reset auto-submit flag when OTP changes or error occurs
+  useEffect(() => {
+    if (otp.length < 6 || error) {
+      hasAutoSubmitted.current = false;
+    }
+  }, [otp, error]);
+
   // Auto-submit when OTP is complete
   useEffect(() => {
-    if (isOtpComplete && !loading && !error && otp.length === 6 && !hasAutoSubmitted.current) {
+    // Don't auto-submit if modal is not open or already submitted
+    if (!isOpen || hasAutoSubmitted.current) {
+      return;
+    }
+    
+    if (isOtpComplete && !loading && !error && otp.length === 6) {
       hasAutoSubmitted.current = true;
       // Small delay to ensure state is updated and user sees the completion
       const timer = setTimeout(() => {
-        if (otp.length === 6) {
+        // Double-check conditions before submitting
+        if (isOpen && otp.length === 6 && !error && !loading) {
           const fakeEvent = {
             preventDefault: () => {},
           } as React.FormEvent;
           onVerify(fakeEvent);
+        } else {
+          // If conditions changed, reset the flag
+          hasAutoSubmitted.current = false;
         }
       }, 300);
       return () => clearTimeout(timer);
     }
-    
-    // Reset auto-submit flag when OTP changes
-    if (otp.length < 6) {
-      hasAutoSubmitted.current = false;
-    }
-  }, [otp, isOtpComplete, loading, error, onVerify]);
+  }, [otp, isOtpComplete, loading, error, onVerify, isOpen]);
 
-  // Reset auto-submit flag when modal closes
+  // Reset auto-submit flag when modal closes or opens
   useEffect(() => {
     if (!isOpen) {
       hasAutoSubmitted.current = false;
+    } else if (isOpen && otp.length < 6) {
+      // Reset when modal opens and OTP is incomplete
+      hasAutoSubmitted.current = false;
     }
-  }, [isOpen]);
+  }, [isOpen, otp]);
 
   return (
     <Modal 
@@ -226,7 +245,13 @@ export function OtpModal({
               </label>
               <OtpInput
                 value={otp}
-                onChange={setOtp}
+                onChange={(newOtp) => {
+                  setOtp(newOtp);
+                  // Clear error when user starts typing a new OTP
+                  if (error && newOtp.length > 0) {
+                    handleErrorClear();
+                  }
+                }}
                 length={6}
                 error={!!error}
                 disabled={loading}

@@ -126,9 +126,18 @@ api.interceptors.response.use(
       
       // Only clear auth if it's not an auth endpoint (to avoid clearing during OTP verification)
       // Also don't clear for /users/me if we just logged in (might be a new user setup issue)
+      // Don't clear for /auth/otp/verify - OTP errors are expected and shouldn't clear existing auth
       const isAuthEndpoint = url.includes('/auth/');
+      const isOtpVerifyEndpoint = url.includes('/auth/otp/verify');
       const isUserMeEndpoint = url.includes('/users/me');
       const shouldClearAuth = !isAuthEndpoint && !isUserMeEndpoint;
+      
+      // Special handling for OTP verify endpoint - never clear auth on 401
+      // This endpoint returns 401 for expired/wrong OTP, but user might already be logged in
+      if (isOtpVerifyEndpoint) {
+        console.warn(`[API] 401 for /auth/otp/verify - OTP expired/wrong, but not clearing existing auth`);
+        return Promise.reject(error);
+      }
       
       if (shouldClearAuth && typeof window !== 'undefined') {
         const token = localStorage.getItem('authToken');
@@ -349,6 +358,11 @@ export async function verifyOtp(
             throw new Error('Failed to save authentication token');
           }
           console.log('[verifyOtp] Token saved successfully');
+          
+          // Dispatch custom event to notify components (like Header) of auth state change
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('authStateChanged'));
+          }
         } else {
           console.error('[verifyOtp] Invalid token received from server');
           throw new Error('Invalid authentication token received');
@@ -381,6 +395,9 @@ export function logout(): void {
     localStorage.removeItem('authToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
+    
+    // Dispatch custom event to notify components (like Header) of auth state change
+    window.dispatchEvent(new Event('authStateChanged'));
   }
 }
 
@@ -647,6 +664,11 @@ export async function getCurrentUserFromApi(): Promise<any> {
         userType: userData.userType || 'owner', // Ensure userType is set
       };
       localStorage.setItem('user', JSON.stringify(updatedUser));
+      
+      // Dispatch custom event to notify components (like Header) of auth state change
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('authStateChanged'));
+      }
     }
     
     return userData;

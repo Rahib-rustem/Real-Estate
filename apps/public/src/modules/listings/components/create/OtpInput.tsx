@@ -36,26 +36,41 @@ export function OtpInput({
   const handleChange = (index: number, newValue: string) => {
     // Only allow digits
     const digit = newValue.replace(/\D/g, '');
+    
+    // Handle paste or multiple digits (can happen with autocomplete or paste)
     if (digit.length > 1) {
-      // Handle paste - take first 6 digits
+      // Take first 6 digits
       const digits = digit.slice(0, length);
       onChange(digits);
       
-      // Focus the next empty input or last input
-      const nextIndex = Math.min(digits.length, length - 1);
-      inputRefs.current[nextIndex]?.focus();
+      // Focus the last filled input or last input
+      const nextIndex = Math.min(digits.length - 1, length - 1);
+      setTimeout(() => {
+        inputRefs.current[nextIndex]?.focus();
+      }, 0);
       return;
     }
 
-    // Update OTP value
-    const currentOtp = value.padEnd(length, '').split('');
-    currentOtp[index] = digit;
-    const updatedOtp = currentOtp.join('').slice(0, length);
-    onChange(updatedOtp);
+    // Single digit input
+    if (digit) {
+      // Update OTP value
+      const currentOtp = value.split('');
+      currentOtp[index] = digit;
+      const updatedOtp = currentOtp.join('').slice(0, length);
+      onChange(updatedOtp);
 
-    // Auto-focus next input if digit entered
-    if (digit && index < length - 1) {
-      inputRefs.current[index + 1]?.focus();
+      // Auto-focus next input if digit entered and not at the end
+      if (index < length - 1) {
+        setTimeout(() => {
+          inputRefs.current[index + 1]?.focus();
+        }, 0);
+      }
+    } else {
+      // Backspace - clear current digit
+      const currentOtp = value.split('');
+      currentOtp[index] = '';
+      const updatedOtp = currentOtp.join('').slice(0, length);
+      onChange(updatedOtp);
     }
   };
 
@@ -82,21 +97,32 @@ export function OtpInput({
     setFocusedIndex(null);
   };
 
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     const pastedData = e.clipboardData.getData('text').replace(/\D/g, '');
     if (pastedData.length > 0) {
       const digits = pastedData.slice(0, length);
       onChange(digits);
       
-      // Focus the next empty input or last input
-      const nextIndex = Math.min(digits.length, length - 1);
-      inputRefs.current[nextIndex]?.focus();
+      // Focus the last filled input or last input
+      const nextIndex = Math.min(Math.max(0, digits.length - 1), length - 1);
+      setTimeout(() => {
+        const targetInput = inputRefs.current[nextIndex];
+        if (targetInput) {
+          targetInput.focus();
+          // Move cursor to end if input has value
+          targetInput.setSelectionRange(targetInput.value.length, targetInput.value.length);
+        }
+      }, 0);
     }
   };
 
   return (
-    <div className="flex items-center justify-center gap-2">
+    <div 
+      className="flex items-center justify-center gap-2"
+      onPaste={handlePaste}
+    >
       {Array.from({ length }).map((_, index) => (
         <input
           key={index}
@@ -111,8 +137,11 @@ export function OtpInput({
           onKeyDown={(e) => handleKeyDown(index, e)}
           onFocus={() => handleFocus(index)}
           onBlur={handleBlur}
-          onPaste={handlePaste}
           disabled={disabled}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck="false"
           className={cn(
             'w-12 h-12 text-center text-2xl font-bold font-mono',
             'border-2 rounded-lg transition-all duration-200',
