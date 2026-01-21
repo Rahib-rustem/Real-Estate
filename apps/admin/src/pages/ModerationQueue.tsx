@@ -360,6 +360,8 @@ export function ModerationQueue() {
                     icon={<ViewIcon className="w-4 h-4" />}
                     onClick={() => openValidationHistoryModal(listing.id)}
                     className="w-full"
+                    responsive
+                    tooltip={t('admin.viewValidationHistory')}
                   >
                     {t('admin.viewValidationHistory')}
                   </Button>
@@ -377,6 +379,8 @@ export function ModerationQueue() {
                           disabled={actionLoading === listing.id}
                           isLoading={actionLoading === listing.id}
                           className="flex-1"
+                          responsive
+                          tooltip={t('listings.approve')}
                         >
                           {t('listings.approve')}
                         </Button>
@@ -388,6 +392,8 @@ export function ModerationQueue() {
                           disabled={actionLoading === listing.id}
                           isLoading={actionLoading === listing.id}
                           className="flex-1"
+                          responsive
+                          tooltip={t('listings.reject')}
                         >
                           {t('listings.reject')}
                         </Button>
@@ -434,6 +440,8 @@ export function ModerationQueue() {
                 icon={<ChevronLeftIcon className="w-4 h-4" />}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1 || loading}
+                responsive
+                tooltip={t('common.previous')}
               >
                 {t('common.previous')}
               </Button>
@@ -469,6 +477,8 @@ export function ModerationQueue() {
                 iconPosition="right"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages || loading}
+                responsive
+                tooltip={t('common.next')}
               >
                 {t('common.next')}
               </Button>

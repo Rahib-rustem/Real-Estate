@@ -1,5 +1,6 @@
 // Reusable components
 export { Button, type ButtonVariant, type ButtonSize } from './Button';
+export { Tooltip, type TooltipProps } from './Tooltip';
 export { ConfirmModal, type ModalType } from './ConfirmModal';
 export { Modal } from './Modal';
 export { EmptyState } from './EmptyState';

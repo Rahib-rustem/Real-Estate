@@ -27,14 +27,14 @@ export function Select({
   const errorStyles = error ? 'border-red-300 focus:ring-red-500' : 'border-gray-300';
 
   return (
-    <div className="w-full">
+    <div className="w-full relative z-10">
       {label && (
         <label className="block text-sm font-medium text-gray-700 mb-1">
           {label}
         </label>
       )}
       <select
-        className={`${baseStyles} ${errorStyles} ${className}`}
+        className={`${baseStyles} ${errorStyles} ${className} relative z-10`}
         {...props}
       >
         {placeholder && (

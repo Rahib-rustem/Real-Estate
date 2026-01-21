@@ -20,7 +20,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useConfirmModal } from '../hooks/useConfirmModal';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, EmptyState, Skeleton, Modal, Input, Tabs, Alert, Checkbox, EditIcon, DeleteIcon, ViewIcon, PlusIcon, SaveIcon } from '../components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, EmptyState, Skeleton, Modal, Input, Tabs, Alert, Checkbox, EditIcon, DeleteIcon, ViewIcon, PlusIcon, SaveIcon, UsersIcon, ApproveIcon } from '../components';
 
 export function Agencies() {
   const { t } = useI18n();
@@ -114,8 +114,8 @@ export function Agencies() {
 
   async function loadAvailableAgents() {
     try {
-      const data = await getAvailableAgents();
-      setAvailableAgents(data);
+      await getAvailableAgents();
+      // Available agents are loaded but not currently displayed in UI
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
@@ -166,30 +166,13 @@ export function Agencies() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="p-6 space-y-6">
-        <PageHeader title={t('agencies.title')} description={t('agencies.description')} />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3].map((i) => (
-            <Card key={i}>
-              <Skeleton variant="text" width="100%" height={20} className="mb-4" />
-              <Skeleton variant="text" width="100%" height={16} className="mb-2" />
-              <Skeleton variant="text" width="100%" height={16} />
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="p-6 space-y-6">
       <PageHeader
         title={t('agencies.title')}
         description={t('agencies.description')}
         action={
-          hasPermission('agencies.create')
+          !loading && hasPermission('agencies.create')
             ? {
                 label: t('agencies.createAgency'),
                 onClick: () => setShowCreateModal(true),
@@ -249,8 +232,21 @@ export function Agencies() {
               onClick={() => setViewingAgency(agency)}
             >
               {agency.bannerUrl && (
-                <div className="h-32 bg-gray-200 -mx-6 -mt-6 mb-6">
+                <div className="h-32 bg-gray-200 -mx-6 -mt-6 mb-6 relative overflow-hidden rounded-t-xl">
                   <img src={agency.bannerUrl} alt={agency.name} className="w-full h-full object-cover" />
+                  {/* Service Type Buttons - Positioned at bottom with proper spacing */}
+                  <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/70 via-black/40 to-transparent">
+                    <div className="flex flex-wrap gap-1.5 justify-start">
+                      {['Evlərin satışı', 'Məsləhətləşmə', 'Kommersiya obyektləri', 'İcarə'].map((service) => (
+                        <span
+                          key={service}
+                          className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white/95 hover:bg-white text-gray-800 border border-white/60 text-xs font-medium shadow-sm transition-all duration-200 whitespace-nowrap"
+                        >
+                          {service}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
               <CardHeader>
@@ -289,29 +285,38 @@ export function Agencies() {
                   </div>
                 )}
 
-                <div className="flex space-x-2 mt-4" onClick={(e) => e.stopPropagation()}>
+                <div className="flex gap-1.5 mt-4" onClick={(e) => e.stopPropagation()}>
                   <Button
                     variant="primary"
-                    size="sm"
-                    icon={<ViewIcon className="w-4 h-4" />}
+                    size="xs"
+                    icon={<ViewIcon className="w-3.5 h-3.5" />}
                     onClick={() => setViewingAgency(agency)}
-                    className="flex-1"
+                    className="flex-1 whitespace-nowrap text-xs"
+                    responsive
+                    tooltip={t('common.view')}
                   >
                     {t('common.view')}
                   </Button>
                   <Button
                     variant="secondary"
-                    size="sm"
+                    size="xs"
+                    icon={<UsersIcon className="w-3.5 h-3.5" />}
                     onClick={() => handleViewMembers(agency)}
+                    className="whitespace-nowrap text-xs"
+                    responsive
+                    tooltip={t('agencies.members')}
                   >
                     {t('agencies.members')}
                   </Button>
                   {hasPermission('agencies.update') && (
                     <Button
                       variant="ghost"
-                      size="sm"
-                      icon={<EditIcon className="w-4 h-4" />}
+                      size="xs"
+                      icon={<EditIcon className="w-3.5 h-3.5" />}
                       onClick={() => setEditingAgency(agency)}
+                      className="whitespace-nowrap text-xs"
+                      responsive
+                      tooltip={t('common.edit')}
                     >
                       {t('common.edit')}
                     </Button>
@@ -319,9 +324,12 @@ export function Agencies() {
                   {hasPermission('agencies.delete') && (
                     <Button
                       variant="danger"
-                      size="sm"
-                      icon={<DeleteIcon className="w-4 h-4" />}
+                      size="xs"
+                      icon={<DeleteIcon className="w-3.5 h-3.5" />}
                       onClick={() => handleDelete(agency.id)}
+                      className="whitespace-nowrap text-xs"
+                      responsive
+                      tooltip={t('common.delete')}
                     >
                       {t('common.delete')}
                     </Button>
@@ -489,8 +497,8 @@ export function Agencies() {
             setEditingAgency(null);
           }}
           onSubmit={editingAgency
-            ? (data) => handleUpdate(editingAgency.id, data)
-            : handleCreate
+            ? (data) => handleUpdate(editingAgency.id, data as UpdateAgencyDto)
+            : (data) => handleCreate(data as CreateAgencyDto)
           }
         />
       )}
@@ -514,6 +522,7 @@ export function Agencies() {
             await sendJoinRequest(selectedAgency.id, customerId, message);
             await loadPendingRequests(selectedAgency.id);
           }}
+          onAddMember={handleAddMember}
           onRemoveMember={handleRemoveMember}
           onRefresh={async () => {
             await loadAgencyMembers(selectedAgency.id);
@@ -658,6 +667,7 @@ function MembersModal({
   onClose,
   onSearchAgent,
   onSendJoinRequest,
+  onAddMember,
   onRemoveMember,
   onRefresh,
 }: {
@@ -667,6 +677,7 @@ function MembersModal({
   onClose: () => void;
   onSearchAgent: (mobileNumber: string) => Promise<User | null>;
   onSendJoinRequest: (customerId: string, message?: string) => Promise<void>;
+  onAddMember: (agencyId: string, customerId: string) => Promise<void>;
   onRemoveMember: (agencyId: string, customerId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
@@ -883,6 +894,21 @@ function MembersModal({
                     </div>
                     <div className="text-xs text-yellow-700 mt-1 font-medium">
                       Waiting for agent approval...
+                    </div>
+                    <div className="mt-3">
+                      <Button
+                        variant="success"
+                        size="sm"
+                        icon={<ApproveIcon className="w-4 h-4" />}
+                        responsive
+                        tooltip={t('common.accept')}
+                        onClick={async () => {
+                          await onAddMember(agency.id, request.customerId);
+                          await onRefresh();
+                        }}
+                      >
+                        {t('common.accept')}
+                      </Button>
                     </div>
                   </div>
                 ))}

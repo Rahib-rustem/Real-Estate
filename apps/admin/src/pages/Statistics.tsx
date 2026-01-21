@@ -218,18 +218,18 @@ export function Statistics() {
             icon={<DownloadIcon className="w-4 h-4" />}
             onClick={() => handleExport('csv')}
             disabled={exporting}
-          >
-            CSV
-          </Button>
+            iconOnly
+            tooltip={t('admin.exportCSV') || 'Export as CSV'}
+          />
           <Button
             variant="secondary"
             size="sm"
             icon={<DownloadIcon className="w-4 h-4" />}
             onClick={() => handleExport('pdf')}
             disabled={exporting}
-          >
-            PDF
-          </Button>
+            iconOnly
+            tooltip={t('admin.exportPDF') || 'Export as PDF'}
+          />
         </div>
       </div>
 

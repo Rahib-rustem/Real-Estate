@@ -120,14 +120,14 @@ function AppContent() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setProfileMenuOpen((open) => !open)}
-                    className="h-auto px-2.5 py-2 rounded-xl hover:bg-gray-100 justify-start"
+                    className="h-auto px-3 py-2 rounded-xl hover:bg-gray-100 justify-start"
                     aria-haspopup="menu"
                     aria-expanded={profileMenuOpen}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-md ring-2 ring-blue-100">
+                      <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-sm ring-1 ring-blue-100 flex-shrink-0">
                         <svg
-                          className="w-5 h-5 text-white"
+                          className="w-4 h-4 text-white"
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"

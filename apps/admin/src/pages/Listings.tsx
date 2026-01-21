@@ -20,7 +20,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon } from '../components';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon, SettingsIcon, FilterIcon } from '../components';
 import { downloadCSV, type ExportColumn } from '../utils/export';
 import { getApiErrorMessage } from '../utils/apiError';
 import { usePagedQuery } from '../hooks/usePagedQuery';
@@ -738,6 +738,8 @@ export function Listings() {
                       disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
                       isLoading={bulkApproving}
                       className="whitespace-nowrap"
+                      responsive
+                      tooltip={t('common.approve')}
                     >
                       {t('common.approve')}
                     </Button>
@@ -749,6 +751,8 @@ export function Listings() {
                       disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
                       isLoading={bulkRejecting}
                       className="whitespace-nowrap"
+                      responsive
+                      tooltip={t('common.reject')}
                     >
                       {t('common.reject')}
                     </Button>
@@ -762,20 +766,26 @@ export function Listings() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      icon={<SettingsIcon className="w-4 h-4" />}
                       onClick={() => setShowBulkStatusModal(true)}
                       disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
                       disabledReason={t('common.processing')}
                       className="whitespace-nowrap"
+                      responsive
+                      tooltip={t('listings.changeStatus')}
                     >
                       {t('listings.changeStatus')}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
+                      icon={<FilterIcon className="w-4 h-4" />}
                       onClick={() => setShowBulkCategoryModal(true)}
                       disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging}
                       disabledReason={t('common.processing')}
                       className="whitespace-nowrap"
+                      responsive
+                      tooltip={t('listings.changeCategory')}
                     >
                       {t('listings.changeCategory')}
                     </Button>
@@ -794,7 +804,9 @@ export function Listings() {
                       disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging || bulkDeleting}
                       disabledReason={t('common.processing')}
                       isLoading={bulkDeleting}
-                      className="text-red-600 hover:text-red-700 hover:bg-red-50 whitespace-nowrap"
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-300 hover:border-red-400 whitespace-nowrap"
+                      responsive
+                      tooltip={t('common.delete')}
                     >
                       {t('common.delete')}
                     </Button>

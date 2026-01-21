@@ -15,7 +15,7 @@ import {
 import { getApiErrorMessage } from '../utils/apiError';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, Input, Tabs, CheckIcon } from '../components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, SkeletonCard, Input, Tabs, CheckIcon } from '../components';
 
 export function SupportTickets() {
   const { t } = useI18n();
@@ -217,11 +217,11 @@ export function SupportTickets() {
       {activeTab === 'tickets' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Tickets List */}
-          <Card className="lg:col-span-1">
-            <CardHeader>
+          <Card className="lg:col-span-1 flex flex-col overflow-hidden">
+            <CardHeader className="flex-shrink-0">
               <CardTitle>{t('admin.filters')}</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex-shrink-0 relative z-10">
               <div className="space-y-3">
                 <Select
                   value={statusFilter}
@@ -259,7 +259,7 @@ export function SupportTickets() {
                 />
               </div>
             </CardContent>
-            <div className="overflow-y-auto max-h-[600px] border-t border-gray-200">
+            <div className="overflow-y-auto max-h-[600px] border-t border-gray-200 flex-1 relative z-0">
 
               {loadingTickets ? (
                 <div className="p-8">
@@ -273,13 +273,13 @@ export function SupportTickets() {
                     <Button
                       key={ticket.id}
                       onClick={() => handleSelectTicket(ticket)}
-                      variant="ghost"
-                      size="sm"
-                      className="w-full text-left p-0 h-auto"
+                      noDefaultSize
+                      noDefaultVariant
+                      className="w-full text-left p-0 h-auto relative z-0"
                     >
                       <Card
                         padding="md"
-                        className={`transition-all border ${
+                        className={`transition-all border relative z-0 ${
                           selectedTicket?.id === ticket.id ? 'border-indigo-200 bg-indigo-50' : 'border-gray-100'
                         }`}
                       >
@@ -487,7 +487,11 @@ export function SupportTickets() {
               </Card>
             </>
           ) : (
-            <Skeleton variant="card" count={7} />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <SkeletonCard key={i} />
+              ))}
+            </div>
           )}
         </div>
       )}

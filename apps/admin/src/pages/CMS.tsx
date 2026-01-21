@@ -405,6 +405,7 @@ function PageModal({
               size="sm"
               onClick={handleGenerateSlug}
               disabled={!formData.titleAz}
+              tooltip="Başlıqdan avtomatik slug yarat"
               title="Başlıqdan avtomatik slug yarat"
             >
               🔄 Avtomatik
@@ -772,8 +773,8 @@ function BannerModal({ banner, onClose, onSuccess }: { banner: Banner | null; on
           <Button variant="ghost" onClick={onClose} disabled={loading}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" onClick={handleSubmit} disabled={loading}>
-            {loading ? t('common.saving') : t('common.save')}
+          <Button variant="primary" onClick={handleSubmit} disabled={loading} isLoading={loading} loadingText={t('common.saving')}>
+            {t('common.save')}
           </Button>
         </div>
       }
@@ -1042,8 +1043,8 @@ function EmailTemplateModal({ template, onClose, onSuccess }: { template: EmailT
           <Button variant="ghost" onClick={onClose} disabled={loading}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" onClick={handleSubmit} disabled={loading}>
-            {loading ? t('common.saving') : t('common.save')}
+          <Button variant="primary" onClick={handleSubmit} disabled={loading} isLoading={loading} loadingText={t('common.saving')}>
+            {t('common.save')}
           </Button>
         </div>
       }
@@ -1306,8 +1307,8 @@ function SMSTemplateModal({ template, onClose, onSuccess }: { template: SMSTempl
           <Button variant="ghost" onClick={onClose} disabled={loading}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" onClick={handleSubmit} disabled={loading}>
-            {loading ? t('common.saving') : t('common.save')}
+          <Button variant="primary" onClick={handleSubmit} disabled={loading} isLoading={loading} loadingText={t('common.saving')}>
+            {t('common.save')}
           </Button>
         </div>
       }
