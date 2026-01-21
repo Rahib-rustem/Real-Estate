@@ -26,14 +26,35 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('authToken');
-    if (token) {
+    // Only add token if it exists and is not 'undefined' or 'null' string
+    if (token && token !== 'undefined' && token !== 'null' && token.trim() !== '') {
       config.headers.Authorization = `Bearer ${token}`;
+      // Log token info in dev for debugging
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[API] 🔐 Adding auth token (length: ${token.length}) to ${config.method?.toUpperCase()} ${config.url}`);
+      }
+    } else {
+      // No valid token
+      if (process.env.NODE_ENV === 'development') {
+        console.warn(`[API] 🔓 No valid token for ${config.method?.toUpperCase()} ${config.url}`, {
+          tokenExists: !!token,
+          tokenValue: token ? `"${token.substring(0, 20)}..."` : 'null'
+        });
+      }
+      if (token && (token === 'undefined' || token === 'null')) {
+        // Clean up invalid token
+        console.warn('[API] Invalid token found, removing from localStorage');
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+      }
     }
   }
 
   // Log request for debugging (only in dev)
   if (process.env.NODE_ENV === 'development') {
-    console.log(`[API] ${config.method?.toUpperCase()} ${config.url}`, config.params || '');
+    const hasAuth = config.headers.Authorization ? '🔐' : '🔓';
+    console.log(`[API] ${hasAuth} ${config.method?.toUpperCase()} ${config.url}`, config.params || '');
   }
   return config;
 }, (error) => {
@@ -99,10 +120,24 @@ api.interceptors.response.use(
     
     // Handle 401 Unauthorized
     if (error.response?.status === 401) {
-      if (typeof window !== 'undefined') {
+      const url = error.config?.url || 'unknown';
+      const method = error.config?.method?.toUpperCase() || 'GET';
+      console.warn(`[API] 401 Unauthorized for ${method} ${url}`);
+      
+      // Only clear auth if it's not an auth endpoint (to avoid clearing during OTP verification)
+      // Also don't clear for /users/me if we just logged in (might be a new user setup issue)
+      const isAuthEndpoint = url.includes('/auth/');
+      const isUserMeEndpoint = url.includes('/users/me');
+      const shouldClearAuth = !isAuthEndpoint && !isUserMeEndpoint;
+      
+      if (shouldClearAuth && typeof window !== 'undefined') {
+        const token = localStorage.getItem('authToken');
+        console.warn(`[API] Clearing auth data due to 401. Token was: ${token ? `present (length: ${token.length})` : 'missing'}`);
         localStorage.removeItem('authToken');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
+      } else if (isUserMeEndpoint) {
+        console.warn(`[API] 401 for /users/me - might be new user, keeping token`);
       }
     }
     
@@ -141,6 +176,22 @@ export async function getListing(id: string, skipViewCount: boolean = false): Pr
 }
 
 export async function createListing(dto: CreateListingDto): Promise<ListingResponse> {
+  // Verify token is available before making request
+  if (typeof window !== 'undefined') {
+    const token = localStorage.getItem('authToken');
+    if (!token || token === 'undefined' || token === 'null' || token.trim() === '') {
+      console.error('[createListing] No valid token found in localStorage');
+      const error: any = new Error('Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.');
+      error.response = {
+        data: { message: 'Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.', messageAz: 'Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.' },
+        status: 401,
+        statusText: 'Unauthorized',
+      };
+      throw error;
+    }
+    console.log('[createListing] Token found, making authenticated request');
+  }
+  
   const response = await api.post('/listings', dto);
   
   // Check if the response is an error (4xx or 5xx)
@@ -271,24 +322,58 @@ export async function verifyOtp(
   lastName?: string,
   email?: string,
 ): Promise<AuthResponse> {
-  const response = await api.post('/auth/otp/verify', {
-    mobileNumber,
-    code,
-    userType,
-    firstName,
-    lastName,
-    email,
-  });
-  const authData: AuthResponse = response.data;
+  try {
+    const response = await api.post('/auth/otp/verify', {
+      mobileNumber,
+      code,
+      userType,
+      firstName,
+      lastName,
+      email,
+    });
+    const authData: AuthResponse = response.data;
 
-  // Store tokens in localStorage
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('authToken', authData.accessToken);
-    localStorage.setItem('refreshToken', authData.refreshToken);
-    localStorage.setItem('user', JSON.stringify(authData.user));
+    // Only store tokens if we have valid data
+    if (authData.accessToken && authData.user) {
+      if (typeof window !== 'undefined') {
+        // Validate token before saving
+        if (authData.accessToken && authData.accessToken !== 'undefined' && authData.accessToken !== 'null') {
+          localStorage.setItem('authToken', authData.accessToken);
+          localStorage.setItem('refreshToken', authData.refreshToken || '');
+          localStorage.setItem('user', JSON.stringify(authData.user));
+          
+          // Verify it was saved correctly
+          const savedToken = localStorage.getItem('authToken');
+          if (!savedToken || savedToken !== authData.accessToken) {
+            console.error('[verifyOtp] Failed to save token to localStorage');
+            throw new Error('Failed to save authentication token');
+          }
+          console.log('[verifyOtp] Token saved successfully');
+        } else {
+          console.error('[verifyOtp] Invalid token received from server');
+          throw new Error('Invalid authentication token received');
+        }
+      }
+    } else {
+      // Invalid response - clear any existing auth data
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+      }
+      throw new Error('Invalid authentication response: missing token or user data');
+    }
+
+    return authData;
+  } catch (error: any) {
+    // On error, clear any partial/invalid localStorage data
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
+    }
+    throw error;
   }
-
-  return authData;
 }
 
 export function logout(): void {
@@ -302,7 +387,17 @@ export function logout(): void {
 export function isLoggedIn(): boolean {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('authToken');
-    return !!token;
+    // Check if token exists and is not 'undefined' string
+    if (!token || token === 'undefined' || token === 'null') {
+      // Clean up invalid localStorage entries
+      if (localStorage.getItem('user') || localStorage.getItem('refreshToken')) {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+      }
+      return false;
+    }
+    return true;
   }
   return false;
 }
@@ -520,21 +615,51 @@ export async function getMyAgency(): Promise<any | null> {
 
 // Get current user data from backend (to refresh localStorage)
 export async function getCurrentUserFromApi(): Promise<any> {
-  const response = await api.get('/users/me');
-  const userData = response.data;
-  
-  // Update localStorage with fresh data
+  // Verify token exists before making request
   if (typeof window !== 'undefined') {
-    const currentUser = getCurrentUser();
-    const updatedUser = {
-      ...currentUser,
-      ...userData,
-      userType: userData.userType || 'owner', // Ensure userType is set
-    };
-    localStorage.setItem('user', JSON.stringify(updatedUser));
+    const token = localStorage.getItem('authToken');
+    if (!token || token === 'undefined' || token === 'null') {
+      console.warn('[getCurrentUserFromApi] No token available, skipping API call');
+      return null;
+    }
   }
   
-  return userData;
+  try {
+    const response = await api.get('/users/me');
+    const userData = response.data;
+    
+    // Verify token is still there after API call (in case interceptor cleared it)
+    if (typeof window !== 'undefined') {
+      const tokenAfterCall = localStorage.getItem('authToken');
+      if (!tokenAfterCall || tokenAfterCall === 'undefined' || tokenAfterCall === 'null') {
+        console.error('[getCurrentUserFromApi] Token was cleared during API call! This should not happen.');
+        // Don't update user if token was lost
+        return null;
+      }
+    }
+    
+    // Update localStorage with fresh data
+    if (typeof window !== 'undefined') {
+      const currentUser = getCurrentUser();
+      const updatedUser = {
+        ...currentUser,
+        ...userData,
+        userType: userData.userType || 'owner', // Ensure userType is set
+      };
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+    }
+    
+    return userData;
+  } catch (error: any) {
+    // If we get 401, check if token is still there
+    if (error.response?.status === 401) {
+      console.warn('[getCurrentUserFromApi] Got 401, but this might be expected for new users');
+      // Don't clear token here - let the caller handle it
+      // The response interceptor will handle clearing if needed
+    }
+    console.error('[getCurrentUserFromApi] Error fetching user:', error);
+    throw error;
+  }
 }
 
 export async function getAgency(agencyId: string): Promise<any> {

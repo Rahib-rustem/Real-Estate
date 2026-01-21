@@ -1,4 +1,4 @@
-import { forwardRef, useState, useRef, useEffect, InputHTMLAttributes } from 'react';
+import { forwardRef, useState, useRef, useEffect, InputHTMLAttributes, useId } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/design-system/utils';
 
@@ -147,7 +147,8 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(
       countryCodes.find((c) => c.code === countryCode) || countryCodes[0]
     );
     const dropdownRef = useRef<HTMLDivElement>(null);
-    const inputId = id || `phone-input-${Math.random().toString(36).slice(2, 9)}`;
+    const generatedId = useId();
+    const inputId = id || `phone-input-${generatedId}`;
 
     const hasError = !!error;
     const variant = hasError ? 'error' : 'default';

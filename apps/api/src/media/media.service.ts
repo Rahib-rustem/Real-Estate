@@ -36,8 +36,11 @@ export class MediaService {
     private imageValidationService: ImageValidationService,
   ) {
     // Initialize S3 client (works with MinIO for local dev)
+    // Note: MinIO is exposed on port 9010 in docker-compose, but internal port is 9000
+    // For local dev, use 9010 (external port), for docker network use 9000
+    const s3Endpoint = process.env.S3_ENDPOINT || 'http://localhost:9010';
     this.s3 = new AWS.S3({
-      endpoint: process.env.S3_ENDPOINT || 'http://localhost:9000',
+      endpoint: s3Endpoint,
       accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
       secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
       s3ForcePathStyle: true, // Required for MinIO
@@ -155,7 +158,9 @@ export class MediaService {
     console.log(`[MediaService] Extracted key: ${key} from URL: ${media.url}`);
     
     // Try different bucket names (apartments vs apartments-media)
-    const publicUrl = `${process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || 'http://localhost:9000'}/${this.bucketName}/${key}`;
+    // Use S3_PUBLIC_URL if set (for CDN), otherwise use S3_ENDPOINT
+    // Default to port 9010 (MinIO external port) for local development
+    const publicUrl = `${process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || 'http://localhost:9010'}/${this.bucketName}/${key}`;
     
     console.log(`[MediaService] Public URL: ${publicUrl}, bucket: ${this.bucketName}`);
 
@@ -425,13 +430,14 @@ export class MediaService {
     const isProxyUrl = media.url.includes('/api/media/') && media.url.includes(process.env.API_URL || 'localhost:9002');
     
     // Check if this is an external URL (not from our S3/MinIO)
-    const s3Endpoint = process.env.S3_ENDPOINT || 'localhost:9000';
-    const s3Port = process.env.S3_ENDPOINT?.split(':').pop() || '9000';
+    const s3Endpoint = process.env.S3_ENDPOINT || 'localhost:9010';
+    const s3Port = process.env.S3_ENDPOINT?.split(':').pop() || '9010';
     const isExternalUrl = 
       (media.url.startsWith('http://') || media.url.startsWith('https://')) &&
       !media.url.includes(s3Endpoint) &&
       !media.url.includes(`localhost:${s3Port}`) &&
-      !media.url.includes('9010') && // MinIO port
+      !media.url.includes('9010') && // MinIO external port
+      !media.url.includes('9000') && // MinIO internal port (for docker network)
       !isProxyUrl &&
       !media.url.includes('apartments-media') && // Our bucket name
       !media.url.includes('apartments/'); // Alternative bucket name
@@ -579,6 +585,16 @@ export class MediaService {
       console.error(`[MediaService] Key tried: ${key}`);
       console.error(`[MediaService] Bucket: ${this.bucketName}`);
       
+      // Handle connection errors
+      if (error.code === 'NetworkingError' || error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND') {
+        const endpoint = process.env.S3_ENDPOINT || 'http://localhost:9010';
+        console.error(`[MediaService] ❌ Cannot connect to MinIO/S3. Is MinIO running?`);
+        console.error(`[MediaService] Endpoint: ${endpoint}`);
+        throw new NotFoundException(
+          `MinIO/S3 is not accessible. Please ensure MinIO is running. Error: ${error.message || 'Connection failed'}`,
+        );
+      }
+      
       // If the first attempt failed, try alternative approaches
       if (error.code === 'NoSuchKey' || error.statusCode === 404) {
         console.log(`[MediaService] File not found (NoSuchKey), trying alternative buckets and file extensions...`);
@@ -654,12 +670,7 @@ export class MediaService {
         }
         
         console.error(`[MediaService] ❌ All key patterns and buckets failed for media ${mediaId}`);
-      } else if (error.code === 'ECONNREFUSED' || error.code === 'NetworkingError') {
-        console.error(`[MediaService] ❌ Cannot connect to MinIO/S3. Is MinIO running?`);
-        console.error(`[MediaService] Endpoint: ${process.env.S3_ENDPOINT || 'http://localhost:9000'}`);
-        throw new NotFoundException(
-          `MinIO/S3 is not accessible. Please ensure MinIO is running. Error: ${error.message}`,
-        );
+        throw new NotFoundException(`Media file not found: ${mediaId}`);
       }
       throw new NotFoundException(
         `Failed to fetch media from storage: ${error.message || 'File not found in S3'}`,

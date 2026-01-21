@@ -29,6 +29,7 @@ export function useCreateListing() {
   const [otpStep, setOtpStep] = useState<'mobile' | 'otp'>('mobile');
   const [pendingListingData, setPendingListingData] = useState<any>(null);
   const [otpRequested, setOtpRequested] = useState(false);
+  const [otpSentTime, setOtpSentTime] = useState<number | null>(null);
   
   const [listingType, setListingType] = useState<ListingType | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<PropertyCategory | null>(null);
@@ -68,22 +69,38 @@ export function useCreateListing() {
     images: [],
   });
 
-  // Load user data on mount
+  // Load user data on mount - validate user is actually logged in
   useEffect(() => {
     if (userDataLoadedRef.current) return;
     userDataLoadedRef.current = true;
 
-    const loggedInStatus = isLoggedIn();
-    setLoggedIn(loggedInStatus);
-    
-    if (loggedInStatus) {
-      const cachedUser = getCurrentUser();
-      setCurrentUser(cachedUser);
+    // Clean up invalid localStorage entries first
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('authToken');
+      const refreshToken = localStorage.getItem('refreshToken');
+      const user = localStorage.getItem('user');
       
-      const loadUserData = async () => {
+      // If token is undefined/null string, clear everything
+      if (!token || token === 'undefined' || token === 'null') {
+        if (user || refreshToken) {
+          console.warn('Found invalid authToken, clearing localStorage');
+          localStorage.removeItem('authToken');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('user');
+        }
+      }
+    }
+
+    const loggedInStatus = isLoggedIn();
+    
+    const loadUserData = async () => {
+      // Always validate user from API if token exists
+      if (loggedInStatus) {
         try {
           const freshUser = await getCurrentUserFromApi();
-          if (freshUser) {
+          if (freshUser && freshUser.mobileNumber) {
+            // User is valid and logged in
+            setLoggedIn(true);
             setCurrentUser(freshUser);
             
             const firstName = freshUser.profileData?.firstName || '';
@@ -98,28 +115,40 @@ export function useCreateListing() {
               contactPhone: userMobile ? formatPhoneNumber(userMobile) : prev.contactPhone,
               contactEmail: userEmail || prev.contactEmail,
             }));
+          } else {
+            // User data is invalid - clear localStorage
+            console.warn('Invalid user data, clearing localStorage');
+            if (typeof window !== 'undefined') {
+              localStorage.removeItem('authToken');
+              localStorage.removeItem('refreshToken');
+              localStorage.removeItem('user');
+            }
+            setLoggedIn(false);
+            setCurrentUser(null);
           }
-        } catch (error) {
-          console.error('Error loading user data:', error);
-          if (cachedUser) {
-            const firstName = cachedUser.profileData?.firstName || '';
-            const lastName = cachedUser.profileData?.lastName || '';
-            const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
-            const userMobile = cachedUser.mobileNumber || '';
-            const userEmail = cachedUser.profileData?.email || '';
-            
-            setFormData((prev) => ({
-              ...prev,
-              contactName: fullName || prev.contactName,
-              contactPhone: userMobile ? formatPhoneNumber(userMobile) : prev.contactPhone,
-              contactEmail: userEmail || prev.contactEmail,
-            }));
+        } catch (error: any) {
+          // API call failed - user is not actually logged in
+          console.error('Error validating user:', error);
+          if (error.response?.status === 401 || error.response?.status === 403) {
+            // Token is invalid - clear localStorage
+            console.warn('Token invalid, clearing localStorage');
+            if (typeof window !== 'undefined') {
+              localStorage.removeItem('authToken');
+              localStorage.removeItem('refreshToken');
+              localStorage.removeItem('user');
+            }
           }
+          setLoggedIn(false);
+          setCurrentUser(null);
         }
-      };
-      
-      loadUserData();
-    }
+      } else {
+        // Not logged in - make sure localStorage is clean
+        setLoggedIn(false);
+        setCurrentUser(null);
+      }
+    };
+    
+    loadUserData();
   }, []);
 
   // Automatically request OTP when modal opens with mobile number
@@ -135,6 +164,7 @@ export function useCreateListing() {
           }
           setOtpStep('otp');
           setOtpRequested(true);
+          setOtpSentTime(Date.now()); // Track when OTP was sent
         } catch (err: any) {
           setError(err.response?.data?.messageAz || err.response?.data?.message || 'OTP göndərilməsində xəta baş verdi.');
         } finally {
@@ -176,6 +206,8 @@ export function useCreateListing() {
   const handleOtpRequestAutomatically = async (phoneNumber: string) => {
     setError(null);
     setLoading(true);
+    setOtp(''); // Clear previous OTP
+    setOtpRequested(false); // Reset flag to allow new request
 
     try {
       const response = await requestOtp(phoneNumber);
@@ -183,9 +215,12 @@ export function useCreateListing() {
         setReceivedOtp(response.otp);
       }
       setOtpStep('otp');
+      setOtpRequested(true);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'OTP göndərilməsində xəta baş verdi.');
-      setLoading(false);
+      const errorMessage = err.response?.data?.messageAz || 
+                          err.response?.data?.message || 
+                          'OTP göndərilməsində xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.';
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -211,7 +246,7 @@ export function useCreateListing() {
         }
       }
       
-      await verifyOtp(
+      const authResponse = await verifyOtp(
         mobileNumber,
         otp,
         listingUserType,
@@ -219,24 +254,111 @@ export function useCreateListing() {
         lastName,
         pendingListingData?.contactEmail,
       );
+      
+      // Verify token was saved correctly
+      if (typeof window !== 'undefined') {
+        const savedToken = localStorage.getItem('authToken');
+        if (!savedToken || savedToken === 'undefined' || savedToken === 'null') {
+          console.error('[useCreateListing] Token not saved correctly after OTP verification');
+          throw new Error('Authentication token was not saved. Please try again.');
+        }
+        console.log('[useCreateListing] Token saved successfully, length:', savedToken.length);
+      }
+      
       setLoggedIn(true);
+      setCurrentUser(authResponse.user);
       setShowOtpModal(false);
       
+      // Verify token is still available after modal close
+      if (typeof window !== 'undefined') {
+        const tokenAfterClose = localStorage.getItem('authToken');
+        if (!tokenAfterClose || tokenAfterClose === 'undefined' || tokenAfterClose === 'null') {
+          console.error('[useCreateListing] Token lost after modal close');
+          setError('Autentifikasiya tokeni yadda saxlanılmadı. Zəhmət olmasa yenidən cəhd edin.');
+          setLoading(false);
+          setShowOtpModal(true); // Reopen modal
+          return;
+        }
+        console.log('[useCreateListing] Token still available after modal close, length:', tokenAfterClose.length);
+      }
+      
+      // Refresh user data from API to get latest info (but don't fail if this fails)
       try {
         const updatedUser = await getCurrentUserFromApi();
         if (updatedUser && typeof window !== 'undefined') {
           localStorage.setItem('user', JSON.stringify(updatedUser));
           setCurrentUser(updatedUser);
+          
+          // Verify token is still there after user refresh
+          const tokenAfterRefresh = localStorage.getItem('authToken');
+          if (!tokenAfterRefresh || tokenAfterRefresh === 'undefined' || tokenAfterRefresh === 'null') {
+            console.error('[useCreateListing] Token lost after user refresh');
+            throw new Error('Token was cleared during user refresh');
+          }
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error('Error refreshing user data:', error);
+        // Check if token is still available
+        if (typeof window !== 'undefined') {
+          const token = localStorage.getItem('authToken');
+          if (!token || token === 'undefined' || token === 'null') {
+            console.error('[useCreateListing] Token lost, cannot proceed');
+            setError('Autentifikasiya tokeni itirildi. Zəhmət olmasa yenidən giriş edin.');
+            setLoading(false);
+            setShowOtpModal(true); // Reopen modal
+            setLoggedIn(false);
+            setCurrentUser(null);
+            return;
+          }
+        }
+        // Token is still there, continue
+        console.log('[useCreateListing] Token still available, continuing despite user refresh error');
       }
+      
+      // Final token verification before creating listing
+      if (typeof window !== 'undefined') {
+        const finalToken = localStorage.getItem('authToken');
+        if (!finalToken || finalToken === 'undefined' || finalToken === 'null') {
+          console.error('[useCreateListing] Token not available before listing creation');
+          setError('Autentifikasiya tokeni yadda saxlanılmadı. Zəhmət olmasa yenidən cəhd edin.');
+          setLoading(false);
+          setShowOtpModal(true); // Reopen modal
+          return;
+        }
+        console.log('[useCreateListing] Final token check passed, proceeding with listing creation');
+      }
+      
+      // Small delay to ensure token is available for next request
+      await new Promise(resolve => setTimeout(resolve, 100));
       
       if (pendingListingData) {
         await completeListingCreation(pendingListingData);
       }
     } catch (err: any) {
-      setError('OTP yanlışdır və ya müddəti bitib');
+      // Extract error message - prefer Azerbaijani message
+      const errorMessage = err.response?.data?.messageAz || 
+                          err.response?.data?.message || 
+                          'OTP kodu yanlışdır və ya müddəti bitib. Zəhmət olmasa yeni kod istəyin.';
+      setError(errorMessage);
+      
+      // Clear any invalid localStorage data on error
+      if (typeof window !== 'undefined') {
+        const token = localStorage.getItem('authToken');
+        if (!token || token === 'undefined' || token === 'null') {
+          localStorage.removeItem('authToken');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('user');
+        }
+      }
+      
+      // Reset login state on error
+      setLoggedIn(false);
+      setCurrentUser(null);
+      
+      // Keep modal open on error so user can resend OTP
+      // Don't close modal, just show error
+      setOtp(''); // Clear OTP input so user can try again
+      // Don't reset otpSentTime on error - keep countdown running
     } finally {
       setLoading(false);
     }
@@ -250,6 +372,25 @@ export function useCreateListing() {
     try {
       setLoading(true);
       setError(null);
+      
+      // Verify token is available before creating listing
+      if (typeof window !== 'undefined') {
+        const token = localStorage.getItem('authToken');
+        if (!token || token === 'undefined' || token === 'null') {
+          console.error('[completeListingCreation] No valid token found');
+          setError('Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.');
+          setLoading(false);
+          // Reset login state
+          setLoggedIn(false);
+          setCurrentUser(null);
+          // Show OTP modal again
+          setShowOtpModal(true);
+          setOtpRequested(false);
+          setOtp('');
+          return;
+        }
+        console.log('[completeListingCreation] Token available, creating listing');
+      }
       
       // Create listing first
       listing = await createListing(cleanPayload);
@@ -534,6 +675,7 @@ export function useCreateListing() {
         setMobileNumber(formData.contactPhone!.trim());
         setOtpStep('otp');
         setOtpRequested(false);
+        setOtpSentTime(null); // Reset sent time when opening modal
         setShowOtpModal(true);
         setLoading(false);
         return;
@@ -622,6 +764,7 @@ export function useCreateListing() {
     setCurrentStep,
     loading,
     error,
+    setError,
     fieldErrors,
     setFieldErrors,
     loggedIn,
@@ -636,6 +779,8 @@ export function useCreateListing() {
     otpStep,
     pendingListingData,
     otpRequested,
+    otpSentTime,
+    setOtpSentTime,
     listingType,
     selectedCategory,
     setSelectedCategory,

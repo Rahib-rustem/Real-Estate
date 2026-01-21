@@ -5,7 +5,7 @@ import * as crypto from 'crypto';
 @Injectable()
 export class OtpService {
   private readonly logger = new Logger(OtpService.name);
-  private readonly otpExpiry = 5 * 60 * 1000; // 5 minutes
+  private readonly otpExpiry = 2 * 60 * 1000; // 2 minutes
   private readonly otpStore = new Map<string, { code: string; expiresAt: number }>();
 
   constructor(private configService: ConfigService) {}
@@ -40,9 +40,28 @@ export class OtpService {
     });
 
     // Send OTP via SMS
-    await this.sendSMS(mobileNumber, `Apartments.az - Sizin OTP kodunuz: ${code}. 5 dəqiqə ərzində etibarlıdır.`);
+    await this.sendSMS(mobileNumber, `Apartments.az - Sizin OTP kodunuz: ${code}. 2 dəqiqə ərzində etibarlıdır.`);
 
     return code;
+  }
+
+  /**
+   * Check if OTP exists for mobile number (without verifying)
+   */
+  async checkOtpExists(mobileNumber: string): Promise<boolean> {
+    const normalizedMobile = mobileNumber.replace(/\D/g, '');
+    const stored = this.otpStore.get(normalizedMobile);
+    
+    if (!stored) {
+      return false;
+    }
+    
+    if (stored.expiresAt < Date.now()) {
+      this.otpStore.delete(normalizedMobile);
+      return false;
+    }
+    
+    return true;
   }
 
   /**

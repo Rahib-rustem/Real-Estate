@@ -57,10 +57,26 @@ export class AuthService {
   async verifyOtp(dto: OtpVerifyDto): Promise<AuthResponse> {
     const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
 
+    // Check if OTP exists before verifying
+    const otpExists = await this.otpService.checkOtpExists(normalizedMobile);
     const isValid = await this.otpService.verifyOtp(normalizedMobile, dto.code);
 
     if (!isValid) {
-      throw new UnauthorizedException('Invalid or expired OTP');
+      if (otpExists) {
+        // OTP exists but code is wrong
+        throw new UnauthorizedException({
+          message: 'OTP kodu yanlışdır. Zəhmət olmasa düzgün kodu daxil edin.',
+          messageAz: 'OTP kodu yanlışdır. Zəhmət olmasa düzgün kodu daxil edin.',
+          code: 'INVALID_OTP',
+        });
+      } else {
+        // OTP doesn't exist or expired
+        throw new UnauthorizedException({
+          message: 'OTP kodu müddəti bitib və ya mövcud deyil. Zəhmət olmasa yeni kod istəyin.',
+          messageAz: 'OTP kodu müddəti bitib və ya mövcud deyil. Zəhmət olmasa yeni kod istəyin.',
+          code: 'EXPIRED_OTP',
+        });
+      }
     }
 
     // Get or create customer

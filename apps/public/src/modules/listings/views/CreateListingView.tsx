@@ -26,6 +26,7 @@ export default function CreateListingView() {
     setCurrentStep,
     loading,
     error,
+    setError,
     fieldErrors,
     setFieldErrors,
     loggedIn,
@@ -38,6 +39,8 @@ export default function CreateListingView() {
     setOtp,
     receivedOtp,
     otpRequested,
+    otpSentTime,
+    setOtpSentTime,
     listingType,
     selectedCategory,
     setSelectedCategory,
@@ -84,9 +87,14 @@ export default function CreateListingView() {
     setShowOtpModal(false);
     setMobileNumber('');
     setOtp('');
+    setError(null); // Clear error when closing modal
+    setOtpRequested(false); // Reset OTP requested flag so it can be requested again
+    setOtpSentTime(null); // Reset sent time when closing modal
   };
 
   const handleOtpResend = async () => {
+    setError(null); // Clear any previous errors
+    setOtp(''); // Clear OTP input
     await handleOtpRequestAutomatically(mobileNumber);
   };
 
@@ -104,8 +112,12 @@ export default function CreateListingView() {
   return (
     <div className="bg-gradient-to-br from-gray-50 via-white to-gray-50 py-12 min-h-screen">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Error Banner */}
-        {error && (
+        {/* Error Banner - Only show non-OTP errors here */}
+        {error && 
+         !error.toLowerCase().includes('otp') && 
+         !error.toLowerCase().includes('kod') &&
+         !error.toLowerCase().includes('təsdiq') &&
+         !error.toLowerCase().includes('göndər') && (
           <div className="mb-6 bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg shadow-sm">
             <div className="flex items-center gap-2">
               <svg className="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -320,6 +332,7 @@ export default function CreateListingView() {
         onClose={handleOtpClose}
         onVerify={handleOtpVerify}
         onResend={handleOtpResend}
+        otpSentTime={otpSentTime}
       />
     </div>
   );

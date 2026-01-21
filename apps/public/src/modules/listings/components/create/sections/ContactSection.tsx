@@ -35,9 +35,10 @@ export function ContactSection({
     }
   };
 
-  const isNameReadOnly = loggedIn && currentUser && (currentUser.profileData?.firstName || currentUser.profileData?.lastName);
-  const isEmailReadOnly = loggedIn && currentUser && currentUser.profileData?.email;
-  const isPhoneReadOnly = loggedIn;
+  // Only make fields read-only if user is actually logged in AND has valid data
+  const isNameReadOnly = loggedIn && currentUser?.mobileNumber && (currentUser.profileData?.firstName || currentUser.profileData?.lastName);
+  const isEmailReadOnly = loggedIn && currentUser?.mobileNumber && currentUser.profileData?.email;
+  const isPhoneReadOnly = loggedIn && currentUser?.mobileNumber;
 
   return (
     <div className="border-t-2 border-gray-100 pt-6">

@@ -1,4 +1,4 @@
-import { forwardRef, TextareaHTMLAttributes, useState } from 'react';
+import { forwardRef, TextareaHTMLAttributes, useState, useId } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/design-system/utils';
 
@@ -133,7 +133,8 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
     const currentValue = value !== undefined ? value : internalValue;
     const charCount = String(currentValue).length;
 
-    const textareaId = id || `textarea-${Math.random().toString(36).slice(2, 9)}`;
+    const generatedId = useId();
+    const textareaId = id || `textarea-${generatedId}`;
 
     const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       setInternalValue(e.target.value);

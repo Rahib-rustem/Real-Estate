@@ -1,4 +1,4 @@
-import { forwardRef, InputHTMLAttributes, useEffect, useRef } from 'react';
+import { forwardRef, InputHTMLAttributes, useEffect, useRef, useId } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/design-system/utils';
 
@@ -130,7 +130,8 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     ref
   ) => {
     const internalRef = useRef<HTMLInputElement | null>(null);
-    const checkboxId = id || `checkbox-${Math.random().toString(36).substr(2, 9)}`;
+    const generatedId = useId();
+    const checkboxId = id || `checkbox-${generatedId}`;
     const hasError = !!error;
     const currentVariant = hasError ? 'error' : variant;
 

@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import type { OwnerType, CreateListingFormData } from '../../types';
 import {
   Modal,
@@ -5,10 +6,10 @@ import {
   ModalBody,
   ModalFooter,
   Button,
-  Input,
   Alert,
 } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
+import { OtpInput } from './OtpInput';
 
 interface OtpModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ interface OtpModalProps {
   onClose: () => void;
   onVerify: (e: React.FormEvent) => void;
   onResend: () => void;
+  otpSentTime?: number | null;
 }
 
 export function OtpModal({
@@ -38,11 +40,67 @@ export function OtpModal({
   onClose,
   onVerify,
   onResend,
+  otpSentTime: propOtpSentTime,
 }: OtpModalProps) {
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Initialize cooldown when OTP is sent (from prop or when received)
+  useEffect(() => {
+    if (propOtpSentTime) {
+      const elapsed = Math.floor((Date.now() - propOtpSentTime) / 1000);
+      const remaining = Math.max(0, 120 - elapsed); // 2 minutes = 120 seconds
+      setResendCooldown(remaining);
+    } else if (receivedOtp && !propOtpSentTime) {
+      // Fallback: if no prop time but OTP received, start countdown
+      setResendCooldown(120);
+    }
+  }, [propOtpSentTime, receivedOtp]);
+
+  // Countdown timer for resend button
+  useEffect(() => {
+    if (resendCooldown > 0) {
+      const timer = setTimeout(() => {
+        setResendCooldown((prev) => prev - 1);
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendCooldown]);
+
+  // Reset cooldown when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setResendCooldown(0);
+      setOtpSentTime(null);
+    }
+  }, [isOpen]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate OTP is complete (6 digits)
+    if (otp.length !== 6) {
+      return; // Don't submit if incomplete
+    }
+    
     onVerify(e);
   };
+
+  const handleResend = () => {
+    if (resendCooldown > 0) return; // Prevent resend during cooldown
+    
+    setResendCooldown(120); // Reset to 2 minutes
+    setOtp(''); // Clear current OTP
+    onResend();
+  };
+
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const isOtpComplete = otp.length === 6;
+  const canResend = resendCooldown === 0;
 
   return (
     <Modal 
@@ -136,18 +194,21 @@ export function OtpModal({
 
             {/* OTP Input */}
             <div className="mt-2">
-              <Input
-                label="OTP Kodu"
-                type="text"
-                maxLength={6}
+              <label className="block text-sm font-medium text-gray-700 mb-3 text-center">
+                OTP Kodu
+              </label>
+              <OtpInput
                 value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                placeholder="000000"
-                autoFocus
-                className="text-center text-2xl tracking-[0.3em] font-mono font-semibold"
+                onChange={setOtp}
+                length={6}
+                error={!!error}
+                disabled={loading}
+                autoFocus={true}
               />
-              <p className="text-xs text-gray-500 mt-2 text-center">
-                6 rəqəmli kodu daxil edin
+              <p className="text-xs text-gray-500 mt-3 text-center">
+                {isOtpComplete 
+                  ? '✓ Kod tam daxil edildi' 
+                  : `${otp.length}/6 rəqəm daxil edildi`}
               </p>
             </div>
 
@@ -191,7 +252,8 @@ export function OtpModal({
                 type="submit"
                 variant="outline"
                 isLoading={loading}
-                className="flex-1 !h-8 !px-2.5 !text-xs !py-0 border-primary-600 text-primary-600 hover:bg-primary-50"
+                disabled={!isOtpComplete || loading}
+                className="flex-1 !h-8 !px-2.5 !text-xs !py-0 border-primary-600 text-primary-600 hover:bg-primary-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 size="sm"
                 leftIcon={
                   !loading ? (
@@ -217,8 +279,8 @@ export function OtpModal({
             <Button
               type="button"
               variant="outline"
-              onClick={onResend}
-              disabled={loading}
+              onClick={handleResend}
+              disabled={loading || !canResend}
               size="sm"
               className="w-full sm:w-auto !h-8 !px-2.5 !text-xs !py-0"
               leftIcon={
@@ -237,7 +299,11 @@ export function OtpModal({
                 </svg>
               }
             >
-              Yenidən göndər
+              {canResend ? (
+                'Yenidən göndər'
+              ) : (
+                `Yenidən göndər (${formatTime(resendCooldown)})`
+              )}
             </Button>
           </div>
         </ModalFooter>
