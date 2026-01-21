@@ -1,5 +1,6 @@
 import { PropertyCategory } from '@apartments/shared';
 import type { CreateListingFormData } from '../../../types';
+import { Select } from '@/design-system';
 
 interface PropertyTypeSectionProps {
   selectedCategoryDisplay: string | null;
@@ -18,12 +19,23 @@ export function PropertyTypeSection({
   setSelectedCategory,
   setSelectedCategoryDisplay,
 }: PropertyTypeSectionProps) {
+  const propertyTypeOptions = [
+    { value: '', label: 'Seçin' },
+    { value: 'Yeni tikili', label: 'Yeni tikili' },
+    { value: 'Köhnə tikili', label: 'Köhnə tikili' },
+    { value: 'Həyət evi/Bağ evi', label: 'Həyət evi/Bağ evi' },
+    { value: 'Ofis', label: 'Ofis' },
+    { value: 'Qaraj', label: 'Qaraj' },
+    { value: 'Obyekt', label: 'Obyekt' },
+    { value: 'Torpaq', label: 'Torpaq' },
+  ];
+
   return (
     <div>
-      <label className="block text-sm font-semibold text-gray-700 mb-2">
-        Əmlakın növü <span className="text-red-500">*</span>
-      </label>
-      <select
+      <Select
+        label="Əmlakın növü"
+        required
+        placeholder="Əmlak növünü seçin"
         value={selectedCategoryDisplay || formData.propertyCategory || selectedCategory || ''}
         onChange={(e) => {
           const value = e.target.value;
@@ -63,17 +75,8 @@ export function PropertyTypeSection({
           setSelectedCategory(category);
           setSelectedCategoryDisplay(displayName);
         }}
-        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-      >
-        <option value="">Seçin</option>
-        <option value="Yeni tikili">Yeni tikili</option>
-        <option value="Köhnə tikili">Köhnə tikili</option>
-        <option value="Həyət evi/Bağ evi">Həyət evi/Bağ evi</option>
-        <option value="Ofis">Ofis</option>
-        <option value="Qaraj">Qaraj</option>
-        <option value="Obyekt">Obyekt</option>
-        <option value="Torpaq">Torpaq</option>
-      </select>
+        options={propertyTypeOptions}
+      />
     </div>
   );
 }

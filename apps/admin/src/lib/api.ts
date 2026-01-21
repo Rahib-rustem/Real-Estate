@@ -239,6 +239,14 @@ export async function resetPassword(mobileNumber: string, code: string, newPassw
   return response.data;
 }
 
+export async function changePassword(currentPassword: string, newPassword: string): Promise<{ message: string }> {
+  const response = await api.post('/auth/admin/change-password', {
+    currentPassword,
+    newPassword,
+  });
+  return response.data;
+}
+
 export async function checkIsAdmin(): Promise<{ isAdmin: boolean }> {
   const response = await cachedGet<{ isAdmin: boolean }>('/admin/me/is-admin');
   return response.data;

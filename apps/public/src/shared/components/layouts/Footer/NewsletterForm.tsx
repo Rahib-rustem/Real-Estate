@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { EmailIcon } from './icons/EmailIcon';
 import { subscribeNewsletter } from '@/shared/libs/api';
+import { Input, Button } from '@/design-system';
 
 type NewsletterStatus = 'idle' | 'loading' | 'success' | 'error';
 
@@ -58,22 +59,25 @@ export function NewsletterForm() {
           </p>
           <form onSubmit={handleSubmit} className="space-y-2">
             <div className="flex gap-2">
-              <input
+              <Input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="E-poçt ünvanı"
                 required
                 disabled={status === 'loading'}
-                className="flex-1 px-4 py-2.5 bg-gray-800/50 border border-gray-700/50 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500/50 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed backdrop-blur-sm"
+                className="flex-1"
+                containerClassName="flex-1"
               />
-              <button
+              <Button
                 type="submit"
+                variant="success"
                 disabled={status === 'loading' || status === 'success'}
-                className="px-5 py-2.5 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-lg hover:from-green-700 hover:to-green-800 transition-all duration-200 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95"
+                isLoading={status === 'loading'}
+                className="whitespace-nowrap"
               >
                 {getButtonText()}
-              </button>
+              </Button>
             </div>
             {status === 'success' && (
               <p className="text-green-400 text-xs font-medium animate-pulse">

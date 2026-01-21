@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { submitContactForm, isLoggedIn, getCurrentUser } from '@/shared/libs/api';
+import { Input, Select, TextArea, Button, Alert } from '@/design-system';
+import { Stack } from '@/design-system/layouts';
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -93,97 +95,85 @@ export default function ContactPage() {
             <h2 className="text-2xl font-bold text-gray-900 mb-6">Mesaj göndərin</h2>
 
             {submitted && (
-              <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-                <p className="text-green-800 font-semibold">Mesajınız uğurla göndərildi!</p>
-                <p className="text-green-700 text-sm">Tezliklə sizinlə əlaqə saxlayacağıq.</p>
-              </div>
+              <Alert variant="success" className="mb-6">
+                <div>
+                  <p className="font-semibold">Mesajınız uğurla göndərildi!</p>
+                  <p className="text-sm mt-1">Tezliklə sizinlə əlaqə saxlayacağıq.</p>
+                </div>
+              </Alert>
             )}
 
             {error && (
-              <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-                <p className="text-red-800 font-semibold">Xəta</p>
-                <p className="text-red-700 text-sm">{error}</p>
-              </div>
+              <Alert variant="error" className="mb-6">
+                {error}
+              </Alert>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div>
-                <label htmlFor="name" className="block text-sm font-semibold text-gray-700 mb-2">
-                  Ad Soyad *
-                </label>
-                <input
-                  type="text"
+            <form onSubmit={handleSubmit}>
+              <Stack gap={6}>
+                <Input
                   id="name"
                   name="name"
+                  label="Ad Soyad"
+                  type="text"
                   value={formData.name}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   placeholder="Adınızı daxil edin"
                 />
-              </div>
 
-              <div>
-                <label htmlFor="email" className="block text-sm font-semibold text-gray-700 mb-2">
-                  Email *
-                </label>
-                <input
-                  type="email"
+                <Input
                   id="email"
                   name="email"
+                  label="Email"
+                  type="email"
                   value={formData.email}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   placeholder="email@example.com"
                 />
-              </div>
 
-              <div>
-                <label htmlFor="subject" className="block text-sm font-semibold text-gray-700 mb-2">
-                  Mövzu *
-                </label>
-                <select
+                <Select
                   id="subject"
                   name="subject"
+                  label="Mövzu"
                   value={formData.subject}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="">Mövzu seçin</option>
-                  <option value="general">Ümumi sual</option>
-                  <option value="listing">Elan haqqında</option>
-                  <option value="payment">Ödəniş problemi</option>
-                  <option value="technical">Texniki problem</option>
-                  <option value="partnership">Əməkdaşlıq</option>
-                  <option value="other">Digər</option>
-                </select>
-              </div>
+                  placeholder="Mövzu seçin"
+                  options={[
+                    { value: '', label: 'Mövzu seçin' },
+                    { value: 'general', label: 'Ümumi sual' },
+                    { value: 'listing', label: 'Elan haqqında' },
+                    { value: 'payment', label: 'Ödəniş problemi' },
+                    { value: 'technical', label: 'Texniki problem' },
+                    { value: 'partnership', label: 'Əməkdaşlıq' },
+                    { value: 'other', label: 'Digər' },
+                  ]}
+                />
 
-              <div>
-                <label htmlFor="message" className="block text-sm font-semibold text-gray-700 mb-2">
-                  Mesaj *
-                </label>
-                <textarea
+                <TextArea
                   id="message"
                   name="message"
+                  label="Mesaj"
                   value={formData.message}
                   onChange={handleChange}
                   required
                   rows={6}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   placeholder="Mesajınızı yazın..."
                 />
-              </div>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-3 px-6 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                {submitting ? 'Göndərilir...' : 'Göndər'}
-              </button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  disabled={submitting}
+                  isLoading={submitting}
+                >
+                  {submitting ? 'Göndərilir...' : 'Göndər'}
+                </Button>
+              </Stack>
             </form>
           </div>
 

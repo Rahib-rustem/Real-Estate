@@ -1,4 +1,7 @@
 import type { CreateListingFormData } from '../../../types';
+import { Input, Button } from '@/design-system';
+import { Stack } from '@/design-system/layouts';
+import { cn } from '@/design-system/utils';
 
 interface PropertyDetailsSectionProps {
   isSimplifiedForm: boolean;
@@ -34,78 +37,83 @@ export function PropertyDetailsSection({
   };
   return (
     <div className="border-t-2 border-gray-100 pt-6">
-      <h3 className="text-lg font-bold text-gray-900 mb-4">Əmlak haqqında *</h3>
+      <h3 className="text-lg font-bold text-gray-900 mb-6">Əmlak haqqında *</h3>
       
       {/* Office Type Selector - Only for Office */}
       {isOfficeForm && (
         <div className="mb-6">
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-gray-700 mb-3">
             Ofis növü
           </label>
-          <div className="flex gap-4 flex-wrap">
-            <button
+          <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1 flex-wrap">
+            <Button
               type="button"
+              variant="ghost"
               onClick={() =>
                 setFormData((prev) => ({ ...prev, officeType: 'business_center' }))
               }
-              className={`px-6 py-3 rounded-lg font-semibold ${
+              className={cn(
+                "px-6 py-2.5 rounded-md transition-all",
                 formData.officeType === 'business_center'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 text-gray-700'
-              }`}
+                  ? "bg-blue-600 text-white shadow-sm" 
+                  : "text-gray-700 hover:bg-white hover:text-gray-900"
+              )}
             >
               Biznes mərkəzi
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
               onClick={() =>
                 setFormData((prev) => ({ ...prev, officeType: 'house_apartment' }))
               }
-              className={`px-6 py-3 rounded-lg font-semibold ${
+              className={cn(
+                "px-6 py-2.5 rounded-md transition-all",
                 formData.officeType === 'house_apartment'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 text-gray-700'
-              }`}
+                  ? "bg-blue-600 text-white shadow-sm" 
+                  : "text-gray-700 hover:bg-white hover:text-gray-900"
+              )}
             >
               Ev/Mənzil
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
               onClick={() =>
                 setFormData((prev) => ({ ...prev, officeType: 'villa' }))
               }
-              className={`px-6 py-3 rounded-lg font-semibold ${
+              className={cn(
+                "px-6 py-2.5 rounded-md transition-all",
                 formData.officeType === 'villa'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 text-gray-700'
-              }`}
+                  ? "bg-blue-600 text-white shadow-sm" 
+                  : "text-gray-700 hover:bg-white hover:text-gray-900"
+              )}
             >
               Villa
-            </button>
+            </Button>
           </div>
         </div>
       )}
       
-      <div className={`grid gap-4 ${
-        isSimplifiedForm 
-          ? 'grid-cols-1' 
-          : isHouseForm 
-            ? 'grid-cols-1 md:grid-cols-3' 
-            : isOfficeForm || isObjectForm
-              ? 'grid-cols-1 md:grid-cols-2'
-              : 'grid-cols-2 md:grid-cols-4'
-      }`}>
-        {/* Room Count */}
-        {!isSimplifiedForm && !isOfficeForm && !isObjectForm && (
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Otaq sayı {!isHouseForm && <span className="text-red-500">*</span>}
-            </label>
+      <Stack gap={4}>
+        <div className={`grid gap-4 ${
+          isSimplifiedForm 
+            ? 'grid-cols-1' 
+            : isHouseForm 
+              ? 'grid-cols-1 md:grid-cols-3' 
+              : isOfficeForm || isObjectForm
+                ? 'grid-cols-1 md:grid-cols-2'
+                : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4'
+        }`}>
+          {/* Room Count */}
+          {!isSimplifiedForm && !isOfficeForm && !isObjectForm && (
             <div data-field-error="roomCount">
-              <input
+              <Input
                 type="number"
-                min="0"
-                value={formData.roomCount || ''}
+                min={0}
+                label="Otaq sayı"
+                required={!isHouseForm}
+                value={formData.roomCount?.toString() || ''}
                 onChange={(e) => {
                   clearFieldError('roomCount');
                   setFormData((prev) => ({
@@ -113,29 +121,21 @@ export function PropertyDetailsSection({
                     roomCount: parseInt(e.target.value) || undefined,
                   }));
                 }}
-                className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  fieldErrors.roomCount ? 'border-red-500' : 'border-gray-200'
-                }`}
+                error={fieldErrors.roomCount}
               />
-              {fieldErrors.roomCount && (
-                <p className="mt-1 text-sm text-red-600">{fieldErrors.roomCount}</p>
-              )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Area - Hide for Land (show sot instead) */}
-        {!isLandForm && (
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Sahə, m² <span className="text-red-500">*</span>
-            </label>
+          {/* Area - Hide for Land (show sot instead) */}
+          {!isLandForm && (
             <div data-field-error="area">
-              <input
+              <Input
                 type="number"
-                min="0"
-                step="0.01"
-                value={formData.area || ''}
+                min={0}
+                step={0.01}
+                label="Sahə, m²"
+                required
+                value={formData.area?.toString() || ''}
                 onChange={(e) => {
                   clearFieldError('area');
                   setFormData((prev) => ({
@@ -143,29 +143,21 @@ export function PropertyDetailsSection({
                     area: parseFloat(e.target.value) || undefined,
                   }));
                 }}
-                className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  fieldErrors.area ? 'border-red-500' : 'border-gray-200'
-                }`}
+                error={fieldErrors.area}
               />
-              {fieldErrors.area && (
-                <p className="mt-1 text-sm text-red-600">{fieldErrors.area}</p>
-              )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Land Area in Sot - For Land category */}
-        {isLandForm && (
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Sahə, sot <span className="text-red-500">*</span>
-            </label>
+          {/* Land Area in Sot - For Land category */}
+          {isLandForm && (
             <div data-field-error="landAreaSot">
-              <input
+              <Input
                 type="number"
-                min="0"
-                step="0.01"
-                value={formData.landAreaSot || ''}
+                min={0}
+                step={0.01}
+                label="Sahə, sot"
+                required
+                value={formData.landAreaSot?.toString() || ''}
                 onChange={(e) => {
                   clearFieldError('landAreaSot');
                   setFormData((prev) => ({
@@ -173,56 +165,42 @@ export function PropertyDetailsSection({
                     landAreaSot: parseFloat(e.target.value) || undefined,
                   }));
                 }}
-                className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  fieldErrors.landAreaSot ? 'border-red-500' : 'border-gray-200'
-                }`}
+                error={fieldErrors.landAreaSot}
               />
-              {fieldErrors.landAreaSot && (
-                <p className="mt-1 text-sm text-red-600">{fieldErrors.landAreaSot}</p>
-              )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Land Area in Sot - Only for Houses */}
-        {isHouseForm && (
-          <div data-field-error="landAreaSot">
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Torpağın sahəsi, sot <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={formData.landAreaSot || ''}
-              onChange={(e) => {
-                clearFieldError('landAreaSot');
-                setFormData((prev) => ({
-                  ...prev,
-                  landAreaSot: parseFloat(e.target.value) || undefined,
-                }));
-              }}
-              className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                fieldErrors.landAreaSot ? 'border-red-500' : 'border-gray-200'
-              }`}
-            />
-            {fieldErrors.landAreaSot && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.landAreaSot}</p>
-            )}
-          </div>
-        )}
-
-        {/* Floor - Hide for Garage, Land, Houses, Office, and Object */}
-        {!isSimplifiedForm && !isHouseForm && !isOfficeForm && !isObjectForm && (
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Mərtəbə <span className="text-red-500">*</span>
-            </label>
-            <div data-field-error="floor">
-              <input
+          {/* Land Area in Sot - Only for Houses */}
+          {isHouseForm && (
+            <div data-field-error="landAreaSot">
+              <Input
                 type="number"
-                min="0"
-                value={formData.floor || ''}
+                min={0}
+                step={0.01}
+                label="Torpağın sahəsi, sot"
+                required
+                value={formData.landAreaSot?.toString() || ''}
+                onChange={(e) => {
+                  clearFieldError('landAreaSot');
+                  setFormData((prev) => ({
+                    ...prev,
+                    landAreaSot: parseFloat(e.target.value) || undefined,
+                  }));
+                }}
+                error={fieldErrors.landAreaSot}
+              />
+            </div>
+          )}
+
+          {/* Floor - Hide for Garage, Land, Houses, Office, and Object */}
+          {!isSimplifiedForm && !isHouseForm && !isOfficeForm && !isObjectForm && (
+            <div data-field-error="floor">
+              <Input
+                type="number"
+                min={0}
+                label="Mərtəbə"
+                required
+                value={formData.floor?.toString() || ''}
                 onChange={(e) => {
                   clearFieldError('floor');
                   setFormData((prev) => ({
@@ -230,75 +208,72 @@ export function PropertyDetailsSection({
                     floor: parseInt(e.target.value) || undefined,
                   }));
                 }}
-                className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  fieldErrors.floor ? 'border-red-500' : 'border-gray-200'
-                }`}
+                error={fieldErrors.floor}
               />
-              {fieldErrors.floor && (
-                <p className="mt-1 text-sm text-red-600">{fieldErrors.floor}</p>
-              )}
+            </div>
+          )}
+
+          {/* Total Floors - Hide for Garage, Land, Houses, Office, and Object */}
+          {!isSimplifiedForm && !isHouseForm && !isOfficeForm && !isObjectForm && (
+            <div>
+              <Input
+                type="number"
+                min={0}
+                label="Mərtəbələrin sayı"
+                required
+                value={formData.totalFloors?.toString() || ''}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    totalFloors: parseInt(e.target.value) || undefined,
+                  }))
+                }
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Renovation Status - Hide only for Garage and Land */}
+        {!isSimplifiedForm && (
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-3">
+              Təmir vəziyyəti
+            </label>
+            <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() =>
+                  setFormData((prev) => ({ ...prev, renovationStatus: 'renovated' }))
+                }
+                className={cn(
+                  "px-6 py-2.5 rounded-md transition-all",
+                  formData.renovationStatus === 'renovated'
+                    ? "bg-blue-600 text-white shadow-sm" 
+                    : "text-gray-700 hover:bg-white hover:text-gray-900"
+                )}
+              >
+                Təmirli
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() =>
+                  setFormData((prev) => ({ ...prev, renovationStatus: 'not_renovated' }))
+                }
+                className={cn(
+                  "px-6 py-2.5 rounded-md transition-all",
+                  formData.renovationStatus === 'not_renovated'
+                    ? "bg-blue-600 text-white shadow-sm" 
+                    : "text-gray-700 hover:bg-white hover:text-gray-900"
+                )}
+              >
+                Təmirsiz
+              </Button>
             </div>
           </div>
         )}
-
-        {/* Total Floors - Hide for Garage, Land, Houses, Office, and Object */}
-        {!isSimplifiedForm && !isHouseForm && !isOfficeForm && !isObjectForm && (
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Mərtəbələrin sayı <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={formData.totalFloors || ''}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  totalFloors: parseInt(e.target.value) || undefined,
-                }))
-              }
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Renovation Status - Hide only for Garage and Land */}
-      {!isSimplifiedForm && (
-        <div className="mt-4">
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Təmir
-          </label>
-          <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={() =>
-                setFormData((prev) => ({ ...prev, renovationStatus: 'renovated' }))
-              }
-              className={`px-6 py-3 rounded-lg font-semibold ${
-                formData.renovationStatus === 'renovated'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 text-gray-700'
-              }`}
-            >
-              Təmirli
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setFormData((prev) => ({ ...prev, renovationStatus: 'not_renovated' }))
-              }
-              className={`px-6 py-3 rounded-lg font-semibold ${
-                formData.renovationStatus === 'not_renovated'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 text-gray-700'
-              }`}
-            >
-              Təmirsiz
-            </button>
-          </div>
-        </div>
-      )}
+      </Stack>
     </div>
   );
 }

@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { ListingType } from '@apartments/shared';
 import { useCreateListing, useLocationData } from '../hooks/create';
+import { Button } from '@/design-system';
+import { cn } from '@/design-system/utils';
 import {
   ListingTypeSection,
   CategorySection,
@@ -100,13 +102,13 @@ export default function CreateListingView() {
   };
 
   return (
-    <div className="bg-gradient-to-br from-gray-50 to-gray-100 py-12">
+    <div className="bg-gradient-to-br from-gray-50 via-white to-gray-50 py-12 min-h-screen">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Error Banner */}
         {error && (
-          <div className="mb-6 bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
-            <div className="flex items-center">
-              <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+          <div className="mb-6 bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg shadow-sm">
+            <div className="flex items-center gap-2">
+              <svg className="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
               </svg>
               <span className="font-medium">{error}</span>
@@ -137,53 +139,68 @@ export default function CreateListingView() {
 
         {/* Step 4: Full Form */}
         {currentStep === 4 && (
-          <form onSubmit={handleFormSubmit} noValidate className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
+          <form onSubmit={handleFormSubmit} noValidate className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8 md:p-10">
             <button
               type="button"
               onClick={() => setCurrentStep(listingType === ListingType.SALE ? 3 : 2)}
-              className="mb-6 text-blue-600 hover:text-blue-800 flex items-center"
+              className="mb-6 text-blue-600 hover:text-blue-800 flex items-center gap-2 font-medium transition-colors"
             >
-              ← Geri
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+              Geri
             </button>
 
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">Yeni elan</h2>
+            <h2 className="text-3xl font-bold text-gray-900 mb-2">Yeni elan</h2>
+            <p className="text-gray-600 mb-8">Bütün məlumatları doldurun və elanınızı yerləşdirin</p>
 
             {/* Listing Type Display */}
-            <div className="mb-6 flex gap-4">
-              <button
-                type="button"
-                className={`px-6 py-3 rounded-lg font-semibold ${
-                  formData.listingType === ListingType.SALE
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-200 text-gray-700'
-                }`}
-                onClick={() => setFormData((prev) => ({ ...prev, listingType: ListingType.SALE }))}
-              >
-                Satıram
-              </button>
-              <button
-                type="button"
-                className={`px-6 py-3 rounded-lg font-semibold ${
-                  formData.listingType === ListingType.RENT
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-200 text-gray-700'
-                }`}
-                onClick={() => setFormData((prev) => ({ ...prev, listingType: ListingType.RENT }))}
-              >
-                Kirayə verirəm
-              </button>
+            <div className="mb-8">
+              <label className="block text-sm font-semibold text-gray-700 mb-3">
+                Elan növü <span className="text-red-500">*</span>
+              </label>
+              <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
+                <Button
+                  type="button"
+                  variant={formData.listingType === ListingType.SALE ? 'primary' : 'ghost'}
+                  onClick={() => setFormData((prev) => ({ ...prev, listingType: ListingType.SALE }))}
+                  className={cn(
+                    "px-6 py-2.5 rounded-md transition-all",
+                    formData.listingType === ListingType.SALE 
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
+                >
+                  Satıram
+                </Button>
+                <Button
+                  type="button"
+                  variant={formData.listingType === ListingType.RENT ? 'primary' : 'ghost'}
+                  onClick={() => setFormData((prev) => ({ ...prev, listingType: ListingType.RENT }))}
+                  className={cn(
+                    "px-6 py-2.5 rounded-md transition-all",
+                    formData.listingType === ListingType.RENT 
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
+                >
+                  Kirayə verirəm
+                </Button>
+              </div>
             </div>
 
-            <div className="space-y-6">
+            <div className="space-y-8">
               {/* Property Type */}
-              <PropertyTypeSection
-                selectedCategoryDisplay={selectedCategoryDisplay}
-                selectedCategory={selectedCategory}
-                formData={formData}
-                setFormData={setFormData}
-                setSelectedCategory={setSelectedCategory}
-                setSelectedCategoryDisplay={setSelectedCategoryDisplay}
-              />
+              <div className="pb-6 border-b border-gray-200">
+                <PropertyTypeSection
+                  selectedCategoryDisplay={selectedCategoryDisplay}
+                  selectedCategory={selectedCategory}
+                  formData={formData}
+                  setFormData={setFormData}
+                  setSelectedCategory={setSelectedCategory}
+                  setSelectedCategoryDisplay={setSelectedCategoryDisplay}
+                />
+              </div>
 
               {/* Location Section */}
               <LocationSection
@@ -220,16 +237,18 @@ export default function CreateListingView() {
               />
 
               {/* Images */}
-              <ImagesSection
-                isSimplifiedForm={isSimplifiedForm}
-                isOfficeForm={isOfficeForm}
-                isObjectForm={isObjectForm}
-                formData={formData}
-                handleImageChange={handleImageChange}
-                handleRemoveImage={handleRemoveImage}
-                fieldErrors={fieldErrors}
-                setFieldErrors={setFieldErrors}
-              />
+              <div className="border-t-2 border-gray-100 pt-6">
+                <ImagesSection
+                  isSimplifiedForm={isSimplifiedForm}
+                  isOfficeForm={isOfficeForm}
+                  isObjectForm={isObjectForm}
+                  formData={formData}
+                  handleImageChange={handleImageChange}
+                  handleRemoveImage={handleRemoveImage}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                />
+              </div>
 
               {/* Price and Additional Info */}
               <PriceSection
@@ -262,21 +281,26 @@ export default function CreateListingView() {
             </div>
 
             {/* Submit Button */}
-            <div className="flex gap-4 pt-6 border-t-2 border-gray-100">
-              <button
+            <div className="flex gap-4 pt-8 border-t-2 border-gray-200 mt-8">
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => router.back()}
-                className="px-8 py-4 border-2 border-gray-300 text-gray-700 font-semibold rounded-xl hover:bg-gray-50"
+                className="px-8 py-3"
+                size="lg"
               >
                 Ləğv et
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
+                variant="primary"
                 disabled={loading}
-                className="flex-1 bg-blue-600 text-white px-8 py-4 rounded-xl font-semibold hover:bg-blue-700 disabled:opacity-50"
+                isLoading={loading}
+                className="flex-1 px-8 py-3"
+                size="lg"
               >
                 {loading ? 'Yüklənir...' : 'Davam etmək'}
-              </button>
+              </Button>
             </div>
           </form>
         )}

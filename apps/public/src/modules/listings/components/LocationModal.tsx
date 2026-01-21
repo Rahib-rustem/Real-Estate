@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { FilterState } from '../types';
 import { District, Township, MetroStation, Landmark, City, getTownshipsByDistrict } from '@/shared/libs/api';
+import { Input, Button, Checkbox } from '@/design-system';
 
 interface LocationModalProps {
   showLocation: boolean;
@@ -267,7 +268,7 @@ export const LocationModal = ({
               );
             })()}
           </div>
-          <input
+          <Input
             type="text"
             placeholder={(() => {
               const hasAnySelection = selectedLocations.length > 0 || selectedMetroIds.length > 0 || selectedLandmarkIds.length > 0;
@@ -311,7 +312,7 @@ export const LocationModal = ({
             })()}
             value={locationSearch}
             onChange={(e) => setLocationSearch(e.target.value)}
-            className="flex-1 px-4 py-3 border border-gray-300 rounded-xl"
+            containerClassName="flex-1"
           />
         </div>
 
@@ -496,11 +497,9 @@ export const LocationModal = ({
                                         }`}
                                       >
                                         <div className="flex items-center gap-2">
-                                          <input
-                                            type="checkbox"
+                                          <Checkbox
                                             checked={isSelected}
                                             onChange={() => {}}
-                                            className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
                                           />
                                           <span>{township.name}</span>
                                         </div>
@@ -528,11 +527,9 @@ export const LocationModal = ({
                                     }`}
                                   >
                                     <div className="flex items-center gap-2">
-                                      <input
-                                        type="checkbox"
+                                      <Checkbox
                                         checked={selectedLocations.includes(group.district.name)}
                                         onChange={() => {}}
-                                        className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
                                       />
                                       <span>{group.district.name}</span>
                                     </div>
@@ -571,11 +568,9 @@ export const LocationModal = ({
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={isSelected}
                           onChange={() => {}}
-                          className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
                         />
                         {station.name}
                       </div>
@@ -606,11 +601,9 @@ export const LocationModal = ({
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={isSelected}
                           onChange={() => {}}
-                          className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
                         />
                         {landmark.name}
                       </div>

@@ -22,10 +22,10 @@ import { cn } from '@/design-system/utils';
 
 const selectVariants = cva(
   [
-    'w-full rounded-md border bg-white',
-    'px-3 py-2 pr-10',
+    'w-full rounded-lg border bg-white',
+    'px-4 py-3 pr-12',
     'text-body-md text-gray-900',
-    'transition-colors duration-200',
+    'transition-all duration-200',
     'focus:outline-none focus:ring-2 focus:ring-offset-0',
     'disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500',
     'appearance-none cursor-pointer',
@@ -48,9 +48,9 @@ const selectVariants = cva(
         ],
       },
       size: {
-        sm: 'h-8 text-sm px-2 pr-8',
-        md: 'h-10 text-base px-3 pr-10',
-        lg: 'h-12 text-lg px-4 pr-12',
+        sm: 'h-9 text-sm px-3 pr-10',
+        md: 'h-11 text-base px-4 pr-12',
+        lg: 'h-13 text-lg px-5 pr-14',
       },
     },
     defaultVariants: {
@@ -188,9 +188,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           {/* Dropdown Arrow Icon */}
           <div
             className={cn(
-              'absolute top-1/2 -translate-y-1/2 pointer-events-none',
-              size === 'sm' ? 'right-2' : size === 'lg' ? 'right-4' : 'right-3',
-              disabled ? 'text-gray-400' : 'text-gray-500'
+              'absolute top-1/2 -translate-y-1/2 pointer-events-none z-10',
+              size === 'sm' ? 'right-3' : size === 'lg' ? 'right-5' : 'right-4',
+              disabled ? 'text-gray-400' : 'text-gray-600'
             )}
           >
             <svg
@@ -199,7 +199,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
             >

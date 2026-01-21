@@ -35,6 +35,12 @@
 - [Admin Panel Overview](./admin/ADMIN_PANEL.md) - Quick reference for routes and structure
 - [Admin TODO](./admin/ADMIN_TODO.md) - Current admin panel tasks
 
+### Priority Tasks
+- [Priority Overview](./prioritets/README.md) - All prioritized tasks
+- [Critical Tasks](./prioritets/criticals/) - Must complete before launch
+- [Need To Do](./prioritets/needtodo/) - Important improvements
+- [Optional](./prioritets/optionals/) - Nice-to-have features
+
 ---
 
 ## Documentation Structure
@@ -136,6 +142,19 @@
 | [BINA_AZ_DUPLICATE_RULES.md](./research/BINA_AZ_DUPLICATE_RULES.md) | Bina.az duplicate detection rules | Understanding competitor rules |
 | [KOMPLEKS_STRUCTURE_COMPARISON.md](./research/KOMPLEKS_STRUCTURE_COMPARISON.md) | Complex listing structure analysis | Planning complex features |
 | [NEXTJS_VS_LARAVEL_ANALYSIS.md](./research/NEXTJS_VS_LARAVEL_ANALYSIS.md) | Technology stack comparison | Architecture decisions |
+
+---
+
+### [prioritets/](./prioritets/) - Priority Tasks
+**Organized task lists by priority level**
+
+| Folder | Description | Tasks |
+|--------|-------------|-------|
+| [criticals/](./prioritets/criticals/) | Must complete before launch | 15 tasks |
+| [needtodo/](./prioritets/needtodo/) | Important improvements | 30 tasks |
+| [optionals/](./prioritets/optionals/) | Nice-to-have features | 47 tasks |
+
+Each folder contains: `API.md`, `ADMIN.md`, `PUBLIC.md`
 
 ---
 

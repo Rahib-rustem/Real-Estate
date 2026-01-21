@@ -27,22 +27,21 @@ import { cn } from '@/design-system/utils';
 const checkboxVariants = cva(
   [
     'h-5 w-5 rounded border-2 transition-all duration-200',
-    'cursor-pointer',
+    'cursor-pointer appearance-none',
     'focus:outline-none focus:ring-2 focus:ring-offset-2',
     'disabled:cursor-not-allowed disabled:opacity-50',
+    'relative bg-white',
   ],
   {
     variants: {
       variant: {
         default: [
           'border-gray-300',
-          'checked:bg-primary-600 checked:border-primary-600',
           'hover:border-gray-400',
           'focus:ring-primary-500',
         ],
         error: [
           'border-error-500',
-          'checked:bg-error-600 checked:border-error-600',
           'focus:ring-error-500',
         ],
       },
@@ -154,50 +153,67 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     };
 
     return (
-      <div className={cn('flex items-start', containerClassName)}>
-        {/* Checkbox Container */}
-        <div className="relative flex items-center h-5 mt-0.5">
-          <input
-            ref={setRefs}
-            type="checkbox"
-            id={checkboxId}
-            disabled={disabled}
-            checked={checked}
-            className={cn(
-              checkboxVariants({ variant: currentVariant }),
-              indeterminate && 'bg-primary-600 border-primary-600',
-              'peer',
-              className
-            )}
-            aria-invalid={hasError}
-            aria-describedby={
-              hasError
-                ? `${checkboxId}-error`
-                : description
-                ? `${checkboxId}-description`
-                : undefined
-            }
-            {...props}
-          />
+      <div className={cn('flex items-center gap-3', containerClassName)}>
+        {/* Hidden native checkbox for accessibility - completely hidden */}
+        <input
+          ref={setRefs}
+          type="checkbox"
+          id={checkboxId}
+          disabled={disabled}
+          checked={checked}
+          className="sr-only"
+          style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', borderWidth: 0 }}
+          aria-invalid={hasError}
+          aria-describedby={
+            hasError
+              ? `${checkboxId}-error`
+              : description
+              ? `${checkboxId}-description`
+              : undefined
+          }
+          {...props}
+        />
+        
+        {/* Custom Checkbox Visual */}
+        <label
+          htmlFor={checkboxId}
+          className={cn(
+            'relative inline-flex items-center justify-center shrink-0',
+            'h-5 w-5 rounded border-2 transition-all duration-200',
+            'cursor-pointer select-none',
+            'focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2',
+            disabled && 'cursor-not-allowed opacity-50',
+            hasError 
+              ? 'border-error-500 focus-within:ring-error-500' 
+              : 'border-gray-300 hover:border-gray-400 focus-within:ring-primary-500',
+            checked && !indeterminate && 'bg-blue-600 border-blue-600',
+            indeterminate && 'bg-blue-600 border-blue-600',
+            !checked && !indeterminate && 'bg-white',
+            className
+          )}
+        >
+          {/* Checkmark or Indeterminate Icon */}
           {indeterminate ? (
-            <div className="absolute inset-0 pointer-events-none">
+            <div className="absolute inset-0 flex items-center justify-center">
               <IndeterminateIcon />
             </div>
           ) : (
-            <div className="absolute inset-0 pointer-events-none hidden peer-checked:block">
-              <CheckIcon />
-            </div>
+            checked && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <CheckIcon />
+              </div>
+            )
           )}
-        </div>
+        </label>
 
         {/* Label and Description */}
         {(label || description) && (
-          <div className="ml-3 flex-1">
+          <div className="flex-1">
             {label && (
               <label
                 htmlFor={checkboxId}
                 className={cn(
-                  'text-sm font-medium cursor-pointer select-none',
+                  'text-sm font-medium cursor-pointer select-none block',
                   disabled ? 'text-gray-400 cursor-not-allowed' : 'text-gray-900',
                   hasError && 'text-error-900'
                 )}

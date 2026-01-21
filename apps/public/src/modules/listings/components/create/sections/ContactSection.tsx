@@ -2,6 +2,7 @@ import type { CreateListingFormData, OwnerType } from '../../../types';
 import { formatPhoneNumber } from '../../../utils/phoneFormatter';
 import { Button, Input } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
+import { cn } from '@/design-system/utils';
 
 interface ContactSectionProps {
   loggedIn: boolean;
@@ -40,32 +41,49 @@ export function ContactSection({
 
   return (
     <div className="border-t-2 border-gray-100 pt-6">
-      <h3 className="text-lg font-bold text-gray-900 mb-4">
+      <h3 className="text-lg font-bold text-gray-900 mb-6">
         Əlaqə məlumatları <span className="text-error-500">*</span>
       </h3>
 
       {/* Owner Type Selection */}
-      <div className="flex gap-3 mb-6">
-        <Button
-          type="button"
-          variant={ownerType === 'owner' || formData.ownerType === 'owner' ? 'primary' : 'outline'}
-          onClick={() => {
-            setOwnerType('owner');
-            setFormData((prev) => ({ ...prev, ownerType: 'owner' }));
-          }}
-        >
-          Elanın sahibi
-        </Button>
-        <Button
-          type="button"
-          variant={ownerType === 'agent' ? 'primary' : 'outline'}
-          onClick={() => {
-            setOwnerType('agent');
-            setFormData((prev) => ({ ...prev, ownerType: 'agent' }));
-          }}
-        >
-          Mən vasitəçiyəm
-        </Button>
+      <div className="mb-6">
+        <label className="block text-sm font-semibold text-gray-700 mb-3">
+          Kimdir? <span className="text-error-500">*</span>
+        </label>
+        <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setOwnerType('owner');
+              setFormData((prev) => ({ ...prev, ownerType: 'owner' }));
+            }}
+            className={cn(
+              "px-6 py-2.5 rounded-md transition-all",
+              (ownerType === 'owner' || formData.ownerType === 'owner')
+                ? "bg-blue-600 text-white shadow-sm" 
+                : "text-gray-700 hover:bg-white hover:text-gray-900"
+            )}
+          >
+            Elanın sahibi
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setOwnerType('agent');
+              setFormData((prev) => ({ ...prev, ownerType: 'agent' }));
+            }}
+            className={cn(
+              "px-6 py-2.5 rounded-md transition-all",
+              ownerType === 'agent'
+                ? "bg-blue-600 text-white shadow-sm" 
+                : "text-gray-700 hover:bg-white hover:text-gray-900"
+            )}
+          >
+            Mən vasitəçiyəm
+          </Button>
+        </div>
       </div>
 
       <Stack gap={4}>

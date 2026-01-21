@@ -23,14 +23,21 @@ export function ImagesSection({
 }: ImagesSectionProps) {
   return (
     <div>
-      <label className="block text-sm font-semibold text-gray-700 mb-2">
+      <h3 className="text-lg font-bold text-gray-900 mb-4">
         Şəkil <span className="text-red-500">*</span>
-      </label>
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
-        <p className="text-red-700 font-semibold mb-2">Qadağandır!</p>
-        <p className="text-sm text-red-600">
-          Skrinşotlar, çərçivəli fotolar, loqo və ya yazılar olan fotolar, bulanıq fotolar.
-        </p>
+      </h3>
+      <div className="bg-red-50 border-l-4 border-red-500 rounded-r-lg p-4 mb-6">
+        <div className="flex items-start gap-3">
+          <svg className="w-5 h-5 text-red-600 mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+          </svg>
+          <div>
+            <p className="text-red-800 font-semibold mb-1">Qadağandır!</p>
+            <p className="text-sm text-red-700">
+              Skrinşotlar, çərçivəli fotolar, loqo və ya yazılar olan fotolar, bulanıq fotolar.
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Image Upload Area */}
@@ -57,8 +64,8 @@ export function ImagesSection({
         </label>
       </div>
 
-      <p className="mb-4 text-sm text-gray-500">
-        Minimum {
+      <p className="mt-4 mb-4 text-sm text-gray-600">
+        <span className="font-medium">Tələb:</span> Minimum {
           isSimplifiedForm 
             ? '1' 
             : isOfficeForm || isObjectForm
@@ -67,7 +74,14 @@ export function ImagesSection({
         } şəkil, maksimum 30 şəkil
       </p>
       {fieldErrors.images && (
-        <p className="mb-4 text-sm text-red-600">{fieldErrors.images}</p>
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-sm text-red-600 flex items-center gap-1">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="shrink-0">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
+            </svg>
+            {fieldErrors.images}
+          </p>
+        </div>
       )}
 
       {/* Image Previews */}

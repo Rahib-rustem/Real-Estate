@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { getResidentialComplex, getResidentialComplexListings, ResidentialComplex } from '@/shared/libs/api';
 import { ListingCard } from '@/shared/components/listings';
 import { MediaType, ListingResponse } from '@apartments/shared';
+import { Select } from '@/design-system';
 
 export default function ComplexDetailPage() {
   const params = useParams();
@@ -998,19 +999,19 @@ export default function ComplexDetailPage() {
                   <span className="text-sm font-semibold text-gray-700 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
                     Elan sayı: {filteredListings.length}
                   </span>
-                  <select 
+                  <Select
                     value={listingSort}
                     onChange={(e) => {
                       setListingSort(e.target.value);
                       setListingPage(1);
                     }}
-                    className="px-4 py-2 border-2 border-gray-300 rounded-lg text-sm font-medium bg-white hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-                  >
-                    <option value="date">tarix üzrə</option>
-                    <option value="area_asc">sahə üzrə</option>
-                    <option value="price_asc">qiymət üzrə (ucuzdan bahaya)</option>
-                    <option value="price_desc">qiymət üzrə (bahadan ucuza)</option>
-                  </select>
+                    options={[
+                      { value: 'date', label: 'tarix üzrə' },
+                      { value: 'area_asc', label: 'sahə üzrə' },
+                      { value: 'price_asc', label: 'qiymət üzrə (ucuzdan bahaya)' },
+                      { value: 'price_desc', label: 'qiymət üzrə (bahadan ucuza)' },
+                    ]}
+                  />
                 </div>
               </div>
 

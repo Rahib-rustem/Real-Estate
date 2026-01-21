@@ -5,6 +5,8 @@ import { PropertyCategory } from '@apartments/shared';
 import { FilterState } from '../types';
 import { ROOM_OPTIONS } from '../constants';
 import { City, District, Township, getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';
+import { Input, Button } from '@/design-system';
+import { cn } from '@/design-system/utils';
 
 interface AdvancedFiltersProps {
   showFilters: boolean;
@@ -416,40 +418,50 @@ export const AdvancedFilters = ({
           <div>
             <label className="block text-sm font-semibold text-primary-800 mb-2">Qiymət, ₼</label>
             <div className="flex gap-2">
-              <input
+              <Input
                 type="number"
                 placeholder="min."
-                value={filter.minPrice ?? ''}
+                value={filter.minPrice?.toString() || ''}
                 onChange={(e) => setFilter((p) => ({ ...p, minPrice: e.target.value ? Number(e.target.value) : undefined }))}
-                className="flex-1 px-4 py-2 border rounded-lg"
+                containerClassName="flex-1"
               />
-              <input
+              <Input
                 type="number"
                 placeholder="maks."
-                value={filter.maxPrice ?? ''}
+                value={filter.maxPrice?.toString() || ''}
                 onChange={(e) => setFilter((p) => ({ ...p, maxPrice: e.target.value ? Number(e.target.value) : undefined }))}
-                className="flex-1 px-4 py-2 border rounded-lg"
+                containerClassName="flex-1"
               />
             </div>
             {/* Çıxarış var / İpoteka var - Only for Sale */}
             {filter.listingType === 'sale' && (
-              <div className="flex gap-2 mt-2">
-                <button
+              <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1 mt-3">
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setFilter((p) => ({ ...p, hasTitleDeed: !p.hasTitleDeed }))}
-                  className={`px-4 py-2 rounded-lg border font-semibold ${
-                    filter.hasTitleDeed ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  }`}
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
+                    filter.hasTitleDeed
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   Çıxarış var
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setFilter((p) => ({ ...p, hasMortgage: !p.hasMortgage }))}
-                  className={`px-4 py-2 rounded-lg border font-semibold ${
-                    filter.hasMortgage ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  }`}
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
+                    filter.hasMortgage
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   İpoteka var
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -539,23 +551,33 @@ export const AdvancedFilters = ({
           {filter.listingType === 'rent' && (
             <div>
               <label className="block text-sm font-semibold text-primary-800 mb-2">Kirayə növü</label>
-              <div className="flex gap-2">
-                <button
+              <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setFilter((p) => ({ ...p, rentalType: p.rentalType === 'daily' ? null : 'daily' }))}
-                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
-                    filter.rentalType === 'daily' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  }`}
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
+                    filter.rentalType === 'daily'
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   Günlük
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setFilter((p) => ({ ...p, rentalType: p.rentalType === 'long_term' ? null : 'long_term' }))}
-                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
-                    filter.rentalType === 'long_term' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  }`}
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
+                    filter.rentalType === 'long_term'
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   Uzunmüddətli
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -565,19 +587,19 @@ export const AdvancedFilters = ({
             <div>
               <label className="block text-sm font-semibold text-primary-800 mb-2">Sahə (m²)</label>
               <div className="flex gap-2">
-                <input
+                <Input
                   type="number"
                   placeholder="min."
-                  value={filter.minArea ?? ''}
+                  value={filter.minArea?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, minArea: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="flex-1 px-4 py-2 border rounded-lg"
+                  containerClassName="flex-1"
                 />
-                <input
+                <Input
                   type="number"
                   placeholder="maks."
-                  value={filter.maxArea ?? ''}
+                  value={filter.maxArea?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, maxArea: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="flex-1 px-4 py-2 border rounded-lg"
+                  containerClassName="flex-1"
                 />
               </div>
             </div>
@@ -588,19 +610,19 @@ export const AdvancedFilters = ({
             <div>
               <label className="block text-sm font-semibold text-primary-800 mb-2">Sahə (sot)</label>
               <div className="flex gap-2">
-                <input
+                <Input
                   type="number"
                   placeholder="min."
-                  value={filter.minLandAreaSot ?? ''}
+                  value={filter.minLandAreaSot?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, minLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="flex-1 px-4 py-2 border rounded-lg"
+                  containerClassName="flex-1"
                 />
-                <input
+                <Input
                   type="number"
                   placeholder="maks."
-                  value={filter.maxLandAreaSot ?? ''}
+                  value={filter.maxLandAreaSot?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, maxLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="flex-1 px-4 py-2 border rounded-lg"
+                  containerClassName="flex-1"
                 />
               </div>
             </div>
@@ -611,19 +633,19 @@ export const AdvancedFilters = ({
             <div>
               <label className="block text-sm font-semibold text-primary-800 mb-2">Torpağın sahəsi, sot</label>
               <div className="flex gap-2">
-                <input
+                <Input
                   type="number"
                   placeholder="min."
-                  value={filter.minLandAreaSot ?? ''}
+                  value={filter.minLandAreaSot?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, minLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="flex-1 px-4 py-2 border rounded-lg"
+                  containerClassName="flex-1"
                 />
-                <input
+                <Input
                   type="number"
                   placeholder="maks."
-                  value={filter.maxLandAreaSot ?? ''}
+                  value={filter.maxLandAreaSot?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, maxLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="flex-1 px-4 py-2 border rounded-lg"
+                  containerClassName="flex-1"
                 />
               </div>
             </div>
@@ -634,23 +656,25 @@ export const AdvancedFilters = ({
             <div>
               <label className="block text-sm font-semibold text-primary-800 mb-2">Mərtəbə</label>
               <div className="flex gap-2 mb-2">
-                <input
+                <Input
                   type="number"
                   placeholder="min."
-                  value={filter.minFloor ?? ''}
+                  value={filter.minFloor?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, minFloor: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="flex-1 px-4 py-2 border rounded-lg"
+                  containerClassName="flex-1"
                 />
-                <input
+                <Input
                   type="number"
                   placeholder="maks."
-                  value={filter.maxFloor ?? ''}
+                  value={filter.maxFloor?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, maxFloor: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="flex-1 px-4 py-2 border rounded-lg"
+                  containerClassName="flex-1"
                 />
               </div>
-              <div className="flex gap-2">
-                <button
+              <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => {
                     setFilter((p) => {
                       // If "Yalnız ən üst" is selected, don't allow "1-ci olmasın"
@@ -659,13 +683,18 @@ export const AdvancedFilters = ({
                     });
                   }}
                   disabled={filter.onlyTopFloor}
-                  className={`px-4 py-2 rounded-lg border font-semibold ${
-                    filter.excludeFirstFloor ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  } ${filter.onlyTopFloor ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
+                    filter.excludeFirstFloor
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   1-ci olmasın
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => {
                     setFilter((p) => {
                       // If "Yalnız ən üst" is selected, don't allow "Ən üst olmasın"
@@ -674,13 +703,18 @@ export const AdvancedFilters = ({
                     });
                   }}
                   disabled={filter.onlyTopFloor}
-                  className={`px-4 py-2 rounded-lg border font-semibold ${
-                    filter.excludeTopFloor ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  } ${filter.onlyTopFloor ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
+                    filter.excludeTopFloor
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   Ən üst olmasın
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => {
                     setFilter((p) => {
                       const newOnlyTopFloor = !p.onlyTopFloor;
@@ -693,12 +727,15 @@ export const AdvancedFilters = ({
                       };
                     });
                   }}
-                  className={`px-4 py-2 rounded-lg border font-semibold ${
-                    filter.onlyTopFloor ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  }`}
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
+                    filter.onlyTopFloor
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   Yalnız ən üst
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -707,26 +744,32 @@ export const AdvancedFilters = ({
           {filter.listingType === 'sale' && filter.propertyCategory !== PropertyCategory.HOUSES && filter.propertyCategory !== PropertyCategory.LAND && (
             <div>
               <label className="block text-sm font-semibold text-primary-800 mb-2">Satıcı</label>
-              <button
-                onClick={() => setFilter((p) => ({ ...p, onlyDevelopers: !p.onlyDevelopers }))}
-                className={`px-4 py-2 rounded-lg border font-semibold ${
-                  filter.onlyDevelopers ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                }`}
-              >
-                Yalnız tikinti şirkətləri
-              </button>
+              <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setFilter((p) => ({ ...p, onlyDevelopers: !p.onlyDevelopers }))}
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
+                    filter.onlyDevelopers
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
+                >
+                  Yalnız tikinti şirkətləri
+                </Button>
+              </div>
             </div>
           )}
 
           {/* Elanın nömrəsi */}
           <div>
-            <label className="block text-sm font-semibold text-primary-800 mb-2">Elanın nömrəsi</label>
-            <input
+            <Input
+              label="Elanın nömrəsi"
               type="text"
               placeholder="123456"
               value={filter.listingId || ''}
               onChange={(e) => setFilter((p) => ({ ...p, listingId: e.target.value || undefined }))}
-              className="w-full px-4 py-2 border rounded-lg"
             />
           </div>
           </div>

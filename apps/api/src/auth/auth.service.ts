@@ -649,4 +649,68 @@ export class AuthService {
 
     return { message: 'Password has been reset successfully.' };
   }
+
+  /**
+   * Change password for authenticated admin user
+   * Requires current password verification
+   */
+  async changePassword(
+    adminUserId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    // Find the admin user
+    const adminUser = await this.adminUsersService.findOne(adminUserId);
+    if (!adminUser) {
+      throw new BadRequestException('Admin user not found');
+    }
+
+    // Verify current password
+    if (!adminUser.passwordHash || adminUser.passwordHash.trim() === '') {
+      throw new BadRequestException('Account has no password set. Please use password reset.');
+    }
+
+    const trimmedCurrentPassword = currentPassword?.trim();
+    if (!trimmedCurrentPassword) {
+      throw new BadRequestException('Current password is required');
+    }
+
+    const isCurrentPasswordValid = await bcrypt.compare(
+      trimmedCurrentPassword,
+      adminUser.passwordHash.trim(),
+    );
+
+    if (!isCurrentPasswordValid) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    // Validate new password
+    const trimmedNewPassword = newPassword?.trim();
+    if (!trimmedNewPassword || trimmedNewPassword.length < 8) {
+      throw new BadRequestException('New password must be at least 8 characters long');
+    }
+
+    // Check that new password is different from current
+    const isSamePassword = await bcrypt.compare(trimmedNewPassword, adminUser.passwordHash);
+    if (isSamePassword) {
+      throw new BadRequestException('New password must be different from current password');
+    }
+
+    // Hash and save new password
+    const passwordHash = await bcrypt.hash(trimmedNewPassword, 10);
+    await this.adminUsersService.update(adminUserId, { passwordHash });
+
+    // Verify password was saved correctly
+    const updatedUser = await this.adminUsersService.findOne(adminUserId);
+    if (!updatedUser?.passwordHash) {
+      throw new BadRequestException('Failed to save new password. Please try again.');
+    }
+
+    const verifyHash = await bcrypt.compare(trimmedNewPassword, updatedUser.passwordHash);
+    if (!verifyHash) {
+      throw new BadRequestException('Password change verification failed. Please try again.');
+    }
+
+    return { message: 'Password changed successfully.' };
+  }
 }

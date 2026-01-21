@@ -2,6 +2,8 @@ import { GooglePlacesAutocomplete } from '@/shared/components/GooglePlacesAutoco
 import { GoogleMap } from '@/shared/components/GoogleMap';
 import type { City, District, Township } from '@/shared/libs/api';
 import type { CreateListingFormData } from '../../../types';
+import { Select } from '@/design-system';
+import { Stack } from '@/design-system/layouts';
 
 interface LocationSectionProps {
   cities: City[];
@@ -52,162 +54,145 @@ export function LocationSection({
     }
   };
   return (
-    <>
-      {/* City */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">
-          Şəhər <span className="text-red-500">*</span>
-        </label>
+    <div className="border-t-2 border-gray-100 pt-6">
+      <h3 className="text-lg font-bold text-gray-900 mb-6">Yerləşmə *</h3>
+      <Stack gap={4}>
+        {/* City */}
         <div data-field-error="address.city">
-          <select
-            value={selectedCityId}
-            onChange={(e) => {
-              clearFieldError('address.city');
-              const cityId = e.target.value;
-              setSelectedCityId(cityId);
-              const selectedCity = cities.find(c => c.id === cityId);
-              setFormData((prev) => ({
-                ...prev,
-                address: { ...prev.address, city: selectedCity?.name || '' },
-              }));
-            }}
-            className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none bg-white ${
-              fieldErrors['address.city'] ? 'border-red-500' : 'border-gray-200'
-            }`}
-          >
-            <option value="">Seçin</option>
-            {cities.map((city) => (
-              <option key={city.id} value={city.id}>
-                {city.name}
-              </option>
-            ))}
-          </select>
-          {fieldErrors['address.city'] && (
-            <p className="mt-1 text-sm text-red-600">{fieldErrors['address.city']}</p>
-          )}
-        </div>
+        <Select
+          label="Şəhər"
+          required
+          value={selectedCityId}
+          onChange={(e) => {
+            clearFieldError('address.city');
+            const cityId = e.target.value;
+            setSelectedCityId(cityId);
+            const selectedCity = cities.find(c => c.id === cityId);
+            setFormData((prev) => ({
+              ...prev,
+              address: { ...prev.address, city: selectedCity?.name || '' },
+            }));
+          }}
+          options={[
+            { value: '', label: 'Seçin' },
+            ...cities.map((city) => ({
+              value: city.id,
+              label: city.name,
+            })),
+          ]}
+          error={fieldErrors['address.city']}
+        />
       </div>
 
       {/* District - Show only if city has districts */}
       {districts.length > 0 && (
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Rayon <span className="text-red-500">*</span>
-          </label>
-          <div data-field-error="district">
-            <select
-              value={selectedDistrictId}
-              onChange={(e) => {
-                clearFieldError('district');
-                const districtId = e.target.value;
-                setSelectedDistrictId(districtId);
-                const selectedDistrict = districts.find(d => d.id === districtId);
-                setFormData((prev) => ({
-                  ...prev,
-                  district: selectedDistrict?.name || '',
-                }));
-              }}
-              className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none bg-white ${
-                fieldErrors.district ? 'border-red-500' : 'border-gray-200'
-              }`}
-            >
-              <option value="">Seçin</option>
-              {districts.map((district) => (
-                <option key={district.id} value={district.id}>
-                  {district.name}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.district && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.district}</p>
-            )}
-          </div>
+        <div data-field-error="district">
+          <Select
+            label="Rayon"
+            required
+            value={selectedDistrictId}
+            onChange={(e) => {
+              clearFieldError('district');
+              const districtId = e.target.value;
+              setSelectedDistrictId(districtId);
+              const selectedDistrict = districts.find(d => d.id === districtId);
+              setFormData((prev) => ({
+                ...prev,
+                district: selectedDistrict?.name || '',
+              }));
+            }}
+            options={[
+              { value: '', label: 'Seçin' },
+              ...districts.map((district) => ({
+                value: district.id,
+                label: district.name,
+              })),
+            ]}
+            error={fieldErrors.district}
+          />
         </div>
       )}
 
       {/* Township - Show only if a district is selected AND that district has townships */}
       {selectedDistrictId && townships.length > 0 && (
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Qəsəbə <span className="text-red-500">*</span>
-          </label>
-          <div data-field-error="township">
-            <select
-              value={selectedTownshipId}
-              onChange={(e) => {
-                clearFieldError('township');
-                setSelectedTownshipId(e.target.value);
-                const selectedTownship = townships.find(t => t.id === e.target.value);
-                // Store township name in formData if needed
-                setFormData((prev) => ({
-                  ...prev,
-                  // Add township to formData if your API expects it
-                }));
-              }}
-              className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none bg-white ${
-                fieldErrors.township ? 'border-red-500' : 'border-gray-200'
-              }`}
-            >
-              <option value="">Seçin</option>
-              {townships.map((township) => (
-                <option key={township.id} value={township.id}>
-                  {township.name}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.township && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.township}</p>
-            )}
-          </div>
+        <div data-field-error="township">
+          <Select
+            label="Qəsəbə"
+            required
+            value={selectedTownshipId}
+            onChange={(e) => {
+              clearFieldError('township');
+              setSelectedTownshipId(e.target.value);
+              const selectedTownship = townships.find(t => t.id === e.target.value);
+              // Store township name in formData if needed
+              setFormData((prev) => ({
+                ...prev,
+                // Add township to formData if your API expects it
+              }));
+            }}
+            options={[
+              { value: '', label: 'Seçin' },
+              ...townships.map((township) => ({
+                value: township.id,
+                label: township.name,
+              })),
+            ]}
+            error={fieldErrors.township}
+          />
         </div>
       )}
 
       {/* Address */}
-      <div>
+      <div data-field-error="address.street">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
           Ünvan (dəqiq yerləşmə) <span className="text-red-500">*</span>
         </label>
-        <div data-field-error="address.street">
+        <div className="relative">
           <GooglePlacesAutocomplete
-            value={formData.address.street || ''}
-            onChange={(value) => {
-              clearFieldError('address.street');
-              setFormData((prev) => ({
-                ...prev,
-                address: { ...prev.address, street: value },
-              }));
-            }}
-            onPlaceSelect={(place) => {
-              clearFieldError('address.street');
-              setFormData((prev) => ({
-                ...prev,
-                address: {
-                  ...prev.address,
-                  street: place.formattedAddress || place.name,
-                  lat: place.lat,
-                  lng: place.lng,
-                },
-              }));
-              setSelectedLocation({ lat: place.lat, lng: place.lng });
-              setShowMap(true);
-            }}
-            placeholder="Ünvan axtarın və ya əl ilə daxil edin"
-            className="mb-2"
-          />
-          {fieldErrors['address.street'] && (
-            <p className="mt-1 text-sm text-red-600">{fieldErrors['address.street']}</p>
-          )}
-          {!fieldErrors['address.street'] && (
-            <p className="text-xs text-gray-500">
-              Google autocomplete istifadə edin və ya ünvanı əl ilə daxil edin
-            </p>
-          )}
+          value={formData.address.street || ''}
+          onChange={(value) => {
+            clearFieldError('address.street');
+            setFormData((prev) => ({
+              ...prev,
+              address: { ...prev.address, street: value },
+            }));
+          }}
+          onPlaceSelect={(place) => {
+            clearFieldError('address.street');
+            setFormData((prev) => ({
+              ...prev,
+              address: {
+                ...prev.address,
+                street: place.formattedAddress || place.name,
+                lat: place.lat,
+                lng: place.lng,
+              },
+            }));
+            setSelectedLocation({ lat: place.lat, lng: place.lng });
+            setShowMap(true);
+          }}
+          placeholder="Ünvan axtarın və ya əl ilə daxil edin"
+          className="mb-2"
+        />
         </div>
+        {fieldErrors['address.street'] && (
+          <p className="mt-1.5 text-sm text-red-600 flex items-center gap-1">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="shrink-0">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
+            </svg>
+            {fieldErrors['address.street']}
+          </p>
+        )}
+        {!fieldErrors['address.street'] && (
+          <p className="text-xs text-gray-500 mt-1.5">
+            Google autocomplete istifadə edin və ya ünvanı əl ilə daxil edin
+          </p>
+        )}
       </div>
 
       {/* Map */}
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <label className="block text-sm font-semibold text-gray-700">
             Xəritədə yerləşmə seçin
           </label>
@@ -215,7 +200,7 @@ export function LocationSection({
             <button
               type="button"
               onClick={() => setShowMap(true)}
-              className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+              className="text-sm text-blue-600 hover:text-blue-700 font-medium transition-colors"
             >
               Xəritəni aç
             </button>
@@ -224,7 +209,7 @@ export function LocationSection({
             <button
               type="button"
               onClick={() => setShowMap(false)}
-              className="text-sm text-gray-600 hover:text-gray-700 font-medium"
+              className="text-sm text-gray-600 hover:text-gray-700 font-medium transition-colors"
             >
               Xəritəni bağla
             </button>
@@ -264,7 +249,8 @@ export function LocationSection({
           </div>
         )}
       </div>
-    </>
+      </Stack>
+    </div>
   );
 }
 

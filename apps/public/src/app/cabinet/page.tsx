@@ -7,6 +7,9 @@ import { getCurrentUser, isLoggedIn, getMyListings, getMyJoinRequests, approveJo
 import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { ListingCard } from '@/shared/components/listings';
 import { useToast } from '@/shared/contexts/ToastContext';
+import { Input, Button, Alert } from '@/design-system';
+import { Stack } from '@/design-system/layouts';
+import { cn } from '@/design-system/utils';
 
 type Tab = 'cabinet' | 'listings' | 'profile';
 
@@ -179,15 +182,16 @@ export default function CabinetPage() {
   const loadListings = async () => {
     try {
       const response = await getMyListings({ page: 1, limit: 1000 });
-      setListings(response.data);
+      setListings(response?.data || []);
     } catch (err) {
       console.error('Error loading listings:', err);
+      setListings([]); // Ensure listings is always an array
     } finally {
       setLoading(false);
     }
   };
 
-  const filteredListings = listings.filter((listing) => {
+  const filteredListings = (listings || []).filter((listing) => {
     if (statusFilter === 'all') return true;
     if (statusFilter === 'payment_pending') return listing.status === ListingStatus.PENDING; // Ödəniş gözləyir
     if (statusFilter === 'published') return listing.status === ListingStatus.PUBLISHED; // Hazırda saytda
@@ -198,11 +202,11 @@ export default function CabinetPage() {
   });
 
   const stats = {
-    total: listings.length,
-    published: listings.filter((l) => l.status === ListingStatus.PUBLISHED).length,
-    rejected: listings.filter((l) => l.status === ListingStatus.REJECTED).length,
-    expired: listings.filter((l) => l.status === ListingStatus.EXPIRED).length,
-    pending: listings.filter((l) => l.status === ListingStatus.PENDING).length,
+    total: (listings || []).length,
+    published: (listings || []).filter((l) => l.status === ListingStatus.PUBLISHED).length,
+    rejected: (listings || []).filter((l) => l.status === ListingStatus.REJECTED).length,
+    expired: (listings || []).filter((l) => l.status === ListingStatus.EXPIRED).length,
+    pending: (listings || []).filter((l) => l.status === ListingStatus.PENDING).length,
   };
 
   if (!user) {
@@ -249,7 +253,7 @@ export default function CabinetPage() {
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                Profile
+                Profil
               </button>
             </nav>
           </div>
@@ -353,18 +357,20 @@ export default function CabinetPage() {
                               </div>
                             </div>
                             <div className="flex flex-col gap-2">
-                              <button
+                              <Button
+                                variant="success"
+                                size="sm"
                                 onClick={() => handleApproveRequest(request.id)}
-                                className="px-5 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm font-medium shadow-md"
                               >
                                 Qəbul et
-                              </button>
-                              <button
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
                                 onClick={() => handleRejectRequest(request.id)}
-                                className="px-5 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium shadow-md"
                               >
                                 Rədd et
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         </div>
@@ -408,9 +414,9 @@ export default function CabinetPage() {
               <div className="border-t border-gray-200 pt-6 mt-6">
                 <h3 className="text-lg font-semibold text-gray-900 mb-4">Əməliyyat tarixçəsi</h3>
                 <div className="space-y-2 mb-4">
-                  <button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">
+                  <Button variant="primary" size="sm">
                     Bütün əməliyyatlar
-                  </button>
+                  </Button>
                 </div>
                 
                 <div className="space-y-4">
@@ -441,67 +447,85 @@ export default function CabinetPage() {
           <div className="space-y-6">
             {/* Status Filter */}
             <div className="bg-white rounded-lg shadow-sm p-6">
-              <div className="flex gap-2 flex-wrap">
-                <button
+              <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1 flex-wrap">
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setStatusFilter('all')}
-                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
                     statusFilter === 'all'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  }`}
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
-                  Bütün elanlar ({listings.length})
-                </button>
-                <button
+                  Bütün elanlar ({(listings || []).length})
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setStatusFilter('payment_pending')}
-                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
                     statusFilter === 'payment_pending'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  }`}
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
-                  Ödəniş gözləyir ({listings.filter((l) => l.status === ListingStatus.PENDING).length})
-                </button>
-                <button
+                  Ödəniş gözləyir ({(listings || []).filter((l) => l.status === ListingStatus.PENDING).length})
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setStatusFilter('published')}
-                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
                     statusFilter === 'published'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  }`}
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   Hazırda saytda ({stats.published})
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setStatusFilter('expired')}
-                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
                     statusFilter === 'expired'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  }`}
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   Vaxtı bitmiş ({stats.expired})
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setStatusFilter('pending')}
-                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
                     statusFilter === 'pending'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  }`}
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   Yoxlanışda ({stats.pending})
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => setStatusFilter('rejected')}
-                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  className={cn(
+                    "px-4 py-2 rounded-md transition-all",
                     statusFilter === 'rejected'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  }`}
+                      ? "bg-blue-600 text-white shadow-sm" 
+                      : "text-gray-700 hover:bg-white hover:text-gray-900"
+                  )}
                 >
                   Qəbul olunmayan ({stats.rejected})
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -547,9 +571,6 @@ function ProfileTab({ user }: { user: any }) {
     firstName: user?.profileData?.firstName || '',
     email: user?.profileData?.email || '',
     phone: user?.mobileNumber || '',
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
   });
 
   const handleSave = async (e: React.FormEvent) => {
@@ -559,24 +580,7 @@ function ProfileTab({ user }: { user: any }) {
     setLoading(true);
 
     try {
-      // Validate passwords if changing
-      if (formData.newPassword || formData.confirmPassword || formData.currentPassword) {
-        if (formData.newPassword !== formData.confirmPassword) {
-          setError('Yeni şifrələr uyğun deyil');
-          setLoading(false);
-          return;
-        }
-        if (formData.newPassword.length < 8) {
-          setError('Şifrə ən azı 8 simvol olmalıdır');
-          setLoading(false);
-          return;
-        }
-        // TODO: Add password change API call when backend endpoint is ready
-        setError('Şifrə dəyişikliyi hazırda mövcud deyil (tezliklə əlavə olunacaq)');
-        setLoading(false);
-        return;
-      }
-
+      // Note: Password change removed - customers use OTP-based authentication
       // Update profile
       const profileUpdate: any = {};
       if (formData.firstName) profileUpdate.firstName = formData.firstName;
@@ -619,12 +623,12 @@ function ProfileTab({ user }: { user: any }) {
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-bold text-gray-900">Şəxsi məlumatlar</h2>
         {!isEditing && (
-          <button
+          <Button
+            variant="primary"
             onClick={() => setIsEditing(true)}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
           >
             Düzəliş et
-          </button>
+          </Button>
         )}
       </div>
 
@@ -656,91 +660,65 @@ function ProfileTab({ user }: { user: any }) {
             </p>
 
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
+              <Alert variant="error" className="mb-4">
                 {error}
-              </div>
+              </Alert>
             )}
 
             {success && (
-              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm mb-4">
+              <Alert variant="success" className="mb-4">
                 Profil uğurla yeniləndi!
-              </div>
+              </Alert>
             )}
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Adınız</label>
-                <input
-                  type="text"
-                  value={formData.firstName}
-                  onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Adınız"
-                />
-              </div>
+            <Stack gap={4}>
+              <Input
+                label="Adınız"
+                type="text"
+                value={formData.firstName}
+                onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                placeholder="Adınız"
+              />
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">E-poçt ünvanı</label>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="E-poçt ünvanı"
-                />
-              </div>
+              <Input
+                label="E-poçt ünvanı"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                placeholder="E-poçt ünvanı"
+              />
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Telefon nömrəsi</label>
-                <input
-                  type="tel"
-                  value={formData.phone}
-                  readOnly
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 cursor-not-allowed"
-                  placeholder="Telefon nömrəsi"
-                />
-                <p className="mt-1 text-xs text-gray-500">
-                  Telefon nömrəsi dəyişdirilə bilməz
-                </p>
-              </div>
+              <Input
+                label="Telefon nömrəsi"
+                type="tel"
+                value={formData.phone}
+                readOnly
+                disabled
+                placeholder="Telefon nömrəsi"
+                helperText="Telefon nömrəsi dəyişdirilə bilməz"
+              />
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Hazırkı şifrə</label>
-                <input
-                  type="password"
-                  value={formData.currentPassword}
-                  onChange={(e) => setFormData({ ...formData, currentPassword: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Hazırkı şifrə"
-                />
+              {/* Note: Customers use OTP-based authentication, no password needed */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="flex items-start gap-3">
+                  <svg className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <div>
+                    <p className="text-sm font-medium text-blue-800">Təhlükəsiz giriş</p>
+                    <p className="text-sm text-blue-700 mt-1">
+                      Hesabınıza giriş üçün telefon nömrənizə göndərilən OTP kod istifadə olunur.
+                      Şifrə tələb olunmur - bu daha təhlükəsiz və rahat üsuldur.
+                    </p>
+                  </div>
+                </div>
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Yeni şifrə</label>
-                <input
-                  type="password"
-                  value={formData.newPassword}
-                  onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Yeni şifrə"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Yeni şifrə təkrarən</label>
-                <input
-                  type="password"
-                  value={formData.confirmPassword}
-                  onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Yeni şifrə təkrarən"
-                />
-              </div>
-            </div>
+            </Stack>
 
             <div className="flex gap-4 mt-6">
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => {
                   setIsEditing(false);
                   setError(null);
@@ -749,22 +727,19 @@ function ProfileTab({ user }: { user: any }) {
                     firstName: user?.profileData?.firstName || '',
                     email: user?.profileData?.email || '',
                     phone: user?.mobileNumber || '',
-                    currentPassword: '',
-                    newPassword: '',
-                    confirmPassword: '',
                   });
                 }}
-                className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
               >
                 Ləğv et
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
+                variant="primary"
                 disabled={loading}
-                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
+                isLoading={loading}
               >
                 {loading ? 'Gözləyin...' : 'Dəyiş'}
-              </button>
+              </Button>
             </div>
           </div>
         </form>
