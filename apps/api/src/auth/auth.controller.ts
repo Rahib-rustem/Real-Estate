@@ -1,5 +1,6 @@
 import { Controller, Post, Body, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { AuthResponse } from '@apartments/shared';
 import { OtpRequestDto } from './dto/otp-request.dto';
@@ -13,6 +14,7 @@ import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { AdminUser } from '@apartments/database';
+import { rateLimitConfigs } from '../common/throttler/throttler.config';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -22,21 +24,71 @@ export class AuthController {
   // Public OTP endpoints for regular users
   @Post('otp/request')
   @Public()
+  @Throttle({ default: { limit: rateLimitConfigs.otpRequest.limit, ttl: rateLimitConfigs.otpRequest.ttl } })
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Request OTP for mobile number (Public users)' })
+  @ApiOperation({ 
+    summary: 'Request OTP for mobile number (Public users)',
+    description: 'Sends a one-time password (OTP) to the provided mobile number. Rate limited to 3 requests per 15 minutes per IP address.'
+  })
+  @ApiBody({ 
+    type: OtpRequestDto,
+    description: 'Mobile number in international format (e.g., +994501234567)',
+    examples: {
+      example1: {
+        value: { mobileNumber: '+994501234567' },
+        summary: 'Example request',
+      },
+    },
+  })
   @ApiResponse({
     status: 200,
-    description: 'OTP sent successfully (includes OTP in response for development)',
+    description: 'OTP sent successfully. In development mode, the OTP code is included in the response.',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'OTP sent successfully' },
+        otp: { type: 'string', example: '123456', description: 'Only included in development mode' },
+      },
+    },
   })
+  @ApiResponse({ status: 429, description: 'Too many requests. Rate limit exceeded.' })
+  @ApiResponse({ status: 400, description: 'Invalid mobile number format' })
   async requestOtp(@Body() dto: OtpRequestDto): Promise<{ message: string; otp?: string }> {
     return this.authService.requestOtp(dto);
   }
 
   @Post('otp/verify')
   @Public()
+  @Throttle({ default: { limit: rateLimitConfigs.otpVerify.limit, ttl: rateLimitConfigs.otpVerify.ttl } })
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Verify OTP and get access token (Public users)' })
-  @ApiResponse({ status: 200, description: 'Authentication successful' })
+  @ApiOperation({ 
+    summary: 'Verify OTP and get access token (Public users)',
+    description: 'Verifies the OTP code and returns JWT access and refresh tokens. Rate limited to 10 attempts per 15 minutes per IP address.'
+  })
+  @ApiBody({ 
+    type: OtpVerifyDto,
+    description: 'Mobile number and OTP code',
+    examples: {
+      example1: {
+        value: { mobileNumber: '+994501234567', code: '123456' },
+        summary: 'Example verification request',
+      },
+    },
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Authentication successful. Returns access token, refresh token, and user data.',
+    schema: {
+      type: 'object',
+      properties: {
+        accessToken: { type: 'string', example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' },
+        refreshToken: { type: 'string', example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' },
+        user: { type: 'object' },
+      },
+    },
+  })
+  @ApiResponse({ status: 401, description: 'Invalid or expired OTP code' })
+  @ApiResponse({ status: 429, description: 'Too many verification attempts. Rate limit exceeded.' })
   async verifyOtp(@Body() dto: OtpVerifyDto): Promise<AuthResponse> {
     return this.authService.verifyOtp(dto);
   }
@@ -53,6 +105,7 @@ export class AuthController {
 
   @Post('admin/login')
   @Public()
+  @Throttle({ default: { limit: rateLimitConfigs.login.limit, ttl: rateLimitConfigs.login.ttl } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin login with username (mobile number) and password' })
   @ApiResponse({ status: 200, description: 'Admin authentication successful' })

@@ -9,7 +9,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
+import { Cache } from '../common/caching/cache.decorator';
 import { ListingsService } from './listings.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -41,22 +42,33 @@ export class ListingsController {
 
   @Get()
   @Public()
-  @ApiOperation({ summary: 'Get all listings (public)' })
-  @ApiQuery({ name: 'page', required: false, type: Number })
-  @ApiQuery({ name: 'limit', required: false, type: Number })
-  @ApiQuery({ name: 'search', required: false, type: String })
+  @Cache(300000) // Cache for 5 minutes
+  @ApiOperation({ 
+    summary: 'Get all listings (public)',
+    description: 'Retrieves a paginated list of published listings with optional filters. Results are cached for 5 minutes.'
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 20, max: 100)' })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term for title or description' })
   @ApiQuery({ name: 'propertyCategory', required: false, type: String, description: 'Filter by property category: all, apartments, houses, new_construction, commercial, land' })
-  @ApiQuery({ name: 'city', required: false, type: String })
-  @ApiQuery({ name: 'minPrice', required: false, type: Number })
-  @ApiQuery({ name: 'maxPrice', required: false, type: Number })
+  @ApiQuery({ name: 'city', required: false, type: String, description: 'Filter by city name' })
+  @ApiQuery({ name: 'minPrice', required: false, type: Number, description: 'Minimum price filter' })
+  @ApiQuery({ name: 'maxPrice', required: false, type: Number, description: 'Maximum price filter' })
+  @ApiResponse({ status: 200, description: 'List of listings retrieved successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid query parameters' })
   async findAll(@Query() filters: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
     return this.listingsService.findAll(filters);
   }
 
   @Get('featured')
   @Public()
-  @ApiOperation({ summary: 'Get featured/promoted listings for homepage (public)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12)' })
+  @Cache(300000) // Cache for 5 minutes
+  @ApiOperation({ 
+    summary: 'Get featured/promoted listings for homepage (public)',
+    description: 'Retrieves featured listings with active promotions. Results are cached for 5 minutes.'
+  })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12, max: 50)' })
+  @ApiResponse({ status: 200, description: 'Featured listings retrieved successfully' })
   async getFeaturedListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
     const maxLimit = limit ? parseInt(limit, 10) : 12;
     return this.listingsService.getFeaturedListings(maxLimit);
@@ -64,8 +76,13 @@ export class ListingsController {
 
   @Get('vip')
   @Public()
-  @ApiOperation({ summary: 'Get VIP listings (TOP_PLACEMENT promotions) for homepage (public)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12)' })
+  @Cache(300000) // Cache for 5 minutes
+  @ApiOperation({ 
+    summary: 'Get VIP listings (TOP_PLACEMENT promotions) for homepage (public)',
+    description: 'Retrieves VIP listings with TOP_PLACEMENT promotions. Results are cached for 5 minutes.'
+  })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12, max: 50)' })
+  @ApiResponse({ status: 200, description: 'VIP listings retrieved successfully' })
   async getVIPListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
     const maxLimit = limit ? parseInt(limit, 10) : 12;
     return this.listingsService.getVIPListings(maxLimit);
@@ -73,8 +90,13 @@ export class ListingsController {
 
   @Get('premium')
   @Public()
-  @ApiOperation({ summary: 'Get Premium listings (FEATURED promotions) for homepage (public)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12)' })
+  @Cache(300000) // Cache for 5 minutes
+  @ApiOperation({ 
+    summary: 'Get Premium listings (FEATURED promotions) for homepage (public)',
+    description: 'Retrieves Premium listings with FEATURED promotions. Results are cached for 5 minutes.'
+  })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12, max: 50)' })
+  @ApiResponse({ status: 200, description: 'Premium listings retrieved successfully' })
   async getPremiumListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
     const maxLimit = limit ? parseInt(limit, 10) : 12;
     return this.listingsService.getPremiumListings(maxLimit);
@@ -82,8 +104,15 @@ export class ListingsController {
 
   @Get(':id')
   @Public()
-  @ApiOperation({ summary: 'Get listing by ID (public)' })
+  @Cache(180000) // Cache for 3 minutes
+  @ApiOperation({ 
+    summary: 'Get listing by ID (public)',
+    description: 'Retrieves a single listing by its ID. Results are cached for 3 minutes.'
+  })
+  @ApiParam({ name: 'id', type: String, description: 'Listing unique identifier (UUID)' })
   @ApiQuery({ name: 'skipViewCount', required: false, type: Boolean, description: 'Skip view count increment (for metadata generation)' })
+  @ApiResponse({ status: 200, description: 'Listing retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Listing not found' })
   async findOne(
     @Param('id') id: string,
     @Query('skipViewCount') skipViewCount?: string,
@@ -106,7 +135,15 @@ export class ListingsController {
   @Put(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update a listing' })
+  @ApiOperation({ 
+    summary: 'Update a listing',
+    description: 'Updates an existing listing. Only the listing owner or super admin can update a listing. Content is automatically sanitized and moderated.'
+  })
+  @ApiParam({ name: 'id', type: String, description: 'Listing unique identifier (UUID)' })
+  @ApiBody({ type: UpdateListingDtoClass, description: 'Updated listing data' })
+  @ApiResponse({ status: 200, description: 'Listing updated successfully' })
+  @ApiResponse({ status: 403, description: 'Forbidden - not the listing owner' })
+  @ApiResponse({ status: 404, description: 'Listing not found' })
   async update(
     @Param('id') id: string,
     @CurrentUser() user: Customer | AdminUser,

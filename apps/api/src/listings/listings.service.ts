@@ -6,6 +6,7 @@ import {
   Inject,
   forwardRef,
 } from '@nestjs/common';
+import { SanitizeService } from '../common/sanitization/sanitize.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Listing, Address, Media, Customer, AdminUser, MetroStation, Landmark } from '@apartments/database';
@@ -72,6 +73,7 @@ export class ListingsService {
     @Inject(forwardRef(() => NotificationGateway))
     private readonly notificationGateway: NotificationGateway,
     private readonly auditLogService: AuditLogService,
+    private readonly sanitizeService: SanitizeService,
   ) {}
 
   /**
@@ -112,6 +114,28 @@ export class ListingsService {
   }
 
   async create(userId: string, dto: any): Promise<ListingResponse> {
+    // Sanitize user input to prevent XSS attacks
+    if (dto.title) {
+      dto.title = this.sanitizeService.sanitizeListingContent(dto.title);
+    }
+    if (dto.description) {
+      dto.description = this.sanitizeService.sanitizeListingContent(dto.description);
+    }
+    if (dto.contactName) {
+      dto.contactName = this.sanitizeService.sanitizeName(dto.contactName);
+    }
+    if (dto.contactEmail) {
+      // Email is validated by class-validator, but sanitize to be safe
+      dto.contactEmail = this.sanitizeService.sanitizeText(dto.contactEmail);
+    }
+    if (dto.address && typeof dto.address === 'object') {
+      Object.keys(dto.address).forEach(key => {
+        if (typeof dto.address[key] === 'string') {
+          dto.address[key] = this.sanitizeService.sanitizeAddress(dto.address[key]);
+        }
+      });
+    }
+
     // STEP 1: Check user limits
     await this.userTierService.enforceLimits(userId);
 
@@ -1086,6 +1110,7 @@ export class ListingsService {
   }
 
   async findOne(id: string, skipViewCount: boolean = false): Promise<ListingResponse> {
+    // Use QueryBuilder with explicit relations to avoid N+1 queries
     const listing = await this.listingsRepository
       .createQueryBuilder('listing')
       .leftJoinAndSelect('listing.address', 'address')
@@ -1115,6 +1140,20 @@ export class ListingsService {
   }
 
   async update(id: string, userId: string, dto: UpdateListingDto): Promise<ListingResponse> {
+    // Sanitize user input to prevent XSS attacks
+    if (dto.title) {
+      dto.title = this.sanitizeService.sanitizeListingContent(dto.title);
+    }
+    if (dto.description) {
+      dto.description = this.sanitizeService.sanitizeListingContent(dto.description);
+    }
+    if (dto.address && typeof dto.address === 'object') {
+      Object.keys(dto.address).forEach(key => {
+        if (typeof dto.address[key] === 'string') {
+          dto.address[key] = this.sanitizeService.sanitizeAddress(dto.address[key]);
+        }
+      });
+    }
     const listing = await this.listingsRepository.findOne({
       where: { id },
       relations: ['address'],

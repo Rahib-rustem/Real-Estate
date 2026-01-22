@@ -3,12 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Customer } from '@apartments/database';
 import { ProfileData } from '@apartments/shared';
+import { SanitizeService } from '../common/sanitization/sanitize.service';
 
 @Injectable()
 export class CustomersService {
   constructor(
     @InjectRepository(Customer)
     private customersRepository: Repository<Customer>,
+    private readonly sanitizeService: SanitizeService,
   ) {}
 
   async create(data: {
@@ -49,6 +51,16 @@ export class CustomersService {
   }
 
   async updateProfile(id: string, profileData: ProfileData): Promise<Customer> {
+    // Sanitize profile data
+    if (profileData.firstName) {
+      profileData.firstName = this.sanitizeService.sanitizeName(profileData.firstName);
+    }
+    if (profileData.lastName) {
+      profileData.lastName = this.sanitizeService.sanitizeName(profileData.lastName);
+    }
+    if (profileData.email) {
+      profileData.email = this.sanitizeService.sanitizeText(profileData.email);
+    }
     const customer = await this.findOne(id);
     if (!customer) {
       throw new NotFoundException('Customer not found');

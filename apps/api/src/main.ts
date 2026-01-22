@@ -84,8 +84,14 @@ process.on('uncaughtException', async (error) => {
 });
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });
+  const app = await NestFactory.create(AppModule, { 
+    logger: ['error', 'warn', 'log'],
+    rawBody: true, // Enable raw body for webhook signature verification
+  });
   appInstance = app; // Store for error handlers
+
+  // Note: rawBody is enabled via NestFactory options above
+  // For webhook endpoints, we need to ensure raw body is preserved
 
   // Enable WebSocket adapter
   app.useWebSocketAdapter(new IoAdapter(app));
@@ -125,6 +131,8 @@ async function bootstrap() {
     .addTag('media', 'Media upload and management')
     .addTag('promotions', 'Promotion management')
     .addTag('admin', 'Admin operations')
+    .addTag('webhooks', 'Webhook endpoints')
+    .addTag('health', 'Health check endpoints')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

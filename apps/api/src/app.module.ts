@@ -18,9 +18,15 @@ import { ResidentialComplexesModule } from './residential-complexes/residential-
 import { NewsletterModule } from './newsletter/newsletter.module';
 import { SystemModule } from './system/system.module';
 import { AuditModule } from './audit/audit.module';
-import { APP_GUARD, APP_FILTER } from '@nestjs/core';
+import { HealthModule } from './health/health.module';
+import { SanitizeModule } from './common/sanitization/sanitize.module';
+import { LoggingModule } from './common/logging/logging.module';
+import { CacheModule } from './common/caching/cache.module';
+import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { throttlerConfig } from './common/throttler/throttler.config';
 
 @Module({
   imports: [
@@ -71,6 +77,11 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
     NewsletterModule,
     SystemModule,
     AuditModule,
+    HealthModule,
+    SanitizeModule,
+    LoggingModule,
+    CacheModule,
+    ThrottlerModule.forRoot(throttlerConfig),
   ],
   // Global JWT guard is commented out to allow public endpoints
   // Individual routes can use @UseGuards(JwtAuthGuard) or @Public() decorator
@@ -78,6 +89,10 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
     {
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
     },
     // {
     //   provide: APP_GUARD,

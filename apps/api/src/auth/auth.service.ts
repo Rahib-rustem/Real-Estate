@@ -37,6 +37,8 @@ export class AuthService {
   ) {}
 
   async requestOtp(dto: OtpRequestDto): Promise<{ message: string; otp?: string }> {
+    // Sanitize mobile number (remove any HTML/script tags)
+    dto.mobileNumber = dto.mobileNumber.replace(/[<>\s]/g, '');
     // Normalize mobile number (remove spaces, dashes, etc.)
     const normalizedMobile = dto.mobileNumber.replace(/\D/g, '');
 

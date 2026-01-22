@@ -29,6 +29,7 @@ import { DuplicateDetectionService } from './services/duplicate-detection.servic
 import { ListingExpirationService } from './services/listing-expiration.service';
 import { PromotionService } from './services/promotion.service';
 import { PaymentService } from './services/payment.service';
+import { WebhooksController } from './webhooks.controller';
 import { NSFWDetectionService } from './services/nsfw-detection.service';
 import { ProfanityDetectionService } from './services/profanity-detection.service';
 import { AutoBoostService } from './services/auto-boost.service';
@@ -37,6 +38,7 @@ import { TextModerationService } from './services/text-moderation.service';
 import { VideoModerationService } from './services/video-moderation.service';
 import { FreeModerationService } from './services/free-moderation.service';
 import { CloudImageModerationService } from './services/cloud-image-moderation.service';
+import { SanitizeModule } from '../common/sanitization/sanitize.module';
 
 @Module({
   imports: [
@@ -59,8 +61,9 @@ import { CloudImageModerationService } from './services/cloud-image-moderation.s
     forwardRef(() => ResidentialComplexesModule), // Import ResidentialComplexesModule to use ResidentialComplexesService
     forwardRef(() => NotificationModule), // Import NotificationModule to send notifications and WebSocket gateway
     AuditModule, // Import AuditModule for audit logging
+    SanitizeModule, // Import SanitizeModule for input sanitization
   ],
-  controllers: [ListingsController],
+  controllers: [ListingsController, WebhooksController],
   providers: [
     ListingsService,
     ListingValidationService,
