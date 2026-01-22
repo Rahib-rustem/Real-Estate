@@ -397,6 +397,21 @@ export class AgenciesService {
     });
   }
 
+  /**
+   * Get all active members from all active agencies in a single query
+   * Optimized for performance to avoid N+1 queries
+   */
+  async getAllActiveAgencyMembers(): Promise<string[]> {
+    const members = await this.agencyMembersRepository
+      .createQueryBuilder('member')
+      .innerJoin('member.agency', 'agency', 'agency.isActive = :isActive', { isActive: true })
+      .where('member.isActive = :isActive', { isActive: true })
+      .select('member.customerId', 'customerId')
+      .getRawMany();
+
+    return members.map((m) => m.customerId);
+  }
+
   async getCustomerAgency(customerId: string): Promise<Agency | null> {
     try {
       const member = await this.agencyMembersRepository

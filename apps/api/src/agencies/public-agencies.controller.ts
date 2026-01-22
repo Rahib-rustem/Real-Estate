@@ -4,6 +4,10 @@ import { AgenciesService } from './agencies.service';
 import { Public } from '../auth/decorators/public.decorator';
 import { ListingsService } from '../listings/listings.service';
 import { ListingStatus } from '@apartments/shared';
+import { Cache } from '../common/caching/cache.decorator';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In } from 'typeorm';
+import { Listing } from '@apartments/database';
 
 @ApiTags('public-agencies')
 @Controller('agencies')
@@ -12,6 +16,8 @@ export class PublicAgenciesController {
     private readonly agenciesService: AgenciesService,
     @Inject(forwardRef(() => ListingsService))
     private readonly listingsService: ListingsService,
+    @InjectRepository(Listing)
+    private readonly listingsRepository: Repository<Listing>,
   ) {}
 
   @Get()
@@ -37,45 +43,39 @@ export class PublicAgenciesController {
 
   @Get('listings/all')
   @Public()
+  @Cache(300000) // Cache for 5 minutes
   @ApiOperation({ summary: 'Get all listings from all agency members (public)' })
   async getAllAgencyListings() {
-    // Get all active agencies
-    const agencies = await this.agenciesService.findAll(false);
-
-    // Get all members from all agencies
-    const allMemberIds: string[] = [];
-    for (const agency of agencies) {
-      const members = await this.agenciesService.getAgencyMembers(agency.id);
-      allMemberIds.push(...members.map((m) => m.customerId));
-    }
+    // Get all active agency member IDs in a single query (optimized)
+    const allMemberIds = await this.agenciesService.getAllActiveAgencyMembers();
 
     if (allMemberIds.length === 0) {
-      return { data: [], total: 0, page: 1, limit: 100, totalPages: 0 };
+      return { data: [], total: 0, page: 1, limit: 12, totalPages: 0 };
     }
 
-    // Get all published listings from all agency members
+    // Get all published listings from all agency members in a single query
     // Bina.az rule: Exclude kompleks listings from agency section (kompleks have their own section)
-    const allListings = [];
-    for (const memberId of allMemberIds) {
-      const response = await this.listingsService.findAll({
-        ownerId: memberId,
-        status: ListingStatus.PUBLISHED,
-        page: 1,
-        limit: 1000,
-        residentialComplexId: null, // Exclude kompleks listings - they belong to kompleks section, not agency section
-      });
-      allListings.push(...response.data);
-    }
+    const listings = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect('agencyMembership.agency', 'agency')
+      .where('listing.ownerId IN (:...memberIds)', { memberIds: allMemberIds })
+      .andWhere('listing.status = :status', { status: ListingStatus.PUBLISHED })
+      .andWhere('listing.residentialComplexId IS NULL') // Exclude kompleks listings
+      .andWhere('(listing.expiresAt IS NULL OR listing.expiresAt > NOW())') // Exclude expired listings
+      .orderBy('listing.createdAt', 'DESC')
+      .take(12) // Limit to 12 listings
+      .getMany();
 
-    // Sort by most recent
-    allListings.sort((a, b) => {
-      const dateA = new Date(b.createdAt).getTime();
-      const dateB = new Date(a.createdAt).getTime();
-      return dateA - dateB;
-    });
+    // Transform to ListingResponse format
+    const allListings = await Promise.all(listings.map((listing) => this.listingsService.toResponse(listing)));
 
     return {
-      data: allListings.slice(0, 12), // Return max 12 listings
+      data: allListings,
       total: allListings.length,
       page: 1,
       limit: 12,
@@ -85,6 +85,7 @@ export class PublicAgenciesController {
 
   @Get(':id/listings')
   @Public()
+  @Cache(300000) // Cache for 5 minutes
   @ApiOperation({ summary: 'Get all listings from an agency (all member agents)' })
   async getAgencyListings(@Param('id') id: string) {
     const agency = await this.agenciesService.findOne(id);
@@ -100,21 +101,25 @@ export class PublicAgenciesController {
       return { data: [], total: 0, page: 1, limit: 100, totalPages: 0 };
     }
 
-    // Get all published listings from all member agents
+    // Get all published listings from all member agents in a single query (optimized)
     // Bina.az rule: Exclude kompleks listings from agency section (kompleks have their own section)
-    // Note: We need to modify getListings to support multiple ownerIds
-    // For now, we'll fetch listings for each member and combine
-    const allListings = [];
-    for (const memberId of memberIds) {
-      const response = await this.listingsService.findAll({
-        ownerId: memberId,
-        status: ListingStatus.PUBLISHED,
-        page: 1,
-        limit: 1000,
-        residentialComplexId: null, // Exclude kompleks listings - they belong to kompleks section, not agency section
-      });
-      allListings.push(...response.data);
-    }
+    const listings = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect('agencyMembership.agency', 'agency')
+      .where('listing.ownerId IN (:...memberIds)', { memberIds })
+      .andWhere('listing.status = :status', { status: ListingStatus.PUBLISHED })
+      .andWhere('listing.residentialComplexId IS NULL') // Exclude kompleks listings
+      .andWhere('(listing.expiresAt IS NULL OR listing.expiresAt > NOW())') // Exclude expired listings
+      .orderBy('listing.createdAt', 'DESC')
+      .getMany();
+
+    // Transform to ListingResponse format
+    const allListings = await Promise.all(listings.map((listing) => this.listingsService.toResponse(listing)));
 
     return {
       data: allListings,

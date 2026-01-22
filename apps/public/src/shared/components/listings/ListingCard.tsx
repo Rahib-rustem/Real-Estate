@@ -185,27 +185,27 @@ export function ListingCard({ listing }: ListingCardProps) {
         <div className="p-4">
           {/* Price - First */}
           <div className="mb-2">
-            <span className="text-2xl font-bold text-primary-900">{formattedPrice}</span>
+            <span className="text-2xl font-bold text-gray-900">{formattedPrice}</span>
             {rentalPeriod && (
-              <span className="text-sm text-primary-600 ml-1">/{rentalPeriod}</span>
+              <span className="text-sm text-gray-600 ml-1">/{rentalPeriod}</span>
             )}
           </div>
 
           {/* Address */}
-          <div className="text-sm text-primary-700 mb-2">
+          <div className="text-sm text-gray-900 mb-2">
             {listing.address?.city}
             {listing.address?.district && `, ${listing.address.district}`}
           </div>
 
           {/* Features: "3 otaqlı • 125 m² • 12/20 mərtəbə" */}
           {features.length > 0 && (
-            <div className="text-sm text-primary-600 mb-3">
+            <div className="text-sm text-gray-700 mb-3">
               {features.join(' • ')}
             </div>
           )}
 
           {/* Bottom Time: "Bakı, bugün 11:40" */}
-          <div className="text-xs text-primary-500 pt-3 border-t border-gray-100">
+          <div className="text-xs text-gray-500 pt-3 border-t border-gray-100">
             {listing.address?.city}, {formatDate(new Date(listing.createdAt))}
           </div>
 
