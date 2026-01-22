@@ -529,6 +529,12 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     )}
 
                     {/* Owner Profile Link - Only show if more than 1 listing */}
+                    {loadingCounts && (
+                      <div className="mt-6 pt-6 border-t border-gray-200">
+                        <div className="h-4 w-40 bg-gray-200 rounded animate-pulse mb-2"></div>
+                        <div className="h-4 w-56 bg-gray-200 rounded animate-pulse"></div>
+                      </div>
+                    )}
                     {ownerListingCount !== null && ownerListingCount > 1 && (
                       <div className="mt-6 pt-6 border-t border-gray-200">
                         <div className="mb-2">
@@ -672,6 +678,12 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     )}
 
                     {/* Agent Profile Link - Only show if more than 1 listing */}
+                    {loadingCounts && (
+                      <div className="mt-6 pt-6 border-t border-gray-200">
+                        <div className="h-4 w-40 bg-gray-200 rounded animate-pulse mb-2"></div>
+                        <div className="h-4 w-56 bg-gray-200 rounded animate-pulse"></div>
+                      </div>
+                    )}
                     {ownerListingCount !== null && ownerListingCount > 1 && (
                       <div className="mt-6 pt-6 border-t border-gray-200">
                         <div className="mb-2">

@@ -5,7 +5,7 @@ import { usePermissions } from '../../../shared/hooks/usePermissions';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, ApproveIcon, RejectIcon, ViewIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '../../../shared/components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, Skeleton, ApproveIcon, RejectIcon, ViewIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '../../../shared/components';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 
 export function ModerationQueueView() {
@@ -198,8 +198,21 @@ export function ModerationQueueView() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">{t('common.loading')}</div>
+      <div className="p-6 space-y-6">
+        <Skeleton variant="text" width="40%" height={24} className="mb-4" />
+        <Card>
+          <CardHeader>
+            <Skeleton variant="text" width="30%" height={20} />
+          </CardHeader>
+          <CardContent>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="mb-4">
+                <Skeleton variant="text" width="70%" height={20} className="mb-2" />
+                <Skeleton variant="text" width="40%" height={16} />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       </div>
     );
   }

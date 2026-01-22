@@ -3,17 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useAgency } from '../hooks/useAgency';
 import { AgencyPageClient } from '../components/AgencyPageClient';
+import { AgencySkeleton } from '../components/AgencySkeleton';
 
 export default function AgencyView() {
   const router = useRouter();
   const { agency, listings, loading, error, errorMessage, agencyId } = useAgency();
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-gray-600">Yüklənir...</div>
-      </div>
-    );
+    return <AgencySkeleton />;
   }
 
   if (error || !agency) {
@@ -38,4 +35,3 @@ export default function AgencyView() {
 
   return <AgencyPageClient agency={agency} initialListings={listings} />;
 }
-

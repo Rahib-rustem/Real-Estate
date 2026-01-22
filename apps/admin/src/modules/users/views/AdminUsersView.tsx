@@ -17,7 +17,7 @@ import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useAuth } from '../../../shared/contexts/AuthContext';
-import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, Checkbox, Radio, Alert, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../../../shared/components';
+import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, Checkbox, Radio, Alert, Skeleton, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../../../shared/components';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 
 export function AdminUsersView() {
@@ -465,8 +465,13 @@ export function AdminUsersView() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">{t('common.loading')}</div>
+      <div className="p-6 space-y-6">
+        <Skeleton variant="text" width="40%" height={24} className="mb-4" />
+        <div className="space-y-3">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} variant="text" width="100%" height={20} />
+          ))}
+        </div>
       </div>
     );
   }

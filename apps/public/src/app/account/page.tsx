@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { getMyListings, getCurrentUser, isLoggedIn } from '@/shared/libs/api';
 import { ListingResponse, ListingStatus, PropertyCategory } from '@apartments/shared';
 import { ListingCard } from '@/shared/components/listings';
+import { Skeleton } from '@/design-system';
 
 export default function AccountPage() {
   const router = useRouter();
@@ -371,8 +372,17 @@ export default function AccountPage() {
         {/* Listings Section */}
         <div className="bg-white rounded-2xl shadow-lg p-6">
           {loading ? (
-            <div className="text-center py-12">
-              <p className="text-gray-600">Yüklənir...</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                <div key={i} className="border border-gray-200 rounded-lg overflow-hidden">
+                  <Skeleton className="h-40 w-full" />
+                  <div className="p-4 space-y-2">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-1/2" />
+                    <Skeleton className="h-4 w-1/3" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : error ? (
             <div className="text-center py-12">

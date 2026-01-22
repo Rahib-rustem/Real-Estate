@@ -20,7 +20,7 @@ import { usePermissions, usePagedQuery, useConfirmModal } from '../../../shared/
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon, SettingsIcon, FilterIcon } from '../../../shared/components';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Skeleton, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon, SettingsIcon, FilterIcon } from '../../../shared/components';
 import { downloadCSV, type ExportColumn } from '../../../shared/utils/export';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 
@@ -644,8 +644,22 @@ export function ListingsView() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">{t('common.loading')}</div>
+      <div className="p-6 space-y-6">
+        <Skeleton variant="text" width="40%" height={24} className="mb-4" />
+        <Card padding="md">
+          <div className="space-y-3">
+            <Skeleton variant="text" width="100%" height={16} />
+            <Skeleton variant="text" width="100%" height={16} />
+            <Skeleton variant="text" width="100%" height={16} />
+          </div>
+        </Card>
+        <Card padding="md">
+          <div className="space-y-3">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} variant="text" width="100%" height={20} />
+            ))}
+          </div>
+        </Card>
       </div>
     );
   }

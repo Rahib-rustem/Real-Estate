@@ -17,13 +17,57 @@ import {
   TabList,
   Tab,
   TabPanel,
-  Loading,
   EmptyState,
   Alert,
+  Skeleton,
 } from '@/design-system';
 import { Container, Stack, Grid } from '@/design-system/layouts';
 
 type TabKey = 'dashboard' | 'listings' | 'profile';
+
+function DashboardPageSkeleton() {
+  return (
+    <div className="min-h-screen bg-gray-50 py-8">
+      <Container>
+        <Stack gap={6}>
+          <div className="bg-white rounded-lg shadow-sm p-4">
+            <div className="flex gap-4">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-6 w-32" />
+              ))}
+            </div>
+          </div>
+          <Card>
+            <CardBody className="p-6">
+              <Skeleton className="h-6 w-40 mb-6" />
+              <div className="mb-6 pb-6 border-b border-gray-200">
+                <Skeleton className="h-5 w-32 mb-4" />
+                <Skeleton className="h-8 w-24" />
+              </div>
+              <div className="mb-6">
+                <Skeleton className="h-5 w-40 mb-4" />
+                <Grid cols={3} gap={4}>
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-16 w-full" />
+                  ))}
+                </Grid>
+              </div>
+              <Skeleton className="h-5 w-48 mb-4" />
+              <div className="space-y-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="p-4 border border-gray-200 rounded-lg">
+                    <Skeleton className="h-4 w-48 mb-2" />
+                    <Skeleton className="h-3 w-32" />
+                  </div>
+                ))}
+              </div>
+            </CardBody>
+          </Card>
+        </Stack>
+      </Container>
+    </div>
+  );
+}
 
 // Stats Card Component
 const StatCard = ({
@@ -153,12 +197,7 @@ export default function DashboardPage() {
   const pendingCount = allListings.filter((l) => l.status === 'pending').length;
 
   if (!user) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3">
-        <Loading size="lg" />
-        <p className="text-gray-600">Yüklənir...</p>
-      </div>
-    );
+    return <DashboardPageSkeleton />;
   }
 
   return (
@@ -262,10 +301,18 @@ export default function DashboardPage() {
 
                     {/* Listings Grid */}
                     {loading ? (
-                      <div className="flex flex-col items-center justify-center py-12 gap-3">
-                        <Loading size="lg" />
-                        <p className="text-gray-600">Yüklənir...</p>
-                      </div>
+                      <Grid cols={4} gap={4}>
+                        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                          <div key={i} className="border border-gray-200 rounded-lg overflow-hidden">
+                            <Skeleton className="h-40 w-full" />
+                            <div className="p-4 space-y-2">
+                              <Skeleton className="h-4 w-3/4" />
+                              <Skeleton className="h-3 w-1/2" />
+                              <Skeleton className="h-4 w-1/3" />
+                            </div>
+                          </div>
+                        ))}
+                      </Grid>
                     ) : error ? (
                       <Alert variant="error">{error}</Alert>
                     ) : filteredListings.length === 0 ? (

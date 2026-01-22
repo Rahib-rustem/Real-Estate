@@ -3,7 +3,7 @@ import { User, PaginatedResponse } from '@apartments/shared';
 import * as api from '../../../lib/api';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Alert, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon, SaveIcon, XIcon, DownloadIcon } from '../../../shared/components';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Alert, Skeleton, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon, SaveIcon, XIcon, DownloadIcon } from '../../../shared/components';
 import { downloadCSV, type ExportColumn } from '../../../shared/utils/export';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
@@ -367,8 +367,15 @@ export function UsersView() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-gray-500">{t('common.loading')}</div>
+      <div className="p-6 space-y-6">
+        <Skeleton variant="text" width="40%" height={24} className="mb-4" />
+        <Card padding="md">
+          <div className="space-y-3">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} variant="text" width="100%" height={20} />
+            ))}
+          </div>
+        </Card>
       </div>
     );
   }

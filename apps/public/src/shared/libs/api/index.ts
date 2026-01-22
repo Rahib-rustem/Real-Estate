@@ -72,8 +72,20 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
+    const config = error.config as (typeof error.config & { __retryCount?: number });
+    const method = config?.method?.toUpperCase() || 'GET';
+    const isNetworkError = error.message === 'Network Error' || !error.response;
+    const shouldRetry = isNetworkError && method === 'GET';
+
+    if (config && shouldRetry) {
+      config.__retryCount = config.__retryCount || 0;
+      if (config.__retryCount < 1) {
+        config.__retryCount += 1;
+        return new Promise((resolve) => setTimeout(resolve, 800)).then(() => api.request(config));
+      }
+    }
+
     const url = error.config?.url || 'unknown';
-    const method = error.config?.method?.toUpperCase() || 'GET';
     const baseUrl = api.defaults.baseURL?.replace('/api', '') || 'http://localhost:9002';
     const fullUrl = `${api.defaults.baseURL}${url}`;
     

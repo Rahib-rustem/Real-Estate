@@ -1,7 +1,7 @@
 # Public App - Critical Tasks
 
 **Priority:** CRITICAL
-**Last Updated:** January 21, 2026
+**Last Updated:** January 22, 2026
 
 ---
 
@@ -13,52 +13,16 @@ These are critical Public App tasks that must be completed for production readin
 ## Tasks
 
 ### 1. Password Change Functionality
-**Status:** NOT WORKING
-**Impact:** Users cannot change/update passwords
+**Status:** RESOLVED (OTP-ONLY AUTH)
+**Impact:** No password flow by design
 
-**Problem:**
-- Password change form exists in cabinet page
-- Form shows TODO comment - backend not connected
-- Security risk if users cannot change compromised passwords
+**Decision:**
+- Public users authenticate via OTP only
+- Password change UI removed from cabinet page
+- No password change endpoint required for public app
 
 **Location:**
 - `apps/public/src/app/cabinet/page.tsx`
-
-**Current Code (needs fix):**
-```typescript
-// TODO: Password change API call when backend endpoint is ready
-```
-
-**Action Required:**
-- [ ] Create API function for password change
-- [ ] Connect form submission to API
-- [ ] Add proper error handling
-- [ ] Show success/failure feedback
-
-**Implementation:**
-```typescript
-// In lib/api.ts or similar
-export const changePassword = async (currentPassword: string, newPassword: string) => {
-  return api.post('/auth/change-password', { currentPassword, newPassword });
-};
-
-// In cabinet page
-const handlePasswordChange = async () => {
-  try {
-    await changePassword(currentPassword, newPassword);
-    toast.success('Password changed successfully');
-  } catch (error) {
-    toast.error('Failed to change password');
-  }
-};
-```
-
-**Acceptance Criteria:**
-- [ ] User can enter current and new password
-- [ ] Validation for password strength
-- [ ] Success message on completion
-- [ ] Error message on failure
-- [ ] User remains logged in after change
 
 ---
 
@@ -194,7 +158,7 @@ export default function GlobalError({
 
 ## Completion Checklist
 
-- [ ] Password change working end-to-end
+- [x] OTP-only auth in cabinet (no password change UI)
 - [ ] Transaction history shows real data
 - [ ] Error boundaries implemented
 - [ ] Auth flow tested thoroughly

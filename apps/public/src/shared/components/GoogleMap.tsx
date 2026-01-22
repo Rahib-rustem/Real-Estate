@@ -414,11 +414,8 @@ export function GoogleMap({
 
   if (isLoading) {
     return (
-      <div className={`w-full ${height} border-2 border-gray-200 rounded-xl overflow-hidden bg-gray-100 flex items-center justify-center ${className}`}>
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="text-sm text-gray-500 mt-2">Xəritə yüklənir...</p>
-        </div>
+      <div className={`w-full ${height} border-2 border-gray-200 rounded-xl overflow-hidden bg-gray-100 ${className}`}>
+        <div className="w-full h-full animate-pulse bg-gray-200"></div>
       </div>
     );
   }
@@ -431,4 +428,3 @@ export function GoogleMap({
     />
   );
 }
-

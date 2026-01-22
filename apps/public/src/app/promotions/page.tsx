@@ -4,7 +4,30 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { getMyTransactions, Transaction, isLoggedIn } from '@/shared/libs/api';
+import { getTransactionStatusBadgeProps } from '@/shared/utils/transactions';
 import { useRouter } from 'next/navigation';
+
+function PromotionsSkeleton() {
+  return (
+    <div className="min-h-screen bg-gray-50 py-8">
+      <div className="container mx-auto px-4 max-w-6xl">
+        <div className="mb-8">
+          <div className="h-8 w-64 bg-gray-200 rounded animate-pulse mb-2"></div>
+          <div className="h-4 w-80 bg-gray-200 rounded animate-pulse"></div>
+        </div>
+        <div className="space-y-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="bg-white rounded-lg shadow-sm overflow-hidden p-6">
+              <div className="h-5 w-48 bg-gray-200 rounded animate-pulse mb-3"></div>
+              <div className="h-4 w-64 bg-gray-200 rounded animate-pulse mb-4"></div>
+              <div className="h-24 bg-gray-200 rounded animate-pulse"></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function PromotionsPage() {
   const router = useRouter();
@@ -33,15 +56,7 @@ export default function PromotionsPage() {
   };
 
   const getStatusBadge = (status: string) => {
-    const badges: Record<string, { text: string; color: string }> = {
-      COMPLETED: { text: 'Tamamlandı', color: 'bg-green-100 text-green-800' },
-      PENDING: { text: 'Gözləyir', color: 'bg-yellow-100 text-yellow-800' },
-      FAILED: { text: 'Uğursuz', color: 'bg-red-100 text-red-800' },
-      REFUNDED: { text: 'Geri qaytarıldı', color: 'bg-gray-100 text-gray-800' },
-    };
-
-    const badge = badges[status] || { text: status, color: 'bg-gray-100 text-gray-800' };
-
+    const badge = getTransactionStatusBadgeProps(status);
     return (
       <span className={`px-2 py-1 text-xs font-medium rounded-full ${badge.color}`}>
         {badge.text}
@@ -70,15 +85,7 @@ export default function PromotionsPage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 py-8">
-        <div className="container mx-auto px-4">
-          <div className="flex justify-center items-center py-20">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          </div>
-        </div>
-      </div>
-    );
+    return <PromotionsSkeleton />;
   }
 
   return (

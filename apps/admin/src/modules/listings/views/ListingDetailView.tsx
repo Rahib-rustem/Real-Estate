@@ -5,7 +5,7 @@ import { ListingResponse, ListingStatus } from '@apartments/shared';
 import { usePermissions } from '../../../shared/hooks/usePermissions';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, Input, Modal, Alert, ApproveIcon, RejectIcon, ArrowLeftIcon } from '../../../shared/components';
+import { PageHeader, Button, Badge, Card, Input, Modal, Alert, Skeleton, ApproveIcon, RejectIcon, ArrowLeftIcon } from '../../../shared/components';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 
 export function ListingDetailView() {
@@ -109,11 +109,14 @@ export function ListingDetailView() {
       <div className="p-6 space-y-6">
         <PageHeader title={t('listings.listingDetails')} />
         <Card>
-          <div className="p-6">
-            <div className="animate-pulse space-y-4">
-              <div className="h-8 bg-gray-200 rounded w-1/3"></div>
-              <div className="h-4 bg-gray-200 rounded w-2/3"></div>
-              <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+          <div className="p-6 space-y-4">
+            <Skeleton variant="text" width="35%" height={28} />
+            <Skeleton variant="text" width="60%" height={18} />
+            <Skeleton variant="text" width="45%" height={18} />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} variant="rectangular" width="100%" height={120} />
+              ))}
             </div>
           </div>
         </Card>

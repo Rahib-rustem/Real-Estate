@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { useI18n } from '../contexts/I18nContext';
+import { Skeleton } from './Skeleton';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -30,7 +31,12 @@ export function ProtectedRoute({ children, requireSuperAdmin = false, requiredPe
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">{t('common.loading')}</div>
+        <div className="w-full max-w-md p-6">
+          <Skeleton variant="text" width="60%" height={24} className="mb-4" />
+          <Skeleton variant="text" width="100%" height={16} className="mb-2" />
+          <Skeleton variant="text" width="100%" height={16} className="mb-2" />
+          <Skeleton variant="text" width="80%" height={16} />
+        </div>
       </div>
     );
   }
@@ -45,7 +51,12 @@ export function ProtectedRoute({ children, requireSuperAdmin = false, requiredPe
   if (requiredPermission && !isSuperAdmin && permissionsLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">{t('common.loading')}</div>
+        <div className="w-full max-w-md p-6">
+          <Skeleton variant="text" width="60%" height={24} className="mb-4" />
+          <Skeleton variant="text" width="100%" height={16} className="mb-2" />
+          <Skeleton variant="text" width="100%" height={16} className="mb-2" />
+          <Skeleton variant="text" width="80%" height={16} />
+        </div>
       </div>
     );
   }

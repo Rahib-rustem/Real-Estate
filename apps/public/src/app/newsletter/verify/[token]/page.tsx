@@ -47,9 +47,9 @@ export default function NewsletterVerifyPage() {
       <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center">
         {status === 'loading' && (
           <>
-            <div className="inline-block animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mb-4"></div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Təsdiqlənir...</h1>
-            <p className="text-gray-600">Zəhmət olmasa gözləyin</p>
+            <div className="w-16 h-16 bg-gray-200 rounded-full animate-pulse mx-auto mb-4"></div>
+            <div className="h-6 w-40 bg-gray-200 rounded animate-pulse mx-auto mb-3"></div>
+            <div className="h-4 w-56 bg-gray-200 rounded animate-pulse mx-auto"></div>
           </>
         )}
 
@@ -87,4 +87,3 @@ export default function NewsletterVerifyPage() {
     </div>
   );
 }
-

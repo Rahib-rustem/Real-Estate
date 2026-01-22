@@ -4,7 +4,7 @@ import { useAuth } from '../shared/contexts/AuthContext';
 import { useToast } from '../shared/contexts/ToastContext';
 import { useI18n } from '../shared/contexts/I18nContext';
 import * as api from '../lib/api';
-import { Alert, Button, Card, Input } from '../shared/components';
+import { Alert, Button, Card, Input, Skeleton } from '../shared/components';
 import { getApiErrorMessage } from '../shared/utils/apiError';
 
 export function Login() {
@@ -39,7 +39,13 @@ export function Login() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-gray-600">{t('common.loading')}</div>
+        <Card className="w-full max-w-md p-6">
+          <Skeleton variant="text" width="60%" height={24} className="mb-4" />
+          <Skeleton variant="text" width="100%" height={16} className="mb-3" />
+          <Skeleton variant="text" width="100%" height={40} className="mb-3" />
+          <Skeleton variant="text" width="100%" height={40} className="mb-6" />
+          <Skeleton variant="text" width="40%" height={36} />
+        </Card>
       </div>
     );
   }
