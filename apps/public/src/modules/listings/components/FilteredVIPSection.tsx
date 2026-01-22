@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
+import Link from 'next/link';
 import { getListings } from '@/shared/libs/api';
 import { ListingResponse, ListingFilters } from '@apartments/shared';
-import { Carousel } from '@/shared/components/carousel';
 import { ListingCard } from '@/shared/components/listings';
 import { buildApiFilters } from '../utils/buildApiFilters';
 import { FilterState } from '../types';
@@ -16,7 +16,8 @@ interface FilteredVIPSectionProps {
 /**
  * FilteredVIPSection Component
  * Displays VIP listings that match current search filters
- * Only shown when filters are applied (not on homepage)
+ * Only shown when filters are applied (homepage with filters)
+ * Responsive grid: xs 2, sm 3, md 4, lg 4
  */
 export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSectionProps) {
   const [listings, setListings] = useState<ListingResponse[]>([]);
@@ -30,16 +31,11 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
     async function loadVIPListings() {
       try {
         setLoading(true);
-        // Build filters with promotion type filter for VIP
         const apiFilters: ListingFilters = {
           ...buildApiFilters(filter, listingTypeFilter, 1),
-          limit: 8, // Limit to 8 VIP listings
+          limit: 8,
         };
-
-        // Get all listings and filter for VIP
         const response = await getListings(apiFilters);
-        
-        // Filter for VIP listings (top_placement promotion)
         const vipListings = response.data.filter((listing) =>
           listing.promotions?.some(
             (promo) =>
@@ -49,7 +45,6 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
               new Date(promo.endAt) > new Date()
           )
         );
-
         setListings(vipListings.slice(0, 8));
       } catch (error) {
         console.error('Failed to load VIP listings:', error);
@@ -62,18 +57,24 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
     loadVIPListings();
   }, [filter, listingTypeFilter]);
 
-  // Don't render if no VIP listings
   if (loading) {
     return (
       <section className="py-6 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between mb-4">
-            <div className="h-7 w-32 bg-gray-200 rounded animate-pulse"></div>
-            <div className="h-6 w-20 bg-gray-200 rounded animate-pulse"></div>
+            <div className="h-7 w-32 bg-gray-200 rounded animate-pulse" />
+            <div className="h-6 w-20 bg-gray-200 rounded animate-pulse" />
           </div>
-          <div className="flex gap-4 overflow-hidden">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="flex-shrink-0 w-[280px] h-80 bg-white rounded-lg animate-pulse"></div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div key={i} className="w-full min-w-0 bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <div className="bg-gray-200 animate-pulse" style={{ aspectRatio: '4/3' }} />
+                <div className="p-4 sm:p-5 space-y-3">
+                  <div className="h-6 w-3/4 bg-gray-200 rounded animate-pulse" />
+                  <div className="h-5 w-full bg-gray-200 rounded animate-pulse" />
+                  <div className="h-4 w-2/3 bg-gray-200 rounded animate-pulse" />
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -85,7 +86,6 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
     return null;
   }
 
-  // Build view more link with current filters
   const viewMoreParams = new URLSearchParams();
   viewMoreParams.set('promotion', 'vip');
   if (filter.cities && filter.cities.length > 0) {
@@ -98,19 +98,31 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
   if (filter.propertyCategory) viewMoreParams.set('propertyCategory', filter.propertyCategory);
 
   return (
-    <div className="bg-gray-50 border-b border-gray-200">
-      <Carousel
-        title="VIP Elanlar"
-        viewMoreLink={`/listings?${viewMoreParams.toString()}`}
-        viewMoreText="Daha çox"
-      >
-        {listings.map((listing) => (
-          <div key={listing.id} className="flex-shrink-0 w-[280px] sm:w-[300px]">
-            <ListingCard listing={listing} />
-          </div>
-        ))}
-      </Carousel>
-    </div>
+    <section className="py-6 bg-gray-50 border-b border-gray-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <h2 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-vip-start to-vip-end bg-clip-text text-transparent">
+            VIP Elanlar
+          </h2>
+          <Link
+            href={`/listings?${viewMoreParams.toString()}`}
+            className="inline-flex items-center gap-1.5 text-vip-text hover:text-vip-start font-semibold text-sm transition-colors"
+          >
+            Daha çox
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+        </div>
+        <div className="h-1 w-20 rounded-full bg-gradient-vip mb-6" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
+          {listings.map((listing) => (
+            <div key={listing.id} className="w-full min-w-0 h-full">
+              <ListingCard listing={listing} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
-

@@ -117,5 +117,14 @@ a {
     color: var(--marked-text);
     font-weight: 600;
   }
+
+  /* Hide scrollbar for horizontal scroll sections (mobile/tablet) */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
 }
 

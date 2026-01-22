@@ -17,7 +17,7 @@ function HomePageSkeleton() {
           {[0, 1, 2].map((section) => (
             <div key={section} className="bg-white rounded-xl p-6 shadow-sm">
               <div className="h-6 w-48 bg-gray-200 rounded animate-pulse mb-4"></div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {[0, 1, 2, 3].map((i) => (
                   <div key={i} className="h-56 bg-gray-200 rounded-lg animate-pulse"></div>
                 ))}

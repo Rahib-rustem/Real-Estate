@@ -68,9 +68,11 @@ export const ListingGrid = ({
           <div className="flex items-center justify-between mb-6">
             <div className="h-8 w-48 bg-gray-200 rounded animate-pulse" />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {Array.from({ length: 20 }).map((_, index) => (
-              <ListingCardSkeleton key={`skeleton-${index}`} />
+              <div key={`skeleton-${index}`} className="w-full min-w-0 h-full">
+                <ListingCardSkeleton />
+              </div>
             ))}
           </div>
         </>
@@ -103,18 +105,20 @@ export const ListingGrid = ({
 
           <div className={
             viewMode === 'grid'
-              ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'
+              ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4'
               : 'flex flex-col gap-4'
           }>
             {displayListings.map((listing) => (
-              <div key={listing.id} className={viewMode === 'list' ? 'w-full' : ''}>
+              <div key={listing.id} className={viewMode === 'list' ? 'w-full' : 'w-full min-w-0 h-full'}>
                 <ListingCard listing={listing} />
               </div>
             ))}
             {loadingMore && (
               <>
                 {Array.from({ length: 4 }).map((_, index) => (
-                  <ListingCardSkeleton key={`skeleton-more-${index}`} />
+                  <div key={`skeleton-more-${index}`} className="w-full min-w-0 h-full">
+                    <ListingCardSkeleton />
+                  </div>
                 ))}
               </>
             )}

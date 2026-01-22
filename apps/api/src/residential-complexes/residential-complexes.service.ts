@@ -42,7 +42,8 @@ export class ResidentialComplexesService {
       take: limit,
     });
 
-    return complexes;
+    // Shuffle – each request returns different order when multiple exist
+    return [...complexes].sort(() => Math.random() - 0.5);
   }
 
   async findOne(id: string): Promise<ResidentialComplex | null> {

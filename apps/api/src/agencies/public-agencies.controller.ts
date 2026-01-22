@@ -74,9 +74,12 @@ export class PublicAgenciesController {
     // Transform to ListingResponse format
     const allListings = await Promise.all(listings.map((listing) => this.listingsService.toResponse(listing)));
 
+    // Shuffle – each request returns different order when multiple exist
+    const shuffled = [...allListings].sort(() => Math.random() - 0.5);
+
     return {
-      data: allListings,
-      total: allListings.length,
+      data: shuffled,
+      total: shuffled.length,
       page: 1,
       limit: 12,
       totalPages: 1,

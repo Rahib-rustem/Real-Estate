@@ -98,10 +98,10 @@ export function ListingCard({ listing }: ListingCardProps) {
   };
 
   return (
-    <Link href={`/listings/${listing.id}`} className="block">
-      <div className={getCardClasses()}>
-        {/* Image Container */}
-        <div className="relative w-full bg-gray-100 overflow-hidden" style={{ aspectRatio: '4/3', minHeight: '200px' }}>
+    <Link href={`/listings/${listing.id}`} className="block h-full">
+      <div className={`${getCardClasses()} h-full flex flex-col`}>
+        {/* Image: shorter on mobile (3/2), 4/3 on tablet+ */}
+        <div className="relative w-full flex-shrink-0 bg-gray-100 overflow-hidden aspect-[3/2] sm:aspect-[4/3]">
           {primaryMedia ? (
             <Image
               src={primaryMedia.url}
@@ -181,32 +181,34 @@ export function ListingCard({ listing }: ListingCardProps) {
           }`} />
         )}
 
-        {/* Content */}
-        <div className="p-4">
-          {/* Price - First */}
-          <div className="mb-2">
-            <span className="text-2xl font-bold text-gray-900">{formattedPrice}</span>
+        {/* Content - flex-1 for equal height cards */}
+        <div className="flex-1 flex flex-col min-h-0 p-3 sm:p-4">
+          {/* Price - First: responsive (mobile 16px → tablet 18px → desktop 20px) */}
+          <div className="mb-1.5 sm:mb-2 flex-shrink-0">
+            <span className="text-base sm:text-lg md:text-xl font-bold text-gray-900">{formattedPrice}</span>
             {rentalPeriod && (
-              <span className="text-sm text-gray-600 ml-1">/{rentalPeriod}</span>
+              <span className="text-xs sm:text-sm text-gray-600 ml-1">/{rentalPeriod}</span>
             )}
           </div>
 
-          {/* Address */}
-          <div className="text-sm text-gray-900 mb-2">
+          {/* Address - mobile: single line + ... */}
+          <div className="text-xs sm:text-sm text-gray-900 mb-1.5 sm:mb-2 min-w-0 line-clamp-1 sm:line-clamp-none">
             {listing.address?.city}
             {listing.address?.district && `, ${listing.address.district}`}
           </div>
 
-          {/* Features: "3 otaqlı • 125 m² • 12/20 mərtəbə" */}
+          {/* Features - mobile: single line + ... */}
           {features.length > 0 && (
-            <div className="text-sm text-gray-700 mb-3">
+            <div className="text-xs sm:text-sm text-gray-700 mb-2 sm:mb-3 min-w-0 line-clamp-1 sm:line-clamp-none">
               {features.join(' • ')}
             </div>
           )}
 
-          {/* Bottom Time: "Bakı, bugün 11:40" */}
-          <div className="text-xs text-gray-500 pt-3 border-t border-gray-100">
-            {listing.address?.city}, {formatDate(new Date(listing.createdAt))}
+          {/* Bottom Time: "Bakı, bugün 11:40" - push to bottom for equal height */}
+          <div className="mt-auto pt-2 sm:pt-3 border-t border-gray-100 flex-shrink-0">
+            <span className="text-[11px] sm:text-xs text-gray-500">
+              {listing.address?.city}, {formatDate(new Date(listing.createdAt))}
+            </span>
           </div>
 
           {/* Rejection Reason - Show if listing is rejected */}
