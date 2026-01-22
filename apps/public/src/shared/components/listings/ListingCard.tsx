@@ -82,23 +82,23 @@ export function ListingCard({ listing }: ListingCardProps) {
     features.push(`${listing.propertyDetails.floor} mərtəbə`);
   }
 
-  // Determine card styling based on promotion type
+  // Determine card styling based on promotion type (no hover shadow/scale)
   const getCardClasses = () => {
-    const baseClasses = "rounded-lg overflow-hidden transition-all duration-300";
+    const baseClasses = "rounded-lg overflow-hidden";
 
     if (isTopPlacement) {
-      return `${baseClasses} bg-white shadow-vip hover:shadow-vip border-2 border-transparent hover:border-vip-start`;
+      return `${baseClasses} bg-white shadow-vip border-2 border-transparent`;
     } else if (isFeatured) {
-      return `${baseClasses} bg-white shadow-premium hover:shadow-premium border-2 border-transparent hover:border-premium-start`;
+      return `${baseClasses} bg-white shadow-premium border-2 border-transparent`;
     } else if (isHighlight) {
-      return `${baseClasses} bg-white shadow-marked hover:shadow-marked border-2 border-transparent hover:border-marked-start`;
+      return `${baseClasses} bg-white shadow-marked border-2 border-transparent`;
     } else {
-      return `${baseClasses} bg-white shadow-card hover:shadow-card-hover`;
+      return `${baseClasses} bg-white shadow-card`;
     }
   };
 
   return (
-    <Link href={`/listings/${listing.id}`} className="group block">
+    <Link href={`/listings/${listing.id}`} className="block">
       <div className={getCardClasses()}>
         {/* Image Container */}
         <div className="relative w-full bg-gray-100 overflow-hidden" style={{ aspectRatio: '4/3', minHeight: '200px' }}>
@@ -107,7 +107,7 @@ export function ListingCard({ listing }: ListingCardProps) {
               src={primaryMedia.url}
               alt={listing.title || 'Listing image'}
               fill
-              className="object-cover group-hover:scale-105 transition-transform duration-300"
+              className="object-cover"
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
               unoptimized
             />

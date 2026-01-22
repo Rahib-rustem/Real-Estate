@@ -23,12 +23,12 @@ import { cn } from '@/design-system/utils';
 const selectVariants = cva(
   [
     'w-full rounded-lg border bg-white',
-    'px-4 py-3 pr-12',
+    'px-4 py-3',
     'text-body-md text-gray-900',
     'transition-all duration-200',
     'focus:outline-none focus:ring-2 focus:ring-offset-0',
     'disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500',
-    'appearance-none cursor-pointer',
+    'cursor-pointer',
   ],
   {
     variants: {
@@ -48,9 +48,9 @@ const selectVariants = cva(
         ],
       },
       size: {
-        sm: 'h-9 text-sm px-3 pr-10',
-        md: 'h-11 text-base px-4 pr-12',
-        lg: 'h-13 text-lg px-5 pr-14',
+        sm: 'h-9 text-sm px-3',
+        md: 'h-11 text-base px-4',
+        lg: 'h-13 text-lg px-5',
       },
     },
     defaultVariants: {
@@ -129,9 +129,6 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     const hasError = !!error;
     const currentVariant = hasError ? 'error' : variant;
 
-    // Icon size based on select size
-    const iconSize = size === 'sm' ? 16 : size === 'lg' ? 24 : 20;
-
     return (
       <div className={cn('w-full', containerClassName)}>
         {/* Label */}
@@ -145,9 +142,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           </label>
         )}
 
-        {/* Select Container */}
+        {/* Select Container - native arrow only, no custom overlay */}
         <div className="relative">
-          {/* Select */}
           <select
             ref={ref}
             id={selectId}
@@ -185,28 +181,6 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               </option>
             ))}
           </select>
-
-          {/* Dropdown Arrow Icon */}
-          <div
-            className={cn(
-              'absolute top-1/2 -translate-y-1/2 pointer-events-none z-10',
-              size === 'sm' ? 'right-3' : size === 'lg' ? 'right-5' : 'right-4',
-              disabled ? 'text-gray-400' : 'text-gray-600'
-            )}
-          >
-            <svg
-              width={iconSize}
-              height={iconSize}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </div>
         </div>
 
         {/* Error Message */}
