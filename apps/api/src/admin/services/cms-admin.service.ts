@@ -84,7 +84,9 @@ export class CmsAdminService {
     });
 
     if (!page) {
-      throw new NotFoundException('Page not found');
+      // Page not found - this is expected for non-existent slugs
+      // Throw NotFoundException which will return 404 to client
+      throw new NotFoundException(`CMS page with slug "${slug}" not found`);
     }
 
     // Increment view count

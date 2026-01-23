@@ -38,14 +38,14 @@ function ComplexCard({ complex }: { complex: ResidentialComplex }) {
         </div>
 
         <div className="flex-1 flex flex-col min-h-0 p-3 sm:p-4 md:p-5">
-          {/* Price: mobile 16px → tablet 18px → desktop 20px */}
-          <p className="text-base sm:text-lg md:text-xl font-bold text-gray-900 mb-1 sm:mb-1.5 flex-shrink-0">{priceText}</p>
+          {/* Price: slightly reduced (mobile 14px → tablet 16px → desktop 18px) */}
+          <p className="text-sm sm:text-base md:text-lg font-bold text-gray-900 mb-1 sm:mb-1.5 flex-shrink-0">{priceText}</p>
           {/* Name: mobile single line + ..., tablet+ 2 lines */}
-          <h3 className="text-sm sm:text-base font-semibold text-gray-800 mb-2 sm:mb-3 min-w-0 line-clamp-1 sm:line-clamp-2">
+          <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mb-1.5 sm:mb-2 min-w-0 line-clamp-1 sm:line-clamp-2">
             {complex.nameAz || complex.name}
           </h3>
 
-          <div className="space-y-1 sm:space-y-1.5 text-xs sm:text-sm text-gray-600 min-w-0 flex-1">
+          <div className="space-y-1 sm:space-y-1.5 text-[11px] sm:text-xs text-gray-600 min-w-0 flex-1">
             {complex.developerName && (
               <div className="flex items-center gap-2 min-w-0">
                 <svg className="flex-shrink-0 w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
@@ -92,11 +92,11 @@ function ComplexCardSkeleton() {
   return (
     <div className="w-full min-w-0 h-full bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm flex flex-col">
       <div className="w-full flex-shrink-0 bg-gray-200 animate-pulse aspect-[3/2] sm:aspect-[4/3]" />
-      <div className="flex-1 flex flex-col min-h-0 p-3 sm:p-4 md:p-5 space-y-2 sm:space-y-3">
-        <div className="h-4 sm:h-5 w-3/4 bg-gray-200 rounded animate-pulse flex-shrink-0" />
-        <div className="h-3 sm:h-4 w-full bg-gray-200 rounded animate-pulse" />
-        <div className="h-3 w-2/3 bg-gray-200 rounded animate-pulse" />
-        <div className="h-3 w-1/2 bg-gray-200 rounded animate-pulse" />
+      <div className="flex-1 flex flex-col min-h-0 p-3 sm:p-4 md:p-5 space-y-1.5 sm:space-y-2">
+        <div className="h-3.5 sm:h-4 w-3/4 bg-gray-200 rounded animate-pulse flex-shrink-0" />
+        <div className="h-2.5 sm:h-3 w-full bg-gray-200 rounded animate-pulse" />
+        <div className="h-2.5 sm:h-3 w-2/3 bg-gray-200 rounded animate-pulse" />
+        <div className="h-2.5 sm:h-3 w-1/2 bg-gray-200 rounded animate-pulse" />
       </div>
     </div>
   );
@@ -115,7 +115,7 @@ export function ResidentialComplexes() {
     async function loadComplexes() {
       try {
         setLoading(true);
-        const data = await getFeaturedResidentialComplexes(12);
+        const data = await getFeaturedResidentialComplexes(); // dynamic count, random from API
         setComplexes(shuffle(data));
       } catch (error) {
         console.error('Failed to load residential complexes:', error);
@@ -129,10 +129,10 @@ export function ResidentialComplexes() {
 
   if (loading) {
     return (
-      <section className="py-10 sm:py-12 bg-white">
+      <section className="py-6 sm:py-8 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-            <div className="h-8 w-56 bg-gray-200 rounded-lg animate-pulse" />
+          <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
+            <div className="h-7 w-48 sm:w-56 bg-gray-200 rounded-lg animate-pulse" />
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
             {Array.from({ length: count }).map((_, i) => (
@@ -149,16 +149,16 @@ export function ResidentialComplexes() {
   if (complexes.length === 0) return null;
 
   return (
-    <section className="py-10 sm:py-12 bg-white">
+    <section className="py-6 sm:py-8 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">Yaşayış kompleksləri</h2>
+        <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 min-w-0 truncate">Yaşayış kompleksləri</h2>
           <Link
             href="/complexes"
-            className="inline-flex items-center gap-1.5 text-primary-600 hover:text-primary-700 font-semibold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded"
+            className="flex-shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-primary-600 hover:text-primary-700 font-semibold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded"
           >
             Daha çox
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </Link>

@@ -134,20 +134,19 @@ export function ListingCard({ listing }: ListingCardProps) {
               e.preventDefault();
               toggleFavorite(listing);
             }}
-            className="absolute top-2 left-2 p-2 rounded-full bg-white/90 hover:bg-white shadow z-10"
+            className={`absolute top-2 left-2 p-1.5 sm:p-2 rounded-full bg-white/90 hover:bg-white shadow z-10 ${favorite ? 'text-red-400 sm:text-red-600' : 'text-gray-400 sm:text-gray-700'}`}
             aria-label="Favoritə əlavə et"
           >
             <svg
-              className="w-5 h-5"
-              fill={favorite ? '#ef4444' : 'none'}
-              stroke={favorite ? '#ef4444' : '#374151'}
+              className="w-4 h-4 sm:w-5 sm:h-5"
+              fill={favorite ? 'currentColor' : 'none'}
+              stroke="currentColor"
               viewBox="0 0 24 24"
             >
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={2}
-                stroke={favorite ? '#ef4444' : '#374151'}
                 d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 21.682 4.318 12.682a4.5 4.5 0 010-6.364z"
               />
             </svg>
@@ -157,15 +156,15 @@ export function ListingCard({ listing }: ListingCardProps) {
           {isFeatured && !isTopPlacement && <PromotionBadge type="featured" position="top-right" />}
           {isHighlight && !isTopPlacement && !isFeatured && <PromotionBadge type="highlight" position="top-right" />}
 
-          {/* Other Badges (Kompleks, Agentlik) - stacked below promotion badge if present */}
-          <div className={`absolute ${(isTopPlacement || isFeatured || isHighlight) ? 'top-14' : 'top-2'} right-2 flex flex-col gap-1 z-10`}>
+          {/* Other Badges (Kompleks, Agentlik) - stacked below promotion badge if present; smaller on mobile */}
+          <div className={`absolute ${(isTopPlacement || isFeatured || isHighlight) ? 'top-14' : 'top-2'} right-2 flex flex-col gap-0.5 sm:gap-1 z-10`}>
             {isFromComplex && (
-              <div className="bg-green-600 text-white px-2 py-1 rounded text-xs font-medium">
+              <div className="bg-green-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded text-[10px] sm:text-xs font-medium">
                 Kompleks
               </div>
             )}
             {isAgencyListing && !isFromComplex && (
-              <div className="bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium">
+              <div className="bg-blue-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded text-[10px] sm:text-xs font-medium">
                 Agentlik
               </div>
             )}
@@ -183,30 +182,30 @@ export function ListingCard({ listing }: ListingCardProps) {
 
         {/* Content - flex-1 for equal height cards */}
         <div className="flex-1 flex flex-col min-h-0 p-3 sm:p-4">
-          {/* Price - First: responsive (mobile 16px → tablet 18px → desktop 20px) */}
-          <div className="mb-1.5 sm:mb-2 flex-shrink-0">
-            <span className="text-base sm:text-lg md:text-xl font-bold text-gray-900">{formattedPrice}</span>
+          {/* Price - slightly reduced (mobile 14px → tablet 16px → desktop 18px) */}
+          <div className="mb-1 sm:mb-1.5 flex-shrink-0">
+            <span className="text-sm sm:text-base md:text-lg font-bold text-gray-900">{formattedPrice}</span>
             {rentalPeriod && (
-              <span className="text-xs sm:text-sm text-gray-600 ml-1">/{rentalPeriod}</span>
+              <span className="text-[11px] sm:text-xs text-gray-600 ml-1">/{rentalPeriod}</span>
             )}
           </div>
 
           {/* Address - mobile: single line + ... */}
-          <div className="text-xs sm:text-sm text-gray-900 mb-1.5 sm:mb-2 min-w-0 line-clamp-1 sm:line-clamp-none">
+          <div className="text-[11px] sm:text-xs text-gray-900 mb-1 sm:mb-1.5 min-w-0 line-clamp-1 sm:line-clamp-none">
             {listing.address?.city}
             {listing.address?.district && `, ${listing.address.district}`}
           </div>
 
           {/* Features - mobile: single line + ... */}
           {features.length > 0 && (
-            <div className="text-xs sm:text-sm text-gray-700 mb-2 sm:mb-3 min-w-0 line-clamp-1 sm:line-clamp-none">
+            <div className="text-[11px] sm:text-xs text-gray-700 mb-1.5 sm:mb-2 min-w-0 line-clamp-1 sm:line-clamp-none">
               {features.join(' • ')}
             </div>
           )}
 
           {/* Bottom Time: "Bakı, bugün 11:40" - push to bottom for equal height */}
-          <div className="mt-auto pt-2 sm:pt-3 border-t border-gray-100 flex-shrink-0">
-            <span className="text-[11px] sm:text-xs text-gray-500">
+          <div className="mt-auto pt-1.5 sm:pt-2 border-t border-gray-100 flex-shrink-0">
+            <span className="text-[10px] sm:text-[11px] text-gray-500">
               {listing.address?.city}, {formatDate(new Date(listing.createdAt))}
             </span>
           </div>

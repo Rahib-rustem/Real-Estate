@@ -59,7 +59,7 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
 
   if (loading) {
     return (
-      <section className="py-6 bg-gray-50">
+      <section className="py-5 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between mb-4">
             <div className="h-7 w-32 bg-gray-200 rounded animate-pulse" />
@@ -98,18 +98,18 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
   if (filter.propertyCategory) viewMoreParams.set('propertyCategory', filter.propertyCategory);
 
   return (
-    <section className="py-6 bg-gray-50 border-b border-gray-200">
+    <section className="py-5 bg-gray-50 border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-          <h2 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-vip-start to-vip-end bg-clip-text text-transparent">
+        <div className="flex flex-row items-center justify-between gap-3 mb-6">
+          <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-vip-start to-vip-end bg-clip-text text-transparent min-w-0 truncate">
             VIP Elanlar
           </h2>
           <Link
             href={`/listings?${viewMoreParams.toString()}`}
-            className="inline-flex items-center gap-1.5 text-vip-text hover:text-vip-start font-semibold text-sm transition-colors"
+            className="flex-shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-vip-text hover:text-vip-start font-semibold text-sm transition-colors"
           >
             Daha çox
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </Link>

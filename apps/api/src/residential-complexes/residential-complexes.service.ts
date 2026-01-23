@@ -31,18 +31,20 @@ export class ResidentialComplexesService {
     return complexes;
   }
 
-  async findFeatured(limit: number = 12): Promise<ResidentialComplex[]> {
-    const complexes = await this.residentialComplexesRepository.find({
-      where: { status: 'active' },
-      order: {
-        isFeatured: 'DESC',
-        listingCount: 'DESC',
-        viewCount: 'DESC',
-      },
-      take: limit,
-    });
+  async findFeatured(cap?: number): Promise<ResidentialComplex[]> {
+    const qb = this.residentialComplexesRepository
+      .createQueryBuilder('complex')
+      .where('complex.status = :status', { status: 'active' })
+      .orderBy('complex.isFeatured', 'DESC')
+      .addOrderBy('complex.listingCount', 'DESC')
+      .addOrderBy('complex.viewCount', 'DESC');
 
-    // Shuffle – each request returns different order when multiple exist
+    if (cap != null && cap > 0) {
+      qb.take(cap);
+    }
+    const complexes = await qb.getMany();
+
+    // Shuffle – each request returns different order; count is dynamic (from DB)
     return [...complexes].sort(() => Math.random() - 0.5);
   }
 

@@ -36,10 +36,10 @@ export function PremiumListings() {
 
   if (loading) {
     return (
-      <section className="py-10 sm:py-12 bg-white">
+      <section className="py-6 sm:py-8 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-            <div className="h-8 w-48 bg-gray-200 rounded-lg animate-pulse" />
+          <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
+            <div className="h-7 w-40 sm:w-48 bg-gray-200 rounded-lg animate-pulse" />
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
@@ -63,21 +63,21 @@ export function PremiumListings() {
   return (
     <section className="py-10 sm:py-12 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-          <h2 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-premium-start to-premium-end bg-clip-text text-transparent">
+        <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
+          <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-premium-start to-premium-end bg-clip-text text-transparent min-w-0 truncate">
             Premium Elanlar
           </h2>
           <Link
             href="/listings?promotion=premium"
-            className="inline-flex items-center gap-1.5 text-premium-text hover:text-premium-start font-semibold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-premium-start focus:ring-offset-2 rounded"
+            className="flex-shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-premium-text hover:text-premium-start font-semibold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-premium-start focus:ring-offset-2 rounded"
           >
             Daha çox
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </Link>
         </div>
-        <div className="h-1 w-20 rounded-full bg-gradient-premium mb-6" />
+        <div className="h-1 w-20 rounded-full bg-gradient-premium mb-4 sm:mb-5" />
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
           {listings.map((listing) => (

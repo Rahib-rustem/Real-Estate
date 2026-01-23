@@ -36,6 +36,14 @@ const RESERVED_ROUTES = [
   'newsletter',
 ];
 
+// Common static file extensions that should not be treated as CMS pages
+const STATIC_FILE_EXTENSIONS = ['.ico', '.json', '.xml', '.txt', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.css', '.js', '.woff', '.woff2', '.ttf', '.eot'];
+
+// Check if a slug looks like a static file
+function isStaticFile(slug: string): boolean {
+  return STATIC_FILE_EXTENSIONS.some(ext => slug.toLowerCase().endsWith(ext));
+}
+
 export default async function CatchAllRoute({
   params,
 }: {
@@ -52,6 +60,12 @@ export default async function CatchAllRoute({
       // Re-export home page for reserved routes
       const HomePageWrapper = (await import('./HomePageWrapper')).default;
       return <HomePageWrapper />;
+    }
+    
+    // Skip static files (favicon.ico, manifest.json, etc.)
+    if (isStaticFile(singleSlug)) {
+      // Return 404 for static files that don't exist
+      notFound();
     }
     
     // Try to fetch as CMS page
@@ -198,7 +212,8 @@ export async function generateMetadata({
   const { slug } = await params;
   
   // Only generate metadata for single-segment paths (potential CMS pages)
-  if (slug.length === 1 && !RESERVED_ROUTES.includes(slug[0])) {
+  // Skip reserved routes and static files
+  if (slug.length === 1 && !RESERVED_ROUTES.includes(slug[0]) && !isStaticFile(slug[0])) {
     try {
       const page = await getCMSPageBySlug(slug[0]);
       

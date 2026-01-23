@@ -53,7 +53,7 @@ export class PublicAgenciesController {
       return { data: [], total: 0, page: 1, limit: 12, totalPages: 0 };
     }
 
-    // Get all published listings from all agency members in a single query
+    // Get all published listings from all agency members (dynamic count, no fixed limit)
     // Bina.az rule: Exclude kompleks listings from agency section (kompleks have their own section)
     const listings = await this.listingsRepository
       .createQueryBuilder('listing')
@@ -68,7 +68,6 @@ export class PublicAgenciesController {
       .andWhere('listing.residentialComplexId IS NULL') // Exclude kompleks listings
       .andWhere('(listing.expiresAt IS NULL OR listing.expiresAt > NOW())') // Exclude expired listings
       .orderBy('listing.createdAt', 'DESC')
-      .take(12) // Limit to 12 listings
       .getMany();
 
     // Transform to ListingResponse format
@@ -81,7 +80,7 @@ export class PublicAgenciesController {
       data: shuffled,
       total: shuffled.length,
       page: 1,
-      limit: 12,
+      limit: shuffled.length,
       totalPages: 1,
     };
   }

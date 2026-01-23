@@ -934,9 +934,11 @@ export async function getResidentialComplexes(): Promise<ResidentialComplex[]> {
   return response.data;
 }
 
-// Get featured residential complexes
-export async function getFeaturedResidentialComplexes(limit: number = 12): Promise<ResidentialComplex[]> {
-  const response = await api.get('/residential-complexes/featured', { params: { limit } });
+// Get featured residential complexes (dynamic count, random order; optional cap)
+export async function getFeaturedResidentialComplexes(limit?: number): Promise<ResidentialComplex[]> {
+  const response = await api.get<ResidentialComplex[]>('/residential-complexes/featured', {
+    params: limit != null ? { limit } : {},
+  });
   return response.data;
 }
 

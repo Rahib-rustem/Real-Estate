@@ -21,11 +21,11 @@ export class ResidentialComplexesController {
 
   @Get('featured')
   @Public()
-  @ApiOperation({ summary: 'Get featured residential complexes (public)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of complexes to return (default: 12)' })
+  @ApiOperation({ summary: 'Get featured residential complexes (public), random order, dynamic count' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Optional cap; if omitted, returns all active (shuffled)' })
   async getFeatured(@Query('limit') limit?: string) {
-    const maxLimit = limit ? parseInt(limit, 10) : 12;
-    return this.residentialComplexesService.findFeatured(maxLimit);
+    const cap = limit ? parseInt(limit, 10) : undefined;
+    return this.residentialComplexesService.findFeatured(cap);
   }
 
   @Get(':id')
