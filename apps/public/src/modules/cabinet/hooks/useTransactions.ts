@@ -91,11 +91,15 @@ export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilte
     mountedRef.current = true;
     let controller: AbortController | null = null;
 
+    // Defer fetch briefly so duplicate effect runs (e.g. useSearchParams re-render,
+    // hydration) are collapsed: first run's timer gets cleared by cleanup before it
+    // fires, so we only fetch once.
+    const DEFER_MS = 50;
     const timer = setTimeout(() => {
       if (!mountedRef.current) return;
       controller = new AbortController();
       loadTransactions(filter || 'all', controller.signal);
-    }, 0);
+    }, DEFER_MS);
 
     return () => {
       mountedRef.current = false;

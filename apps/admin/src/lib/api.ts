@@ -548,6 +548,8 @@ export interface BusinessApplication {
   companyName: string;
   status: 'pending' | 'approved' | 'rejected';
   adminNotes?: string;
+  applicantNote?: string;
+  applicantNoteAt?: string;
   reviewedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -574,8 +576,13 @@ export async function approveBusinessApplication(id: string, adminNotes?: string
   return response.data;
 }
 
-export async function rejectBusinessApplication(id: string, adminNotes?: string): Promise<BusinessApplication> {
-  const response = await api.patch(`/admin/business-applications/${id}/reject`, { adminNotes });
+export async function rejectBusinessApplication(id: string, rejectReason: string): Promise<BusinessApplication> {
+  const response = await api.patch(`/admin/business-applications/${id}/reject`, { rejectReason });
+  return response.data;
+}
+
+export async function sendNoteToApplicant(id: string, note: string): Promise<BusinessApplication> {
+  const response = await api.patch(`/admin/business-applications/${id}/note`, { note });
   return response.data;
 }
 

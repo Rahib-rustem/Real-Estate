@@ -1,14 +1,65 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useToast } from '../../../shared/contexts/ToastContext';
-import { PageHeader, Button, Card, CardContent, EmptyState, Skeleton, Alert } from '../../../shared/components';
+import {
+  PageHeader,
+  Button,
+  DataTable,
+  Alert,
+  Input,
+  ConfirmModal,
+  Modal,
+  Radio,
+  Badge,
+  Card,
+  SegmentedControl,
+  type Column,
+  type SegmentedControlOption,
+  ApproveIcon,
+  RejectIcon,
+  RefreshIcon,
+} from '../../../shared/components';
+import type { BusinessApplication } from '../../../lib/api';
 import {
   getBusinessApplications,
   approveBusinessApplication,
   rejectBusinessApplication,
-  BusinessApplication,
+  sendNoteToApplicant,
 } from '../../../lib/api';
+import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
+import { getApiErrorMessage } from '../../../shared/utils/apiError';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Gözləmədə',
+  approved: 'Təsdiqlənib',
+  rejected: 'Rədd edilib',
+};
+
+const SERVICE_TYPE_LABELS: Record<string, string> = {
+  agency: 'Agentlik',
+  residential_complex: 'Yaşayış Kompleksi',
+};
+
+const REJECT_DEFAULT_MESSAGE = 'Sorğunuz adminstrator tərəfindən ləğv edilmişdir';
+
+const QEYD_AUTO_MESSAGES: { value: string; label: string }[] = [
+  { value: 'holiday_wait', label: 'Bayramdır / tətildir, bir neçə gün gözləyin' },
+  { value: 'under_review', label: 'Müraciətiniz nəzərdən keçirilir, qısa müddətdə cavab verəcəyik' },
+  { value: 'additional_docs', label: 'Əlavə sənəd tələb olunur, gözləyin' },
+  { value: 'processing_delay', label: 'Müraciətlər çoxdur, bir neçə gün gözləyin' },
+];
+
+const STATUS_FILTER_OPTIONS: SegmentedControlOption[] = [
+  { value: 'pending', label: 'Gözləmədə' },
+  { value: 'all', label: 'Hamısı' },
+  { value: 'approved', label: 'Təsdiqlənib' },
+  { value: 'rejected', label: 'Rədd edilib' },
+];
+
+function statusBadgeVariant(v: string): 'warning' | 'success' | 'error' {
+  return v === 'pending' ? 'warning' : v === 'approved' ? 'success' : 'error';
+}
 
 export function BusinessApplicationsView() {
   const { showToast } = useToast();
@@ -17,7 +68,21 @@ export function BusinessApplicationsView() {
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('pending');
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const [notesInput, setNotesInput] = useState<{ [id: string]: string }>({});
+  const [selectedApp, setSelectedApp] = useState<BusinessApplication | null>(null);
+
+  // Independent Qeyd (send before approve/reject): hidden by default, show on "Mesaj göndərin" click
+  const [showQeydForm, setShowQeydForm] = useState(false);
+  const [qeydSource, setQeydSource] = useState<'auto' | 'custom'>('auto');
+  const [qeydAutoSelected, setQeydAutoSelected] = useState('');
+  const [qeydCustom, setQeydCustom] = useState('');
+  const [sendingNote, setSendingNote] = useState(false);
+
+  // Reject modal: default system message or own (no dropdown)
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [rejectSource, setRejectSource] = useState<'default' | 'custom'>('default');
+  const [rejectCustom, setRejectCustom] = useState('');
+
+  const approveModal = useConfirmModal();
 
   useEffect(() => {
     loadApplications();
@@ -31,182 +96,500 @@ export function BusinessApplicationsView() {
       const data = await getBusinessApplications(status);
       setApplications(data);
     } catch (err: any) {
-      setError(err.message || 'Xəta baş verdi');
-      console.error(err);
+      const msg = getApiErrorMessage(err, 'Xəta baş verdi');
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
+    }
+  }
+
+  function openDetail(app: BusinessApplication) {
+    setSelectedApp(app);
+    setShowQeydForm(false);
+    setQeydSource('auto');
+    setQeydAutoSelected('');
+    setQeydCustom('');
+    setRejectSource('default');
+    setRejectCustom('');
+  }
+
+  function closeDetail() {
+    setSelectedApp(null);
+    setShowQeydForm(false);
+    setQeydAutoSelected('');
+    setQeydCustom('');
+    setRejectModalOpen(false);
+  }
+
+  function getQeydNote(): string {
+    if (qeydSource === 'auto' && qeydAutoSelected) {
+      const m = QEYD_AUTO_MESSAGES.find((x) => x.value === qeydAutoSelected);
+      return m ? m.label : '';
+    }
+    if (qeydSource === 'custom') return qeydCustom.trim();
+    return '';
+  }
+
+  async function handleSendNote() {
+    const note = getQeydNote();
+    if (!selectedApp || !note) return;
+    try {
+      setSendingNote(true);
+      const updated = await sendNoteToApplicant(selectedApp.id, note);
+      showToast('Qeyd müraciətçiyə göndərildi', 'success');
+      setSelectedApp(updated);
+      setQeydAutoSelected('');
+      setQeydCustom('');
+      await loadApplications();
+    } catch (err: any) {
+      showToast(getApiErrorMessage(err, 'Qeyd göndərilə bilmədi'), 'error');
+    } finally {
+      setSendingNote(false);
     }
   }
 
   async function handleApprove(id: string) {
     try {
       setProcessingId(id);
-      await approveBusinessApplication(id, notesInput[id]);
+      await approveBusinessApplication(id);
       showToast('Müraciət təsdiqləndi', 'success');
+      approveModal.close();
+      setSelectedApp(null);
       await loadApplications();
     } catch (err: any) {
-      showToast(err.message || 'Xəta baş verdi', 'error');
+      showToast(getApiErrorMessage(err, 'Xəta baş verdi'), 'error');
     } finally {
       setProcessingId(null);
     }
   }
 
-  async function handleReject(id: string) {
+  function getRejectReason(): string {
+    if (rejectSource === 'default') return REJECT_DEFAULT_MESSAGE;
+    return rejectCustom.trim();
+  }
+
+  async function handleReject() {
+    const reason = getRejectReason();
+    if (!reason || !selectedApp) return;
+    if (rejectSource === 'custom' && !rejectCustom.trim()) return;
     try {
-      setProcessingId(id);
-      await rejectBusinessApplication(id, notesInput[id]);
+      setProcessingId(selectedApp.id);
+      await rejectBusinessApplication(selectedApp.id, reason);
       showToast('Müraciət rədd edildi', 'success');
+      setRejectModalOpen(false);
+      setSelectedApp(null);
+      setRejectCustom('');
       await loadApplications();
     } catch (err: any) {
-      showToast(err.message || 'Xəta baş verdi', 'error');
+      showToast(getApiErrorMessage(err, 'Xəta baş verdi'), 'error');
     } finally {
       setProcessingId(null);
     }
   }
 
-  const statusLabels: Record<string, string> = {
-    pending: 'Gözləmədə',
-    approved: 'Təsdiqlənib',
-    rejected: 'Rədd edilib',
-  };
+  const rejectReasonValid =
+    rejectSource === 'default' || (rejectSource === 'custom' && rejectCustom.trim().length > 0);
+  const qeydNoteValid = getQeydNote().length > 0;
 
-  const statusColors: Record<string, string> = {
-    pending: 'bg-yellow-100 text-yellow-800',
-    approved: 'bg-green-100 text-green-800',
-    rejected: 'bg-red-100 text-red-800',
-  };
-
-  const serviceTypeLabels: Record<string, string> = {
-    agency: 'Agentlik',
-    residential_complex: 'Yaşayış Kompleksi',
-  };
+  const columns: Column<BusinessApplication>[] = useMemo(
+    () => [
+      {
+        key: 'companyName',
+        label: 'Şirkət',
+        render: (v) => <span className="font-medium text-gray-900">{v}</span>,
+      },
+      {
+        key: 'name',
+        label: 'Ad',
+      },
+      {
+        key: 'mobileNumber',
+        label: 'Mobil',
+      },
+      {
+        key: 'email',
+        label: 'E-poçt',
+      },
+      {
+        key: 'serviceType',
+        label: 'Xidmət növü',
+        render: (v) => (
+          <Badge variant="info" size="sm">
+            {SERVICE_TYPE_LABELS[v] ?? v}
+          </Badge>
+        ),
+      },
+      {
+        key: 'status',
+        label: 'Status',
+        render: (v) => (
+          <Badge variant={statusBadgeVariant(v)} size="sm">
+            {STATUS_LABELS[v] ?? v}
+          </Badge>
+        ),
+      },
+      {
+        key: 'createdAt',
+        label: 'Tarix',
+        render: (v) => new Date(v).toLocaleDateString('az-AZ'),
+      },
+      {
+        key: 'adminNotes',
+        label: 'Admin qeydi',
+        render: (v) =>
+          v ? (
+            <span className="text-gray-700 truncate max-w-[120px] inline-block" title={v}>
+              {v}
+            </span>
+          ) : (
+            '—'
+          ),
+      },
+    ],
+    []
+  );
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader
         title="Biznes müraciətləri"
         description="İstifadəçilərin biznes səhifəsi yaratmaq üçün müraciətləri"
       />
 
-      {/* Status Filter Tabs */}
-      <div className="flex gap-2 mb-6">
-        {(['pending', 'all', 'approved', 'rejected'] as StatusFilter[]).map((status) => (
+      <Card padding="md">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="overflow-x-auto">
+            <SegmentedControl
+              options={STATUS_FILTER_OPTIONS}
+              value={statusFilter}
+              onChange={(v) => setStatusFilter(v as StatusFilter)}
+              size="sm"
+              className="min-w-max"
+            />
+          </div>
           <Button
-            key={status}
-            variant={statusFilter === status ? 'primary' : 'ghost'}
+            variant="secondary"
             size="sm"
-            onClick={() => setStatusFilter(status)}
+            icon={<RefreshIcon className="w-4 h-4" />}
+            onClick={loadApplications}
           >
-            {status === 'all' ? 'Hamısı' : statusLabels[status]}
+            Yenilə
           </Button>
-        ))}
-      </div>
-
-      {error && <Alert variant="error" className="mb-4">{error}</Alert>}
-
-      {loading ? (
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <Card key={i}>
-              <CardContent className="p-6">
-                <div className="animate-pulse space-y-3">
-                  <Skeleton variant="text" width="40%" height={20} />
-                  <Skeleton variant="text" width="60%" height={16} />
-                  <Skeleton variant="text" width="30%" height={16} />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
         </div>
-      ) : applications.length === 0 ? (
-        <EmptyState
-          title="Müraciət tapılmadı"
-          description={statusFilter === 'pending' ? 'Hal-hazırda gözləmədə olan müraciət yoxdur' : 'Bu filtrlərə uyğun müraciət yoxdur'}
-        />
-      ) : (
-        <div className="space-y-4">
-          {applications.map((app) => (
-            <Card key={app.id}>
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-lg font-semibold text-gray-900">{app.companyName}</h3>
-                      <span className={`px-2.5 py-0.5 text-xs font-medium rounded-full ${statusColors[app.status]}`}>
-                        {statusLabels[app.status]}
-                      </span>
-                      <span className="px-2.5 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800">
-                        {serviceTypeLabels[app.serviceType]}
-                      </span>
-                    </div>
+      </Card>
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3 text-sm">
-                      <div>
-                        <span className="text-gray-500">Ad:</span>
-                        <p className="font-medium text-gray-900">{app.name}</p>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Mobil:</span>
-                        <p className="font-medium text-gray-900">{app.mobileNumber}</p>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">E-poçt:</span>
-                        <p className="font-medium text-gray-900">{app.email}</p>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Tarix:</span>
-                        <p className="font-medium text-gray-900">
-                          {new Date(app.createdAt).toLocaleDateString('az-AZ')}
-                        </p>
-                      </div>
-                    </div>
+      {error && (
+        <Alert variant="error" title="Xəta" description={error} className="mb-4" />
+      )}
 
-                    {app.adminNotes && (
-                      <div className="mt-3 p-2 bg-gray-50 rounded text-sm">
-                        <span className="text-gray-500">Admin qeydi:</span> {app.adminNotes}
-                      </div>
-                    )}
-                  </div>
+      <DataTable<BusinessApplication>
+        columns={columns}
+        data={applications}
+        loading={loading}
+        error={error}
+        onRetry={loadApplications}
+        rowKey={(row) => row.id}
+        onRowClick={openDetail}
+        searchable
+        searchPlaceholder="Axtar..."
+        filterable
+        columnVisibilityStorageKey="admin-business-applications"
+        emptyTitle="Müraciət tapılmadı"
+        emptyDescription={
+          statusFilter === 'pending'
+            ? 'Hal-hazırda gözləmədə olan müraciət yoxdur'
+            : 'Bu filtrlərə uyğun müraciət yoxdur'
+        }
+      />
+
+      {/* Detail modal */}
+      <Modal
+        isOpen={!!selectedApp}
+        onClose={closeDetail}
+        title={selectedApp ? `Müraciət: ${selectedApp.companyName}` : ''}
+        size="lg"
+        footer={
+          <div className="flex justify-end">
+            <Button variant="secondary" size="sm" onClick={closeDetail}>
+              Bağla
+            </Button>
+          </div>
+        }
+      >
+        {selectedApp && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="text-gray-500 block mb-0.5">Şirkət</span>
+                <p className="font-medium text-gray-900">{selectedApp.companyName}</p>
+              </div>
+              <div>
+                <span className="text-gray-500 block mb-0.5">Ad</span>
+                <p className="font-medium text-gray-900">{selectedApp.name}</p>
+              </div>
+              <div>
+                <span className="text-gray-500 block mb-0.5">Mobil</span>
+                <p className="font-medium text-gray-900">{selectedApp.mobileNumber}</p>
+              </div>
+              <div>
+                <span className="text-gray-500 block mb-0.5">E-poçt</span>
+                <p className="font-medium text-gray-900">{selectedApp.email}</p>
+              </div>
+              <div>
+                <span className="text-gray-500 block mb-0.5">Xidmət növü</span>
+                <p className="font-medium text-gray-900">
+                  {SERVICE_TYPE_LABELS[selectedApp.serviceType] ?? selectedApp.serviceType}
+                </p>
+              </div>
+              <div>
+                <span className="text-gray-500 block mb-0.5">Status</span>
+                <Badge variant={statusBadgeVariant(selectedApp.status)} size="sm">
+                  {STATUS_LABELS[selectedApp.status] ?? selectedApp.status}
+                </Badge>
+              </div>
+              <div>
+                <span className="text-gray-500 block mb-0.5">Tarix</span>
+                <p className="font-medium text-gray-900">
+                  {new Date(selectedApp.createdAt).toLocaleString('az-AZ')}
+                </p>
+              </div>
+              {selectedApp.adminNotes && (
+                <div className="sm:col-span-2">
+                  <span className="text-gray-500 block mb-1">Rədd səbəbi / Admin qeydi</span>
+                  <Card padding="sm" className="bg-gray-50 border-gray-200">
+                    <p className="text-sm font-medium text-gray-900">{selectedApp.adminNotes}</p>
+                  </Card>
                 </div>
+              )}
+              {selectedApp.applicantNote && (
+                <div className="sm:col-span-2">
+                  <span className="text-gray-500 block mb-1">
+                    Göndərilən qeyd
+                    {selectedApp.applicantNoteAt && (
+                      <span className="ml-2 text-xs text-gray-400">
+                        ({new Date(selectedApp.applicantNoteAt).toLocaleString('az-AZ')})
+                      </span>
+                    )}
+                  </span>
+                  <Card padding="sm" className="bg-blue-50 border-blue-200">
+                    <p className="text-sm font-medium text-gray-900">{selectedApp.applicantNote}</p>
+                  </Card>
+                </div>
+              )}
+            </div>
 
-                {app.status === 'pending' && (
-                  <div className="mt-4 pt-4 border-t border-gray-100">
-                    <div className="flex items-end gap-3">
-                      <div className="flex-1">
-                        <label className="block text-xs text-gray-500 mb-1">Qeyd (ixtiyari)</label>
-                        <input
-                          type="text"
-                          value={notesInput[app.id] || ''}
-                          onChange={(e) => setNotesInput({ ...notesInput, [app.id]: e.target.value })}
-                          placeholder="Admin qeydi..."
-                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => handleApprove(app.id)}
-                        disabled={processingId === app.id}
-                      >
-                        {processingId === app.id ? 'Gözləyin...' : 'Təsdiq et'}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleReject(app.id)}
-                        disabled={processingId === app.id}
-                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                      >
-                        Rədd et
-                      </Button>
+            {selectedApp.status === 'pending' && (
+              <>
+                {showQeydForm && (
+                  <div className="border-t border-gray-200 pt-5 space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Qeyd (ixtiyari) — təsdiq və ya rədd etmədən əvvəl müraciətçiyə göndərmək
+                      </label>
+                      <p className="text-xs text-gray-500">
+                        Avtomatik mesaj seçin və ya öz mesajınızı yazın. Təsdiq/rədd-dən asılı
+                        olmayaraq göndərilir.
+                      </p>
                     </div>
+                    <div className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-1.5">
+                        <Radio
+                          name="qeydSource"
+                          value="auto"
+                          checked={qeydSource === 'auto'}
+                          onChange={() => {
+                            setQeydSource('auto');
+                            setQeydCustom('');
+                          }}
+                          label="Avtomatik mesaj (birini seçin)"
+                        />
+                        {qeydSource === 'auto' && (
+                          <div className="ml-6 flex flex-col gap-2 pl-1">
+                            {QEYD_AUTO_MESSAGES.map((m) => (
+                              <Radio
+                                key={m.value}
+                                name="qeydAuto"
+                                value={m.value}
+                                checked={qeydAutoSelected === m.value}
+                                onChange={() => setQeydAutoSelected(m.value)}
+                                label={m.label}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <Radio
+                          name="qeydSource"
+                          value="custom"
+                          checked={qeydSource === 'custom'}
+                          onChange={() => {
+                            setQeydSource('custom');
+                            setQeydAutoSelected('');
+                          }}
+                          label="Öz mesajım"
+                        />
+                        {qeydSource === 'custom' && (
+                          <div className="ml-6 mt-2">
+                            <Input
+                              type="textarea"
+                              value={qeydCustom}
+                              onChange={(e) => setQeydCustom(e.target.value)}
+                              placeholder="Qeyd yazın..."
+                              rows={3}
+                              className="w-full"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleSendNote}
+                      disabled={!qeydNoteValid || sendingNote}
+                      isLoading={sendingNote}
+                      loadingText="Göndərilir..."
+                    >
+                      Göndər
+                    </Button>
                   </div>
                 )}
-              </CardContent>
-            </Card>
-          ))}
+
+                <div className="flex flex-wrap gap-3 pt-5 border-t border-gray-200 items-center">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={<ApproveIcon className="w-4 h-4" />}
+                    onClick={() => approveModal.open()}
+                    disabled={!!processingId}
+                  >
+                    {processingId === selectedApp.id ? 'Gözləyin...' : 'Təsdiq et'}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    icon={<RejectIcon className="w-4 h-4" />}
+                    onClick={() => setRejectModalOpen(true)}
+                    disabled={!!processingId}
+                  >
+                    Rədd et
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setShowQeydForm((v) => !v)}
+                  >
+                    {showQeydForm ? 'Gizlət' : 'Mesaj göndərin'}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Approve confirm */}
+      <ConfirmModal
+        isOpen={approveModal.isOpen}
+        onClose={() => approveModal.close()}
+        onConfirm={() => selectedApp && handleApprove(selectedApp.id)}
+        type="approve"
+        title="Müraciəti təsdiq et"
+        message="Bu biznes müraciətini təsdiq etmək istədiyinizə əminsiniz?"
+        confirmText="Təsdiq et"
+        cancelText="Ləğv et"
+        isLoading={!!selectedApp && processingId === selectedApp.id}
+        details={
+          selectedApp ? (
+            <div className="text-sm text-gray-600 space-y-1">
+              <p>
+                <span className="font-medium">Şirkət:</span> {selectedApp.companyName}
+              </p>
+              <p>
+                <span className="font-medium">Ad:</span> {selectedApp.name}
+              </p>
+            </div>
+          ) : null
+        }
+      />
+
+      {/* Reject modal: default system message or own (no dropdown) */}
+      <Modal
+        isOpen={rejectModalOpen}
+        onClose={() => {
+          setRejectModalOpen(false);
+          setRejectCustom('');
+        }}
+        title="Müraciəti rədd et"
+        size="md"
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setRejectModalOpen(false);
+                setRejectCustom('');
+              }}
+            >
+              Ləğv et
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleReject}
+              disabled={!rejectReasonValid || !!processingId}
+            >
+              {processingId ? 'Gözləyin...' : 'Rədd et'}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-gray-700 mb-4">
+          Rədd etmək istədiyinizə əminsiniz? <strong>Səbəb mütləq daxil edilməlidir.</strong>
+        </p>
+
+        <div className="space-y-4">
+          <div>
+            <Radio
+              name="rejectSource"
+              value="default"
+              checked={rejectSource === 'default'}
+              onChange={() => setRejectSource('default')}
+              label="Default sistem mesajı"
+            />
+            {rejectSource === 'default' && (
+              <p className="ml-6 mt-1 text-sm text-gray-600 italic">
+                {REJECT_DEFAULT_MESSAGE}
+              </p>
+            )}
+          </div>
+          <div>
+            <Radio
+              name="rejectSource"
+              value="custom"
+              checked={rejectSource === 'custom'}
+              onChange={() => setRejectSource('custom')}
+              label="Öz mesajım"
+            />
+            {rejectSource === 'custom' && (
+              <div className="ml-6 mt-2">
+                <Input
+                  type="textarea"
+                  label="Rədd səbəbi (mütləq)"
+                  value={rejectCustom}
+                  onChange={(e) => setRejectCustom(e.target.value)}
+                  placeholder="Öz rədd mesajınızı yazın..."
+                  rows={4}
+                  className="w-full"
+                />
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

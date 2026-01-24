@@ -1297,6 +1297,11 @@ export async function submitBusinessApplication(data: {
   companyName: string;
 }): Promise<BusinessApplication> {
   const response = await api.post('/business/apply', data);
+  if (response.status >= 400) {
+    const msg = response.data?.message;
+    const err = Array.isArray(msg) ? msg.join('. ') : msg || 'Müraciət göndərilə bilmədi';
+    throw new Error(err);
+  }
   return response.data;
 }
 

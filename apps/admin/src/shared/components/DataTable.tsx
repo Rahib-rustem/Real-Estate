@@ -391,12 +391,54 @@ export function DataTable<T extends Record<string, any>>({
   };
 
   if (loading) {
+    const skeletonColumns = columns.filter((col) => defaultVisibleKeys.includes(col.key));
+    const skeletonRowCount = 6;
     return (
-      <Card padding="md" className="w-full">
-        <Skeleton variant="text" width="100%" height={20} className="mb-4" />
-        <Skeleton variant="text" width="100%" height={16} className="mb-2" />
-        <Skeleton variant="text" width="100%" height={16} className="mb-2" />
-        <Skeleton variant="text" width="100%" height={16} />
+      <Card padding="none" className="w-full min-w-0 overflow-hidden">
+        {(searchable || filterable || (enableSavedViews && viewsStorageKey)) && (
+          <div className="p-4 border-b border-gray-200 bg-gray-50/50">
+            <div className="flex items-center gap-3">
+              {searchable && (
+                <div className="flex-1">
+                  <Skeleton variant="rectangular" width="100%" height={40} className="rounded-lg" />
+                </div>
+              )}
+              {filterable && (
+                <Skeleton variant="rectangular" width={100} height={36} className="rounded-lg" />
+              )}
+              {enableSavedViews && viewsStorageKey && (
+                <Skeleton variant="rectangular" width={90} height={36} className="rounded-lg" />
+              )}
+            </div>
+          </div>
+        )}
+        <div className="max-w-full overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200" style={{ width: '100%', minWidth: 'max-content' }}>
+            <thead className="bg-gray-50">
+              <tr>
+                {skeletonColumns.map((col) => (
+                  <th
+                    key={col.key}
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                  >
+                    <Skeleton variant="text" width="80%" height={14} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {Array.from({ length: skeletonRowCount }).map((_, rowIdx) => (
+                <tr key={rowIdx}>
+                  {skeletonColumns.map((col) => (
+                    <td key={col.key} className="px-6 py-4 whitespace-nowrap">
+                      <Skeleton variant="text" width={rowIdx % 3 === 0 ? '90%' : '70%'} height={16} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
     );
   }

@@ -48,6 +48,7 @@ export class BusinessApplication {
     name: 'service_type',
     type: 'enum',
     enum: BusinessServiceType,
+    enumName: 'business_service_type_enum',
   })
   serviceType: BusinessServiceType;
 
@@ -58,12 +59,19 @@ export class BusinessApplication {
     name: 'status',
     type: 'enum',
     enum: BusinessApplicationStatus,
+    enumName: 'business_application_status_enum',
     default: BusinessApplicationStatus.PENDING,
   })
   status: BusinessApplicationStatus;
 
   @Column({ name: 'admin_notes', type: 'text', nullable: true })
   adminNotes?: string;
+
+  @Column({ name: 'applicant_note', type: 'text', nullable: true })
+  applicantNote?: string;
+
+  @Column({ name: 'applicant_note_at', type: 'timestamptz', nullable: true })
+  applicantNoteAt?: Date;
 
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
   reviewedAt?: Date;

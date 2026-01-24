@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { IsEmail, IsEnum, IsNotEmpty, IsString } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   BusinessApplication,
   BusinessApplicationStatus,
@@ -8,11 +10,43 @@ import {
   Customer,
 } from '@apartments/database';
 
+export class RejectBusinessApplicationDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty({ message: 'Rədd səbəbi mütləq daxil edilməlidir' })
+  rejectReason: string;
+}
+
+export class SendNoteToApplicantDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty({ message: 'Qeyd boş ola bilməz' })
+  note: string;
+}
+
 export class CreateBusinessApplicationDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
   name: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
   mobileNumber: string;
+
+  @ApiProperty()
+  @IsEmail()
+  @IsNotEmpty()
   email: string;
+
+  @ApiProperty({ enum: BusinessServiceType })
+  @IsEnum(BusinessServiceType)
   serviceType: BusinessServiceType;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
   companyName: string;
 }
 
@@ -53,9 +87,9 @@ export class BusinessApplicationsService {
       where.status = status;
     }
 
+    // Omit relations: ['user'] to avoid JOIN issues; list view uses app fields only.
     return this.businessApplicationRepository.find({
       where,
-      relations: ['user'],
       order: { createdAt: 'DESC' },
     });
   }
@@ -120,7 +154,11 @@ export class BusinessApplicationsService {
     return this.businessApplicationRepository.save(application);
   }
 
-  async reject(id: string, adminNotes?: string): Promise<BusinessApplication> {
+  async reject(id: string, rejectReason: string): Promise<BusinessApplication> {
+    if (!rejectReason || !String(rejectReason).trim()) {
+      throw new BadRequestException('Rədd səbəbi mütləq daxil edilməlidir');
+    }
+
     const application = await this.findOne(id);
 
     if (application.status !== BusinessApplicationStatus.PENDING) {
@@ -128,8 +166,25 @@ export class BusinessApplicationsService {
     }
 
     application.status = BusinessApplicationStatus.REJECTED;
-    application.adminNotes = adminNotes || null;
+    application.adminNotes = String(rejectReason).trim();
     application.reviewedAt = new Date();
+
+    return this.businessApplicationRepository.save(application);
+  }
+
+  async sendNote(id: string, note: string): Promise<BusinessApplication> {
+    if (!note || !String(note).trim()) {
+      throw new BadRequestException('Qeyd boş ola bilməz');
+    }
+
+    const application = await this.findOne(id);
+
+    if (application.status !== BusinessApplicationStatus.PENDING) {
+      throw new BadRequestException('Yalnız gözləmədə olan müraciətə qeyd göndərilə bilər');
+    }
+
+    application.applicantNote = String(note).trim();
+    application.applicantNoteAt = new Date();
 
     return this.businessApplicationRepository.save(application);
   }

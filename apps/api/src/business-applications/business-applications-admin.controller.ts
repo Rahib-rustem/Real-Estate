@@ -8,7 +8,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { BusinessApplicationsService } from './business-applications.service';
+import {
+  BusinessApplicationsService,
+  RejectBusinessApplicationDto,
+  SendNoteToApplicantDto,
+} from './business-applications.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
@@ -56,11 +60,21 @@ export class BusinessApplicationsAdminController {
 
   @Patch(':id/reject')
   @RequirePermission('business_applications.manage')
-  @ApiOperation({ summary: 'Reject a business application' })
+  @ApiOperation({ summary: 'Reject a business application (reason required)' })
   async reject(
     @Param('id') id: string,
-    @Body() body: { adminNotes?: string },
+    @Body() dto: RejectBusinessApplicationDto,
   ) {
-    return this.businessApplicationsService.reject(id, body.adminNotes);
+    return this.businessApplicationsService.reject(id, dto.rejectReason);
+  }
+
+  @Patch(':id/note')
+  @RequirePermission('business_applications.manage')
+  @ApiOperation({ summary: 'Send independent note to applicant (before approve/reject)' })
+  async sendNote(
+    @Param('id') id: string,
+    @Body() dto: SendNoteToApplicantDto,
+  ) {
+    return this.businessApplicationsService.sendNote(id, dto.note);
   }
 }
