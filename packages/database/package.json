@@ -8,8 +8,8 @@
     "migrate": "typeorm-ts-node-commonjs migration:run -d src/data-source.ts",
     "migrate:revert": "typeorm-ts-node-commonjs migration:revert -d src/data-source.ts",
     "generate": "typeorm-ts-node-commonjs migration:generate -d src/data-source.ts",
-    "build": "tsc",
-    "clean": "rm -rf dist"
+    "build": "npm run clean && tsc",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
     "@apartments/shared": "*",

@@ -25,20 +25,35 @@ export class PersonalAccountService {
    * Get or create personal account for user
    */
   async getOrCreateAccount(userId: string): Promise<PersonalAccount> {
-    let account = await this.personalAccountRepository.findOne({
-      where: { userId },
-    });
-
-    if (!account) {
-      account = this.personalAccountRepository.create({
-        userId,
-        balance: 0,
-        lastUpdated: new Date(),
+    try {
+      let account = await this.personalAccountRepository.findOne({
+        where: { userId },
       });
-      account = await this.personalAccountRepository.save(account);
-    }
 
-    return account;
+      if (!account) {
+        account = this.personalAccountRepository.create({
+          userId,
+          balance: 0,
+          lastUpdated: new Date(),
+        });
+        account = await this.personalAccountRepository.save(account);
+      }
+
+      return account;
+    } catch (err: any) {
+      this.logger.error(`Error in getOrCreateAccount: ${err?.message}`, err?.stack);
+      
+      // Check if it's a table not found error
+      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
+        const tableName = err?.message?.match(/relation "([^"]+)"/)?.[1] || 'unknown';
+        this.logger.error(`Table '${tableName}' does not exist. Database may need migrations or API server restart.`);
+        throw new BadRequestException(
+          `Personal account tables do not exist (missing: ${tableName}). Please run database migrations: npm run db:migrate. If migrations already ran, restart the API server.`
+        );
+      }
+      
+      throw err;
+    }
   }
 
   /**
@@ -119,16 +134,17 @@ export class PersonalAccountService {
         throw new NotFoundException(`Account for user ${transaction.userId} not found`);
       }
 
+      const acc = account as PersonalAccount;
       if (transaction.type === TransactionType.TOP_UP) {
-        account.balance = Number(account.balance) + Number(transaction.amount);
+        acc.balance = Number(acc.balance) + Number(transaction.amount);
       } else if (transaction.type === TransactionType.REFUND) {
-        account.balance = Number(account.balance) + Number(transaction.amount);
+        acc.balance = Number(acc.balance) + Number(transaction.amount);
       } else if (transaction.type === TransactionType.PURCHASE) {
-        account.balance = Number(account.balance) - Number(transaction.amount);
+        acc.balance = Number(acc.balance) - Number(transaction.amount);
       }
 
-      account.lastUpdated = new Date();
-      await manager.save(account);
+      acc.lastUpdated = new Date();
+      await manager.save(acc);
     });
 
     return transaction;
@@ -180,19 +196,32 @@ export class PersonalAccountService {
     limit: number = 50,
     offset: number = 0,
   ): Promise<{ transactions: PersonalAccountTransaction[]; total: number }> {
-    const where: any = { userId };
-    if (type) {
-      where.type = type;
+    try {
+      const where: any = { userId };
+      if (type) {
+        where.type = type;
+      }
+
+      const [transactions, total] = await this.transactionRepository.findAndCount({
+        where,
+        order: { createdAt: 'DESC' },
+        take: limit,
+        skip: offset,
+      });
+
+      return { transactions, total };
+    } catch (err: any) {
+      this.logger.error(`Error in getTransactions: ${err?.message}`, err?.stack);
+      
+      // Check if it's a table not found error
+      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
+        throw new BadRequestException(
+          'Personal account transactions table does not exist. Please run database migrations: npm run db:migrate'
+        );
+      }
+      
+      throw err;
     }
-
-    const [transactions, total] = await this.transactionRepository.findAndCount({
-      where,
-      order: { createdAt: 'DESC' },
-      take: limit,
-      skip: offset,
-    });
-
-    return { transactions, total };
   }
 
   /**

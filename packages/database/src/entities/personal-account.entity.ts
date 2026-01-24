@@ -91,8 +91,10 @@ export class PersonalAccountTransaction {
   status: TransactionStatus; // 'pending', 'completed', 'failed', 'cancelled'
 
   @Column({
+    name: 'payment_method',
     type: 'enum',
     enum: PaymentMethod,
+    enumName: 'payment_method_enum',
     nullable: true,
   })
   paymentMethod?: PaymentMethod; // 'bank_card', 'terminal', 'portmanat'

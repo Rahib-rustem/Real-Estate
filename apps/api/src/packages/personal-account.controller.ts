@@ -6,6 +6,8 @@ import {
   Param,
   Query,
   UseGuards,
+  BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { PersonalAccountService } from './personal-account.service';
@@ -19,17 +21,43 @@ import { PaymentMethod, TransactionType } from '@apartments/database';
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class PersonalAccountController {
+  private readonly logger = new Logger(PersonalAccountController.name);
+
   constructor(private readonly personalAccountService: PersonalAccountService) {}
 
   @Get('balance')
   @ApiOperation({ summary: 'Get personal account balance' })
   async getBalance(@CurrentUser() user: Customer) {
-    const balance = await this.personalAccountService.getBalance(user.id);
-    const account = await this.personalAccountService.getOrCreateAccount(user.id);
-    return {
-      balance: parseFloat(account.balance.toString()),
-      lastUpdated: account.lastUpdated,
-    };
+    const userId = (user as any)?.id;
+    if (!userId) {
+      throw new BadRequestException('User ID is required');
+    }
+    try {
+      const account = await this.personalAccountService.getOrCreateAccount(userId);
+      return {
+        balance: parseFloat(String(account.balance ?? 0)),
+        lastUpdated: account.lastUpdated,
+      };
+    } catch (err: any) {
+      this.logger.error(`Personal account balance error: ${err?.message}`, err?.stack);
+      
+      // Check if it's a database table error (migration not run)
+      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
+        throw new BadRequestException(
+          'Personal account tables not found. Please run database migrations: npm run db:migrate'
+        );
+      }
+      
+      // Re-throw original error if it's already a NestJS exception
+      if (err?.status) {
+        throw err;
+      }
+      
+      // Wrap other errors
+      throw new BadRequestException(
+        `Failed to get balance: ${err?.message || 'Unknown error'}`
+      );
+    }
   }
 
   @Post('top-up')
@@ -43,8 +71,12 @@ export class PersonalAccountController {
       paymentRef?: string;
     },
   ) {
+    const userId = (user as any)?.id;
+    if (!userId) {
+      throw new BadRequestException('User ID is required');
+    }
     return this.personalAccountService.topUp(
-      user.id,
+      userId,
       dto.amount,
       dto.paymentMethod,
       dto.paymentRef,
@@ -62,12 +94,37 @@ export class PersonalAccountController {
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
   ) {
-    return this.personalAccountService.getTransactions(
-      user.id,
-      type,
-      limit ? parseInt(limit.toString()) : 50,
-      offset ? parseInt(offset.toString()) : 0,
-    );
+    const userId = (user as any)?.id;
+    if (!userId) {
+      throw new BadRequestException('User ID is required');
+    }
+    try {
+      return await this.personalAccountService.getTransactions(
+        userId,
+        type,
+        limit ? parseInt(limit.toString()) : 50,
+        offset ? parseInt(offset.toString()) : 0,
+      );
+    } catch (err: any) {
+      this.logger.error(`Personal account transactions error: ${err?.message}`, err?.stack);
+      
+      // Check if it's a database table error (migration not run)
+      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
+        throw new BadRequestException(
+          'Personal account transactions table not found. Please run database migrations: npm run db:migrate'
+        );
+      }
+      
+      // Re-throw original error if it's already a NestJS exception
+      if (err?.status) {
+        throw err;
+      }
+      
+      // Wrap other errors
+      throw new BadRequestException(
+        `Failed to get transactions: ${err?.message || 'Unknown error'}`
+      );
+    }
   }
 
   @Get('transactions/:id')

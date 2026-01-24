@@ -7,9 +7,10 @@ interface CabinetTabsProps {
   setActiveTab: Dispatch<SetStateAction<CabinetTab>>;
   isAgent: boolean;
   joinRequestsCount: number;
+  hasBusinessAccess?: boolean; // Has approved business application or is agent
 }
 
-export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCount }: CabinetTabsProps) {
+export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCount, hasBusinessAccess = false }: CabinetTabsProps) {
   return (
     <div className="bg-white rounded-lg shadow-sm mb-6">
       <div className="border-b border-gray-200">
@@ -39,16 +40,18 @@ export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCoun
           >
             Mənim Elanlarım
           </button>
-          <button
-            onClick={() => setActiveTab('packages')}
-            className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors ${
-              activeTab === 'packages'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            Paketlər
-          </button>
+          {hasBusinessAccess && (
+            <button
+              onClick={() => setActiveTab('packages')}
+              className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === 'packages'
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              Paketlər
+            </button>
+          )}
           <button
             onClick={() => setActiveTab('biznes')}
             className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors ${

@@ -1,0 +1,265 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import {
+  DataTable,
+  Button,
+  Badge,
+  EmptyState,
+  EmptyStateIcons,
+  Alert,
+  type Column,
+} from '@/design-system';
+import type { Transaction, PersonalAccountTransaction } from '@/shared/libs/api';
+import { TRANSACTION_STATUS_LABELS } from '@/shared/constants/transactions';
+import type { TransactionFilter } from '../hooks/useTransactions';
+
+const TYPE_LABELS: Record<string, string> = {
+  top_up: 'Balans artırma',
+  purchase: 'Xərc',
+  refund: 'Geri qaytarma',
+  refunded: 'Geri qaytarma',
+  promotion_purchase: 'Promosiya',
+};
+
+const STATUS_BADGE_VARIANT: Record<string, 'success' | 'warning' | 'error' | 'default'> = {
+  completed: 'success',
+  COMPLETED: 'success',
+  pending: 'warning',
+  PENDING: 'warning',
+  failed: 'error',
+  FAILED: 'error',
+  cancelled: 'default',
+  refunded: 'default',
+  REFUNDED: 'default',
+};
+
+const EXTRA_STATUS_LABELS: Record<string, string> = {
+  cancelled: 'Ləğv edilib',
+};
+
+function getStatusLabel(status: string): string {
+  return (
+    EXTRA_STATUS_LABELS[status] ||
+    EXTRA_STATUS_LABELS[status.toLowerCase()] ||
+    TRANSACTION_STATUS_LABELS[status] ||
+    TRANSACTION_STATUS_LABELS[status.toUpperCase()] ||
+    status ||
+    '—'
+  );
+}
+
+export interface TransactionRow {
+  id: string;
+  description: string;
+  typeLabel: string;
+  status: string;
+  statusVariant: 'success' | 'warning' | 'error' | 'default';
+  createdAt: string;
+  createdAtSort: number;
+  amount: number;
+  amountDisplay: string;
+  currency: string;
+  shortId: string;
+}
+
+function toRow(t: Transaction | PersonalAccountTransaction): TransactionRow {
+  const desc =
+    'listing' in t && t.listing
+      ? t.listing.title || 'Elan silinib'
+      : 'description' in t && t.description
+        ? t.description
+        : 'Əməliyyat';
+  const type = 'type' in t ? String((t as { type?: string }).type || '') : '';
+  const typeLabel =
+    TYPE_LABELS[type] ||
+    (type.toLowerCase().includes('refund') ? 'Geri qaytarma' : type ? 'Əməliyyat' : '—');
+  const status = 'status' in t ? String((t as { status?: string }).status ?? '') : '';
+  const statusNorm = status.toLowerCase();
+  const statusVariant =
+    STATUS_BADGE_VARIANT[status] ?? STATUS_BADGE_VARIANT[statusNorm] ?? 'default';
+  const amount =
+    typeof (t as { amount?: number | string }).amount === 'string'
+      ? parseFloat((t as { amount: string }).amount)
+      : (t as { amount?: number }).amount ?? 0;
+  const currency = 'currency' in t ? String((t as { currency?: string }).currency ?? '') : '₼';
+  const currencyDisplay = !currency || currency === 'AZN' ? '₼' : currency;
+  const createdAt = new Date(t.createdAt).toLocaleDateString('az-AZ', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const createdAtSort = new Date(t.createdAt).getTime();
+
+  return {
+    id: t.id,
+    description: desc,
+    typeLabel,
+    status: getStatusLabel(status),
+    statusVariant,
+    createdAt,
+    createdAtSort,
+    amount,
+    amountDisplay: `${amount.toFixed(2)} ${currencyDisplay}`,
+    currency: currencyDisplay,
+    shortId: t.id.substring(0, 8),
+  };
+}
+
+export interface TransactionsTableProps {
+  transactions: (Transaction | PersonalAccountTransaction)[];
+  loading: boolean;
+  error: string;
+  filter: TransactionFilter;
+  onFilterChange: (filter: TransactionFilter) => void;
+}
+
+export function TransactionsTable({
+  transactions,
+  loading,
+  error,
+  filter,
+  onFilterChange,
+}: TransactionsTableProps) {
+  const [sortState, setSortState] = useState<{ key: string; direction: 'asc' | 'desc' } | null>({
+    key: 'createdAtSort',
+    direction: 'desc',
+  });
+  const rawRows = useMemo(() => transactions.map(toRow), [transactions]);
+  const rows = useMemo(() => {
+    if (!sortState) return rawRows;
+    return [...rawRows].sort((a, b) => {
+      const aVal = a[sortState.key as keyof TransactionRow];
+      const bVal = b[sortState.key as keyof TransactionRow];
+      if (aVal === bVal) return 0;
+      if (aVal == null) return 1;
+      if (bVal == null) return -1;
+      const cmp = aVal < bVal ? -1 : 1;
+      return sortState.direction === 'asc' ? cmp : -cmp;
+    });
+  }, [rawRows, sortState]);
+
+  const columns: Column<TransactionRow>[] = [
+    {
+      key: 'description',
+      header: 'Təsvir',
+      width: '32%',
+      render: (row) => (
+        <div className="min-w-0">
+          <p className="font-medium text-gray-900 truncate" title={row.description}>
+            {row.description}
+          </p>
+          <span
+            className="text-xs text-gray-500 tabular-nums"
+            title={`Əməliyyat ID: ${row.id}`}
+          >
+            {row.shortId}…
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'typeLabel',
+      header: 'Növ',
+      width: '14%',
+      render: (row) => (
+        <span className="text-sm text-gray-600">{row.typeLabel}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: '12%',
+      render: (row) => (
+        <Badge variant={row.statusVariant} size="sm">
+          {row.status}
+        </Badge>
+      ),
+    },
+    {
+      key: 'createdAtSort',
+      header: 'Tarix',
+      width: '18%',
+      sortable: true,
+      render: (row) => (
+        <span className="text-sm text-gray-600 whitespace-nowrap">{row.createdAt}</span>
+      ),
+    },
+    {
+      key: 'amount',
+      header: 'Məbləğ',
+      width: '14%',
+      align: 'right',
+      sortable: true,
+      render: (row) => (
+        <span className="font-semibold text-gray-900 tabular-nums">{row.amountDisplay}</span>
+      ),
+    },
+  ];
+
+  const emptyState = (
+    <EmptyState
+      icon={EmptyStateIcons.document}
+      title="Əməliyyat yoxdur"
+      description="Hal hazırda sizin əməliyyatınız görünmür."
+      size="sm"
+    />
+  );
+
+  return (
+    <div className="border-t border-gray-200 pt-6 mt-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+        <h3 className="text-lg font-semibold text-gray-900">Əməliyyat tarixçəsi</h3>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Əməliyyat filteri">
+          <Button
+            variant={filter === 'all' ? 'primary' : 'outline'}
+            size="sm"
+            onClick={() => onFilterChange('all')}
+            aria-pressed={filter === 'all'}
+          >
+            Bütün əməliyyatlar
+          </Button>
+          <Button
+            variant={filter === 'personal_account' ? 'primary' : 'outline'}
+            size="sm"
+            onClick={() => onFilterChange('personal_account')}
+            aria-pressed={filter === 'personal_account'}
+          >
+            Şəxsi hesab
+          </Button>
+          <Button
+            variant={filter === 'packages_promotions' ? 'primary' : 'outline'}
+            size="sm"
+            onClick={() => onFilterChange('packages_promotions')}
+            aria-pressed={filter === 'packages_promotions'}
+          >
+            Paketlər və yerləşdirmələr
+          </Button>
+        </div>
+      </div>
+
+      {error && (
+        <Alert variant="error" className="mb-4">
+          {error}
+        </Alert>
+      )}
+
+      <DataTable<TransactionRow>
+        data={rows}
+        columns={columns}
+        rowKey="id"
+        isLoading={loading}
+        loadingRows={6}
+        emptyState={emptyState}
+        striped
+        hoverable
+        size="md"
+        sortState={sortState}
+        onSortChange={setSortState}
+        className="border border-gray-200 rounded-lg"
+      />
+    </div>
+  );
+}

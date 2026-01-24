@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -18,6 +18,8 @@ export class CreateBusinessApplicationDto {
 
 @Injectable()
 export class BusinessApplicationsService {
+  private readonly logger = new Logger(BusinessApplicationsService.name);
+
   constructor(
     @InjectRepository(BusinessApplication)
     private readonly businessApplicationRepository: Repository<BusinessApplication>,
@@ -70,10 +72,25 @@ export class BusinessApplicationsService {
   }
 
   async findByUserId(userId: string): Promise<BusinessApplication[]> {
-    return this.businessApplicationRepository.find({
-      where: { userId },
-      order: { createdAt: 'DESC' },
-    });
+    try {
+      return await this.businessApplicationRepository.find({
+        where: { userId },
+        order: { createdAt: 'DESC' },
+      });
+    } catch (err: any) {
+      this.logger.error(`Error in findByUserId: ${err?.message}`, err?.stack);
+      
+      // Check if it's a table not found error
+      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
+        const tableName = err?.message?.match(/relation "([^"]+)"/)?.[1] || 'unknown';
+        this.logger.error(`Table '${tableName}' does not exist. Database may need migrations or API server restart.`);
+        throw new BadRequestException(
+          `Business applications table does not exist (missing: ${tableName}). Please run database migrations: npm run db:migrate. If migrations already ran, restart the API server.`
+        );
+      }
+      
+      throw err;
+    }
   }
 
   async approve(id: string, adminNotes?: string): Promise<BusinessApplication> {

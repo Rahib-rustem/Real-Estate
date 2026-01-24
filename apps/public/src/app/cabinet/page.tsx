@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getCurrentUser, isLoggedIn, getCurrentUserFromApi } from '@/shared/libs/api';
+import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
 import { PackagesAndPromotionsView } from '@/modules/packages';
@@ -14,6 +14,7 @@ export default function CabinetPage() {
   const initialTab = (searchParams.get('tab') as CabinetTab) || 'cabinet';
   const [activeTab, setActiveTab] = useState<CabinetTab>(initialTab);
   const [user, setUser] = useState<any>(null);
+  const [hasBusinessAccess, setHasBusinessAccess] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const {
     listings,
@@ -23,11 +24,12 @@ export default function CabinetPage() {
     paymentPendingCount,
     loadListings,
   } = useListings(activeTab, statusFilter);
+  const [transactionFilter, setTransactionFilter] = useState<'all' | 'personal_account' | 'packages_promotions'>('all');
   const {
     transactions,
     transactionsLoading,
     transactionsError,
-  } = useTransactions(activeTab);
+  } = useTransactions(activeTab, transactionFilter);
   const {
     joinRequests,
     myAgency,
@@ -74,6 +76,18 @@ export default function CabinetPage() {
         };
         setUser(updatedUser);
         
+        // Check business access
+        try {
+          const businessApplications = await getMyBusinessApplications();
+          const approvedApplication = businessApplications.find((app) => app.status === 'approved');
+          // User has business access if: agent OR has approved business application
+          setHasBusinessAccess(freshUserData.userType === 'agent' || !!approvedApplication);
+        } catch (err) {
+          console.warn('[Cabinet] Error checking business applications:', err);
+          // Default: agents have access
+          setHasBusinessAccess(freshUserData.userType === 'agent');
+        }
+
         // If user is agent, load join requests and agency info
         if (freshUserData.userType === 'agent') {
           loadAgentData(freshUserData);
@@ -116,6 +130,7 @@ export default function CabinetPage() {
           setActiveTab={setActiveTab}
           isAgent={user?.userType === 'agent'}
           joinRequestsCount={joinRequests.length}
+          hasBusinessAccess={hasBusinessAccess}
         />
 
         {/* Tab Content */}
@@ -130,6 +145,8 @@ export default function CabinetPage() {
             transactionsLoading={transactionsLoading}
             transactionsError={transactionsError}
             transactions={transactions}
+            transactionFilter={transactionFilter}
+            setTransactionFilter={setTransactionFilter}
           />
         )}
 
@@ -149,10 +166,31 @@ export default function CabinetPage() {
         )}
 
         {activeTab === 'packages' && (
-          <PackagesAndPromotionsView
-            entityType={user?.userType === 'agent' ? 'agency' : 'residential_complex'}
-            entityId={myAgency?.id || user?.id || ''}
-          />
+          <>
+            {hasBusinessAccess ? (
+              <PackagesAndPromotionsView
+                entityType={user?.userType === 'agent' ? 'agency' : 'residential_complex'}
+                entityId={myAgency?.id || user?.id || ''}
+              />
+            ) : (
+              <div className="bg-white rounded-lg shadow-sm p-8">
+                <div className="text-center">
+                  <h2 className="text-xl font-bold text-gray-900 mb-4">
+                    Paketlər bölməsi mövcud deyil
+                  </h2>
+                  <p className="text-gray-600 mb-6">
+                    Paketlər bölməsindən istifadə etmək üçün biznes səhifəsi yaratmalısınız.
+                  </p>
+                  <button
+                    onClick={() => setActiveTab('biznes')}
+                    className="px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    Biznes üçün müraciət et
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         {activeTab === 'biznes' && (

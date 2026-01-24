@@ -776,8 +776,8 @@ export async function createPromotionPayment(
 }
 
 // Get user's transaction history
-export async function getMyTransactions(): Promise<Transaction[]> {
-  const response = await api.get('/listings/my/transactions');
+export async function getMyTransactions(signal?: AbortSignal): Promise<Transaction[]> {
+  const response = await api.get('/listings/my/transactions', { signal });
   return response.data;
 }
 
@@ -1233,8 +1233,12 @@ export interface PersonalAccountTransaction {
 }
 
 // Get personal account balance (authenticated)
-export async function getPersonalAccountBalance(): Promise<PersonalAccount> {
+export async function getPersonalAccountBalance(): Promise<{ balance: number; lastUpdated: string }> {
   const response = await api.get('/personal-account/balance');
+  if (response.status >= 400) {
+    const msg = (response.data as any)?.message || 'Balans yüklənə bilmədi';
+    throw new Error(msg);
+  }
   return response.data;
 }
 
@@ -1245,16 +1249,23 @@ export async function topUpPersonalAccount(data: {
   paymentRef?: string;
 }): Promise<PersonalAccountTransaction> {
   const response = await api.post('/personal-account/top-up', data);
+  if (response.status >= 400) {
+    const msg = (response.data as any)?.message || 'Balans artırıla bilmədi';
+    throw new Error(msg);
+  }
   return response.data;
 }
 
 // Get personal account transactions (authenticated)
-export async function getPersonalAccountTransactions(filters?: {
-  type?: 'top_up' | 'purchase' | 'refund';
-  limit?: number;
-  offset?: number;
-}): Promise<{ transactions: PersonalAccountTransaction[]; total: number }> {
-  const response = await api.get('/personal-account/transactions', { params: filters });
+export async function getPersonalAccountTransactions(
+  filters?: {
+    type?: 'top_up' | 'purchase' | 'refund';
+    limit?: number;
+    offset?: number;
+  },
+  signal?: AbortSignal
+): Promise<{ transactions: PersonalAccountTransaction[]; total: number }> {
+  const response = await api.get('/personal-account/transactions', { params: filters, signal });
   return response.data;
 }
 

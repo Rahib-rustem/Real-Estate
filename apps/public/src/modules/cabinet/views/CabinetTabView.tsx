@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { Alert, Button } from '@/design-system';
-import type { Transaction } from '@/shared/libs/api';
-import { getTransactionStatusBadgeProps } from '@/shared/utils/transactions';
+import { Button } from '@/design-system';
+import type { Transaction, PersonalAccountTransaction } from '@/shared/libs/api';
 import type { CabinetStats } from '../models/types';
-import { TransactionsSkeleton } from '../components/TransactionsSkeleton';
+import { TransactionsTable } from '../components/TransactionsTable';
 import { TopUpModal, usePersonalAccount } from '@/modules/packages';
+import type { TransactionFilter } from '../hooks/useTransactions';
 
 interface CabinetTabViewProps {
   stats: CabinetStats;
@@ -18,7 +18,9 @@ interface CabinetTabViewProps {
   onRejectJoinRequest: (requestId: string) => void;
   transactionsLoading: boolean;
   transactionsError: string;
-  transactions: Transaction[];
+  transactions: (Transaction | PersonalAccountTransaction)[];
+  transactionFilter: TransactionFilter;
+  setTransactionFilter: (filter: TransactionFilter) => void;
 }
 
 export function CabinetTabView({
@@ -31,15 +33,16 @@ export function CabinetTabView({
   transactionsLoading,
   transactionsError,
   transactions,
+  transactionFilter,
+  setTransactionFilter,
 }: CabinetTabViewProps) {
-  const { account, loading: accountLoading, topUp, refresh } = usePersonalAccount();
+  const { account, loading: accountLoading, error: balanceError, topUp, refresh } = usePersonalAccount();
   const [showTopUpModal, setShowTopUpModal] = useState(false);
 
-  const currentBalance = account ? parseFloat(account.balance) : 0;
+  const currentBalance = account != null ? Number(account.balance) : 0;
 
   const handleTopUp = async (amount: number, paymentMethod: string) => {
     await topUp(amount, paymentMethod as 'bank_card' | 'terminal' | 'portmanat');
-    await refresh();
   };
 
   return (
@@ -61,9 +64,16 @@ export function CabinetTabView({
               </Button>
             </div>
             <div className="text-3xl font-bold text-gray-900">
-              {accountLoading ? '...' : `₼${currentBalance.toFixed(2)}`}
+              {accountLoading ? '...' : balanceError ? '—' : `₼${currentBalance.toFixed(2)}`}
             </div>
-            <p className="text-xs text-gray-500 mt-2">Şəxsi hesab balansı</p>
+            <p className="text-xs text-gray-500 mt-2">
+              {balanceError ? 'Balans yüklənə bilmədi' : 'Şəxsi hesab balansı'}
+            </p>
+            {balanceError && (
+              <Button variant="ghost" size="sm" onClick={() => refresh()} className="mt-1 text-xs">
+                Yenilə
+              </Button>
+            )}
           </div>
 
           <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-6">
@@ -209,93 +219,13 @@ export function CabinetTabView({
           </div>
         )}
 
-        <div className="border-t border-gray-200 pt-6 mt-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Əməliyyat tarixçəsi</h3>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  // Filter: All transactions
-                }}
-              >
-                Bütün əməliyyatlar
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  // Filter: Personal account
-                }}
-              >
-                Şəxsi hesab
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  // Filter: Packages and placements
-                }}
-              >
-                Paketlər və yerləşdirmələr
-              </Button>
-            </div>
-          </div>
-          {transactionsLoading ? (
-            <TransactionsSkeleton />
-          ) : (
-            <>
-              {transactionsError && (
-                <Alert variant="error" className="mb-4">
-                  {transactionsError}
-                </Alert>
-              )}
-
-              {transactions.length === 0 ? (
-                <div className="p-4 bg-gray-50 rounded-lg text-sm text-gray-600">
-                  Hal hazırda sizin əməliyyatınız yoxdur
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {transactions.map((transaction) => (
-                    <div key={transaction.id} className="p-4 bg-white border border-gray-200 rounded-lg">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <div className="flex items-center gap-2 mb-2">
-                            <h4 className="font-semibold text-gray-900">
-                              {transaction.listing?.title || 'Elan silinib'}
-                            </h4>
-                                  {(() => {
-                                    const badge = getTransactionStatusBadgeProps(transaction.status);
-                                    return (
-                                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${badge.color}`}>
-                                        {badge.text}
-                                      </span>
-                                    );
-                                  })()}
-                          </div>
-                          <div className="text-sm text-gray-600">
-                            {new Date(transaction.createdAt).toLocaleDateString('az-AZ')}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-sm text-gray-600">Məbləğ</div>
-                          <div className="font-semibold text-gray-900">
-                            {transaction.amount} {transaction.currency}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-3 text-xs text-gray-500">
-                        Əməliyyat ID: {transaction.id.substring(0, 8)}...
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
+        <TransactionsTable
+          transactions={transactions}
+          loading={transactionsLoading}
+          error={transactionsError}
+          filter={transactionFilter}
+          onFilterChange={setTransactionFilter}
+        />
       </div>
 
       {/* Top Up Modal */}
