@@ -43,8 +43,10 @@ export class UserPackage {
   package: Package;
 
   @Column({
+    name: 'entity_type',
     type: 'enum',
     enum: PackageType,
+    enumName: 'package_type_enum',
   })
   @Index()
   entityType: PackageType; // 'residential_complex' or 'agency'

@@ -136,8 +136,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               ) : (
                 <div className="space-y-6">
                   <div className="text-center py-8">
-                    <PackageIcon />
-                    <h3 className="text-lg font-semibold text-gray-900 mt-4 mb-2">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">
                       Sizin hələki elan paketiniz yoxdur
                     </h3>
                     <p className="text-gray-600 mb-6">
@@ -146,9 +145,9 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                     <Button
                       variant="primary"
                       onClick={() => setShowPackageSelection(true)}
-                      className="flex items-center gap-2 mx-auto"
+                      leftIcon={<ShoppingCartIcon />}
+                      className="whitespace-nowrap mx-auto"
                     >
-                      <ShoppingCartIcon />
                       Paket al
                     </Button>
                   </div>
@@ -192,9 +191,9 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                           <Button
                             variant="primary"
                             onClick={() => setShowPurchaseModal(true)}
-                            className="flex items-center gap-2"
+                            leftIcon={<ShoppingCartIcon />}
+                            className="whitespace-nowrap"
                           >
-                            <ShoppingCartIcon />
                             Satın al
                           </Button>
                         </div>

@@ -3,7 +3,29 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { useI18n } from '../contexts/I18nContext';
-import { Skeleton } from './Skeleton';
+
+/**
+ * Minimal placeholder shown only during auth/permission checks.
+ * Each admin page implements its own skeleton that matches its layout (table, cards, form, etc.).
+ * There is no shared "default" page-shaped skeleton for content.
+ */
+function CheckingAccessPlaceholder() {
+  const { t } = useI18n();
+  return (
+    <div
+      className="flex flex-col items-center justify-center min-h-[40vh] gap-4"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <div
+        className="rounded-full h-10 w-10 border-2 border-gray-300 border-t-indigo-600 animate-spin"
+        aria-hidden
+      />
+      <p className="text-sm text-gray-500">{t('common.loading')}</p>
+    </div>
+  );
+}
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -29,36 +51,15 @@ export function ProtectedRoute({ children, requireSuperAdmin = false, requiredPe
   const { t } = useI18n();
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="w-full max-w-md p-6">
-          <Skeleton variant="text" width="60%" height={24} className="mb-4" />
-          <Skeleton variant="text" width="100%" height={16} className="mb-2" />
-          <Skeleton variant="text" width="100%" height={16} className="mb-2" />
-          <Skeleton variant="text" width="80%" height={16} />
-        </div>
-      </div>
-    );
+    return <CheckingAccessPlaceholder />;
   }
 
   if (!isAuthenticated) {
-    // Redirect to login with return url
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  // Wait for permissions to load before checking them (only for non-super admins)
-  // Super admins don't need permission checks, so we can skip loading for them
   if (requiredPermission && !isSuperAdmin && permissionsLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="w-full max-w-md p-6">
-          <Skeleton variant="text" width="60%" height={24} className="mb-4" />
-          <Skeleton variant="text" width="100%" height={16} className="mb-2" />
-          <Skeleton variant="text" width="100%" height={16} className="mb-2" />
-          <Skeleton variant="text" width="80%" height={16} />
-        </div>
-      </div>
-    );
+    return <CheckingAccessPlaceholder />;
   }
 
   if (requireSuperAdmin && !isSuperAdmin) {

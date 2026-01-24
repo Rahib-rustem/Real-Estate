@@ -10,6 +10,12 @@ import {
   Customer,
 } from '@apartments/database';
 
+/** Statuses returned by my-applications; rejected are excluded. */
+const VISIBLE_TO_USER_STATUSES: BusinessApplicationStatus[] = [
+  BusinessApplicationStatus.APPROVED,
+  BusinessApplicationStatus.PENDING,
+];
+
 export class RejectBusinessApplicationDto {
   @ApiProperty()
   @IsString()
@@ -105,24 +111,31 @@ export class BusinessApplicationsService {
     return application;
   }
 
+  /**
+   * Returns the user's business applications, excluding rejected.
+   * Only approved and pending are visible to the user; rejected do not activate business access.
+   */
   async findByUserId(userId: string): Promise<BusinessApplication[]> {
     try {
-      return await this.businessApplicationRepository.find({
-        where: { userId },
-        order: { createdAt: 'DESC' },
-      });
-    } catch (err: any) {
-      this.logger.error(`Error in findByUserId: ${err?.message}`, err?.stack);
-      
-      // Check if it's a table not found error
-      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
-        const tableName = err?.message?.match(/relation "([^"]+)"/)?.[1] || 'unknown';
+      return await this.businessApplicationRepository
+        .createQueryBuilder('app')
+        .where('app.user_id = :userId', { userId })
+        .andWhere('app.status IN (:...statuses)', { statuses: VISIBLE_TO_USER_STATUSES })
+        .orderBy('app.created_at', 'DESC')
+        .getMany();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      const stack = err instanceof Error ? err.stack : undefined;
+      this.logger.error(`Error in findByUserId: ${message}`, stack);
+
+      if (typeof message === 'string' && message.includes('relation') && message.includes('does not exist')) {
+        const tableName = message.match(/relation "([^"]+)"/)?.[1] ?? 'unknown';
         this.logger.error(`Table '${tableName}' does not exist. Database may need migrations or API server restart.`);
         throw new BadRequestException(
           `Business applications table does not exist (missing: ${tableName}). Please run database migrations: npm run db:migrate. If migrations already ran, restart the API server.`
         );
       }
-      
+
       throw err;
     }
   }
