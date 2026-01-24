@@ -20,6 +20,7 @@ import { AgenciesModule } from '../agencies/agencies.module';
 import { AdminModule } from '../admin/admin.module';
 import { ResidentialComplexesModule } from '../residential-complexes/residential-complexes.module';
 import { NotificationModule } from '../notifications/notification.module';
+import { PackagesModule } from '../packages/packages.module';
 import { AuditModule } from '../audit/audit.module';
 
 // Import all new services
@@ -60,6 +61,7 @@ import { SanitizeModule } from '../common/sanitization/sanitize.module';
     forwardRef(() => AdminModule), // Import AdminModule to use AdminService for super admin checks
     forwardRef(() => ResidentialComplexesModule), // Import ResidentialComplexesModule to use ResidentialComplexesService
     forwardRef(() => NotificationModule), // Import NotificationModule to send notifications and WebSocket gateway
+    forwardRef(() => PackagesModule), // Import PackagesModule to use UserPackageService for discounts
     AuditModule, // Import AuditModule for audit logging
     SanitizeModule, // Import SanitizeModule for input sanitization
   ],

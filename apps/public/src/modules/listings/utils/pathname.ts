@@ -143,7 +143,7 @@ export const buildPathname = (
   }
   
   // Handle metro/landmark: single selection goes in pathname, multiple in query params
-  // Priority: metro station first, then landmark (bina.az behavior)
+  // Priority: metro station first, then landmark (industry standard)
   let metroSlug: string | null = null;
   let landmarkSlug: string | null = null;
   

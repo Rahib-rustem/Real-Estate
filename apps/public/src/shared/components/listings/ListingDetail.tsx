@@ -378,7 +378,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                   <div className="flex-1">
-                    {/* Full address display like bina.az: "Qara Qarayev prospekti" */}
+                    {/* Full address display: "Qara Qarayev prospekti" */}
                     {currentListing.address.street ? (
                       <span className="text-base font-medium text-gray-900 block">
                         {currentListing.address.street}

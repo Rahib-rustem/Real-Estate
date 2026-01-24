@@ -27,6 +27,7 @@ import { UserManagement } from './pages/UserManagement';
 import { SupportTickets } from './pages/SupportTickets';
 import { ResidentialComplexes } from './pages/ResidentialComplexes';
 import { NewsletterSubscribers } from './pages/NewsletterSubscribers';
+import { BusinessApplications } from './pages/BusinessApplications';
 import { NotFound } from './pages/NotFound';
 import { ErrorPage } from './pages/ErrorPage';
 import { ServerError } from './pages/ServerError';
@@ -374,6 +375,14 @@ function AppContent() {
             element={
               <ProtectedRoute requiredPermission="newsletter_subscribers.read">
                 <NewsletterSubscribers />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/business-applications"
+            element={
+              <ProtectedRoute requiredPermission="business_applications.read">
+                <BusinessApplications />
               </ProtectedRoute>
             }
           />

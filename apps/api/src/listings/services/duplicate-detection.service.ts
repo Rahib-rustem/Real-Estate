@@ -127,7 +127,7 @@ export class DuplicateDetectionService {
   }
 
   /**
-   * Check for same phone + similar property data (bina.az rule: one listing per property per phone)
+   * Check for same phone + similar property data (industry standard: one listing per property per phone)
    */
   private async checkSimilarPropertyDuplicate(
     phone: string,
@@ -144,7 +144,7 @@ export class DuplicateDetectionService {
       `🔍 checkSimilarPropertyDuplicate: Checking phone ${normalizedPhone} for duplicates`,
     );
 
-    // Bina.az rule: Check ALL active listings (not just last 30 days)
+    // Industry standard: Check ALL active listings (not just last 30 days)
     // One phone number = One active listing per property
     // Find all active listings with this phone number
     // Optimized: Build phone variants array and use efficient query
@@ -276,7 +276,7 @@ export class DuplicateDetectionService {
       });
 
       // If 3+ critical fields match (room count, area, city) OR similarity threshold met, it's a duplicate
-      // Lowered threshold to catch more duplicates (bina.az rule: one listing per property per phone)
+      // Lowered threshold to catch more duplicates (industry standard: one listing per property per phone)
       // Optimized: Check critical fields first for early exit
       const roomCountMatch =
         existingDetails?.roomCount &&
@@ -402,7 +402,7 @@ export class DuplicateDetectionService {
 
     console.log(`🔍 checkDuplicateImages: Checking ${imageHashes.length} hashes, phone: ${phoneNumber || 'N/A'}, excludeListingId: ${excludeListingId || 'N/A'}`);
 
-    // Bina.az rule: Check ALL active listings (not just last 30 days)
+    // Industry standard: Check ALL active listings (not just last 30 days)
     // Same images = Same property = Duplicate listing
     // Find all media with matching hashes from active listings
     let query = this.mediaRepository

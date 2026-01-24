@@ -451,7 +451,7 @@ export class MediaService {
     }
 
     if (isExternalUrl) {
-      // This is an external URL (e.g., from bina.az), proxy it directly
+      // This is an external URL, proxy it directly
       try {
         const response = await axios.get(media.url, {
           responseType: 'arraybuffer',

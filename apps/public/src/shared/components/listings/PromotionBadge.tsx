@@ -8,7 +8,7 @@ interface PromotionBadgeProps {
 /**
  * PromotionBadge Component
  * Displays VIP, Premium, or Marked badges on listing cards
- * Features modern gradients and sophisticated icons (distinct from bina.az)
+ * Features modern gradients and sophisticated icons
  */
 export function PromotionBadge({ type, position = 'top-right' }: PromotionBadgeProps) {
   const positionClasses = position === 'top-right' ? 'top-2 right-2' : 'bottom-2 right-2';

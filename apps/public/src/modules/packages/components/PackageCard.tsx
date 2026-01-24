@@ -1,0 +1,115 @@
+'use client';
+
+import { Package } from '@/shared/libs/api';
+import { Button, Card, Badge } from '@/design-system';
+
+// Using simple SVG icons instead of lucide-react
+const CheckIcon = () => (
+  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+  </svg>
+);
+
+interface PackageCardProps {
+  pkg: Package;
+  isSelected?: boolean;
+  onSelect?: (pkg: Package) => void;
+  showPurchaseButton?: boolean;
+}
+
+export function PackageCard({ pkg, isSelected, onSelect, showPurchaseButton = true }: PackageCardProps) {
+  const tierColors = {
+    basic: 'border-gray-300 bg-gray-50',
+    silver: 'border-gray-400 bg-gray-100',
+    gold: 'border-yellow-400 bg-yellow-50',
+    platinum: 'border-purple-400 bg-purple-50',
+  };
+
+  const tierBadges = {
+    basic: { label: 'Əsas', color: 'bg-gray-500' },
+    silver: { label: 'Gümüş', color: 'bg-gray-600' },
+    gold: { label: 'Qızıl', color: 'bg-yellow-500' },
+    platinum: { label: 'Platin', color: 'bg-purple-500' },
+  };
+
+  const badge = tierBadges[pkg.tier];
+
+  return (
+    <Card
+      className={`relative border-2 transition-all ${
+        isSelected
+          ? 'border-blue-500 shadow-lg scale-105'
+          : tierColors[pkg.tier as keyof typeof tierColors]
+      }`}
+    >
+      {isSelected && (
+        <div className="absolute top-4 right-4 bg-blue-500 text-white rounded-full p-1">
+          <CheckIcon />
+        </div>
+      )}
+
+      <div className="p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-xl font-bold text-gray-900">{pkg.nameAz}</h3>
+          <Badge className={badge.color}>{badge.label}</Badge>
+        </div>
+
+        <div className="mb-6">
+          <div className="text-3xl font-bold text-gray-900 mb-1">
+            {parseFloat(pkg.price).toFixed(2)} ₼
+          </div>
+          <div className="text-sm text-gray-600">{pkg.durationDays} gün</div>
+        </div>
+
+        <div className="space-y-3 mb-6">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-gray-600">Xidmət balansı:</span>
+            <span className="font-semibold text-gray-900">
+              {parseFloat(pkg.serviceBalance).toFixed(2)} ₼
+            </span>
+          </div>
+
+          {pkg.listingBalance && (
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-gray-600">Elan kvotası:</span>
+              <span className="font-semibold text-gray-900">{pkg.listingBalance} elan</span>
+            </div>
+          )}
+
+          {pkg.discountPercent > 0 && (
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-gray-600">Endirim:</span>
+              <span className="font-semibold text-green-600">{pkg.discountPercent}%</span>
+            </div>
+          )}
+        </div>
+
+        {pkg.features && pkg.features.length > 0 && (
+          <div className="mb-6">
+            <h4 className="text-sm font-semibold text-gray-900 mb-2">Daxildir:</h4>
+            <ul className="space-y-1">
+              {pkg.features.slice(0, 3).map((feature, index) => (
+                <li key={index} className="text-sm text-gray-600 flex items-start">
+                  <span className="text-green-500 mr-2 mt-0.5 flex-shrink-0">
+                    <CheckIcon />
+                  </span>
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {showPurchaseButton && onSelect && (
+          <Button
+            variant={isSelected ? 'primary' : 'outline'}
+            className="w-full"
+            onClick={() => onSelect(pkg)}
+          >
+            {isSelected ? 'Seçildi' : 'Seç'}
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}

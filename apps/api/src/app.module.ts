@@ -17,8 +17,10 @@ import { NotificationModule } from './notifications/notification.module';
 import { ResidentialComplexesModule } from './residential-complexes/residential-complexes.module';
 import { NewsletterModule } from './newsletter/newsletter.module';
 import { SystemModule } from './system/system.module';
+import { PackagesModule } from './packages/packages.module';
 import { AuditModule } from './audit/audit.module';
 import { HealthModule } from './health/health.module';
+import { BusinessApplicationsModule } from './business-applications/business-applications.module';
 import { SanitizeModule } from './common/sanitization/sanitize.module';
 import { LoggingModule } from './common/logging/logging.module';
 import { CacheModule } from './common/caching/cache.module';
@@ -76,8 +78,10 @@ import { throttlerConfig } from './common/throttler/throttler.config';
     ResidentialComplexesModule,
     NewsletterModule,
     SystemModule,
+    PackagesModule,
     AuditModule,
     HealthModule,
+    BusinessApplicationsModule,
     SanitizeModule,
     LoggingModule,
     CacheModule,

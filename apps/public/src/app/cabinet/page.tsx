@@ -1,15 +1,18 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { getCurrentUser, isLoggedIn, getCurrentUserFromApi } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
-import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
+import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
+import { PackagesAndPromotionsView } from '@/modules/packages';
 
 export default function CabinetPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<CabinetTab>('cabinet');
+  const initialTab = (searchParams.get('tab') as CabinetTab) || 'cabinet';
+  const [activeTab, setActiveTab] = useState<CabinetTab>(initialTab);
   const [user, setUser] = useState<any>(null);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const {
@@ -143,6 +146,17 @@ export default function CabinetPage() {
             pendingCount={stats.pending}
             rejectedCount={stats.rejected}
           />
+        )}
+
+        {activeTab === 'packages' && (
+          <PackagesAndPromotionsView
+            entityType={user?.userType === 'agent' ? 'agency' : 'residential_complex'}
+            entityId={myAgency?.id || user?.id || ''}
+          />
+        )}
+
+        {activeTab === 'biznes' && (
+          <BiznesTabView userType={user?.userType} />
         )}
 
         {activeTab === 'profile' && (

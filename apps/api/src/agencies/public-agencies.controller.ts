@@ -54,7 +54,7 @@ export class PublicAgenciesController {
     }
 
     // Get all published listings from all agency members (dynamic count, no fixed limit)
-    // Bina.az rule: Exclude kompleks listings from agency section (kompleks have their own section)
+    // Industry standard: Exclude kompleks listings from agency section (kompleks have their own section)
     const listings = await this.listingsRepository
       .createQueryBuilder('listing')
       .leftJoinAndSelect('listing.address', 'address')
@@ -104,7 +104,7 @@ export class PublicAgenciesController {
     }
 
     // Get all published listings from all member agents in a single query (optimized)
-    // Bina.az rule: Exclude kompleks listings from agency section (kompleks have their own section)
+    // Industry standard: Exclude kompleks listings from agency section (kompleks have their own section)
     const listings = await this.listingsRepository
       .createQueryBuilder('listing')
       .leftJoinAndSelect('listing.address', 'address')

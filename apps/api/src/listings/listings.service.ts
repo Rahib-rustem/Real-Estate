@@ -170,7 +170,7 @@ export class ListingsService {
       console.error('⚠️ AI moderation service error (allowing listing):', error instanceof Error ? error.message : String(error));
     }
 
-    // STEP 3: Check for duplicates (bina.az rule: one listing per property per phone)
+    // STEP 3: Check for duplicates (industry standard: one listing per property per phone)
     // Returns rejection reason if duplicate found, null otherwise
     console.log(`🔍 Checking for duplicates for user ${userId}, phone: ${dto.contactPhone}`);
     const duplicateRejectionReason = await this.duplicateDetectionService.checkDuplicates(userId, dto);
@@ -313,7 +313,7 @@ export class ListingsService {
       listingTitle = this.generateListingTitle(dto, savedAddress);
     }
 
-    // STEP 5.5: Auto-detect kompleks association (like bina.az)
+    // STEP 5.5: Auto-detect kompleks association (industry standard)
     // Only auto-detect if not explicitly provided
     let detectedKompleksId: string | null = null;
     if (!dto.residentialComplexId) {
@@ -945,7 +945,7 @@ export class ListingsService {
       // If residentialComplexId is explicitly null, exclude kompleks listings (for agency section)
       if (filters.residentialComplexId !== undefined) {
         if (filters.residentialComplexId === null) {
-          // Exclude kompleks listings (bina.az rule: kompleks listings don't appear in agency section)
+          // Exclude kompleks listings (industry standard: kompleks listings don't appear in agency section)
           queryBuilder.andWhere('listing.residentialComplexId IS NULL');
         } else {
           // Show only listings from this specific kompleks
@@ -1264,7 +1264,7 @@ export class ListingsService {
       throw new BadRequestException('Only draft listings can be submitted');
     }
 
-    // Check for duplicate images (bina.az rule: same images = duplicate listing)
+    // Check for duplicate images (industry standard: same images = duplicate listing)
     if (listing.media && listing.media.length > 0) {
       const imageHashes = listing.media.map((m) => m.imageHash).filter((h): h is string => !!h);
 

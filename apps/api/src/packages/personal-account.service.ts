@@ -1,0 +1,212 @@
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
+import {
+  PersonalAccount,
+  PersonalAccountTransaction,
+  PaymentMethod,
+  TransactionType,
+  TransactionStatus,
+} from '@apartments/database';
+
+@Injectable()
+export class PersonalAccountService {
+  private readonly logger = new Logger(PersonalAccountService.name);
+
+  constructor(
+    @InjectRepository(PersonalAccount)
+    private readonly personalAccountRepository: Repository<PersonalAccount>,
+    @InjectRepository(PersonalAccountTransaction)
+    private readonly transactionRepository: Repository<PersonalAccountTransaction>,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  /**
+   * Get or create personal account for user
+   */
+  async getOrCreateAccount(userId: string): Promise<PersonalAccount> {
+    let account = await this.personalAccountRepository.findOne({
+      where: { userId },
+    });
+
+    if (!account) {
+      account = this.personalAccountRepository.create({
+        userId,
+        balance: 0,
+        lastUpdated: new Date(),
+      });
+      account = await this.personalAccountRepository.save(account);
+    }
+
+    return account;
+  }
+
+  /**
+   * Get personal account balance
+   */
+  async getBalance(userId: string): Promise<number> {
+    const account = await this.getOrCreateAccount(userId);
+    return Number(account.balance);
+  }
+
+  /**
+   * Top up personal account
+   */
+  async topUp(
+    userId: string,
+    amount: number,
+    paymentMethod: PaymentMethod,
+    paymentRef?: string,
+  ): Promise<PersonalAccountTransaction> {
+    if (amount <= 0) {
+      throw new BadRequestException('Amount must be greater than 0');
+    }
+
+    if (amount > 10000) {
+      throw new BadRequestException('Maximum top-up amount is 10,000 AZN');
+    }
+
+    // Create transaction
+    const transaction = this.transactionRepository.create({
+      userId,
+      type: TransactionType.TOP_UP,
+      amount,
+      status: TransactionStatus.PENDING,
+      paymentMethod,
+      paymentRef,
+      description: `Şəxsi hesabın balansının artırılması - ${amount} AZN`,
+    });
+
+    const savedTransaction = await this.transactionRepository.save(transaction);
+
+    // If payment is already confirmed (paymentRef provided), complete immediately
+    if (paymentRef) {
+      await this.completeTransaction(savedTransaction.id);
+    }
+
+    return savedTransaction;
+  }
+
+  /**
+   * Complete a transaction (after payment confirmation)
+   */
+  async completeTransaction(transactionId: string): Promise<PersonalAccountTransaction> {
+    const transaction = await this.transactionRepository.findOne({
+      where: { id: transactionId },
+    });
+
+    if (!transaction) {
+      throw new NotFoundException(`Transaction ${transactionId} not found`);
+    }
+
+    if (transaction.status === TransactionStatus.COMPLETED) {
+      return transaction; // Already completed
+    }
+
+    // Use transaction to ensure atomicity
+    await this.dataSource.transaction(async (manager) => {
+      // Update transaction status
+      transaction.status = TransactionStatus.COMPLETED;
+      transaction.completedAt = new Date();
+      await manager.save(transaction);
+
+      // Update account balance
+      const account = await manager.findOne(PersonalAccount, {
+        where: { userId: transaction.userId },
+      });
+
+      if (!account) {
+        throw new NotFoundException(`Account for user ${transaction.userId} not found`);
+      }
+
+      if (transaction.type === TransactionType.TOP_UP) {
+        account.balance = Number(account.balance) + Number(transaction.amount);
+      } else if (transaction.type === TransactionType.REFUND) {
+        account.balance = Number(account.balance) + Number(transaction.amount);
+      } else if (transaction.type === TransactionType.PURCHASE) {
+        account.balance = Number(account.balance) - Number(transaction.amount);
+      }
+
+      account.lastUpdated = new Date();
+      await manager.save(account);
+    });
+
+    return transaction;
+  }
+
+  /**
+   * Deduct from personal account
+   */
+  async deduct(
+    userId: string,
+    amount: number,
+    description: string,
+    relatedEntityType?: string,
+    relatedEntityId?: string,
+  ): Promise<PersonalAccountTransaction> {
+    const account = await this.getOrCreateAccount(userId);
+
+    if (Number(account.balance) < amount) {
+      throw new BadRequestException(
+        `Insufficient balance. Available: ${account.balance} AZN, Required: ${amount} AZN`,
+      );
+    }
+
+    // Create transaction
+    const transaction = this.transactionRepository.create({
+      userId,
+      type: TransactionType.PURCHASE,
+      amount,
+      status: TransactionStatus.PENDING,
+      description,
+      relatedEntityType,
+      relatedEntityId,
+    });
+
+    const savedTransaction = await this.transactionRepository.save(transaction);
+
+    // Complete immediately (deduct from balance)
+    await this.completeTransaction(savedTransaction.id);
+
+    return savedTransaction;
+  }
+
+  /**
+   * Get user's transactions
+   */
+  async getTransactions(
+    userId: string,
+    type?: TransactionType,
+    limit: number = 50,
+    offset: number = 0,
+  ): Promise<{ transactions: PersonalAccountTransaction[]; total: number }> {
+    const where: any = { userId };
+    if (type) {
+      where.type = type;
+    }
+
+    const [transactions, total] = await this.transactionRepository.findAndCount({
+      where,
+      order: { createdAt: 'DESC' },
+      take: limit,
+      skip: offset,
+    });
+
+    return { transactions, total };
+  }
+
+  /**
+   * Get transaction by ID
+   */
+  async getTransaction(transactionId: string): Promise<PersonalAccountTransaction> {
+    const transaction = await this.transactionRepository.findOne({
+      where: { id: transactionId },
+    });
+
+    if (!transaction) {
+      throw new NotFoundException(`Transaction ${transactionId} not found`);
+    }
+
+    return transaction;
+  }
+}

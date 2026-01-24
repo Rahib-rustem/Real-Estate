@@ -40,6 +40,17 @@ export * from './entities/newsletter-subscriber.entity';
 export * from './entities/admin-notification.entity';
 export * from './entities/admin-setting.entity';
 export * from './entities/taxonomy-item.entity';
+export * from './entities/package.entity';
+export * from './entities/user-package.entity';
+export * from './entities/service-balance.entity';
+export * from './entities/listing-balance.entity';
+export * from './entities/personal-account.entity';
+export * from './entities/business-application.entity';
+
+// Export enums explicitly
+export { PackageType, PackageTier } from './entities/package.entity';
+export { UserPackageStatus } from './entities/user-package.entity';
+export { PaymentMethod, TransactionType, TransactionStatus } from './entities/personal-account.entity';
 
 // Explicitly export enum and entity for better TypeScript support
 export { JoinRequestStatus, AgencyJoinRequest } from './entities/agency-join-request.entity';
@@ -61,3 +72,4 @@ export { NotificationType, NotificationCategory, AdminNotification } from './ent
 export { AdminSetting } from './entities/admin-setting.entity';
 export { TaxonomyItemType, TaxonomyItemStatus, TaxonomyItem } from './entities/taxonomy-item.entity';
 export { AuditModule, AuditAction, ActorType, AuditLog } from './entities/audit-log.entity';
+export { BusinessApplicationStatus, BusinessServiceType, BusinessApplication } from './entities/business-application.entity';

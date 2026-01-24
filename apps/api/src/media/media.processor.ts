@@ -141,7 +141,7 @@ export class MediaProcessor extends WorkerHost {
         thumbnailUrls.push(thumbnailUrl);
       }
 
-      // 5. Generate image hash for duplicate detection (bina.az requirement)
+      // 5. Generate image hash for duplicate detection (industry standard)
       // If hash already exists (from completeUpload), use it; otherwise generate it
       let imageHash: string | null = media.imageHash || null;
       if (!imageHash) {
@@ -161,7 +161,7 @@ export class MediaProcessor extends WorkerHost {
         this.logger.log(`Using existing image hash for media ${media.id}: ${imageHash.substring(0, 8)}...`);
       }
 
-      // 5.5. Check for duplicate images (bina.az rule: same images = duplicate listing)
+      // 5.5. Check for duplicate images (industry standard: same images = duplicate listing)
       // This is the critical check since images are uploaded AFTER listing creation
       if (imageHash) {
         try {

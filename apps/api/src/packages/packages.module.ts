@@ -1,0 +1,40 @@
+import { Module, forwardRef } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
+import {
+  Package,
+  UserPackage,
+  ServiceBalance,
+  ListingBalance,
+  PersonalAccount,
+  PersonalAccountTransaction,
+  Admin,
+} from '@apartments/database';
+import { PackagesService } from './packages.service';
+import { BalanceService } from './balance.service';
+import { UserPackageService } from './user-package.service';
+import { PersonalAccountService } from './personal-account.service';
+import { PackagesController } from './packages.controller';
+import { AdminPackagesController } from './admin-packages.controller';
+import { PersonalAccountController } from './personal-account.controller';
+import { AdminModule } from '../admin/admin.module';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([
+      Package,
+      UserPackage,
+      ServiceBalance,
+      ListingBalance,
+      PersonalAccount,
+      PersonalAccountTransaction,
+      Admin,
+    ]),
+    ScheduleModule.forRoot(),
+    forwardRef(() => AdminModule), // Import AdminModule to get AdminGuard
+  ],
+  controllers: [PackagesController, AdminPackagesController, PersonalAccountController],
+  providers: [PackagesService, BalanceService, UserPackageService, PersonalAccountService],
+  exports: [PackagesService, BalanceService, UserPackageService, PersonalAccountService],
+})
+export class PackagesModule {}

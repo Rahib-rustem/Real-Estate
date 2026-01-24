@@ -1,0 +1,293 @@
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Package, PackageType, PackageTier } from '@apartments/database';
+
+// Pre-configured package definitions matching industry standards
+const PACKAGE_DEFINITIONS = {
+  residential_complex: [
+    {
+      tier: PackageTier.BASIC,
+      name: 'Basic Package',
+      nameAz: 'Əsas Paket',
+      price: 600,
+      durationDays: 30,
+      serviceBalance: 300,
+      discountPercent: 0,
+      features: [
+        'Branded page in Residential Complexes section',
+        '"Kompleks" badge on listing cards',
+        'Agency page in Agencies section',
+        'Dedicated row in search results',
+        'Personal support service',
+      ],
+      description: 'Basic package for residential complexes',
+      descriptionAz: 'Yaşayış kompleksləri üçün əsas paket',
+    },
+    {
+      tier: PackageTier.SILVER,
+      name: 'Silver Package',
+      nameAz: 'Gümüş Paket',
+      price: 1000,
+      durationDays: 30,
+      serviceBalance: 600,
+      discountPercent: 10,
+      features: [
+        'Branded page in Residential Complexes section',
+        '"Kompleks" badge on listing cards',
+        'Agency page in Agencies section',
+        'Dedicated row in search results',
+        '10% discount on paid services',
+        'Personal support service',
+      ],
+      description: 'Silver package for residential complexes with 10% discount',
+      descriptionAz: 'Yaşayış kompleksləri üçün 10% endirimli gümüş paket',
+    },
+    {
+      tier: PackageTier.GOLD,
+      name: 'Gold Package',
+      nameAz: 'Qızıl Paket',
+      price: 1400,
+      durationDays: 30,
+      serviceBalance: 1000,
+      discountPercent: 15,
+      features: [
+        'Branded page in Residential Complexes section',
+        '"Kompleks" badge on listing cards',
+        'Agency page in Agencies section',
+        'Dedicated row in search results',
+        '15% discount on paid services',
+        'Personal support service',
+      ],
+      description: 'Gold package for residential complexes with 15% discount',
+      descriptionAz: 'Yaşayış kompleksləri üçün 15% endirimli qızıl paket',
+    },
+    {
+      tier: PackageTier.PLATINUM,
+      name: 'Platinum Package',
+      nameAz: 'Platin Paket',
+      price: 1800,
+      durationDays: 30,
+      serviceBalance: 1500,
+      discountPercent: 20,
+      features: [
+        'Branded page in Residential Complexes section',
+        '"Kompleks" badge on listing cards',
+        'Agency page in Agencies section',
+        'Dedicated row in search results',
+        '20% discount on paid services',
+        'Personal support service',
+      ],
+      description: 'Platinum package for residential complexes with 20% discount',
+      descriptionAz: 'Yaşayış kompleksləri üçün 20% endirimli platin paket',
+    },
+  ],
+  agency: [
+    {
+      tier: PackageTier.BASIC,
+      name: 'Basic Package',
+      nameAz: 'Əsas Paket',
+      price: 300,
+      durationDays: 30,
+      serviceBalance: 150,
+      listingBalance: 75,
+      discountPercent: 0,
+      features: [
+        'Branded page in Agencies section',
+        '"Agentlik" badge on listing cards',
+        'Personal support service',
+      ],
+      description: 'Basic package for agencies',
+      descriptionAz: 'Agentliklər üçün əsas paket',
+    },
+    {
+      tier: PackageTier.SILVER,
+      name: 'Silver Package',
+      nameAz: 'Gümüş Paket',
+      price: 500,
+      durationDays: 30,
+      serviceBalance: 250,
+      listingBalance: 150,
+      discountPercent: 0,
+      features: [
+        'Branded page in Agencies section',
+        '"Agentlik" badge on listing cards',
+        'More listings included',
+        'Personal support service',
+      ],
+      description: 'Silver package for agencies with more listings',
+      descriptionAz: 'Agentliklər üçün daha çox elanlı gümüş paket',
+    },
+    {
+      tier: PackageTier.GOLD,
+      name: 'Gold Package',
+      nameAz: 'Qızıl Paket',
+      price: 1000,
+      durationDays: 30,
+      serviceBalance: 500,
+      listingBalance: 400,
+      discountPercent: 10,
+      features: [
+        'Branded page in Agencies section',
+        '"Agentlik" badge on listing cards',
+        '10% discount on paid services',
+        'Personal support service',
+      ],
+      description: 'Gold package for agencies with 10% discount',
+      descriptionAz: 'Agentliklər üçün 10% endirimli qızıl paket',
+    },
+    {
+      tier: PackageTier.PLATINUM,
+      name: 'Platinum Package',
+      nameAz: 'Platin Paket',
+      price: 1500,
+      durationDays: 30,
+      serviceBalance: 1000,
+      listingBalance: 500,
+      discountPercent: 15,
+      features: [
+        'Branded page in Agencies section',
+        '"Agentlik" badge on listing cards',
+        '15% discount on paid services',
+        'Personal support service',
+      ],
+      description: 'Platinum package for agencies with 15% discount',
+      descriptionAz: 'Agentliklər üçün 15% endirimli platin paket',
+    },
+  ],
+};
+
+@Injectable()
+export class PackagesService {
+  constructor(
+    @InjectRepository(Package)
+    private readonly packageRepository: Repository<Package>,
+  ) {}
+
+  /**
+   * Initialize packages in database (run once to seed packages)
+   */
+  async initializePackages(): Promise<void> {
+    for (const [type, packages] of Object.entries(PACKAGE_DEFINITIONS)) {
+      for (const pkgDef of packages) {
+        const existing = await this.packageRepository.findOne({
+          where: {
+            type: type as PackageType,
+            tier: pkgDef.tier,
+          },
+        });
+
+        if (!existing) {
+          const pkg = this.packageRepository.create({
+            type: type as PackageType,
+            tier: pkgDef.tier,
+            name: pkgDef.name,
+            nameAz: pkgDef.nameAz,
+            price: pkgDef.price,
+            durationDays: pkgDef.durationDays,
+            serviceBalance: pkgDef.serviceBalance,
+            listingBalance: 'listingBalance' in pkgDef ? pkgDef.listingBalance : undefined,
+            discountPercent: pkgDef.discountPercent,
+            features: pkgDef.features,
+            description: pkgDef.description,
+            descriptionAz: pkgDef.descriptionAz,
+            isActive: true,
+          });
+
+          await this.packageRepository.save(pkg);
+        }
+      }
+    }
+  }
+
+  /**
+   * Get all available packages by type
+   */
+  async findAll(type?: PackageType): Promise<Package[]> {
+    const where: any = { isActive: true };
+    if (type) {
+      where.type = type;
+    }
+    return this.packageRepository.find({
+      where,
+      order: { type: 'ASC', tier: 'ASC' },
+    });
+  }
+
+  /**
+   * Get package by ID
+   */
+  async findOne(id: string): Promise<Package> {
+    const pkg = await this.packageRepository.findOne({
+      where: { id, isActive: true },
+    });
+
+    if (!pkg) {
+      throw new NotFoundException(`Package with ID ${id} not found`);
+    }
+
+    return pkg;
+  }
+
+  /**
+   * Get package by type and tier
+   */
+  async findByTypeAndTier(type: PackageType, tier: PackageTier): Promise<Package> {
+    const pkg = await this.packageRepository.findOne({
+      where: { type, tier, isActive: true },
+    });
+
+    if (!pkg) {
+      throw new NotFoundException(`Package ${type}/${tier} not found`);
+    }
+
+    return pkg;
+  }
+
+  /**
+   * Create a new package (admin only)
+   */
+  async create(data: Partial<Package>): Promise<Package> {
+    // Validate duration
+    if (data.durationDays && ![30, 60, 90].includes(data.durationDays)) {
+      throw new BadRequestException('Duration must be 30, 60, or 90 days');
+    }
+
+    // Validate discount
+    if (data.discountPercent && ![0, 10, 15, 20].includes(data.discountPercent)) {
+      throw new BadRequestException('Discount must be 0, 10, 15, or 20 percent');
+    }
+
+    const pkg = this.packageRepository.create(data);
+    return this.packageRepository.save(pkg);
+  }
+
+  /**
+   * Update package (admin only)
+   */
+  async update(id: string, data: Partial<Package>): Promise<Package> {
+    const pkg = await this.findOne(id);
+
+    // Validate duration if provided
+    if (data.durationDays && ![30, 60, 90].includes(data.durationDays)) {
+      throw new BadRequestException('Duration must be 30, 60, or 90 days');
+    }
+
+    // Validate discount if provided
+    if (data.discountPercent !== undefined && ![0, 10, 15, 20].includes(data.discountPercent)) {
+      throw new BadRequestException('Discount must be 0, 10, 15, or 20 percent');
+    }
+
+    Object.assign(pkg, data);
+    return this.packageRepository.save(pkg);
+  }
+
+  /**
+   * Deactivate package (admin only)
+   */
+  async deactivate(id: string): Promise<Package> {
+    const pkg = await this.findOne(id);
+    pkg.isActive = false;
+    return this.packageRepository.save(pkg);
+  }
+}

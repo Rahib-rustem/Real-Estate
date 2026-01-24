@@ -8,7 +8,7 @@ import { PromotionStatus, PromotionType } from '@apartments/shared';
 /**
  * Auto-Boost Service
  * Automatically bumps promoted listings to the top every 24 hours
- * This matches bina.az industry standard behavior
+ * This matches industry standard behavior
  */
 @Injectable()
 export class AutoBoostService {

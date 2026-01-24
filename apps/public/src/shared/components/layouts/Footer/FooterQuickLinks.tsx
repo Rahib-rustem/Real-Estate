@@ -13,6 +13,7 @@ const quickLinks: QuickLink[] = [
   { label: 'Evlər', href: '/baki/alqi-satqi/heyet-evleri' },
   { label: 'Yeni tikililər', href: '/baki/alqi-satqi/menziller/yeni-tikili' },
   { label: 'Elan yerləşdir', href: '/create' },
+  { label: 'Biznes üçün', href: '/business/apply' },
 ];
 
 export function FooterQuickLinks() {

@@ -66,6 +66,8 @@ export class Promotion {
     // Admin features
     isAdminGift?: boolean;
     grantedBy?: string;
+    // Expiry notification tracking
+    lastExpiryNotificationSent?: string;
   };
 }
 

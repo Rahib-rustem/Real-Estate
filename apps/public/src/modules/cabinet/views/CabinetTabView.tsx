@@ -1,11 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import { Alert, Button } from '@/design-system';
 import type { Transaction } from '@/shared/libs/api';
 import { getTransactionStatusBadgeProps } from '@/shared/utils/transactions';
 import type { CabinetStats } from '../models/types';
 import { TransactionsSkeleton } from '../components/TransactionsSkeleton';
+import { TopUpModal, usePersonalAccount } from '@/modules/packages';
 
 interface CabinetTabViewProps {
   stats: CabinetStats;
@@ -30,20 +32,44 @@ export function CabinetTabView({
   transactionsError,
   transactions,
 }: CabinetTabViewProps) {
+  const { account, loading: accountLoading, topUp, refresh } = usePersonalAccount();
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
+
+  const currentBalance = account ? parseFloat(account.balance) : 0;
+
+  const handleTopUp = async (amount: number, paymentMethod: string) => {
+    await topUp(amount, paymentMethod as 'bank_card' | 'terminal' | 'portmanat');
+    await refresh();
+  };
+
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-lg shadow-sm p-6">
         <h2 className="text-xl font-bold text-gray-900 mb-6">Statistika</h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-6">
-            <div className="text-sm text-gray-600 mb-2">Şəxsi hesab</div>
-            <div className="text-3xl font-bold text-gray-900">₼0,00</div>
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-6 relative">
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-sm text-gray-600">Şəxsi hesab</div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowTopUpModal(true)}
+                className="text-xs"
+              >
+                Artır
+              </Button>
+            </div>
+            <div className="text-3xl font-bold text-gray-900">
+              {accountLoading ? '...' : `₼${currentBalance.toFixed(2)}`}
+            </div>
+            <p className="text-xs text-gray-500 mt-2">Şəxsi hesab balansı</p>
           </div>
 
           <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-6">
             <div className="text-sm text-gray-600 mb-2">Ödənişli elan balansı</div>
             <div className="text-3xl font-bold text-gray-900">0</div>
+            <p className="text-xs text-gray-500 mt-2">Paket balansından istifadə olunur</p>
           </div>
 
           <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-6">
@@ -184,7 +210,38 @@ export function CabinetTabView({
         )}
 
         <div className="border-t border-gray-200 pt-6 mt-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Əməliyyat tarixçəsi</h3>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Əməliyyat tarixçəsi</h3>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  // Filter: All transactions
+                }}
+              >
+                Bütün əməliyyatlar
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  // Filter: Personal account
+                }}
+              >
+                Şəxsi hesab
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  // Filter: Packages and placements
+                }}
+              >
+                Paketlər və yerləşdirmələr
+              </Button>
+            </div>
+          </div>
           {transactionsLoading ? (
             <TransactionsSkeleton />
           ) : (
@@ -240,6 +297,14 @@ export function CabinetTabView({
           )}
         </div>
       </div>
+
+      {/* Top Up Modal */}
+      <TopUpModal
+        isOpen={showTopUpModal}
+        onClose={() => setShowTopUpModal(false)}
+        currentBalance={currentBalance}
+        onTopUp={handleTopUp}
+      />
     </div>
   );
 }

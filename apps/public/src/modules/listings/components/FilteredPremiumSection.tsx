@@ -59,7 +59,7 @@ export function FilteredPremiumSection({ filter, listingTypeFilter }: FilteredPr
 
   if (loading) {
     return (
-      <section className="py-5 bg-white">
+      <section className="py-4 sm:py-5 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between mb-4">
             <div className="h-7 w-40 bg-gray-200 rounded animate-pulse" />
@@ -98,7 +98,7 @@ export function FilteredPremiumSection({ filter, listingTypeFilter }: FilteredPr
   if (filter.propertyCategory) viewMoreParams.set('propertyCategory', filter.propertyCategory);
 
   return (
-    <section className="py-6 bg-white border-b border-gray-200">
+    <section className="py-4 sm:py-5 bg-white border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-row items-center justify-between gap-3 mb-6">
           <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-premium-start to-premium-end bg-clip-text text-transparent min-w-0 truncate">

@@ -162,7 +162,7 @@ export class ResidentialComplexesService {
 
   /**
    * Find kompleks by address matching, description pattern, or coordinates
-   * Used for automatic listing association (like bina.az)
+   * Used for automatic listing association (industry standard)
    */
   async findMatchingKompleks(
     address: { city?: string; district?: string; street?: string },

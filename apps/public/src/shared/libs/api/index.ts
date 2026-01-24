@@ -1075,5 +1075,225 @@ export async function getAllPublishedCMSPages(): Promise<CMSPage[]> {
   }
 }
 
+// Package functions
+export interface Package {
+  id: string;
+  type: 'residential_complex' | 'agency';
+  tier: 'basic' | 'silver' | 'gold' | 'platinum';
+  name: string;
+  nameAz: string;
+  price: string;
+  durationDays: number;
+  serviceBalance: string;
+  listingBalance?: number;
+  discountPercent: number;
+  features?: string[];
+  description?: string;
+  descriptionAz?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserPackage {
+  id: string;
+  userId: string;
+  packageId: string;
+  package?: Package;
+  entityType: 'residential_complex' | 'agency';
+  entityId: string;
+  startDate: string;
+  endDate: string;
+  status: 'pending' | 'active' | 'expired' | 'cancelled';
+  serviceBalanceInitial: string;
+  listingBalanceInitial?: number;
+  paymentRef?: string;
+  activatedAt?: string;
+  expiredAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceBalance {
+  id: string;
+  userId: string;
+  entityType: 'residential_complex' | 'agency';
+  entityId: string;
+  balance: string;
+  lastUpdated: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListingBalance {
+  id: string;
+  agencyId: string;
+  quota: number;
+  used: number;
+  lastUpdated: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Get all packages (public)
+export async function getPackages(type?: 'residential_complex' | 'agency'): Promise<Package[]> {
+  const response = await api.get('/packages', { params: type ? { type } : {} });
+  return response.data;
+}
+
+// Get package by ID (public)
+export async function getPackageById(id: string): Promise<Package> {
+  const response = await api.get(`/packages/${id}`);
+  return response.data;
+}
+
+// Purchase package (authenticated)
+export async function purchasePackage(data: {
+  packageId: string;
+  entityType: 'residential_complex' | 'agency';
+  entityId: string;
+  paymentRef?: string;
+}): Promise<UserPackage> {
+  const response = await api.post('/packages/purchase', data);
+  return response.data;
+}
+
+// Get user's packages (authenticated)
+export async function getMyPackages(
+  entityType?: 'residential_complex' | 'agency',
+  entityId?: string
+): Promise<UserPackage[]> {
+  const response = await api.get('/packages/my-packages/all', {
+    params: { entityType, entityId },
+  });
+  return response.data;
+}
+
+// Get active package (authenticated)
+export async function getActivePackage(
+  entityType: 'residential_complex' | 'agency',
+  entityId: string
+): Promise<UserPackage | null> {
+  try {
+    const response = await api.get('/packages/my-packages/active', {
+      params: { entityType, entityId },
+    });
+    return response.data;
+  } catch (error: any) {
+    if (error.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+// Get service balance (authenticated)
+export async function getServiceBalance(
+  entityType: 'residential_complex' | 'agency',
+  entityId: string
+): Promise<ServiceBalance> {
+  const response = await api.get('/packages/balance/service', {
+    params: { entityType, entityId },
+  });
+  return response.data;
+}
+
+// Get listing balance (authenticated, for agencies)
+export async function getListingBalance(agencyId: string): Promise<ListingBalance> {
+  const response = await api.get('/packages/balance/listing', {
+    params: { agencyId },
+  });
+  return response.data;
+}
+
+// Personal Account functions
+export interface PersonalAccount {
+  id: string;
+  userId: string;
+  balance: string;
+  lastUpdated: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PersonalAccountTransaction {
+  id: string;
+  userId: string;
+  type: 'top_up' | 'purchase' | 'refund';
+  amount: string;
+  status: 'pending' | 'completed' | 'failed' | 'cancelled';
+  paymentMethod?: 'bank_card' | 'terminal' | 'portmanat';
+  paymentRef?: string;
+  description?: string;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Get personal account balance (authenticated)
+export async function getPersonalAccountBalance(): Promise<PersonalAccount> {
+  const response = await api.get('/personal-account/balance');
+  return response.data;
+}
+
+// Top up personal account (authenticated)
+export async function topUpPersonalAccount(data: {
+  amount: number;
+  paymentMethod: 'bank_card' | 'terminal' | 'portmanat';
+  paymentRef?: string;
+}): Promise<PersonalAccountTransaction> {
+  const response = await api.post('/personal-account/top-up', data);
+  return response.data;
+}
+
+// Get personal account transactions (authenticated)
+export async function getPersonalAccountTransactions(filters?: {
+  type?: 'top_up' | 'purchase' | 'refund';
+  limit?: number;
+  offset?: number;
+}): Promise<{ transactions: PersonalAccountTransaction[]; total: number }> {
+  const response = await api.get('/personal-account/transactions', { params: filters });
+  return response.data;
+}
+
+// Complete transaction (authenticated, after payment confirmation)
+export async function completePersonalAccountTransaction(transactionId: string): Promise<PersonalAccountTransaction> {
+  const response = await api.post(`/personal-account/transactions/${transactionId}/complete`);
+  return response.data;
+}
+
+// Business Application functions
+export interface BusinessApplication {
+  id: string;
+  name: string;
+  mobileNumber: string;
+  email: string;
+  serviceType: 'agency' | 'residential_complex';
+  companyName: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Submit business application
+export async function submitBusinessApplication(data: {
+  name: string;
+  mobileNumber: string;
+  email: string;
+  serviceType: 'agency' | 'residential_complex';
+  companyName: string;
+}): Promise<BusinessApplication> {
+  const response = await api.post('/business/apply', data);
+  return response.data;
+}
+
+// Get current user's business applications
+export async function getMyBusinessApplications(): Promise<BusinessApplication[]> {
+  const response = await api.get('/business/my-applications');
+  return response.data;
+}
+
 // REMOVED: Health check on page load - was causing pending requests
 // Health check is now only called explicitly when needed

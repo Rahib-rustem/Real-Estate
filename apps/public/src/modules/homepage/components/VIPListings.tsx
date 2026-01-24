@@ -61,7 +61,7 @@ export function VIPListings() {
   if (listings.length === 0) return null;
 
   return (
-    <section className="py-10 sm:py-12 bg-gray-50">
+    <section className="py-4 sm:py-5 bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
           <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-vip-start to-vip-end bg-clip-text text-transparent min-w-0 truncate">

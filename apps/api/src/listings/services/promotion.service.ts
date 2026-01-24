@@ -1,9 +1,11 @@
-import { Injectable, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, Logger, Inject, forwardRef, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
-import { Repository, MoreThan, LessThan } from 'typeorm';
-import { Promotion, Listing } from '@apartments/database';
+import { Repository, MoreThan, LessThan, Between } from 'typeorm';
+import { Promotion, Listing, PackageType } from '@apartments/database';
 import { PromotionType, PromotionStatus } from '@apartments/shared';
+import { NotificationService } from '../../notifications/notification.service';
+import { UserPackageService } from '../../packages/user-package.service';
 
 // Promotion Pricing Configuration
 export const PROMOTION_PRICING = {
@@ -40,6 +42,12 @@ export class PromotionService {
     private readonly promotionRepository: Repository<Promotion>,
     @InjectRepository(Listing)
     private readonly listingRepository: Repository<Listing>,
+    @Inject(forwardRef(() => NotificationService))
+    @Optional()
+    private readonly notificationService?: NotificationService,
+    @Inject(forwardRef(() => UserPackageService))
+    @Optional()
+    private readonly userPackageService?: UserPackageService,
   ) {}
 
   /**
@@ -171,6 +179,7 @@ export class PromotionService {
           status: PromotionStatus.ACTIVE,
           endAt: LessThan(now),
         },
+        relations: ['listing', 'listing.owner'],
       });
 
       if (expiredPromotions.length > 0) {
@@ -180,6 +189,18 @@ export class PromotionService {
           await this.promotionRepository.update(promotion.id, {
             status: PromotionStatus.EXPIRED,
           });
+
+          // Send expiry notification if listing and owner exist
+          if (promotion.listing && promotion.listing.owner && this.notificationService) {
+            try {
+              await this.notificationService.sendPromotionExpiredNotification(
+                promotion.listingId,
+                PROMOTION_PRICING[promotion.type].nameAz || promotion.type,
+              );
+            } catch (notifError) {
+              logger.warn(`Failed to send expiry notification for promotion ${promotion.id}:`, notifError);
+            }
+          }
         }
 
         logger.log(`Successfully expired ${expiredPromotions.length} promotions`);
@@ -192,10 +213,174 @@ export class PromotionService {
   }
 
   /**
+   * Cron job - send expiry notifications 2 days before promotion ends
+   * Runs daily at 9:00 AM to notify users about upcoming expirations
+   */
+  @Cron('0 9 * * *') // Daily at 9:00 AM
+  async sendExpiryNotifications(): Promise<void> {
+    const logger = new Logger('PromotionService');
+    const now = new Date();
+    const twoDaysFromNow = new Date();
+    twoDaysFromNow.setDate(twoDaysFromNow.getDate() + 2);
+
+    try {
+      // Find promotions expiring in 2 days
+      const expiringPromotions = await this.promotionRepository.find({
+        where: {
+          status: PromotionStatus.ACTIVE,
+          endAt: Between(now, twoDaysFromNow),
+        },
+        relations: ['listing', 'listing.owner'],
+      });
+
+      if (expiringPromotions.length > 0) {
+        logger.log(`Found ${expiringPromotions.length} promotions expiring in 2 days, sending notifications...`);
+
+        for (const promotion of expiringPromotions) {
+          if (promotion.listing && promotion.listing.owner) {
+            try {
+              // Check if notification already sent (using meta field)
+              const meta = promotion.meta || {};
+              const lastNotificationSent = meta.lastExpiryNotificationSent;
+              const today = new Date().toISOString().split('T')[0];
+
+              // Only send if not sent today
+              if (lastNotificationSent !== today) {
+                const daysRemaining = Math.ceil(
+                  (promotion.endAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+                );
+
+                // Send email notification
+                const email = promotion.listing.owner.profileData?.email;
+                if (email && this.notificationService) {
+                  await this.notificationService.sendEmail({
+                    to: email,
+                    subject: `Premium xidmətin müddəti bitir - ${daysRemaining} gün qalıb`,
+                    body: `Hörmətli istifadəçi,
+
+Elanınız "${promotion.listing.title}" üçün "${PROMOTION_PRICING[promotion.type].nameAz}" premium xidmətin müddəti ${daysRemaining} gün sonra bitir.
+
+Elan nömrəsi: ${promotion.listing.id}
+Premium xidmət: ${PROMOTION_PRICING[promotion.type].nameAz}
+Bitmə tarixi: ${promotion.endAt.toLocaleDateString('az-AZ')}
+
+Premium xidməti yeniləmək üçün:
+${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet
+
+Təşəkkürlər!`,
+                    html: `
+                      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                        <h2 style="color: #f59e0b;">Premium xidmətin müddəti bitir ⏰</h2>
+                        <p>Hörmətli istifadəçi,</p>
+                        <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${PROMOTION_PRICING[promotion.type].nameAz}</strong>" premium xidmətin müddəti <strong>${daysRemaining} gün</strong> sonra bitir.</p>
+                        <div style="background: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #f59e0b;">
+                          <p><strong>Elan nömrəsi:</strong> ${promotion.listing.id}</p>
+                          <p><strong>Premium xidmət:</strong> ${PROMOTION_PRICING[promotion.type].nameAz}</p>
+                          <p><strong>Bitmə tarixi:</strong> ${promotion.endAt.toLocaleDateString('az-AZ')}</p>
+                        </div>
+                        <a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet"
+                           style="display: inline-block; background: #f59e0b; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+                          Premium xidməti yenilə
+                        </a>
+                        <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+                      </div>
+                    `,
+                  });
+                }
+
+                // Send SMS notification if mobile number available
+                // Note: SMS sending requires OtpService which may not be available
+                // For now, email notification is primary method
+                // SMS can be added later if needed via separate service
+
+                // Update meta to track notification sent
+                await this.promotionRepository.update(promotion.id, {
+                  meta: {
+                    ...meta,
+                    lastExpiryNotificationSent: today,
+                  },
+                });
+
+                logger.log(`Sent expiry notification for promotion ${promotion.id}`);
+              }
+            } catch (notifError) {
+              logger.warn(`Failed to send expiry notification for promotion ${promotion.id}:`, notifError);
+            }
+          }
+        }
+
+        logger.log(`Successfully sent ${expiringPromotions.length} expiry notifications`);
+      } else {
+        logger.debug('No promotions expiring in 2 days');
+      }
+    } catch (error) {
+      logger.error('Error sending expiry notifications:', error);
+    }
+  }
+
+  /**
    * Get promotion pricing
    */
   getPromotionPricing(type: PromotionType) {
     return PROMOTION_PRICING[type];
+  }
+
+  /**
+   * Calculate promotion price with package discount
+   */
+  async calculatePromotionPrice(
+    userId: string,
+    listingId: string,
+    promotionType: PromotionType,
+  ): Promise<{ basePrice: number; discount: number; finalPrice: number }> {
+    const basePrice = PROMOTION_PRICING[promotionType].price;
+
+    // Get listing to find entity type and ID
+    const listing = await this.listingRepository.findOne({
+      where: { id: listingId },
+      relations: ['residentialComplex'],
+    });
+
+    if (!listing) {
+      return { basePrice, discount: 0, finalPrice: basePrice };
+    }
+
+    // Determine entity type and ID
+    let entityType: PackageType | null = null;
+    let entityId: string | null = null;
+
+    if (listing.residentialComplex) {
+      entityType = PackageType.RESIDENTIAL_COMPLEX;
+      entityId = listing.residentialComplex.id;
+    } else if (listing.ownerType === 'agent') {
+      // TODO: Get agency ID from listing owner
+      // For now, skip agency discount
+    }
+
+    // Get package discount if available
+    let discount = 0;
+    if (entityType && entityId) {
+      try {
+        if (this.userPackageService) {
+          discount = await this.userPackageService.getPackageDiscount(
+            userId,
+            entityType,
+            entityId,
+          );
+        }
+      } catch (error) {
+        // Service not available or no active package, use base price
+        discount = 0;
+      }
+    }
+
+    const finalPrice = basePrice * (1 - discount / 100);
+
+    return {
+      basePrice,
+      discount,
+      finalPrice: Math.round(finalPrice * 100) / 100, // Round to 2 decimals
+    };
   }
 
   /**

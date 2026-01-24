@@ -536,6 +536,49 @@ export async function getAgencyPendingRequests(agencyId: string): Promise<any[]>
   return response.data;
 }
 
+// Business Applications Management
+export interface BusinessApplication {
+  id: string;
+  userId?: string;
+  user?: User;
+  name: string;
+  mobileNumber: string;
+  email: string;
+  serviceType: 'agency' | 'residential_complex';
+  companyName: string;
+  status: 'pending' | 'approved' | 'rejected';
+  adminNotes?: string;
+  reviewedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getBusinessApplications(status?: string): Promise<BusinessApplication[]> {
+  const params = status ? { status } : {};
+  const response = await api.get('/admin/business-applications', { params });
+  return response.data;
+}
+
+export async function getBusinessApplication(id: string): Promise<BusinessApplication> {
+  const response = await api.get(`/admin/business-applications/${id}`);
+  return response.data;
+}
+
+export async function getBusinessApplicationsPendingCount(): Promise<number> {
+  const response = await api.get('/admin/business-applications/pending-count');
+  return response.data.count;
+}
+
+export async function approveBusinessApplication(id: string, adminNotes?: string): Promise<BusinessApplication> {
+  const response = await api.patch(`/admin/business-applications/${id}/approve`, { adminNotes });
+  return response.data;
+}
+
+export async function rejectBusinessApplication(id: string, adminNotes?: string): Promise<BusinessApplication> {
+  const response = await api.patch(`/admin/business-applications/${id}/reject`, { adminNotes });
+  return response.data;
+}
+
 // Role & Permission Management
 export interface CreateRoleDto {
   name: string;

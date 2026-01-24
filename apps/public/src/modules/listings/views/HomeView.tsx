@@ -171,9 +171,9 @@ export default function HomeView() {
       {!filterState.hasFilters && (
         <>
           <ResidentialComplexes />
+          <AgencyListings />
           <VIPListings />
           <PremiumListings />
-          <AgencyListings />
         </>
       )}
 

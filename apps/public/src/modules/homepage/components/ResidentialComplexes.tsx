@@ -129,7 +129,7 @@ export function ResidentialComplexes() {
 
   if (loading) {
     return (
-      <section className="py-6 sm:py-8 bg-white">
+      <section className="py-4 sm:py-5 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
             <div className="h-7 w-48 sm:w-56 bg-gray-200 rounded-lg animate-pulse" />
@@ -149,7 +149,7 @@ export function ResidentialComplexes() {
   if (complexes.length === 0) return null;
 
   return (
-    <section className="py-6 sm:py-8 bg-white">
+    <section className="py-4 sm:py-5 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900 min-w-0 truncate">Yaşayış kompleksləri</h2>

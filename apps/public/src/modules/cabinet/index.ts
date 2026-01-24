@@ -6,6 +6,7 @@ export type { CabinetTab } from './components/CabinetTabs';
 export { CabinetTabView } from './views/CabinetTabView';
 export { ListingsTabView } from './views/ListingsTabView';
 export { ProfileTabView } from './views/ProfileTabView';
+export { BiznesTabView } from './views/BiznesTabView';
 export { useListings } from './hooks/useListings';
 export { useTransactions } from './hooks/useTransactions';
 export { useAgentRequests } from './hooks/useAgentRequests';
