@@ -57,13 +57,13 @@ function removeStopWords(words: string[]): string[] {
  * Generates a URL-friendly slug from a title
  * @param title - The title to convert to a slug
  * @param maxLength - Maximum length of the slug (default: 60)
- * @param removeStopWords - Whether to remove stop words (default: true)
+ * @param shouldRemoveStopWords - Whether to remove stop words (default: true)
  * @returns A URL-friendly slug
  */
 export function generateSlug(
   title: string,
   maxLength: number = 60,
-  removeStopWords: boolean = true,
+  shouldRemoveStopWords: boolean = true,
 ): string {
   if (!title || typeof title !== 'string') {
     return '';
@@ -85,7 +85,7 @@ export function generateSlug(
   let words = slug.trim().split(/\s+/).filter(Boolean);
 
   // Remove stop words if enabled
-  if (removeStopWords && words.length > 3) {
+  if (shouldRemoveStopWords && words.length > 3) {
     words = removeStopWords(words);
   }
 

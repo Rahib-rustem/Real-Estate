@@ -5,7 +5,7 @@ import { usePermissions } from '../../../shared/hooks/usePermissions';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, Skeleton, ApproveIcon, RejectIcon, ViewIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '../../../shared/components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, Skeleton, ApproveIcon, RejectIcon, ViewIcon, ChevronLeftIcon, ChevronRightIcon } from '../../../shared/components';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 
 export function ModerationQueueView() {
@@ -28,7 +28,7 @@ export function ModerationQueueView() {
   const [totalPages, setTotalPages] = useState(0);
   const [showValidationHistory, setShowValidationHistory] = useState(false);
   const [validationHistory, setValidationHistory] = useState<ValidationHistoryItem[]>([]);
-  const [validationHistoryListingId, setValidationHistoryListingId] = useState<string | null>(null);
+  const [, setValidationHistoryListingId] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const lastRequestRef = useRef<string | null>(null); // Prevent duplicate calls
 
@@ -180,7 +180,7 @@ export function ModerationQueueView() {
       [PropertyCategory.LAND]: t('listings.categoryLand'),
     };
     
-    return categoryMap[category] || category || '-';
+    return (category != null && categoryMap[category]) ? categoryMap[category]! : (category ?? '-');
   };
 
   const getStatusBadgeVariant = (status: ListingStatus): 'primary' | 'success' | 'error' | 'warning' | 'gray' => {

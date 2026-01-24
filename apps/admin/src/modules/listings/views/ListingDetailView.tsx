@@ -34,7 +34,7 @@ export function ListingDetailView() {
     const action = searchParams.get('action');
     if (action === 'reject' && listing) {
       setShowRejectModal(true);
-    } else if (action === 'approve' && listing && !listing.read) {
+    } else if (action === 'approve' && listing) {
       handleApprove();
     }
   }, [searchParams, listing]);
@@ -168,7 +168,7 @@ export function ListingDetailView() {
                 ? 'error'
                 : listing.status === ListingStatus.EXPIRED
                 ? 'warning'
-                : 'secondary'
+                : 'gray'
             }
           >
             {listing.status}
@@ -304,8 +304,8 @@ export function ListingDetailView() {
                 <p className="text-gray-700">
                   {[
                     listing.address.street,
-                    listing.address.district?.name,
-                    listing.address.city?.name,
+                    listing.address.district,
+                    listing.address.city,
                   ].filter(Boolean).join(', ')}
                 </p>
               </div>

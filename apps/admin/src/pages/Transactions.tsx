@@ -4,3 +4,5 @@ import { TransactionsView } from '../modules/transactions';
 export function Transactions() {
   return <TransactionsView />;
 }
+
+export default Transactions;

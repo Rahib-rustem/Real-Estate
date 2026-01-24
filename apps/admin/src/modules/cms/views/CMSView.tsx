@@ -337,12 +337,13 @@ function PageModal({
     
     try {
       // Map multi-language fields to backend format
-      const pagePayload = {
+      const status: 'PUBLISHED' | 'DRAFT' = formData.status === 'published' ? 'PUBLISHED' : 'DRAFT';
+      const pagePayload: Partial<CMSPage> = {
         title: formData.titleAz, // Use Azerbaijani title as primary
         slug: formData.slug,
         content: formData.contentAz, // Use Azerbaijani content as primary
         excerpt: formData.excerpt || null,
-        status: formData.status === 'published' ? 'PUBLISHED' : 'DRAFT',
+        status,
         // SEO fields
         metaTitle: formData.metaTitle || null,
         metaDescription: formData.metaDescription || null,
@@ -350,7 +351,7 @@ function PageModal({
         featuredImage: formData.featuredImage || null,
         isFeatured: formData.isFeatured,
       };
-      
+
       if (page) {
         await updateCMSPage(page.id, pagePayload);
       } else {

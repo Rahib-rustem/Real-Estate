@@ -4,7 +4,6 @@ import { getNotifications, markNotificationAsRead, markAllNotificationsAsRead } 
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { PageHeader, Button, Badge, Card, Skeleton, EmptyState, SegmentedControl, type SegmentedControlOption, type Notification } from '../../../shared/components';
-import { NotificationDropdown } from '../../../shared/components/NotificationDropdown';
 import { CheckIcon } from '../../../shared/components/icons';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 
@@ -126,7 +125,7 @@ export function AllNotificationsView() {
     return date.toLocaleDateString();
   };
 
-  const getNotificationIcon = (type: Notification['type'], category?: Notification['category']) => {
+  const getNotificationIcon = (type: Notification['type'], _category?: Notification['category']) => {
     const baseClasses = 'w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0';
     switch (type) {
       case 'success':

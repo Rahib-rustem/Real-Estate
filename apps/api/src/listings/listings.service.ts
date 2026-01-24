@@ -36,6 +36,7 @@ import { AdminNotificationService } from '../notifications/admin-notification.se
 import { NotificationGateway } from '../notifications/notification.gateway';
 import { AuditLogService } from '../audit/audit-log.service';
 import { AuditModule as AuditModuleEnum, AuditAction, ActorType } from '@apartments/database';
+import { BalanceService } from '../packages/balance.service';
 import { Request } from 'express';
 
 @Injectable()
@@ -74,6 +75,7 @@ export class ListingsService {
     private readonly notificationGateway: NotificationGateway,
     private readonly auditLogService: AuditLogService,
     private readonly sanitizeService: SanitizeService,
+    private readonly balanceService: BalanceService,
   ) {}
 
   /**
@@ -138,6 +140,17 @@ export class ListingsService {
 
     // STEP 1: Check user limits
     await this.userTierService.enforceLimits(userId);
+
+    // STEP 1.5: Check agency listing quota (deduction happens after validation)
+    const userAgency = await this.agenciesService.getCustomerAgency(userId);
+    if (userAgency) {
+      const hasQuota = await this.balanceService.hasListingQuota(userAgency.id);
+      if (!hasQuota) {
+        throw new BadRequestException(
+          'Elan limiti bitib. Daha çox elan yerləşdirmək üçün paketinizi yeniləyin.',
+        );
+      }
+    }
 
     // STEP 2: FREE AI Content Moderation (NEW!)
     console.log('🔍 Running FREE AI content moderation...');
@@ -384,6 +397,11 @@ export class ListingsService {
       console.log(
         `ℹ️ Listing ${savedListing.id} status: ${listingStatus}, rejectionReason: ${rejectionReason || 'N/A'}`,
       );
+    }
+
+    // Deduct agency listing quota only for non-rejected listings
+    if (userAgency && listingStatus !== ListingStatus.REJECTED) {
+      await this.balanceService.useListingQuota(userAgency.id);
     }
 
     // STEP 6: Check for image duplicates if images already exist

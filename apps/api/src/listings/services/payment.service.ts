@@ -75,15 +75,15 @@ export class PaymentService {
     listingId: string,
     promotionType: PromotionType,
   ): Promise<PaymentIntentResponse> {
-    // Get promotion pricing
-    const pricing = this.promotionService.getPromotionPricing(promotionType);
+    // Calculate discounted price based on user's active package
+    const { finalPrice } = await this.promotionService.calculatePromotionPrice(userId, listingId, promotionType);
 
     // Create transaction record
     const transaction = await this.transactionRepository.save({
       userId,
       listingId,
       type: TransactionType.PROMOTION_PURCHASE,
-      amount: pricing.price,
+      amount: finalPrice,
       currency: 'AZN',
       status: TransactionStatus.PENDING,
       paymentProvider: this.paymentProvider,
@@ -93,7 +93,7 @@ export class PaymentService {
     if (this.paymentProvider === 'stripe' && this.stripe) {
       try {
         const paymentIntent = await this.stripe.paymentIntents.create({
-          amount: Math.round(pricing.price * 100), // Convert AZN to cents
+          amount: Math.round(finalPrice * 100), // Convert AZN to cents
           currency: 'azn',
           metadata: {
             transactionId: transaction.id,
@@ -113,7 +113,7 @@ export class PaymentService {
 
         return {
           transactionId: transaction.id,
-          amount: pricing.price,
+          amount: finalPrice,
           currency: 'AZN',
           status: TransactionStatus.PENDING,
           clientSecret: paymentIntent.client_secret,
@@ -128,7 +128,7 @@ export class PaymentService {
     this.logger.warn(`Payment provider: ${this.paymentProvider} - Using mock payment`);
     return {
       transactionId: transaction.id,
-      amount: pricing.price,
+      amount: finalPrice,
       currency: 'AZN',
       status: TransactionStatus.PENDING,
       clientSecret: `mock_client_secret_${transaction.id}`,

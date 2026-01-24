@@ -8,6 +8,9 @@ import {
   BusinessApplicationStatus,
   BusinessServiceType,
   Customer,
+  Agency,
+  AgencyMember,
+  ResidentialComplex,
 } from '@apartments/database';
 
 /** Statuses returned by my-applications; rejected are excluded. */
@@ -65,6 +68,12 @@ export class BusinessApplicationsService {
     private readonly businessApplicationRepository: Repository<BusinessApplication>,
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
+    @InjectRepository(Agency)
+    private readonly agencyRepository: Repository<Agency>,
+    @InjectRepository(AgencyMember)
+    private readonly agencyMemberRepository: Repository<AgencyMember>,
+    @InjectRepository(ResidentialComplex)
+    private readonly residentialComplexRepository: Repository<ResidentialComplex>,
   ) {}
 
   async create(dto: CreateBusinessApplicationDto, userId?: string): Promise<BusinessApplication> {
@@ -151,16 +160,47 @@ export class BusinessApplicationsService {
     application.adminNotes = adminNotes || null;
     application.reviewedAt = new Date();
 
-    // Update user type if user exists
+    // Update user type and create business entity
     if (application.userId) {
       const customer = await this.customerRepository.findOne({
         where: { id: application.userId },
       });
+
       if (customer) {
         if (application.serviceType === BusinessServiceType.AGENCY) {
           customer.userType = 'agent';
+          await this.customerRepository.save(customer);
+
+          // Auto-create Agency entity (inactive until user publishes page)
+          const agency = this.agencyRepository.create({
+            name: application.companyName,
+            isActive: false,
+          });
+          const savedAgency = await this.agencyRepository.save(agency);
+
+          // Add applicant as agency owner (member)
+          const member = this.agencyMemberRepository.create({
+            agencyId: savedAgency.id,
+            customerId: application.userId,
+            isActive: true,
+          });
+          await this.agencyMemberRepository.save(member);
+
+          this.logger.log(`Created Agency "${savedAgency.name}" (${savedAgency.id}) for user ${application.userId}`);
+        } else if (application.serviceType === BusinessServiceType.RESIDENTIAL_COMPLEX) {
+          customer.userType = 'agent';
+          await this.customerRepository.save(customer);
+
+          // Auto-create ResidentialComplex entity
+          const complex = this.residentialComplexRepository.create({
+            name: application.companyName,
+            ownerId: application.userId,
+            status: 'inactive',
+          });
+          const savedComplex = await this.residentialComplexRepository.save(complex);
+
+          this.logger.log(`Created ResidentialComplex "${savedComplex.name}" (${savedComplex.id}) for user ${application.userId}`);
         }
-        await this.customerRepository.save(customer);
       }
     }
 
@@ -205,6 +245,43 @@ export class BusinessApplicationsService {
   async getPendingCount(): Promise<number> {
     return this.businessApplicationRepository.count({
       where: { status: BusinessApplicationStatus.PENDING },
+    });
+  }
+
+  async updateAgency(agencyId: string, dto: Partial<Agency>): Promise<Agency> {
+    await this.agencyRepository.update(agencyId, dto);
+    return this.agencyRepository.findOneBy({ id: agencyId });
+  }
+
+  async updateComplex(complexId: string, dto: Partial<ResidentialComplex>): Promise<ResidentialComplex> {
+    // Don't allow changing ownerId or status via this method
+    delete dto.ownerId;
+    delete (dto as any).status;
+    await this.residentialComplexRepository.update(complexId, dto);
+    return this.residentialComplexRepository.findOneBy({ id: complexId });
+  }
+
+  async publishAgency(agencyId: string): Promise<void> {
+    await this.agencyRepository.update(agencyId, { isActive: true });
+    this.logger.log(`Agency ${agencyId} published`);
+  }
+
+  async publishComplex(complexId: string): Promise<void> {
+    await this.residentialComplexRepository.update(complexId, { status: 'active' });
+    this.logger.log(`ResidentialComplex ${complexId} published`);
+  }
+
+  async getMyAgency(userId: string): Promise<Agency | null> {
+    const member = await this.agencyMemberRepository.findOne({
+      where: { customerId: userId, isActive: true },
+      relations: ['agency'],
+    });
+    return member?.agency || null;
+  }
+
+  async getMyComplex(userId: string): Promise<ResidentialComplex | null> {
+    return this.residentialComplexRepository.findOne({
+      where: { ownerId: userId },
     });
   }
 }

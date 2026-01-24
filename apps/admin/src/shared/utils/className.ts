@@ -8,8 +8,8 @@ export function cn(...classes: (string | undefined | null | false | Record<strin
     .map((cls) => {
       if (typeof cls === 'string') return cls;
       if (Array.isArray(cls)) return cn(...cls);
-      if (typeof cls === 'object') {
-        return Object.entries(cls)
+      if (typeof cls === 'object' && cls !== null) {
+        return Object.entries(cls as Record<string, boolean>)
           .filter(([_, condition]) => condition)
           .map(([key]) => key)
           .join(' ');

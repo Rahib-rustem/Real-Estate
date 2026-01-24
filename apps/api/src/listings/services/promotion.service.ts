@@ -2,10 +2,11 @@ import { Injectable, BadRequestException, ForbiddenException, Logger, Inject, fo
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
 import { Repository, MoreThan, LessThan, Between } from 'typeorm';
-import { Promotion, Listing, PackageType } from '@apartments/database';
+import { Promotion, Listing, PackageType, AgencyMember } from '@apartments/database';
 import { PromotionType, PromotionStatus } from '@apartments/shared';
 import { NotificationService } from '../../notifications/notification.service';
 import { UserPackageService } from '../../packages/user-package.service';
+import { BalanceService } from '../../packages/balance.service';
 
 // Promotion Pricing Configuration
 export const PROMOTION_PRICING = {
@@ -42,12 +43,17 @@ export class PromotionService {
     private readonly promotionRepository: Repository<Promotion>,
     @InjectRepository(Listing)
     private readonly listingRepository: Repository<Listing>,
+    @InjectRepository(AgencyMember)
+    private readonly agencyMemberRepository: Repository<AgencyMember>,
     @Inject(forwardRef(() => NotificationService))
     @Optional()
     private readonly notificationService?: NotificationService,
     @Inject(forwardRef(() => UserPackageService))
     @Optional()
     private readonly userPackageService?: UserPackageService,
+    @Inject(forwardRef(() => BalanceService))
+    @Optional()
+    private readonly balanceService?: BalanceService,
   ) {}
 
   /**
@@ -89,11 +95,17 @@ export class PromotionService {
       });
     }
 
-    // Calculate dates
+    // Calculate dates and price
     const pricing = PROMOTION_PRICING[type];
     const startAt = new Date();
     const endAt = new Date();
     endAt.setDate(endAt.getDate() + pricing.durationDays);
+
+    // Deduct from service balance only if NOT paid externally
+    const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(userId, listingId, type);
+    if (!paymentRef && entityType && entityId && this.balanceService) {
+      await this.balanceService.deductServiceBalance(userId, entityType, entityId, finalPrice);
+    }
 
     // Create promotion
     const promotion = await this.promotionRepository.save({
@@ -104,13 +116,81 @@ export class PromotionService {
       status: PromotionStatus.ACTIVE,
       paymentRef,
       meta: {
-        budget: pricing.price,
+        budget: finalPrice,
         impressions: 0,
         clicks: 0,
       },
     });
 
     return promotion;
+  }
+
+  /**
+   * Resolve payment details: entity context + discounted price
+   */
+  private async resolvePromotionPayment(
+    userId: string,
+    listingId: string,
+    type: PromotionType,
+  ): Promise<{ finalPrice: number; entityType: PackageType | null; entityId: string | null }> {
+    const basePrice = PROMOTION_PRICING[type].price;
+
+    const listing = await this.listingRepository.findOne({
+      where: { id: listingId },
+      relations: ['residentialComplex'],
+    });
+
+    let entityType: PackageType | null = null;
+    let entityId: string | null = null;
+
+    if (listing?.residentialComplex) {
+      entityType = PackageType.RESIDENTIAL_COMPLEX;
+      entityId = listing.residentialComplex.id;
+    } else if (listing?.ownerType === 'agent') {
+      const member = await this.agencyMemberRepository.findOne({
+        where: { customerId: userId, isActive: true },
+      });
+      if (member) {
+        entityType = PackageType.AGENCY;
+        entityId = member.agencyId;
+      }
+    }
+
+    let discount = 0;
+    if (entityType && entityId && this.userPackageService) {
+      try {
+        discount = await this.userPackageService.getPackageDiscount(userId, entityType, entityId);
+      } catch {
+        discount = 0;
+      }
+    }
+
+    const finalPrice = Math.round(basePrice * (1 - discount / 100) * 100) / 100;
+    return { finalPrice, entityType, entityId };
+  }
+
+  /**
+   * Try to promote using service balance. Returns promotion if successful, null if insufficient balance.
+   */
+  async tryPromoteWithServiceBalance(
+    userId: string,
+    listingId: string,
+    type: PromotionType,
+  ): Promise<Promotion | null> {
+    const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(userId, listingId, type);
+
+    if (!entityType || !entityId || !this.balanceService) {
+      return null; // No package context, can't use service balance
+    }
+
+    // Check if service balance is sufficient
+    const balance = await this.balanceService.getServiceBalance(userId, entityType, entityId);
+    if (!balance || Number(balance.balance) < finalPrice) {
+      return null; // Insufficient service balance
+    }
+
+    // Has enough balance — create promotion (which deducts from service balance)
+    return this.createPromotion(userId, listingId, type);
   }
 
   /**
@@ -353,8 +433,13 @@ Təşəkkürlər!`,
       entityType = PackageType.RESIDENTIAL_COMPLEX;
       entityId = listing.residentialComplex.id;
     } else if (listing.ownerType === 'agent') {
-      // TODO: Get agency ID from listing owner
-      // For now, skip agency discount
+      const member = await this.agencyMemberRepository.findOne({
+        where: { customerId: userId, isActive: true },
+      });
+      if (member) {
+        entityType = PackageType.AGENCY;
+        entityId = member.agencyId;
+      }
     }
 
     // Get package discount if available

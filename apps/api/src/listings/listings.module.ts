@@ -15,6 +15,7 @@ import {
   TransactionEntity,
   MetroStation,
   Landmark,
+  AgencyMember,
 } from '@apartments/database';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { AdminModule } from '../admin/admin.module';
@@ -55,6 +56,7 @@ import { SanitizeModule } from '../common/sanitization/sanitize.module';
       TransactionEntity,
       MetroStation,
       Landmark,
+      AgencyMember,
     ]),
     ScheduleModule.forRoot(), // Enable cron jobs for automatic expiration
     forwardRef(() => AgenciesModule), // Import AgenciesModule to use AgenciesService

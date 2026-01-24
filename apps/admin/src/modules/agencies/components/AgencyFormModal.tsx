@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Agency, CreateAgencyDto, UpdateAgencyDto } from '@apartments/shared';
+import { Agency } from '@apartments/shared';
+import type { CreateAgencyDto, UpdateAgencyDto } from '../../../lib/api';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { Modal, Input, Button, Checkbox, SaveIcon } from '../../../shared/components';
 

@@ -9,6 +9,9 @@ import {
   PersonalAccount,
   PersonalAccountTransaction,
   Admin,
+  Agency,
+  AgencyMember,
+  ResidentialComplex,
 } from '@apartments/database';
 import { PackagesService } from './packages.service';
 import { BalanceService } from './balance.service';
@@ -29,6 +32,9 @@ import { AdminModule } from '../admin/admin.module';
       PersonalAccount,
       PersonalAccountTransaction,
       Admin,
+      Agency,
+      AgencyMember,
+      ResidentialComplex,
     ]),
     ScheduleModule.forRoot(),
     forwardRef(() => AdminModule), // Import AdminModule to get AdminGuard

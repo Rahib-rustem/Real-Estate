@@ -17,12 +17,11 @@ import {
   SuspensionType,
   SuspensionReason,
   CommunicationType,
-  CommunicationStatus,
 } from '../../../lib/api';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, DataTable, ConfirmModal, Select, Input, Modal, Tabs, type Column, SearchIcon, AddIcon, CheckIcon } from '../../../shared/components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, DataTable, Select, Input, Modal, Tabs, SearchIcon, AddIcon, CheckIcon } from '../../../shared/components';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 
 export function UserManagementView() {
@@ -269,41 +268,6 @@ export function UserManagementView() {
     });
   };
 
-  const getActivityTypeColor = (type: ActivityType) => {
-    const colors: Record<string, string> = {
-      LOGIN: 'bg-indigo-100 text-indigo-800',
-      LOGOUT: 'bg-gray-100 text-gray-800',
-      PASSWORD_CHANGE: 'bg-yellow-100 text-yellow-800',
-      LISTING_CREATED: 'bg-green-100 text-green-800',
-      LISTING_UPDATED: 'bg-indigo-100 text-indigo-800',
-      LISTING_DELETED: 'bg-red-100 text-red-800',
-      LISTING_APPROVED: 'bg-green-100 text-green-800',
-      LISTING_REJECTED: 'bg-red-100 text-red-800',
-      PROMOTION_PURCHASED: 'bg-purple-100 text-purple-800',
-      TRANSACTION_COMPLETED: 'bg-green-100 text-green-800',
-      ACCOUNT_SUSPENDED: 'bg-red-100 text-red-800',
-      ACCOUNT_UNSUSPENDED: 'bg-green-100 text-green-800',
-    };
-    return colors[type] || 'bg-gray-100 text-gray-800';
-  };
-
-  const getSuspensionColor = (suspension: UserSuspension) => {
-    if (!suspension.isActive) return 'bg-gray-100 text-gray-600';
-    if (suspension.suspensionType === SuspensionType.PERMANENT) return 'bg-red-100 text-red-800';
-    return 'bg-yellow-100 text-yellow-800';
-  };
-
-  const getCommunicationStatusColor = (status: CommunicationStatus) => {
-    const colors: Record<string, string> = {
-      PENDING: 'bg-yellow-100 text-yellow-800',
-      SENT: 'bg-indigo-100 text-indigo-800',
-      DELIVERED: 'bg-green-100 text-green-800',
-      FAILED: 'bg-red-100 text-red-800',
-      READ: 'bg-purple-100 text-purple-800',
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800';
-  };
-
   const activityColumns = useMemo(() => [
     {
       key: 'activityType',
@@ -406,7 +370,7 @@ export function UserManagementView() {
     {
       key: 'actions',
       label: t('common.actions'),
-      align: 'right',
+      align: 'right' as const,
       render: (_: any, suspension: UserSuspension) =>
         suspension.isActive ? (
           <Button

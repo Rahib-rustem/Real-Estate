@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../shared/contexts/I18nContext';
-import { Card, CardContent, Button } from '../shared/components';
+import { Card, Button } from '../shared/components';
 
 export function Home() {
   const { t } = useI18n();
@@ -59,8 +59,9 @@ export function Home() {
             <div className="flex flex-wrap gap-4">
               <Button
                 onClick={() => navigate('/statistics')}
-                variant="default"
+                variant="primary"
                 size="lg"
+                noDefaultVariant
                 className="bg-white text-blue-600 hover:bg-blue-50 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 flex items-center gap-2 px-6 py-3"
               >
                 <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -70,7 +71,7 @@ export function Home() {
               </Button>
               <Button
                 onClick={() => navigate('/listings')}
-                variant="outline"
+                variant="ghost"
                 size="lg"
                 className="border-2 border-white text-white hover:bg-white/10 backdrop-blur-sm flex items-center gap-2 px-6 py-3"
               >

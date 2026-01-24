@@ -215,20 +215,45 @@ export class ListingsController {
   @Post(':id/promote')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create payment for listing promotion' })
+  @ApiOperation({ summary: 'Promote a listing (uses service balance if available, otherwise external payment)' })
   async createPromotionPayment(
     @Param('id') id: string,
     @CurrentUser() user: Customer | AdminUser,
     @Body() body: { type: PromotionType },
   ) {
+    // Try to pay from service balance first
+    const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, body.type);
+    if (promotion) {
+      return { promotion, paidWithServiceBalance: true };
+    }
+
+    // Fall back to external payment
     return this.paymentService.createPromotionPaymentIntent(user.id, id, body.type);
   }
 
   @Get('promotions/pricing')
   @Public()
-  @ApiOperation({ summary: 'Get promotion pricing' })
+  @ApiOperation({ summary: 'Get base promotion pricing (public)' })
   async getPromotionPricing() {
     return this.promotionService.getAllPromotionPricing();
+  }
+
+  @Get(':id/promotions/pricing')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get personalized promotion pricing with package discount for a listing' })
+  async getMyPromotionPricing(
+    @Param('id') id: string,
+    @CurrentUser() user: Customer | AdminUser,
+  ) {
+    const types = [PromotionType.HIGHLIGHT, PromotionType.FEATURED, PromotionType.TOP_PLACEMENT];
+    const pricing = await Promise.all(
+      types.map(async (type) => {
+        const result = await this.promotionService.calculatePromotionPrice(user.id, id, type);
+        return { type, ...result };
+      }),
+    );
+    return pricing;
   }
 
   @Get('my/transactions')

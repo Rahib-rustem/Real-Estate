@@ -8,6 +8,9 @@ export default defineConfig({
       jsxRuntime: 'automatic',
     }),
   ],
+  build: {
+    chunkSizeWarningLimit: 1200,
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

@@ -61,7 +61,6 @@ export class AdminPackagesController {
 
   @Get('user-packages')
   @ApiOperation({ summary: 'Get all user package subscriptions (admin)' })
-  @ApiOperation({ summary: 'Get all user package subscriptions (admin)' })
   async getAllUserPackages(
     @Query('userId') userId?: string,
     @Query('entityType') entityType?: PackageType,
@@ -70,13 +69,12 @@ export class AdminPackagesController {
     if (userId) {
       return this.userPackageService.getUserPackages(userId, entityType, entityId);
     }
-    // TODO: Implement admin method to get all user packages
-    return [];
+    return this.userPackageService.findAllUserPackages(entityType);
   }
 
   @Post('user-packages/:id/activate')
-  @ApiOperation({ summary: 'Manually activate a package (admin)' })
+  @ApiOperation({ summary: 'Manually activate a package (admin, skips page check)' })
   async activatePackage(@Param('id') id: string) {
-    return this.userPackageService.activatePackage(id);
+    return this.userPackageService.activatePackage(id, true);
   }
 }

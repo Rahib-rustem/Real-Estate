@@ -52,6 +52,7 @@ export class PackagesController {
       packageId: string;
       entityType: PackageType;
       entityId: string;
+      durationDays?: number; // 30, 60, or 90 (default: 30)
       paymentRef?: string;
     },
   ) {
@@ -60,6 +61,7 @@ export class PackagesController {
       dto.packageId,
       dto.entityType,
       dto.entityId,
+      dto.durationDays,
       dto.paymentRef,
     );
   }
@@ -115,7 +117,7 @@ export class PackagesController {
     @CurrentUser() user: Customer,
     @Query('agencyId') agencyId: string,
   ) {
-    // TODO: Verify user owns the agency
+    await this.userPackageService.verifyAgencyMembership(user.id, agencyId);
     return this.balanceService.getOrCreateListingBalance(agencyId);
   }
 }

@@ -30,11 +30,11 @@ export function PromotionAnalyticsTab() {
       <div className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} variant="card" />
+            <Skeleton key={i} variant="rectangular" />
           ))}
         </div>
-        <Skeleton variant="card" />
-        <Skeleton variant="card" />
+        <Skeleton variant="rectangular" />
+        <Skeleton variant="rectangular" />
       </div>
     );
   }

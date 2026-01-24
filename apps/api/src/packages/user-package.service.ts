@@ -7,9 +7,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
 import { Repository, LessThan, MoreThan } from 'typeorm';
-import { UserPackage, Package, PackageType, UserPackageStatus } from '@apartments/database';
+import { UserPackage, Package, PackageType, UserPackageStatus, Agency, AgencyMember, ResidentialComplex } from '@apartments/database';
 import { BalanceService } from './balance.service';
 import { PackagesService } from './packages.service';
+import { PersonalAccountService } from './personal-account.service';
 
 @Injectable()
 export class UserPackageService {
@@ -20,8 +21,15 @@ export class UserPackageService {
     private readonly userPackageRepository: Repository<UserPackage>,
     @InjectRepository(Package)
     private readonly packageRepository: Repository<Package>,
+    @InjectRepository(Agency)
+    private readonly agencyRepository: Repository<Agency>,
+    @InjectRepository(AgencyMember)
+    private readonly agencyMemberRepository: Repository<AgencyMember>,
+    @InjectRepository(ResidentialComplex)
+    private readonly residentialComplexRepository: Repository<ResidentialComplex>,
     private readonly balanceService: BalanceService,
     private readonly packagesService: PackagesService,
+    private readonly personalAccountService: PersonalAccountService,
   ) {}
 
   /**
@@ -32,6 +40,7 @@ export class UserPackageService {
     packageId: string,
     entityType: PackageType,
     entityId: string,
+    durationDays?: number,
     paymentRef?: string,
   ): Promise<UserPackage> {
     // Get package details
@@ -44,12 +53,45 @@ export class UserPackageService {
       );
     }
 
+    // Verify user owns the entity
+    if (entityType === PackageType.AGENCY) {
+      await this.verifyAgencyMembership(userId, entityId);
+    } else if (entityType === PackageType.RESIDENTIAL_COMPLEX) {
+      const complex = await this.residentialComplexRepository.findOne({ where: { id: entityId, ownerId: userId } });
+      if (!complex) {
+        throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
+      }
+    }
+
+    // Validate and apply duration selection (default to package's duration)
+    const selectedDuration = durationDays || pkg.durationDays;
+    if (![30, 60, 90].includes(selectedDuration)) {
+      throw new BadRequestException('Duration must be 30, 60, or 90 days');
+    }
+
+    // Scale balances and price proportionally based on duration multiplier
+    const durationMultiplier = selectedDuration / 30;
+    const scaledServiceBalance = Number(pkg.serviceBalance) * durationMultiplier;
+    const scaledListingBalance = pkg.listingBalance
+      ? Math.round(pkg.listingBalance * durationMultiplier)
+      : undefined;
+    const scaledPrice = Number(pkg.price) * durationMultiplier;
+
+    // Deduct from personal account
+    await this.personalAccountService.deduct(
+      userId,
+      scaledPrice,
+      `Paket alışı: ${pkg.nameAz} (${selectedDuration} gün)`,
+      entityType,
+      entityId,
+    );
+
     // Check for active package and handle stacking
     const activePackage = await this.getActivePackage(userId, entityType, entityId);
 
     const now = new Date();
     const endDate = new Date();
-    endDate.setDate(endDate.getDate() + pkg.durationDays);
+    endDate.setDate(endDate.getDate() + selectedDuration);
 
     // Calculate start date based on stacking rules
     let startDate = now;
@@ -57,7 +99,7 @@ export class UserPackageService {
       // If active package exists, new package starts when current one ends
       startDate = activePackage.endDate;
       endDate.setTime(startDate.getTime());
-      endDate.setDate(endDate.getDate() + pkg.durationDays);
+      endDate.setDate(endDate.getDate() + selectedDuration);
     }
 
     // Create user package subscription
@@ -69,8 +111,8 @@ export class UserPackageService {
       startDate,
       endDate,
       status: UserPackageStatus.PENDING,
-      serviceBalanceInitial: Number(pkg.serviceBalance),
-      listingBalanceInitial: pkg.listingBalance,
+      serviceBalanceInitial: scaledServiceBalance,
+      listingBalanceInitial: scaledListingBalance,
       paymentRef,
     });
 
@@ -85,9 +127,35 @@ export class UserPackageService {
   }
 
   /**
+   * Check if the entity page (agency/complex) is published and ready
+   */
+  async isPagePublished(entityType: PackageType, entityId: string): Promise<boolean> {
+    if (entityType === PackageType.AGENCY) {
+      const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
+      return !!agency && agency.isActive;
+    } else if (entityType === PackageType.RESIDENTIAL_COMPLEX) {
+      const complex = await this.residentialComplexRepository.findOne({ where: { id: entityId } });
+      return !!complex && complex.status === 'active';
+    }
+    return false;
+  }
+
+  /**
+   * Verify user is a member of the agency
+   */
+  async verifyAgencyMembership(userId: string, agencyId: string): Promise<void> {
+    const member = await this.agencyMemberRepository.findOne({
+      where: { customerId: userId, agencyId, isActive: true },
+    });
+    if (!member) {
+      throw new BadRequestException('Bu agentliyə girişiniz yoxdur');
+    }
+  }
+
+  /**
    * Activate a package
    */
-  async activatePackage(userPackageId: string): Promise<UserPackage> {
+  async activatePackage(userPackageId: string, skipPageCheck = false): Promise<UserPackage> {
     const userPackage = await this.userPackageRepository.findOne({
       where: { id: userPackageId },
       relations: ['package'],
@@ -109,11 +177,21 @@ export class UserPackageService {
 
     // Check if it's time to activate
     if (userPackage.startDate > now) {
-      // Package will be activated later (scheduled)
       this.logger.log(
         `Package ${userPackageId} scheduled for activation at ${userPackage.startDate}`,
       );
       return userPackage;
+    }
+
+    // Check if the entity page is published (unless skipped by admin)
+    if (!skipPageCheck) {
+      const pagePublished = await this.isPagePublished(userPackage.entityType, userPackage.entityId);
+      if (!pagePublished) {
+        this.logger.log(
+          `Package ${userPackageId} not activated: entity page not published yet`,
+        );
+        return userPackage;
+      }
     }
 
     // Activate package
@@ -191,6 +269,45 @@ export class UserPackageService {
   }
 
   /**
+   * Get all user packages (admin)
+   */
+  async findAllUserPackages(
+    entityType?: PackageType,
+  ): Promise<UserPackage[]> {
+    const where: any = {};
+    if (entityType) {
+      where.entityType = entityType;
+    }
+
+    return this.userPackageRepository.find({
+      where,
+      relations: ['package'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  /**
+   * Activate all pending packages for an entity when its page is published
+   */
+  async activatePendingPackagesForEntity(entityType: PackageType, entityId: string): Promise<void> {
+    const pendingPackages = await this.userPackageRepository.find({
+      where: {
+        entityType,
+        entityId,
+        status: UserPackageStatus.PENDING,
+      },
+    });
+
+    for (const pkg of pendingPackages) {
+      await this.activatePackage(pkg.id, true); // Skip page check since we know it's published
+    }
+
+    if (pendingPackages.length > 0) {
+      this.logger.log(`Activated ${pendingPackages.length} pending packages for ${entityType}/${entityId}`);
+    }
+  }
+
+  /**
    * Get package discount for user/entity
    */
   async getPackageDiscount(
@@ -208,8 +325,10 @@ export class UserPackageService {
   }
 
   /**
-   * Expire packages (cron job)
+   * Cron job - expire packages that have ended
+   * Runs every 5 minutes
    */
+  @Cron('*/5 * * * *')
   async expirePackages(): Promise<void> {
     const now = new Date();
 

@@ -24,14 +24,15 @@ import { usePermissions } from '../../../shared/hooks/usePermissions';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { GooglePlacesAutocomplete } from '../../../shared/components/GooglePlacesAutocomplete';
-import { ToastContainer, Toast, ToastType } from '../../../shared/components/Toast';
-import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, Modal, Tabs, type Column, EditIcon, DeleteIcon, PlusIcon } from '../../../shared/components';
+import { useToast } from '../../../shared/contexts/ToastContext';
+import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, Modal, Tabs, EditIcon, DeleteIcon, PlusIcon } from '../../../shared/components';
 
 export function LocationsView() {
   const { t } = useI18n();
   const { hasPermission } = usePermissions();
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<'cities' | 'districts' | 'townships'>('cities');
-  
+
   // Cities state
   const [cities, setCities] = useState<City[]>([]);
   const [selectedCity, setSelectedCity] = useState<City | null>(null);
@@ -48,25 +49,14 @@ export function LocationsView() {
 
   // Townships state
   const [townships, setTownships] = useState<Township[]>([]);
-  const [selectedTownship, setSelectedTownship] = useState<Township | null>(null);
   const [showTownshipModal, setShowTownshipModal] = useState(false);
   const [townshipForm, setTownshipForm] = useState({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
   const [editingTownship, setEditingTownship] = useState<Township | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<Toast[]>([]);
   const deleteModal = useConfirmModal();
   const [deletingItem, setDeletingItem] = useState<{ type: 'city' | 'district' | 'township'; id: string; name: string } | null>(null);
-
-  const showToast = (message: string, type: ToastType) => {
-    const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
-    setToasts((prev) => [...prev, { id, message, type }]);
-  };
-
-  const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((toast) => toast.id !== id));
-  };
 
   // Load cities on mount
   useEffect(() => {
@@ -280,7 +270,6 @@ export function LocationsView() {
         longitude: districtForm.longitude ? parseFloat(districtForm.longitude) : undefined,
       });
       setShowDistrictModal(false);
-      const districtName = districtForm.name;
       setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
       showToast(t('success.created'), 'success');
       // Reload all lists
@@ -311,7 +300,6 @@ export function LocationsView() {
       });
       setShowDistrictModal(false);
       setEditingDistrict(null);
-      const districtName = districtForm.name;
       setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
       showToast(t('success.updated'), 'success');
       // Reload based on current filter
@@ -363,7 +351,6 @@ export function LocationsView() {
         longitude: townshipForm.longitude ? parseFloat(townshipForm.longitude) : undefined,
       });
       setShowTownshipModal(false);
-      const townshipName = townshipForm.name;
       setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
       showToast(t('success.created'), 'success');
       // Reload all lists
@@ -397,7 +384,6 @@ export function LocationsView() {
       });
       setShowTownshipModal(false);
       setEditingTownship(null);
-      const townshipName = townshipForm.name;
       setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
       showToast(t('success.updated'), 'success');
       // Reload townships based on current filter
@@ -512,7 +498,7 @@ export function LocationsView() {
     {
       key: 'actions',
       label: t('common.actions'),
-      align: 'right',
+      align: 'right' as const,
       render: (_: any, district: District) => (
         <div className="flex gap-2 justify-end">
           {hasPermission('locations.update') && (
@@ -557,7 +543,7 @@ export function LocationsView() {
     {
       key: 'actions',
       label: t('common.actions'),
-      align: 'right',
+      align: 'right' as const,
       render: (_: any, township: Township) => (
         <div className="flex gap-2 justify-end">
           {hasPermission('locations.update') && (
@@ -587,7 +573,6 @@ export function LocationsView() {
 
   return (
     <div className="p-6">
-      <ToastContainer toasts={toasts} onClose={removeToast} />
       <PageHeader
         title={t('admin.locations')}
         description={t('admin.manageLocations')}

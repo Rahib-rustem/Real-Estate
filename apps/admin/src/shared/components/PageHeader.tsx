@@ -14,6 +14,8 @@ interface PageHeaderProps {
     onClick: () => void;
     variant?: 'primary' | 'success' | 'danger' | 'secondary' | 'ghost';
     icon?: React.ReactNode;
+    disabled?: boolean;
+    isLoading?: boolean;
   };
   breadcrumbs?: Array<{ label: string; href?: string }>;
 }
@@ -77,6 +79,8 @@ export function PageHeader({ title, description, meta, showPermissions = true, a
             variant={action.variant || 'primary'}
             onClick={action.onClick}
             icon={action.icon}
+            disabled={action.disabled}
+            isLoading={action.isLoading}
           >
             {action.label}
           </Button>

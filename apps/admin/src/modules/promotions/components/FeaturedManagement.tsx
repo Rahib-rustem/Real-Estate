@@ -31,10 +31,10 @@ export function FeaturedManagement() {
   if (loading) {
     return (
       <div className="space-y-4">
-        <Skeleton variant="card" />
+        <Skeleton variant="rectangular" />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <Skeleton key={i} variant="card" />
+            <Skeleton key={i} variant="rectangular" />
           ))}
         </div>
       </div>

@@ -9,6 +9,8 @@ interface BadgeProps {
   size?: BadgeSize;
   className?: string;
   onClick?: (e: React.MouseEvent<HTMLSpanElement>) => void;
+  /** Native title attribute for tooltip */
+  title?: string;
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
@@ -32,6 +34,7 @@ export function Badge({
   size = 'md',
   className = '',
   onClick,
+  title,
 }: BadgeProps) {
   const baseStyles = 'inline-flex items-center font-semibold rounded-full';
   const combinedStyles = `${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`;
@@ -39,6 +42,7 @@ export function Badge({
   return (
     <span 
       className={combinedStyles}
+      title={title}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}

@@ -1778,8 +1778,10 @@ export interface PromotionPricing {
   durationDays: number;
   name: string;
   nameAz: string;
+  nameRu?: string;
   description: string;
   descriptionAz: string;
+  descriptionRu?: string;
 }
 
 export async function getAllPromotions(filters?: {

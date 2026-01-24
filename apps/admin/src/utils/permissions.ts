@@ -44,7 +44,6 @@ export const SIDEBAR_PERMISSIONS = [
  * Combines permissions from sidebar with permissions from database
  */
 export function getAllSystemPermissions(dbPermissions: Array<{ key: string; id?: string; description?: string }>) {
-  const dbPermissionKeys = new Set(dbPermissions.map(p => p.key));
   const dbPermissionsMap = new Map(dbPermissions.map(p => [p.key, p]));
 
   // Create permission objects for all sidebar permissions
@@ -59,9 +58,10 @@ export function getAllSystemPermissions(dbPermissions: Array<{ key: string; id?:
   });
 
   // Add any additional permissions from DB that aren't in sidebar
+  type PermEntry = { key: string; id?: string; description?: string; existsInDb: boolean };
   dbPermissions.forEach(perm => {
-    if (!SIDEBAR_PERMISSIONS.includes(perm.key as any)) {
-      allPermissions.push({
+    if (!(SIDEBAR_PERMISSIONS as readonly string[]).includes(perm.key)) {
+      (allPermissions as PermEntry[]).push({
         key: perm.key,
         id: perm.id || `virtual-${perm.key}`,
         description: perm.description || `Permission for ${perm.key}`,

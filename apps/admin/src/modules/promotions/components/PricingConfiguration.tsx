@@ -56,7 +56,7 @@ export function PricingConfiguration() {
     return (
       <div className="space-y-4">
         {[1, 2, 3].map((i) => (
-          <Skeleton key={i} variant="card" />
+          <Skeleton key={i} variant="rectangular" />
         ))}
       </div>
     );

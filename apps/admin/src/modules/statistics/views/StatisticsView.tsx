@@ -404,8 +404,8 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
                       cy="50%"
                       labelLine={false}
                       label={({ name, percent }) => {
-                        const nameLower = name.toLowerCase();
-                        let translatedName = name;
+                        const nameLower = (name ?? '').toLowerCase();
+                        let translatedName = name ?? '';
                         if (nameLower === 'verified') translatedName = t('admin.verified');
                         else if (nameLower === 'unverified') translatedName = t('admin.unverified');
                         else if (nameLower === 'active') translatedName = t('admin.active');
@@ -413,7 +413,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
                         else if (nameLower === 'pending') translatedName = t('listings.pending');
                         else if (nameLower === 'approved' || nameLower === 'published') translatedName = t('listings.approved');
                         else if (nameLower === 'rejected') translatedName = t('listings.rejected');
-                        return `${translatedName} ${(percent * 100).toFixed(0)}%`;
+                        return `${translatedName} ${((percent ?? 0) * 100).toFixed(0)}%`;
                       }}
                       outerRadius={80}
                       fill="#8884d8"
@@ -454,7 +454,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
 }
 
 // Trends View Component
-function TrendsView({ statistics, advancedStats, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; t: any }) {
+function TrendsView({ statistics: _statistics, advancedStats, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; t: any }) {
   return (
     <div className="space-y-6">
       {advancedStats ? (
@@ -530,7 +530,7 @@ function TrendsView({ statistics, advancedStats, t }: { statistics: StatisticsDa
 }
 
 // Comparison View Component
-function ComparisonView({ statistics, advancedStats, dateRange, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; dateRange: { startDate: string; endDate: string }; t: any }) {
+function ComparisonView({ statistics: _statistics, advancedStats, dateRange, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; dateRange: { startDate: string; endDate: string }; t: any }) {
   // Calculate previous period dates
   const startDate = new Date(dateRange.startDate);
   const endDate = new Date(dateRange.endDate);

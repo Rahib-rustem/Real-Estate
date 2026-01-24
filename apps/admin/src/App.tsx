@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './shared/contexts/AuthContext';
 import { ToastProvider } from './shared/contexts/ToastContext';
@@ -6,7 +6,6 @@ import { I18nProvider, useI18n } from './shared/contexts/I18nContext';
 import { ProtectedRoute, Sidebar, LanguageSwitcher, Button, Card, CardContent, CardHeader, NotificationButton } from './shared/components';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
-import { Statistics } from './pages/Statistics';
 import { Home } from './pages/Home';
 import { ModerationQueue } from './pages/ModerationQueue';
 import { AuditLogs } from './pages/AuditLogs';
@@ -19,8 +18,6 @@ import { Listings } from './pages/Listings';
 import { ListingDetail } from './pages/ListingDetail';
 import { AllNotifications } from './pages/AllNotifications';
 import { Promotions } from './pages/Promotions';
-import { Transactions } from './pages/Transactions';
-import { CMS } from './pages/CMS';
 import { Settings } from './pages/Settings';
 import { Taxonomy } from './pages/Taxonomy';
 import { UserManagement } from './pages/UserManagement';
@@ -32,6 +29,18 @@ import { NotFound } from './pages/NotFound';
 import { ErrorPage } from './pages/ErrorPage';
 import { ServerError } from './pages/ServerError';
 import { ErrorBoundary } from './shared/components/ErrorBoundary';
+
+const Statistics = lazy(() => import('./pages/Statistics'));
+const CMS = lazy(() => import('./pages/CMS'));
+const Transactions = lazy(() => import('./pages/Transactions'));
+
+function RouteFallback() {
+  return (
+    <div className="flex-1 flex items-center justify-center min-h-[200px]" aria-hidden="true">
+      <div className="animate-spin rounded-full h-10 w-10 border-2 border-indigo-500 border-t-transparent" />
+    </div>
+  );
+}
 
 function AppContent() {
   const navigate = useNavigate();
@@ -209,6 +218,7 @@ function AppContent() {
 
       {/* Main Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 bg-gradient-to-br from-gray-50/50 to-white">
+        <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route
             path="/"
@@ -391,6 +401,7 @@ function AppContent() {
           <Route path="/error" element={<ErrorPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </main>
       </div>
     </div>

@@ -1,15 +1,17 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BusinessApplicationsService } from './business-applications.service';
 import { BusinessApplicationsController } from './business-applications.controller';
 import { BusinessApplicationsAdminController } from './business-applications-admin.controller';
-import { BusinessApplication, Customer, Admin, Role, Permission } from '@apartments/database';
+import { BusinessApplication, Customer, Admin, Role, Permission, Agency, AgencyMember, ResidentialComplex } from '@apartments/database';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard } from '../admin/guards/permission.guard';
+import { PackagesModule } from '../packages/packages.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([BusinessApplication, Customer, Admin, Role, Permission]),
+    TypeOrmModule.forFeature([BusinessApplication, Customer, Admin, Role, Permission, Agency, AgencyMember, ResidentialComplex]),
+    forwardRef(() => PackagesModule),
   ],
   controllers: [BusinessApplicationsController, BusinessApplicationsAdminController],
   providers: [BusinessApplicationsService, AdminGuard, PermissionGuard],

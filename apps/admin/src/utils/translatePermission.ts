@@ -42,8 +42,8 @@ function getTranslationValue(translations: any, key: string): string | null {
  * @returns Translated permission text (e.g., "Agentliklər - Oxumaq")
  */
 export function translatePermission(
-  permissionKey: string, 
-  t: (key: string) => string,
+  permissionKey: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
   translations?: any
 ): string {
   const parts = permissionKey.split('.');
@@ -125,7 +125,7 @@ export function translatePermission(
  */
 export function translatePermissionDescription(
   permissionKey: string,
-  t: (key: string) => string,
+  t: (key: string, params?: Record<string, string | number>) => string,
   translations?: any
 ): string {
   const parts = permissionKey.split('.');

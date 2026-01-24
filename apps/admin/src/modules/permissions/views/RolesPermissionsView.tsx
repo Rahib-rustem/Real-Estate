@@ -45,7 +45,7 @@ function getModuleTranslationKey(module: string): string {
 /**
  * Translate module name to human-readable text
  */
-function translateModuleName(module: string, t: (key: string) => string, translations?: any): string {
+function translateModuleName(module: string, t: (key: string) => string): string {
   const translationKey = getModuleTranslationKey(module);
   const translated = t(translationKey);
   
@@ -532,7 +532,7 @@ export function RolesPermissionsView() {
                             checked={allSelected}
                             indeterminate={someSelected && !allSelected}
                             onChange={() => handleModuleToggle(module)}
-                            label={translateModuleName(module, t, translations)}
+                            label={translateModuleName(module, t)}
                           />
                         </div>
                         <div className="ml-6 space-y-2">

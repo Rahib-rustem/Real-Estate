@@ -4,7 +4,6 @@ import {
   createResidentialComplex,
   updateResidentialComplex,
   deleteResidentialComplex,
-  toggleComplexFeatured,
   updateComplexStatus,
   CreateResidentialComplexDto,
   UpdateResidentialComplexDto,
@@ -15,7 +14,7 @@ import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { ImageUpload } from '../../../shared/components/ImageUpload';
 import { LanguageTabs, LanguageInputField, Language } from '../../../shared/components/LanguageTabs';
-import { PageHeader, Button, Badge, DataTable, ConfirmModal, Select, Modal, Input, Accordion, Checkbox, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../../../shared/components';
+import { PageHeader, Button, Badge, DataTable, ConfirmModal, Select, Modal, Input, Accordion, type AccordionItem, Checkbox, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../../../shared/components';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 
 export function ResidentialComplexesView() {
@@ -51,9 +50,9 @@ export function ResidentialComplexesView() {
     }
   }
 
-  async function handleCreate(data: CreateResidentialComplexDto) {
+  async function handleCreate(data: CreateResidentialComplexDto | UpdateResidentialComplexDto) {
     try {
-      await createResidentialComplex(data);
+      await createResidentialComplex(data as CreateResidentialComplexDto);
       setShowCreateModal(false);
       showToast(t('success.created'), 'success');
       await loadComplexes();
@@ -85,16 +84,6 @@ export function ResidentialComplexesView() {
       showToast(t('success.deleted'), 'success');
       deleteModal.close();
       setDeletingComplexId(null);
-      await loadComplexes();
-    } catch (err: any) {
-      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
-    }
-  }
-
-  async function handleToggleFeatured(id: string) {
-    try {
-      await toggleComplexFeatured(id);
-      showToast(t('success.updated'), 'success');
       await loadComplexes();
     } catch (err: any) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
@@ -198,20 +187,18 @@ export function ResidentialComplexesView() {
       <PageHeader
         title={t('admin.residentialComplexes')}
         description={t('admin.manageResidentialComplexes')}
-        action={
-          <div className="flex gap-4 items-center">
-            <Checkbox
-              checked={includeInactive}
-              onChange={(e) => setIncludeInactive(e.target.checked)}
-              label={t('admin.showInactive')}
-              className="items-center"
-            />
-            <Button icon={<PlusIcon className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
-              + {t('admin.newComplex')}
-            </Button>
-          </div>
-        }
       />
+      <div className="flex flex-wrap gap-4 items-center justify-between mb-6">
+        <Checkbox
+          checked={includeInactive}
+          onChange={(e) => setIncludeInactive(e.target.checked)}
+          label={t('admin.showInactive')}
+          className="items-center"
+        />
+        <Button icon={<PlusIcon className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
+          + {t('admin.newComplex')}
+        </Button>
+      </div>
 
       <DataTable
         columns={columns}
@@ -266,7 +253,7 @@ export function ResidentialComplexesView() {
         <ComplexModal
           complex={editingComplex}
           onClose={() => setEditingComplex(null)}
-          onSubmit={(data) => handleUpdate(editingComplex.id, data)}
+          onSubmit={(data) => handleUpdate(editingComplex.id, data as UpdateResidentialComplexDto)}
           title={t('admin.editComplex')}
         />
       )}
@@ -1133,7 +1120,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
       <form onSubmit={handleSubmit} className="flex flex-col">
         <div className="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
           <Accordion
-            items={accordionItems}
+            items={accordionItems as AccordionItem[]}
             defaultExpandedIds={accordionItems.map((item) => item.id)}
           />
         </div>

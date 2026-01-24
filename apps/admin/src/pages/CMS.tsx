@@ -4,3 +4,5 @@ import { CMSView } from '../modules/cms/views/CMSView';
 export function CMS() {
   return <CMSView />;
 }
+
+export default CMS;

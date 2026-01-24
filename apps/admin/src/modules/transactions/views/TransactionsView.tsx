@@ -8,7 +8,6 @@ import {
   assignDispute,
   updateDisputeNotes,
   resolveDispute,
-  getDisputeStatistics,
   Transaction,
   Refund,
   TransactionDispute,
@@ -132,7 +131,7 @@ function TransactionsList() {
     { key: 'amount', label: t('admin.amount'), render: (_, txn) => `${txn.amount} ${txn.currency}` },
     { key: 'status', label: t('admin.status') },
     { key: 'listing', label: t('admin.listing'), render: (_, txn) => txn.listing?.title || '-' },
-    { key: 'paymentMethod', label: t('admin.paymentMethod'), render: (_, txn) => txn.paymentMethod || '-' },
+    { key: 'paymentMethod', label: t('admin.paymentMethod'), render: (_, txn) => (txn as { paymentMethod?: string }).paymentMethod || '-' },
   ];
 
   async function handleExport() {
@@ -485,14 +484,14 @@ function TransactionsAnalytics() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <Skeleton variant="card" />
+        <Skeleton variant="rectangular" />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} variant="card" />
+            <Skeleton key={i} variant="rectangular" />
           ))}
         </div>
-        <Skeleton variant="card" />
-        <Skeleton variant="card" />
+        <Skeleton variant="rectangular" />
+        <Skeleton variant="rectangular" />
       </div>
     );
   }
@@ -1094,7 +1093,7 @@ function DisputeModal({
             icon={<CheckIcon className="w-4 h-4" />}
             onClick={handleAssign}
             disabled={processing}
-            loading={processing}
+            isLoading={processing}
           >
             {t('admin.assignToMe')}
           </Button>
@@ -1116,7 +1115,7 @@ function DisputeModal({
             icon={<SaveIcon className="w-4 h-4" />}
             onClick={handleUpdateNotes}
             disabled={processing}
-            loading={processing}
+            isLoading={processing}
             className="mt-2"
           >
             {t('admin.updateNotes')}
@@ -1175,7 +1174,7 @@ function DisputeModal({
                 icon={<CheckIcon className="w-4 h-4" />}
                 onClick={handleResolve}
                 disabled={processing || !resolutionNotes}
-                loading={processing}
+                isLoading={processing}
               >
                 {t('admin.submitResolution')}
               </Button>

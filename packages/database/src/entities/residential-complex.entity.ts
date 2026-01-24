@@ -5,9 +5,12 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
+  ManyToOne,
+  JoinColumn,
   Index,
 } from 'typeorm';
 import { Listing } from './listing.entity';
+import { Customer } from './customer.entity';
 
 // Apartment type interface for structured data
 export interface ApartmentType {
@@ -34,6 +37,14 @@ export interface FinancingOption {
 export class ResidentialComplex {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @Column({ name: 'owner_id', nullable: true })
+  @Index()
+  ownerId?: string;
+
+  @ManyToOne(() => Customer, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'owner_id' })
+  owner?: Customer;
 
   @Column({ name: 'name' })
   @Index()
