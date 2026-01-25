@@ -200,11 +200,14 @@ export class BalanceService {
   }
 
   /**
-   * Check if agency has available listing quota
+   * Check if agency has available listing quota.
+   * Returns true (unlimited) if no listing balance record exists (no package purchased).
+   * Only enforces quota if a balance record exists with quota > 0.
    */
   async hasListingQuota(agencyId: string): Promise<boolean> {
     const balance = await this.getListingBalance(agencyId);
-    if (!balance) return false;
+    if (!balance) return true; // No package = no quota limit (unlimited)
+    if (balance.quota === 0) return true; // Quota of 0 means not enforced
     return balance.used < balance.quota;
   }
 

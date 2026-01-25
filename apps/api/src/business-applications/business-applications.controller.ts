@@ -13,6 +13,7 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { BusinessApplicationsService, CreateBusinessApplicationDto } from './business-applications.service';
 import { UserPackageService } from '../packages/user-package.service';
+import { BalanceService } from '../packages/balance.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer, PackageType } from '@apartments/database';
@@ -25,6 +26,7 @@ export class BusinessApplicationsController {
   constructor(
     private readonly businessApplicationsService: BusinessApplicationsService,
     private readonly userPackageService: UserPackageService,
+    private readonly balanceService: BalanceService,
   ) {}
 
   @Post('apply')
@@ -196,5 +198,53 @@ export class BusinessApplicationsController {
         `Failed to get business applications: ${err?.message || 'Unknown error'}`
       );
     }
+  }
+
+  @Get('dashboard')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get unified business dashboard (entity, package, balances)' })
+  async getDashboard(@CurrentUser() customer: Customer) {
+    const agency = await this.businessApplicationsService.getMyAgency(customer.id);
+    const complex = await this.businessApplicationsService.getMyComplex(customer.id);
+
+    const entityType = agency ? PackageType.AGENCY : complex ? PackageType.RESIDENTIAL_COMPLEX : null;
+    const entityId = agency?.id || complex?.id || null;
+
+    let activePackage = null;
+    let serviceBalance = null;
+    let listingBalance = null;
+
+    if (entityType && entityId) {
+      activePackage = await this.userPackageService.getActivePackage(customer.id, entityType, entityId);
+      serviceBalance = await this.balanceService.getOrCreateServiceBalance(customer.id, entityType, entityId);
+
+      if (entityType === PackageType.AGENCY) {
+        listingBalance = await this.balanceService.getOrCreateListingBalance(entityId);
+      }
+    }
+
+    return {
+      entity: agency
+        ? { type: 'agency', id: agency.id, name: agency.name, isActive: agency.isActive }
+        : complex
+        ? { type: 'residential_complex', id: complex.id, name: complex.name, status: complex.status }
+        : null,
+      package: activePackage
+        ? {
+            id: activePackage.id,
+            tier: activePackage.package?.tier,
+            name: activePackage.package?.nameAz,
+            startDate: activePackage.startDate,
+            endDate: activePackage.endDate,
+            daysRemaining: Math.max(0, Math.ceil((new Date(activePackage.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24))),
+            discountPercent: activePackage.package?.discountPercent || 0,
+          }
+        : null,
+      serviceBalance: serviceBalance ? Number(serviceBalance.balance) : 0,
+      listingBalance: listingBalance
+        ? { quota: listingBalance.quota, used: listingBalance.used, remaining: Math.max(0, listingBalance.quota - listingBalance.used) }
+        : null,
+    };
   }
 }

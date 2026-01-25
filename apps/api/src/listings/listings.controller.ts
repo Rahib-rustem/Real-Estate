@@ -21,6 +21,7 @@ import {
   ListingFilters,
   PaginatedResponse,
   PromotionType,
+  PromotionStatus,
 } from '@apartments/shared';
 import { CreateListingDtoClass } from './dto/create-listing.dto';
 import { UpdateListingDtoClass } from './dto/update-listing.dto';
@@ -28,6 +29,7 @@ import { PromotionService } from './services/promotion.service';
 import { PaymentService } from './services/payment.service';
 import { UserTierService } from './services/user-tier.service';
 import { ListingExpirationService } from './services/listing-expiration.service';
+import { AutoBoostService } from './services/auto-boost.service';
 
 @ApiTags('listings')
 @Controller('listings')
@@ -38,6 +40,7 @@ export class ListingsController {
     private readonly paymentService: PaymentService,
     private readonly userTierService: UserTierService,
     private readonly expirationService: ListingExpirationService,
+    private readonly autoBoostService: AutoBoostService,
   ) {}
 
   @Get()
@@ -256,6 +259,18 @@ export class ListingsController {
     return pricing;
   }
 
+  @Get('my/promotions')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get all my promotions across all listings' })
+  @ApiQuery({ name: 'status', required: false, enum: PromotionStatus })
+  async getMyPromotions(
+    @CurrentUser() user: Customer | AdminUser,
+    @Query('status') status?: PromotionStatus,
+  ) {
+    return this.promotionService.getUserPromotions(user.id, status);
+  }
+
   @Get('my/transactions')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -281,6 +296,33 @@ export class ListingsController {
   ) {
     await this.promotionService.deactivatePromotion(user.id, promotionId);
     return { message: 'Promotion deactivated successfully' };
+  }
+
+  @Post(':id/promotions/renew')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Renew a promotion (uses service balance if available)' })
+  async renewPromotion(
+    @Param('id') id: string,
+    @CurrentUser() user: Customer | AdminUser,
+    @Body() body: { type: PromotionType },
+  ) {
+    // Same logic as promote — tries service balance first
+    const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, body.type);
+    if (promotion) {
+      return { promotion, paidWithServiceBalance: true };
+    }
+    return this.paymentService.createPromotionPaymentIntent(user.id, id, body.type);
+  }
+
+  @Get(':id/promotions/:promotionId/boost-stats')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get boost statistics for a promotion' })
+  async getPromotionBoostStats(
+    @Param('promotionId') promotionId: string,
+  ) {
+    return this.autoBoostService.getBoostStats(promotionId);
   }
 }
 

@@ -26,6 +26,7 @@ export class ServiceBalance {
   user: Customer;
 
   @Column({
+    name: 'entity_type',
     type: 'enum',
     enum: PackageType,
   })

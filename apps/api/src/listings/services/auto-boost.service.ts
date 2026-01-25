@@ -7,14 +7,13 @@ import { PromotionStatus, PromotionType } from '@apartments/shared';
 
 /**
  * Auto-Boost Service
- * Automatically bumps promoted listings to the top every 24 hours
- * This matches industry standard behavior
+ * Automatically bumps promoted listings to the top 3 times per day (every 8 hours)
+ * Matches bina.az "irəli çək" behavior — continuous while promotion is active
  */
 @Injectable()
 export class AutoBoostService {
   private readonly logger = new Logger(AutoBoostService.name);
-  private readonly MAX_BOOSTS = 2; // Maximum auto-boosts per promotion (bina.az standard)
-  private readonly BOOST_INTERVAL_HOURS = 24;
+  private readonly BOOST_INTERVAL_HOURS = 8; // 3 boosts per day (24/8 = 3)
 
   constructor(
     @InjectRepository(Promotion)
@@ -25,7 +24,7 @@ export class AutoBoostService {
 
   /**
    * Cron job - runs every hour to check for promotions that need boosting
-   * Actual boost happens every 24 hours per promotion
+   * Boosts eligible promotions every 8 hours (3x per day)
    */
   @Cron(CronExpression.EVERY_HOUR)
   async autoBoostPromotions(): Promise<void> {
@@ -33,26 +32,20 @@ export class AutoBoostService {
 
     try {
       const now = new Date();
-      const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      const intervalAgo = new Date(now.getTime() - this.BOOST_INTERVAL_HOURS * 60 * 60 * 1000);
 
       // Find ACTIVE promotions that:
-      // 1. Are FEATURED or TOP_PLACEMENT (HIGHLIGHT doesn't get auto-boost)
-      // 2. lastBoostedAt is NULL (never boosted) OR > 24 hours ago
-      // 3. boostCount < MAX_BOOSTS
+      // 1. Have any active promotion type
+      // 2. lastBoostedAt is NULL (never boosted) OR > 8 hours ago
+      // 3. Still active (endAt > now)
       const promotionsToBoost = await this.promotionRepository
         .createQueryBuilder('promotion')
         .leftJoinAndSelect('promotion.listing', 'listing')
         .where('promotion.status = :status', { status: PromotionStatus.ACTIVE })
-        .andWhere('promotion.type IN (:...types)', {
-          types: [PromotionType.FEATURED, PromotionType.TOP_PLACEMENT],
-        })
         .andWhere(
-          '(promotion.meta->\'lastBoostedAt\' IS NULL OR promotion.meta->>\'lastBoostedAt\' < :twentyFourHoursAgo)',
-          { twentyFourHoursAgo: twentyFourHoursAgo.toISOString() },
+          '(promotion.meta->>\'lastBoostedAt\' IS NULL OR promotion.meta->>\'lastBoostedAt\' < :intervalAgo)',
+          { intervalAgo: intervalAgo.toISOString() },
         )
-        .andWhere('CAST(COALESCE(promotion.meta->>\'boostCount\', \'0\') AS INTEGER) < :maxBoosts', {
-          maxBoosts: this.MAX_BOOSTS,
-        })
         .andWhere('promotion.endAt > :now', { now }) // Still active
         .getMany();
 
@@ -165,8 +158,7 @@ export class AutoBoostService {
       promotionId: promotion.id,
       type: promotion.type,
       boostCount: meta.boostCount || 0,
-      maxBoosts: this.MAX_BOOSTS,
-      remainingBoosts: Math.max(0, this.MAX_BOOSTS - (meta.boostCount || 0)),
+      boostsPerDay: 3,
       lastBoostedAt: meta.lastBoostedAt || null,
       nextBoostAvailable: this.calculateNextBoostTime(meta.lastBoostedAt),
       boostHistory: meta.boostHistory || [],
@@ -192,22 +184,16 @@ export class AutoBoostService {
    */
   async getEligiblePromotions() {
     const now = new Date();
-    const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const intervalAgo = new Date(now.getTime() - this.BOOST_INTERVAL_HOURS * 60 * 60 * 1000);
 
     const eligible = await this.promotionRepository
       .createQueryBuilder('promotion')
       .leftJoinAndSelect('promotion.listing', 'listing')
       .where('promotion.status = :status', { status: PromotionStatus.ACTIVE })
-      .andWhere('promotion.type IN (:...types)', {
-        types: [PromotionType.FEATURED, PromotionType.TOP_PLACEMENT],
-      })
       .andWhere(
-        '(promotion.meta->\'lastBoostedAt\' IS NULL OR promotion.meta->>\'lastBoostedAt\' < :twentyFourHoursAgo)',
-        { twentyFourHoursAgo: twentyFourHoursAgo.toISOString() },
+        '(promotion.meta->>\'lastBoostedAt\' IS NULL OR promotion.meta->>\'lastBoostedAt\' < :intervalAgo)',
+        { intervalAgo: intervalAgo.toISOString() },
       )
-      .andWhere('CAST(COALESCE(promotion.meta->>\'boostCount\', \'0\') AS INTEGER) < :maxBoosts', {
-        maxBoosts: this.MAX_BOOSTS,
-      })
       .andWhere('promotion.endAt > :now', { now })
       .getMany();
 

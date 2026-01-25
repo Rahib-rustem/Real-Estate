@@ -568,4 +568,42 @@ Təşəkkürlər!`,
 
     return promotions.map((p) => p.listingId);
   }
+
+  /**
+   * Get all promotions for a user (across all their listings)
+   */
+  async getUserPromotions(userId: string, status?: PromotionStatus): Promise<Promotion[]> {
+    const listings = await this.listingRepository.find({
+      where: { ownerId: userId },
+      select: ['id'],
+    });
+
+    if (listings.length === 0) return [];
+
+    const listingIds = listings.map((l) => l.id);
+
+    const qb = this.promotionRepository
+      .createQueryBuilder('promotion')
+      .leftJoinAndSelect('promotion.listing', 'listing')
+      .where('promotion.listingId IN (:...listingIds)', { listingIds });
+
+    if (status) {
+      qb.andWhere('promotion.status = :status', { status });
+    }
+
+    qb.orderBy('promotion.startAt', 'DESC');
+
+    return qb.getMany();
+  }
+
+  /**
+   * Renew a promotion (create a new one of the same type for the same listing)
+   */
+  async renewPromotion(
+    userId: string,
+    listingId: string,
+    type: PromotionType,
+  ): Promise<Promotion> {
+    return this.createPromotion(userId, listingId, type);
+  }
 }
