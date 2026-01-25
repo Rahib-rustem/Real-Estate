@@ -238,4 +238,131 @@ export class PersonalAccountService {
 
     return transaction;
   }
+
+  /**
+   * Issue a refund to user's personal account
+   * This is an admin operation
+   */
+  async issueRefund(
+    userId: string,
+    amount: number,
+    reason: string,
+    relatedEntityType?: string,
+    relatedEntityId?: string,
+    adminUserId?: string,
+  ): Promise<PersonalAccountTransaction> {
+    if (amount <= 0) {
+      throw new BadRequestException('Refund amount must be greater than 0');
+    }
+
+    if (amount > 50000) {
+      throw new BadRequestException('Maximum refund amount is 50,000 AZN');
+    }
+
+    // Verify user exists
+    const account = await this.getOrCreateAccount(userId);
+
+    // Create refund transaction
+    const transaction = this.transactionRepository.create({
+      userId,
+      type: TransactionType.REFUND,
+      amount,
+      status: TransactionStatus.PENDING,
+      description: `Geri ödəmə: ${reason}`,
+      relatedEntityType,
+      relatedEntityId,
+      paymentRef: adminUserId ? `admin:${adminUserId}` : undefined,
+    });
+
+    const savedTransaction = await this.transactionRepository.save(transaction);
+
+    // Complete immediately (add to balance)
+    await this.completeTransaction(savedTransaction.id);
+
+    this.logger.log(`Refund of ${amount} AZN issued to user ${userId} by admin ${adminUserId || 'system'}`);
+
+    return savedTransaction;
+  }
+
+  /**
+   * Get all transactions (admin view)
+   */
+  async getAllTransactions(
+    filters: {
+      userId?: string;
+      type?: TransactionType;
+      status?: TransactionStatus;
+      startDate?: Date;
+      endDate?: Date;
+    },
+    limit: number = 50,
+    offset: number = 0,
+  ): Promise<{ transactions: PersonalAccountTransaction[]; total: number }> {
+    const qb = this.transactionRepository.createQueryBuilder('t');
+
+    if (filters.userId) {
+      qb.andWhere('t.user_id = :userId', { userId: filters.userId });
+    }
+    if (filters.type) {
+      qb.andWhere('t.type = :type', { type: filters.type });
+    }
+    if (filters.status) {
+      qb.andWhere('t.status = :status', { status: filters.status });
+    }
+    if (filters.startDate) {
+      qb.andWhere('t.created_at >= :startDate', { startDate: filters.startDate });
+    }
+    if (filters.endDate) {
+      qb.andWhere('t.created_at <= :endDate', { endDate: filters.endDate });
+    }
+
+    qb.orderBy('t.created_at', 'DESC');
+    qb.skip(offset);
+    qb.take(limit);
+
+    const [transactions, total] = await qb.getManyAndCount();
+
+    return { transactions, total };
+  }
+
+  /**
+   * Get transaction statistics (admin)
+   */
+  async getTransactionStats(): Promise<{
+    totalTopUps: number;
+    totalPurchases: number;
+    totalRefunds: number;
+    pendingTransactions: number;
+  }> {
+    const [topUps, purchases, refunds, pending] = await Promise.all([
+      this.transactionRepository
+        .createQueryBuilder('t')
+        .select('COALESCE(SUM(t.amount), 0)', 'total')
+        .where('t.type = :type', { type: TransactionType.TOP_UP })
+        .andWhere('t.status = :status', { status: TransactionStatus.COMPLETED })
+        .getRawOne(),
+      this.transactionRepository
+        .createQueryBuilder('t')
+        .select('COALESCE(SUM(t.amount), 0)', 'total')
+        .where('t.type = :type', { type: TransactionType.PURCHASE })
+        .andWhere('t.status = :status', { status: TransactionStatus.COMPLETED })
+        .getRawOne(),
+      this.transactionRepository
+        .createQueryBuilder('t')
+        .select('COALESCE(SUM(t.amount), 0)', 'total')
+        .where('t.type = :type', { type: TransactionType.REFUND })
+        .andWhere('t.status = :status', { status: TransactionStatus.COMPLETED })
+        .getRawOne(),
+      this.transactionRepository.count({
+        where: { status: TransactionStatus.PENDING },
+      }),
+    ]);
+
+    return {
+      totalTopUps: parseFloat(topUps?.total || '0'),
+      totalPurchases: parseFloat(purchases?.total || '0'),
+      totalRefunds: parseFloat(refunds?.total || '0'),
+      pendingTransactions: pending,
+    };
+  }
 }

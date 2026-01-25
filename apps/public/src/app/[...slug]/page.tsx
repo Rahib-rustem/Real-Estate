@@ -4,6 +4,40 @@
 import { notFound } from 'next/navigation';
 import { getCMSPageBySlug, CMSPage } from '@/shared/libs/api';
 import type { Metadata } from 'next';
+import sanitizeHtml from 'sanitize-html';
+
+// Sanitize CMS content to prevent XSS attacks
+function sanitizeCmsContent(content: string): string {
+  return sanitizeHtml(content, {
+    allowedTags: [
+      'p', 'br', 'strong', 'em', 'u', 'b', 'i',
+      'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+      'ul', 'ol', 'li', 'blockquote',
+      'a', 'img', 'figure', 'figcaption',
+      'table', 'thead', 'tbody', 'tr', 'th', 'td',
+      'div', 'span', 'pre', 'code',
+    ],
+    allowedAttributes: {
+      a: ['href', 'title', 'target', 'rel'],
+      img: ['src', 'alt', 'width', 'height', 'loading'],
+      div: ['class'],
+      span: ['class'],
+      p: ['class'],
+      '*': ['style'],
+    },
+    allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+    allowedStyles: {
+      '*': {
+        'color': [/^#[0-9a-f]{3,6}$/i, /^rgb\(/],
+        'background-color': [/^#[0-9a-f]{3,6}$/i, /^rgb\(/],
+        'text-align': [/^left$/, /^right$/, /^center$/, /^justify$/],
+        'font-size': [/^\d+(?:px|em|rem|%)$/],
+        'font-weight': [/^bold$/, /^normal$/, /^\d{3}$/],
+      },
+    },
+    disallowedTagsMode: 'discard',
+  });
+}
 
 // Disable caching to ensure fresh content
 export const dynamic = 'force-dynamic';
@@ -181,9 +215,9 @@ export default async function CatchAllRoute({
                     )}
                   </div>
 
-                  <div 
+                  <div
                     className="prose prose-blue max-w-none space-y-6 text-gray-700"
-                    dangerouslySetInnerHTML={{ __html: page.content }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeCmsContent(page.content) }}
                   />
                 </article>
               </div>

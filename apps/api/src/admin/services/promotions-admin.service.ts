@@ -1,8 +1,10 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Between, In } from 'typeorm';
-import { Promotion, Listing, Customer, TransactionEntity } from '@apartments/database';
+import { Promotion, Listing, Customer, TransactionEntity, AuditModule as AuditModuleEnum, AuditAction, ActorType } from '@apartments/database';
 import { PromotionType, PromotionStatus } from '@apartments/shared';
+import { AuditLogService } from '../../audit/audit-log.service';
+import { NotificationService } from '../../notifications/notification.service';
 
 export interface PromotionPricingUpdate {
   price: number;
@@ -62,6 +64,8 @@ export class PromotionsAdminService {
     private customerRepository: Repository<Customer>,
     @InjectRepository(TransactionEntity)
     private transactionRepository: Repository<TransactionEntity>,
+    private readonly auditLogService: AuditLogService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   /**
@@ -241,7 +245,22 @@ export class PromotionsAdminService {
     promotion.status = PromotionStatus.INACTIVE;
     await this.promotionRepository.save(promotion);
 
-    // TODO: Log audit trail with adminUserId
+    // Log audit trail
+    await this.auditLogService.log({
+      module: AuditModuleEnum.PROMOTIONS,
+      actorType: ActorType.ADMIN,
+      actorId: adminUserId,
+      action: AuditAction.UPDATED,
+      actionDescription: `Promotion deactivated by admin`,
+      entityType: 'promotion',
+      entityId: promotionId,
+      entityName: `${promotion.type} promotion for listing ${promotion.listingId}`,
+      changes: {
+        before: { status: PromotionStatus.ACTIVE },
+        after: { status: PromotionStatus.INACTIVE },
+        fields: ['status'],
+      },
+    });
 
     return promotion;
   }
@@ -264,6 +283,8 @@ export class PromotionsAdminService {
     }
 
     // Extend the end date
+    const previousEndAt = new Date(promotion.endAt);
+    const previousStatus = promotion.status;
     const currentEndAt = new Date(promotion.endAt);
     currentEndAt.setDate(currentEndAt.getDate() + additionalDays);
     promotion.endAt = currentEndAt;
@@ -275,7 +296,23 @@ export class PromotionsAdminService {
 
     await this.promotionRepository.save(promotion);
 
-    // TODO: Log audit trail with adminUserId
+    // Log audit trail
+    await this.auditLogService.log({
+      module: AuditModuleEnum.PROMOTIONS,
+      actorType: ActorType.ADMIN,
+      actorId: adminUserId,
+      action: AuditAction.UPDATED,
+      actionDescription: `Promotion extended by ${additionalDays} days`,
+      entityType: 'promotion',
+      entityId: promotionId,
+      entityName: `${promotion.type} promotion for listing ${promotion.listingId}`,
+      changes: {
+        before: { endAt: previousEndAt.toISOString(), status: previousStatus },
+        after: { endAt: promotion.endAt.toISOString(), status: promotion.status },
+        fields: ['endAt', 'status'],
+      },
+      metadata: { additionalDays },
+    });
 
     return promotion;
   }
@@ -333,8 +370,37 @@ export class PromotionsAdminService {
 
     await this.promotionRepository.save(promotion);
 
-    // TODO: Log audit trail
-    // TODO: Notify user
+    // Log audit trail
+    await this.auditLogService.log({
+      module: AuditModuleEnum.PROMOTIONS,
+      actorType: ActorType.ADMIN,
+      actorId: adminUserId,
+      action: AuditAction.CREATED,
+      actionDescription: `Free ${type} promotion created for listing`,
+      entityType: 'promotion',
+      entityId: promotion.id,
+      entityName: `${type} promotion for listing ${listingId}`,
+      changes: {
+        after: {
+          type,
+          listingId,
+          durationDays,
+          isAdminGift: true,
+        },
+        fields: ['type', 'listingId', 'durationDays', 'isAdminGift'],
+      },
+      metadata: {
+        listingOwnerId: listing.owner?.id,
+        isGift: true,
+      },
+    });
+
+    // Notify user about the free promotion gift
+    await this.notificationService.sendFreePromotionGiftNotification(
+      listingId,
+      type,
+      durationDays,
+    );
 
     return promotion;
   }
@@ -388,11 +454,118 @@ export class PromotionsAdminService {
 
     await this.promotionRepository.save(promotions);
 
-    // TODO: Log audit trail
+    // Log audit trail for bulk operation
+    await this.auditLogService.log({
+      module: AuditModuleEnum.PROMOTIONS,
+      actorType: ActorType.ADMIN,
+      actorId: adminUserId,
+      action: AuditAction.UPDATED,
+      actionDescription: `Bulk deactivated ${promotions.length} promotions`,
+      entityType: 'promotion',
+      entityId: promotionIds.join(','),
+      entityName: `${promotions.length} promotions`,
+      changes: {
+        before: { status: PromotionStatus.ACTIVE },
+        after: { status: PromotionStatus.INACTIVE },
+        fields: ['status'],
+      },
+      metadata: {
+        promotionIds,
+        count: promotions.length,
+      },
+    });
 
     return {
       deactivated: promotions.length,
       promotionIds,
+    };
+  }
+
+  /**
+   * Renew an expired or expiring promotion (admin operation)
+   */
+  async renewPromotion(promotionId: string, durationDays: number, adminUserId: string) {
+    if (durationDays <= 0) {
+      throw new BadRequestException('Duration days must be positive');
+    }
+
+    const promotion = await this.promotionRepository.findOne({
+      where: { id: promotionId },
+      relations: ['listing', 'listing.owner'],
+    });
+
+    if (!promotion) {
+      throw new NotFoundException('Promotion not found');
+    }
+
+    // Store previous values for audit
+    const previousStatus = promotion.status;
+    const previousStartAt = promotion.startAt;
+    const previousEndAt = promotion.endAt;
+
+    // Set new start and end dates
+    const now = new Date();
+    const newStartAt = promotion.status === PromotionStatus.ACTIVE && promotion.endAt > now
+      ? promotion.endAt // Start from current end date if still active
+      : now; // Start from now if expired
+
+    const newEndAt = new Date(newStartAt);
+    newEndAt.setDate(newEndAt.getDate() + durationDays);
+
+    promotion.startAt = newStartAt;
+    promotion.endAt = newEndAt;
+    promotion.status = PromotionStatus.ACTIVE;
+
+    // Track renewal in meta
+    const currentMeta = promotion.meta || {};
+    promotion.meta = {
+      ...currentMeta,
+      renewedAt: now.toISOString(),
+      renewedBy: adminUserId,
+      renewalCount: (currentMeta.renewalCount || 0) + 1,
+    };
+
+    await this.promotionRepository.save(promotion);
+
+    // Log audit trail
+    await this.auditLogService.log({
+      module: AuditModuleEnum.PROMOTIONS,
+      actorType: ActorType.ADMIN,
+      actorId: adminUserId,
+      action: AuditAction.RENEWED,
+      actionDescription: `Promotion renewed for ${durationDays} days`,
+      entityType: 'promotion',
+      entityId: promotionId,
+      entityName: `${promotion.type} promotion for listing ${promotion.listingId}`,
+      changes: {
+        before: {
+          status: previousStatus,
+          startAt: previousStartAt,
+          endAt: previousEndAt,
+        },
+        after: {
+          status: promotion.status,
+          startAt: promotion.startAt,
+          endAt: promotion.endAt,
+        },
+        fields: ['status', 'startAt', 'endAt'],
+      },
+      metadata: {
+        durationDays,
+        renewalCount: promotion.meta.renewalCount,
+      },
+    });
+
+    return {
+      message: 'Promotion renewed successfully',
+      promotion: {
+        id: promotion.id,
+        type: promotion.type,
+        startAt: promotion.startAt,
+        endAt: promotion.endAt,
+        status: promotion.status,
+        durationDays,
+      },
     };
   }
 }

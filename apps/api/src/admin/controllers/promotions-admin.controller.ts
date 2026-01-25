@@ -11,6 +11,7 @@ import {
   Request,
 } from '@nestjs/common';
 import { PromotionsAdminService } from '../services/promotions-admin.service';
+import { PromotionService } from '../../listings/services/promotion.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
@@ -19,7 +20,10 @@ import { PromotionType, PromotionStatus } from '@apartments/shared';
 @Controller('admin/promotions')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
 export class PromotionsAdminController {
-  constructor(private readonly promotionsAdminService: PromotionsAdminService) {}
+  constructor(
+    private readonly promotionsAdminService: PromotionsAdminService,
+    private readonly promotionService: PromotionService,
+  ) {}
 
   /**
    * GET /admin/promotions
@@ -176,10 +180,27 @@ export class PromotionsAdminController {
   @Post('expire-now')
   @RequirePermission('promotions.write')
   async expirePromotionsNow() {
-    // This endpoint will be implemented after we fix the cron job
+    await this.promotionService.expirePromotions();
     return {
-      message: 'Promotion expiration triggered',
-      // TODO: Call the promotion service expirePromotions method
+      message: 'Promotion expiration triggered successfully',
     };
+  }
+
+  /**
+   * POST /admin/promotions/:id/renew
+   * Renew an expired or active promotion (admin operation)
+   */
+  @Post(':id/renew')
+  @RequirePermission('promotions.write')
+  async renewPromotion(
+    @Param('id') promotionId: string,
+    @Body() body: { durationDays?: number },
+    @Request() req,
+  ) {
+    return this.promotionsAdminService.renewPromotion(
+      promotionId,
+      body.durationDays || 7,
+      req.user.id,
+    );
   }
 }

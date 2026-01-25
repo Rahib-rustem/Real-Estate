@@ -20,6 +20,7 @@ import { PersonalAccountService } from './personal-account.service';
 import { PackagesController } from './packages.controller';
 import { AdminPackagesController } from './admin-packages.controller';
 import { PersonalAccountController } from './personal-account.controller';
+import { AdminPersonalAccountController } from './admin-personal-account.controller';
 import { AdminModule } from '../admin/admin.module';
 
 @Module({
@@ -39,7 +40,7 @@ import { AdminModule } from '../admin/admin.module';
     ScheduleModule.forRoot(),
     forwardRef(() => AdminModule), // Import AdminModule to get AdminGuard
   ],
-  controllers: [PackagesController, AdminPackagesController, PersonalAccountController],
+  controllers: [PackagesController, AdminPackagesController, PersonalAccountController, AdminPersonalAccountController],
   providers: [PackagesService, BalanceService, UserPackageService, PersonalAccountService],
   exports: [PackagesService, BalanceService, UserPackageService, PersonalAccountService],
 })

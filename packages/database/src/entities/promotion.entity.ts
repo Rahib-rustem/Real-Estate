@@ -68,6 +68,10 @@ export class Promotion {
     grantedBy?: string;
     // Expiry notification tracking
     lastExpiryNotificationSent?: string;
+    // Renewal tracking
+    renewedAt?: string;
+    renewedBy?: string;
+    renewalCount?: number;
   };
 }
 

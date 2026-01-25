@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IsEmail, IsEnum, IsNotEmpty, IsString } from 'class-validator';
@@ -12,6 +12,7 @@ import {
   AgencyMember,
   ResidentialComplex,
 } from '@apartments/database';
+import { NotificationService } from '../notifications/notification.service';
 
 /** Statuses returned by my-applications; rejected are excluded. */
 const VISIBLE_TO_USER_STATUSES: BusinessApplicationStatus[] = [
@@ -74,6 +75,7 @@ export class BusinessApplicationsService {
     private readonly agencyMemberRepository: Repository<AgencyMember>,
     @InjectRepository(ResidentialComplex)
     private readonly residentialComplexRepository: Repository<ResidentialComplex>,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async create(dto: CreateBusinessApplicationDto, userId?: string): Promise<BusinessApplication> {
@@ -204,7 +206,13 @@ export class BusinessApplicationsService {
       }
     }
 
-    return this.businessApplicationRepository.save(application);
+    const savedApplication = await this.businessApplicationRepository.save(application);
+
+    // Send notification to applicant
+    const entityType = application.serviceType === BusinessServiceType.AGENCY ? 'agency' : 'residential_complex';
+    await this.notificationService.sendBusinessApplicationApprovedNotification(savedApplication, entityType);
+
+    return savedApplication;
   }
 
   async reject(id: string, rejectReason: string): Promise<BusinessApplication> {
@@ -222,7 +230,12 @@ export class BusinessApplicationsService {
     application.adminNotes = String(rejectReason).trim();
     application.reviewedAt = new Date();
 
-    return this.businessApplicationRepository.save(application);
+    const savedApplication = await this.businessApplicationRepository.save(application);
+
+    // Send notification to applicant
+    await this.notificationService.sendBusinessApplicationRejectedNotification(savedApplication, rejectReason);
+
+    return savedApplication;
   }
 
   async sendNote(id: string, note: string): Promise<BusinessApplication> {
@@ -239,7 +252,12 @@ export class BusinessApplicationsService {
     application.applicantNote = String(note).trim();
     application.applicantNoteAt = new Date();
 
-    return this.businessApplicationRepository.save(application);
+    const savedApplication = await this.businessApplicationRepository.save(application);
+
+    // Send notification to applicant
+    await this.notificationService.sendBusinessApplicationNoteNotification(savedApplication, note);
+
+    return savedApplication;
   }
 
   async getPendingCount(): Promise<number> {

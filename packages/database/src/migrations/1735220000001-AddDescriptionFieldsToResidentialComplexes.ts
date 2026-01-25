@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
 
-export class AddDescriptionFieldsToResidentialComplexes1735220000000 implements MigrationInterface {
+export class AddDescriptionFieldsToResidentialComplexes1735220000001 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Add developer description fields (3 languages)
     await queryRunner.addColumn(

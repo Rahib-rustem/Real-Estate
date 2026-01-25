@@ -7,7 +7,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * - Promotion priority sorting queries
  * - Listing-promotion joins
  */
-export class OptimizePromotionIndexes1736000000000 implements MigrationInterface {
+export class OptimizePromotionIndexes1736000000001 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Create partial index for active promotions (most common query pattern)
     // This index is optimized for queries that check: status='active' AND start_at < NOW() AND end_at > NOW()

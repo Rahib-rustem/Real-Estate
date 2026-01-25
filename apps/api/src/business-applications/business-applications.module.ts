@@ -7,11 +7,13 @@ import { BusinessApplication, Customer, Admin, Role, Permission, Agency, AgencyM
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard } from '../admin/guards/permission.guard';
 import { PackagesModule } from '../packages/packages.module';
+import { NotificationModule } from '../notifications/notification.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([BusinessApplication, Customer, Admin, Role, Permission, Agency, AgencyMember, ResidentialComplex]),
     forwardRef(() => PackagesModule),
+    NotificationModule,
   ],
   controllers: [BusinessApplicationsController, BusinessApplicationsAdminController],
   providers: [BusinessApplicationsService, AdminGuard, PermissionGuard],

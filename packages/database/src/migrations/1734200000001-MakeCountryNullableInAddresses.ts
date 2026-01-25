@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class MakeCountryNullableInAddresses1734200000000 implements MigrationInterface {
-  name = 'MakeCountryNullableInAddresses1734200000000';
+export class MakeCountryNullableInAddresses1734200000001 implements MigrationInterface {
+  name = 'MakeCountryNullableInAddresses1734200000001';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Make country column nullable

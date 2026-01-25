@@ -48,8 +48,21 @@ export class AuthService {
 
     const otpCode = await this.otpService.generateOtp(normalizedMobile);
 
-    // Return OTP in response for development
-    // TODO: Remove this in production when SMS integration is ready
+    // SECURITY: Only return OTP in development mode
+    // In production, OTP is sent via SMS and never exposed in API response
+    const isProduction = this.configService.get('NODE_ENV') === 'production';
+    const smsEnabled = this.configService.get('SMS_ENABLED') === 'true';
+
+    if (isProduction || smsEnabled) {
+      // In production, send SMS (handled by OtpService) and don't return code
+      console.log(`[AUTH] OTP generated for ${normalizedMobile.substring(0, 4)}****`);
+      return {
+        message: 'OTP sent successfully',
+      };
+    }
+
+    // Development only: return OTP for testing (when SMS is not configured)
+    console.warn('[AUTH] Development mode: OTP returned in response. This should not happen in production.');
     return {
       message: 'OTP sent successfully',
       otp: otpCode,
@@ -505,19 +518,29 @@ export class AuthService {
   async forgotPassword(mobileNumber: string): Promise<{ message: string; resetCode?: string }> {
     const normalizedMobile = mobileNumber.replace(/\D/g, '');
 
+    // SECURITY: Check environment configuration
+    const isProduction = this.configService.get('NODE_ENV') === 'production';
+    const smsEnabled = this.configService.get('SMS_ENABLED') === 'true';
+    const shouldHideCode = isProduction || smsEnabled;
+
     // Check admin users (not public users)
     const adminUser = await this.adminUsersService.findByMobileNumber(normalizedMobile);
 
-    // Generate reset code (always generate for development, even if user doesn't exist)
-    const resetCode = await this.otpService.generatePasswordResetCode(normalizedMobile);
-
-    // Check if admin user exists and has admin role
+    // In production, don't generate code if user doesn't exist (prevent enumeration)
     if (!adminUser) {
-      // In development, return the code even if user doesn't exist (for testing)
-      // TODO: In production, remove resetCode from response and don't generate code if user doesn't exist
+      if (shouldHideCode) {
+        // Don't generate code, just return generic message
+        console.log(`[AUTH] Password reset requested for non-existent user: ${normalizedMobile.substring(0, 4)}****`);
+        return {
+          message: 'If the mobile number exists, a password reset code will be sent.',
+        };
+      }
+      // Development only: generate and return code for testing
+      const resetCode = await this.otpService.generatePasswordResetCode(normalizedMobile);
+      console.warn('[AUTH] Development mode: Reset code returned for non-existent user.');
       return {
         message: 'If the mobile number exists, a password reset link will be sent.',
-        resetCode, // Development only: remove in production
+        resetCode,
       };
     }
 
@@ -527,19 +550,39 @@ export class AuthService {
     });
 
     if (!admin) {
-      // In development, return the code even if user doesn't have admin role
-      // TODO: In production, remove resetCode from response
+      if (shouldHideCode) {
+        // Don't generate code, just return generic message
+        console.log(`[AUTH] Password reset requested for non-admin user: ${normalizedMobile.substring(0, 4)}****`);
+        return {
+          message: 'If the mobile number exists, a password reset code will be sent.',
+        };
+      }
+      // Development only: generate and return code for testing
+      const resetCode = await this.otpService.generatePasswordResetCode(normalizedMobile);
+      console.warn('[AUTH] Development mode: Reset code returned for non-admin user.');
       return {
         message: 'If the mobile number exists, a password reset link will be sent.',
-        resetCode, // Development only: remove in production
+        resetCode,
       };
     }
 
-    // User exists and has admin role
-    // TODO: In production, send reset code via SMS/Email instead of returning it
+    // User exists and has admin role - generate reset code
+    const resetCode = await this.otpService.generatePasswordResetCode(normalizedMobile);
+
+    // In production, send code via SMS and don't include in response
+    if (shouldHideCode) {
+      // TODO: Send SMS with resetCode here when SMS service is configured
+      console.log(`[AUTH] Password reset code generated for admin: ${normalizedMobile.substring(0, 4)}****`);
+      return {
+        message: 'Password reset code has been sent to your mobile number.',
+      };
+    }
+
+    // Development only: return code for testing
+    console.warn('[AUTH] Development mode: Reset code returned in response.');
     return {
       message: 'Password reset code has been sent to your mobile number.',
-      resetCode, // Development only: remove this in production
+      resetCode,
     };
   }
 

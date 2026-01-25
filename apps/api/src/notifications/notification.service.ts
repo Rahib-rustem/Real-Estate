@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Listing, Customer } from '@apartments/database';
+import { Listing, Customer, BusinessApplication } from '@apartments/database';
 
 export interface EmailNotification {
   to: string;
@@ -20,6 +20,159 @@ export class NotificationService {
     @InjectRepository(Customer)
     private customerRepository: Repository<Customer>,
   ) {}
+
+  /**
+   * Send notification when business application is approved
+   */
+  async sendBusinessApplicationApprovedNotification(
+    application: BusinessApplication,
+    entityType: 'agency' | 'residential_complex',
+  ): Promise<void> {
+    try {
+      if (!application.email) {
+        this.logger.warn(`Cannot send notification: No email for application ${application.id}`);
+        return;
+      }
+
+      const entityName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
+      const dashboardUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet/business`;
+
+      const notification: EmailNotification = {
+        to: application.email,
+        subject: `Müraciətiniz təsdiqləndi - ${application.companyName}`,
+        body: `Hörmətli ${application.name},
+
+Təbrik edirik! "${application.companyName}" üçün ${entityName} müraciətiniz təsdiqləndi.
+
+İndi siz:
+- ${entityName} səhifənizi redaktə edə bilərsiniz
+- Paket ala bilərsiniz
+- Elanlar yerləşdirə bilərsiniz
+
+Kabinete daxil olmaq üçün: ${dashboardUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #16a34a;">Müraciətiniz təsdiqləndi ✅</h2>
+            <p>Hörmətli <strong>${application.name}</strong>,</p>
+            <p>Təbrik edirik! "<strong>${application.companyName}</strong>" üçün ${entityName} müraciətiniz təsdiqləndi.</p>
+            <div style="background: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #16a34a;">
+              <p><strong>İndi siz:</strong></p>
+              <ul style="margin: 10px 0; padding-left: 20px;">
+                <li>${entityName} səhifənizi redaktə edə bilərsiniz</li>
+                <li>Paket ala bilərsiniz</li>
+                <li>Elanlar yerləşdirə bilərsiniz</li>
+              </ul>
+            </div>
+            <a href="${dashboardUrl}"
+               style="display: inline-block; background: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Kabinetə daxil ol
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Business application approved notification sent to ${application.email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending business application approved notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when business application is rejected
+   */
+  async sendBusinessApplicationRejectedNotification(
+    application: BusinessApplication,
+    rejectReason: string,
+  ): Promise<void> {
+    try {
+      if (!application.email) {
+        this.logger.warn(`Cannot send notification: No email for application ${application.id}`);
+        return;
+      }
+
+      const notification: EmailNotification = {
+        to: application.email,
+        subject: `Müraciətiniz rədd edildi - ${application.companyName}`,
+        body: `Hörmətli ${application.name},
+
+Təəssüf ki, "${application.companyName}" üçün müraciətiniz rədd edildi.
+
+Səbəb: ${rejectReason}
+
+Əlavə məlumat və ya suallarınız üçün bizimlə əlaqə saxlaya bilərsiniz.
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #dc2626;">Müraciətiniz rədd edildi ❌</h2>
+            <p>Hörmətli <strong>${application.name}</strong>,</p>
+            <p>Təəssüf ki, "<strong>${application.companyName}</strong>" üçün müraciətiniz rədd edildi.</p>
+            <div style="background: #fee2e2; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626;">
+              <p><strong>Səbəb:</strong></p>
+              <p>${rejectReason}</p>
+            </div>
+            <p>Əlavə məlumat və ya suallarınız üçün bizimlə əlaqə saxlaya bilərsiniz.</p>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Business application rejected notification sent to ${application.email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending business application rejected notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when admin sends a note to applicant
+   */
+  async sendBusinessApplicationNoteNotification(
+    application: BusinessApplication,
+    note: string,
+  ): Promise<void> {
+    try {
+      if (!application.email) {
+        this.logger.warn(`Cannot send notification: No email for application ${application.id}`);
+        return;
+      }
+
+      const notification: EmailNotification = {
+        to: application.email,
+        subject: `Müraciətiniz haqqında qeyd - ${application.companyName}`,
+        body: `Hörmətli ${application.name},
+
+"${application.companyName}" üçün müraciətiniz haqqında yeni qeyd var:
+
+${note}
+
+Əlavə suallarınız varsa, bizimlə əlaqə saxlaya bilərsiniz.
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #2563eb;">Müraciətiniz haqqında qeyd 📝</h2>
+            <p>Hörmətli <strong>${application.name}</strong>,</p>
+            <p>"<strong>${application.companyName}</strong>" üçün müraciətiniz haqqında yeni qeyd var:</p>
+            <div style="background: #dbeafe; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #2563eb;">
+              <p>${note}</p>
+            </div>
+            <p>Əlavə suallarınız varsa, bizimlə əlaqə saxlaya bilərsiniz.</p>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Business application note notification sent to ${application.email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending business application note notification: ${error.message || 'Unknown error'}`);
+    }
+  }
 
   /**
    * Send notification when listing is approved
@@ -191,6 +344,80 @@ Təşəkkürlər!`,
       await this.sendEmail(notification);
     } catch (error: any) {
       this.logger.error(`Error sending listing expiring notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when admin gifts a free promotion
+   */
+  async sendFreePromotionGiftNotification(
+    listingId: string,
+    promotionType: string,
+    durationDays: number,
+  ): Promise<void> {
+    try {
+      const listing = await this.listingRepository.findOne({
+        where: { id: listingId },
+        relations: ['owner'],
+      });
+
+      if (!listing || !listing.owner) {
+        this.logger.warn(`Cannot send notification: Listing ${listingId} or owner not found`);
+        return;
+      }
+
+      const email = listing.owner.profileData?.email;
+      if (!email) {
+        this.logger.warn(`Cannot send notification: No email for user ${listing.owner.id}`);
+        return;
+      }
+
+      const promotionNames: Record<string, string> = {
+        highlight: 'Vurğulanmış Elan',
+        featured: 'Seçilmiş Elan',
+        top_placement: 'Ən Yuxarı Yerləşdirmə',
+      };
+
+      const promotionName = promotionNames[promotionType] || promotionType;
+      const listingUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/listings/${listing.id}`;
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Hədiyyə: ${promotionName} xidməti aktivləşdirildi`,
+        body: `Hörmətli istifadəçi,
+
+Təbrik edirik! Elanınız "${listing.title}" üçün "${promotionName}" premium xidməti hədiyyə olaraq aktivləşdirildi.
+
+Xidmət müddəti: ${durationDays} gün
+
+Elan nömrəsi: ${listing.id}
+
+Elanı görmək üçün: ${listingUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #16a34a;">Hədiyyə: Premium xidmət aktivləşdirildi 🎁</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>Təbrik edirik! Elanınız "<strong>${listing.title}</strong>" üçün "<strong>${promotionName}</strong>" premium xidməti hədiyyə olaraq aktivləşdirildi.</p>
+            <div style="background: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #16a34a;">
+              <p><strong>Xidmət:</strong> ${promotionName}</p>
+              <p><strong>Müddət:</strong> ${durationDays} gün</p>
+              <p><strong>Elan nömrəsi:</strong> ${listing.id}</p>
+            </div>
+            <a href="${listingUrl}"
+               style="display: inline-block; background: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Elanı görmək
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Free promotion gift notification sent to ${email} for listing ${listingId}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending free promotion gift notification: ${error.message || 'Unknown error'}`);
     }
   }
 

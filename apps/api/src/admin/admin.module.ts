@@ -36,6 +36,7 @@ import {
 } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
 import { NotificationModule } from '../notifications/notification.module';
+import { AuditModule } from '../audit/audit.module';
 import { TransactionsAdminService } from './services/transactions-admin.service';
 import { TransactionsAdminController } from './controllers/transactions-admin.controller';
 import { SupportTicketsAdminService } from './services/support-tickets-admin.service';
@@ -90,6 +91,7 @@ import { TaxonomyAdminService } from './services/taxonomy-admin.service';
     ]),
     forwardRef(() => ListingsModule),
     NotificationModule,
+    AuditModule,
   ],
   controllers: [
     AdminController,

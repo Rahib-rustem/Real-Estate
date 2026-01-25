@@ -33,9 +33,17 @@ export class PermissionGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    // If no permission required, allow access (should use @RequirePermission decorator)
+    // SECURITY: If no permission is specified, DENY access by default
+    // This prevents accidentally exposing admin endpoints when @RequirePermission decorator is forgotten
+    // Developers must explicitly add @RequirePermission('permission.key') to grant access
     if (!requiredPermission) {
-      return true;
+      console.warn(
+        `[SECURITY] PermissionGuard: No @RequirePermission decorator found on ${context.getClass().name}.${context.getHandler().name}. ` +
+        'Access DENIED by default. Add @RequirePermission decorator to explicitly grant access.',
+      );
+      throw new ForbiddenException(
+        'Access denied. This endpoint requires explicit permission configuration.',
+      );
     }
 
     try {
