@@ -4,6 +4,7 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  DeleteDateColumn,
   ManyToOne,
   OneToOne,
   OneToMany,
@@ -144,6 +145,10 @@ export class Listing {
 
   @VersionColumn()
   version: number;
+
+  @DeleteDateColumn({ name: 'deleted_at' })
+  @Index()
+  deletedAt?: Date;
 
   @OneToMany(() => Media, (media) => media.listing)
   media: Media[];

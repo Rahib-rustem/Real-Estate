@@ -2,11 +2,14 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { IoAdapter } from '@nestjs/platform-socket.io';
+import helmet from 'helmet';
+import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 
-// Store reference to app for notifications (will be set after bootstrap)
+// Store reference to app for notifications and graceful shutdown
 let appInstance: any = null;
+let isShuttingDown = false;
 
 // Catch unhandled promise rejections
 process.on('unhandledRejection', async (reason, promise) => {
@@ -84,7 +87,7 @@ process.on('uncaughtException', async (error) => {
 });
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { 
+  const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'log'],
     rawBody: true, // Enable raw body for webhook signature verification
   });
@@ -92,6 +95,46 @@ async function bootstrap() {
 
   // Note: rawBody is enabled via NestFactory options above
   // For webhook endpoints, we need to ensure raw body is preserved
+
+  // Security headers with Helmet
+  // Configured for production security while allowing necessary features
+  const isProduction = process.env.NODE_ENV === 'production';
+  app.use(
+    helmet({
+      // Content Security Policy - strict in production
+      contentSecurityPolicy: isProduction ? {
+        directives: {
+          defaultSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"], // Allow inline styles for Swagger
+          scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"], // Swagger needs these
+          imgSrc: ["'self'", 'data:', 'https:'],
+          connectSrc: ["'self'", 'wss:', 'ws:'], // WebSocket connections
+        },
+      } : false, // Disable CSP in development for easier debugging
+      // Strict Transport Security (HTTPS only)
+      hsts: isProduction ? {
+        maxAge: 31536000, // 1 year
+        includeSubDomains: true,
+        preload: true,
+      } : false,
+      // Prevent clickjacking
+      frameguard: { action: 'deny' },
+      // Disable X-Powered-By header
+      hidePoweredBy: true,
+      // Prevent MIME type sniffing
+      noSniff: true,
+      // XSS filter
+      xssFilter: true,
+      // Referrer Policy
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      // Cross-Origin Resource Policy
+      crossOriginResourcePolicy: { policy: 'cross-origin' }, // Allow cross-origin for API
+    }),
+  );
+
+  // Request size limits to prevent DoS attacks
+  app.use(json({ limit: '10mb' })); // JSON body limit
+  app.use(urlencoded({ extended: true, limit: '10mb' })); // URL-encoded body limit
 
   // Enable WebSocket adapter
   app.useWebSocketAdapter(new IoAdapter(app));
@@ -105,6 +148,11 @@ async function bootstrap() {
       'http://localhost:9005',
     ],
     credentials: true,
+    // Security headers for CORS
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language', 'X-Request-ID'],
+    exposedHeaders: ['X-Total-Count', 'X-Page-Count'],
+    maxAge: 86400, // 24 hours
   });
 
   // Global validation pipe
@@ -147,6 +195,57 @@ async function bootstrap() {
   console.log(`🚀 API server running on http://localhost:${port}`);
   console.log(`📚 API docs available at http://localhost:${port}/api/docs`);
 }
+
+/**
+ * Graceful shutdown handler
+ * Ensures in-flight requests complete before shutting down
+ */
+async function gracefulShutdown(signal: string): Promise<void> {
+  if (isShuttingDown) {
+    console.log(`⚠️ Shutdown already in progress, ignoring ${signal}`);
+    return;
+  }
+
+  isShuttingDown = true;
+  console.log(`\n🛑 Received ${signal}, starting graceful shutdown...`);
+
+  // Set a timeout for force shutdown (30 seconds)
+  const forceShutdownTimeout = setTimeout(() => {
+    console.error('❌ Graceful shutdown timeout, forcing exit');
+    process.exit(1);
+  }, 30000);
+
+  try {
+    if (appInstance) {
+      // Stop accepting new connections
+      console.log('⏳ Closing HTTP server (no new connections)...');
+
+      // Close the NestJS application (drains connections, closes database pools)
+      await appInstance.close();
+      console.log('✅ Application closed successfully');
+    }
+
+    clearTimeout(forceShutdownTimeout);
+    console.log('👋 Graceful shutdown complete');
+    process.exit(0);
+  } catch (error) {
+    console.error('❌ Error during graceful shutdown:', error);
+    clearTimeout(forceShutdownTimeout);
+    process.exit(1);
+  }
+}
+
+// Register shutdown handlers for various signals
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM')); // Docker/Kubernetes termination
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));   // Ctrl+C in terminal
+
+// Handle process.exit() calls
+process.on('beforeExit', async (code) => {
+  if (!isShuttingDown && code === 0) {
+    console.log('⚠️ beforeExit with code 0, initiating graceful shutdown');
+    await gracefulShutdown('beforeExit');
+  }
+});
 
 bootstrap().catch((error) => {
   console.error('❌ Failed to start application:', error);

@@ -103,55 +103,59 @@ export class PersonalAccountService {
   }
 
   /**
-   * Complete a transaction (after payment confirmation)
+   * Complete a transaction (after payment confirmation) with pessimistic locking
+   * Prevents double-completion and race conditions
    */
   async completeTransaction(transactionId: string): Promise<PersonalAccountTransaction> {
-    const transaction = await this.transactionRepository.findOne({
-      where: { id: transactionId },
-    });
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the transaction row for update to prevent double-completion
+      const transaction = await manager.findOne(PersonalAccountTransaction, {
+        where: { id: transactionId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    if (!transaction) {
-      throw new NotFoundException(`Transaction ${transactionId} not found`);
-    }
+      if (!transaction) {
+        throw new NotFoundException(`Transaction ${transactionId} not found`);
+      }
 
-    if (transaction.status === TransactionStatus.COMPLETED) {
-      return transaction; // Already completed
-    }
+      if (transaction.status === TransactionStatus.COMPLETED) {
+        return transaction; // Already completed (idempotent)
+      }
 
-    // Use transaction to ensure atomicity
-    await this.dataSource.transaction(async (manager) => {
-      // Update transaction status
-      transaction.status = TransactionStatus.COMPLETED;
-      transaction.completedAt = new Date();
-      await manager.save(transaction);
-
-      // Update account balance
+      // Lock the account row for update to prevent race conditions
       const account = await manager.findOne(PersonalAccount, {
         where: { userId: transaction.userId },
+        lock: { mode: 'pessimistic_write' },
       });
 
       if (!account) {
         throw new NotFoundException(`Account for user ${transaction.userId} not found`);
       }
 
-      const acc = account as PersonalAccount;
+      // Update transaction status
+      transaction.status = TransactionStatus.COMPLETED;
+      transaction.completedAt = new Date();
+      await manager.save(transaction);
+
+      // Update account balance based on transaction type
       if (transaction.type === TransactionType.TOP_UP) {
-        acc.balance = Number(acc.balance) + Number(transaction.amount);
+        account.balance = Number(account.balance) + Number(transaction.amount);
       } else if (transaction.type === TransactionType.REFUND) {
-        acc.balance = Number(acc.balance) + Number(transaction.amount);
+        account.balance = Number(account.balance) + Number(transaction.amount);
       } else if (transaction.type === TransactionType.PURCHASE) {
-        acc.balance = Number(acc.balance) - Number(transaction.amount);
+        account.balance = Number(account.balance) - Number(transaction.amount);
       }
 
-      acc.lastUpdated = new Date();
-      await manager.save(acc);
-    });
+      account.lastUpdated = new Date();
+      await manager.save(account);
 
-    return transaction;
+      return transaction;
+    });
   }
 
   /**
-   * Deduct from personal account
+   * Deduct from personal account with pessimistic locking
+   * Prevents race conditions when multiple deductions happen simultaneously
    */
   async deduct(
     userId: string,
@@ -160,31 +164,43 @@ export class PersonalAccountService {
     relatedEntityType?: string,
     relatedEntityId?: string,
   ): Promise<PersonalAccountTransaction> {
-    const account = await this.getOrCreateAccount(userId);
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the account row for update to prevent race conditions
+      const account = await manager.findOne(PersonalAccount, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    if (Number(account.balance) < amount) {
-      throw new BadRequestException(
-        `Insufficient balance. Available: ${account.balance} AZN, Required: ${amount} AZN`,
-      );
-    }
+      if (!account) {
+        throw new NotFoundException(`Account for user ${userId} not found`);
+      }
 
-    // Create transaction
-    const transaction = this.transactionRepository.create({
-      userId,
-      type: TransactionType.PURCHASE,
-      amount,
-      status: TransactionStatus.PENDING,
-      description,
-      relatedEntityType,
-      relatedEntityId,
+      if (Number(account.balance) < amount) {
+        throw new BadRequestException(
+          `Insufficient balance. Available: ${account.balance} AZN, Required: ${amount} AZN`,
+        );
+      }
+
+      // Create and save transaction
+      const transaction = manager.create(PersonalAccountTransaction, {
+        userId,
+        type: TransactionType.PURCHASE,
+        amount,
+        status: TransactionStatus.COMPLETED,
+        description,
+        relatedEntityType,
+        relatedEntityId,
+        completedAt: new Date(),
+      });
+      const savedTransaction = await manager.save(transaction);
+
+      // Update account balance atomically
+      account.balance = Number(account.balance) - amount;
+      account.lastUpdated = new Date();
+      await manager.save(account);
+
+      return savedTransaction;
     });
-
-    const savedTransaction = await this.transactionRepository.save(transaction);
-
-    // Complete immediately (deduct from balance)
-    await this.completeTransaction(savedTransaction.id);
-
-    return savedTransaction;
   }
 
   /**

@@ -1,68 +1,38 @@
-import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddDescriptionFieldsToResidentialComplexes1735220000001 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Add developer description fields (3 languages)
-    await queryRunner.addColumn(
-      'residential_complexes',
-      new TableColumn({
-        name: 'developer_description',
-        type: 'text',
-        isNullable: true,
-        comment: 'Developer company description (English)',
-      })
-    );
+    // Add developer description fields (3 languages) - using IF NOT EXISTS for idempotency
+    await queryRunner.query(`
+      ALTER TABLE "residential_complexes"
+      ADD COLUMN IF NOT EXISTS "developer_description" text;
+    `);
 
-    await queryRunner.addColumn(
-      'residential_complexes',
-      new TableColumn({
-        name: 'developer_description_az',
-        type: 'text',
-        isNullable: true,
-        comment: 'Developer company description (Azerbaijani)',
-      })
-    );
+    await queryRunner.query(`
+      ALTER TABLE "residential_complexes"
+      ADD COLUMN IF NOT EXISTS "developer_description_az" text;
+    `);
 
-    await queryRunner.addColumn(
-      'residential_complexes',
-      new TableColumn({
-        name: 'developer_description_ru',
-        type: 'text',
-        isNullable: true,
-        comment: 'Developer company description (Russian)',
-      })
-    );
+    await queryRunner.query(`
+      ALTER TABLE "residential_complexes"
+      ADD COLUMN IF NOT EXISTS "developer_description_ru" text;
+    `);
 
     // Add location description fields (3 languages)
-    await queryRunner.addColumn(
-      'residential_complexes',
-      new TableColumn({
-        name: 'location_description',
-        type: 'text',
-        isNullable: true,
-        comment: 'Location area description (English)',
-      })
-    );
+    await queryRunner.query(`
+      ALTER TABLE "residential_complexes"
+      ADD COLUMN IF NOT EXISTS "location_description" text;
+    `);
 
-    await queryRunner.addColumn(
-      'residential_complexes',
-      new TableColumn({
-        name: 'location_description_az',
-        type: 'text',
-        isNullable: true,
-        comment: 'Location area description (Azerbaijani)',
-      })
-    );
+    await queryRunner.query(`
+      ALTER TABLE "residential_complexes"
+      ADD COLUMN IF NOT EXISTS "location_description_az" text;
+    `);
 
-    await queryRunner.addColumn(
-      'residential_complexes',
-      new TableColumn({
-        name: 'location_description_ru',
-        type: 'text',
-        isNullable: true,
-        comment: 'Location area description (Russian)',
-      })
-    );
+    await queryRunner.query(`
+      ALTER TABLE "residential_complexes"
+      ADD COLUMN IF NOT EXISTS "location_description_ru" text;
+    `);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

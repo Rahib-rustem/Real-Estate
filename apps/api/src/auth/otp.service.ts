@@ -1,25 +1,39 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
+import { RedisService } from '../common/redis/redis.service';
+
+interface OtpData {
+  code: string;
+  expiresAt: number;
+}
 
 @Injectable()
 export class OtpService {
   private readonly logger = new Logger(OtpService.name);
-  private readonly otpExpiry = 2 * 60 * 1000; // 2 minutes
-  private readonly otpStore = new Map<string, { code: string; expiresAt: number }>();
+  private readonly otpExpiry = 2 * 60; // 2 minutes in seconds
+  private readonly resetCodeExpiry = 1 * 60; // 1 minute in seconds
 
-  constructor(private configService: ConfigService) {}
+  // Key prefixes for Redis
+  private readonly OTP_PREFIX = 'otp:';
+  private readonly RESET_PREFIX = 'reset:';
+
+  constructor(
+    private configService: ConfigService,
+    private redisService: RedisService,
+  ) {}
 
   /**
    * Generate and store OTP for mobile number
-   * In production, this should integrate with SMS service (Twilio, AWS SNS, etc.)
+   * Uses Redis for distributed storage (supports multiple server instances)
    */
   async generateOtp(mobileNumber: string): Promise<string> {
     // Normalize mobile number (remove all non-digits) to ensure consistent storage
     const normalizedMobile = mobileNumber.replace(/\D/g, '');
+    const redisKey = `${this.OTP_PREFIX}${normalizedMobile}`;
 
-    // Rate limiting check (simple in-memory, use Redis in production)
-    const existing = this.otpStore.get(normalizedMobile);
+    // Rate limiting check using Redis
+    const existing = await this.redisService.getJson<OtpData>(redisKey);
     if (existing && existing.expiresAt > Date.now()) {
       const timeLeft = Math.ceil((existing.expiresAt - Date.now()) / 1000);
       throw new BadRequestException(
@@ -33,11 +47,12 @@ export class OtpService {
     const randomValue = randomBytes.readUIntBE(0, 4);
     const code = String(100000 + (randomValue % 900000));
 
-    // Store OTP with expiry using normalized mobile number
-    this.otpStore.set(normalizedMobile, {
+    // Store OTP in Redis with expiry
+    const otpData: OtpData = {
       code,
-      expiresAt: Date.now() + this.otpExpiry,
-    });
+      expiresAt: Date.now() + (this.otpExpiry * 1000),
+    };
+    await this.redisService.setJson(redisKey, otpData, this.otpExpiry);
 
     // Send OTP via SMS
     await this.sendSMS(mobileNumber, `Apartments.az - Sizin OTP kodunuz: ${code}. 2 dəqiqə ərzində etibarlıdır.`);
@@ -50,17 +65,19 @@ export class OtpService {
    */
   async checkOtpExists(mobileNumber: string): Promise<boolean> {
     const normalizedMobile = mobileNumber.replace(/\D/g, '');
-    const stored = this.otpStore.get(normalizedMobile);
-    
+    const redisKey = `${this.OTP_PREFIX}${normalizedMobile}`;
+
+    const stored = await this.redisService.getJson<OtpData>(redisKey);
+
     if (!stored) {
       return false;
     }
-    
+
     if (stored.expiresAt < Date.now()) {
-      this.otpStore.delete(normalizedMobile);
+      await this.redisService.del(redisKey);
       return false;
     }
-    
+
     return true;
   }
 
@@ -70,14 +87,16 @@ export class OtpService {
   async verifyOtp(mobileNumber: string, code: string): Promise<boolean> {
     // Normalize mobile number (remove all non-digits) to ensure consistent lookup
     const normalizedMobile = mobileNumber.replace(/\D/g, '');
-    const stored = this.otpStore.get(normalizedMobile);
+    const redisKey = `${this.OTP_PREFIX}${normalizedMobile}`;
+
+    const stored = await this.redisService.getJson<OtpData>(redisKey);
 
     if (!stored) {
       return false;
     }
 
     if (stored.expiresAt < Date.now()) {
-      this.otpStore.delete(normalizedMobile);
+      await this.redisService.del(redisKey);
       return false;
     }
 
@@ -85,30 +104,32 @@ export class OtpService {
       return false;
     }
 
-    // OTP verified, remove it
-    this.otpStore.delete(normalizedMobile);
+    // OTP verified, remove it from Redis
+    await this.redisService.del(redisKey);
     return true;
   }
 
   /**
-   * Clean expired OTPs (should be called periodically)
+   * Clean expired OTPs
+   * Note: With Redis TTL, expired keys are automatically removed
+   * This method is kept for compatibility but is no longer necessary
    */
   cleanExpiredOtps(): void {
-    const now = Date.now();
-    for (const [mobileNumber, data] of this.otpStore.entries()) {
-      if (data.expiresAt < now) {
-        this.otpStore.delete(mobileNumber);
-      }
-    }
+    // Redis automatically handles expiry with TTL
+    // No manual cleanup needed
+    this.logger.debug('OTP cleanup skipped - Redis TTL handles expiry automatically');
   }
 
   /**
    * Generate password reset code for admin users
-   * Similar to OTP but for password reset
+   * Uses Redis for distributed storage
    */
   async generatePasswordResetCode(mobileNumber: string): Promise<string> {
-    // Rate limiting check
-    const existing = this.otpStore.get(`reset_${mobileNumber}`);
+    const normalizedMobile = mobileNumber.replace(/\D/g, '');
+    const redisKey = `${this.RESET_PREFIX}${normalizedMobile}`;
+
+    // Rate limiting check using Redis
+    const existing = await this.redisService.getJson<OtpData>(redisKey);
     if (existing && existing.expiresAt > Date.now()) {
       const timeLeft = Math.ceil((existing.expiresAt - Date.now()) / 1000);
       throw new BadRequestException(
@@ -121,12 +142,12 @@ export class OtpService {
     const randomValue = randomBytes.readUIntBE(0, 4);
     const code = String(100000 + (randomValue % 900000));
 
-    // Store reset code with expiry (1 minute for password reset)
-    const resetExpiry = 1 * 60 * 1000; // 1 minute
-    this.otpStore.set(`reset_${mobileNumber}`, {
+    // Store reset code in Redis with expiry
+    const resetData: OtpData = {
       code,
-      expiresAt: Date.now() + resetExpiry,
-    });
+      expiresAt: Date.now() + (this.resetCodeExpiry * 1000),
+    };
+    await this.redisService.setJson(redisKey, resetData, this.resetCodeExpiry);
 
     // Send reset code via SMS
     await this.sendSMS(mobileNumber, `Apartments.az - Şifrə sıfırlama kodu: ${code}. 1 dəqiqə ərzində etibarlıdır.`);
@@ -138,14 +159,17 @@ export class OtpService {
    * Verify password reset code
    */
   async verifyPasswordResetCode(mobileNumber: string, code: string): Promise<boolean> {
-    const stored = this.otpStore.get(`reset_${mobileNumber}`);
+    const normalizedMobile = mobileNumber.replace(/\D/g, '');
+    const redisKey = `${this.RESET_PREFIX}${normalizedMobile}`;
+
+    const stored = await this.redisService.getJson<OtpData>(redisKey);
 
     if (!stored) {
       return false;
     }
 
     if (stored.expiresAt < Date.now()) {
-      this.otpStore.delete(`reset_${mobileNumber}`);
+      await this.redisService.del(redisKey);
       return false;
     }
 
@@ -160,8 +184,10 @@ export class OtpService {
   /**
    * Invalidate password reset code after successful password reset
    */
-  invalidatePasswordResetCode(mobileNumber: string): void {
-    this.otpStore.delete(`reset_${mobileNumber}`);
+  async invalidatePasswordResetCode(mobileNumber: string): Promise<void> {
+    const normalizedMobile = mobileNumber.replace(/\D/g, '');
+    const redisKey = `${this.RESET_PREFIX}${normalizedMobile}`;
+    await this.redisService.del(redisKey);
   }
 
   /**

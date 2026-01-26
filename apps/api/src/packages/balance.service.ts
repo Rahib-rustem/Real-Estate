@@ -84,7 +84,8 @@ export class BalanceService {
   }
 
   /**
-   * Deduct from service balance
+   * Deduct from service balance with pessimistic locking
+   * Prevents race conditions when multiple requests try to deduct simultaneously
    */
   async deductServiceBalance(
     userId: string,
@@ -92,22 +93,35 @@ export class BalanceService {
     entityId: string,
     amount: number,
   ): Promise<ServiceBalance> {
-    const balance = await this.getOrCreateServiceBalance(userId, entityType, entityId);
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the row for update to prevent race conditions
+      const balance = await manager.findOne(ServiceBalance, {
+        where: { userId, entityType, entityId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    if (Number(balance.balance) < amount) {
-      throw new BadRequestException(
-        `Insufficient balance. Available: ${balance.balance} AZN, Required: ${amount} AZN`,
-      );
-    }
+      if (!balance) {
+        throw new BadRequestException(
+          `No balance found for user ${userId}, entity ${entityType}:${entityId}`,
+        );
+      }
 
-    balance.balance = Number(balance.balance) - amount;
-    balance.lastUpdated = new Date();
+      if (Number(balance.balance) < amount) {
+        throw new BadRequestException(
+          `Insufficient balance. Available: ${balance.balance} AZN, Required: ${amount} AZN`,
+        );
+      }
 
-    return this.serviceBalanceRepository.save(balance);
+      balance.balance = Number(balance.balance) - amount;
+      balance.lastUpdated = new Date();
+
+      return manager.save(balance);
+    });
   }
 
   /**
-   * Add to service balance
+   * Add to service balance with pessimistic locking
+   * Prevents race conditions when multiple requests try to add simultaneously
    */
   async addServiceBalance(
     userId: string,
@@ -115,12 +129,29 @@ export class BalanceService {
     entityId: string,
     amount: number,
   ): Promise<ServiceBalance> {
-    const balance = await this.getOrCreateServiceBalance(userId, entityType, entityId);
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the row for update to prevent race conditions
+      let balance = await manager.findOne(ServiceBalance, {
+        where: { userId, entityType, entityId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    balance.balance = Number(balance.balance) + amount;
-    balance.lastUpdated = new Date();
+      if (!balance) {
+        // Create new balance if doesn't exist
+        balance = manager.create(ServiceBalance, {
+          userId,
+          entityType,
+          entityId,
+          balance: amount,
+          lastUpdated: new Date(),
+        });
+      } else {
+        balance.balance = Number(balance.balance) + amount;
+        balance.lastUpdated = new Date();
+      }
 
-    return this.serviceBalanceRepository.save(balance);
+      return manager.save(balance);
+    });
   }
 
   /**
@@ -182,21 +213,34 @@ export class BalanceService {
   }
 
   /**
-   * Use listing quota (deduct from quota)
+   * Use listing quota (deduct from quota) with pessimistic locking
+   * Prevents race conditions when multiple listings are created simultaneously
    */
   async useListingQuota(agencyId: string): Promise<ListingBalance> {
-    const balance = await this.getOrCreateListingBalance(agencyId);
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the row for update to prevent race conditions
+      const balance = await manager.findOne(ListingBalance, {
+        where: { agencyId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    if (balance.used >= balance.quota) {
-      throw new BadRequestException(
-        `Listing quota exhausted. Quota: ${balance.quota}, Used: ${balance.used}`,
-      );
-    }
+      if (!balance) {
+        throw new BadRequestException(
+          `No listing balance found for agency ${agencyId}`,
+        );
+      }
 
-    balance.used = balance.used + 1;
-    balance.lastUpdated = new Date();
+      if (balance.used >= balance.quota) {
+        throw new BadRequestException(
+          `Listing quota exhausted. Quota: ${balance.quota}, Used: ${balance.used}`,
+        );
+      }
 
-    return this.listingBalanceRepository.save(balance);
+      balance.used = balance.used + 1;
+      balance.lastUpdated = new Date();
+
+      return manager.save(balance);
+    });
   }
 
   /**

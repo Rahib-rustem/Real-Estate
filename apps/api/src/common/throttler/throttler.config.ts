@@ -1,5 +1,9 @@
 import { ThrottlerModuleOptions } from '@nestjs/throttler';
 
+/**
+ * Default throttler configuration
+ * Redis storage is configured separately in app.module.ts using ThrottlerStorageRedis
+ */
 export const throttlerConfig: ThrottlerModuleOptions = {
   throttlers: [
     {
@@ -7,9 +11,6 @@ export const throttlerConfig: ThrottlerModuleOptions = {
       limit: 100, // 100 requests per minute (default)
     },
   ],
-  // Note: Redis storage requires @nestjs/throttler-storage-redis
-  // For now, using in-memory storage (works for single instance)
-  // In production with multiple instances, configure Redis storage
 };
 
 // Rate limit configurations for specific endpoints

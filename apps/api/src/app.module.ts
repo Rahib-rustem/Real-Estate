@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, Logger } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
@@ -24,11 +24,16 @@ import { BusinessApplicationsModule } from './business-applications/business-app
 import { SanitizeModule } from './common/sanitization/sanitize.module';
 import { LoggingModule } from './common/logging/logging.module';
 import { CacheModule } from './common/caching/cache.module';
+import { RedisModule } from './common/redis/redis.module';
 import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { throttlerConfig } from './common/throttler/throttler.config';
+import { ThrottlerStorageRedis } from './common/throttler/throttler-redis.storage';
+import { REDIS_CLIENT } from './common/redis/redis.module';
+import Redis from 'ioredis';
+
+const logger = new Logger('AppModule');
 
 @Module({
   imports: [
@@ -40,7 +45,13 @@ import { throttlerConfig } from './common/throttler/throttler.config';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
-        // Read environment variables at runtime to ensure correct values
+        const isProduction = configService.get('NODE_ENV') === 'production';
+
+        // Connection pool settings optimized for high traffic
+        const poolSize = parseInt(configService.get('DB_POOL_SIZE') || (isProduction ? '50' : '20'));
+
+        logger.log(`Initializing database connection pool (size: ${poolSize})`);
+
         return {
           type: 'postgres',
           host: configService.get('DATABASE_HOST') || configService.get('DB_HOST') || 'localhost',
@@ -53,6 +64,33 @@ import { throttlerConfig } from './common/throttler/throttler.config';
           synchronize: false,
           autoLoadEntities: true,
           logging: configService.get('NODE_ENV') === 'development',
+
+          // Connection pool configuration for high traffic
+          extra: {
+            // Maximum number of connections in the pool
+            max: poolSize,
+            // Minimum number of connections to maintain
+            min: Math.max(2, Math.floor(poolSize / 10)),
+            // Idle connection timeout (ms) - close idle connections after 30s
+            idleTimeoutMillis: 30000,
+            // Connection timeout (ms) - fail if can't connect within 10s
+            connectionTimeoutMillis: 10000,
+            // Statement timeout (ms) - prevent runaway queries (30s default)
+            statement_timeout: parseInt(configService.get('DB_STATEMENT_TIMEOUT') || '30000'),
+            // Query timeout (ms)
+            query_timeout: parseInt(configService.get('DB_QUERY_TIMEOUT') || '30000'),
+            // Application name for pg_stat_activity
+            application_name: 'apartments-api',
+          },
+
+          // Retry connection on failure
+          retryAttempts: isProduction ? 10 : 3,
+          retryDelay: 3000, // 3 seconds between retries
+
+          // Enable query result caching
+          cache: {
+            duration: 60000, // 1 minute default cache
+          },
         };
       },
     }),
@@ -85,7 +123,24 @@ import { throttlerConfig } from './common/throttler/throttler.config';
     SanitizeModule,
     LoggingModule,
     CacheModule,
-    ThrottlerModule.forRoot(throttlerConfig),
+    RedisModule,
+    // Throttler with Redis storage for distributed rate limiting
+    ThrottlerModule.forRootAsync({
+      imports: [RedisModule],
+      inject: [REDIS_CLIENT],
+      useFactory: (redisClient: Redis) => {
+        logger.log('Initializing Throttler with Redis storage');
+        return {
+          throttlers: [
+            {
+              ttl: 60000, // 1 minute
+              limit: 100, // 100 requests per minute (default)
+            },
+          ],
+          storage: new ThrottlerStorageRedis(redisClient),
+        };
+      },
+    }),
   ],
   // Global JWT guard is commented out to allow public endpoints
   // Individual routes can use @UseGuards(JwtAuthGuard) or @Public() decorator
