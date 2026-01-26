@@ -43,7 +43,7 @@ export class ListingValidationService {
     this.validateRequiredFields(dto, errors);
 
     // 2. Validate text content
-    this.validateTextContent(dto, errors, warnings);
+    await this.validateTextContent(dto, errors, warnings);
 
     // 3. Validate price
     this.validatePrice(dto, errors, warnings);
@@ -113,7 +113,7 @@ export class ListingValidationService {
   /**
    * Validate text content (title and description)
    */
-  private validateTextContent(
+  private async validateTextContent(
     dto: CreateListingDtoClass,
     errors: ValidationError[],
     warnings: ValidationError[],
@@ -151,7 +151,7 @@ export class ListingValidationService {
       }
 
       // Profanity detection (NEW - AI-powered)
-      if (this.profanityDetectionService.containsProfanity(title)) {
+      if (await this.profanityDetectionService.containsProfanity(title)) {
         errors.push({
           field: 'title',
           severity: ValidationSeverity.CRITICAL,
@@ -184,7 +184,7 @@ export class ListingValidationService {
       }
 
       // Profanity detection (NEW - AI-powered)
-      if (this.profanityDetectionService.containsProfanity(description)) {
+      if (await this.profanityDetectionService.containsProfanity(description)) {
         errors.push({
           field: 'description',
           severity: ValidationSeverity.CRITICAL,

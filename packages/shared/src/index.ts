@@ -547,5 +547,5 @@ export interface PromotionPricing {
 }
 
 // i18n exports
-export * from './i18n/index.js';
-export type { Language, TranslationKey } from './i18n/index.js';
+export * from './i18n/index';
+export type { Language, TranslationKey } from './i18n/index';

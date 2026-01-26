@@ -29,6 +29,31 @@ services:
       timeout: 5s
       retries: 5
 
+  # Elasticsearch for scalable full-text search
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: apartments-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - cluster.name=apartments-cluster
+      - bootstrap.memory_lock=true
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -vq '\"status\":\"red\"'"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+
   # MinIO for S3-compatible local storage
   minio:
     image: minio/minio:latest
@@ -51,5 +76,6 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  elasticsearch_data:
   minio_data:
 

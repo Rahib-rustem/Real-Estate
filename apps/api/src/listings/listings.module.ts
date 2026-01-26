@@ -1,6 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ScheduleModule } from '@nestjs/schedule';
 import { ListingsService } from './listings.service';
 import { ListingsController } from './listings.controller';
 import {
@@ -58,7 +57,7 @@ import { SanitizeModule } from '../common/sanitization/sanitize.module';
       Landmark,
       AgencyMember,
     ]),
-    ScheduleModule.forRoot(), // Enable cron jobs for automatic expiration
+    // ScheduleModule is now globally registered in AppModule
     forwardRef(() => AgenciesModule), // Import AgenciesModule to use AgenciesService
     forwardRef(() => AdminModule), // Import AdminModule to use AdminService for super admin checks
     forwardRef(() => ResidentialComplexesModule), // Import ResidentialComplexesModule to use ResidentialComplexesService

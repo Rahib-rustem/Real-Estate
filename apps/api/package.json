@@ -30,6 +30,7 @@
   "dependencies": {
     "@apartments/database": "*",
     "@apartments/shared": "*",
+    "@elastic/elasticsearch": "^8.19.1",
     "@nestjs/bullmq": "^10.0.1",
     "@nestjs/cache-manager": "^3.1.0",
     "@nestjs/common": "^10.2.10",
@@ -93,6 +94,7 @@
     "@types/passport-jwt": "^4.0.0",
     "@types/passport-local": "^1.0.36",
     "@types/sanitize-html": "^2.16.0",
+    "@types/supertest": "^6.0.2",
     "@types/uuid": "^9.0.7",
     "@typescript-eslint/eslint-plugin": "^6.13.1",
     "@typescript-eslint/parser": "^6.13.1",
@@ -110,22 +112,5 @@
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.9.3"
-  },
-  "jest": {
-    "moduleFileExtensions": [
-      "js",
-      "json",
-      "ts"
-    ],
-    "rootDir": "src",
-    "testRegex": ".*\\.spec\\.ts$",
-    "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
-    },
-    "collectCoverageFrom": [
-      "**/*.(t|j)s"
-    ],
-    "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
   }
 }

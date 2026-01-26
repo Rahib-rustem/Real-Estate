@@ -1,6 +1,6 @@
-import { az } from './translations/az.js';
-import { en } from './translations/en.js';
-import { ru } from './translations/ru.js';
+import { az } from './translations/az';
+import { en } from './translations/en';
+import { ru } from './translations/ru';
 
 export type Language = 'az' | 'en' | 'ru';
 export type TranslationKey = string;
