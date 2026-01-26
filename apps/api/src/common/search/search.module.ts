@@ -10,6 +10,58 @@ import { ListingSyncService } from './listing-sync.service';
 export const ELASTICSEARCH_CLIENT = 'ELASTICSEARCH_CLIENT';
 
 /**
+ * Helper function to create Elasticsearch client with proper error handling
+ * This function never throws - it always returns a Client instance
+ */
+function createElasticsearchClient(
+  node: string,
+  username?: string,
+  password?: string,
+  logger?: Logger,
+  fallbackHost: string = 'localhost',
+  fallbackPort: string = '9200',
+): Client {
+  try {
+    const clientConfig: any = {
+      node,
+      maxRetries: 3,
+      requestTimeout: 30000,
+      sniffOnStart: false,
+    };
+
+    // Add auth if credentials provided
+    if (username && password) {
+      clientConfig.auth = {
+        username,
+        password,
+      };
+    }
+
+    const client = new Client(clientConfig);
+
+    // Test connection asynchronously (don't block module initialization)
+    if (logger) {
+      client.ping()
+        .then(() => {
+          logger.log(`Elasticsearch connected to ${node}`);
+        })
+        .catch((err) => {
+          logger.warn(`Elasticsearch connection failed: ${err.message}. Search features will be disabled.`);
+        });
+    }
+
+    return client;
+  } catch (error: any) {
+    // If Client constructor throws, create a minimal client
+    if (logger) {
+      logger.error(`Error creating Elasticsearch client: ${error?.message}. Using minimal client.`);
+    }
+    // Return minimal client - this should never throw
+    return new Client({ node: `http://${fallbackHost}:${fallbackPort}` });
+  }
+}
+
+/**
  * Search Module - Elasticsearch integration for scalable full-text search
  *
  * Features:
@@ -24,41 +76,62 @@ export const ELASTICSEARCH_CLIENT = 'ELASTICSEARCH_CLIENT';
   imports: [ConfigModule, TypeOrmModule.forFeature([Listing])],
   providers: [
     {
-      provide: ELASTICSEARCH_CLIENT,
-      useFactory: (configService: ConfigService) => {
+      provide: 'ELASTICSEARCH_CLIENT',
+      useFactory: (configService: ConfigService): Client => {
         const logger = new Logger('ElasticsearchModule');
+        
+        try {
+          // Get configuration with safe defaults
+          const esHost = configService.get<string>('ELASTICSEARCH_HOST') || 'localhost';
+          const esPort = configService.get<string>('ELASTICSEARCH_PORT') || '9200';
+          const esNode = configService.get<string>('ELASTICSEARCH_NODE') || `http://${esHost}:${esPort}`;
+          const esUsername = configService.get<string>('ELASTICSEARCH_USERNAME');
+          const esPassword = configService.get<string>('ELASTICSEARCH_PASSWORD');
 
-        const esNode = configService.get<string>('ELASTICSEARCH_NODE', 'http://localhost:9200');
-        const esUsername = configService.get<string>('ELASTICSEARCH_USERNAME');
-        const esPassword = configService.get<string>('ELASTICSEARCH_PASSWORD');
+          // Validate and normalize node URL
+          const normalizedNode = (esNode.startsWith('http://') || esNode.startsWith('https://'))
+            ? esNode
+            : `http://${esHost}:${esPort}`;
 
-        const clientConfig: any = {
-          node: esNode,
-          maxRetries: 3,
-          requestTimeout: 30000,
-          sniffOnStart: false,
-        };
+          // Create the client using helper function
+          const client = createElasticsearchClient(normalizedNode, esUsername, esPassword, logger, esHost, esPort);
 
-        // Add auth if credentials provided
-        if (esUsername && esPassword) {
-          clientConfig.auth = {
-            username: esUsername,
-            password: esPassword,
-          };
+          // Test connection asynchronously (don't block)
+          client.ping()
+            .then(() => {
+              logger.log(`Elasticsearch connected to ${normalizedNode}`);
+            })
+            .catch((err) => {
+              logger.warn(`Elasticsearch connection test failed: ${err.message}. Search features will be disabled.`);
+            });
+
+          // Always return a client instance
+          return client;
+        } catch (error: any) {
+          // If anything fails, create a minimal fallback client
+          logger.error(`Error initializing Elasticsearch client: ${error?.message || 'Unknown error'}. Using fallback.`);
+          
+          try {
+            const esHostFallback = configService.get<string>('ELASTICSEARCH_HOST') || 'localhost';
+            const esPortFallback = configService.get<string>('ELASTICSEARCH_PORT') || '9200';
+            const fallbackClient = createElasticsearchClient(
+              `http://${esHostFallback}:${esPortFallback}`,
+              undefined,
+              undefined,
+              logger,
+              esHostFallback,
+              esPortFallback,
+            );
+            logger.warn('Using fallback Elasticsearch client. Search features will be disabled.');
+            return fallbackClient;
+          } catch (fallbackError: any) {
+            // Last resort - create absolute minimal client
+            logger.error(`Critical: Even fallback client creation failed: ${fallbackError?.message}`);
+            // This should never fail, but if it does, we're in trouble
+            // Return a client with just the node - this is the absolute minimum
+            return new Client({ node: 'http://localhost:9200' });
+          }
         }
-
-        const client = new Client(clientConfig);
-
-        // Test connection
-        client.ping()
-          .then(() => {
-            logger.log(`Elasticsearch connected to ${esNode}`);
-          })
-          .catch((err) => {
-            logger.warn(`Elasticsearch connection failed: ${err.message}. Search features will be disabled.`);
-          });
-
-        return client;
       },
       inject: [ConfigService],
     },
@@ -66,6 +139,6 @@ export const ELASTICSEARCH_CLIENT = 'ELASTICSEARCH_CLIENT';
     ListingSearchService,
     ListingSyncService,
   ],
-  exports: [ELASTICSEARCH_CLIENT, SearchService, ListingSearchService, ListingSyncService],
+  exports: ['ELASTICSEARCH_CLIENT', SearchService, ListingSearchService, ListingSyncService],
 })
 export class SearchModule {}

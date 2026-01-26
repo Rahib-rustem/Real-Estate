@@ -111,7 +111,7 @@ describe('PersonalAccountService', () => {
       transactionRepository.create.mockReturnValue(mockTransaction as any);
       transactionRepository.save.mockResolvedValue(mockTransaction);
 
-      const result = await service.topUp('user-1', 100, PaymentMethod.CARD);
+      const result = await service.topUp('user-1', 100, PaymentMethod.BANK_CARD);
 
       expect(result.type).toBe(TransactionType.TOP_UP);
       expect(result.amount).toBe(100);
@@ -119,19 +119,19 @@ describe('PersonalAccountService', () => {
     });
 
     it('should throw BadRequestException for zero amount', async () => {
-      await expect(service.topUp('user-1', 0, PaymentMethod.CARD)).rejects.toThrow(
+      await expect(service.topUp('user-1', 0, PaymentMethod.BANK_CARD)).rejects.toThrow(
         BadRequestException,
       );
     });
 
     it('should throw BadRequestException for negative amount', async () => {
-      await expect(service.topUp('user-1', -100, PaymentMethod.CARD)).rejects.toThrow(
+      await expect(service.topUp('user-1', -100, PaymentMethod.BANK_CARD)).rejects.toThrow(
         BadRequestException,
       );
     });
 
     it('should throw BadRequestException for amount exceeding limit', async () => {
-      await expect(service.topUp('user-1', 15000, PaymentMethod.CARD)).rejects.toThrow(
+      await expect(service.topUp('user-1', 15000, PaymentMethod.BANK_CARD)).rejects.toThrow(
         BadRequestException,
       );
     });

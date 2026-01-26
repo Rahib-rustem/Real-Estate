@@ -195,6 +195,7 @@ export function createMockRepository<T>() {
         findOne: jest.fn(),
         update: jest.fn(),
       })),
+      query: jest.fn(), // Add query method for raw SQL queries
     },
   };
 }
@@ -209,6 +210,7 @@ export function createMockDataSource() {
     create: jest.fn().mockImplementation((entity, data) => data),
     update: jest.fn(),
     delete: jest.fn(),
+    query: jest.fn(), // Add query method for raw SQL queries
     getRepository: jest.fn(() => createMockRepository()),
   };
 

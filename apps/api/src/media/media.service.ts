@@ -6,6 +6,7 @@ import { Queue } from 'bullmq';
 import * as AWS from 'aws-sdk';
 import { v4 as uuidv4 } from 'uuid';
 import axios from 'axios';
+import { ConfigService } from '@nestjs/config';
 import { Media, Listing } from '@apartments/database';
 import {
   MediaType,
@@ -16,12 +17,15 @@ import {
 } from '@apartments/shared';
 import { DuplicateDetectionService } from '../listings/services/duplicate-detection.service';
 import { ImageValidationService } from '../listings/services/image-validation.service';
+import { FileValidationHelper } from './file-validation.helper';
+import { CdnHelper } from './cdn.helper';
 import sharp from 'sharp';
 
 @Injectable()
 export class MediaService {
   private s3: AWS.S3;
   private bucketName: string;
+  private cdnHelper: CdnHelper;
 
   constructor(
     @InjectRepository(Media)
@@ -34,11 +38,14 @@ export class MediaService {
     private duplicateDetectionService: DuplicateDetectionService,
     @Inject(forwardRef(() => ImageValidationService))
     private imageValidationService: ImageValidationService,
+    private readonly configService: ConfigService,
   ) {
     // Initialize S3 client (works with MinIO for local dev)
     // Note: MinIO is exposed on port 9010 in docker-compose, but internal port is 9000
     // For local dev, use 9010 (external port), for docker network use 9000
-    const s3Endpoint = process.env.S3_ENDPOINT || 'http://localhost:9010';
+    const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
+    const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9010';
+    const s3Endpoint = process.env.S3_ENDPOINT || `http://${minioHost}:${minioPort}`;
     this.s3 = new AWS.S3({
       endpoint: s3Endpoint,
       accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
@@ -47,6 +54,14 @@ export class MediaService {
       signatureVersion: 'v4',
     });
     this.bucketName = process.env.S3_BUCKET || 'apartments-media';
+
+    // Initialize CDN helper
+    this.cdnHelper = new CdnHelper(this.configService);
+    if (this.cdnHelper.isCdnEnabled()) {
+      console.log(`[MediaService] ✅ CDN enabled: ${this.cdnHelper.getCdnBaseUrl()}`);
+    } else {
+      console.log(`[MediaService] ℹ️  CDN disabled, using S3/MinIO direct URLs`);
+    }
 
     // Ensure bucket exists (non-blocking, retry in background)
     this.ensureBucket().catch((error) => {
@@ -91,11 +106,20 @@ export class MediaService {
     type: MediaType,
     mimeType: string,
   ): Promise<MediaUploadResponse> {
-    // Validate listing exists (you might want to inject ListingsService)
-    // For now, we'll create the media record and validate later
+    // Validate MIME type against allowed types for this media type
+    FileValidationHelper.validateMimeType(mimeType, type);
 
     const mediaId = uuidv4();
-    const fileExtension = this.getFileExtension(mimeType);
+    const fileExtension = FileValidationHelper.getFileExtension(mimeType);
+    
+    if (!fileExtension) {
+      throw new BadRequestException({
+        message: `Unsupported MIME type: ${mimeType}`,
+        messageAz: `Dəstəklənməyən fayl tipi: ${mimeType}`,
+        field: 'mimeType',
+      });
+    }
+    
     const key = `listings/${listingId}/${mediaId}${fileExtension}`;
 
     // Create presigned URL for upload
@@ -113,6 +137,9 @@ export class MediaService {
       type,
       url: `s3://${this.bucketName}/${key}`, // Temporary, will be updated after upload
       isPrimary: false,
+      meta: {
+        mimeType: mimeType, // Store MIME type for validation
+      } as any,
     });
 
     await this.mediaRepository.save(media);
@@ -157,14 +184,13 @@ export class MediaService {
     
     console.log(`[MediaService] Extracted key: ${key} from URL: ${media.url}`);
     
-    // Try different bucket names (apartments vs apartments-media)
-    // Use S3_PUBLIC_URL if set (for CDN), otherwise use S3_ENDPOINT
-    // Default to port 9010 (MinIO external port) for local development
-    const publicUrl = `${process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || 'http://localhost:9010'}/${this.bucketName}/${key}`;
+    // Generate public URL using CDN helper (uses CDN if enabled, otherwise S3/MinIO)
+    const publicUrl = this.cdnHelper.getCdnUrl(key);
     
-    console.log(`[MediaService] Public URL: ${publicUrl}, bucket: ${this.bucketName}`);
+    console.log(`[MediaService] Public URL: ${publicUrl}, bucket: ${this.bucketName}, CDN: ${this.cdnHelper.isCdnEnabled() ? 'enabled' : 'disabled'}`);
 
     // Update media with public URL
+    // MIME type is already stored in media.meta from generateUploadUrl
     media.url = publicUrl;
 
     // If this is marked as primary, unset other primary media
@@ -237,6 +263,25 @@ export class MediaService {
 
         let imageHash: string | null = null;
         if (imageBuffer) {
+          // SECURITY: Validate file content matches declared MIME type (prevents MIME spoofing)
+          const declaredMimeType = media.meta?.mimeType || 'image/jpeg'; // Default fallback
+          try {
+            FileValidationHelper.validateFileContent(imageBuffer, declaredMimeType);
+            FileValidationHelper.validateFileSize(imageBuffer.length, MediaType.IMAGE);
+            console.log(`✅ File content validation passed for media ${media.id}`);
+          } catch (validationError: any) {
+            console.error(`❌ File validation failed for media ${media.id}:`, validationError.message);
+            // Delete invalid file from S3
+            try {
+              await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
+            } catch (deleteError) {
+              console.error('Failed to delete invalid file from S3:', deleteError);
+            }
+            // Delete media record
+            await this.mediaRepository.remove(media);
+            throw validationError;
+          }
+          
           // Generate hash from buffer directly (more reliable)
           imageHash = await this.generateImageHashFromBuffer(imageBuffer);
         } else {
@@ -427,10 +472,13 @@ export class MediaService {
 
     // Check if this is a circular proxy URL (our own API endpoint)
     // This happens when media was created with a proxy URL instead of original URL
-    const isProxyUrl = media.url.includes('/api/media/') && media.url.includes(process.env.API_URL || 'localhost:9002');
+    const apiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'localhost:9002';
+    const isProxyUrl = media.url.includes('/api/media/') && media.url.includes(apiUrl);
     
     // Check if this is an external URL (not from our S3/MinIO)
-    const s3Endpoint = process.env.S3_ENDPOINT || 'localhost:9010';
+    const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
+    const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9010';
+    const s3Endpoint = process.env.S3_ENDPOINT || `${minioHost}:${minioPort}`;
     const s3Port = process.env.S3_ENDPOINT?.split(':').pop() || '9010';
     const isExternalUrl = 
       (media.url.startsWith('http://') || media.url.startsWith('https://')) &&
@@ -498,7 +546,7 @@ export class MediaService {
         // Format: listings/{listingId}/{mediaId}.{ext}
         // We need to get the file extension from meta or try common extensions
         const fileExtension = media.meta?.mimeType
-          ? this.getFileExtension(media.meta.mimeType)
+          ? FileValidationHelper.getFileExtension(media.meta.mimeType)
           : '.jpg'; // Default fallback
         key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
         console.log(`Reconstructed key from proxy URL: ${key}`);
@@ -542,7 +590,7 @@ export class MediaService {
           } else {
             // Final fallback: reconstruct from media ID
             const fileExtension = media.meta?.mimeType
-              ? this.getFileExtension(media.meta.mimeType)
+              ? FileValidationHelper.getFileExtension(media.meta.mimeType)
               : '.jpg';
             key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
             console.log(`[MediaService] Fallback: reconstructed key: ${key}`);
@@ -552,7 +600,7 @@ export class MediaService {
     } else {
       // Unknown format, try to reconstruct
       const fileExtension = media.meta?.mimeType
-        ? this.getFileExtension(media.meta.mimeType)
+        ? FileValidationHelper.getFileExtension(media.meta.mimeType)
         : '.jpg';
       key = `listings/${media.listingId}/${mediaId}${fileExtension}`;
       console.log(`Unknown URL format, reconstructed key: ${key}`);
@@ -560,7 +608,8 @@ export class MediaService {
 
     console.log(`[MediaService] Using S3 key: ${key}`);
     console.log(`[MediaService] Bucket: ${this.bucketName}`);
-    console.log(`[MediaService] S3 Endpoint: ${process.env.S3_ENDPOINT || 'http://localhost:9000'}`);
+    const s3EndpointForLog = process.env.S3_ENDPOINT || `http://${process.env.MINIO_HOST || 'localhost'}:${process.env.MINIO_PORT || '9000'}`;
+    console.log(`[MediaService] S3 Endpoint: ${s3EndpointForLog}`);
 
     try {
       // Get object from S3
@@ -587,7 +636,9 @@ export class MediaService {
       
       // Handle connection errors
       if (error.code === 'NetworkingError' || error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND') {
-        const endpoint = process.env.S3_ENDPOINT || 'http://localhost:9010';
+        const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
+        const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9010';
+        const endpoint = process.env.S3_ENDPOINT || `http://${minioHost}:${minioPort}`;
         console.error(`[MediaService] ❌ Cannot connect to MinIO/S3. Is MinIO running?`);
         console.error(`[MediaService] Endpoint: ${endpoint}`);
         throw new NotFoundException(
@@ -678,18 +729,6 @@ export class MediaService {
     }
   }
 
-  private getFileExtension(mimeType: string): string {
-    const extensions: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'image/gif': '.gif',
-      'video/mp4': '.mp4',
-      'video/webm': '.webm',
-      'application/pdf': '.pdf',
-    };
-    return extensions[mimeType] || '';
-  }
 
   /**
    * Generate image hash from buffer (more reliable than URL)

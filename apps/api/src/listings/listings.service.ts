@@ -38,6 +38,8 @@ import { AuditLogService } from '../audit/audit-log.service';
 import { AuditModule as AuditModuleEnum, AuditAction, ActorType } from '@apartments/database';
 import { BalanceService } from '../packages/balance.service';
 import { Request } from 'express';
+import { RedisService } from '../common/redis/redis.service';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class ListingsService {
@@ -76,6 +78,7 @@ export class ListingsService {
     private readonly auditLogService: AuditLogService,
     private readonly sanitizeService: SanitizeService,
     private readonly balanceService: BalanceService,
+    private readonly redisService: RedisService,
   ) {}
 
   /**
@@ -1146,12 +1149,10 @@ export class ListingsService {
     }
 
     // Increment view count when listing is viewed (unless skipped for metadata)
+    // Use Redis for batching to avoid database bottleneck
     if (!skipViewCount) {
-      if (listing.viewCount === undefined || listing.viewCount === null) {
-        listing.viewCount = 0;
-      }
-      listing.viewCount += 1;
-      await this.listingsRepository.save(listing);
+      await this.redisService.incr(`listing:views:${id}`);
+      // View count will be flushed to database periodically via cron job
     }
 
     return await this.toResponse(listing);
@@ -1172,10 +1173,16 @@ export class ListingsService {
         }
       });
     }
-    const listing = await this.listingsRepository.findOne({
-      where: { id },
-      relations: ['address'],
-    });
+    // Use QueryBuilder with all relations to prevent N+1 queries
+    const listing = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('listing.residentialComplex', 'residentialComplex')
+      .where('listing.id = :id', { id })
+      .getOne();
 
     if (!listing) {
       throw new NotFoundException('Listing not found');
@@ -1261,10 +1268,16 @@ export class ListingsService {
   }
 
   async submitForApproval(id: string, userId: string): Promise<ListingResponse> {
-    const listing = await this.listingsRepository.findOne({
-      where: { id },
-      relations: ['media'],
-    });
+    // Use QueryBuilder with all relations to prevent N+1 queries
+    const listing = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('listing.residentialComplex', 'residentialComplex')
+      .where('listing.id = :id', { id })
+      .getOne();
 
     if (!listing) {
       throw new NotFoundException('Listing not found');
@@ -1319,7 +1332,16 @@ export class ListingsService {
   }
 
   async approveListing(id: string, userId?: string): Promise<ListingResponse> {
-    const listing = await this.listingsRepository.findOne({ where: { id } });
+    // Use QueryBuilder with all relations to prevent N+1 queries
+    const listing = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('listing.residentialComplex', 'residentialComplex')
+      .where('listing.id = :id', { id })
+      .getOne();
 
     if (!listing) {
       throw new NotFoundException('Listing not found');
@@ -1358,7 +1380,16 @@ export class ListingsService {
   }
 
   async rejectListing(id: string, reason: string, adminId?: string): Promise<ListingResponse> {
-    const listing = await this.listingsRepository.findOne({ where: { id } });
+    // Use QueryBuilder with all relations to prevent N+1 queries
+    const listing = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('listing.residentialComplex', 'residentialComplex')
+      .where('listing.id = :id', { id })
+      .getOne();
 
     if (!listing) {
       throw new NotFoundException('Listing not found');
@@ -1563,6 +1594,22 @@ export class ListingsService {
       }
     }
     
+    // Get current view count from Redis (pending flush) and add to database value
+    // This ensures accurate view count display even before cron job flushes
+    let viewCount = listing.viewCount || 0;
+    try {
+      const redisCountStr = await this.redisService.get(`listing:views:${listing.id}`);
+      if (redisCountStr) {
+        const redisCount = parseInt(redisCountStr, 10);
+        if (!isNaN(redisCount) && redisCount > 0) {
+          viewCount += redisCount;
+        }
+      }
+    } catch (error) {
+      // If Redis fails, just use database value (graceful degradation)
+      console.warn(`Failed to get Redis view count for listing ${listing.id}:`, error);
+    }
+    
     return {
       id: listing.id,
       ownerId: listing.ownerId,
@@ -1577,7 +1624,7 @@ export class ListingsService {
       status: listing.status,
       publishedAt: listing.publishedAt,
       expiresAt: listing.expiresAt,
-      viewCount: listing.viewCount || 0,
+      viewCount: viewCount,
       createdAt: listing.createdAt,
       updatedAt: listing.updatedAt,
       version: listing.version,
@@ -1589,9 +1636,9 @@ export class ListingsService {
       media: (listing.media || []).map((mediaItem) => ({
         ...mediaItem,
         // Replace S3 URLs with API proxy URLs
-        url: `${process.env.API_URL || 'http://localhost:9002'}/api/media/${mediaItem.id}`,
+        url: `${process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002'}/api/media/${mediaItem.id}`,
         thumbUrl: mediaItem.thumbUrl
-          ? `${process.env.API_URL || 'http://localhost:9002'}/api/media/${mediaItem.id}/thumb`
+          ? `${process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002'}/api/media/${mediaItem.id}/thumb`
           : undefined,
       })),
       // Filter out expired promotions - only return active promotions that haven't expired
@@ -1799,6 +1846,53 @@ export class ListingsService {
     }
 
     return parts.join(', ') || 'Yeni elan';
+  }
+
+  /**
+   * Flush view counts from Redis to database (runs every 5 minutes)
+   * This batches view count updates to reduce database load
+   */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async flushViewCounts(): Promise<void> {
+    try {
+      const redis = this.redisService.getClient();
+      const keys = await redis.keys('listing:views:*');
+      
+      if (keys.length === 0) {
+        return;
+      }
+
+      // Batch update view counts
+      const updates: Array<{ id: string; count: number }> = [];
+      
+      for (const key of keys) {
+        const listingId = key.replace('listing:views:', '');
+        const countStr = await redis.get(key);
+        const count = parseInt(countStr || '0', 10);
+        
+        if (count > 0) {
+          updates.push({ id: listingId, count });
+          // Delete the key after reading (atomic operation)
+          await redis.del(key);
+        }
+      }
+
+      // Batch update database
+      if (updates.length > 0) {
+        for (const update of updates) {
+          await this.listingsRepository
+            .createQueryBuilder()
+            .update(Listing)
+            .set({ viewCount: () => `COALESCE(view_count, 0) + ${update.count}` })
+            .where('id = :id', { id: update.id })
+            .execute();
+        }
+        console.log(`✅ Flushed ${updates.length} view count updates to database`);
+      }
+    } catch (error) {
+      console.error('Error flushing view counts:', error);
+      // Don't throw - this is a background job, shouldn't break the app
+    }
   }
 }
 

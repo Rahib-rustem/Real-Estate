@@ -13,7 +13,7 @@ export class SearchService implements OnModuleInit {
   private isAvailable = false;
 
   constructor(
-    @Inject(ELASTICSEARCH_CLIENT) private readonly esClient: Client,
+    @Inject('ELASTICSEARCH_CLIENT') private readonly esClient: Client,
     private readonly configService: ConfigService,
   ) {}
 

@@ -4,6 +4,9 @@ import { Public } from '../auth/decorators/public.decorator';
 import { InjectConnection } from '@nestjs/typeorm';
 import { Connection } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
+import { Inject } from '@nestjs/common';
+import { REDIS_CLIENT } from '../common/redis/redis.module';
+import Redis from 'ioredis';
 
 @ApiTags('health')
 @Controller('health')
@@ -12,6 +15,8 @@ export class HealthController {
     @InjectConnection()
     private readonly connection: Connection,
     private readonly configService: ConfigService,
+    @Inject(REDIS_CLIENT)
+    private readonly redisClient: Redis,
   ) {}
 
   @Get()
@@ -39,16 +44,31 @@ export class HealthController {
       checks.status = 'degraded';
     }
 
-    // Check Redis (if configured)
-    const redisHost = this.configService.get('REDIS_HOST');
-    if (redisHost) {
-      try {
-        // Simple check - in production, use actual Redis client
-        checks.redis = { status: 'ok', host: redisHost };
-      } catch (error: any) {
-        checks.redis = { status: 'error', error: error.message };
+    // Check Redis connection
+    try {
+      const redisPing = await this.redisClient.ping();
+      const redisMode = this.configService.get('REDIS_SENTINELS') ? 'sentinel' : 'single';
+      const redisInfo = await this.redisClient.info('server');
+      const redisRole = redisInfo.includes('role:master') ? 'master' : 
+                       redisInfo.includes('role:slave') ? 'replica' : 'unknown';
+      
+      checks.redis = {
+        status: redisPing === 'PONG' ? 'ok' : 'error',
+        mode: redisMode,
+        role: redisMode === 'sentinel' ? redisRole : 'single',
+        connected: redisPing === 'PONG',
+      };
+      
+      if (redisPing !== 'PONG') {
         checks.status = 'degraded';
       }
+    } catch (error: any) {
+      checks.redis = {
+        status: 'error',
+        connected: false,
+        error: error.message,
+      };
+      checks.status = 'degraded';
     }
 
     // Check external services
@@ -77,6 +97,18 @@ export class HealthController {
       checks.database = true;
     } catch (error: any) {
       checks.database = false;
+      checks.ready = false;
+    }
+
+    // Check Redis
+    try {
+      const redisPing = await this.redisClient.ping();
+      checks.redis = redisPing === 'PONG';
+      if (redisPing !== 'PONG') {
+        checks.ready = false;
+      }
+    } catch (error: any) {
+      checks.redis = false;
       checks.ready = false;
     }
 

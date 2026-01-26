@@ -12,7 +12,8 @@ import { exec } from 'child_process';
 import { NSFWDetectionService } from '../listings/services/nsfw-detection.service';
 import { ImageValidationService } from '../listings/services/image-validation.service';
 import { DuplicateDetectionService } from '../listings/services/duplicate-detection.service';
-import { ListingStatus } from '@apartments/shared';
+import { FileValidationHelper } from './file-validation.helper';
+import { ListingStatus, MediaType } from '@apartments/shared';
 
 const execPromise = promisify(exec);
 
@@ -35,8 +36,11 @@ export class MediaProcessor extends WorkerHost {
     super();
 
     // Initialize S3 client
+    const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
+    const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9000';
+    const s3Endpoint = process.env.S3_ENDPOINT || `http://${minioHost}:${minioPort}`;
     this.s3 = new AWS.S3({
-      endpoint: process.env.S3_ENDPOINT || 'http://localhost:9000',
+      endpoint: s3Endpoint,
       accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
       secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
       s3ForcePathStyle: true,
@@ -76,6 +80,25 @@ export class MediaProcessor extends WorkerHost {
 
       // 1. Download image from S3
       const imageBuffer = await this.downloadFromS3(key);
+
+      // SECURITY: Validate file content matches declared MIME type (prevents MIME spoofing)
+      const declaredMimeType = media.meta?.mimeType || 'image/jpeg'; // Default fallback
+      try {
+        FileValidationHelper.validateFileContent(imageBuffer, declaredMimeType);
+        FileValidationHelper.validateFileSize(imageBuffer.length, MediaType.IMAGE);
+        this.logger.log(`✅ Image file content validation passed for media ${media.id}`);
+      } catch (validationError: any) {
+        this.logger.error(`❌ Image validation failed for media ${media.id}:`, validationError.message);
+        // Delete invalid file from S3
+        try {
+          await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
+        } catch (deleteError) {
+          this.logger.error('Failed to delete invalid image from S3:', deleteError);
+        }
+        // Delete media record
+        await this.mediaRepository.remove(media);
+        throw validationError;
+      }
 
       // 2. NSFW Detection (NEW - AI-powered content moderation)
       this.logger.log(`Running NSFW detection on image ${media.id}...`);
@@ -243,6 +266,25 @@ export class MediaProcessor extends WorkerHost {
 
       // 1. Download video from S3
       const videoBuffer = await this.downloadFromS3(key);
+
+      // SECURITY: Validate file content matches declared MIME type (prevents MIME spoofing)
+      const declaredMimeType = media.meta?.mimeType || 'video/mp4'; // Default fallback
+      try {
+        FileValidationHelper.validateFileContent(videoBuffer, declaredMimeType);
+        FileValidationHelper.validateFileSize(videoBuffer.length, MediaType.VIDEO);
+        this.logger.log(`✅ Video file content validation passed for media ${media.id}`);
+      } catch (validationError: any) {
+        this.logger.error(`❌ Video validation failed for media ${media.id}:`, validationError.message);
+        // Delete invalid file from S3
+        try {
+          await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
+        } catch (deleteError) {
+          this.logger.error('Failed to delete invalid video from S3:', deleteError);
+        }
+        // Delete media record
+        await this.mediaRepository.remove(media);
+        throw validationError;
+      }
 
       // Save video temporarily for ffmpeg processing
       const tempDir = '/tmp';

@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { Header, Footer } from '@/shared/components/layouts';
-import { ToastProvider } from '@/shared/contexts/ToastContext';
-import { I18nProvider } from '@/shared/contexts/I18nContext';
+import { Providers } from '@/shared/components/Providers';
 
 const inter = Inter({
   subsets: ['latin', 'cyrillic'],
@@ -136,15 +135,13 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
       </head>
       <body className={`${inter.className} flex flex-col min-h-screen`}>
-        <I18nProvider>
-          <ToastProvider>
-            <Header />
-            <main className="flex-1">
-              {children}
-            </main>
-            <Footer />
-          </ToastProvider>
-        </I18nProvider>
+        <Providers>
+          <Header />
+          <main className="flex-1">
+            {children}
+          </main>
+          <Footer />
+        </Providers>
       </body>
     </html>
   );

@@ -40,6 +40,7 @@ import { VideoModerationService } from './services/video-moderation.service';
 import { FreeModerationService } from './services/free-moderation.service';
 import { CloudImageModerationService } from './services/cloud-image-moderation.service';
 import { SanitizeModule } from '../common/sanitization/sanitize.module';
+import { RedisModule } from '../common/redis/redis.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { SanitizeModule } from '../common/sanitization/sanitize.module';
     forwardRef(() => PackagesModule), // Import PackagesModule to use UserPackageService for discounts
     AuditModule, // Import AuditModule for audit logging
     SanitizeModule, // Import SanitizeModule for input sanitization
+    RedisModule, // Import RedisModule for view count batching
   ],
   controllers: [ListingsController, WebhooksController],
   providers: [

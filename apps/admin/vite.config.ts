@@ -18,10 +18,10 @@ export default defineConfig({
     },
   },
   server: {
-    port: 9000,
+    port: parseInt(process.env.ADMIN_PORT || '9000'),
     proxy: {
       '/api': {
-        target: 'http://localhost:9002',
+        target: process.env.VITE_API_URL || process.env.API_URL || 'http://localhost:9002',
         changeOrigin: true,
         secure: false,
         ws: true,

@@ -21,12 +21,21 @@ import { NotificationModule } from '../notifications/notification.module';
     TypeOrmModule.forFeature([Admin, Role]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET') || 'your-secret-key',
-        signOptions: {
-          expiresIn: configService.get<string>('JWT_EXPIRES_IN') || '15m',
-        },
-      }),
+      useFactory: async (configService: ConfigService) => {
+        const jwtSecret = configService.get<string>('JWT_SECRET');
+        if (!jwtSecret || jwtSecret === 'your-secret-key') {
+          throw new Error(
+            'JWT_SECRET environment variable is required and must not be the default value. ' +
+            'Please set a strong, unique JWT_SECRET in your environment variables.'
+          );
+        }
+        return {
+          secret: jwtSecret,
+          signOptions: {
+            expiresIn: configService.get<string>('JWT_EXPIRES_IN') || '15m',
+          },
+        };
+      },
       inject: [ConfigService],
     }),
   ],

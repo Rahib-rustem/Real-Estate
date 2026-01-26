@@ -139,20 +139,38 @@ async function bootstrap() {
   // Enable WebSocket adapter
   app.useWebSocketAdapter(new IoAdapter(app));
 
-  // Enable CORS
+  // Enable CORS with environment-based configuration
+  const corsOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map(origin => origin.trim())
+    : isProduction
+      ? [] // Production: No defaults - must be explicitly configured
+      : process.env.CORS_ORIGIN_DEV
+        ? process.env.CORS_ORIGIN_DEV.split(',').map(origin => origin.trim())
+        : [
+            // Development defaults (fallback only if CORS_ORIGIN_DEV not set)
+            `${process.env.ADMIN_URL || 'http://localhost:9000'}`,
+            `${process.env.ADMIN_URL_PROD || process.env.ADMIN_URL || 'http://localhost:9001'}`,
+            `${process.env.PUBLIC_URL || 'http://localhost:9004'}`,
+            `${process.env.PUBLIC_URL_PROD || process.env.PUBLIC_URL || 'http://localhost:9005'}`,
+          ];
+
+  if (isProduction && corsOrigins.length === 0) {
+    console.warn('⚠️  WARNING: CORS_ORIGIN not set in production. CORS is disabled. Set CORS_ORIGIN environment variable.');
+  }
+
   app.enableCors({
-    origin: process.env.CORS_ORIGIN?.split(',') || [
-      'http://localhost:9000',
-      'http://localhost:9001',
-      'http://localhost:9004',
-      'http://localhost:9005',
-    ],
+    origin: corsOrigins.length > 0 ? corsOrigins : false, // Disable CORS if no origins configured in production
     credentials: true,
     // Security headers for CORS
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language', 'X-Request-ID'],
-    exposedHeaders: ['X-Total-Count', 'X-Page-Count'],
-    maxAge: 86400, // 24 hours
+    methods: process.env.CORS_METHODS?.split(',') || ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: process.env.CORS_ALLOWED_HEADERS?.split(',') || [
+      'Content-Type',
+      'Authorization',
+      'Accept-Language',
+      'X-Request-ID',
+    ],
+    exposedHeaders: process.env.CORS_EXPOSED_HEADERS?.split(',') || ['X-Total-Count', 'X-Page-Count'],
+    maxAge: parseInt(process.env.CORS_MAX_AGE || '86400'), // 24 hours default
   });
 
   // Global validation pipe
@@ -189,11 +207,14 @@ async function bootstrap() {
   // Global exception filter is registered via APP_FILTER in AppModule
   // app.useGlobalFilters(new AllExceptionsFilter()); // Removed - using APP_FILTER instead
 
-  const port = process.env.PORT || 9002;
-  await app.listen(port, '0.0.0.0');
+  const port = process.env.PORT || process.env.API_PORT || 9002;
+  const apiHost = process.env.API_HOST || '0.0.0.0';
+  const apiBaseUrl = process.env.API_URL || `http://${apiHost === '0.0.0.0' ? 'localhost' : apiHost}:${port}`;
+  
+  await app.listen(port, apiHost);
 
-  console.log(`🚀 API server running on http://localhost:${port}`);
-  console.log(`📚 API docs available at http://localhost:${port}/api/docs`);
+  console.log(`🚀 API server running on ${apiBaseUrl}`);
+  console.log(`📚 API docs available at ${apiBaseUrl}/api/docs`);
 }
 
 /**
