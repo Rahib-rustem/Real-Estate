@@ -95,6 +95,14 @@ export const en = {
     openMenu: 'Open menu',
     closeMenu: 'Close menu',
     profile: 'Profile',
+    fileUpload: {
+      dragToReorder: 'Drag to reorder images',
+      setAsMain: 'Set as main image',
+      removeImage: 'Remove image',
+      mainImage: 'Main image',
+      otherImages: 'Other images',
+      dragDropHint: 'You can reorder images by dragging. The first image will be the main image',
+    },
     imageUpload: {
       url: 'URL',
       file: 'File',

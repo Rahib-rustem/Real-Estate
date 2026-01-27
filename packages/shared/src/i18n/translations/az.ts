@@ -99,6 +99,14 @@ export const az = {
     openMenu: 'Menyunu aç',
     closeMenu: 'Menyunu bağla',
     profile: 'Profil',
+    fileUpload: {
+      dragToReorder: 'Şəkilləri sıralamaq üçün sürükləyin',
+      setAsMain: 'Əsas şəkil et',
+      removeImage: 'Şəkli sil',
+      mainImage: 'Əsas şəkil',
+      otherImages: 'Digər şəkillər',
+      dragDropHint: 'Şəkilləri sürükləyərək sıralaya bilərsiniz. İlk şəkil əsas şəkil olacaq',
+    },
     imageUpload: {
       url: 'URL',
       file: 'Fayl',
