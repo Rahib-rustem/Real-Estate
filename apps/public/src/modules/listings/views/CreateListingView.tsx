@@ -255,6 +255,7 @@ export default function CreateListingView() {
                   isOfficeForm={isOfficeForm}
                   isObjectForm={isObjectForm}
                   formData={formData}
+                  setFormData={setFormData}
                   handleImageChange={handleImageChange}
                   handleRemoveImage={handleRemoveImage}
                   fieldErrors={fieldErrors}

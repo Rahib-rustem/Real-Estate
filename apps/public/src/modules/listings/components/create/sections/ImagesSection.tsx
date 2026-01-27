@@ -1,3 +1,6 @@
+'use client';
+
+import { FileUploadView, type UploadFile } from '@/shared/components';
 import type { CreateListingFormData } from '../../../types';
 
 interface ImagesSectionProps {
@@ -5,6 +8,7 @@ interface ImagesSectionProps {
   isOfficeForm: boolean;
   isObjectForm: boolean;
   formData: CreateListingFormData;
+  setFormData: React.Dispatch<React.SetStateAction<CreateListingFormData>>;
   handleImageChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleRemoveImage: (index: number) => void;
   fieldErrors?: Record<string, string>;
@@ -16,16 +20,75 @@ export function ImagesSection({
   isOfficeForm,
   isObjectForm,
   formData,
+  setFormData,
   handleImageChange,
   handleRemoveImage,
   fieldErrors = {},
   setFieldErrors,
 }: ImagesSectionProps) {
+  const minImages = isSimplifiedForm 
+    ? 1 
+    : isOfficeForm || isObjectForm
+      ? 3 
+      : 4;
+
+  // Convert UploadFile[] to File[] and sync with form data
+  const handleFilesChange = (uploadFiles: UploadFile[]) => {
+    // Convert UploadFile[] to File[] maintaining the order
+    const files = uploadFiles.map(uf => uf.file);
+    
+    const currentImages = formData.images || [];
+    
+    // Check if files were added (new files not in currentImages)
+    const newFiles = files.filter(
+      newFile => !currentImages.some(
+        existingFile => 
+          existingFile.name === newFile.name && 
+          existingFile.size === newFile.size &&
+          Math.abs((existingFile.lastModified || 0) - (newFile.lastModified || 0)) < 1000 // Same file if within 1 second
+      )
+    );
+    
+    if (newFiles.length > 0) {
+      // New files added - use the existing handler
+      const dataTransfer = new DataTransfer();
+      newFiles.forEach(f => dataTransfer.items.add(f));
+      
+      const syntheticEvent = {
+        target: {
+          files: dataTransfer.files,
+        },
+      } as React.ChangeEvent<HTMLInputElement>;
+      
+      handleImageChange(syntheticEvent);
+    } else {
+      // Files were reordered or removed - sync the order/removal
+      // Map uploadFiles to existing files in formData, maintaining order
+      const syncedFiles = files.map(uploadFile => {
+        // Find matching file in current images by name, size, and lastModified
+        const match = currentImages.find(
+          img => 
+            img.name === uploadFile.name && 
+            img.size === uploadFile.size &&
+            Math.abs((img.lastModified || 0) - (uploadFile.lastModified || 0)) < 1000
+        );
+        return match || uploadFile; // Use existing file object if found, otherwise use new one
+      });
+      
+      // Update formData with synced files (maintains order and handles removals)
+      setFormData(prev => ({
+        ...prev,
+        images: syncedFiles,
+      }));
+    }
+  };
+
   return (
     <div>
       <h3 className="text-lg font-bold text-gray-900 mb-4">
         Şəkil <span className="text-red-500">*</span>
       </h3>
+      
       <div className="bg-red-50 border-l-4 border-red-500 rounded-r-lg p-4 mb-6">
         <div className="flex items-start gap-3">
           <svg className="w-5 h-5 text-red-600 mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -40,87 +103,45 @@ export function ImagesSection({
         </div>
       </div>
 
-      {/* Image Upload Area */}
-      <div data-field-error="images" className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center">
-        <input
-          type="file"
-          multiple
-          accept="image/*"
-          onChange={handleImageChange}
-          className="hidden"
-          id="image-upload"
-        />
-        <label
-          htmlFor="image-upload"
-          className="cursor-pointer flex flex-col items-center"
-        >
-          <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-            <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </div>
-          <span className="text-gray-700 font-semibold">Şəkil əlavə etmək</span>
-        </label>
-      </div>
+      {/* Advanced File Upload Component with Drag & Drop */}
+      <FileUploadView
+        maxFiles={30}
+        minFiles={minImages}
+        validationOptions={{
+          maxSize: 10 * 1024 * 1024, // 10MB
+          allowedTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+        }}
+        onFilesChange={(uploadFiles) => {
+          handleFilesChange(uploadFiles);
+          
+          // Clear errors when files are added
+          if (setFieldErrors && fieldErrors.images) {
+            setFieldErrors(prev => {
+              const newErrors = { ...prev };
+              delete newErrors.images;
+              return newErrors;
+            });
+          }
+        }}
+        onUploadError={(error) => {
+          if (setFieldErrors) {
+            setFieldErrors(prev => ({
+              ...prev,
+              images: error,
+            }));
+          }
+        }}
+      />
 
-      <p className="mt-4 mb-4 text-sm text-gray-600">
-        <span className="font-medium">Tələb:</span> Minimum {
-          isSimplifiedForm 
-            ? '1' 
-            : isOfficeForm || isObjectForm
-              ? '3' 
-              : '4'
-        } şəkil, maksimum 30 şəkil
-      </p>
+      {/* Display validation errors */}
       {fieldErrors.images && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
           <p className="text-sm text-red-600 flex items-center gap-1">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="shrink-0">
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
             </svg>
             {fieldErrors.images}
           </p>
-        </div>
-      )}
-
-      {/* Image Previews */}
-      {formData.images && formData.images.length > 0 && (
-        <div className="mt-4">
-          <p className="text-sm text-green-600 font-medium mb-3">
-            {formData.images.length} şəkil seçildi
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {formData.images.map((image, index) => (
-              <div key={index} className="relative group">
-                <div className="relative aspect-square rounded-lg overflow-hidden border-2 border-gray-200 bg-gray-100">
-                  <img
-                    src={URL.createObjectURL(image)}
-                    alt={`Preview ${index + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                  {/* Remove button */}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveImage(index)}
-                    className="absolute top-2 right-2 w-8 h-8 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
-                    aria-label="Remove image"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                  {/* Primary badge */}
-                  {index === 0 && (
-                    <div className="absolute top-2 left-2 bg-blue-500 text-white text-xs px-2 py-1 rounded">
-                      Əsas
-                    </div>
-                  )}
-                </div>
-                <p className="mt-1 text-xs text-gray-500 truncate">{image.name}</p>
-              </div>
-            ))}
-          </div>
         </div>
       )}
     </div>

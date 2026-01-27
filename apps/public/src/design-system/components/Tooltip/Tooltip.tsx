@@ -21,11 +21,11 @@ import { cn } from '@/design-system/utils';
 
 const tooltipVariants = cva(
   [
-    'absolute z-50 px-3 py-2 text-sm',
-    'bg-gray-900 text-white rounded-lg',
+    'absolute z-50 px-2 py-1.5',
+    'bg-gray-900 text-white rounded-md',
     'shadow-lg pointer-events-none',
     'transform transition-all duration-150',
-    'max-w-xs',
+    'min-w-max',
   ],
   {
     variants: {
@@ -39,10 +39,21 @@ const tooltipVariants = cva(
         true: 'opacity-100 scale-100',
         false: 'opacity-0 scale-95',
       },
+      textSize: {
+        xs: 'text-xs',
+        sm: 'text-sm',
+        base: 'text-base',
+      },
+      wrap: {
+        true: 'whitespace-normal break-words',
+        false: 'whitespace-nowrap',
+      },
     },
     defaultVariants: {
       side: 'top',
       isVisible: false,
+      textSize: 'xs',
+      wrap: false,
     },
   }
 );
@@ -78,6 +89,12 @@ export interface TooltipProps {
   side?: 'top' | 'bottom' | 'left' | 'right';
 
   /**
+   * Text size
+   * @default 'xs'
+   */
+  textSize?: 'xs' | 'sm' | 'base';
+
+  /**
    * Delay before showing (ms)
    * @default 200
    */
@@ -101,6 +118,18 @@ export interface TooltipProps {
   showArrow?: boolean;
 
   /**
+   * Allow text wrapping for longer content
+   * @default false
+   */
+  wrap?: boolean;
+
+  /**
+   * Max width of tooltip
+   * @default 'max-w-xs'
+   */
+  maxWidth?: string;
+
+  /**
    * Trigger element
    */
   children: React.ReactElement;
@@ -114,10 +143,13 @@ export interface TooltipProps {
 export const Tooltip = ({
   content,
   side = 'top',
+  textSize = 'xs',
   delayShow = 200,
   delayHide = 0,
   disabled = false,
   showArrow = true,
+  wrap = false,
+  maxWidth = 'max-w-xs',
   children,
   className,
 }: TooltipProps) => {
@@ -182,18 +214,74 @@ export const Tooltip = ({
     'aria-describedby': isVisible ? 'tooltip' : undefined,
   });
 
+  // Use portal for tooltip to avoid overflow clipping
+  const [tooltipPosition, setTooltipPosition] = useState<{ top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    if (isVisible && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const scrollY = window.scrollY;
+      const scrollX = window.scrollX;
+      
+      let top = 0;
+      let left = 0;
+      
+      switch (side) {
+        case 'top':
+          top = rect.top + scrollY - 10; // 10px offset
+          left = rect.left + scrollX + rect.width / 2;
+          break;
+        case 'bottom':
+          top = rect.bottom + scrollY + 10;
+          left = rect.left + scrollX + rect.width / 2;
+          break;
+        case 'left':
+          top = rect.top + scrollY + rect.height / 2;
+          left = rect.left + scrollX - 10;
+          break;
+        case 'right':
+          top = rect.top + scrollY + rect.height / 2;
+          left = rect.right + scrollX + 10;
+          break;
+      }
+      
+      setTooltipPosition({ top, left });
+    } else {
+      setTooltipPosition(null);
+    }
+  }, [isVisible, side]);
+
   return (
-    <div className="relative inline-block">
-      {trigger}
-      <div
-        id="tooltip"
-        role="tooltip"
-        className={cn(tooltipVariants({ side, isVisible }), className)}
-      >
-        {content}
-        {showArrow && <div className={arrowVariants({ side })} />}
+    <>
+      <div className="relative inline-block">
+        {trigger}
       </div>
-    </div>
+      {isVisible && tooltipPosition && (
+        <div
+          id="tooltip"
+          role="tooltip"
+          className={cn(
+            tooltipVariants({ side, isVisible, textSize, wrap }),
+            wrap && maxWidth,
+            'fixed', // Use fixed to position relative to viewport
+            className
+          )}
+          style={{
+            top: `${tooltipPosition.top}px`,
+            left: `${tooltipPosition.left}px`,
+            transform: side === 'top' || side === 'bottom' 
+              ? 'translate(-50%, 0)' 
+              : side === 'left' || side === 'right'
+              ? 'translate(0, -50%)'
+              : 'translate(-50%, 0)',
+            zIndex: 9999,
+          }}
+        >
+          {content}
+          {showArrow && <div className={arrowVariants({ side })} />}
+        </div>
+      )}
+    </>
   );
 };
 

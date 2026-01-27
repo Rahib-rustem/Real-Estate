@@ -83,7 +83,7 @@ export const createListingValidationSchema = (options: {
   return baseListingSchema
     .extend({
       images: requireImages
-        ? z.array(z.instanceof(File)).min(minImages, `Minimum ${minImages} şəkil tələb olunur`)
+        ? z.array(z.instanceof(File)).min(minImages, `Kifayət qədər fayl seçilməyib. Minimum: ${minImages} fayl`)
         : z.array(z.instanceof(File)).optional(),
       contactName: z.string().min(1, 'Ad tələb olunur'), // Always required
       contactEmail: z.string().email('Düzgün email ünvanı daxil edin').min(1, 'Email tələb olunur'), // Always required
