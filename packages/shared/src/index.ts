@@ -347,9 +347,11 @@ export interface ListingFilters {
   hasMortgage?: boolean;
   rentalType?: 'daily' | 'long_term';
   officeType?: 'business_center' | 'house_apartment' | 'villa';
+  commercialType?: 'office' | 'garage' | 'object'; // Filter commercial properties by type
   excludeFirstFloor?: boolean;
   excludeTopFloor?: boolean;
   onlyTopFloor?: boolean;
+  onlyPromoted?: boolean; // bina.az behavior: Default (no filters) shows only promoted listings (VIP, Premium, Highlight)
   onlyDevelopers?: boolean;
   listingId?: string;
   excludePromoted?: boolean; // Exclude VIP/Premium listings from results (for separate sections)

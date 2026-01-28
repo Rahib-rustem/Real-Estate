@@ -39,6 +39,16 @@ npm install
 docker-compose up -d
 ```
 
+**Note:** If MinIO doesn't start automatically after laptop restart, run:
+```bash
+./scripts/start-minio.sh
+```
+
+Or manually:
+```bash
+docker start apartments-minio
+```
+
 3. Run database migrations:
 ```bash
 npm run db:migrate

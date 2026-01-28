@@ -10,6 +10,9 @@ export function hasActiveFilters(filter: FilterState): boolean {
   const hasActiveCityFilter = filter.cities && filter.cities.length > 0 && 
     !(filter.cities.length === 1 && (filter.cities[0] === 'Bakı' || filter.cities[0] === 'Baku' || filter.cities[0].toLowerCase() === 'bakı'));
   
+  // null = default "Mənzil" (shows both old and new), any other value is an active filter
+  const hasSpecificCategory = filter.propertyCategory !== null && filter.propertyCategory !== undefined;
+  
   return !!(
     hasActiveCityFilter ||
     filter.district ||
@@ -19,7 +22,7 @@ export function hasActiveFilters(filter: FilterState): boolean {
     filter.minArea !== undefined ||
     filter.maxArea !== undefined ||
     filter.search ||
-    filter.buildingType ||
+    hasSpecificCategory || // NEW_CONSTRUCTION, HOUSES, COMMERCIAL, LAND are active filters
     filter.hasTitleDeed ||
     filter.hasMortgage ||
     filter.renovation !== 'any' ||
@@ -38,18 +41,13 @@ export function hasActiveFilters(filter: FilterState): boolean {
 
 /**
  * Apply client-side filtering for refinement
- * EXACT SAME LOGIC as in HomeView - just extracted
+ 
  */
 export function applyClientFilters(listings: any[], filter: FilterState): any[] {
   let result = [...listings];
   
-  if (filter.buildingType) {
-    if (filter.buildingType === 'new') {
-      result = result.filter((l) => l.propertyCategory === PropertyCategory.NEW_CONSTRUCTION);
-    } else if (filter.buildingType === 'old') {
-      result = result.filter((l) => l.propertyCategory === PropertyCategory.APARTMENTS);
-    }
-  }
+ 
+  // No need to filter by buildingType here
   
   if (filter.rooms && filter.rooms.length > 0) {
     result = result.filter((l) => {

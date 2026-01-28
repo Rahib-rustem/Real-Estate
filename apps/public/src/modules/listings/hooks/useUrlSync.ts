@@ -35,12 +35,12 @@ export const useUrlSync = (
     }
 
     if (pathname === '/') {
-      // Root path - use default filters (already set in state)
+      // Root path - use default filters (Mənzil = null, shows both old and new)
       setListingTypeFilter('sale');
       setFilter(prev => ({
         ...prev,
         listingType: 'sale',
-        propertyCategory: PropertyCategory.APARTMENTS,
+        propertyCategory: null, // null = Mənzil (shows both old and new apartments)
         buildingType: null,
         rooms: undefined,
       }));

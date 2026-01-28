@@ -36,7 +36,7 @@ export function PropertyDetailsSection({
     }
   };
   return (
-    <div className="border-t-2 border-gray-100 pt-6">
+    <div>
       <h3 className="text-lg font-bold text-gray-900 mb-6">Əmlak haqqında *</h3>
       
       {/* Office Type Selector - Only for Office */}

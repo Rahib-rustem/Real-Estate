@@ -28,16 +28,9 @@ export const CategoryDropdown = ({
   updateUrl,
 }: CategoryDropdownProps) => {
   const getCategoryLabel = () => {
-    // Check for subcategories first (Yeni/Köhnə tikili)
-    if (filter.propertyCategory === PropertyCategory.APARTMENTS && filter.buildingType === 'new') {
-      return 'Yeni tikili';
-    }
-    if (filter.propertyCategory === PropertyCategory.APARTMENTS && filter.buildingType === 'old') {
-      return 'Köhnə tikili';
-    }
-
-    // Check main categories
-    if (filter.propertyCategory === PropertyCategory.APARTMENTS) return 'Mənzil';
+    // bina.az style: Mənzil is main, Yeni tikili and Köhnə tikili are sub-items
+    if (filter.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) return 'Yeni tikili';
+    if (filter.propertyCategory === PropertyCategory.APARTMENTS) return 'Köhnə tikili';
     if (filter.propertyCategory === PropertyCategory.HOUSES) return 'Həyət evi/bağ evi';
     if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'office') return 'Ofis';
     if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'garage') return 'Qaraj';
@@ -45,6 +38,7 @@ export const CategoryDropdown = ({
     if (filter.propertyCategory === PropertyCategory.COMMERCIAL) return 'Ofis';
     if (filter.propertyCategory === PropertyCategory.LAND) return 'Torpaq';
 
+    // Default: Mənzil (shows both old and new apartments)
     return 'Mənzil';
   };
 
@@ -71,55 +65,46 @@ export const CategoryDropdown = ({
           <div className="absolute mt-2 bg-white shadow-lg rounded-2xl border border-gray-100 w-64 z-[120] p-3">
             {PROPERTY_CATEGORY_OPTIONS.map((item) => {
               // Check if this option is selected
+              // bina.az style: Mənzil is main, Yeni tikili and Köhnə tikili are sub-items
               let isSelected = false;
               const isSub = 'isSub' in item && item.isSub;
-              const isMain = 'isMain' in item && item.isMain;
-              if (isSub) {
-                // For subcategories (Yeni/Köhnə tikili), check both propertyCategory and buildingType
-                isSelected = filter.propertyCategory === item.value && filter.buildingType === item.buildingType;
-              } else if (isMain) {
-                // For main categories, ensure buildingType is null for APARTMENTS
-                // and check commercialType for COMMERCIAL
-                if (item.value === PropertyCategory.APARTMENTS) {
-                  isSelected = filter.propertyCategory === item.value && filter.buildingType === null;
-                } else if (item.value === PropertyCategory.COMMERCIAL) {
-                  isSelected = filter.propertyCategory === item.value && filter.commercialType === item.commercialType;
-                } else {
-                  isSelected = filter.propertyCategory === item.value;
-                }
+              const isParent = 'isParent' in item && item.isParent;
+              
+              if (item.value === null) {
+                // "Mənzil" is selected when propertyCategory is null (default)
+                isSelected = filter.propertyCategory === null;
+              } else if (item.value === PropertyCategory.COMMERCIAL) {
+                isSelected = filter.propertyCategory === item.value && filter.commercialType === item.commercialType;
+              } else {
+                isSelected = filter.propertyCategory === item.value;
               }
 
               return (
                 <button
-                  key={`${item.label}-${item.value}-${item.buildingType || ''}-${item.commercialType || ''}`}
+                  key={`${item.label}-${item.value || 'null'}-${item.commercialType || ''}`}
                   onClick={() => {
-                    let newFilter: FilterState;
-                    if (isSub) {
-                      // Subcategory selected (Yeni/Köhnə tikili)
-                      newFilter = {
-                        ...filter,
-                        propertyCategory: item.value,
-                        buildingType: item.buildingType,
-                        commercialType: null,
-                        officeType: null,
-                      };
-                    } else {
-                      // Main category selected
-                      newFilter = {
-                        ...filter,
-                        propertyCategory: item.value,
-                        commercialType: item.commercialType,
-                        buildingType: null,
-                        officeType: null,
-                      };
-                    }
+                    // bina.az style: Mənzil (null) shows both, sub-items show specific categories
+                    const newFilter: FilterState = {
+                      ...filter,
+                      propertyCategory: item.value as PropertyCategory | null, // null for "Mənzil", specific category for others
+                      commercialType: item.commercialType,
+                      buildingType: null, // Remove buildingType - not needed with bina.az style
+                      officeType: null,
+                    };
+                    console.log('[CategoryDropdown] Selected category:', item.label, {
+                      propertyCategory: newFilter.propertyCategory,
+                      commercialType: newFilter.commercialType,
+                      itemValue: item.value,
+                      itemCommercialType: item.commercialType
+                    });
                     setFilter(() => newFilter);
                     setShowCategory(false);
-                    updateUrl(newFilter, listingTypeFilter);
+                    // Update URL immediately when category is selected
+                    updateUrl(newFilter, listingTypeFilter, false);
                   }}
                   className={`w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 flex items-center gap-2 ${
                     isSelected ? 'text-primary-900 font-semibold' : 'text-primary-800'
-                  }`}
+                  } ${isSub ? 'pl-8' : ''}`}
                 >
                   <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
                     isSelected ? 'border-primary-900' : 'border-gray-300'
@@ -129,7 +114,7 @@ export const CategoryDropdown = ({
                     )}
                   </div>
                   {isSub && <span className="text-gray-400 text-xs">•</span>}
-                  <span className={isSub ? 'pl-2' : ''}>{item.label}</span>
+                  <span>{item.label}</span>
                 </button>
               );
             })}

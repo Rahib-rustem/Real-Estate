@@ -16,11 +16,13 @@ export function ListingCard({ listing }: ListingCardProps) {
   const primaryMedia = listing.media?.find((m) => m.isPrimary) || listing.media?.[0];
 
   // Use promotions data that's already included in the listing response
+  // Backend already filters to only active promotions within date range
   const promotions = listing.promotions || [];
 
   // Check if listing has specific promotion type
+  // Backend already filters by status='active' and date range, so we just check type
   const hasPromotion = (type: string) => {
-    return promotions.some(p => p.type === type && p.status === 'active');
+    return promotions.some(p => p.type === type);
   };
 
   const isTopPlacement = hasPromotion('top_placement');

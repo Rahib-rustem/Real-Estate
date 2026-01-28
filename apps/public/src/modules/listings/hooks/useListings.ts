@@ -7,6 +7,7 @@ import { buildApiFilters } from '../utils/buildApiFilters';
 export const useListings = (
   filter: FilterState,
   listingTypeFilter: 'sale' | 'rent' | null,
+  hasFilters: boolean,
   excludePromoted?: boolean
 ) => {
   const [listings, setListings] = useState<ListingResponse[]>([]);
@@ -41,7 +42,11 @@ export const useListings = (
         }
         setError(null);
 
-        const apiFilters = buildApiFilters(filter, listingTypeFilter, page, excludePromoted);
+      
+        // When filters are active, show all listings (promoted + regular)
+        const onlyPromoted = !hasFilters; // Only show promoted when no filters are active
+        
+        const apiFilters = buildApiFilters(filter, listingTypeFilter, page, excludePromoted, onlyPromoted);
         const response = await getListings(apiFilters);
 
         if (append) {
@@ -75,7 +80,7 @@ export const useListings = (
     currentRequestRef.current = requestPromise;
     
     return requestPromise;
-  }, [filter, listingTypeFilter, excludePromoted]);
+  }, [filter, listingTypeFilter, hasFilters, excludePromoted]);
 
   return {
     listings,

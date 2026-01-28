@@ -86,8 +86,8 @@ export const buildPathname = (
   landmarks?: Array<{ id: string; name: string }>
 ): { pathname: string; query?: string } => {
   const currentListingType = listingTypeFilter || filter.listingType || 'sale';
-  const currentCategory = filter.propertyCategory || PropertyCategory.APARTMENTS;
-  const hasBuildingType = !!filter.buildingType;
+  const currentCategory = filter.propertyCategory; // null = default (Mənzil = both)
+ 
   const hasRooms = filter.rooms && filter.rooms.length > 0;
   
   // Check if we have price filters
@@ -114,10 +114,10 @@ export const buildPathname = (
   // Check if a non-default city is selected (not Bakı)
   const hasNonDefaultCity = filter.cities && filter.cities.length > 0 && cityNameToSlug(filter.cities[0]) !== 'baki';
   
-  // If all filters are defaults (sale, apartments, no buildingType, no rooms, no price, no floor filters, no other filters, no metro/landmark, and city is Bakı or not set), return root
+  // bina.az style: Default is when no specific category is selected (shows both old and new apartments)
+  // If all filters are defaults (sale, no specific category, no rooms, no price, no floor filters, no other filters, no metro/landmark, and city is Bakı or not set), return root
   const isDefault = currentListingType === 'sale' && 
-                    currentCategory === PropertyCategory.APARTMENTS && 
-                    !hasBuildingType && 
+                    !currentCategory && // null = default (Mənzil = both), any category selection is not default
                     !hasRooms &&
                     !hasPrice &&
                     !hasFloorFilters &&
@@ -132,14 +132,26 @@ export const buildPathname = (
   }
   const listingTypePath = getListingTypePath(currentListingType);
   
-  // Special handling: if propertyCategory is NEW_CONSTRUCTION, it should be under menziller/yeni-tikili
-  // If buildingType is set with APARTMENTS, it should be under menziller/kohne-tikili or menziller/yeni-tikili
+  // bina.az style: NEW_CONSTRUCTION and APARTMENTS are separate categories
+  // NEW_CONSTRUCTION → menziller/yeni-tikili
+  // APARTMENTS → menziller/kohne-tikili
+  // null (default) → menziller (shows both)
   let categoryPath: string;
   if (currentCategory === PropertyCategory.NEW_CONSTRUCTION) {
     // Yeni tikili should be: /baki/alqi-satqi/menziller/yeni-tikili
+    categoryPath = 'menziller/yeni-tikili';
+    console.log('[buildPathname] NEW_CONSTRUCTION selected, categoryPath:', categoryPath);
+  } else if (currentCategory === PropertyCategory.APARTMENTS) {
+    // Köhnə tikili should be: /baki/alqi-satqi/menziller/kohne-tikili
+    categoryPath = 'menziller/kohne-tikili';
+    console.log('[buildPathname] APARTMENTS selected, categoryPath:', categoryPath);
+  } else if (!currentCategory) {
+    // Default (Mənzil = both) → menziller
     categoryPath = 'menziller';
+    console.log('[buildPathname] Default (null) selected, categoryPath:', categoryPath);
   } else {
     categoryPath = getCategoryPath(currentCategory, filter.commercialType);
+    console.log('[buildPathname] Other category selected:', currentCategory, 'categoryPath:', categoryPath);
   }
   
   // Handle metro/landmark: single selection goes in pathname, multiple in query params
@@ -172,18 +184,11 @@ export const buildPathname = (
   }
   
   pathname += `/${listingTypePath}/${categoryPath}`;
+  console.log('[buildPathname] Final pathname:', pathname, 'categoryPath:', categoryPath, 'currentCategory:', currentCategory);
   const queryParams: string[] = [];
   
-  // Add building type if set (for apartments category or new construction)
-  if (filter.buildingType) {
-    const buildingPath = getBuildingTypePath(filter.buildingType);
-    if (buildingPath) {
-      pathname += `/${buildingPath}`;
-    }
-  } else if (currentCategory === PropertyCategory.NEW_CONSTRUCTION) {
-    // If NEW_CONSTRUCTION is selected but no buildingType, add yeni-tikili
-    pathname += '/yeni-tikili';
-  }
+  // bina.az style: No buildingType needed - category path already includes it
+  // Category path (categoryPath) already contains the full path like 'menziller/yeni-tikili' or 'menziller/kohne-tikili'
   
   // Handle rooms: single room in pathname, multiple in query params
   if (filter.rooms && filter.rooms.length > 0) {
@@ -294,10 +299,10 @@ export const parsePathname = (
   const result: Partial<FilterState> & { listingTypeFilter?: 'sale' | 'rent' | null } = {};
   
   if (parts.length < 3) {
-    // Default: /baki/alqi-satqi/menziller
+    // Default: /baki/alqi-satqi/menziller (shows both old and new)
     const defaultResult: Partial<FilterState> & { listingTypeFilter?: 'sale' | 'rent' | null } = {
       listingType: 'sale',
-      propertyCategory: PropertyCategory.APARTMENTS,
+      propertyCategory: null, // null = default (Mənzil = both old and new)
       listingTypeFilter: 'sale',
     };
     
@@ -487,12 +492,24 @@ export const parsePathname = (
     result.listingTypeFilter = 'sale';
   }
   
-  // Parse category (handle both singular and plural forms)
+  // Parse category (bina.az style)
   // Category is at pathIndex + 1 (after listing type)
   const categoryPart = parts[pathIndex + 1];
-  if (categoryPart === 'yeni-tikili') {
+  const nextPart = parts[pathIndex + 2]; // Check next part for subcategories like yeni-tikili/kohne-tikili
+  
+  // bina.az style: /menziller/yeni-tikili or /menziller/kohne-tikili
+  if (categoryPart === 'menziller') {
+    if (nextPart === 'yeni-tikili') {
+      result.propertyCategory = PropertyCategory.NEW_CONSTRUCTION;
+    } else if (nextPart === 'kohne-tikili') {
+      result.propertyCategory = PropertyCategory.APARTMENTS;
+    } else {
+      // /menziller without subcategory = both (default)
+      result.propertyCategory = null; // null = default (Mənzil = both old and new)
+    }
+  } else if (categoryPart === 'yeni-tikili') {
+    // Direct yeni-tikili (backward compatibility)
     result.propertyCategory = PropertyCategory.NEW_CONSTRUCTION;
-    result.buildingType = 'new';
   } else if (categoryPart === 'heyet-evleri' || categoryPart === 'heyet-evi') {
     result.propertyCategory = PropertyCategory.HOUSES;
   } else if (categoryPart === 'torpaq') {
@@ -506,28 +523,23 @@ export const parsePathname = (
   } else if (categoryPart === 'obyektler' || categoryPart === 'obyekt') {
     result.propertyCategory = PropertyCategory.COMMERCIAL;
     result.commercialType = 'object';
-  } else if (categoryPart === 'menziller') {
-    result.propertyCategory = PropertyCategory.APARTMENTS;
   } else {
-    result.propertyCategory = PropertyCategory.APARTMENTS;
+    result.propertyCategory = null; // Default: null = show both (Mənzil)
   }
   
-  // Parse additional parts (building type, rooms, etc.)
-  // Start after city/metro-or-landmark/listingType/category
+  // Parse additional parts (rooms, etc.)
+  // Start after city/metro-or-landmark/listingType/category/subcategory
   const roomsFromPath: (number | '5+')[] = [];
-  const startIndex = pathIndex + 2; // After city, metro/landmark (if present), listingType, category
+  // If we have menziller/yeni-tikili or menziller/kohne-tikili, skip the subcategory part
+  const categoryOffset = (categoryPart === 'menziller' && (nextPart === 'yeni-tikili' || nextPart === 'kohne-tikili')) ? 1 : 0;
+  const startIndex = pathIndex + 2 + categoryOffset; // After city, metro/landmark (if present), listingType, category, subcategory (if present)
   if (parts.length > startIndex) {
     for (let i = startIndex; i < parts.length; i++) {
       const part = parts[i];
       
-      // Check for building type
-      if (part === 'kohne-tikili') {
-        result.buildingType = 'old';
-      } else if (part === 'yeni-tikili') {
-        result.buildingType = 'new';
-      }
+      // bina.az style: No buildingType in path - it's part of category
       // Check for rooms (e.g., "3-otaqli" or "5-otaqli" for "5+")
-      else if (part.includes('-otaqli')) {
+      if (part.includes('-otaqli')) {
         const roomCountStr = part.split('-')[0];
         const roomCount = parseInt(roomCountStr);
         if (!isNaN(roomCount)) {

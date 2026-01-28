@@ -201,9 +201,9 @@ export default function CreateListingView() {
               </div>
             </div>
 
-            <div className="space-y-8">
+            <div className="space-y-6">
               {/* Property Type */}
-              <div className="pb-6 border-b border-gray-200">
+              <div className="border border-gray-200 rounded-lg p-6 bg-white">
                 <PropertyTypeSection
                   selectedCategoryDisplay={selectedCategoryDisplay}
                   selectedCategory={selectedCategory}
@@ -215,41 +215,45 @@ export default function CreateListingView() {
               </div>
 
               {/* Location Section */}
-              <LocationSection
-                cities={cities}
-                districts={districts}
-                townships={townships}
-                selectedCityId={selectedCityId}
-                setSelectedCityId={setSelectedCityId}
-                selectedDistrictId={selectedDistrictId}
-                setSelectedDistrictId={setSelectedDistrictId}
-                selectedTownshipId={selectedTownshipId}
-                setSelectedTownshipId={setSelectedTownshipId}
-                showMap={showMap}
-                setShowMap={setShowMap}
-                selectedLocation={selectedLocation}
-                setSelectedLocation={setSelectedLocation}
-                formData={formData}
-                setFormData={setFormData}
-                fieldErrors={fieldErrors}
-                setFieldErrors={setFieldErrors}
-              />
+              <div className="border border-gray-200 rounded-lg p-6 bg-white">
+                <LocationSection
+                  cities={cities}
+                  districts={districts}
+                  townships={townships}
+                  selectedCityId={selectedCityId}
+                  setSelectedCityId={setSelectedCityId}
+                  selectedDistrictId={selectedDistrictId}
+                  setSelectedDistrictId={setSelectedDistrictId}
+                  selectedTownshipId={selectedTownshipId}
+                  setSelectedTownshipId={setSelectedTownshipId}
+                  showMap={showMap}
+                  setShowMap={setShowMap}
+                  selectedLocation={selectedLocation}
+                  setSelectedLocation={setSelectedLocation}
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                />
+              </div>
 
               {/* Property Details Section */}
-              <PropertyDetailsSection
-                isSimplifiedForm={isSimplifiedForm}
-                isLandForm={isLandForm}
-                isHouseForm={isHouseForm}
-                isOfficeForm={isOfficeForm}
-                isObjectForm={isObjectForm}
-                formData={formData}
-                setFormData={setFormData}
-                fieldErrors={fieldErrors}
-                setFieldErrors={setFieldErrors}
-              />
+              <div className="border border-gray-200 rounded-lg p-6 bg-white">
+                <PropertyDetailsSection
+                  isSimplifiedForm={isSimplifiedForm}
+                  isLandForm={isLandForm}
+                  isHouseForm={isHouseForm}
+                  isOfficeForm={isOfficeForm}
+                  isObjectForm={isObjectForm}
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                />
+              </div>
 
               {/* Images */}
-              <div className="border-t-2 border-gray-100 pt-6">
+              <div className="border border-gray-200 rounded-lg p-6 bg-white">
                 <ImagesSection
                   isSimplifiedForm={isSimplifiedForm}
                   isOfficeForm={isOfficeForm}
@@ -264,56 +268,62 @@ export default function CreateListingView() {
               </div>
 
               {/* Price and Additional Info */}
-              <PriceSection
-                listingType={formData.listingType}
-                rentalType={rentalType}
-                setRentalType={setRentalType}
-                formData={formData}
-                setFormData={setFormData}
-                setRentalTypeInForm={(type) => {
-                  setFormData((prev) => ({ ...prev, rentalType: type }));
-                }}
-                fieldErrors={fieldErrors}
-                setFieldErrors={setFieldErrors}
-              />
+              <div className="border border-gray-200 rounded-lg p-6 bg-white">
+                <PriceSection
+                  listingType={formData.listingType}
+                  rentalType={rentalType}
+                  setRentalType={setRentalType}
+                  formData={formData}
+                  setFormData={setFormData}
+                  setRentalTypeInForm={(type) => {
+                    setFormData((prev) => ({ ...prev, rentalType: type }));
+                  }}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                />
+              </div>
 
               {/* Contact Information */}
-              <ContactSection
-                loggedIn={loggedIn}
-                currentUser={currentUser}
-                ownerType={ownerType}
-                setOwnerType={(type) => {
-                  setOwnerType(type);
-                  setFormData((prev) => ({ ...prev, ownerType: type || undefined }));
-                }}
-                formData={formData}
-                setFormData={setFormData}
-                fieldErrors={fieldErrors}
-                setFieldErrors={setFieldErrors}
-              />
+              <div className="border border-gray-200 rounded-lg p-6 bg-white">
+                <ContactSection
+                  loggedIn={loggedIn}
+                  currentUser={currentUser}
+                  ownerType={ownerType}
+                  setOwnerType={(type) => {
+                    setOwnerType(type);
+                    setFormData((prev) => ({ ...prev, ownerType: type || undefined }));
+                  }}
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                />
+              </div>
             </div>
 
             {/* Submit Button */}
-            <div className="flex gap-4 pt-8 border-t-2 border-gray-200 mt-8">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.back()}
-                className="px-8 py-3"
-                size="lg"
-              >
-                Ləğv et
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={loading}
-                isLoading={loading}
-                className="flex-1 px-8 py-3"
-                size="lg"
-              >
-                {loading ? 'Yüklənir...' : 'Davam etmək'}
-              </Button>
+            <div className="border border-gray-200 rounded-lg p-6 bg-white mt-6">
+              <div className="flex gap-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.back()}
+                  className="px-8 py-3"
+                  size="lg"
+                >
+                  Ləğv et
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={loading}
+                  isLoading={loading}
+                  className="flex-1 px-8 py-3"
+                  size="lg"
+                >
+                  {loading ? 'Yüklənir...' : 'Davam etmək'}
+                </Button>
+              </div>
             </div>
           </form>
         )}

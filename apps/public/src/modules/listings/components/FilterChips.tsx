@@ -30,11 +30,12 @@ const formatPrice = (price: number): string => {
 const getCategoryLabel = (filter: FilterState): string | null => {
   if (!filter.propertyCategory) return null;
   
-  // Don't show "Mənzil" as it's the default category (APARTMENTS without buildingType or commercialType)
+  // bina.az style: NEW_CONSTRUCTION and APARTMENTS are separate categories
+  // Don't show chip if it's the default (no specific category selected)
   if (filter.propertyCategory === PropertyCategory.APARTMENTS && 
-      !filter.buildingType && 
       !filter.commercialType) {
-    return null; // Default Mənzil - don't show as a chip
+    // Show "Köhnə tikili" as a chip since it's a specific selection
+    return 'Köhnə tikili';
   }
   
   const category = PROPERTY_CATEGORY_OPTIONS.find(
@@ -43,12 +44,6 @@ const getCategoryLabel = (filter: FilterState): string | null => {
   );
   
   if (category) {
-    if (filter.buildingType === 'new' && filter.propertyCategory === PropertyCategory.APARTMENTS) {
-      return 'Yeni tikili';
-    }
-    if (filter.buildingType === 'old' && filter.propertyCategory === PropertyCategory.APARTMENTS) {
-      return 'Köhnə tikili';
-    }
     return category.label;
   }
   

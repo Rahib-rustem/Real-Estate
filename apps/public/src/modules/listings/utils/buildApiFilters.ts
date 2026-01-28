@@ -6,7 +6,8 @@ export const buildApiFilters = (
   filter: FilterState,
   listingTypeFilter: 'sale' | 'rent' | null,
   page: number,
-  excludePromoted?: boolean
+  excludePromoted?: boolean,
+  onlyPromoted?: boolean
 ) => {
   // Get numeric rooms only (filter out '5+')
   const numericRooms = filter.rooms?.filter((r): r is number => typeof r === 'number') || [];
@@ -15,6 +16,8 @@ export const buildApiFilters = (
   const apiFilters: any = {
     page,
     limit: ITEMS_PER_PAGE,
+   
+    // No buildingType needed - it's handled by propertyCategory
     propertyCategory: filter.propertyCategory || undefined,
     minPrice: filter.minPrice !== undefined && filter.minPrice !== null ? filter.minPrice : undefined,
     maxPrice: filter.maxPrice !== undefined && filter.maxPrice !== null ? filter.maxPrice : undefined,
@@ -25,8 +28,6 @@ export const buildApiFilters = (
     sortOrder: filter.sortOrder,
     // Only send listingType if user explicitly selected a tab
     listingType: listingTypeFilter ? (listingTypeFilter === 'sale' ? ListingType.SALE : ListingType.RENT) : undefined,
-    // Add buildingType filter
-    buildingType: filter.buildingType || undefined,
     // Handle room count: single value or multiple
     // If single numeric room, use roomCount
     roomCount: numericRooms.length === 1 && !hasFivePlus ? numericRooms[0] : undefined,
@@ -45,12 +46,14 @@ export const buildApiFilters = (
     hasMortgage: filter.hasMortgage || undefined,
     rentalType: filter.rentalType || undefined,
     officeType: filter.officeType || undefined,
+    commercialType: filter.commercialType || undefined, // Send commercialType for filtering Ofis, Qaraj, Obyekt
     excludeFirstFloor: filter.excludeFirstFloor || undefined,
     excludeTopFloor: filter.excludeTopFloor || undefined,
     onlyTopFloor: filter.onlyTopFloor || undefined,
     onlyDevelopers: filter.onlyDevelopers || undefined,
     listingId: filter.listingId,
     excludePromoted: excludePromoted || undefined,
+    onlyPromoted: onlyPromoted || undefined, // bina.az: Default (no filters) shows only promoted
     metroStationIds: filter.metroStationIds && filter.metroStationIds.length > 0 ? filter.metroStationIds : undefined,
     landmarkIds: filter.landmarkIds && filter.landmarkIds.length > 0 ? filter.landmarkIds : undefined,
   };
@@ -85,6 +88,15 @@ export const buildApiFilters = (
     console.log('[buildApiFilters] Renovation filter:', {
       renovationStatus: apiFilters.renovationStatus,
       filterStateRenovation: filter.renovation
+    });
+  }
+
+  // Debug logging for commercial type filter
+  if (apiFilters.commercialType !== undefined) {
+    console.log('[buildApiFilters] Commercial type filter:', {
+      commercialType: apiFilters.commercialType,
+      propertyCategory: apiFilters.propertyCategory,
+      filterState: { commercialType: filter.commercialType, propertyCategory: filter.propertyCategory }
     });
   }
 

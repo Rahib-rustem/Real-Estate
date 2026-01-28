@@ -41,7 +41,7 @@ export function ContactSection({
   const isPhoneReadOnly = loggedIn && currentUser?.mobileNumber;
 
   return (
-    <div className="border-t-2 border-gray-100 pt-6">
+    <div>
       <h3 className="text-lg font-bold text-gray-900 mb-6">
         Əlaqə məlumatları <span className="text-error-500">*</span>
       </h3>

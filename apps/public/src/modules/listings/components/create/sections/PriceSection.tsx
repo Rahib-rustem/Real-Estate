@@ -38,7 +38,7 @@ export function PriceSection({
   const characterCount = 3000 - (formData.additionalInfo?.length || 0);
 
   return (
-    <div className="border-t-2 border-gray-100 pt-6">
+    <div>
       <h3 className="text-lg font-bold text-gray-900 mb-6">Qiymət və məlumat *</h3>
       <Stack gap={6}>
         {/* Additional Information */}

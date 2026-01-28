@@ -24,7 +24,7 @@ export function useHomeListings(
     loadListings,
     listingsLoadedRef,
     isInitialFilterSetRef: listingsInitialFilterRef,
-  } = useListings(filter, listingTypeFilter, hasFilters);
+  } = useListings(filter, listingTypeFilter, hasFilters, false);
   
   // Client-side filtering for refinement
   // EXACT SAME LOGIC as in HomeView

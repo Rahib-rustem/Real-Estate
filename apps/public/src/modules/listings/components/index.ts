@@ -7,4 +7,5 @@ export { ListingGrid } from './ListingGrid';
 export { AdvancedFilters } from './AdvancedFilters';
 export { FilteredVIPSection } from './FilteredVIPSection';
 export { FilteredPremiumSection } from './FilteredPremiumSection';
+export { FilteredRegularSection } from './FilteredRegularSection';
 

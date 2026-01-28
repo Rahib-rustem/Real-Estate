@@ -7,14 +7,14 @@ export const DEFAULT_FILTERS: FilterState = {
   search: '',
   cities: [], // Will be set to Bakı after cities load
   listingType: 'sale', // Default: Alış
-  propertyCategory: PropertyCategory.APARTMENTS, // Default: Mənzil
+  propertyCategory: null, // Default: Mənzil (null = show both old and new apartments, like bina.az)
   commercialType: null,
-  buildingType: null, // Both Yeni tikili and Köhnə tikili together (no filter)
+  buildingType: null, // bina.az style: Not used - categories are separate
   officeType: null,
   minPrice: undefined,
   maxPrice: undefined,
   rooms: [],
-  sortBy: 'createdAt',
+  sortBy: 'publishedAt', // Default: most recently published first (bina.az behavior)
   sortOrder: 'desc',
   district: undefined,
   hasTitleDeed: false,
@@ -37,9 +37,9 @@ export const DEFAULT_FILTERS: FilterState = {
 export const ROOM_OPTIONS = [1, 2, 3, 4];
 
 export const PROPERTY_CATEGORY_OPTIONS = [
-  { label: 'Mənzil', value: PropertyCategory.APARTMENTS, isMain: true, commercialType: null, buildingType: null },
-  { label: 'Yeni tikili', value: PropertyCategory.APARTMENTS, isSub: true, commercialType: null, buildingType: 'new' as const },
-  { label: 'Köhnə tikili', value: PropertyCategory.APARTMENTS, isSub: true, commercialType: null, buildingType: 'old' as const },
+  { label: 'Mənzil', value: null, isMain: true, isParent: true, commercialType: null, buildingType: null }, // null = default (shows both old and new)
+  { label: 'Yeni tikili', value: PropertyCategory.NEW_CONSTRUCTION, isMain: false, isSub: true, parentValue: null, commercialType: null, buildingType: null },
+  { label: 'Köhnə tikili', value: PropertyCategory.APARTMENTS, isMain: false, isSub: true, parentValue: null, commercialType: null, buildingType: null },
   { label: 'Həyət evi/bağ evi', value: PropertyCategory.HOUSES, isMain: true, commercialType: null, buildingType: null },
   { label: 'Ofis', value: PropertyCategory.COMMERCIAL, isMain: true, commercialType: 'office' as const, buildingType: null },
   { label: 'Qaraj', value: PropertyCategory.COMMERCIAL, isMain: true, commercialType: 'garage' as const, buildingType: null },

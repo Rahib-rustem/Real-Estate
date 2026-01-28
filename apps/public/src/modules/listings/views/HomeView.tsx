@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, Suspense, lazy } from 'react';
 import { usePathname } from 'next/navigation';
+import { PropertyCategory } from '@apartments/shared';
 import { getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';
 import { useUrlSync, useLocations } from '../hooks';
 import { useHomeFilters, useHomeUI, useHomeListings, useHomeEffects } from '../hooks/home';
@@ -14,6 +15,7 @@ import { QuickCategoryButtons } from '../components/QuickCategoryButtons';
 // Lazy load heavy components for better initial load performance
 const FilteredVIPSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredVIPSection })));
 const FilteredPremiumSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredPremiumSection })));
+const FilteredRegularSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredRegularSection })));
 
 export default function HomeView() {
   const pathname = usePathname();
@@ -132,7 +134,9 @@ export default function HomeView() {
           if (filterState.filter.district) count++;
           if (filterState.filter.minPrice !== undefined || filterState.filter.maxPrice !== undefined) count++;
           if (filterState.filter.rooms && filterState.filter.rooms.length > 0) count++;
-          if (filterState.filter.buildingType) count++;
+        
+          // Count any specific category selection (not null/default "Mənzil")
+          if (filterState.filter.propertyCategory !== null && filterState.filter.propertyCategory !== undefined) count++;
           if (filterState.filter.commercialType) count++;
           if (filterState.filter.hasTitleDeed) count++;
           if (filterState.filter.hasMortgage) count++;
@@ -167,8 +171,8 @@ export default function HomeView() {
         landmarks={landmarks}
       />
 
-      {/* Homepage Sections - Show only when no filters are active */}
-      {!filterState.hasFilters && (
+      {/* Homepage Sections - Show only on home page (/) when no filters are active */}
+      {pathname === '/' && !filterState.hasFilters && (
         <>
           <ResidentialComplexes />
           <AgencyListings />
@@ -177,7 +181,7 @@ export default function HomeView() {
         </>
       )}
 
-      {/* Filtered Sections - Show when filters are active */}
+      {/* Filtered Sections - Show when filters are active (category, price, etc.) */}
       {filterState.hasFilters && (
         <>
           <Suspense fallback={null}>
@@ -188,6 +192,12 @@ export default function HomeView() {
           </Suspense>
           <Suspense fallback={null}>
             <FilteredPremiumSection 
+              filter={filterState.filter} 
+              listingTypeFilter={filterState.listingTypeFilter} 
+            />
+          </Suspense>
+          <Suspense fallback={null}>
+            <FilteredRegularSection 
               filter={filterState.filter} 
               listingTypeFilter={filterState.listingTypeFilter} 
             />

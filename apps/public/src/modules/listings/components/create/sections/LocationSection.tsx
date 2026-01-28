@@ -54,7 +54,7 @@ export function LocationSection({
     }
   };
   return (
-    <div className="border-t-2 border-gray-100 pt-6">
+    <div>
       <h3 className="text-lg font-bold text-gray-900 mb-6">Yerləşmə *</h3>
       <Stack gap={4}>
         {/* City */}

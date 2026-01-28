@@ -321,12 +321,13 @@ export const AdvancedFilters = ({
             </div>
           </div>
 
-          {/* Əmlakın növü */}
+          {/* Əmlakın növü - bina.az style: Yeni tikili and Köhnə tikili are separate categories */}
           <div>
             <label className="block text-sm font-semibold text-primary-800 mb-2">Əmlakın növü</label>
             <div className="flex flex-wrap gap-2">
               {[
-                { label: 'Mənzil', value: PropertyCategory.APARTMENTS, commercialType: null },
+                { label: 'Yeni tikili', value: PropertyCategory.NEW_CONSTRUCTION, commercialType: null },
+                { label: 'Köhnə tikili', value: PropertyCategory.APARTMENTS, commercialType: null },
                 { label: 'Həyət evi/Bağ evi', value: PropertyCategory.HOUSES, commercialType: null },
                 { label: 'Ofis', value: PropertyCategory.COMMERCIAL, commercialType: 'office' as const },
                 { label: 'Qaraj', value: PropertyCategory.COMMERCIAL, commercialType: 'garage' as const },
@@ -342,7 +343,7 @@ export const AdvancedFilters = ({
                       ...p, 
                       propertyCategory: item.value, 
                       commercialType: item.commercialType,
-                      buildingType: null,
+                      buildingType: null, // Remove buildingType - not needed with bina.az style
                       officeType: null,
                     }))}
                     className={`px-4 py-2 rounded-lg border font-semibold ${
@@ -355,31 +356,6 @@ export const AdvancedFilters = ({
               })}
             </div>
           </div>
-
-          {/* Tikilinin növü - Only for Mənzil */}
-          {filter.propertyCategory === PropertyCategory.APARTMENTS && (
-            <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Tikilinin növü</label>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setFilter((p) => ({ ...p, buildingType: p.buildingType === 'new' ? null : 'new' }))}
-                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
-                    filter.buildingType === 'new' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  }`}
-                >
-                  Yeni tikili
-                </button>
-                <button
-                  onClick={() => setFilter((p) => ({ ...p, buildingType: p.buildingType === 'old' ? null : 'old' }))}
-                  className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
-                    filter.buildingType === 'old' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
-                  }`}
-                >
-                  Köhnə tikili
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Ofis növü - Only for Ofis */}
           {filter.commercialType === 'office' && (
