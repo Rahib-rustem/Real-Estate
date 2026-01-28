@@ -727,18 +727,12 @@ export class ListingsService {
 
   async findAll(filters: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
     try {
-      // Debug logging for filters
-      console.log('[ListingsService.findAll] Received filters:', {
-        propertyCategory: filters.propertyCategory,
-        commercialType: filters.commercialType,
-        officeType: filters.officeType,
-        listingType: filters.listingType,
-        cities: filters.cities,
-      });
-      
       const page = filters.page || 1;
       const limit = Math.min(filters.limit || 20, 100);
       const skip = (page - 1) * limit;
+      // Parse vippedOnly boolean (can come as string from query params)
+      // Type assertion needed until shared package types are fully synced
+      const vippedOnly = ((filters as any).vippedOnly === true || (filters as any).vippedOnly === 'true');
 
       const queryBuilder = this.listingsRepository
         .createQueryBuilder('listing')
@@ -1091,8 +1085,9 @@ export class ListingsService {
 
       // bina.az behavior: Default (no filters) shows only promoted listings
       // When onlyPromoted=true, show only listings with active promotions (VIP, Premium, Highlight)
+      // BUT: Skip this if vippedOnly is set (vippedOnly takes precedence and excludes Highlight)
       // BUT: If there are no promoted listings, fall back to showing all listings
-      if (filters.onlyPromoted) {
+      if (filters.onlyPromoted && !vippedOnly) {
         // First, check if there are any promoted listings
         // We'll apply the filter, but if results are empty, the frontend can handle fallback
         // For now, we'll use a LEFT JOIN approach that allows fallback
@@ -1111,15 +1106,50 @@ export class ListingsService {
       }
 
       // Exclude promoted listings if flag is set (for separate sections display)
+      // Includes all promotion types: VIP (top_placement), Premium (featured), and Highlight
       if (filters.excludePromoted) {
         queryBuilder.andWhere(
           `NOT EXISTS (
-            SELECT 1 FROM promotions 
-            WHERE promotions.listing_id = listing.id 
+            SELECT 1 FROM promotions
+            WHERE promotions.listing_id = listing.id
             AND promotions.status = 'active'
             AND promotions.start_at < NOW()
             AND promotions.end_at > NOW()
-            AND promotions.type IN ('top_placement', 'featured')
+            AND promotions.type IN ('top_placement', 'featured', 'highlight')
+          )`,
+        );
+      }
+
+      // Filter by specific promotion type (for filtered VIP/Premium sections)
+      // This allows efficient server-side filtering instead of client-side filtering
+      // Type assertion needed until shared package types are fully synced
+      const promotionType = (filters as any).promotionType as PromotionType | undefined;
+      if (promotionType) {
+        queryBuilder.andWhere(
+          `EXISTS (
+            SELECT 1 FROM promotions
+            WHERE promotions.listing_id = listing.id
+            AND promotions.status = 'active'
+            AND promotions.start_at < NOW()
+            AND promotions.end_at > NOW()
+            AND promotions.type = :promotionType
+          )`,
+          { promotionType },
+        );
+      }
+
+      // bina.az /items/vipped style: ONLY VIP + Premium listings (no Highlight, no regular)
+      // This filter ensures ONLY listings with active VIP (top_placement) or Premium (featured) promotions
+      if (vippedOnly) {
+        queryBuilder.andWhere(
+          `EXISTS (
+            SELECT 1 
+            FROM promotions vip_promo
+            WHERE vip_promo.listing_id = listing.id
+            AND vip_promo.status = 'active'
+            AND vip_promo.start_at < NOW()
+            AND vip_promo.end_at > NOW()
+            AND vip_promo.type IN ('top_placement', 'featured')
           )`,
         );
       }
@@ -1159,28 +1189,52 @@ export class ListingsService {
           'promotion_priority',
         );
 
-      // Sorting - First by promotion priority, then by publishedAt (most recent first)
-      // bina.az behavior: Promoted listings at top, then regular listings by most recently published
-      const sortBy = filters.sortBy || 'publishedAt'; // Default: most recently published first
+      // Sorting - First by promotion priority, then by user-selected sort
+      // bina.az behavior: Promoted listings at top, then regular listings by selected sort
+      const sortBy: 'price' | 'createdAt' | 'publishedAt' | 'updatedAt' | 'area' = filters.sortBy || 'publishedAt'; // Default: most recently published first
       const sortOrder = filters.sortOrder || 'desc';
-      
-      // Order: 1) Promoted listings first (by priority), 2) Then by publishedAt DESC (most recent first)
-      // Note: NULL publishedAt values will appear last in DESC order (which is fine)
-      queryBuilder
-        .orderBy('promotion_priority', 'ASC') // Lower number = higher priority (VIP first)
-        .addOrderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
+
+      // Order: 1) Promoted listings first (by priority), 2) Then by user-selected sort
+      queryBuilder.orderBy('promotion_priority', 'ASC'); // Lower number = higher priority (VIP first)
+
+      // Handle different sort fields - some are in JSONB propertyDetails
+      if (sortBy === 'area') {
+        // Area is stored in property_details JSONB - cast to numeric for proper sorting
+        queryBuilder.addOrderBy(
+          `CAST(listing.property_details->>'area' AS DECIMAL)`,
+          sortOrder.toUpperCase() as 'ASC' | 'DESC',
+        );
+      } else {
+        // Regular column sorting (price, publishedAt, createdAt, updatedAt)
+        queryBuilder.addOrderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');
+      }
 
       // Pagination
       queryBuilder.skip(skip).take(limit);
 
       const [listings, total] = await queryBuilder.getManyAndCount();
 
+      // CRITICAL SAFETY CHECK: If vippedOnly is true, ensure ONLY VIP and Premium listings are returned
+      // This double-checks the SQL filter and removes any regular/Highlight listings that slip through
+      let filteredListings = listings;
+      if (vippedOnly) {
+        filteredListings = listings.filter(listing => {
+          // Must have at least one active VIP (top_placement) or Premium (featured) promotion
+          return listing.promotions?.some(p => 
+            p.status === 'active' && 
+            new Date(p.startAt) < new Date() && 
+            new Date(p.endAt) > new Date() &&
+            (p.type === 'top_placement' || p.type === 'featured')
+          ) ?? false;
+        });
+      }
+
       return {
-        data: await Promise.all(listings.map((listing) => this.toResponse(listing))),
-        total,
+        data: await Promise.all(filteredListings.map((listing) => this.toResponse(listing))),
+        total: vippedOnly ? filteredListings.length : total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit),
+        totalPages: Math.ceil((vippedOnly ? filteredListings.length : total) / limit),
       };
     } catch (error: any) {
       console.error('Error in findAll:', error);

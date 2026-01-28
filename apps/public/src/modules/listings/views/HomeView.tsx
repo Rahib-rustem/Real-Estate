@@ -6,15 +6,15 @@ import { PropertyCategory } from '@apartments/shared';
 import { getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';
 import { useUrlSync, useLocations } from '../hooks';
 import { useHomeFilters, useHomeUI, useHomeListings, useHomeEffects } from '../hooks/home';
-import { FilterBar, ListingGridContainer, FilterModalsContainer } from '../components/home';
-import { ResidentialComplexes, VIPListings, PremiumListings, AgencyListings } from '@/modules/homepage/components';
+import { FilterBar, FilterModalsContainer } from '../components/home';
+import { ResidentialComplexes, AgencyListings } from '@/modules/homepage/components';
 import { FilterChips } from '../components';
 import { SortDropdown } from '../components/FilterDropdowns';
 import { QuickCategoryButtons } from '../components/QuickCategoryButtons';
 
-// Lazy load heavy components for better initial load performance
+// Lazy load heavy components for better initial load performance (bina.az style)
+const PremiumListings = lazy(() => import('@/modules/homepage/components').then(mod => ({ default: mod.PremiumListings })));
 const FilteredVIPSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredVIPSection })));
-const FilteredPremiumSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredPremiumSection })));
 const FilteredRegularSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredRegularSection })));
 
 export default function HomeView() {
@@ -172,40 +172,39 @@ export default function HomeView() {
       />
 
       {/* Homepage Sections - Show only on home page (/) when no filters are active */}
+      {/* bina.az style: Homepage shows ONLY Premium/FEATURED listings (not VIP, not Featured, not regular) */}
       {pathname === '/' && !filterState.hasFilters && (
         <>
           <ResidentialComplexes />
           <AgencyListings />
-          <VIPListings />
-          <PremiumListings />
+          <Suspense fallback={null}>
+            <PremiumListings />
+          </Suspense>
         </>
       )}
 
       {/* Filtered Sections - Show when filters are active (category, price, etc.) */}
+      {/* bina.az style: One "VIP Elanlar" section with VIP+Premium mixed, then "Elanlar" section */}
       {filterState.hasFilters && (
         <>
           <Suspense fallback={null}>
-            <FilteredVIPSection 
-              filter={filterState.filter} 
-              listingTypeFilter={filterState.listingTypeFilter} 
+            <FilteredVIPSection
+              filter={filterState.filter}
+              listingTypeFilter={filterState.listingTypeFilter}
             />
           </Suspense>
           <Suspense fallback={null}>
-            <FilteredPremiumSection 
-              filter={filterState.filter} 
-              listingTypeFilter={filterState.listingTypeFilter} 
-            />
-          </Suspense>
-          <Suspense fallback={null}>
-            <FilteredRegularSection 
-              filter={filterState.filter} 
-              listingTypeFilter={filterState.listingTypeFilter} 
+            <FilteredRegularSection
+              filter={filterState.filter}
+              listingTypeFilter={filterState.listingTypeFilter}
             />
           </Suspense>
         </>
       )}
 
-      {/* Results Count, Sort, and View Toggle */}
+      {/* Results Count, Sort, and View Toggle - Only shown on filter pages (NOT homepage) */}
+      {/* Homepage shows only Premium Elanlar, filter pages show VIP + Regular sections */}
+      {filterState.hasFilters && pathname !== '/' && (
       <div className="bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
           <div className="flex items-center justify-between">
@@ -273,19 +272,7 @@ export default function HomeView() {
           </div>
         </div>
       </div>
-
-      <ListingGridContainer
-        listings={listingsState.listings}
-        loading={listingsState.loading}
-        loadingMore={listingsState.loadingMore}
-        error={listingsState.error}
-        hasMore={listingsState.hasMore}
-        currentPage={listingsState.currentPage}
-        totalPages={listingsState.totalPages}
-        totalCount={listingsState.totalCount}
-        onLoadMore={listingsState.handleLoadMore}
-        viewMode={viewMode}
-      />
+      )}
       
       <FilterModalsContainer
         filter={filterState.filter}

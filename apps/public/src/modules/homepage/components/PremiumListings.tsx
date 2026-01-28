@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import Link from 'next/link';
 import { getPremiumListings } from '@/shared/libs/api';
 import { ListingResponse } from '@apartments/shared';
 import { ListingCard } from '@/shared/components/listings';
@@ -67,15 +66,6 @@ export function PremiumListings() {
           <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-premium-start to-premium-end bg-clip-text text-transparent min-w-0 truncate">
             Premium Elanlar
           </h2>
-          <Link
-            href="/listings?promotion=premium"
-            className="flex-shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-premium-text hover:text-premium-start font-semibold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-premium-start focus:ring-offset-2 rounded"
-          >
-            Daha çox
-            <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </Link>
         </div>
         <div className="h-1 w-20 rounded-full bg-gradient-premium mb-4 sm:mb-5" />
 

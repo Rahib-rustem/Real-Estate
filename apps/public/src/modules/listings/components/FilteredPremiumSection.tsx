@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { getListings } from '@/shared/libs/api';
-import { ListingResponse, ListingFilters } from '@apartments/shared';
+import { ListingResponse, ListingFilters, PromotionType } from '@apartments/shared';
 import { ListingCard } from '@/shared/components/listings';
 import { buildApiFilters } from '../utils/buildApiFilters';
 import { FilterState } from '../types';
@@ -15,7 +15,8 @@ interface FilteredPremiumSectionProps {
 
 /**
  * FilteredPremiumSection Component
- * Displays Premium listings that match current search filters
+ * Displays Premium listings (FEATURED) that match current search filters
+ * Uses server-side filtering via promotionType parameter for efficiency
  * Only shown when filters are applied (homepage with filters)
  * Responsive grid: xs 2, sm 3, md 4, lg 4
  */
@@ -31,21 +32,14 @@ export function FilteredPremiumSection({ filter, listingTypeFilter }: FilteredPr
     async function loadPremiumListings() {
       try {
         setLoading(true);
+        // Use server-side filtering with promotionType parameter
         const apiFilters: ListingFilters = {
-          ...buildApiFilters(filter, listingTypeFilter, 1),
+          ...buildApiFilters(filter, listingTypeFilter, 1, false, false, PromotionType.FEATURED),
           limit: 8,
         };
         const response = await getListings(apiFilters);
-        const premiumListings = response.data.filter((listing) =>
-          listing.promotions?.some(
-            (promo) =>
-              promo.type === 'featured' &&
-              promo.status === 'active' &&
-              new Date(promo.startAt) < new Date() &&
-              new Date(promo.endAt) > new Date()
-          )
-        );
-        setListings(premiumListings.slice(0, 8));
+        // No client-side filtering needed - server returns only Premium listings
+        setListings(response.data.slice(0, 8));
       } catch (error) {
         console.error('Failed to load Premium listings:', error);
         setListings([]);

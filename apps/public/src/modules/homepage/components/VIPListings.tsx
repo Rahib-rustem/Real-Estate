@@ -2,14 +2,15 @@
 
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
-import { getVIPListings } from '@/shared/libs/api';
+import { getVIPListings, getPremiumListings } from '@/shared/libs/api';
 import { ListingResponse } from '@apartments/shared';
 import { ListingCard } from '@/shared/components/listings';
 
 /**
- * VIPListings Component
- * Displays VIP listings (TOP_PLACEMENT promotions) on homepage.
- * Responsive grid: xs 1, sm 3, md 4, lg 4.
+ * VIPListings Component (bina.az style)
+ * Displays "VIP Elanlar" section with VIP (TOP_PLACEMENT) + Premium (FEATURED) listings MIXED together.
+ * This matches bina.az behavior where VIP section shows both VIP and Premium listings combined.
+ * Responsive grid: xs 2, sm 3, md 4, lg 4.
  */
 export function VIPListings() {
   const [listings, setListings] = useState<ListingResponse[]>([]);
@@ -23,8 +24,30 @@ export function VIPListings() {
     async function load() {
       try {
         setLoading(true);
-        const data = await getVIPListings(12);
-        setListings(data);
+        // Fetch both VIP and Premium listings and mix them together (bina.az style)
+        const [vipData, premiumData] = await Promise.all([
+          getVIPListings(8),
+          getPremiumListings(8),
+        ]);
+
+        // Mix VIP and Premium listings, remove duplicates, limit to 12
+        const seenIds = new Set<string>();
+        const mixedListings: ListingResponse[] = [];
+
+        // Interleave VIP and Premium for mixed display
+        const maxLength = Math.max(vipData.length, premiumData.length);
+        for (let i = 0; i < maxLength && mixedListings.length < 12; i++) {
+          if (i < vipData.length && !seenIds.has(vipData[i].id)) {
+            seenIds.add(vipData[i].id);
+            mixedListings.push(vipData[i]);
+          }
+          if (i < premiumData.length && !seenIds.has(premiumData[i].id) && mixedListings.length < 12) {
+            seenIds.add(premiumData[i].id);
+            mixedListings.push(premiumData[i]);
+          }
+        }
+
+        setListings(mixedListings);
       } catch (e) {
         console.error('Failed to load VIP listings:', e);
       } finally {

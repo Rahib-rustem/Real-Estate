@@ -1,4 +1,4 @@
-import { ListingType } from '@apartments/shared';
+import { ListingType, PromotionType } from '@apartments/shared';
 import { FilterState } from '../types';
 import { ITEMS_PER_PAGE } from '../constants';
 
@@ -7,7 +7,8 @@ export const buildApiFilters = (
   listingTypeFilter: 'sale' | 'rent' | null,
   page: number,
   excludePromoted?: boolean,
-  onlyPromoted?: boolean
+  onlyPromoted?: boolean,
+  promotionType?: PromotionType
 ) => {
   // Get numeric rooms only (filter out '5+')
   const numericRooms = filter.rooms?.filter((r): r is number => typeof r === 'number') || [];
@@ -54,6 +55,7 @@ export const buildApiFilters = (
     listingId: filter.listingId,
     excludePromoted: excludePromoted || undefined,
     onlyPromoted: onlyPromoted || undefined, // bina.az: Default (no filters) shows only promoted
+    promotionType: promotionType || undefined, // Filter by specific promotion type (VIP, Premium, Highlight)
     metroStationIds: filter.metroStationIds && filter.metroStationIds.length > 0 ? filter.metroStationIds : undefined,
     landmarkIds: filter.landmarkIds && filter.landmarkIds.length > 0 ? filter.landmarkIds : undefined,
   };

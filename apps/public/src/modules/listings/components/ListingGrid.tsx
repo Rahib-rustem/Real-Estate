@@ -17,6 +17,7 @@ interface ListingGridProps {
   onLoadMore: () => void;
   excludePromoted?: boolean; // Exclude VIP/Premium listings when shown in separate sections
   viewMode?: 'grid' | 'list'; // Grid or list view
+  showTitle?: boolean; // Show/hide the "Bütün Elanlar" title
 }
 
 export const ListingGrid = ({
@@ -31,6 +32,7 @@ export const ListingGrid = ({
   onLoadMore,
   excludePromoted = false,
   viewMode = 'grid',
+  showTitle = true,
 }: ListingGridProps) => {
   const { t } = useI18n();
 
@@ -56,7 +58,7 @@ export const ListingGrid = ({
     : listings;
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-0">
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-lg mb-6">
           Elanlar yüklənərkən xəta baş verdi
@@ -97,11 +99,13 @@ export const ListingGrid = ({
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold text-primary-900">
-              {t('listings.allListings') || 'Bütün Elanlar'}
-            </h2>
-          </div>
+          {showTitle && (
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-primary-900">
+                {t('listings.allListings') || 'Bütün Elanlar'}
+              </h2>
+            </div>
+          )}
 
           <div className={
             viewMode === 'grid'

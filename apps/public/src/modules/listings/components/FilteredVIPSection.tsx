@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { getListings } from '@/shared/libs/api';
-import { ListingResponse, ListingFilters } from '@apartments/shared';
+import { ListingResponse, ListingFilters, PromotionType } from '@apartments/shared';
 import { ListingCard } from '@/shared/components/listings';
 import { buildApiFilters } from '../utils/buildApiFilters';
 import { FilterState } from '../types';
@@ -14,8 +14,10 @@ interface FilteredVIPSectionProps {
 }
 
 /**
- * FilteredVIPSection Component
- * Displays VIP listings that match current search filters
+ * FilteredVIPSection Component (bina.az style)
+ * Displays "VIP Elanlar" with VIP (TOP_PLACEMENT) + Premium (FEATURED) listings MIXED together.
+ * This matches bina.az behavior where VIP section shows both VIP and Premium combined.
+ * Uses server-side filtering via promotionType parameter for efficiency.
  * Only shown when filters are applied (homepage with filters)
  * Responsive grid: xs 2, sm 3, md 4, lg 4
  */
@@ -31,21 +33,39 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
     async function loadVIPListings() {
       try {
         setLoading(true);
-        const apiFilters: ListingFilters = {
-          ...buildApiFilters(filter, listingTypeFilter, 1),
-          limit: 8,
+        // Fetch both VIP and Premium listings with filters applied (bina.az style)
+        const vipFilters: ListingFilters = {
+          ...buildApiFilters(filter, listingTypeFilter, 1, false, false, PromotionType.TOP_PLACEMENT),
+          limit: 6,
         };
-        const response = await getListings(apiFilters);
-        const vipListings = response.data.filter((listing) =>
-          listing.promotions?.some(
-            (promo) =>
-              promo.type === 'top_placement' &&
-              promo.status === 'active' &&
-              new Date(promo.startAt) < new Date() &&
-              new Date(promo.endAt) > new Date()
-          )
-        );
-        setListings(vipListings.slice(0, 8));
+        const premiumFilters: ListingFilters = {
+          ...buildApiFilters(filter, listingTypeFilter, 1, false, false, PromotionType.FEATURED),
+          limit: 6,
+        };
+
+        const [vipResponse, premiumResponse] = await Promise.all([
+          getListings(vipFilters),
+          getListings(premiumFilters),
+        ]);
+
+        // Mix VIP and Premium listings, remove duplicates, limit to 8
+        const seenIds = new Set<string>();
+        const mixedListings: ListingResponse[] = [];
+
+        // Interleave VIP and Premium for mixed display
+        const maxLength = Math.max(vipResponse.data.length, premiumResponse.data.length);
+        for (let i = 0; i < maxLength && mixedListings.length < 8; i++) {
+          if (i < vipResponse.data.length && !seenIds.has(vipResponse.data[i].id)) {
+            seenIds.add(vipResponse.data[i].id);
+            mixedListings.push(vipResponse.data[i]);
+          }
+          if (i < premiumResponse.data.length && !seenIds.has(premiumResponse.data[i].id) && mixedListings.length < 8) {
+            seenIds.add(premiumResponse.data[i].id);
+            mixedListings.push(premiumResponse.data[i]);
+          }
+        }
+
+        setListings(mixedListings);
       } catch (error) {
         console.error('Failed to load VIP listings:', error);
         setListings([]);
@@ -59,9 +79,9 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
 
   if (loading) {
     return (
-      <section className="py-4 sm:py-5 bg-gray-50">
+      <section className="py-2 sm:py-3 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-3">
             <div className="h-7 w-32 bg-gray-200 rounded animate-pulse" />
             <div className="h-6 w-20 bg-gray-200 rounded animate-pulse" />
           </div>
@@ -87,25 +107,24 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
   }
 
   const viewMoreParams = new URLSearchParams();
-  viewMoreParams.set('promotion', 'vip');
   if (filter.cities && filter.cities.length > 0) {
     filter.cities.forEach((city) => viewMoreParams.append('cities', city));
   }
   if (filter.district) viewMoreParams.set('district', filter.district);
-  if (filter.minPrice) viewMoreParams.set('minPrice', filter.minPrice.toString());
-  if (filter.maxPrice) viewMoreParams.set('maxPrice', filter.maxPrice.toString());
+  if (filter.minPrice != null) viewMoreParams.set('minPrice', filter.minPrice.toString());
+  if (filter.maxPrice != null) viewMoreParams.set('maxPrice', filter.maxPrice.toString());
   if (listingTypeFilter) viewMoreParams.set('listingType', listingTypeFilter);
   if (filter.propertyCategory) viewMoreParams.set('propertyCategory', filter.propertyCategory);
 
   return (
-    <section className="py-4 sm:py-5 bg-gray-50 border-b border-gray-200">
+    <section className="py-2 sm:py-3 bg-gray-50 border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-row items-center justify-between gap-3 mb-6">
+        <div className="flex flex-row items-center justify-between gap-3 mb-3">
           <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-vip-start to-vip-end bg-clip-text text-transparent min-w-0 truncate">
             VIP Elanlar
           </h2>
           <Link
-            href={`/listings?${viewMoreParams.toString()}`}
+            href={`/items/vipped${viewMoreParams.toString() ? `?${viewMoreParams.toString()}` : ''}`}
             className="flex-shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-vip-text hover:text-vip-start font-semibold text-sm transition-colors"
           >
             Daha çox
@@ -114,7 +133,6 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
             </svg>
           </Link>
         </div>
-        <div className="h-1 w-20 rounded-full bg-gradient-vip mb-6" />
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
           {listings.map((listing) => (
             <div key={listing.id} className="w-full min-w-0 h-full">

@@ -330,7 +330,7 @@ export interface ListingFilters {
   ownerId?: string;
   page?: number;
   limit?: number;
-  sortBy?: 'price' | 'createdAt' | 'publishedAt';
+  sortBy?: 'price' | 'createdAt' | 'publishedAt' | 'updatedAt' | 'area';
   sortOrder?: 'asc' | 'desc';
   // Property details filters
   roomCount?: number;
@@ -360,6 +360,9 @@ export interface ListingFilters {
   landmarkIds?: string[]; // Array of landmark IDs for proximity filtering
   metroRadius?: number; // Radius in km for metro station filtering (default: 2)
   landmarkRadius?: number; // Radius in km for landmark filtering (default: 2)
+  promotionType?: PromotionType; // Filter by specific promotion type (top_placement, featured, highlight)
+  /** bina.az /items/vipped style: only VIP + Premium mixed (type IN top_placement, featured) */
+  vippedOnly?: boolean;
 }
 
 // Auth types

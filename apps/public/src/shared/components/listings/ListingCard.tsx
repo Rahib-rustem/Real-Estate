@@ -84,19 +84,9 @@ export function ListingCard({ listing }: ListingCardProps) {
     features.push(`${listing.propertyDetails.floor} mərtəbə`);
   }
 
-  // Determine card styling based on promotion type (no hover shadow/scale)
+  // Card styling - uniform for all listings (icons distinguish promotion types)
   const getCardClasses = () => {
-    const baseClasses = "rounded-lg overflow-hidden";
-
-    if (isTopPlacement) {
-      return `${baseClasses} bg-white shadow-vip border-2 border-transparent`;
-    } else if (isFeatured) {
-      return `${baseClasses} bg-white shadow-premium border-2 border-transparent`;
-    } else if (isHighlight) {
-      return `${baseClasses} bg-white shadow-marked border-2 border-transparent`;
-    } else {
-      return `${baseClasses} bg-white shadow-card`;
-    }
+    return "rounded-lg overflow-hidden bg-white shadow-card";
   };
 
   return (
@@ -172,15 +162,6 @@ export function ListingCard({ listing }: ListingCardProps) {
             )}
           </div>
         </div>
-
-        {/* Gradient accent bar for promoted listings */}
-        {(isTopPlacement || isFeatured || isHighlight) && (
-          <div className={`h-1 ${
-            isTopPlacement ? 'bg-gradient-vip' :
-            isFeatured ? 'bg-gradient-premium' :
-            'bg-gradient-marked'
-          }`} />
-        )}
 
         {/* Content - flex-1 for equal height cards */}
         <div className="flex-1 flex flex-col min-h-0 p-3 sm:p-4">

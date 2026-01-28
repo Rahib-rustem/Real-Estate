@@ -42,11 +42,11 @@ export const useListings = (
         }
         setError(null);
 
-      
-        // When filters are active, show all listings (promoted + regular)
-        const onlyPromoted = !hasFilters; // Only show promoted when no filters are active
-        
-        const apiFilters = buildApiFilters(filter, listingTypeFilter, page, excludePromoted, onlyPromoted);
+
+        // Main grid always shows all listings with priority ordering (VIP first, then Premium, Highlight, Regular)
+        // The backend sorts by promotion_priority ASC, publishedAt DESC
+        // We don't use onlyPromoted for the main grid since VIP/Premium have dedicated sections
+        const apiFilters = buildApiFilters(filter, listingTypeFilter, page, excludePromoted, false);
         const response = await getListings(apiFilters);
 
         if (append) {
@@ -80,7 +80,7 @@ export const useListings = (
     currentRequestRef.current = requestPromise;
     
     return requestPromise;
-  }, [filter, listingTypeFilter, hasFilters, excludePromoted]);
+  }, [filter, listingTypeFilter, excludePromoted]);
 
   return {
     listings,
