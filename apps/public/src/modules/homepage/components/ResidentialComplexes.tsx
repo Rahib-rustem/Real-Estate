@@ -152,7 +152,7 @@ export function ResidentialComplexes() {
     <section className="py-4 sm:py-5 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 min-w-0 truncate">Yaşayış kompleksləri</h2>
+          <h2 className="text-lg sm:text-xl font-normal text-gray-900 min-w-0 truncate">Yaşayış kompleksləri</h2>
           <Link
             href="/complexes"
             className="flex-shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-primary-600 hover:text-primary-700 font-semibold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded"

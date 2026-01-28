@@ -57,8 +57,14 @@ export const ListingGrid = ({
       })
     : listings;
 
+  // Remove padding and max-width when used inside FilteredRegularSection (showTitle=false)
+  // The parent section already has padding and max-width for alignment with VIP section
+  const containerClasses = showTitle 
+    ? 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-0'
+    : 'py-0';
+  
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-0">
+    <main className={containerClasses}>
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-lg mb-6">
           Elanlar yüklənərkən xəta baş verdi
@@ -109,7 +115,7 @@ export const ListingGrid = ({
 
           <div className={
             viewMode === 'grid'
-              ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4'
+              ? `grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 ${showTitle ? 'gap-4' : 'gap-4 sm:gap-5 lg:gap-6'}`
               : 'flex flex-col gap-4'
           }>
             {displayListings.map((listing) => (

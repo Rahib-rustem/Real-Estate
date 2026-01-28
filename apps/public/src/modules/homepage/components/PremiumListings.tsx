@@ -63,11 +63,10 @@ export function PremiumListings() {
     <section className="py-4 sm:py-5 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
-          <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-premium-start to-premium-end bg-clip-text text-transparent min-w-0 truncate">
+          <h2 className="text-lg sm:text-xl font-normal text-gray-900 min-w-0 truncate">
             Premium Elanlar
           </h2>
         </div>
-        <div className="h-1 w-20 rounded-full bg-gradient-premium mb-4 sm:mb-5" />
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
           {listings.map((listing) => (

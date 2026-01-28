@@ -142,7 +142,7 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
         {/* Header with count and sort (bina.az style) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
           <div className="flex items-center gap-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+            <h2 className="text-lg sm:text-xl font-normal text-gray-900">
               Elanlar
             </h2>
             <span className="text-sm text-gray-500 bg-gray-100 px-2 py-1 rounded-full">

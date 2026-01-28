@@ -79,7 +79,7 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
 
   if (loading) {
     return (
-      <section className="py-2 sm:py-3 bg-gray-50">
+      <section className="py-2 sm:py-3 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between mb-3">
             <div className="h-7 w-32 bg-gray-200 rounded animate-pulse" />
@@ -117,10 +117,10 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
   if (filter.propertyCategory) viewMoreParams.set('propertyCategory', filter.propertyCategory);
 
   return (
-    <section className="py-2 sm:py-3 bg-gray-50 border-b border-gray-200">
+    <section className="py-2 sm:py-3 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-row items-center justify-between gap-3 mb-3">
-          <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-vip-start to-vip-end bg-clip-text text-transparent min-w-0 truncate">
+          <h2 className="text-lg sm:text-xl font-normal text-gray-900 min-w-0 truncate">
             VIP Elanlar
           </h2>
           <Link
