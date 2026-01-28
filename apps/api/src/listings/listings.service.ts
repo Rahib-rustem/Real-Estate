@@ -727,6 +727,15 @@ export class ListingsService {
 
   async findAll(filters: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
     try {
+      // Debug logging for filters
+      console.log('[ListingsService.findAll] Received filters:', {
+        propertyCategory: filters.propertyCategory,
+        commercialType: filters.commercialType,
+        officeType: filters.officeType,
+        listingType: filters.listingType,
+        cities: filters.cities,
+      });
+      
       const page = filters.page || 1;
       const limit = Math.min(filters.limit || 20, 100);
       const skip = (page - 1) * limit;
@@ -751,37 +760,56 @@ export class ListingsService {
         queryBuilder.andWhere('listing.listingType = :listingType', { listingType: filters.listingType });
       }
 
-      // Filter by property category (skip if 'all' or undefined)
+      // Filter by property category (bina.az style)
+      // - NEW_CONSTRUCTION: Show only new construction apartments (Yeni tikili)
+      // - APARTMENTS: Show only old apartments (Köhnə tikili)
+      // - No category or ALL: Show both APARTMENTS and NEW_CONSTRUCTION (Mənzil = both)
       if (filters.propertyCategory && filters.propertyCategory !== PropertyCategory.ALL) {
-        // If APARTMENTS is selected, check buildingType filter
-        if (filters.propertyCategory === PropertyCategory.APARTMENTS) {
-          // If buildingType is 'old', only show APARTMENTS (exclude NEW_CONSTRUCTION)
-          if ((filters as any).buildingType === 'old') {
-            queryBuilder.andWhere('listing.propertyCategory = :apartments', {
-              apartments: PropertyCategory.APARTMENTS,
+        if (filters.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) {
+          // Yeni tikili - only new construction
+          queryBuilder.andWhere('listing.propertyCategory = :newConstruction', {
+            newConstruction: PropertyCategory.NEW_CONSTRUCTION,
+          });
+        } else if (filters.propertyCategory === PropertyCategory.APARTMENTS) {
+          // Köhnə tikili - only old apartments
+          // Note: When APARTMENTS is explicitly selected, show only old apartments
+          // When no category is selected (default), show both (handled in else block)
+          queryBuilder.andWhere('listing.propertyCategory = :apartments', {
+            apartments: PropertyCategory.APARTMENTS,
+          });
+        } else if (filters.propertyCategory === PropertyCategory.COMMERCIAL) {
+          // COMMERCIAL category - filter by commercialType if specified
+          queryBuilder.andWhere('listing.propertyCategory = :propertyCategory', {
+            propertyCategory: filters.propertyCategory,
+          });
+          // Filter by commercialType (office, garage, object) if specified
+          // This ensures "Ofis", "Qaraj", and "Obyekt" show correct listings
+          // Ofis = commercialType='office', Qaraj = commercialType='garage', Obyekt = commercialType='object'
+          if (filters.commercialType) {
+            console.log('[ListingsService] Filtering COMMERCIAL by commercialType:', filters.commercialType);
+            queryBuilder.andWhere("listing.property_details->>'commercialType' = :commercialType", {
+              commercialType: filters.commercialType,
             });
-          }
-          // If buildingType is 'new', only show NEW_CONSTRUCTION
-          else if ((filters as any).buildingType === 'new') {
-            queryBuilder.andWhere('listing.propertyCategory = :newConstruction', {
-              newConstruction: PropertyCategory.NEW_CONSTRUCTION,
-            });
-          }
-          // If no buildingType filter, show both APARTMENTS and NEW_CONSTRUCTION
-          else {
-            queryBuilder.andWhere(
-              '(listing.propertyCategory = :apartments OR listing.propertyCategory = :newConstruction)',
-              {
-                apartments: PropertyCategory.APARTMENTS,
-                newConstruction: PropertyCategory.NEW_CONSTRUCTION,
-              },
-            );
+          } else {
+            // COMMERCIAL category requires commercialType - if not provided, return empty results
+            console.warn('[ListingsService] COMMERCIAL category selected but no commercialType filter - this is invalid, returning empty results');
+            queryBuilder.andWhere('1 = 0'); // Return no results for invalid filter state
           }
         } else {
+          // Other categories (HOUSES, LAND)
           queryBuilder.andWhere('listing.propertyCategory = :propertyCategory', {
             propertyCategory: filters.propertyCategory,
           });
         }
+      } else {
+        // No category selected or ALL - show ALL categories (bina.az behavior)
+        // When user hasn't selected any filter, show all property types:
+        // - Yeni tikili (NEW_CONSTRUCTION)
+        // - Köhnə tikili (APARTMENTS)
+        // - Həyət evi/Bağ evi (HOUSES)
+        // - Ofis, Qaraj, Obyekt (COMMERCIAL with different commercialType)
+        // - Torpaq (LAND)
+        // Don't filter by category - show everything
       }
 
       if (filters.minPrice) {
@@ -919,10 +947,17 @@ export class ListingsService {
         });
       }
 
+      // officeType filter - only applies to Ofis (COMMERCIAL + commercialType='office')
+      // Ofis sub-types: Biznes mərkəzi (business_center), Ev/Mənzil (house_apartment), Villa (villa)
       if (filters.officeType) {
-        queryBuilder.andWhere("listing.property_details->>'officeType' = :officeType", {
-          officeType: filters.officeType,
-        });
+        // Only filter by officeType if we're filtering for Ofis (COMMERCIAL + commercialType='office')
+        const commercialType = (filters as any).commercialType || filters.commercialType;
+        if (filters.propertyCategory === PropertyCategory.COMMERCIAL && commercialType === 'office') {
+          queryBuilder.andWhere("listing.property_details->>'officeType' = :officeType", {
+            officeType: filters.officeType,
+          });
+          console.log('[ListingsService] Filtering Ofis by officeType:', filters.officeType);
+        }
       }
 
       if (filters.excludeFirstFloor) {
@@ -1054,6 +1089,27 @@ export class ListingsService {
         }
       }
 
+      // bina.az behavior: Default (no filters) shows only promoted listings
+      // When onlyPromoted=true, show only listings with active promotions (VIP, Premium, Highlight)
+      // BUT: If there are no promoted listings, fall back to showing all listings
+      if (filters.onlyPromoted) {
+        // First, check if there are any promoted listings
+        // We'll apply the filter, but if results are empty, the frontend can handle fallback
+        // For now, we'll use a LEFT JOIN approach that allows fallback
+        // Actually, let's check count first - but that requires a separate query
+        // Better approach: Apply the filter, but if no results, frontend will retry without onlyPromoted
+        queryBuilder.andWhere(
+          `EXISTS (
+            SELECT 1 FROM promotions 
+            WHERE promotions.listing_id = listing.id 
+            AND promotions.status = 'active'
+            AND promotions.start_at < NOW()
+            AND promotions.end_at > NOW()
+            AND promotions.type IN ('top_placement', 'featured', 'highlight')
+          )`,
+        );
+      }
+
       // Exclude promoted listings if flag is set (for separate sections display)
       if (filters.excludePromoted) {
         queryBuilder.andWhere(
@@ -1103,9 +1159,13 @@ export class ListingsService {
           'promotion_priority',
         );
 
-      // Sorting - First by promotion priority, then by user's sorting preference
-      const sortBy = filters.sortBy || 'createdAt';
+      // Sorting - First by promotion priority, then by publishedAt (most recent first)
+      // bina.az behavior: Promoted listings at top, then regular listings by most recently published
+      const sortBy = filters.sortBy || 'publishedAt'; // Default: most recently published first
       const sortOrder = filters.sortOrder || 'desc';
+      
+      // Order: 1) Promoted listings first (by priority), 2) Then by publishedAt DESC (most recent first)
+      // Note: NULL publishedAt values will appear last in DESC order (which is fine)
       queryBuilder
         .orderBy('promotion_priority', 'ASC') // Lower number = higher priority (VIP first)
         .addOrderBy(`listing.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC');

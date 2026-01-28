@@ -28,12 +28,22 @@ async function approveAllPendingListings() {
 
   // Approve all pending listings
   let approved = 0;
+  const now = new Date();
+  
   for (const listing of pendingListings) {
     listing.status = ListingStatus.PUBLISHED;
     listing.publishedAt = new Date();
+    
+    // Set expiration date (30 days from now by default, or extend existing if it's in the future)
+    if (!listing.expiresAt || listing.expiresAt < now) {
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 30); // 30 days from now
+      listing.expiresAt = expiresAt;
+    }
+    
     await listingRepo.save(listing);
     approved++;
-    console.log(`   ✅ Approved: ${listing.title.substring(0, 40)}...`);
+    console.log(`   ✅ Approved: ${listing.title.substring(0, 40)}... (expires: ${listing.expiresAt.toISOString().split('T')[0]})`);
   }
 
   console.log(`\n✅ Approved ${approved} listings\n`);

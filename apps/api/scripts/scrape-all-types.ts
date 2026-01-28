@@ -71,6 +71,7 @@ interface ScrapedListingWithImages {
   price: number;
   listingType: ListingType;
   propertyCategory: PropertyCategory;
+  commercialType?: 'office' | 'garage' | 'object'; // Required for COMMERCIAL category
   city: string;
   district?: string;
   roomCount?: number;
@@ -87,22 +88,22 @@ interface ScrapedListingWithImages {
 const SCRAPE_CONFIGS = [
   // Sale listings - Satıram
   // Pattern: https://bina.az/{location}/{sale or rent}/{category}
-  { url: 'https://bina.az/baki/alqi-satqi/menziller', listingType: ListingType.SALE, propertyCategory: PropertyCategory.APARTMENTS, name: 'Satıram - Köhnə tikili (Mənzil)' },
-  { url: 'https://bina.az/baki/alqi-satqi/menziller/yeni-tikili', listingType: ListingType.SALE, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, name: 'Satıram - Yeni tikili' },
-  { url: 'https://bina.az/baki/alqi-satqi/heyet-evleri', listingType: ListingType.SALE, propertyCategory: PropertyCategory.HOUSES, name: 'Satıram - Həyət evi/Bağ evi' },
-  { url: 'https://bina.az/baki/alqi-satqi/ofisler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Satıram - Ofis' },
-  { url: 'https://bina.az/baki/alqi-satqi/qarajlar', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Satıram - Qaraj' },
-  { url: 'https://bina.az/baki/alqi-satqi/obyektler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Satıram - Obyekt' },
-  { url: 'https://bina.az/baki/alqi-satqi/torpaq', listingType: ListingType.SALE, propertyCategory: PropertyCategory.LAND, name: 'Satıram - Torpaq' },
+  { url: 'https://bina.az/baki/alqi-satqi/menziller', listingType: ListingType.SALE, propertyCategory: PropertyCategory.APARTMENTS, commercialType: undefined, name: 'Satıram - Köhnə tikili (Mənzil)' },
+  { url: 'https://bina.az/baki/alqi-satqi/menziller/yeni-tikili', listingType: ListingType.SALE, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, commercialType: undefined, name: 'Satıram - Yeni tikili' },
+  { url: 'https://bina.az/baki/alqi-satqi/heyet-evleri', listingType: ListingType.SALE, propertyCategory: PropertyCategory.HOUSES, commercialType: undefined, name: 'Satıram - Həyət evi/Bağ evi' },
+  { url: 'https://bina.az/baki/alqi-satqi/ofisler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'office' as const, name: 'Satıram - Ofis' },
+  { url: 'https://bina.az/baki/alqi-satqi/qarajlar', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'garage' as const, name: 'Satıram - Qaraj' },
+  { url: 'https://bina.az/baki/alqi-satqi/obyektler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'object' as const, name: 'Satıram - Obyekt' },
+  { url: 'https://bina.az/baki/alqi-satqi/torpaq', listingType: ListingType.SALE, propertyCategory: PropertyCategory.LAND, commercialType: undefined, name: 'Satıram - Torpaq' },
   
   // Rent listings - Kirayə verirəm
-  { url: 'https://bina.az/baki/kiraye/menziller', listingType: ListingType.RENT, propertyCategory: PropertyCategory.APARTMENTS, name: 'Kirayə verirəm - Köhnə tikili (Mənzil)' },
-  { url: 'https://bina.az/baki/kiraye/menziller/yeni-tikili', listingType: ListingType.RENT, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, name: 'Kirayə verirəm - Yeni tikili' },
-  { url: 'https://bina.az/baki/kiraye/heyet-evleri', listingType: ListingType.RENT, propertyCategory: PropertyCategory.HOUSES, name: 'Kirayə verirəm - Həyət evi/Bağ evi' },
-  { url: 'https://bina.az/baki/kiraye/ofisler', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Kirayə verirəm - Ofis' },
-  { url: 'https://bina.az/baki/kiraye/qarajlar', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Kirayə verirəm - Qaraj' },
-  { url: 'https://bina.az/baki/kiraye/obyektler', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, name: 'Kirayə verirəm - Obyekt' },
-  { url: 'https://bina.az/baki/kiraye/torpaq', listingType: ListingType.RENT, propertyCategory: PropertyCategory.LAND, name: 'Kirayə verirəm - Torpaq' },
+  { url: 'https://bina.az/baki/kiraye/menziller', listingType: ListingType.RENT, propertyCategory: PropertyCategory.APARTMENTS, commercialType: undefined, name: 'Kirayə verirəm - Köhnə tikili (Mənzil)' },
+  { url: 'https://bina.az/baki/kiraye/menziller/yeni-tikili', listingType: ListingType.RENT, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, commercialType: undefined, name: 'Kirayə verirəm - Yeni tikili' },
+  { url: 'https://bina.az/baki/kiraye/heyet-evleri', listingType: ListingType.RENT, propertyCategory: PropertyCategory.HOUSES, commercialType: undefined, name: 'Kirayə verirəm - Həyət evi/Bağ evi' },
+  { url: 'https://bina.az/baki/kiraye/ofisler', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'office' as const, name: 'Kirayə verirəm - Ofis' },
+  { url: 'https://bina.az/baki/kiraye/qarajlar', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'garage' as const, name: 'Kirayə verirəm - Qaraj' },
+  { url: 'https://bina.az/baki/kiraye/obyektler', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'object' as const, name: 'Kirayə verirəm - Obyekt' },
+  { url: 'https://bina.az/baki/kiraye/torpaq', listingType: ListingType.RENT, propertyCategory: PropertyCategory.LAND, commercialType: undefined, name: 'Kirayə verirəm - Torpaq' },
 ];
 
 function generateUniqueMobileNumber(existingNumbers: Set<string>): string {
@@ -226,7 +227,8 @@ async function scrapeFromUrl(
   page: any,
   browser: any,
   config: typeof SCRAPE_CONFIGS[0],
-  countPerType: number
+  countPerType: number,
+  seenUrls: Set<string> // Track seen listing URLs to prevent duplicates
 ): Promise<ScrapedListingWithImages[]> {
   const listings: ScrapedListingWithImages[] = [];
   let pageNum = 1;
@@ -260,8 +262,8 @@ async function scrapeFromUrl(
   
   try {
     while (listings.length < countPerType && pageNum <= maxPages) {
-      // Stop if too many consecutive errors
-      if (consecutiveErrors >= 10) {
+      // Stop if too many consecutive errors (increased threshold)
+      if (consecutiveErrors >= 20) {
         console.log(`   ⚠️  Too many consecutive errors (${consecutiveErrors}), stopping this category`);
         break;
       }
@@ -270,14 +272,24 @@ async function scrapeFromUrl(
       console.log(`   📄 Page ${pageNum}...`);
       
       try {
-        // Ensure page is valid before using
-        currentPage = await getValidPage();
+        // Always ensure page is valid before using - recreate if needed
+        try {
+          await currentPage.url(); // Test if page is still valid
+        } catch (e) {
+          // Page is detached, recreate it
+          console.log(`   🔄 Page detached before navigation, recreating...`);
+          if (currentPage && !currentPage.isClosed()) {
+            await currentPage.close().catch(() => {});
+          }
+          currentPage = await browser.newPage();
+          await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+        }
         
-        await currentPage.goto(url, { waitUntil: 'networkidle2', timeout: 25000 });
+        await currentPage.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
         await new Promise(resolve => setTimeout(resolve, 2000)); // Reduced delay
         
         // Wait for content to load, but don't fail if selector not found immediately
-        await currentPage.waitForSelector('a[href*="/items/"]', { timeout: 8000 }).catch(() => {
+        await currentPage.waitForSelector('a[href*="/items/"]', { timeout: 10000 }).catch(() => {
           // Continue anyway, we'll check in the parsing step
         });
         
@@ -285,14 +297,24 @@ async function scrapeFromUrl(
       } catch (error: any) {
         consecutiveErrors++;
         const errorMsg = error?.message || String(error);
-        console.log(`   ⚠️  Error loading page ${pageNum}: ${errorMsg}`);
+        console.log(`   ⚠️  Error loading page ${pageNum}: ${errorMsg.substring(0, 100)}`);
         
-        // If detached, try to recreate
-        if (errorMsg.includes('detached') || errorMsg.includes('Frame')) {
+        // If detached or frame error, recreate page and reset error counter
+        if (errorMsg.includes('detached') || errorMsg.includes('Frame') || errorMsg.includes('Target closed')) {
           try {
-            currentPage = await getValidPage();
+            console.log(`   🔄 Recreating page due to ${errorMsg.includes('detached') ? 'detached' : 'frame'} error...`);
+            if (currentPage && !currentPage.isClosed()) {
+              await currentPage.close().catch(() => {});
+            }
+            currentPage = await browser.newPage();
+            await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+            consecutiveErrors = Math.max(0, consecutiveErrors - 5); // Reduce error count after successful recreation
+            // Wait a bit before retrying
+            await new Promise(resolve => setTimeout(resolve, 2000));
           } catch (recreateError) {
-            // If recreation fails, skip this page
+            console.log(`   ❌ Failed to recreate page: ${recreateError}`);
+            // If recreation fails, skip this page but don't increment error count as much
+            consecutiveErrors++;
             pageNum++;
             continue;
           }
@@ -300,10 +322,39 @@ async function scrapeFromUrl(
         
         // Don't break, try next page
         pageNum++;
+        // Add delay before retrying to avoid rate limiting
+        await new Promise(resolve => setTimeout(resolve, 3000));
         continue;
       }
       
-      const content = await currentPage.content();
+      // Get page content with error handling
+      let content: string;
+      try {
+        content = await currentPage.content();
+      } catch (contentError: any) {
+        const errorMsg = contentError?.message || String(contentError);
+        if (errorMsg.includes('detached') || errorMsg.includes('Frame')) {
+          console.log(`   🔄 Page detached while getting content, recreating...`);
+          if (currentPage && !currentPage.isClosed()) {
+            await currentPage.close().catch(() => {});
+          }
+          currentPage = await browser.newPage();
+          await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+          // Retry getting content
+          try {
+            await currentPage.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            content = await currentPage.content();
+          } catch (retryError) {
+            console.log(`   ⚠️  Failed to retry page ${pageNum}, skipping...`);
+            pageNum++;
+            continue;
+          }
+        } else {
+          throw contentError;
+        }
+      }
+      
       const cheerioModule = cheerio.default || cheerio;
       const $ = cheerioModule.load(content);
       
@@ -396,11 +447,29 @@ async function scrapeFromUrl(
           title = title.replace(/\s+/g, ' ').trim();
           
           if (!title || title.length < 5) {
-            title = `${config.propertyCategory === PropertyCategory.APARTMENTS ? 'Mənzil' : 
-                     config.propertyCategory === PropertyCategory.HOUSES ? 'Həyət evi' :
-                     config.propertyCategory === PropertyCategory.NEW_CONSTRUCTION ? 'Yeni tikili' :
-                     config.propertyCategory === PropertyCategory.COMMERCIAL ? 'Ofis' :
-                     config.propertyCategory === PropertyCategory.LAND ? 'Torpaq' : 'Əmlak'} №${listingId}`;
+            // Generate title based on category and commercialType
+            let categoryName = 'Əmlak';
+            if (config.propertyCategory === PropertyCategory.APARTMENTS) {
+              categoryName = 'Mənzil';
+            } else if (config.propertyCategory === PropertyCategory.HOUSES) {
+              categoryName = 'Həyət evi';
+            } else if (config.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) {
+              categoryName = 'Yeni tikili';
+            } else if (config.propertyCategory === PropertyCategory.COMMERCIAL) {
+              // Use commercialType to determine the correct name
+              if (config.commercialType === 'office') {
+                categoryName = 'Ofis';
+              } else if (config.commercialType === 'garage') {
+                categoryName = 'Qaraj';
+              } else if (config.commercialType === 'object') {
+                categoryName = 'Obyekt';
+              } else {
+                categoryName = 'Ofis'; // Default fallback
+              }
+            } else if (config.propertyCategory === PropertyCategory.LAND) {
+              categoryName = 'Torpaq';
+            }
+            title = `${categoryName} №${listingId}`;
           }
           
           // Extract price - try multiple methods
@@ -513,6 +582,15 @@ async function scrapeFromUrl(
           
           const fullListingUrl = href.startsWith('http') ? href : `https://bina.az${href}`;
           
+          // Check for duplicate URL - skip if already seen
+          if (seenUrls.has(fullListingUrl)) {
+            console.log(`   ⏭️  Skipping duplicate: ${fullListingUrl.substring(0, 60)}...`);
+            return;
+          }
+          
+          // Mark URL as seen
+          seenUrls.add(fullListingUrl);
+          
           const description = `${roomCount ? `${roomCount} otaqlı` : ''} ${area ? `${area} m²` : ''} ${district ? `, ${district}` : ''}`.trim() || title;
           
           const listing: ScrapedListingWithImages = {
@@ -520,6 +598,7 @@ async function scrapeFromUrl(
             price,
             listingType: config.listingType,
             propertyCategory: config.propertyCategory,
+            commercialType: config.commercialType, // Set commercialType from config
             city: 'Bakı',
             district: district || undefined,
             roomCount,
@@ -547,7 +626,18 @@ async function scrapeFromUrl(
         if (listing.listingUrl) {
           try {
             // Ensure page is still valid before scraping images
-            currentPage = await getValidPage();
+            try {
+              await currentPage.url(); // Test if page is valid
+            } catch (e) {
+              // Page is detached, recreate it
+              console.log(`   🔄 Page detached before image scraping, recreating...`);
+              if (currentPage && !currentPage.isClosed()) {
+                await currentPage.close().catch(() => {});
+              }
+              currentPage = await browser.newPage();
+              await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+            }
+            
             const allImages = await scrapeListingDetails(currentPage, listing.listingUrl);
             if (allImages.length > 0) {
               listing.imageUrls = allImages;
@@ -559,8 +649,21 @@ async function scrapeFromUrl(
             if (i < pageListings.length - 1) {
               await new Promise(resolve => setTimeout(resolve, 300));
             }
-          } catch (error) {
+          } catch (error: any) {
             // If image scraping fails, listing will have empty imageUrls
+            const errorMsg = error?.message || String(error);
+            if (errorMsg.includes('detached') || errorMsg.includes('Frame')) {
+              // Try to recreate page for next listing
+              try {
+                if (currentPage && !currentPage.isClosed()) {
+                  await currentPage.close().catch(() => {});
+                }
+                currentPage = await browser.newPage();
+                await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+              } catch (recreateError) {
+                console.log(`   ⚠️  Failed to recreate page for image scraping`);
+              }
+            }
             console.log(`   ⚠️  Failed to scrape images for listing: ${listing.title.substring(0, 30)}...`);
           }
         }
@@ -586,7 +689,11 @@ async function scrapeFromUrl(
     console.error(`   ❌ Error scraping ${config.name}: ${error}`);
   }
   
-  console.log(`   ✅ Scraped ${listings.length} listings for ${config.name}`);
+  if (listings.length < countPerType) {
+    console.log(`   ⚠️  Only scraped ${listings.length}/${countPerType} listings for ${config.name}`);
+  } else {
+    console.log(`   ✅ Scraped ${listings.length} listings for ${config.name}`);
+  }
   return listings;
 }
 
@@ -658,6 +765,34 @@ async function insertListings(
   const addressRepo = AppDataSource.getRepository(Address);
   const mediaRepo = AppDataSource.getRepository(Media);
   
+  // Check for existing listings by URL (stored in propertyDetails or description)
+  // We'll use a combination of title + price + address to detect duplicates
+  console.log('\n🔍 Checking for duplicate listings in database...');
+  const existingListings = await listingRepo.find({
+    select: ['id', 'title', 'price', 'addressId'],
+    relations: ['address'],
+  });
+  
+  // Create a set of existing listing signatures (title + price + city)
+  const existingSignatures = new Set<string>();
+  existingListings.forEach(listing => {
+    const signature = `${listing.title.toLowerCase().trim()}_${listing.price}_${listing.address?.city || ''}`;
+    existingSignatures.add(signature);
+  });
+  
+  // Filter out duplicates before inserting
+  const uniqueListings = allListings.filter(scraped => {
+    const signature = `${scraped.title.toLowerCase().trim()}_${scraped.price}_${scraped.city}`;
+    if (existingSignatures.has(signature)) {
+      console.log(`   ⏭️  Skipping duplicate in DB: ${scraped.title.substring(0, 40)}...`);
+      return false;
+    }
+    existingSignatures.add(signature); // Mark as seen
+    return true;
+  });
+  
+  console.log(`   ✅ Filtered ${allListings.length - uniqueListings.length} duplicates, ${uniqueListings.length} unique listings to insert\n`);
+  
   // Distribute listings: agents get 5-9, owners get 1-2
   let listingIndex = 0;
   let inserted = 0;
@@ -666,8 +801,8 @@ async function insertListings(
   console.log('\n📥 Assigning listings to agents (5-9 each)...');
   for (const agent of agents) {
     const listingCount = 5 + Math.floor(Math.random() * 5); // 5-9 listings
-    for (let i = 0; i < listingCount && listingIndex < allListings.length; i++) {
-      const scraped = allListings[listingIndex];
+    for (let i = 0; i < listingCount && listingIndex < uniqueListings.length; i++) {
+      const scraped = uniqueListings[listingIndex];
       listingIndex++;
       
       try {
@@ -683,6 +818,10 @@ async function insertListings(
         if (scraped.area) propertyDetails.area = scraped.area;
         if (scraped.floor) propertyDetails.floor = scraped.floor;
         if (scraped.totalFloors) propertyDetails.totalFloors = scraped.totalFloors;
+        // Set commercialType for COMMERCIAL category listings (Ofis, Qaraj, Obyekt)
+        if (scraped.propertyCategory === PropertyCategory.COMMERCIAL && scraped.commercialType) {
+          propertyDetails.commercialType = scraped.commercialType;
+        }
         propertyDetails.contactName = `${agent.profileData?.firstName || ''} ${agent.profileData?.lastName || ''}`.trim();
         propertyDetails.contactPhone = agent.mobileNumber;
         
@@ -729,8 +868,8 @@ async function insertListings(
   console.log('\n📥 Assigning listings to owners (1-2 each)...');
   for (const owner of owners) {
     const listingCount = 1 + Math.floor(Math.random() * 2); // 1-2 listings
-    for (let i = 0; i < listingCount && listingIndex < allListings.length; i++) {
-      const scraped = allListings[listingIndex];
+    for (let i = 0; i < listingCount && listingIndex < uniqueListings.length; i++) {
+      const scraped = uniqueListings[listingIndex];
       listingIndex++;
       
       try {
@@ -746,6 +885,10 @@ async function insertListings(
         if (scraped.area) propertyDetails.area = scraped.area;
         if (scraped.floor) propertyDetails.floor = scraped.floor;
         if (scraped.totalFloors) propertyDetails.totalFloors = scraped.totalFloors;
+        // Set commercialType for COMMERCIAL category listings (Ofis, Qaraj, Obyekt)
+        if (scraped.propertyCategory === PropertyCategory.COMMERCIAL && scraped.commercialType) {
+          propertyDetails.commercialType = scraped.commercialType;
+        }
         propertyDetails.contactName = `${owner.profileData?.firstName || ''} ${owner.profileData?.lastName || ''}`.trim();
         propertyDetails.contactPhone = owner.mobileNumber;
         
@@ -795,17 +938,18 @@ async function main() {
   await loadDependencies();
   console.log('🚀 Starting comprehensive test data scraper...\n');
   
-  // Scrape at least 15 listings per type to reach 200+ total
-  // 14 types * 15 = 210 listings minimum
-  // Target: 1000+ listings total
-  // 14 types (7 sale + 7 rent) * 75 per type = 1050 listings
-  const countPerType = 75;
+  // Scrape at least 500 unique listings total across all categories
+  // 7 categories (Yeni tikili, Köhnə tikili, Həyət evi/Bağ evi, Ofis, Qaraj, Obyekt, Torpaq)
+  // We'll scrape both sale and rent, so 14 types total
+  // Target: ~36 listings per type = 504 listings total (to ensure at least 500 unique)
+  const countPerType = 36; // 14 types × 36 = 504 listings minimum
   const totalTarget = SCRAPE_CONFIGS.length * countPerType;
-  console.log(`📊 Target: ${totalTarget}+ listings across ${SCRAPE_CONFIGS.length} types\n`);
+  console.log(`📊 Target: ${totalTarget} listings across ${SCRAPE_CONFIGS.length} types (~${countPerType} per category)\n`);
   console.log(`📋 Coverage:`);
   console.log(`   - Sale (Satıram) & Rent (Kirayə verirəm)`);
   console.log(`   - Yeni tikili, Köhnə tikili, Həyət evi/Bağ evi, Ofis, Qaraj, Obyekt, Torpaq`);
-  console.log(`   - Different locations (Bakı and districts)\n`);
+  console.log(`   - Different locations (Bakı and districts)`);
+  console.log(`   - All categories will have correct commercialType set\n`);
   
   const puppeteerModule = puppeteer.default || puppeteer;
   const browser = await puppeteerModule.launch({
@@ -817,12 +961,24 @@ async function main() {
   await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
   
   const allListings: ScrapedListingWithImages[] = [];
+  const seenUrls = new Set<string>(); // Track all seen URLs across all categories to prevent duplicates
   
   try {
     // Scrape from all URL configurations
-    for (const config of SCRAPE_CONFIGS) {
-      const listings = await scrapeFromUrl(page, browser, config, countPerType);
-      allListings.push(...listings);
+    for (let i = 0; i < SCRAPE_CONFIGS.length; i++) {
+      const config = SCRAPE_CONFIGS[i];
+      console.log(`\n📊 Progress: ${i + 1}/${SCRAPE_CONFIGS.length} categories`);
+      console.log(`📊 Total scraped so far: ${allListings.length} listings\n`);
+      
+      try {
+        const listings = await scrapeFromUrl(page, browser, config, countPerType, seenUrls);
+        allListings.push(...listings);
+        console.log(`\n✅ Category ${i + 1} complete: ${listings.length} listings (Total: ${allListings.length})\n`);
+      } catch (categoryError) {
+        console.error(`\n❌ Error scraping category ${i + 1} (${config.name}): ${categoryError}`);
+        console.log(`   Continuing with next category...\n`);
+        // Continue to next category even if this one fails
+      }
       
       // Delay between different types
       await new Promise(resolve => setTimeout(resolve, 3000));
@@ -831,7 +987,7 @@ async function main() {
     await browser.close();
   }
   
-  console.log(`\n✅ Scraped ${allListings.length} listings total\n`);
+  console.log(`\n✅ Scraping complete! Total: ${allListings.length} listings scraped\n`);
   
   if (allListings.length > 0) {
     // Create users
