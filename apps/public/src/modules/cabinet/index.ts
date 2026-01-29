@@ -3,6 +3,7 @@ export { CabinetSkeleton } from './components/CabinetSkeleton';
 export { ListingsSkeleton } from './components/ListingsSkeleton';
 export { TransactionsSkeleton } from './components/TransactionsSkeleton';
 export { TransactionsTable } from './components/TransactionsTable';
+export { ListingPaymentInfo } from './components/ListingPaymentInfo';
 export type { CabinetTab } from './components/CabinetTabs';
 export { CabinetTabView } from './views/CabinetTabView';
 export { ListingsTabView } from './views/ListingsTabView';

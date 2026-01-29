@@ -242,6 +242,78 @@ export async function createListing(dto: CreateListingDto): Promise<ListingRespo
   return listing;
 }
 
+// Listing Payment API functions (bina.az model)
+export interface ListingPaymentCheck {
+  requiresPayment: boolean;
+  reason: 'free_listing' | 'agency_package' | 'payment_required';
+  price?: number;
+  canPayFromBalance?: boolean;
+  currentBalance?: number;
+  agencyListingQuota?: number;
+  freeListingExpiresAt?: string;
+}
+
+export interface ListingPaymentResult {
+  success: boolean;
+  paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'direct_payment';
+  amountPaid?: number;
+  transactionId?: string;
+}
+
+export interface ListingPaymentStats {
+  totalListings: number;
+  paidListings: number;
+  freeListingsUsed: number;
+  lastFreeListingAt: string | null;
+  nextFreeListingAt: string | null;
+  canUseFreeNow: boolean;
+}
+
+export interface ListingPricing {
+  freeListingPeriodDays: number;
+  listingPrice: number;
+  description: string;
+  descriptionEn: string;
+}
+
+export async function checkListingPaymentStatus(): Promise<ListingPaymentCheck> {
+  const response = await api.get<ListingPaymentCheck>('/listings/my/listing-payment-status');
+  if (response.status >= 400) {
+    throw new Error((response.data as any)?.message || 'Failed to check payment status');
+  }
+  return response.data;
+}
+
+export async function getListingPaymentStats(): Promise<ListingPaymentStats> {
+  const response = await api.get<ListingPaymentStats>('/listings/my/listing-payment-stats');
+  if (response.status >= 400) {
+    throw new Error((response.data as any)?.message || 'Failed to get payment stats');
+  }
+  return response.data;
+}
+
+export async function getListingPricing(): Promise<ListingPricing> {
+  const response = await api.get<ListingPricing>('/listings/listing-pricing');
+  if (response.status >= 400) {
+    throw new Error((response.data as any)?.message || 'Failed to get pricing');
+  }
+  return response.data;
+}
+
+export async function processListingPayment(
+  paymentMethod: 'free' | 'personal_balance' | 'agency_package',
+): Promise<ListingPaymentResult> {
+  const response = await api.post<ListingPaymentResult>('/listings/my/process-listing-payment', {
+    paymentMethod,
+  });
+  if (response.status >= 400) {
+    const error: any = new Error((response.data as any)?.message || 'Payment processing failed');
+    error.response = response;
+    throw error;
+  }
+  return response.data;
+}
+
 // Location API functions
 export interface City {
   id: string;

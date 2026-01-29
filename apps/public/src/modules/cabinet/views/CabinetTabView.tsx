@@ -6,6 +6,7 @@ import { Button } from '@/design-system';
 import type { Transaction, PersonalAccountTransaction } from '@/shared/libs/api';
 import type { CabinetStats } from '../models/types';
 import { TransactionsTable } from '../components/TransactionsTable';
+import { ListingPaymentInfo } from '../components/ListingPaymentInfo';
 import { TopUpModal, usePersonalAccount } from '@/modules/packages';
 import type { TransactionFilter } from '../hooks/useTransactions';
 
@@ -104,6 +105,11 @@ export function CabinetTabView({
               <span className="text-2xl font-bold text-orange-600">{stats.expired}</span>
             </div>
           </div>
+        </div>
+
+        {/* Listing Payment Info - shows free listing status and payment requirements */}
+        <div className="border-t border-gray-200 pt-6 mt-6">
+          <ListingPaymentInfo onAddBalance={() => setShowTopUpModal(true)} />
         </div>
 
         {/* Agency Section - shown to ALL users who have requests or are members */}

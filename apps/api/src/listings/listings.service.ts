@@ -37,7 +37,14 @@ import { NotificationGateway } from '../notifications/notification.gateway';
 import { AuditLogService } from '../audit/audit-log.service';
 import { AuditModule as AuditModuleEnum, AuditAction, ActorType } from '@apartments/database';
 import { BalanceService } from '../packages/balance.service';
+import { PersonalAccountService } from '../packages/personal-account.service';
 import { Request } from 'express';
+
+// Listing payment configuration (matching bina.az)
+const LISTING_PAYMENT_CONFIG = {
+  FREE_LISTING_PERIOD_DAYS: 30,
+  LISTING_PRICE: 3,
+};
 import { RedisService } from '../common/redis/redis.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
 
@@ -79,6 +86,7 @@ export class ListingsService {
     private readonly sanitizeService: SanitizeService,
     private readonly balanceService: BalanceService,
     private readonly redisService: RedisService,
+    private readonly personalAccountService: PersonalAccountService,
   ) {}
 
   /**
@@ -118,6 +126,50 @@ export class ListingsService {
     return count === 0;
   }
 
+  /**
+   * Check if individual user has a free listing available
+   * Users get 1 free listing per 30 days (bina.az model)
+   */
+  private async checkFreeListingAvailable(customer: Customer): Promise<boolean> {
+    // If user never used a free listing, they have one available
+    if (!customer.lastFreeListingAt) {
+      return true;
+    }
+
+    // Check if 30 days have passed since last free listing
+    const daysSinceLastFree = this.daysBetween(customer.lastFreeListingAt, new Date());
+    return daysSinceLastFree >= LISTING_PAYMENT_CONFIG.FREE_LISTING_PERIOD_DAYS;
+  }
+
+  /**
+   * Get the date when user's next free listing will be available
+   */
+  private async getNextFreeListingDate(userId: string): Promise<Date | null> {
+    const customer = await this.customersRepository.findOne({ where: { id: userId } });
+    if (!customer || !customer.lastFreeListingAt) {
+      return null; // User has a free listing available now
+    }
+
+    const nextFreeDate = new Date(
+      customer.lastFreeListingAt.getTime() +
+        LISTING_PAYMENT_CONFIG.FREE_LISTING_PERIOD_DAYS * 24 * 60 * 60 * 1000,
+    );
+
+    if (nextFreeDate <= new Date()) {
+      return null; // User has a free listing available now
+    }
+
+    return nextFreeDate;
+  }
+
+  /**
+   * Calculate days between two dates
+   */
+  private daysBetween(date1: Date, date2: Date): number {
+    const oneDay = 24 * 60 * 60 * 1000;
+    return Math.floor((date2.getTime() - date1.getTime()) / oneDay);
+  }
+
   async create(userId: string, dto: any): Promise<ListingResponse> {
     // Sanitize user input to prevent XSS attacks
     if (dto.title) {
@@ -144,16 +196,48 @@ export class ListingsService {
     // STEP 1: Check user limits
     await this.userTierService.enforceLimits(userId);
 
-    // STEP 1.5: Check agency listing quota (deduction happens after validation)
+    // STEP 1.5: Check listing payment (bina.az model)
+    // Priority: 1. Agency package quota, 2. Free listing, 3. Personal account balance
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
+    let paymentMethod: 'agency_package' | 'free' | 'personal_balance' | null = null;
+
     if (userAgency) {
+      // Check agency listing quota first
       const hasQuota = await this.balanceService.hasListingQuota(userAgency.id);
-      if (!hasQuota) {
-        throw new BadRequestException(
-          'Elan limiti bitib. Daha çox elan yerləşdirmək üçün paketinizi yeniləyin.',
-        );
+      if (hasQuota) {
+        paymentMethod = 'agency_package';
       }
     }
+
+    // If not using agency package, check individual payment options
+    if (!paymentMethod) {
+      const customer = await this.customersRepository.findOne({ where: { id: userId } });
+      if (customer) {
+        // Check if free listing is available (1 free per 30 days)
+        const hasFreeListingAvailable = await this.checkFreeListingAvailable(customer);
+
+        if (hasFreeListingAvailable) {
+          paymentMethod = 'free';
+        } else {
+          // Check personal account balance
+          const account = await this.personalAccountService.getOrCreateAccount(userId);
+          if (Number(account.balance) >= LISTING_PAYMENT_CONFIG.LISTING_PRICE) {
+            paymentMethod = 'personal_balance';
+          }
+        }
+      }
+    }
+
+    // If no payment method available, reject
+    if (!paymentMethod) {
+      const nextFreeDate = await this.getNextFreeListingDate(userId);
+      const message = nextFreeDate
+        ? `Elan yerləşdirmək üçün balansınıza ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN əlavə edin və ya ${nextFreeDate.toLocaleDateString('az-AZ')} tarixində pulsuz elan hüququnuzdan istifadə edin.`
+        : `Elan yerləşdirmək üçün balansınıza ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN əlavə edin.`;
+      throw new BadRequestException(message);
+    }
+
+    console.log(`📦 Listing payment method: ${paymentMethod} for user ${userId}`);
 
     // STEP 2: FREE AI Content Moderation (NEW!)
     console.log('🔍 Running FREE AI content moderation...');
@@ -402,9 +486,37 @@ export class ListingsService {
       );
     }
 
-    // Deduct agency listing quota only for non-rejected listings
-    if (userAgency && listingStatus !== ListingStatus.REJECTED) {
-      await this.balanceService.useListingQuota(userAgency.id);
+    // Process payment only for non-rejected listings
+    if (listingStatus !== ListingStatus.REJECTED && paymentMethod) {
+      try {
+        if (paymentMethod === 'agency_package' && userAgency) {
+          await this.balanceService.useListingQuota(userAgency.id);
+          console.log(`✅ Used agency listing quota for listing ${savedListing.id}`);
+        } else if (paymentMethod === 'free') {
+          // Mark free listing as used
+          await this.customersRepository.update(userId, {
+            lastFreeListingAt: new Date(),
+          });
+          console.log(`✅ Used free listing for user ${userId}, listing ${savedListing.id}`);
+        } else if (paymentMethod === 'personal_balance') {
+          // Deduct from personal account
+          await this.personalAccountService.deduct(
+            userId,
+            LISTING_PAYMENT_CONFIG.LISTING_PRICE,
+            `Elan yerləşdirmə haqqı (${savedListing.id.substring(0, 8)}...)`,
+            'listing',
+            savedListing.id,
+          );
+          // Update paid listings count
+          await this.customersRepository.increment({ id: userId }, 'paidListingsCount', 1);
+          console.log(`✅ Charged ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN from balance for listing ${savedListing.id}`);
+        }
+      } catch (paymentError) {
+        console.error(`❌ Payment processing error for listing ${savedListing.id}:`, paymentError);
+        // If payment fails after listing creation, mark listing for review
+        savedListing.flaggedForReview = true;
+        await this.listingsRepository.save(savedListing);
+      }
     }
 
     // STEP 6: Check for image duplicates if images already exist

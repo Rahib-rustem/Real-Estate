@@ -39,6 +39,7 @@ import { TextModerationService } from './services/text-moderation.service';
 import { VideoModerationService } from './services/video-moderation.service';
 import { FreeModerationService } from './services/free-moderation.service';
 import { CloudImageModerationService } from './services/cloud-image-moderation.service';
+import { ListingPaymentService } from './services/listing-payment.service';
 import { SanitizeModule } from '../common/sanitization/sanitize.module';
 import { RedisModule } from '../common/redis/redis.module';
 
@@ -85,6 +86,7 @@ import { RedisModule } from '../common/redis/redis.module';
     VideoModerationService,
     FreeModerationService,
     CloudImageModerationService,
+    ListingPaymentService,
   ],
   exports: [
     ListingsService,
@@ -102,6 +104,7 @@ import { RedisModule } from '../common/redis/redis.module';
     VideoModerationService,
     FreeModerationService,
     CloudImageModerationService,
+    ListingPaymentService,
   ],
 })
 export class ListingsModule {}

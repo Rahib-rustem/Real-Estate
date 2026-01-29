@@ -57,6 +57,12 @@ export class Customer {
   @Column({ name: 'rejected_listings_count', type: 'int', default: 0 })
   rejectedListingsCount: number;
 
+  @Column({ name: 'last_free_listing_at', nullable: true })
+  lastFreeListingAt?: Date; // Track when user used their free listing (1 free per 30 days)
+
+  @Column({ name: 'paid_listings_count', type: 'int', default: 0 })
+  paidListingsCount: number; // Count of paid listings user has created
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

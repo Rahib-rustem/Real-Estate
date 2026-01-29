@@ -28,6 +28,7 @@ import { UpdateListingDtoClass } from './dto/update-listing.dto';
 import { PromotionService } from './services/promotion.service';
 import { PaymentService } from './services/payment.service';
 import { UserTierService } from './services/user-tier.service';
+import { ListingPaymentService, LISTING_PAYMENT_CONFIG } from './services/listing-payment.service';
 import { ListingExpirationService } from './services/listing-expiration.service';
 import { AutoBoostService } from './services/auto-boost.service';
 
@@ -41,6 +42,7 @@ export class ListingsController {
     private readonly userTierService: UserTierService,
     private readonly expirationService: ListingExpirationService,
     private readonly autoBoostService: AutoBoostService,
+    private readonly listingPaymentService: ListingPaymentService,
   ) {}
 
   @Get()
@@ -103,6 +105,83 @@ export class ListingsController {
   async getPremiumListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
     const maxLimit = limit ? parseInt(limit, 10) : 12;
     return this.listingsService.getPremiumListings(maxLimit);
+  }
+
+  // ============================================
+  // LISTING PAYMENT ENDPOINTS (bina.az model)
+  // Must be BEFORE :id route to avoid conflicts
+  // ============================================
+
+  @Get('listing-pricing')
+  @Public()
+  @ApiOperation({
+    summary: 'Get listing pricing information (public)',
+    description: 'Returns current listing prices: 1 free per 30 days, then 3 AZN per listing'
+  })
+  async getListingPricing() {
+    return {
+      freeListingPeriodDays: LISTING_PAYMENT_CONFIG.FREE_LISTING_PERIOD_DAYS,
+      listingPrice: LISTING_PAYMENT_CONFIG.LISTING_PRICE,
+      description: 'İstifadəçilər hər 30 gündə 1 pulsuz elan yerləşdirə bilər. Əlavə elanlar üçün 3 AZN ödəniş tələb olunur.',
+      descriptionEn: 'Users can post 1 free listing every 30 days. Additional listings cost 3 AZN each.',
+    };
+  }
+
+  @Get('promotions/pricing')
+  @Public()
+  @ApiOperation({ summary: 'Get base promotion pricing (public)' })
+  async getPromotionPricingPublic() {
+    return this.promotionService.getAllPromotionPricing();
+  }
+
+  @Get('my/listing-payment-status')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Check if user needs to pay for next listing',
+    description: 'Returns payment status: free listing available (1 per 30 days), agency package quota, or payment required (3 AZN)'
+  })
+  @ApiResponse({ status: 200, description: 'Payment status retrieved successfully' })
+  async checkListingPaymentStatus(@CurrentUser() user: Customer | AdminUser) {
+    return this.listingPaymentService.checkPaymentRequired(user.id);
+  }
+
+  @Get('my/listing-payment-stats')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get user listing payment statistics',
+    description: 'Returns total listings, paid listings count, last free listing date, next free listing availability'
+  })
+  async getListingPaymentStats(@CurrentUser() user: Customer | AdminUser) {
+    return this.listingPaymentService.getUserListingPaymentStats(user.id);
+  }
+
+  @Post('my/process-listing-payment')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Process payment for listing creation',
+    description: 'Process payment before creating a listing. Supports: free (if available), personal_balance, agency_package'
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        paymentMethod: {
+          type: 'string',
+          enum: ['free', 'personal_balance', 'agency_package'],
+          description: 'Payment method to use'
+        }
+      },
+      required: ['paymentMethod']
+    }
+  })
+  async processListingPayment(
+    @CurrentUser() user: Customer | AdminUser,
+    @Body() body: { paymentMethod: 'free' | 'personal_balance' | 'agency_package' },
+  ) {
+    return this.listingPaymentService.processListingPayment(user.id, body.paymentMethod);
   }
 
   @Get(':id')
@@ -232,13 +311,6 @@ export class ListingsController {
 
     // Fall back to external payment
     return this.paymentService.createPromotionPaymentIntent(user.id, id, body.type);
-  }
-
-  @Get('promotions/pricing')
-  @Public()
-  @ApiOperation({ summary: 'Get base promotion pricing (public)' })
-  async getPromotionPricing() {
-    return this.promotionService.getAllPromotionPricing();
   }
 
   @Get(':id/promotions/pricing')
