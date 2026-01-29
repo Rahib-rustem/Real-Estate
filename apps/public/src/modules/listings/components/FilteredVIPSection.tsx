@@ -7,6 +7,7 @@ import { ListingResponse, ListingFilters, PromotionType } from '@apartments/shar
 import { ListingCard } from '@/shared/components/listings';
 import { buildApiFilters } from '../utils/buildApiFilters';
 import { FilterState } from '../types';
+import { useVIPSectionContext } from '../contexts/VIPSectionContext';
 
 interface FilteredVIPSectionProps {
   filter: FilterState;
@@ -24,23 +25,30 @@ interface FilteredVIPSectionProps {
 export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSectionProps) {
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const loadedRef = useRef(false);
+  const { setVipSectionListingIds } = useVIPSectionContext();
 
   useEffect(() => {
-    if (loadedRef.current) return;
-    loadedRef.current = true;
-
+    // bina.az behavior: VIP section randomizes on each page reload
+    // Remove loadedRef to allow fresh fetch on each mount (page reload)
     async function loadVIPListings() {
       try {
         setLoading(true);
-        // Fetch both VIP and Premium listings with filters applied (bina.az style)
+        // bina.az VIP section: Fetch MORE listings (20-30) and randomly select 8
+        // This ensures different listings appear on each page reload (rotation/fair exposure)
+        // Order by publishedAt DESC (most recent first) - NOT by promotion priority
         const vipFilters: ListingFilters = {
           ...buildApiFilters(filter, listingTypeFilter, 1, false, false, PromotionType.TOP_PLACEMENT),
-          limit: 6,
+          limit: 15, // Fetch more to have pool for randomization
+          sortBy: 'publishedAt', // Order by published date, not promotion priority
+          sortOrder: 'desc',
+          skipPromotionPriority: true, // Mix VIP and Premium by date, not priority
         };
         const premiumFilters: ListingFilters = {
           ...buildApiFilters(filter, listingTypeFilter, 1, false, false, PromotionType.FEATURED),
-          limit: 6,
+          limit: 15, // Fetch more to have pool for randomization
+          sortBy: 'publishedAt', // Order by published date, not promotion priority
+          sortOrder: 'desc',
+          skipPromotionPriority: true, // Mix VIP and Premium by date, not priority
         };
 
         const [vipResponse, premiumResponse] = await Promise.all([
@@ -48,34 +56,54 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
           getListings(premiumFilters),
         ]);
 
-        // Mix VIP and Premium listings, remove duplicates, limit to 8
+        // Combine VIP and Premium listings, remove duplicates
         const seenIds = new Set<string>();
-        const mixedListings: ListingResponse[] = [];
+        const allListings: ListingResponse[] = [];
 
-        // Interleave VIP and Premium for mixed display
-        const maxLength = Math.max(vipResponse.data.length, premiumResponse.data.length);
-        for (let i = 0; i < maxLength && mixedListings.length < 8; i++) {
-          if (i < vipResponse.data.length && !seenIds.has(vipResponse.data[i].id)) {
-            seenIds.add(vipResponse.data[i].id);
-            mixedListings.push(vipResponse.data[i]);
-          }
-          if (i < premiumResponse.data.length && !seenIds.has(premiumResponse.data[i].id) && mixedListings.length < 8) {
-            seenIds.add(premiumResponse.data[i].id);
-            mixedListings.push(premiumResponse.data[i]);
+        // Add all VIP listings
+        for (const listing of vipResponse.data) {
+          if (!seenIds.has(listing.id)) {
+            seenIds.add(listing.id);
+            allListings.push(listing);
           }
         }
 
-        setListings(mixedListings);
+        // Add all Premium listings
+        for (const listing of premiumResponse.data) {
+          if (!seenIds.has(listing.id)) {
+            seenIds.add(listing.id);
+            allListings.push(listing);
+          }
+        }
+
+        // bina.az behavior: Randomize/rotate the listings shown
+        // This ensures different listings appear on each page reload
+        // Shuffle array using Fisher-Yates algorithm
+        const shuffled = [...allListings];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+
+        // Take first 8 listings from shuffled array
+        const selectedListings = shuffled.slice(0, 8);
+
+        setListings(selectedListings);
+        
+        // Share listing IDs with Elanlar section to prevent duplicates
+        const listingIds = selectedListings.map(l => l.id);
+        setVipSectionListingIds(listingIds);
       } catch (error) {
         console.error('Failed to load VIP listings:', error);
         setListings([]);
+        setVipSectionListingIds([]);
       } finally {
         setLoading(false);
       }
     }
 
     loadVIPListings();
-  }, [filter, listingTypeFilter]);
+  }, [filter, listingTypeFilter, setVipSectionListingIds]);
 
   if (loading) {
     return (

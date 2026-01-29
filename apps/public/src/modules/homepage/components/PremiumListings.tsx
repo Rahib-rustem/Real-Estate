@@ -57,7 +57,15 @@ export function PremiumListings() {
     );
   }
 
-  if (listings.length === 0) return null;
+  if (listings.length === 0) {
+    return (
+      <section className="py-4 sm:py-5 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <p className="text-gray-600 text-center py-8">Elan tapılmadı</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="py-4 sm:py-5 bg-white">

@@ -4,6 +4,8 @@
 
 This document describes how the bina.az-style listing filtering, ordering, and promotion system works in the codebase.
 
+> **📖 For detailed explanation of Elanlar section logic, see:** [`ELANLAR_SECTION_LOGIC.md`](./ELANLAR_SECTION_LOGIC.md)
+
 ---
 
 ## 1. Promotion Hierarchy (3 Tiers)
@@ -65,35 +67,88 @@ This document describes how the bina.az-style listing filtering, ordering, and p
 - Separate FilteredVIPSection and FilteredPremiumSection
 
 ### After (CORRECT - bina.az style)
-- **ONE "VIP Elanlar" section** that shows VIP + Premium MIXED together
-- **"Elanlar" section** shows ALL listings (VIP, Premium, Highlight, Regular) with:
+- **ONE "VIP Elanlar" section** that shows VIP + Premium MIXED together (~8 items, preview)
+- **"Elanlar" section** shows ALL listings MIXED together (VIP, Premium, Highlight, Regular):
   - Total count display
   - Sort options (Date, Area, Price)
-  - Proper priority ordering
+  - **NO promotion priority ordering** - all types mixed together
+  - Ordered by user-selected sort only (default: most recent published first)
+  - VIP and Premium listings show their icons (crown, diamond)
+  - Highlight listings show icon (bina.az doesn't, but our platform does - fine)
 
 ---
 
-## 4. Listing Ordering in "Elanlar" Section
+## 4. Listing Ordering in VIP and Elanlar Sections
 
-### Order Priority
-1. **Promotion Priority** (always applied first)
-   - VIP (TOP_PLACEMENT) = 1
-   - Premium (FEATURED) = 2
-   - Highlight = 3
-   - Regular = 4
+### bina.az Behavior
 
-2. **User-Selected Sort** (applied within each priority tier)
-   - Tarix üzrə: `publishedAt DESC`
+**VIP Elanlar Section (8 listings):**
+- Shows: VIP + Premium listings MIXED together (~8 items, preview section)
+- **Ordering**: NOT by promotion priority (VIP first, Premium second)
+- **Ordering**: By `publishedAt DESC` (most recently published first)
+- **Randomization**: Listings ROTATE on each page reload (different 8 listings shown)
+- **Logic**: Fetches pool of 15+ VIP and 15+ Premium listings, randomly selects 8
+- **Purpose**: Fair exposure - all VIP/Premium listings get shown over time
+- **Stability**: Changes on every page reload (randomized selection)
+
+**Elanlar Section:**
+- Shows: **ALL listings MIXED together** (VIP, Premium, Highlight, Regular)
+- **NO promotion priority ordering** - all types are mixed together
+- **Excludes listings already shown in VIP Elanlar section** (prevents duplicates)
+- VIP and Premium listings appear with their icons (crown, diamond)
+- Highlight listings appear (bina.az doesn't show Highlight icon, but our platform does - this is fine)
+- Regular listings appear without icons
+- **How duplicates are prevented**: VIP Elanlar section shares its listing IDs via React Context, Elanlar section excludes those IDs using `excludeListingIds` filter
+
+### Ordering in VIP Elanlar Section (bina.az style)
+- **Ordering**: By `publishedAt DESC` (most recently published first)
+- **NOT by promotion priority**: VIP and Premium are MIXED together, not VIP-first
+- **Randomization**: Fetches pool of 15+ VIP and 15+ Premium, randomly selects 8
+- **Behavior**: Different 8 listings shown on each page reload (rotation for fair exposure)
+- **Stability**: Changes on every page reload
+
+### Ordering in Elanlar Section (bina.az style)
+**NO promotion priority** - all types mixed together, ordered by:
+1. **User-Selected Sort** (applied to ALL listings regardless of promotion type)
+   - Tarix üzrə (default): `publishedAt DESC` - Most recently published first
    - Artan sahə üzrə: `area ASC`
    - Azalan sahə üzrə: `area DESC`
    - Artan qiymət üzrə: `price ASC`
    - Azalan qiymət üzrə: `price DESC`
 
+**Result**: Most recently published/promoted listings appear first, regardless of whether they're VIP, Premium, Highlight, or Regular.
+**Stability**: Does NOT change on page reload (stable ordering, unlike VIP section)
+
+### How Duplicates Are Prevented (bina.az Algorithm)
+
+**Problem**: VIP Elanlar section shows ~8 VIP + Premium listings. Elanlar section shows ALL listings. Without exclusion, listings would appear in both sections.
+
+**Solution**:
+1. **VIP Elanlar Section**: Fetches and displays first ~8 VIP + Premium listings
+2. **Share IDs**: VIP section stores its listing IDs in React Context (`VIPSectionContext`)
+3. **Elanlar Section**: Receives those IDs and excludes them using `excludeListingIds` filter
+4. **Result**: No duplicates - listings appear in only ONE section
+
+**Implementation**:
+- `VIPSectionProvider` wraps `HomeView` to provide context
+- `FilteredVIPSection` calls `setVipSectionListingIds()` with its listing IDs
+- `FilteredRegularSection` reads `vipSectionListingIds` and passes to API as `excludeListingIds`
+- Backend filters: `WHERE listing.id NOT IN (:...excludeIds)`
+
+**Which Promoted Listings Appear in Elanlar Section?**
+- **VIP + Premium**: Only those NOT shown in VIP Elanlar section (remaining ones after first ~8)
+- **Highlight**: ALL Highlight listings (not shown in VIP Elanlar section)
+- **Regular**: ALL Regular listings
+
 ### SQL Query Example
 ```sql
+-- Elanlar section: NO promotion priority, mix all types together
+-- Exclude listings already shown in VIP Elanlar section
+WHERE listing.id NOT IN ('id1', 'id2', ..., 'id8')  -- IDs from VIP section
+
 ORDER BY
-  promotion_priority ASC,     -- VIP first (1), then Premium (2), etc.
-  listing.publishedAt DESC    -- Then by selected sort field
+  listing.publishedAt DESC    -- Most recent first (or user-selected sort)
+  -- No promotion_priority ordering - all types mixed
 ```
 
 ---
@@ -165,6 +220,11 @@ GET /listings?sortBy=publishedAt&sortOrder=desc  # Date (default)
 | Sort | `sortBy/sortOrder` | price, area, publishedAt, updatedAt |
 | Promotion Type | `promotionType` | top_placement, featured, highlight |
 | Exclude Promoted | `excludePromoted` | Exclude all promoted listings |
+| Exclude VIP+Premium | `excludeVIPAndPremium` | Exclude VIP + Premium (for Elanlar section, keeps Highlight + Regular) |
+| Skip Promotion Priority | `skipPromotionPriority` | Mix all types together, order by sort field only (bina.az Elanlar section) |
+| Exclude Listing IDs | `excludeListingIds` | Exclude specific listing IDs (prevents duplicates with VIP Elanlar section) |
+| Only Recently Promoted | `onlyRecentlyPromoted` | Only show promoted listings that were recently promoted (last 30 days) |
+| Recently Promoted Days | `recentlyPromotedDays` | Days threshold for "recently promoted" filter (default: 30) |
 
 ---
 
@@ -186,6 +246,7 @@ GET /listings?sortBy=publishedAt&sortOrder=desc  # Date (default)
 | `apps/public/src/modules/listings/components/FilteredRegularSection.tsx` | "Elanlar" section with sorting |
 | `apps/public/src/modules/listings/views/HomeView.tsx` | Main homepage view |
 | `apps/public/src/modules/listings/utils/buildApiFilters.ts` | Filter builder utility |
+| `apps/public/src/modules/listings/contexts/VIPSectionContext.tsx` | Context to share VIP section listing IDs (prevents duplicates) |
 | `apps/public/src/app/items/vipped/page.tsx` | VIP-only page (bina.az /items/vipped style) |
 
 ### Shared

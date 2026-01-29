@@ -6,6 +6,7 @@ import { ListingResponse, ListingFilters } from '@apartments/shared';
 import { buildApiFilters } from '../utils/buildApiFilters';
 import { FilterState } from '../types';
 import { ListingGrid } from './ListingGrid';
+import { useVIPSectionContext } from '../contexts/VIPSectionContext';
 
 interface FilteredRegularSectionProps {
   filter: FilterState;
@@ -28,13 +29,21 @@ const SORT_OPTIONS: SortOption[] = [
 
 /**
  * FilteredRegularSection Component (bina.az style - "Elanlar" section)
- * Displays ALL listings (VIP, Premium, Highlight, Regular) mixed together.
+ * Displays ALL listings (VIP, Premium, Highlight, Regular) MIXED together.
  * 
- * Current ordering: Promotion priority first (VIP=1, Premium=2, Highlight=3, Regular=4), 
- * then by user-selected sort (publishedAt DESC by default = most recent first).
+ * bina.az behavior: 
+ * - VIP Elanlar section: Shows VIP + Premium (limited preview, ~8 items)
+ * - Elanlar section: Shows ALL listings MIXED together (no promotion priority ordering)
+ *   - VIP and Premium listings appear with their icons (crown, diamond)
+ *   - Highlight listings appear but bina.az doesn't show Highlight icon (we show it, which is fine)
+ *   - Regular listings appear without icons
  * 
- * TODO: Investigate bina.az's exact ordering logic for Elanlar section.
- * They show all types mixed but the exact ordering algorithm needs verification.
+ * Ordering: NO promotion priority - all types mixed together
+ * Ordered by user-selected sort only (publishedAt DESC by default = most recent first)
+ * This matches bina.az: most recently published/promoted listings appear first, regardless of promotion type
+ * 
+ * Note: There may be some overlap between VIP Elanlar and Elanlar sections,
+ * but VIP Elanlar is just a "featured preview" - Elanlar shows the complete mixed list.
  * 
  * Includes sort options: Tarix (Date), Sahə (Area), Qiymət (Price) - ascending/descending
  */
@@ -49,6 +58,8 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
   const [sortOption, setSortOption] = useState<SortOption>(SORT_OPTIONS[0]);
   const [showSortDropdown, setShowSortDropdown] = useState(false);
   const loadedRef = useRef(false);
+  const didInitialLoadWithEmptyVipRef = useRef(false);
+  const { vipSectionListingIds } = useVIPSectionContext();
 
   const loadListings = useCallback(async (page: number, append: boolean = false, sort: SortOption = sortOption) => {
     try {
@@ -58,13 +69,24 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
         setLoading(true);
       }
 
-      // bina.az style: Show ALL listings (including promoted) with priority ordering
-      // NOT using excludePromoted - backend handles priority sorting
+      // bina.az Elanlar section: Show listings MIXED together
+      // Logic: 
+      // - Regular listings: ALL appear
+      // - Promoted listings: Only RECENTLY promoted ones appear (e.g., promoted in last 30 days)
+      //   This explains why SOME promoted listings appear, not all
+      // - NO promotion priority ordering - all types mixed, ordered by user-selected sort only
+      // - Default: Most recently published first (publishedAt DESC)
+      // - VIP Elanlar section above shows first ~8 VIP + Premium as a preview
+      // - Exclude those IDs to prevent duplicates
       const apiFilters: ListingFilters = {
-        ...buildApiFilters(filter, listingTypeFilter, page, false, false), // excludePromoted = false
+        ...buildApiFilters(filter, listingTypeFilter, page, false, false), // excludePromoted = false, show all
         sortBy: sort.sortBy,
         sortOrder: sort.sortOrder,
         limit: 20,
+        skipPromotionPriority: true, // bina.az: Mix all types together, no priority ordering
+        excludeListingIds: vipSectionListingIds.length > 0 ? vipSectionListingIds : undefined, // Exclude VIP section listings
+        onlyRecentlyPromoted: true, // Only show promoted listings that were recently promoted (last 30 days)
+        recentlyPromotedDays: 30, // Show promotions from last 30 days
       };
       const response = await getListings(apiFilters);
 
@@ -86,13 +108,24 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [filter, listingTypeFilter, sortOption]);
+  }, [filter, listingTypeFilter, sortOption, vipSectionListingIds]);
 
+  // Initial load
   useEffect(() => {
     if (loadedRef.current) return;
     loadedRef.current = true;
+    if (vipSectionListingIds.length === 0) didInitialLoadWithEmptyVipRef.current = true;
     loadListings(1);
   }, [loadListings]);
+
+  // When VIP section finishes loading and sets IDs, refetch page 1 so we exclude those listings (avoid duplicates).
+  // Only refetch when initial load had empty VIP ids (VIP loaded after Elanlar).
+  useEffect(() => {
+    if (vipSectionListingIds.length === 0) return;
+    if (!didInitialLoadWithEmptyVipRef.current) return;
+    didInitialLoadWithEmptyVipRef.current = false;
+    loadListings(1);
+  }, [vipSectionListingIds, loadListings]);
 
   const handleLoadMore = () => {
     if (loadingMore || !hasMore) return;
@@ -133,7 +166,13 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
   }
 
   if (listings.length === 0 && !loading) {
-    return null;
+    return (
+      <section className="py-2 sm:py-3 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <p className="text-gray-600 text-center py-8">Elan tapılmadı</p>
+        </div>
+      </section>
+    );
   }
 
   return (

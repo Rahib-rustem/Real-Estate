@@ -355,6 +355,8 @@ export interface ListingFilters {
   onlyDevelopers?: boolean;
   listingId?: string;
   excludePromoted?: boolean; // Exclude VIP/Premium listings from results (for separate sections)
+  /** bina.az Elanlar section: Exclude VIP + Premium (already shown in VIP Elanlar), but keep Highlight + Regular */
+  excludeVIPAndPremium?: boolean;
   residentialComplexId?: string | null; // Filter listings by kompleks. If null, exclude kompleks listings (for agency section)
   metroStationIds?: string[]; // Array of metro station IDs for proximity filtering
   landmarkIds?: string[]; // Array of landmark IDs for proximity filtering
@@ -363,6 +365,14 @@ export interface ListingFilters {
   promotionType?: PromotionType; // Filter by specific promotion type (top_placement, featured, highlight)
   /** bina.az /items/vipped style: only VIP + Premium mixed (type IN top_placement, featured) */
   vippedOnly?: boolean;
+  /** bina.az Elanlar section: Skip promotion priority ordering, mix all types together, order by sort field only */
+  skipPromotionPriority?: boolean;
+  /** Exclude specific listing IDs (e.g., to prevent duplicates with VIP Elanlar section) */
+  excludeListingIds?: string[];
+  /** bina.az Elanlar section: Only show promoted listings that were recently promoted (e.g., promoted in last 30 days) */
+  onlyRecentlyPromoted?: boolean;
+  /** Days threshold for "recently promoted" filter (default: 30 days) */
+  recentlyPromotedDays?: number;
 }
 
 // Auth types

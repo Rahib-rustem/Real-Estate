@@ -172,9 +172,10 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     ? `${propertyDetails.roomCount || ''} otaqlı köhnə tikili`.trim()
     : `${propertyDetails.roomCount || ''} otaqlı ${getCategoryName(currentListing.propertyCategory)}`.trim();
 
-  // Build title
+  // Build title (safe: address may be null for removed/invalid listings)
   const titleText = currentListing.listingType === ListingType.SALE ? 'Satılır' : 'Kirayə verilir';
-  const title = `${titleText} ${categoryText} ${propertyDetails.area ? propertyDetails.area + ' m²' : ''}${currentListing.address.district ? ', ' + currentListing.address.district : ''}`;
+  const districtPart = currentListing.address?.district ? `, ${currentListing.address.district}` : '';
+  const title = `${titleText} ${categoryText} ${propertyDetails.area ? propertyDetails.area + ' m²' : ''}${districtPart}`.trim();
 
   // Get contact phone
   const contactPhone = propertyDetails.contactPhone || currentListing.owner?.mobileNumber || '';
@@ -378,27 +379,27 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                   <div className="flex-1">
-                    {/* Full address display: "Qara Qarayev prospekti" */}
-                    {currentListing.address.street ? (
+                    {/* Full address display: "Qara Qarayev prospekti" (safe: address may be null) */}
+                    {currentListing.address?.street ? (
                       <span className="text-base font-medium text-gray-900 block">
                         {currentListing.address.street}
                       </span>
                     ) : (
                       <span className="text-base font-medium text-gray-900 block">
-                        {currentListing.address.district || currentListing.address.city}
+                        {currentListing.address?.district || currentListing.address?.city || '—'}
                       </span>
                     )}
                     {/* City and district below */}
-                    {(currentListing.address.city || currentListing.address.district) && (
+                    {(currentListing.address?.city || currentListing.address?.district) && (
                       <span className="text-sm text-gray-600 mt-1 block">
-                        {currentListing.address.city}
-                        {currentListing.address.district && currentListing.address.district !== currentListing.address.city && `, ${currentListing.address.district}`}
+                        {currentListing.address?.city}
+                        {currentListing.address?.district && currentListing.address.district !== currentListing.address?.city && `, ${currentListing.address.district}`}
                       </span>
                     )}
                   </div>
                 </div>
                 {/* Map button - show if coordinates exist */}
-                {currentListing.address.lat && currentListing.address.lng ? (
+                {currentListing.address?.lat && currentListing.address?.lng ? (
                   <button
                     onClick={() => setShowMapModal(true)}
                     className="text-sm text-blue-600 hover:text-blue-700 font-medium whitespace-nowrap ml-4 flex items-center gap-1"
@@ -412,9 +413,9 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                 ) : (
                   <button
                     onClick={() => {
-                      const address = `${currentListing.address.street || ''}, ${currentListing.address.city || ''}, ${currentListing.address.district || ''}`.trim();
-                      if (address) {
-                        window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, '_blank');
+                      const addressStr = `${currentListing.address?.street || ''}, ${currentListing.address?.city || ''}, ${currentListing.address?.district || ''}`.trim();
+                      if (addressStr) {
+                        window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressStr)}`, '_blank');
                       }
                     }}
                     className="text-sm text-blue-600 hover:text-blue-700 font-medium whitespace-nowrap ml-4"
@@ -424,12 +425,12 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                 )}
               </div>
               <div className="mt-3 flex gap-2 flex-wrap">
-                {currentListing.address.city && (
+                {currentListing.address?.city && (
                   <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
                     {currentListing.address.city}
                   </span>
                 )}
-                {currentListing.address.district && currentListing.address.district !== currentListing.address.city && (
+                {currentListing.address?.district && currentListing.address.district !== currentListing.address?.city && (
                   <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
                     {currentListing.address.district}
                   </span>
@@ -786,14 +787,14 @@ export function ListingDetail({ listing }: ListingDetailProps) {
         />
       )}
 
-      {/* Map Modal */}
-      {currentListing.address.lat && currentListing.address.lng && (
+      {/* Map Modal (safe: address may be null for removed listings) */}
+      {currentListing.address?.lat && currentListing.address?.lng && (
         <MapModal
           isOpen={showMapModal}
           onClose={() => setShowMapModal(false)}
           lat={currentListing.address.lat}
           lng={currentListing.address.lng}
-          address={`${currentListing.address.street || ''}, ${currentListing.address.city || ''}${currentListing.address.district ? `, ${currentListing.address.district}` : ''}`.trim()}
+          address={`${currentListing.address?.street || ''}, ${currentListing.address?.city || ''}${currentListing.address?.district ? `, ${currentListing.address.district}` : ''}`.trim()}
         />
       )}
     </div>

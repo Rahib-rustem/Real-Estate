@@ -190,9 +190,14 @@ export async function getListings(
 }
 
 export async function getListing(id: string, skipViewCount: boolean = false): Promise<ListingResponse> {
-  const response = await api.get(`/listings/${id}`, {
+  const response = await api.get<ListingResponse>(`/listings/${id}`, {
     params: skipViewCount ? { skipViewCount: 'true' } : undefined,
   });
+  if (response.status === 404 || !response.data?.id) {
+    const err = new Error('Listing not found') as Error & { response?: { status: number } };
+    err.response = { status: response.status };
+    throw err;
+  }
   return response.data;
 }
 

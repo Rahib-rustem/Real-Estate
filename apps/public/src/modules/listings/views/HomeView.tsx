@@ -10,6 +10,7 @@ import { FilterBar, FilterModalsContainer } from '../components/home';
 import { ResidentialComplexes, AgencyListings } from '@/modules/homepage/components';
 import { FilterChips } from '../components';
 import { QuickCategoryButtons } from '../components/QuickCategoryButtons';
+import { VIPSectionProvider } from '../contexts/VIPSectionContext';
 
 // Lazy load heavy components for better initial load performance (bina.az style)
 const PremiumListings = lazy(() => import('@/modules/homepage/components').then(mod => ({ default: mod.PremiumListings })));
@@ -105,8 +106,9 @@ export default function HomeView() {
   };
   
   return (
-    <div className="bg-warm min-h-full">
-      <FilterBar
+    <VIPSectionProvider>
+      <div className="bg-warm min-h-full">
+        <FilterBar
         filter={filterState.filter}
         listingTypeFilter={filterState.listingTypeFilter}
         setFilter={filterState.setFilter}
@@ -232,6 +234,7 @@ export default function HomeView() {
         totalCount={listingsState.totalCount}
         loading={listingsState.loading}
       />
-    </div>
+      </div>
+    </VIPSectionProvider>
   );
 }

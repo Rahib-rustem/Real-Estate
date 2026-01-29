@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import { getListing } from '@/shared/libs/api';
 import { ListingDetail } from '@/shared/components/listings';
 import { ListingResponse } from '@apartments/shared';
@@ -9,6 +8,7 @@ import {
   generateListingMetaDescription,
   generateListingTitle,
 } from '@/shared/utils/structured-data';
+import { ListingNotFound } from './ListingNotFound';
 
 // Disable caching to ensure view count increments on every visit
 export const dynamic = 'force-dynamic';
@@ -26,16 +26,27 @@ export default async function ListingPage({
 
   try {
     listing = await getListing(id);
-  } catch (err) {
-    console.error(err);
-    notFound();
+  } catch {
+    return (
+      <div className="p-8">
+        <div className="max-w-6xl mx-auto">
+          <ListingNotFound />
+        </div>
+      </div>
+    );
   }
 
-  if (!listing) {
-    notFound();
+  if (!listing?.id) {
+    return (
+      <div className="p-8">
+        <div className="max-w-6xl mx-auto">
+          <ListingNotFound />
+        </div>
+      </div>
+    );
   }
 
-  // Generate structured data schemas
+  // Generate structured data schemas (only when listing exists)
   const listingSchema = generateListingSchema(listing);
   const breadcrumbItems = [
     { name: 'Ana səhifə', url: '/' },
@@ -47,7 +58,6 @@ export default async function ListingPage({
 
   return (
     <>
-      {/* Structured Data - JSON-LD for SEO */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(listingSchema) }}
