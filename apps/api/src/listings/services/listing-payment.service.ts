@@ -1,7 +1,8 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Customer, Listing } from '@apartments/database';
+import { ListingStatus } from '@apartments/shared';
 import { PersonalAccountService } from '../../packages/personal-account.service';
 import { BalanceService } from '../../packages/balance.service';
 import { AgenciesService } from '../../agencies/agencies.service';
@@ -225,6 +226,47 @@ export class ListingPaymentService {
   private daysBetween(date1: Date, date2: Date): number {
     const oneDay = 24 * 60 * 60 * 1000;
     return Math.floor((date2.getTime() - date1.getTime()) / oneDay);
+  }
+
+  /**
+   * Pay for a PAYMENT_PENDING listing (deduct from balance and publish)
+   * Used when user tops up and clicks "Pay" in cabinet for approved-but-unpaid listing
+   */
+  async payForListing(listingId: string, userId: string): Promise<Listing> {
+    const listing = await this.listingsRepository.findOne({
+      where: { id: listingId },
+    });
+    if (!listing) {
+      throw new NotFoundException('Listing not found');
+    }
+    if (listing.ownerId !== userId) {
+      throw new BadRequestException('Only the listing owner can pay for this listing');
+    }
+    if (listing.status !== ListingStatus.PAYMENT_PENDING) {
+      throw new BadRequestException(
+        `Listing is not awaiting payment (status: ${listing.status}). Only PAYMENT_PENDING listings can be paid.`,
+      );
+    }
+
+    const account = await this.personalAccountService.getOrCreateAccount(userId);
+    if (Number(account.balance) < LISTING_PAYMENT_CONFIG.LISTING_PRICE) {
+      throw new BadRequestException(
+        `Balans kifayət deyil. Mövcud: ${account.balance} AZN, Tələb olunan: ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN`,
+      );
+    }
+
+    await this.personalAccountService.deduct(
+      userId,
+      LISTING_PAYMENT_CONFIG.LISTING_PRICE,
+      `Elan yerləşdirmə haqqı (${listingId.substring(0, 8)}...)`,
+      'listing',
+      listingId,
+    );
+    await this.customersRepository.increment({ id: userId }, 'paidListingsCount', 1);
+
+    listing.status = ListingStatus.PUBLISHED;
+    listing.publishedAt = new Date();
+    return this.listingsRepository.save(listing);
   }
 
   /**

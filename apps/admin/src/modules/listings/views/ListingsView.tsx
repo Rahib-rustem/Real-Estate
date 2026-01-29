@@ -411,6 +411,7 @@ export function ListingsView() {
     const variants: Record<ListingStatus, 'primary' | 'success' | 'error' | 'warning' | 'gray'> = {
       [ListingStatus.DRAFT]: 'gray',
       [ListingStatus.PENDING]: 'warning',
+      [ListingStatus.PAYMENT_PENDING]: 'warning',
       [ListingStatus.APPROVED]: 'success',
       [ListingStatus.REJECTED]: 'error',
       [ListingStatus.PUBLISHED]: 'primary',
@@ -421,9 +422,10 @@ export function ListingsView() {
   };
 
   const getStatusLabel = (status: ListingStatus) => {
-    const labels = {
+    const labels: Record<ListingStatus, string> = {
       [ListingStatus.DRAFT]: t('listings.draft'),
       [ListingStatus.PENDING]: t('listings.pending'),
+      [ListingStatus.PAYMENT_PENDING]: t('listings.paymentPending') ?? 'Ödəniş gözləyir',
       [ListingStatus.APPROVED]: t('listings.approved'),
       [ListingStatus.REJECTED]: t('listings.rejected'),
       [ListingStatus.PUBLISHED]: t('listings.published'),

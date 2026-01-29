@@ -41,14 +41,17 @@ export async function getNotifications(options?: { limit?: number; offset?: numb
 
 export async function markNotificationAsRead(id: string): Promise<void> {
   await api.put(`/admin/notifications/${id}/read`);
+  invalidateCache('/admin/notifications');
 }
 
 export async function markAllNotificationsAsRead(): Promise<void> {
   await api.put('/admin/notifications/read-all');
+  invalidateCache('/admin/notifications');
 }
 
 export async function deleteNotification(id: string): Promise<void> {
   await api.delete(`/admin/notifications/${id}`);
+  invalidateCache('/admin/notifications');
 }
 
 export async function getUnreadNotificationCount(): Promise<number> {
@@ -267,15 +270,18 @@ export async function updatePublicUser(
   updateData: { profileData?: { firstName?: string; lastName?: string; email?: string }; userType?: 'owner' | 'agent'; isVerified?: boolean },
 ): Promise<User> {
   const response = await api.put(`/admin/public-users/${userId}`, updateData);
+  invalidateCache('/admin/public-users');
   return response.data;
 }
 
 export async function deletePublicUser(userId: string): Promise<void> {
   await api.delete(`/admin/public-users/${userId}`);
+  invalidateCache('/admin/public-users');
 }
 
 export async function bulkDeleteUsers(ids: string[]): Promise<{ deleted: number }> {
   const response = await api.post('/admin/public-users/bulk-delete', { ids });
+  invalidateCache('/admin/public-users');
   return response.data;
 }
 
@@ -314,6 +320,9 @@ export async function approveListing(
   comment?: string,
 ): Promise<ListingResponse> {
   const response = await api.post(`/admin/listings/${id}/approve`, { comment });
+  invalidateCache('/listings');
+  invalidateCache('/admin/moderation-queue');
+  invalidateCache('/admin/moderation-stats');
   return response.data;
 }
 
@@ -322,6 +331,9 @@ export async function rejectListing(
   reason: string,
 ): Promise<ListingResponse> {
   const response = await api.post(`/admin/listings/${id}/reject`, { reason });
+  invalidateCache('/listings');
+  invalidateCache('/admin/moderation-queue');
+  invalidateCache('/admin/moderation-stats');
   return response.data;
 }
 
@@ -527,6 +539,7 @@ export async function sendJoinRequest(agencyId: string, customerId: string, mess
     customerId,
     message,
   });
+  invalidateCache('/admin/agencies');
   return response.data;
 }
 
@@ -573,16 +586,19 @@ export async function getBusinessApplicationsPendingCount(): Promise<number> {
 
 export async function approveBusinessApplication(id: string, adminNotes?: string): Promise<BusinessApplication> {
   const response = await api.patch(`/admin/business-applications/${id}/approve`, { adminNotes });
+  invalidateCache('/admin/business-applications');
   return response.data;
 }
 
 export async function rejectBusinessApplication(id: string, rejectReason: string): Promise<BusinessApplication> {
   const response = await api.patch(`/admin/business-applications/${id}/reject`, { rejectReason });
+  invalidateCache('/admin/business-applications');
   return response.data;
 }
 
 export async function sendNoteToApplicant(id: string, note: string): Promise<BusinessApplication> {
   const response = await api.patch(`/admin/business-applications/${id}/note`, { note });
+  invalidateCache('/admin/business-applications');
   return response.data;
 }
 
@@ -640,11 +656,13 @@ export async function getAllPermissions(): Promise<Permission[]> {
 
 export async function createPermission(key: string, description?: string): Promise<Permission> {
   const response = await api.post('/admin/permissions', { key, description });
+  invalidateCache('/admin/permissions');
   return response.data;
 }
 
 export async function createPermissions(keys: string[]): Promise<Permission[]> {
   const response = await api.post('/admin/permissions/batch', { keys });
+  invalidateCache('/admin/permissions');
   return response.data;
 }
 
@@ -706,6 +724,7 @@ export interface CreateAdminUserWithRoleDto {
 
 export async function createAdminUserWithRole(data: CreateAdminUserWithRoleDto): Promise<any> {
   const response = await api.post('/admin/admin-users/with-role', data);
+  invalidateCache('/admin/admin-users');
   return response.data;
 }
 
@@ -718,17 +737,21 @@ export async function updateAdminUser(
   },
 ): Promise<AdminUserWithRole> {
   const response = await api.put(`/admin/admin-users/${adminUserId}`, data);
+  invalidateCache('/admin/admin-users');
   return response.data;
 }
 
 export async function deleteAdminUser(adminUserId: string): Promise<void> {
   await api.delete(`/admin/admin-users/${adminUserId}`);
+  invalidateCache('/admin/admin-users');
 }
 
 export async function assignRoleToAdminUser(adminUserId: string, roleId: string | null): Promise<any> {
   const response = await api.post(`/admin/admin-users/${adminUserId}/assign-role`, { roleId: roleId || null });
+  invalidateCache('/admin/admin-users');
   return response.data;
 }
+
 
 export interface Statistics {
   listings: {
@@ -872,16 +895,19 @@ export async function getCityById(cityId: string): Promise<City> {
 
 export async function createCity(data: { name: string; latitude?: number; longitude?: number }): Promise<City> {
   const response = await api.post('/locations/admin/cities', data);
+  invalidateCache('/locations');
   return response.data;
 }
 
 export async function updateCity(cityId: string, data: { name?: string; latitude?: number; longitude?: number }): Promise<City> {
   const response = await api.put(`/locations/admin/cities/${cityId}`, data);
+  invalidateCache('/locations');
   return response.data;
 }
 
 export async function deleteCity(cityId: string): Promise<void> {
   await api.delete(`/locations/admin/cities/${cityId}`);
+  invalidateCache('/locations');
 }
 
 export async function getAllDistricts(): Promise<District[]> {
@@ -930,16 +956,19 @@ export async function getTownshipsByCity(cityId: string): Promise<Township[]> {
 
 export async function createTownship(data: { cityId?: string; districtId?: string; name: string; latitude?: number; longitude?: number }): Promise<Township> {
   const response = await api.post('/locations/admin/townships', data);
+  invalidateCache('/locations');
   return response.data;
 }
 
 export async function updateTownship(townshipId: string, data: { name?: string; latitude?: number; longitude?: number; cityId?: string; districtId?: string }): Promise<Township> {
   const response = await api.put(`/locations/admin/townships/${townshipId}`, data);
+  invalidateCache('/locations');
   return response.data;
 }
 
 export async function deleteTownship(townshipId: string): Promise<void> {
   await api.delete(`/locations/admin/townships/${townshipId}`);
+  invalidateCache('/locations');
 }
 
 // Listings endpoints
@@ -955,20 +984,28 @@ export async function getListingById(id: string): Promise<ListingResponse> {
 
 export async function createListing(data: CreateListingDto): Promise<ListingResponse> {
   const response = await api.post('/listings', data);
+  invalidateCache('/listings');
+  invalidateCache('/admin/moderation-queue');
   return response.data;
 }
 
 export async function updateListing(id: string, data: UpdateListingDto): Promise<ListingResponse> {
   const response = await api.put(`/listings/${id}`, data);
+  invalidateCache('/listings');
+  invalidateCache('/admin/moderation-queue');
   return response.data;
 }
 
 export async function deleteListing(id: string): Promise<void> {
   await api.delete(`/listings/${id}`);
+  invalidateCache('/listings');
+  invalidateCache('/admin/moderation-queue');
 }
 
 export async function bulkDeleteListings(ids: string[]): Promise<{ deleted: number }> {
   const response = await api.post('/admin/listings/bulk-delete', { ids });
+  invalidateCache('/listings');
+  invalidateCache('/admin/moderation-queue');
   return response.data;
 }
 
@@ -1080,6 +1117,7 @@ export async function processRefund(
   },
 ): Promise<Refund> {
   const response = await api.post(`/admin/transactions/${transactionId}/refund`, refundData);
+  invalidateCache('/admin/transactions');
   return response.data;
 }
 
@@ -1140,11 +1178,13 @@ export async function createDispute(disputeData: {
   description: string;
 }): Promise<TransactionDispute> {
   const response = await api.post('/admin/transactions/disputes', disputeData);
+  invalidateCache('/admin/transactions');
   return response.data;
 }
 
 export async function assignDispute(disputeId: string): Promise<TransactionDispute> {
   const response = await api.patch(`/admin/transactions/disputes/${disputeId}/assign`, {});
+  invalidateCache('/admin/transactions');
   return response.data;
 }
 
@@ -1155,6 +1195,7 @@ export async function updateDisputeNotes(
   const response = await api.patch(`/admin/transactions/disputes/${disputeId}/notes`, {
     adminNotes,
   });
+  invalidateCache('/admin/transactions');
   return response.data;
 }
 
@@ -1168,6 +1209,7 @@ export async function resolveDispute(
   },
 ): Promise<TransactionDispute> {
   const response = await api.patch(`/admin/transactions/disputes/${disputeId}/resolve`, resolution);
+  invalidateCache('/admin/transactions');
   return response.data;
 }
 
@@ -1261,6 +1303,7 @@ export async function createTicket(ticketData: {
   initialMessage: string;
 }): Promise<SupportTicket> {
   const response = await api.post('/admin/support-tickets', ticketData);
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
@@ -1298,6 +1341,7 @@ export async function getTicketById(ticketId: string): Promise<SupportTicket> {
 
 export async function assignTicket(ticketId: string): Promise<SupportTicket> {
   const response = await api.patch(`/admin/support-tickets/${ticketId}/assign`, {});
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
@@ -1306,6 +1350,7 @@ export async function updateTicketStatus(
   status: string,
 ): Promise<SupportTicket> {
   const response = await api.patch(`/admin/support-tickets/${ticketId}/status`, { status });
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
@@ -1314,6 +1359,7 @@ export async function updateTicketPriority(
   priority: string,
 ): Promise<SupportTicket> {
   const response = await api.patch(`/admin/support-tickets/${ticketId}/priority`, { priority });
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
@@ -1332,6 +1378,7 @@ export async function addTicketMessage(
   },
 ): Promise<TicketMessage> {
   const response = await api.post(`/admin/support-tickets/${ticketId}/messages`, messageData);
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
@@ -1347,6 +1394,7 @@ export async function getTicketMessages(
 
 export async function markTicketMessagesAsRead(ticketId: string): Promise<void> {
   await api.patch(`/admin/support-tickets/${ticketId}/messages/mark-read`, {});
+  invalidateCache('/admin/support-tickets');
 }
 
 // Categories
@@ -1362,6 +1410,7 @@ export async function createTicketCategory(categoryData: {
   color?: string;
 }): Promise<TicketCategory> {
   const response = await api.post('/admin/support-tickets/categories', categoryData);
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
@@ -1370,11 +1419,13 @@ export async function updateTicketCategory(
   updateData: any,
 ): Promise<TicketCategory> {
   const response = await api.patch(`/admin/support-tickets/categories/${categoryId}`, updateData);
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
 export async function deleteTicketCategory(categoryId: string): Promise<void> {
   await api.delete(`/admin/support-tickets/categories/${categoryId}`);
+  invalidateCache('/admin/support-tickets');
 }
 
 export interface AdminSettingsPayload {
@@ -1418,6 +1469,7 @@ export async function getAdminSettings(): Promise<AdminSettingsPayload> {
 
 export async function updateAdminSettings(payload: AdminSettingsPayload): Promise<AdminSettingsPayload> {
   const response = await api.put('/admin/settings', payload);
+  invalidateCache('/admin/settings');
   return response.data;
 }
 
@@ -1436,16 +1488,19 @@ export async function getTaxonomyItems(type: TaxonomyItem['type']): Promise<Taxo
 
 export async function createTaxonomyItem(payload: Omit<TaxonomyItem, 'id'>): Promise<TaxonomyItem> {
   const response = await api.post('/admin/taxonomy/items', payload);
+  invalidateCache('/admin/taxonomy');
   return response.data;
 }
 
 export async function updateTaxonomyItem(id: string, payload: Partial<TaxonomyItem>): Promise<TaxonomyItem> {
   const response = await api.put(`/admin/taxonomy/items/${id}`, payload);
+  invalidateCache('/admin/taxonomy');
   return response.data;
 }
 
 export async function deleteTaxonomyItem(id: string): Promise<void> {
   await api.delete(`/admin/taxonomy/items/${id}`);
+  invalidateCache('/admin/taxonomy');
 }
 
 // Templates
@@ -1465,6 +1520,7 @@ export async function createResponseTemplate(templateData: {
   categoryId?: string;
 }): Promise<ResponseTemplate> {
   const response = await api.post('/admin/support-tickets/templates', templateData);
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
@@ -1473,15 +1529,18 @@ export async function updateResponseTemplate(
   updateData: any,
 ): Promise<ResponseTemplate> {
   const response = await api.patch(`/admin/support-tickets/templates/${templateId}`, updateData);
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
 export async function deleteResponseTemplate(templateId: string): Promise<void> {
   await api.delete(`/admin/support-tickets/templates/${templateId}`);
+  invalidateCache('/admin/support-tickets');
 }
 
 export async function useResponseTemplate(templateId: string): Promise<ResponseTemplate> {
   const response = await api.post(`/admin/support-tickets/templates/${templateId}/use`, {});
+  invalidateCache('/admin/support-tickets');
   return response.data;
 }
 
@@ -1821,11 +1880,13 @@ export async function updatePromotionPricing(
   pricing: Partial<PromotionPricing>,
 ): Promise<PromotionPricing> {
   const response = await api.put(`/admin/promotions/pricing/${type}`, pricing);
+  invalidateCache('/admin/promotions');
   return response.data;
 }
 
 export async function deactivatePromotion(promotionId: string): Promise<void> {
   await api.delete(`/admin/promotions/${promotionId}`);
+  invalidateCache('/admin/promotions');
 }
 
 // CMS Management
@@ -1933,16 +1994,19 @@ export async function getCMSPageById(id: string): Promise<CMSPage> {
 
 export async function createCMSPage(pageData: Partial<CMSPage>): Promise<CMSPage> {
   const response = await api.post('/admin/cms/pages', pageData);
+  invalidateCache('/admin/cms');
   return response.data;
 }
 
 export async function updateCMSPage(id: string, updateData: Partial<CMSPage>): Promise<CMSPage> {
   const response = await api.patch(`/admin/cms/pages/${id}`, updateData);
+  invalidateCache('/admin/cms');
   return response.data;
 }
 
 export async function deleteCMSPage(id: string): Promise<void> {
   await api.delete(`/admin/cms/pages/${id}`);
+  invalidateCache('/admin/cms');
 }
 
 // Banners
@@ -1975,16 +2039,19 @@ export async function getBannerById(id: string): Promise<Banner> {
 
 export async function createBanner(bannerData: Partial<Banner>): Promise<Banner> {
   const response = await api.post('/admin/cms/banners', bannerData);
+  invalidateCache('/admin/cms');
   return response.data;
 }
 
 export async function updateBanner(id: string, updateData: Partial<Banner>): Promise<Banner> {
   const response = await api.patch(`/admin/cms/banners/${id}`, updateData);
+  invalidateCache('/admin/cms');
   return response.data;
 }
 
 export async function deleteBanner(id: string): Promise<void> {
   await api.delete(`/admin/cms/banners/${id}`);
+  invalidateCache('/admin/cms');
 }
 
 // Email Templates
@@ -2017,16 +2084,19 @@ export async function getEmailTemplateById(id: string): Promise<EmailTemplate> {
 
 export async function createEmailTemplate(templateData: Partial<EmailTemplate>): Promise<EmailTemplate> {
   const response = await api.post('/admin/cms/email-templates', templateData);
+  invalidateCache('/admin/cms');
   return response.data;
 }
 
 export async function updateEmailTemplate(id: string, updateData: Partial<EmailTemplate>): Promise<EmailTemplate> {
   const response = await api.patch(`/admin/cms/email-templates/${id}`, updateData);
+  invalidateCache('/admin/cms');
   return response.data;
 }
 
 export async function deleteEmailTemplate(id: string): Promise<void> {
   await api.delete(`/admin/cms/email-templates/${id}`);
+  invalidateCache('/admin/cms');
 }
 
 // SMS Templates
@@ -2059,16 +2129,19 @@ export async function getSMSTemplateById(id: string): Promise<SMSTemplate> {
 
 export async function createSMSTemplate(templateData: Partial<SMSTemplate>): Promise<SMSTemplate> {
   const response = await api.post('/admin/cms/sms-templates', templateData);
+  invalidateCache('/admin/cms');
   return response.data;
 }
 
 export async function updateSMSTemplate(id: string, updateData: Partial<SMSTemplate>): Promise<SMSTemplate> {
   const response = await api.patch(`/admin/cms/sms-templates/${id}`, updateData);
+  invalidateCache('/admin/cms');
   return response.data;
 }
 
 export async function deleteSMSTemplate(id: string): Promise<void> {
   await api.delete(`/admin/cms/sms-templates/${id}`);
+  invalidateCache('/admin/cms');
 }
 
 // Residential Complexes
@@ -2243,25 +2316,30 @@ export async function getResidentialComplex(id: string): Promise<ResidentialComp
 
 export async function createResidentialComplex(data: CreateResidentialComplexDto): Promise<ResidentialComplex> {
   const response = await api.post('/admin/residential-complexes', data);
+  invalidateCache('/admin/residential-complexes');
   return response.data;
 }
 
 export async function updateResidentialComplex(id: string, data: UpdateResidentialComplexDto): Promise<ResidentialComplex> {
   const response = await api.put(`/admin/residential-complexes/${id}`, data);
+  invalidateCache('/admin/residential-complexes');
   return response.data;
 }
 
 export async function deleteResidentialComplex(id: string): Promise<void> {
   await api.delete(`/admin/residential-complexes/${id}`);
+  invalidateCache('/admin/residential-complexes');
 }
 
 export async function toggleComplexFeatured(id: string): Promise<ResidentialComplex> {
   const response = await api.patch(`/admin/residential-complexes/${id}/feature`);
+  invalidateCache('/admin/residential-complexes');
   return response.data;
 }
 
 export async function updateComplexStatus(id: string, status: string): Promise<ResidentialComplex> {
   const response = await api.patch(`/admin/residential-complexes/${id}/status`, { status });
+  invalidateCache('/admin/residential-complexes');
   return response.data;
 }
 
@@ -2299,9 +2377,11 @@ export async function getNewsletterStats(): Promise<NewsletterStats> {
 
 export async function deleteNewsletterSubscriber(id: string): Promise<void> {
   await api.delete(`/newsletter/subscribers/${id}`);
+  invalidateCache('/newsletter');
 }
 
 export async function approveNewsletterSubscriber(id: string): Promise<NewsletterSubscriber> {
   const response = await api.post(`/newsletter/subscribers/${id}/approve`);
+  invalidateCache('/newsletter');
   return response.data.subscriber;
 }

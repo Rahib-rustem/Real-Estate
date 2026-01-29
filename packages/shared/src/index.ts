@@ -38,6 +38,8 @@ export enum ListingStatus {
   APPROVED = 'approved',
   REJECTED = 'rejected',
   PUBLISHED = 'published',
+  /** Approved but awaiting user payment (3 AZN) before publish */
+  PAYMENT_PENDING = 'payment_pending',
   EXPIRED = 'expired',
   ARCHIVED = 'archived',
 }

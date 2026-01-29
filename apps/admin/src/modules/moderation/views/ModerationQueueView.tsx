@@ -187,6 +187,7 @@ export function ModerationQueueView() {
     const variants: Record<ListingStatus, 'primary' | 'success' | 'error' | 'warning' | 'gray'> = {
       [ListingStatus.DRAFT]: 'gray',
       [ListingStatus.PENDING]: 'warning',
+      [ListingStatus.PAYMENT_PENDING]: 'warning',
       [ListingStatus.APPROVED]: 'success',
       [ListingStatus.REJECTED]: 'error',
       [ListingStatus.PUBLISHED]: 'primary',

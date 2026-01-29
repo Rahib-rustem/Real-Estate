@@ -1,9 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import { Button } from '@/design-system';
 import { cn } from '@/design-system/utils';
 import { ListingCard } from '@/shared/components/listings';
 import type { ListingResponse } from '@apartments/shared';
+import { ListingStatus } from '@apartments/shared';
 import { ListingsSkeleton } from '../components/ListingsSkeleton';
 
 interface ListingsTabViewProps {
@@ -17,6 +19,10 @@ interface ListingsTabViewProps {
   expiredCount: number;
   pendingCount: number;
   rejectedCount: number;
+  onPayForListing?: (listingId: string) => Promise<void>;
+  loadListings?: () => void;
+  /** Call to open "Şəxsi hesabın balansını artır" (top-up) modal */
+  onGoToAddBalance?: () => void;
 }
 
 export function ListingsTabView({
@@ -30,7 +36,23 @@ export function ListingsTabView({
   expiredCount,
   pendingCount,
   rejectedCount,
+  onPayForListing,
+  loadListings,
+  onGoToAddBalance,
 }: ListingsTabViewProps) {
+  const [payingId, setPayingId] = useState<string | null>(null);
+
+  const handlePay = async (listingId: string) => {
+    if (!onPayForListing) return;
+    setPayingId(listingId);
+    try {
+      await onPayForListing(listingId);
+      loadListings?.();
+    } finally {
+      setPayingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-lg shadow-sm p-6">
@@ -128,10 +150,33 @@ export function ListingsTabView({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredListings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
-            ))}
+          <div className="space-y-4">
+            {statusFilter === 'payment_pending' && paymentPendingCount > 0 && onGoToAddBalance && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+                <span>Elanı dərc etmək üçün bank kartı ilə bir dəfəyə və ya öz şəxsi hesab balansınızı artıraraq ödəyə bilərsiniz; ödəniş olduqdan sonra elanınız avtomatik dərc ediləcək.</span>
+                <Button type="button" variant="outline" size="sm" onClick={onGoToAddBalance}>
+                  Balansı artır
+                </Button>
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {filteredListings.map((listing) => (
+                <div key={listing.id} className="flex flex-col gap-2">
+                  <ListingCard listing={listing} />
+                  {listing.status === ListingStatus.PAYMENT_PENDING && onPayForListing && (
+                    <Button
+                      type="button"
+                      variant="default"
+                      onClick={() => handlePay(listing.id)}
+                      disabled={!!payingId}
+                      className="w-full"
+                    >
+                      {payingId === listing.id ? '...' : 'Ödəniş et (3 AZN)'}
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

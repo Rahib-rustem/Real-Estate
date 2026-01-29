@@ -288,6 +288,65 @@ Təşəkkürlər!`,
   }
 
   /**
+   * Send notification when listing is approved but payment is required (bina.az flow)
+   * Link to cabinet to top up and pay for listing
+   */
+  async sendListingPaymentRequiredNotification(listingId: string, amountAz: number): Promise<void> {
+    try {
+      const listing = await this.listingRepository.findOne({
+        where: { id: listingId },
+        relations: ['owner'],
+      });
+
+      if (!listing || !listing.owner) {
+        this.logger.warn(`Cannot send notification: Listing ${listingId} or owner not found`);
+        return;
+      }
+
+      const email = listing.owner.profileData?.email;
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+      const paymentPendingUrl = `${cabinetUrl}?tab=listings&filter=payment_pending`;
+      const addBalanceUrl = paymentPendingUrl;
+
+      const notification: EmailNotification = {
+        to: email || '',
+        subject: `Elanınız təsdiqləndi – dərc üçün ${amountAz} AZN ödəyin`,
+        body: `Hörmətli istifadəçi,
+
+Elanınız "${listing.title}" təsdiqləndi. Dərc etmək üçün ${amountAz} AZN ödəyin.
+
+Balansı artırmaq: ${addBalanceUrl}
+Ödəniş gözləyən elanlar: ${paymentPendingUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #2563eb;">Elanınız təsdiqləndi ✅</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>Elanınız "<strong>${listing.title}</strong>" təsdiqləndi. Saytda dərc etmək üçün <strong>${amountAz} AZN</strong> ödəyin.</p>
+            <div style="background: #eff6ff; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #2563eb;">
+              <p><strong>Ödəniş məbləği:</strong> ${amountAz} AZN</p>
+            </div>
+            <a href="${addBalanceUrl}"
+               style="display: inline-block; background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Balansı artır
+            </a>
+            <p style="margin-top: 20px;"><a href="${paymentPendingUrl}">Ödəniş gözləyən elanlar</a></p>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      if (email) {
+        await this.sendEmail(notification);
+        this.logger.log(`Payment required notification sent for listing ${listingId}`);
+      }
+    } catch (error: any) {
+      this.logger.error(`Error sending listing payment required notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
    * Send notification when listing is about to expire
    */
   async sendListingExpiringNotification(listingId: string, daysRemaining: number): Promise<void> {

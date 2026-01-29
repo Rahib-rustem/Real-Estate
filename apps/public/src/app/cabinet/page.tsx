@@ -2,20 +2,28 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications } from '@/shared/libs/api';
+import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, payForListing } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
-import { PackagesAndPromotionsView } from '@/modules/packages';
+import { PackagesAndPromotionsView, TopUpModal, usePersonalAccount } from '@/modules/packages';
 
 export default function CabinetPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
-  const initialTab = (searchParams.get('tab') as CabinetTab) || 'cabinet';
-  const [activeTab, setActiveTab] = useState<CabinetTab>(initialTab);
+  // Support ?tab=...&filter=... and ?my-listings=true&waiting-pay=true (notification link)
+  const tabParam = searchParams.get('tab');
+  const myListings = searchParams.get('my-listings') === 'true';
+  const waitingPay = searchParams.get('waiting-pay') === 'true';
+  const filterParam = searchParams.get('filter');
+  const tabFromUrl: CabinetTab =
+    (tabParam as CabinetTab) || (myListings || waitingPay ? 'listings' : 'cabinet');
+  const filterFromUrl = filterParam || (waitingPay ? 'payment_pending' : 'all');
+
+  const [activeTab, setActiveTab] = useState<CabinetTab>(tabFromUrl);
   const [user, setUser] = useState<any>(null);
   const [hasBusinessAccess, setHasBusinessAccess] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>(filterFromUrl);
   const {
     listings,
     loading,
@@ -37,6 +45,14 @@ export default function CabinetPage() {
     handleApproveRequest,
     handleRejectRequest,
   } = useAgentRequests({ user, showToast, loadListings });
+  const { account, topUp } = usePersonalAccount();
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const currentBalance = account != null ? Number(account.balance) : 0;
+
+  const handleTopUpFromPage = async (amount: number, paymentMethod: string) => {
+    await topUp(amount, paymentMethod as 'bank_card' | 'terminal' | 'portmanat');
+    loadListings();
+  };
 
   useEffect(() => {
     if (!isLoggedIn()) {
@@ -113,6 +129,34 @@ export default function CabinetPage() {
     loadListings();
   }, [router]);
 
+  // Keep URL in sync with tab/filter so notification link opens correct tab and refresh keeps state
+  useEffect(() => {
+    const tab = searchParams.get('tab') as CabinetTab | null;
+    const myList = searchParams.get('my-listings') === 'true';
+    const waitPay = searchParams.get('waiting-pay') === 'true';
+    const filter = searchParams.get('filter');
+    const expectedTab: CabinetTab = tab || (myList || waitPay ? 'listings' : 'cabinet');
+    const expectedFilter = filter || (waitPay ? 'payment_pending' : 'all');
+    setActiveTab(expectedTab);
+    setStatusFilter(expectedFilter);
+  }, [searchParams]);
+
+  // When user changes tab or filter, update URL so link is shareable and refresh keeps state
+  const setActiveTabWithUrl = (tab: CabinetTab) => {
+    setActiveTab(tab);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', tab);
+    if (tab !== 'listings') params.delete('filter');
+    router.replace(`/cabinet?${params.toString()}`, { scroll: false });
+  };
+  const setStatusFilterWithUrl = (filter: string) => {
+    setStatusFilter(filter);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', 'listings');
+    params.set('filter', filter);
+    router.replace(`/cabinet?${params.toString()}`, { scroll: false });
+  };
+
   if (!user) {
     return <CabinetSkeleton />;
   }
@@ -123,7 +167,7 @@ export default function CabinetPage() {
         {/* Tabs */}
         <CabinetTabs
           activeTab={activeTab}
-          setActiveTab={setActiveTab}
+          setActiveTab={setActiveTabWithUrl}
           isAgent={user?.userType === 'agent'}
           joinRequestsCount={joinRequests.length}
           hasBusinessAccess={hasBusinessAccess}
@@ -149,7 +193,7 @@ export default function CabinetPage() {
         {activeTab === 'listings' && (
           <ListingsTabView
             statusFilter={statusFilter}
-            setStatusFilter={setStatusFilter}
+            setStatusFilter={setStatusFilterWithUrl}
             loading={loading}
             filteredListings={filteredListings}
             totalCount={(listings || []).length}
@@ -158,6 +202,18 @@ export default function CabinetPage() {
             expiredCount={stats.expired}
             pendingCount={stats.pending}
             rejectedCount={stats.rejected}
+            onPayForListing={async (listingId) => {
+              try {
+                await payForListing(listingId);
+                showToast('Ödəniş uğurla tamamlandı. Elanınız saytda dərc olundu.', 'success');
+              } catch (err: any) {
+                const msg = err?.response?.data?.message || err?.message || 'Ödəniş zamanı xəta baş verdi.';
+                showToast(msg, 'error');
+                throw err;
+              }
+            }}
+            loadListings={loadListings}
+            onGoToAddBalance={() => setShowTopUpModal(true)}
           />
         )}
 
@@ -196,6 +252,14 @@ export default function CabinetPage() {
         {activeTab === 'profile' && (
           <ProfileTabView user={user} />
         )}
+
+        {/* Top-up modal (opened from Ödəniş gözləyir tab or cabinet tab) */}
+        <TopUpModal
+          isOpen={showTopUpModal}
+          onClose={() => setShowTopUpModal(false)}
+          currentBalance={currentBalance}
+          onTopUp={handleTopUpFromPage}
+        />
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, Between } from 'typeorm';
 import {
@@ -20,6 +20,7 @@ import {
 import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse, TransactionStatus } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
 import { ListingExpirationService } from '../listings/services/listing-expiration.service';
+import { ListingsService } from '../listings/listings.service';
 import { NotificationService } from '../notifications/notification.service';
 import { AdminNotificationService } from '../notifications/admin-notification.service';
 import { NotificationGateway } from '../notifications/notification.gateway';
@@ -29,6 +30,8 @@ export class AdminService {
   constructor(
     @InjectRepository(Listing)
     private listingsRepository: Repository<Listing>,
+    @Inject(forwardRef(() => ListingsService))
+    private readonly listingsService: ListingsService,
     @InjectRepository(AuditLog)
     private auditLogsRepository: Repository<AuditLog>,
     @InjectRepository(Admin)
@@ -70,31 +73,17 @@ export class AdminService {
 
     const previousStatus = listing.status;
 
-    // Approve and immediately publish so it appears on public site
-    listing.status = ListingStatus.PUBLISHED;
-    listing.publishedAt = new Date();
-    const updated = await this.listingsRepository.save(listing);
-    
-    // Verify the listing was saved correctly
-    console.log(`✅ [AdminService] Listing approved: ${updated.id}`);
-    console.log(`   Status: ${updated.status}`);
-    console.log(`   PublishedAt: ${updated.publishedAt}`);
-    console.log(`   ExpiresAt: ${updated.expiresAt}`);
-    
-    // Double-check by reloading from database
-    const verified = await this.listingsRepository.findOne({ where: { id: listingId } });
-    if (verified) {
-      console.log(`   Verified Status: ${verified.status}`);
-      if (verified.status !== ListingStatus.PUBLISHED) {
-        console.error(`   ⚠️ WARNING: Listing status is ${verified.status}, not PUBLISHED!`);
-      }
-    }
+    // bina.az flow: resolve approval (publish if paid, or set PAYMENT_PENDING and notify user)
+    const updated = await this.listingsService.resolveApproval(listingId);
+
+    console.log(`✅ [AdminService] Listing approved: ${updated.id}, status: ${updated.status}`);
 
     // Log audit - don't let audit logging errors prevent approval
     try {
       const auditLog = await this.logAction(adminId, 'listing.approved', 'listing', listingId, {
         comment,
         previousStatus,
+        newStatus: updated.status,
       });
       if (!auditLog) {
         console.warn('⚠️ Audit log returned null - log may not have been saved');
@@ -107,7 +96,7 @@ export class AdminService {
       console.error('❌ Audit error stack:', auditError?.stack);
     }
 
-    // Create admin notification for listing approval
+    // Create admin notification for listing approval (admin panel)
     try {
       const notification = await this.adminNotificationService.notifyListingApproved(
         listingId,

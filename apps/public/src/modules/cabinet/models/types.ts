@@ -4,4 +4,5 @@ export interface CabinetStats {
   rejected: number;
   expired: number;
   pending: number;
+  paymentPending?: number;
 }

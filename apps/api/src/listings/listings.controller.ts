@@ -267,6 +267,19 @@ export class ListingsController {
     return this.listingsService.findByOwner(user.id, filters);
   }
 
+  @Post(':id/pay')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Pay for a PAYMENT_PENDING listing (deduct balance and publish)' })
+  @ApiParam({ name: 'id', type: String, description: 'Listing ID' })
+  async payForListing(
+    @Param('id') id: string,
+    @CurrentUser() user: Customer | AdminUser,
+  ): Promise<ListingResponse> {
+    const listing = await this.listingPaymentService.payForListing(id, user.id);
+    return this.listingsService.findOne(listing.id);
+  }
+
   @Post(':id/renew')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

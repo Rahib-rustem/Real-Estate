@@ -228,16 +228,9 @@ export class ListingsService {
       }
     }
 
-    // If no payment method available, reject
-    if (!paymentMethod) {
-      const nextFreeDate = await this.getNextFreeListingDate(userId);
-      const message = nextFreeDate
-        ? `Elan yerləşdirmək üçün balansınıza ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN əlavə edin və ya ${nextFreeDate.toLocaleDateString('az-AZ')} tarixində pulsuz elan hüququnuzdan istifadə edin.`
-        : `Elan yerləşdirmək üçün balansınıza ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN əlavə edin.`;
-      throw new BadRequestException(message);
-    }
-
-    console.log(`📦 Listing payment method: ${paymentMethod} for user ${userId}`);
+    // bina.az-style: allow creating listing without payment. Payment is required after approval.
+    // If no payment method now, listing will go to PAYMENT_PENDING after approval and user will be notified.
+    console.log(`📦 Listing payment method: ${paymentMethod ?? 'deferred (after approval)'} for user ${userId}`);
 
     // STEP 2: FREE AI Content Moderation (NEW!)
     console.log('🔍 Running FREE AI content moderation...');
@@ -331,13 +324,24 @@ export class ListingsService {
         listingStatus = ListingStatus.PENDING;
         console.log(`⏳ PENDING: NEW tier users always require manual approval (safety check)`);
       }
-      // If validation passed and no manual approval required, auto-approve
+      // If validation passed and no manual approval required, auto-approve or PAYMENT_PENDING
       else if (validationResult.isValid && !requiresManualApproval) {
-        listingStatus = ListingStatus.PUBLISHED;
-        console.log(`✅ AUTO-APPROVED: Setting status to PUBLISHED`);
+        if (paymentMethod) {
+          listingStatus = ListingStatus.PUBLISHED;
+          console.log(`✅ AUTO-APPROVED: Setting status to PUBLISHED`);
+        } else {
+          listingStatus = ListingStatus.PAYMENT_PENDING;
+          console.log(`⏳ AUTO-APPROVED but no payment: Setting status to PAYMENT_PENDING`);
+        }
       } else {
         console.log(`⏳ PENDING: Setting status to PENDING (requiresManualApproval=${requiresManualApproval}, isValid=${validationResult.isValid})`);
       }
+    }
+
+    // bina.az: auto-approved but no payment method → wait for payment (user gets notification)
+    if (listingStatus === ListingStatus.PUBLISHED && !paymentMethod) {
+      listingStatus = ListingStatus.PAYMENT_PENDING;
+      console.log(`⏳ Auto-approved but no payment: setting PAYMENT_PENDING (user will be notified to pay)`);
     }
 
     console.log(`📊 Final listing status: ${listingStatus}, rejectionReason: ${rejectionReason || 'N/A'}`);
@@ -486,20 +490,18 @@ export class ListingsService {
       );
     }
 
-    // Process payment only for non-rejected listings
-    if (listingStatus !== ListingStatus.REJECTED && paymentMethod) {
+    // Process payment only when listing is auto-approved (PUBLISHED). PENDING listings pay at approval time.
+    if (listingStatus === ListingStatus.PUBLISHED && paymentMethod) {
       try {
         if (paymentMethod === 'agency_package' && userAgency) {
           await this.balanceService.useListingQuota(userAgency.id);
           console.log(`✅ Used agency listing quota for listing ${savedListing.id}`);
         } else if (paymentMethod === 'free') {
-          // Mark free listing as used
           await this.customersRepository.update(userId, {
             lastFreeListingAt: new Date(),
           });
           console.log(`✅ Used free listing for user ${userId}, listing ${savedListing.id}`);
         } else if (paymentMethod === 'personal_balance') {
-          // Deduct from personal account
           await this.personalAccountService.deduct(
             userId,
             LISTING_PAYMENT_CONFIG.LISTING_PRICE,
@@ -507,13 +509,11 @@ export class ListingsService {
             'listing',
             savedListing.id,
           );
-          // Update paid listings count
           await this.customersRepository.increment({ id: userId }, 'paidListingsCount', 1);
           console.log(`✅ Charged ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN from balance for listing ${savedListing.id}`);
         }
       } catch (paymentError) {
         console.error(`❌ Payment processing error for listing ${savedListing.id}:`, paymentError);
-        // If payment fails after listing creation, mark listing for review
         savedListing.flaggedForReview = true;
         await this.listingsRepository.save(savedListing);
       }
@@ -810,9 +810,113 @@ export class ListingsService {
         console.error('Error details:', error.message, error.stack);
         // Don't fail listing creation if notification fails
       }
+
+      // If listing is PAYMENT_PENDING (auto-approved but no payment), notify user to pay
+      if (savedListing.status === ListingStatus.PAYMENT_PENDING) {
+        try {
+          await this.notificationService.sendListingPaymentRequiredNotification(
+            savedListing.id,
+            LISTING_PAYMENT_CONFIG.LISTING_PRICE,
+          );
+        } catch (e) {
+          console.error('Error sending payment required notification:', e);
+        }
+      }
     }
 
     return this.findOne(savedListing.id);
+  }
+
+  /**
+   * Resolve approval: either publish (deduct payment) or set PAYMENT_PENDING and notify user.
+   * Called when admin approves a PENDING listing (bina.az flow).
+   */
+  async resolveApproval(listingId: string): Promise<Listing> {
+    const listing = await this.listingsRepository.findOne({
+      where: { id: listingId },
+      relations: ['owner'],
+    });
+    if (!listing || !listing.owner) {
+      throw new NotFoundException('Listing not found');
+    }
+    if (listing.status !== ListingStatus.PENDING) {
+      return listing;
+    }
+
+    const userId = listing.ownerId;
+    const userAgency = await this.agenciesService.getCustomerAgency(userId);
+    let paymentMethod: 'agency_package' | 'free' | 'personal_balance' | null = null;
+
+    if (userAgency) {
+      const hasQuota = await this.balanceService.hasListingQuota(userAgency.id);
+      if (hasQuota) paymentMethod = 'agency_package';
+    }
+    if (!paymentMethod) {
+      const customer = await this.customersRepository.findOne({ where: { id: userId } });
+      if (customer) {
+        const hasFree = await this.checkFreeListingAvailable(customer);
+        if (hasFree) paymentMethod = 'free';
+        else {
+          const account = await this.personalAccountService.getOrCreateAccount(userId);
+          if (Number(account.balance) >= LISTING_PAYMENT_CONFIG.LISTING_PRICE) paymentMethod = 'personal_balance';
+        }
+      }
+    }
+
+    if (paymentMethod) {
+      try {
+        if (paymentMethod === 'agency_package' && userAgency) {
+          await this.balanceService.useListingQuota(userAgency.id);
+        } else if (paymentMethod === 'free') {
+          await this.customersRepository.update(userId, { lastFreeListingAt: new Date() });
+        } else if (paymentMethod === 'personal_balance') {
+          await this.personalAccountService.deduct(
+            userId,
+            LISTING_PAYMENT_CONFIG.LISTING_PRICE,
+            `Elan yerləşdirmə haqqı (${listingId.substring(0, 8)}...)`,
+            'listing',
+            listingId,
+          );
+          await this.customersRepository.increment({ id: userId }, 'paidListingsCount', 1);
+        }
+        listing.status = ListingStatus.PUBLISHED;
+        listing.publishedAt = new Date();
+        const updated = await this.listingsRepository.save(listing);
+        try {
+          await this.notificationService.sendListingApprovedNotification(listingId);
+        } catch (e) {
+          console.error('Error sending approved notification:', e);
+        }
+        return updated;
+      } catch (err) {
+        console.error('Payment failed on approval, setting PAYMENT_PENDING:', err);
+        listing.status = ListingStatus.PAYMENT_PENDING;
+        listing.publishedAt = null;
+        const updated = await this.listingsRepository.save(listing);
+        try {
+          await this.notificationService.sendListingPaymentRequiredNotification(
+            listingId,
+            LISTING_PAYMENT_CONFIG.LISTING_PRICE,
+          );
+        } catch (e) {
+          console.error('Error sending payment required notification:', e);
+        }
+        return updated;
+      }
+    }
+
+    listing.status = ListingStatus.PAYMENT_PENDING;
+    listing.publishedAt = null;
+    const updated = await this.listingsRepository.save(listing);
+    try {
+      await this.notificationService.sendListingPaymentRequiredNotification(
+        listingId,
+        LISTING_PAYMENT_CONFIG.LISTING_PRICE,
+      );
+    } catch (e) {
+      console.error('Error sending payment required notification:', e);
+    }
+    return updated;
   }
 
   /**

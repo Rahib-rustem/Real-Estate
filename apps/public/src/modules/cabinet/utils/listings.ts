@@ -4,7 +4,7 @@ import type { CabinetStats } from '../models/types';
 
 export function filterListings(listings: ListingResponse[], statusFilter: string) {
   if (statusFilter === 'all') return listings;
-  if (statusFilter === 'payment_pending') return listings.filter((listing) => listing.status === ListingStatus.PENDING);
+  if (statusFilter === 'payment_pending') return listings.filter((listing) => listing.status === ListingStatus.PAYMENT_PENDING);
   if (statusFilter === 'published') return listings.filter((listing) => listing.status === ListingStatus.PUBLISHED);
   if (statusFilter === 'expired') return listings.filter((listing) => listing.status === ListingStatus.EXPIRED);
   if (statusFilter === 'pending') return listings.filter((listing) => listing.status === ListingStatus.PENDING);
@@ -19,9 +19,10 @@ export function getListingStats(listings: ListingResponse[]): CabinetStats {
     rejected: listings.filter((l) => l.status === ListingStatus.REJECTED).length,
     expired: listings.filter((l) => l.status === ListingStatus.EXPIRED).length,
     pending: listings.filter((l) => l.status === ListingStatus.PENDING).length,
+    paymentPending: listings.filter((l) => l.status === ListingStatus.PAYMENT_PENDING).length,
   };
 }
 
 export function getPaymentPendingCount(listings: ListingResponse[]) {
-  return listings.filter((l) => l.status === ListingStatus.PENDING).length;
+  return listings.filter((l) => l.status === ListingStatus.PAYMENT_PENDING).length;
 }

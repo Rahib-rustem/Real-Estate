@@ -61,15 +61,20 @@ export function NotificationBell() {
   }
 
   function handleBellClick() {
+    const opening = !showDropdown;
     setShowDropdown(!showDropdown);
-    if (!showDropdown) {
-      // Mark as viewed when opening dropdown
+    if (opening) {
+      // Refetch so user sees latest (e.g. after moderator approved → payment_pending)
+      loadNotifications();
       markNotificationsAsViewed();
       setUnreadCount(0);
     }
   }
 
   function getStatusText(status: string): string {
+    if (status === 'payment_pending') {
+      return t('notifications.paymentRequired') || 'Ödəniş tələb olunur';
+    }
     if (status === 'pending') {
       return t('notifications.pending') || 'Yoxlanışda';
     }
@@ -86,6 +91,8 @@ export function NotificationBell() {
 
   function getStatusColor(status: string): string {
     switch (status) {
+      case 'payment_pending':
+        return 'text-amber-700 bg-amber-50';
       case 'approved':
       case 'published':
         return 'text-green-600 bg-green-50';
@@ -96,6 +103,14 @@ export function NotificationBell() {
       default:
         return 'text-gray-600 bg-gray-50';
     }
+  }
+
+  /** Link for notification: payment_pending goes to cabinet Ödəniş gözləyir tab */
+  function getNotificationLink(notification: ListingNotification): string {
+    if (notification.status === 'payment_pending') {
+      return '/cabinet?tab=listings&filter=payment_pending';
+    }
+    return `/listings/${notification.id}`;
   }
 
   // Helper function to truncate title
@@ -138,7 +153,7 @@ export function NotificationBell() {
     const diffDays = Math.floor(diffHours / 24);
 
     if (diffMins < 1) return t('notifications.justNow') || 'İndicə';
-    if (diffMins < 60) return `${diffMins} ${t('notifications.minutesAgo') || 'dəqiqə əvvəl'}`;
+    if (diffMins < 60) return `${diffMins} ${diffMins === 1 ? (t('notifications.minuteAgo') || 'dəqiqə əvvəl') : (t('notifications.minutesAgo') || 'dəqiqə əvvəl')}`;
     if (diffHours < 24) return `${diffHours} ${t('notifications.hoursAgo') || 'saat əvvəl'}`;
     if (diffDays < 30) return `${diffDays} ${t('notifications.daysAgo') || 'gün əvvəl'}`;
     return date.toLocaleDateString('az-AZ');
@@ -208,14 +223,14 @@ export function NotificationBell() {
                 {notifications.map((notification) => (
                   <Link
                     key={notification.id}
-                    href={`/listings/${notification.id}`}
+                    href={getNotificationLink(notification)}
                     onClick={() => setShowDropdown(false)}
                     className="block px-4 py-3 hover:bg-gray-50 transition-colors"
                   >
                     {/* Status Badge */}
                     <div className="flex items-start justify-between mb-2">
                       <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(notification.status)}`}>
-                        {notification.status === 'rejected' ? '❌' : notification.status === 'pending' ? '⏳' : '✅'} {getStatusText(notification.status)}
+                        {notification.status === 'rejected' ? '❌' : notification.status === 'payment_pending' ? '💰' : notification.status === 'pending' ? '⏳' : '✅'} {getStatusText(notification.status)}
                       </span>
                       <span className="text-xs text-gray-500 ml-2">
                         {formatTimeAgo(notification.updatedAt)}
@@ -239,6 +254,18 @@ export function NotificationBell() {
                       <div className="mt-2 p-2 bg-green-50 border border-green-100 rounded text-xs">
                         <p className="text-green-800 font-medium">
                           ✅ Elanınız uğurla dərc edildi
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Payment required - link opens cabinet Ödəniş gözləyir */}
+                    {notification.status === 'payment_pending' && (
+                      <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded text-xs">
+                        <p className="text-amber-800 font-medium">
+                          Elanınız təsdiqləndi. Dərc üçün 3 AZN ödəyin.
+                        </p>
+                        <p className="text-amber-700 mt-1">
+                          Mənim elanlarım → Ödəniş gözləyir
                         </p>
                       </div>
                     )}

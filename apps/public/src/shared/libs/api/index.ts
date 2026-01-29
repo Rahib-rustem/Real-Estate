@@ -527,6 +527,12 @@ export async function getMyListings(filters?: { page?: number; limit?: number; s
   return response.data;
 }
 
+/** Pay for a PAYMENT_PENDING listing (deduct balance and publish). */
+export async function payForListing(listingId: string): Promise<ListingResponse> {
+  const response = await api.post(`/listings/${listingId}/pay`);
+  return response.data;
+}
+
 // Media upload functions
 export async function generateUploadUrl(listingId: string, type: MediaType, mimeType: string): Promise<MediaUploadResponse> {
   const response = await api.post('/media/upload-url', { listingId, type, mimeType });
@@ -633,6 +639,20 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
             ? new Date(listing.updatedAt).getTime()
             : new Date(listing.createdAt).getTime(),
       });
+    } else if (status === 'payment_pending') {
+      // Approved but awaiting payment - show in notifications with link to cabinet Ödəniş gözləyir
+      const updatedAt = listing.updatedAt || listing.createdAt;
+      pendingListings.push({
+        id: listing.id,
+        listingId: listing.id,
+        title: listing.title,
+        status: 'payment_pending',
+        publishedAt: null,
+        rejectionReason: null,
+        updatedAt,
+        createdAt: listing.createdAt,
+        sortDate: new Date(updatedAt).getTime(),
+      });
     } else if (status === 'pending') {
       // Include pending listings from the last 30 days
       const createdAt = new Date(listing.createdAt);
@@ -652,7 +672,7 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
     }
   }
 
-  // Combine all notifications
+  // Combine all notifications (payment_pending is in pendingListings with status 'payment_pending')
   const allNotifications = [...rejectedListings, ...approvedListings, ...pendingListings];
 
   // Sort by most recent first, regardless of status
