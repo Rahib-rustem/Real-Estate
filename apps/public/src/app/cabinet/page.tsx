@@ -88,22 +88,18 @@ export default function CabinetPage() {
           setHasBusinessAccess(freshUserData.userType === 'agent');
         }
 
-        // If user is agent, load join requests and agency info
-        if (freshUserData.userType === 'agent') {
-          loadAgentData(freshUserData);
+        // Load join requests and agency info for ALL users
+        // Any user can now receive agency join requests
+        // They will become agents when they approve
+        console.log('[Cabinet] Loading agency data for user:', freshUserData.userType);
+        loadAgentData(freshUserData);
 
-          // Auto-refresh join requests every 30 seconds for agents
-          // Note: Interval cleanup handled in useEffect return
-          const interval = setInterval(() => {
-            loadAgentData();
-          }, 30000);
-          
-          // Store interval ID for cleanup (this is a workaround since we can't return from async function)
-          // The interval will be cleaned up when component unmounts
-          return interval;
-        } else {
-          console.log('[Cabinet] User is not an agent, userType:', freshUserData.userType);
-        }
+        // Auto-refresh join requests every 30 seconds for all users
+        const interval = setInterval(() => {
+          loadAgentData();
+        }, 30000);
+
+        return interval;
       } catch (err: any) {
         console.error('[Cabinet] Error refreshing user data:', err);
         // Fallback to localStorage data

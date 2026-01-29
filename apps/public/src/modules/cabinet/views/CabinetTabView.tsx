@@ -106,12 +106,13 @@ export function CabinetTabView({
           </div>
         </div>
 
-        {userType === 'agent' && (
+        {/* Agency Section - shown to ALL users who have requests or are members */}
+        {(joinRequests.length > 0 || myAgency) && (
           <div className="border-t border-gray-200 pt-6 mt-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Agentlik</h3>
               {joinRequests.length > 0 && (
-                <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-medium">
+                <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-medium animate-pulse">
                   {joinRequests.length} yeni sorğu
                 </span>
               )}
@@ -123,10 +124,20 @@ export function CabinetTabView({
                   Agentlik sorğuları ({joinRequests.length})
                 </h4>
                 {joinRequests.map((request) => (
-                  <div key={request.id} className="p-4 bg-yellow-50 border-2 border-yellow-300 rounded-lg shadow-sm">
+                  <div key={request.id} className="p-4 bg-gradient-to-r from-yellow-50 to-orange-50 border-2 border-yellow-300 rounded-lg shadow-sm">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
+                          {request.agency?.logoUrl && (
+                            <Image
+                              src={request.agency.logoUrl}
+                              alt={request.agency.name}
+                              width={40}
+                              height={40}
+                              className="rounded-lg object-cover"
+                              unoptimized
+                            />
+                          )}
                           <div className="font-bold text-gray-900 text-lg">{request.agency?.name}</div>
                           <span className="px-2 py-1 bg-yellow-200 text-yellow-800 rounded text-xs font-medium">
                             Yeni sorğu
@@ -154,6 +165,12 @@ export function CabinetTabView({
                             minute: '2-digit',
                           })}
                         </div>
+                        {/* Show info for non-agent users */}
+                        {userType !== 'agent' && (
+                          <div className="mt-3 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-700">
+                            💡 Qəbul etdikdə agent statusu alacaqsınız və agentlik adından elan yerləşdirə biləcəksiniz.
+                          </div>
+                        )}
                       </div>
                       <div className="flex flex-col gap-2">
                         <Button
@@ -162,7 +179,7 @@ export function CabinetTabView({
                           onClick={() => onApproveJoinRequest(request.id)}
                           className="bg-emerald-600 text-white hover:bg-emerald-700 border border-emerald-700"
                         >
-                          Qəbul et
+                          {userType === 'agent' ? 'Qəbul et' : 'Qəbul et və Agent ol'}
                         </Button>
                         <Button
                           variant="danger"
@@ -204,11 +221,11 @@ export function CabinetTabView({
                     </div>
                   </div>
                   <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">
-                    Üzv
+                    Agent
                   </span>
                 </div>
               </div>
-            ) : joinRequests.length === 0 && (
+            ) : joinRequests.length === 0 && userType === 'agent' && (
               <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
                 <p className="text-gray-600">Hələ heç bir agentliyə üzv deyilsiniz.</p>
                 <p className="text-sm text-gray-500 mt-1">

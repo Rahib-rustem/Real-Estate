@@ -348,9 +348,11 @@ export class AgenciesService {
       throw new NotFoundException('Customer not found');
     }
 
-    // Only agents can join agencies
+    // Auto-upgrade user to 'agent' type when added to an agency
     if (customer.userType !== 'agent') {
-      throw new BadRequestException('Only agent users can join agencies');
+      console.log(`[AgenciesService] Upgrading user ${customer.mobileNumber} from '${customer.userType}' to 'agent' (direct add)`);
+      customer.userType = 'agent';
+      await this.customersRepository.save(customer);
     }
 
     // Check if already a member
@@ -372,6 +374,8 @@ export class AgenciesService {
       customerId,
       isActive: true,
     });
+
+    console.log(`[AgenciesService] User ${customer.mobileNumber} added directly to agency ${agency.name}`);
 
     return this.agencyMembersRepository.save(member);
   }
@@ -473,16 +477,18 @@ export class AgenciesService {
     return query.getMany();
   }
 
-  // Search agents by mobile number (for agencies to find and send join requests)
+  // Search users by mobile number (for agencies to find and send join requests)
+  // Now searches ANY user, not just agents - user will become agent when they approve
   async searchAgentsByMobile(mobileNumber: string): Promise<Customer | null> {
     const normalizedMobile = mobileNumber.replace(/\D/g, '');
     const customer = await this.customersRepository.findOne({
-      where: { mobileNumber: normalizedMobile, userType: 'agent' },
+      where: { mobileNumber: normalizedMobile },
     });
     return customer;
   }
 
-  // Send join request from agency to agent
+  // Send join request from agency to any user
+  // User will become agent when they approve the request
   async sendJoinRequest(
     agencyId: string,
     customerId: string,
@@ -498,10 +504,8 @@ export class AgenciesService {
       throw new NotFoundException('Customer not found');
     }
 
-    // Only agents can receive join requests
-    if (customer.userType !== 'agent') {
-      throw new BadRequestException('Only agent users can receive join requests');
-    }
+    // No longer require user to be agent - they will become agent when they approve
+    // This allows admin to send requests to any user
 
     // Check if already a member
     const existingMember = await this.agencyMembersRepository.findOne({
@@ -525,6 +529,8 @@ export class AgenciesService {
       status: JoinRequestStatus.PENDING,
       message,
     });
+
+    console.log(`[AgenciesService] Join request sent to user ${customer.mobileNumber} (userType: ${customer.userType}) for agency ${agency.name}`);
 
     return this.joinRequestsRepository.save(request);
   }
@@ -550,7 +556,7 @@ export class AgenciesService {
     return requests;
   }
 
-  // Approve join request (agent approves agency's request)
+  // Approve join request (user approves agency's request and becomes agent)
   async approveJoinRequest(requestId: string, customerId: string): Promise<AgencyMember> {
     const request = await this.joinRequestsRepository
       .createQueryBuilder('request')
@@ -567,6 +573,19 @@ export class AgenciesService {
       throw new BadRequestException('Join request is no longer pending');
     }
 
+    // Get customer and upgrade to agent if not already
+    const customer = await this.customersRepository.findOne({ where: { id: customerId } });
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    // Auto-upgrade user to 'agent' type when they approve joining an agency
+    if (customer.userType !== 'agent') {
+      console.log(`[AgenciesService] Upgrading user ${customer.mobileNumber} from '${customer.userType}' to 'agent'`);
+      customer.userType = 'agent';
+      await this.customersRepository.save(customer);
+    }
+
     // Update request status
     request.status = JoinRequestStatus.APPROVED;
     await this.joinRequestsRepository.save(request);
@@ -577,6 +596,8 @@ export class AgenciesService {
       customerId: request.customerId,
       isActive: true,
     });
+
+    console.log(`[AgenciesService] User ${customer.mobileNumber} joined agency ${request.agency?.name || request.agencyId}`);
 
     return this.agencyMembersRepository.save(member);
   }

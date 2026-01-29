@@ -91,6 +91,9 @@ export function MembersModal({
 
         <Card padding="md" className="bg-gray-50 border-gray-200">
           <h3 className="font-semibold text-gray-900 mb-3">{t('agencies.searchAgent')}</h3>
+          <p className="text-sm text-gray-600 mb-3">
+            Search for any user by phone number. They will become an agent when they accept the invitation.
+          </p>
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="flex-1">
               <Input
@@ -114,10 +117,24 @@ export function MembersModal({
           {searchedAgent && showJoinRequestForm && (
             <div className="mt-4 p-4 bg-white border border-gray-200 rounded-lg">
               <div className="mb-3">
-                <div className="font-medium text-gray-900">{searchedAgent.mobileNumber}</div>
+                <div className="flex items-center gap-2">
+                  <div className="font-medium text-gray-900">{searchedAgent.mobileNumber}</div>
+                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                    searchedAgent.userType === 'agent'
+                      ? 'bg-blue-100 text-blue-700'
+                      : 'bg-gray-100 text-gray-600'
+                  }`}>
+                    {searchedAgent.userType === 'agent' ? 'Agent' : 'Regular User'}
+                  </span>
+                </div>
                 {searchedAgent.profileData?.firstName && (
                   <div className="text-sm text-gray-600">
                     {searchedAgent.profileData.firstName} {searchedAgent.profileData.lastName}
+                  </div>
+                )}
+                {searchedAgent.userType !== 'agent' && (
+                  <div className="text-xs text-blue-600 mt-1">
+                    This user will become an agent when they accept the invitation.
                   </div>
                 )}
               </div>
@@ -153,7 +170,7 @@ export function MembersModal({
 
           {searchedAgent === null && searchMobile && !searching && (
             <Alert variant="warning" className="mt-4">
-              Agent not found. Make sure the mobile number is correct and the user is registered as an agent.
+              User not found. Make sure the mobile number is correct and the user is registered.
             </Alert>
           )}
         </Card>

@@ -226,13 +226,13 @@ export class BalanceService {
 
       if (!balance) {
         throw new BadRequestException(
-          `No listing balance found for agency ${agencyId}`,
+          'You have no listing quota. Please top up your balance or purchase a package to create listings.',
         );
       }
 
       if (balance.used >= balance.quota) {
         throw new BadRequestException(
-          `Listing quota exhausted. Quota: ${balance.quota}, Used: ${balance.used}`,
+          'Your listing quota is used up. Please top up your balance to create more listings.',
         );
       }
 
