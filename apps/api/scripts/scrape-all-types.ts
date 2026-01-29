@@ -83,28 +83,279 @@ interface ScrapedListingWithImages {
   imageUrls: ScrapedImage[];
 }
 
-// Bina.az URL configurations for different property types
-// Köhnə tikili (Old construction) is typically in "menziller" category, we'll scrape both new and old
-const SCRAPE_CONFIGS = [
-  // Sale listings - Satıram
-  // Pattern: https://bina.az/{location}/{sale or rent}/{category}
-  { url: 'https://bina.az/baki/alqi-satqi/menziller', listingType: ListingType.SALE, propertyCategory: PropertyCategory.APARTMENTS, commercialType: undefined, name: 'Satıram - Köhnə tikili (Mənzil)' },
-  { url: 'https://bina.az/baki/alqi-satqi/menziller/yeni-tikili', listingType: ListingType.SALE, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, commercialType: undefined, name: 'Satıram - Yeni tikili' },
-  { url: 'https://bina.az/baki/alqi-satqi/heyet-evleri', listingType: ListingType.SALE, propertyCategory: PropertyCategory.HOUSES, commercialType: undefined, name: 'Satıram - Həyət evi/Bağ evi' },
-  { url: 'https://bina.az/baki/alqi-satqi/ofisler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'office' as const, name: 'Satıram - Ofis' },
-  { url: 'https://bina.az/baki/alqi-satqi/qarajlar', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'garage' as const, name: 'Satıram - Qaraj' },
-  { url: 'https://bina.az/baki/alqi-satqi/obyektler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'object' as const, name: 'Satıram - Obyekt' },
-  { url: 'https://bina.az/baki/alqi-satqi/torpaq', listingType: ListingType.SALE, propertyCategory: PropertyCategory.LAND, commercialType: undefined, name: 'Satıram - Torpaq' },
-  
-  // Rent listings - Kirayə verirəm
-  { url: 'https://bina.az/baki/kiraye/menziller', listingType: ListingType.RENT, propertyCategory: PropertyCategory.APARTMENTS, commercialType: undefined, name: 'Kirayə verirəm - Köhnə tikili (Mənzil)' },
-  { url: 'https://bina.az/baki/kiraye/menziller/yeni-tikili', listingType: ListingType.RENT, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, commercialType: undefined, name: 'Kirayə verirəm - Yeni tikili' },
-  { url: 'https://bina.az/baki/kiraye/heyet-evleri', listingType: ListingType.RENT, propertyCategory: PropertyCategory.HOUSES, commercialType: undefined, name: 'Kirayə verirəm - Həyət evi/Bağ evi' },
-  { url: 'https://bina.az/baki/kiraye/ofisler', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'office' as const, name: 'Kirayə verirəm - Ofis' },
-  { url: 'https://bina.az/baki/kiraye/qarajlar', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'garage' as const, name: 'Kirayə verirəm - Qaraj' },
-  { url: 'https://bina.az/baki/kiraye/obyektler', listingType: ListingType.RENT, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'object' as const, name: 'Kirayə verirəm - Obyekt' },
-  { url: 'https://bina.az/baki/kiraye/torpaq', listingType: ListingType.RENT, propertyCategory: PropertyCategory.LAND, commercialType: undefined, name: 'Kirayə verirəm - Torpaq' },
+// Max images per listing (fallback when category unknown)
+const MAX_IMAGES_PER_LISTING = 5;
+// Minimum images per category (validation.constants PHOTO_REQUIREMENTS.min) – scrape only this many for speed
+const MIN_IMAGES_BY_CATEGORY: Partial<Record<PropertyCategory, number>> = {
+  [PropertyCategory.APARTMENTS]: 4,
+  [PropertyCategory.HOUSES]: 4,
+  [PropertyCategory.NEW_CONSTRUCTION]: 4,
+  [PropertyCategory.COMMERCIAL]: 3,
+  [PropertyCategory.LAND]: 1,
+};
+function getMinImagesForCategory(cat: PropertyCategory): number {
+  return MIN_IMAGES_BY_CATEGORY[cat] ?? 4;
+}
+// Skip image scraping (listings get 0 images) – much faster
+const SCRAPE_FAST = process.env.SCRAPE_FAST === '1';
+// Parallel image workers (4 pages scraping listing images at once)
+const IMAGE_WORKERS = 4;
+
+// Bina.az listing list is fetched via GraphQL SearchItems (cursor pagination). Category URLs kept for fallback/image scraping.
+// bina.az categoryId: 2=Yeni tikili, 3=Köhnə tikili, 4=Həyət evi, 6=Ofis, 7=Qaraj, 8=Torpaq, 9=Obyekt
+interface ScrapeConfigItem {
+  url: string;
+  listingType: ListingType;
+  propertyCategory: PropertyCategory;
+  commercialType?: 'office' | 'garage' | 'object';
+  name: string;
+  target: number;
+  maxAvailable: number;
+  /** bina.az GraphQL categoryId (SearchItems filter) */
+  binaCategoryId: string;
+}
+const SCRAPE_CONFIGS: ScrapeConfigItem[] = [
+  { url: 'https://bina.az/baki/alqi-satqi/menziller/yeni-tikili', listingType: ListingType.SALE, propertyCategory: PropertyCategory.NEW_CONSTRUCTION, commercialType: undefined, name: 'Satıram - Yeni tikili', target: 300, maxAvailable: 37499, binaCategoryId: '2' },
+  { url: 'https://bina.az/baki/alqi-satqi/menziller/kohne-tikili', listingType: ListingType.SALE, propertyCategory: PropertyCategory.APARTMENTS, commercialType: undefined, name: 'Satıram - Köhnə tikili', target: 250, maxAvailable: 13378, binaCategoryId: '3' },
+  { url: 'https://bina.az/baki/alqi-satqi/heyet-evleri', listingType: ListingType.SALE, propertyCategory: PropertyCategory.HOUSES, commercialType: undefined, name: 'Satıram - Həyət evi/Bağ evi', target: 180, maxAvailable: 10245, binaCategoryId: '4' },
+  { url: 'https://bina.az/baki/alqi-satqi/obyektler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'object' as const, name: 'Satıram - Obyekt', target: 120, maxAvailable: 2563, binaCategoryId: '9' },
+  { url: 'https://bina.az/baki/alqi-satqi/torpaq', listingType: ListingType.SALE, propertyCategory: PropertyCategory.LAND, commercialType: undefined, name: 'Satıram - Torpaq', target: 120, maxAvailable: 3454, binaCategoryId: '8' },
+  { url: 'https://bina.az/baki/alqi-satqi/ofisler', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'office' as const, name: 'Satıram - Ofis', target: 30, maxAvailable: 142, binaCategoryId: '6' },
+  { url: 'https://bina.az/baki/alqi-satqi/qarajlar', listingType: ListingType.SALE, propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'garage' as const, name: 'Satıram - Qaraj', target: 20, maxAvailable: 93, binaCategoryId: '7' },
 ];
+
+const BINA_GRAPHQL = {
+  baseUrl: 'https://bina.az/graphql',
+  operationName: 'SearchItems',
+  persistedQueryHash: 'ef7889256e18f4831dc4096915c05b61ceb00d89478d6923238a8538ca17bfa8',
+} as const;
+
+/** One item from bina.az SearchItems GraphQL response (data.itemsConnection.edges[].node). */
+interface BinaGraphQLItem {
+  id: string;
+  url: string;
+  price: number;
+  area?: number;
+  floor?: number;
+  totalFloors?: number;
+  roomCount?: number;
+  district?: string;
+  imageUrls: ScrapedImage[];
+}
+
+/** bina.az sends 16 items per request (scroll = one batch of 16). */
+const BINA_GRAPHQL_PAGE_SIZE = 16;
+
+/** Parse one GraphQL response and append to items (same logic for Node and browser). */
+function parseItemsConnectionResponse(
+  data: any,
+  limit: number,
+  seenUrls: Set<string>,
+  items: BinaGraphQLItem[],
+  maxImagesPerItem: number = MAX_IMAGES_PER_LISTING
+): { cursor: string | null; hasNext: boolean } {
+  const conn = data?.data?.itemsConnection ?? data?.itemsConnection;
+  if (!conn) return { cursor: null, hasNext: false };
+
+  const edges = conn.edges ?? [];
+  const pageInfo = conn.pageInfo ?? {};
+  const first = BINA_GRAPHQL_PAGE_SIZE;
+
+  for (const edge of edges) {
+    const node = edge?.node;
+    if (!node) continue;
+
+    const id = String(node.id ?? '');
+    if (!id || !/^\d+$/.test(id)) continue;
+
+    const path = node.path ?? `/items/${id}`;
+    const fullUrl = path.startsWith('http') ? path : `https://bina.az${path.startsWith('/') ? '' : '/'}${path}`;
+
+    if (seenUrls.has(fullUrl)) continue;
+    seenUrls.add(fullUrl);
+
+    const priceTotal = node.price?.total;
+    const price = typeof priceTotal === 'number' && priceTotal > 0 ? priceTotal : 0;
+    if (price === 0) continue;
+
+    const areaVal = node.area?.value;
+    const area = typeof areaVal === 'number' ? areaVal : undefined;
+    const floor = typeof node.floor === 'number' ? node.floor : undefined;
+    const floors = node.floors;
+    const totalFloors = typeof floors === 'number' ? floors : undefined;
+    const rooms = node.rooms;
+    const roomCount = typeof rooms === 'number' ? rooms : undefined;
+    const district = node.location?.name ?? node.location?.fullName ?? undefined;
+
+    const photos = node.photos ?? [];
+    const imageUrls: ScrapedImage[] = [];
+    for (let i = 0; i < Math.min(photos.length, maxImagesPerItem); i++) {
+      const p = photos[i];
+      const imgUrl = p?.large ?? p?.f460x345 ?? p?.thumbnail;
+      if (imgUrl && typeof imgUrl === 'string') {
+        imageUrls.push({ url: imgUrl, isPrimary: i === 0 });
+      }
+    }
+
+    items.push({
+      id,
+      url: fullUrl,
+      price,
+      area,
+      floor,
+      totalFloors,
+      roomCount,
+      district,
+      imageUrls,
+    });
+
+    if (items.length >= limit) break;
+  }
+
+  const cursor = pageInfo.endCursor ?? pageInfo.nextCursor ?? null;
+  const hasNext = pageInfo.hasNextPage ?? (edges.length >= first);
+  return { cursor, hasNext };
+}
+
+/** Fetch listings from bina.az GraphQL (Node fetch). May be blocked (400) – use browser fallback then. */
+async function fetchListingsFromGraphQL(
+  config: ScrapeConfigItem,
+  wantedCount: number,
+  seenUrls: Set<string>
+): Promise<BinaGraphQLItem[]> {
+  const countPerType = Math.min(config.target, config.maxAvailable);
+  const limit = Math.min(wantedCount, countPerType);
+  const first = BINA_GRAPHQL_PAGE_SIZE;
+  const items: BinaGraphQLItem[] = [];
+  let cursor: string | null = null;
+
+  const filter = {
+    cityId: '1',
+    categoryId: config.binaCategoryId,
+    leased: false,
+  };
+
+  while (items.length < limit) {
+    const variables: Record<string, unknown> = {
+      first,
+      filter,
+      sort: 'BUMPED_AT_DESC',
+    };
+    if (cursor) variables.cursor = cursor;
+
+    const params = new URLSearchParams();
+    params.set('operationName', BINA_GRAPHQL.operationName);
+    params.set('variables', JSON.stringify(variables));
+    params.set('extensions', JSON.stringify({
+      persistedQuery: { version: 1, sha256Hash: BINA_GRAPHQL.persistedQueryHash },
+    }));
+
+    const url = `${BINA_GRAPHQL.baseUrl}?${params.toString()}`;
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          Origin: 'https://bina.az',
+          Referer: 'https://bina.az/',
+        },
+      });
+    } catch (e) {
+      console.log(`   ⚠️  GraphQL fetch failed: ${e}`);
+      break;
+    }
+
+    if (!res.ok) {
+      console.log(`   ⚠️  GraphQL response ${res.status} (Node fetch – will try browser fallback if available)`);
+      break;
+    }
+
+    let data: any;
+    try {
+      data = await res.json();
+    } catch {
+      break;
+    }
+
+    const { cursor: nextCursor, hasNext } = parseItemsConnectionResponse(data, limit, seenUrls, items, getMinImagesForCategory(config.propertyCategory));
+    if (items.length >= limit) break;
+    cursor = nextCursor;
+    if (!hasNext || !cursor) break;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+
+  return items;
+}
+
+/** Fetch same GraphQL URL via Puppeteer (same origin, cookies) when Node fetch is blocked. */
+async function fetchListingsFromGraphQLViaBrowser(
+  page: any,
+  config: ScrapeConfigItem,
+  wantedCount: number,
+  seenUrls: Set<string>
+): Promise<BinaGraphQLItem[]> {
+  const countPerType = Math.min(config.target, config.maxAvailable);
+  const limit = Math.min(wantedCount, countPerType);
+  const first = BINA_GRAPHQL_PAGE_SIZE;
+  const items: BinaGraphQLItem[] = [];
+  let cursor: string | null = null;
+
+  const filter = {
+    cityId: '1',
+    categoryId: config.binaCategoryId,
+    leased: false,
+  };
+
+  console.log(`   🌐 GraphQL via browser (in-page fetch from category page)...`);
+  // Load category page first so browser has bina.az cookies/session
+  try {
+    await page.goto(config.url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    await new Promise((r) => setTimeout(r, 2000));
+  } catch (_) {}
+
+  while (items.length < limit) {
+    const variables: Record<string, unknown> = {
+      first,
+      filter,
+      sort: 'BUMPED_AT_DESC',
+    };
+    if (cursor) variables.cursor = cursor;
+
+    const params = new URLSearchParams();
+    params.set('operationName', BINA_GRAPHQL.operationName);
+    params.set('variables', JSON.stringify(variables));
+    params.set('extensions', JSON.stringify({
+      persistedQuery: { version: 1, sha256Hash: BINA_GRAPHQL.persistedQueryHash },
+    }));
+
+    const url = `${BINA_GRAPHQL.baseUrl}?${params.toString()}`;
+
+    let data: any;
+    try {
+      // Same-origin fetch from the bina.az page (like scroll does) – don't navigate to GraphQL URL
+      const jsonText = (await page.evaluate(
+        new Function('url', 'return fetch(url).then(function(r){ return r.text(); }).catch(function(){ return ""; });') as (url: string) => Promise<string>,
+        url
+      )) as string;
+      if (!jsonText || jsonText.trim().length === 0) break;
+      if (jsonText.startsWith('Bad Request') || jsonText.startsWith('<')) break;
+      data = JSON.parse(jsonText);
+    } catch (e) {
+      console.log(`   ⚠️  GraphQL via browser failed: ${e}`);
+      break;
+    }
+
+    const { cursor: nextCursor, hasNext } = parseItemsConnectionResponse(data, limit, seenUrls, items, getMinImagesForCategory(config.propertyCategory));
+    if (items.length >= limit) break;
+    cursor = nextCursor;
+    if (!hasNext || !cursor) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+
+  return items;
+}
 
 function generateUniqueMobileNumber(existingNumbers: Set<string>): string {
   let mobile: string;
@@ -118,20 +369,30 @@ function generateUniqueMobileNumber(existingNumbers: Set<string>): string {
   return mobile;
 }
 
-async function scrapeListingDetails(page: any, listingUrl: string): Promise<ScrapedImage[]> {
+async function scrapeListingDetails(page: any, listingUrl: string, maxImages: number = MAX_IMAGES_PER_LISTING): Promise<ScrapedImage[]> {
   const images: ScrapedImage[] = [];
-  
+  const timeoutMs = SCRAPE_FAST ? 5000 : 20000;
+  const waitUntil: 'load' | 'domcontentloaded' | 'networkidle2' = 'load';
+
   try {
-    // Check if page is still valid
     try {
       await page.url();
     } catch (e) {
       throw new Error('Page is detached');
     }
-    
-    await page.goto(listingUrl, { waitUntil: 'networkidle2', timeout: 20000 });
-    await new Promise(resolve => setTimeout(resolve, 1500)); // Reduced delay for faster scraping
-    
+
+    try {
+      await page.goto(listingUrl, { waitUntil, timeout: timeoutMs });
+    } catch (navErr: any) {
+      if (navErr?.name === 'TimeoutError' || navErr?.message?.includes('timeout')) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        await page.goto(listingUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs }).catch(() => null);
+      } else {
+        throw navErr;
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, SCRAPE_FAST ? 300 : 800));
+
     const content = await page.content();
     const cheerioModule = cheerio.default || cheerio;
     const $ = cheerioModule.load(content);
@@ -214,7 +475,7 @@ async function scrapeListingDetails(page: any, listingUrl: string): Promise<Scra
     console.log(`   ⚠️  Error scraping listing details: ${error}`);
   }
   
-  return images;
+  return images.slice(0, maxImages);
 }
 
 function parsePrice(priceText: string): number {
@@ -226,130 +487,122 @@ function parsePrice(priceText: string): number {
 async function scrapeFromUrl(
   page: any,
   browser: any,
-  config: typeof SCRAPE_CONFIGS[0],
-  countPerType: number,
-  seenUrls: Set<string> // Track seen listing URLs to prevent duplicates
+  config: ScrapeConfigItem,
+  seenUrls: Set<string>,
+  /** When set (e.g. 100), cap listings for this category so total run stays at or below target. */
+  maxForRun?: number
 ): Promise<ScrapedListingWithImages[]> {
+  const countPerType = Math.min(
+    config.target,
+    config.maxAvailable,
+    maxForRun ?? Infinity
+  );
   const listings: ScrapedListingWithImages[] = [];
-  let pageNum = 1;
-  const maxPages = 200; // Maximum pages to scrape per category (increased for 1000+ listings)
-  let consecutiveEmptyPages = 0; // Track consecutive empty pages
-  let consecutiveErrors = 0; // Track consecutive errors
-  let currentPage = page; // Use local variable for page
-  
-  console.log(`\n📋 Scraping: ${config.name} (target: ${countPerType} listings)`);
-  
-  // Helper to recreate page if detached
+  let currentPage = page;
+
+  console.log(`\n📋 Scraping: ${config.name} (target: ${countPerType}, max available: ${config.maxAvailable})`);
+  console.log(`   🌐 Phase 1: bina.az GraphQL (SearchItems). Phase 2: Images via Puppeteer. Fallback: scroll if GraphQL fails.`);
+
   const getValidPage = async (): Promise<any> => {
     try {
-      await currentPage.url(); // Test if page is still valid
+      await currentPage.url();
       return currentPage;
     } catch (e) {
       console.log(`   🔄 Page detached, recreating...`);
-      try {
-        if (currentPage && !currentPage.isClosed()) {
-          await currentPage.close().catch(() => {});
-        }
-        currentPage = await browser.newPage();
-        await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-        return currentPage;
-      } catch (recreateError) {
-        console.log(`   ❌ Failed to recreate page: ${recreateError}`);
-        throw recreateError;
+      if (currentPage && !currentPage.isClosed()) {
+        await currentPage.close().catch(() => {});
       }
+      currentPage = await browser.newPage();
+      await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+      return currentPage;
     }
   };
-  
+
   try {
-    while (listings.length < countPerType && pageNum <= maxPages) {
-      // Stop if too many consecutive errors (increased threshold)
-      if (consecutiveErrors >= 20) {
-        console.log(`   ⚠️  Too many consecutive errors (${consecutiveErrors}), stopping this category`);
+    // Phase 1: Fetch listings from bina.az GraphQL (itemsConnection) – includes images from API
+    let graphqlItems = await fetchListingsFromGraphQL(config, countPerType, seenUrls);
+    // If Node fetch was blocked (400) or returned nothing, try same request via browser (same origin)
+    if (graphqlItems.length === 0) {
+      try {
+        const p = await getValidPage();
+        graphqlItems = await fetchListingsFromGraphQLViaBrowser(p, config, countPerType, seenUrls);
+      } catch (_) {}
+    }
+    if (graphqlItems.length > 0) {
+      let categoryName = 'Əmlak';
+      if (config.propertyCategory === PropertyCategory.APARTMENTS) categoryName = 'Mənzil';
+      else if (config.propertyCategory === PropertyCategory.HOUSES) categoryName = 'Həyət evi';
+      else if (config.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) categoryName = 'Yeni tikili';
+      else if (config.propertyCategory === PropertyCategory.COMMERCIAL) {
+        categoryName = config.commercialType === 'office' ? 'Ofis' : config.commercialType === 'garage' ? 'Qaraj' : 'Obyekt';
+      } else if (config.propertyCategory === PropertyCategory.LAND) categoryName = 'Torpaq';
+
+      for (const item of graphqlItems) {
+        const title = `${categoryName} №${item.id}`;
+        const desc = [item.roomCount ? `${item.roomCount} otaqlı` : '', item.area ? `${item.area} m²` : '', item.district ? `, ${item.district}` : ''].filter(Boolean).join(' ') || title;
+        listings.push({
+          title,
+          price: item.price,
+          listingType: config.listingType,
+          propertyCategory: config.propertyCategory,
+          commercialType: config.commercialType,
+          city: 'Bakı',
+          district: item.district,
+          roomCount: item.roomCount,
+          area: item.area,
+          floor: item.floor,
+          totalFloors: item.totalFloors,
+          description: desc,
+          listingUrl: item.url,
+          imageUrls: item.imageUrls ?? [],
+        });
+        console.log(`   ✅ ${title}... - ${item.price}₼${item.imageUrls?.length ? ` (${item.imageUrls.length} img)` : ''}`);
+      }
+      console.log(`   📌 GraphQL: ${listings.length} listings for ${config.name} (images from API, no page scrape)`);
+    }
+
+    // If GraphQL gave us enough, we're done – API already returned images
+    if (listings.length >= countPerType) {
+      console.log(`   ✅ Scraped ${listings.length} listings for ${config.name}`);
+      return listings;
+    }
+
+    // Fallback: scroll-based scraping (same as before) when GraphQL returned few or no items
+    console.log(`   📄 Fallback: scroll-based scraping (GraphQL gave ${listings.length}, need ${countPerType})...`);
+    let consecutiveErrors = 0;
+    let scrollCount = 0;
+    const maxScrolls = 250;
+    const scrollsWithoutNew = 12;
+    let scrollsNoNew = 0;
+    const scrollWaitMs = SCRAPE_FAST ? 2000 : 2800;
+
+    try {
+      await currentPage.url();
+    } catch (e) {
+      if (currentPage && !currentPage.isClosed()) await currentPage.close().catch(() => {});
+      currentPage = await browser.newPage();
+      await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+    }
+    await currentPage.goto(config.url, { waitUntil: 'networkidle2', timeout: 30000 });
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    await currentPage.waitForSelector('a[href*="/items/"]', { timeout: 15000 }).catch(() => {});
+
+    while (listings.length < countPerType && scrollCount < maxScrolls && scrollsNoNew < scrollsWithoutNew) {
+      if (consecutiveErrors >= 15) {
+        console.log(`   ⚠️  Too many consecutive errors, stopping this category`);
         break;
       }
-      
-      const url = `${config.url}?page=${pageNum}`;
-      console.log(`   📄 Page ${pageNum}...`);
-      
-      try {
-        // Always ensure page is valid before using - recreate if needed
-        try {
-          await currentPage.url(); // Test if page is still valid
-        } catch (e) {
-          // Page is detached, recreate it
-          console.log(`   🔄 Page detached before navigation, recreating...`);
-          if (currentPage && !currentPage.isClosed()) {
-            await currentPage.close().catch(() => {});
-          }
-          currentPage = await browser.newPage();
-          await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-        }
-        
-        await currentPage.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
-        await new Promise(resolve => setTimeout(resolve, 2000)); // Reduced delay
-        
-        // Wait for content to load, but don't fail if selector not found immediately
-        await currentPage.waitForSelector('a[href*="/items/"]', { timeout: 10000 }).catch(() => {
-          // Continue anyway, we'll check in the parsing step
-        });
-        
-        consecutiveErrors = 0; // Reset on success
-      } catch (error: any) {
-        consecutiveErrors++;
-        const errorMsg = error?.message || String(error);
-        console.log(`   ⚠️  Error loading page ${pageNum}: ${errorMsg.substring(0, 100)}`);
-        
-        // If detached or frame error, recreate page and reset error counter
-        if (errorMsg.includes('detached') || errorMsg.includes('Frame') || errorMsg.includes('Target closed')) {
-          try {
-            console.log(`   🔄 Recreating page due to ${errorMsg.includes('detached') ? 'detached' : 'frame'} error...`);
-            if (currentPage && !currentPage.isClosed()) {
-              await currentPage.close().catch(() => {});
-            }
-            currentPage = await browser.newPage();
-            await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-            consecutiveErrors = Math.max(0, consecutiveErrors - 5); // Reduce error count after successful recreation
-            // Wait a bit before retrying
-            await new Promise(resolve => setTimeout(resolve, 2000));
-          } catch (recreateError) {
-            console.log(`   ❌ Failed to recreate page: ${recreateError}`);
-            // If recreation fails, skip this page but don't increment error count as much
-            consecutiveErrors++;
-            pageNum++;
-            continue;
-          }
-        }
-        
-        // Don't break, try next page
-        pageNum++;
-        // Add delay before retrying to avoid rate limiting
-        await new Promise(resolve => setTimeout(resolve, 3000));
-        continue;
-      }
-      
-      // Get page content with error handling
+
       let content: string;
       try {
         content = await currentPage.content();
       } catch (contentError: any) {
         const errorMsg = contentError?.message || String(contentError);
         if (errorMsg.includes('detached') || errorMsg.includes('Frame')) {
-          console.log(`   🔄 Page detached while getting content, recreating...`);
-          if (currentPage && !currentPage.isClosed()) {
-            await currentPage.close().catch(() => {});
-          }
-          currentPage = await browser.newPage();
-          await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-          // Retry getting content
-          try {
-            await currentPage.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
-            await new Promise(resolve => setTimeout(resolve, 2000));
-            content = await currentPage.content();
-          } catch (retryError) {
-            console.log(`   ⚠️  Failed to retry page ${pageNum}, skipping...`);
-            pageNum++;
-            continue;
-          }
+          currentPage = await getValidPage();
+          await currentPage.goto(config.url, { waitUntil: 'networkidle2', timeout: 30000 });
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          content = await currentPage.content();
         } else {
           throw contentError;
         }
@@ -389,8 +642,13 @@ async function scrapeFromUrl(
       }
       
       if (!items || items.length === 0) {
-        console.log(`   ⚠️  No listings found on page ${pageNum}, trying next page...`);
-        pageNum++;
+        console.log(`   ⚠️  No listings found after scroll ${scrollCount + 1}, scrolling again...`);
+        scrollsNoNew++;
+        scrollCount++;
+        try {
+          await currentPage.evaluate('window.scrollTo(0, document.body.scrollHeight)');
+          await new Promise(resolve => setTimeout(resolve, scrollWaitMs));
+        } catch (e) {}
         continue;
       }
       
@@ -619,76 +877,136 @@ async function scrapeFromUrl(
         }
       });
       
-      // Scrape images for listings from this page (batch process)
-      console.log(`   🖼️  Scraping images for ${pageListings.length} listings...`);
-      for (let i = 0; i < pageListings.length; i++) {
-        const listing = pageListings[i];
-        if (listing.listingUrl) {
-          try {
-            // Ensure page is still valid before scraping images
-            try {
-              await currentPage.url(); // Test if page is valid
-            } catch (e) {
-              // Page is detached, recreate it
-              console.log(`   🔄 Page detached before image scraping, recreating...`);
-              if (currentPage && !currentPage.isClosed()) {
-                await currentPage.close().catch(() => {});
-              }
-              currentPage = await browser.newPage();
-              await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-            }
-            
-            const allImages = await scrapeListingDetails(currentPage, listing.listingUrl);
-            if (allImages.length > 0) {
-              listing.imageUrls = allImages;
-              if (listing.imageUrls.length > 0) {
-                listing.imageUrls[0].isPrimary = true;
-              }
-            }
-            // Reduced delay for faster scraping
-            if (i < pageListings.length - 1) {
-              await new Promise(resolve => setTimeout(resolve, 300));
-            }
-          } catch (error: any) {
-            // If image scraping fails, listing will have empty imageUrls
-            const errorMsg = error?.message || String(error);
-            if (errorMsg.includes('detached') || errorMsg.includes('Frame')) {
-              // Try to recreate page for next listing
-              try {
-                if (currentPage && !currentPage.isClosed()) {
-                  await currentPage.close().catch(() => {});
-                }
-                currentPage = await browser.newPage();
-                await currentPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-              } catch (recreateError) {
-                console.log(`   ⚠️  Failed to recreate page for image scraping`);
-              }
-            }
-            console.log(`   ⚠️  Failed to scrape images for listing: ${listing.title.substring(0, 30)}...`);
+      // Scrape images for listings: skip if SCRAPE_FAST; else parallel workers
+      if (SCRAPE_FAST) {
+        console.log(`   ⏩  SCRAPE_FAST=1: skipping images for ${pageListings.length} listings`);
+      } else {
+        console.log(`   🖼️  Scraping images for ${pageListings.length} listings (${IMAGE_WORKERS} workers)...`);
+        const withUrls = pageListings.filter((l) => l.listingUrl);
+        if (withUrls.length > 0) {
+          const workers = Math.min(IMAGE_WORKERS, withUrls.length);
+          const chunks: ScrapedListingWithImages[][] = [];
+          for (let w = 0; w < workers; w++) {
+            chunks.push(withUrls.filter((_, i) => i % workers === w));
           }
+          const workerPages = await Promise.all(
+            Array.from({ length: workers }, async () => {
+              const p = await browser.newPage();
+              await p.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+              return p;
+            })
+          );
+          await Promise.all(
+            chunks.map(async (chunk, wi) => {
+              let pageForWorker = workerPages[wi];
+              for (let i = 0; i < chunk.length; i++) {
+                const listing = chunk[i];
+                try {
+                  const allImages = await scrapeListingDetails(pageForWorker, listing.listingUrl!, getMinImagesForCategory(listing.propertyCategory));
+                  if (allImages.length > 0) {
+                    listing.imageUrls = allImages;
+                    if (listing.imageUrls.length > 0) listing.imageUrls[0].isPrimary = true;
+                  }
+                  if (i < chunk.length - 1) await new Promise((r) => setTimeout(r, 150));
+                } catch (e: any) {
+                  if (e?.message?.includes('detached')) {
+                    try {
+                      await pageForWorker.close().catch(() => {});
+                      pageForWorker = await browser.newPage();
+                      await pageForWorker.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+                      workerPages[wi] = pageForWorker;
+                    } catch (_) {}
+                  }
+                }
+              }
+            })
+          );
+          for (const p of workerPages) await p.close().catch(() => {});
         }
       }
       
-      console.log(`   ✅ Page ${pageNum}: Found ${pageListings.length} listings (Total: ${listings.length}/${countPerType})`);
-      
-      // Track consecutive empty pages
+      console.log(`   ✅ Scroll ${scrollCount + 1}: Found ${pageListings.length} new (Total: ${listings.length}/${countPerType})`);
+
       if (pageListings.length === 0) {
-        consecutiveEmptyPages++;
-        if (consecutiveEmptyPages >= 5) {
-          console.log(`   ⚠️  No listings found for 5 consecutive pages, moving to next category`);
+        scrollsNoNew++;
+      } else {
+        scrollsNoNew = 0;
+      }
+
+      scrollCount++;
+      if (listings.length >= countPerType) break;
+
+      try {
+        for (let step = 0; step < 5; step++) {
+          await currentPage.evaluate('window.scrollBy(0, 700)');
+          await new Promise(resolve => setTimeout(resolve, SCRAPE_FAST ? 500 : 600));
+        }
+        await currentPage.evaluate('window.scrollTo(0, document.body.scrollHeight)');
+        await new Promise(resolve => setTimeout(resolve, scrollWaitMs));
+      } catch (scrollErr) {
+        console.log(`   ⚠️  Scroll failed, stopping: ${scrollErr}`);
+        break;
+      }
+    }
+
+    // Phase 2: Pagination fallback if we got few or no items (bina.az may support ?page= for some views)
+    if (listings.length < Math.min(countPerType, 50)) {
+      console.log(`   📄 Phase 2: Trying pagination (?page=N) for more listings...`);
+      const separator = config.url.includes('?') ? '&' : '?';
+      for (let pageNum = 1; pageNum <= 40 && listings.length < countPerType; pageNum++) {
+        const pageUrl = `${config.url}${separator}page=${pageNum}`;
+        try {
+          await currentPage.goto(pageUrl, { waitUntil: 'networkidle2', timeout: 30000 });
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          const paginatedContent = await currentPage.content();
+          const $p = (cheerio.default || cheerio).load(paginatedContent);
+          const linkEls = $p('a[href*="/items/"]');
+          if (linkEls.length === 0) break;
+          let added = 0;
+          linkEls.each((_: number, el: any) => {
+            if (listings.length >= countPerType) return false;
+            const $a = $p(el);
+            const href = $a.attr('href') || '';
+            const fullUrl = href.startsWith('http') ? href : `https://bina.az${href.startsWith('/') ? '' : '/'}${href}`;
+            const idMatch = href.match(/\/items\/(\d+)/);
+            if (!idMatch || seenUrls.has(fullUrl)) return;
+            seenUrls.add(fullUrl);
+            const container = $a.closest('.items-i, .item, article').length ? $a.closest('.items-i, .item, article') : $a.parent();
+            const title = ($a.text() || container.text() || '').replace(/\s+/g, ' ').trim().substring(0, 100) || `Elan №${idMatch[1]}`;
+            const priceText = container.find('[class*="price"], [class*="qiymet"]').first().text().trim() || container.text().match(/(\d{1,3}(?:\s*\d{3})*)\s*₼/)?.[1]?.replace(/\s/g, '');
+            const price = parsePrice(priceText || '0');
+            if (price === 0) return;
+            const district = container.find('[class*="location"], [class*="yer"]').first().text().trim() || '';
+            const roomMatch = container.text().match(/(\d+)\s*otaqlı/i);
+            const areaMatch = container.text().match(/(\d+(?:[.,]\d+)?)\s*m[²2]/i);
+            const desc = `${roomMatch ? `${roomMatch[1]} otaqlı` : ''} ${areaMatch ? `${areaMatch[1]} m²` : ''} ${district ? `, ${district}` : ''}`.trim() || title;
+            listings.push({
+              title: title.length > 5 ? title : `Elan №${idMatch[1]}`,
+              price,
+              listingType: config.listingType,
+              propertyCategory: config.propertyCategory,
+              commercialType: config.commercialType,
+              city: 'Bakı',
+              district: district || undefined,
+              roomCount: roomMatch ? parseInt(roomMatch[1]) : undefined,
+              area: areaMatch ? parseFloat(areaMatch[1].replace(',', '.')) : undefined,
+              description: desc,
+              listingUrl: fullUrl,
+              imageUrls: [],
+            });
+            added++;
+          });
+          if (added === 0) break;
+          console.log(`   📄 Page ${pageNum}: +${added} (Total: ${listings.length}/${countPerType})`);
+        } catch (e) {
           break;
         }
-      } else {
-        consecutiveEmptyPages = 0; // Reset counter if we found listings
       }
-      
-      pageNum++;
-      await new Promise(resolve => setTimeout(resolve, 1500)); // Reduced delay
     }
   } catch (error) {
     console.error(`   ❌ Error scraping ${config.name}: ${error}`);
   }
-  
+
   if (listings.length < countPerType) {
     console.log(`   ⚠️  Only scraped ${listings.length}/${countPerType} listings for ${config.name}`);
   } else {
@@ -793,81 +1111,14 @@ async function insertListings(
   
   console.log(`   ✅ Filtered ${allListings.length - uniqueListings.length} duplicates, ${uniqueListings.length} unique listings to insert\n`);
   
-  // Distribute listings: agents get 5-9, owners get 1-2
+  // Distribute ALL listings: owners first (1-2 each), then agents get the rest so every scraped listing is inserted
   let listingIndex = 0;
   let inserted = 0;
   
-  // Assign to agents (5-9 listings each)
-  console.log('\n📥 Assigning listings to agents (5-9 each)...');
-  for (const agent of agents) {
-    const listingCount = 5 + Math.floor(Math.random() * 5); // 5-9 listings
-    for (let i = 0; i < listingCount && listingIndex < uniqueListings.length; i++) {
-      const scraped = uniqueListings[listingIndex];
-      listingIndex++;
-      
-      try {
-        const address = addressRepo.create({
-          city: scraped.city || 'Bakı',
-          district: scraped.district,
-          street: scraped.district || 'Küçə',
-        });
-        const savedAddress = await addressRepo.save(address);
-        
-        const propertyDetails: any = {};
-        if (scraped.roomCount) propertyDetails.roomCount = scraped.roomCount;
-        if (scraped.area) propertyDetails.area = scraped.area;
-        if (scraped.floor) propertyDetails.floor = scraped.floor;
-        if (scraped.totalFloors) propertyDetails.totalFloors = scraped.totalFloors;
-        // Set commercialType for COMMERCIAL category listings (Ofis, Qaraj, Obyekt)
-        if (scraped.propertyCategory === PropertyCategory.COMMERCIAL && scraped.commercialType) {
-          propertyDetails.commercialType = scraped.commercialType;
-        }
-        propertyDetails.contactName = `${agent.profileData?.firstName || ''} ${agent.profileData?.lastName || ''}`.trim();
-        propertyDetails.contactPhone = agent.mobileNumber;
-        
-        const listing = listingRepo.create({
-          ownerId: agent.id,
-          title: scraped.title,
-          description: scraped.description || scraped.title,
-          price: scraped.price,
-          listingType: scraped.listingType,
-          propertyCategory: scraped.propertyCategory,
-          ownerType: 'agent',
-          addressId: savedAddress.id,
-          propertyDetails,
-          status: ListingStatus.PENDING,
-        });
-        
-        const savedListing = await listingRepo.save(listing);
-        
-        let imageCount = 0;
-        if (scraped.imageUrls && scraped.imageUrls.length > 0) {
-          for (const imageData of scraped.imageUrls) {
-            try {
-              const media = mediaRepo.create({
-                listingId: savedListing.id,
-                type: MediaType.IMAGE,
-                url: imageData.url,
-                isPrimary: imageData.isPrimary || false,
-              });
-              await mediaRepo.save(media);
-              imageCount++;
-            } catch (e) {}
-          }
-        }
-        
-        inserted++;
-        console.log(`   ✅ [Agent] ${scraped.title.substring(0, 40)}... (${imageCount} images) - ${agent.profileData?.firstName} ${agent.profileData?.lastName}`);
-      } catch (error) {
-        console.error(`   ❌ Error inserting: ${error}`);
-      }
-    }
-  }
-  
-  // Assign to owners (1-2 listings each)
+  // 1) Owners first (1-2 each)
   console.log('\n📥 Assigning listings to owners (1-2 each)...');
   for (const owner of owners) {
-    const listingCount = 1 + Math.floor(Math.random() * 2); // 1-2 listings
+    const listingCount = Math.min(1 + Math.floor(Math.random() * 2), uniqueListings.length - listingIndex);
     for (let i = 0; i < listingCount && listingIndex < uniqueListings.length; i++) {
       const scraped = uniqueListings[listingIndex];
       listingIndex++;
@@ -908,8 +1159,9 @@ async function insertListings(
         const savedListing = await listingRepo.save(listing);
         
         let imageCount = 0;
-        if (scraped.imageUrls && scraped.imageUrls.length > 0) {
-          for (const imageData of scraped.imageUrls) {
+        const imagesToAddOwner = (scraped.imageUrls || []).slice(0, getMinImagesForCategory(scraped.propertyCategory));
+        if (imagesToAddOwner.length > 0) {
+          for (const imageData of imagesToAddOwner) {
             try {
               const media = mediaRepo.create({
                 listingId: savedListing.id,
@@ -931,56 +1183,124 @@ async function insertListings(
     }
   }
   
+  // 2) Agents get ALL remaining listings (so every scraped listing is inserted)
+  const remainingForAgents = uniqueListings.length - listingIndex;
+  const perAgent = remainingForAgents <= 0 ? 0 : Math.max(1, Math.ceil(remainingForAgents / agents.length));
+  console.log('\n📥 Assigning listings to agents (' + perAgent + ' each for remaining ' + remainingForAgents + ' listings)...');
+  for (const agent of agents) {
+    const listingCount = Math.min(perAgent, uniqueListings.length - listingIndex);
+    for (let i = 0; i < listingCount && listingIndex < uniqueListings.length; i++) {
+      const scraped = uniqueListings[listingIndex];
+      listingIndex++;
+      try {
+        const address = addressRepo.create({
+          city: scraped.city || 'Bakı',
+          district: scraped.district,
+          street: scraped.district || 'Küçə',
+        });
+        const savedAddress = await addressRepo.save(address);
+        const propertyDetails: any = {};
+        if (scraped.roomCount) propertyDetails.roomCount = scraped.roomCount;
+        if (scraped.area) propertyDetails.area = scraped.area;
+        if (scraped.floor) propertyDetails.floor = scraped.floor;
+        if (scraped.totalFloors) propertyDetails.totalFloors = scraped.totalFloors;
+        if (scraped.propertyCategory === PropertyCategory.COMMERCIAL && scraped.commercialType) {
+          propertyDetails.commercialType = scraped.commercialType;
+        }
+        propertyDetails.contactName = `${agent.profileData?.firstName || ''} ${agent.profileData?.lastName || ''}`.trim();
+        propertyDetails.contactPhone = agent.mobileNumber;
+        const listing = listingRepo.create({
+          ownerId: agent.id,
+          title: scraped.title,
+          description: scraped.description || scraped.title,
+          price: scraped.price,
+          listingType: scraped.listingType,
+          propertyCategory: scraped.propertyCategory,
+          ownerType: 'agent',
+          addressId: savedAddress.id,
+          propertyDetails,
+          status: ListingStatus.PENDING,
+        });
+        const savedListing = await listingRepo.save(listing);
+        let imageCount = 0;
+        const imagesToAdd = (scraped.imageUrls || []).slice(0, getMinImagesForCategory(scraped.propertyCategory));
+        if (imagesToAdd.length > 0) {
+          for (const imageData of imagesToAdd) {
+            try {
+              const media = mediaRepo.create({
+                listingId: savedListing.id,
+                type: MediaType.IMAGE,
+                url: imageData.url,
+                isPrimary: imageData.isPrimary || false,
+              });
+              await mediaRepo.save(media);
+              imageCount++;
+            } catch (e) {}
+          }
+        }
+        inserted++;
+        console.log(`   ✅ [Agent] ${scraped.title.substring(0, 40)}... (${imageCount} images) - ${agent.profileData?.firstName} ${agent.profileData?.lastName}`);
+      } catch (error) {
+        console.error(`   ❌ Error inserting: ${error}`);
+      }
+    }
+  }
+  
   console.log(`\n✅ Inserted ${inserted} listings total`);
 }
 
 async function main() {
   await loadDependencies();
   console.log('🚀 Starting comprehensive test data scraper...\n');
-  
-  // Scrape at least 500 unique listings total across all categories
-  // 7 categories (Yeni tikili, Köhnə tikili, Həyət evi/Bağ evi, Ofis, Qaraj, Obyekt, Torpaq)
-  // We'll scrape both sale and rent, so 14 types total
-  // Target: ~36 listings per type = 504 listings total (to ensure at least 500 unique)
-  const countPerType = 36; // 14 types × 36 = 504 listings minimum
-  const totalTarget = SCRAPE_CONFIGS.length * countPerType;
-  console.log(`📊 Target: ${totalTarget} listings across ${SCRAPE_CONFIGS.length} types (~${countPerType} per category)\n`);
-  console.log(`📋 Coverage:`);
-  console.log(`   - Sale (Satıram) & Rent (Kirayə verirəm)`);
-  console.log(`   - Yeni tikili, Köhnə tikili, Həyət evi/Bağ evi, Ofis, Qaraj, Obyekt, Torpaq`);
-  console.log(`   - Different locations (Bakı and districts)`);
-  console.log(`   - All categories will have correct commercialType set\n`);
-  
+
+  const targetTotal = process.env.SCRAPE_TARGET ? parseInt(process.env.SCRAPE_TARGET, 10) : 0;
+  const capTotal = targetTotal > 0 ? targetTotal : null;
+
+  const fullTarget = SCRAPE_CONFIGS.reduce((sum, c) => sum + Math.min(c.target, c.maxAvailable), 0);
+  if (capTotal != null) {
+    console.log(`📊 Target: ${capTotal} listings (SCRAPE_TARGET=${capTotal}; will stop when reached)\n`);
+  } else {
+    console.log(`📊 Target: at least 1000 listings (${fullTarget} across ${SCRAPE_CONFIGS.length} categories)\n`);
+  }
+  console.log(`📋 bina.az listing list: GraphQL SearchItems (itemsConnection, 16 per request, cursor); images from API`);
+  console.log(`📋 Images: min per category (Apartments/Houses/New 4, Commercial 3, Land 1); ${IMAGE_WORKERS} parallel workers`);
+  if (SCRAPE_FAST) console.log(`📋 SCRAPE_FAST=1: skipping image scraping (listings with 0 images)\n`);
+  else console.log(`📋 Priority: more from Yeni/Köhnə/Həyət/Obyekt/Torpaq, less from Ofis/Qaraj\n`);
+
   const puppeteerModule = puppeteer.default || puppeteer;
   const browser = await puppeteerModule.launch({
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox'],
   });
-  
+
   const page = await browser.newPage();
   await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-  
+
   const allListings: ScrapedListingWithImages[] = [];
-  const seenUrls = new Set<string>(); // Track all seen URLs across all categories to prevent duplicates
-  
+  const seenUrls = new Set<string>();
+
   try {
-    // Scrape from all URL configurations
     for (let i = 0; i < SCRAPE_CONFIGS.length; i++) {
+      if (capTotal != null && allListings.length >= capTotal) {
+        console.log(`\n📊 Reached target ${capTotal} listings, stopping.\n`);
+        break;
+      }
+
       const config = SCRAPE_CONFIGS[i];
+      const remaining = capTotal != null ? capTotal - allListings.length : undefined;
       console.log(`\n📊 Progress: ${i + 1}/${SCRAPE_CONFIGS.length} categories`);
-      console.log(`📊 Total scraped so far: ${allListings.length} listings\n`);
-      
+      console.log(`📊 Total scraped so far: ${allListings.length} listings${remaining != null ? ` (need ${remaining} more)` : ''}\n`);
+
       try {
-        const listings = await scrapeFromUrl(page, browser, config, countPerType, seenUrls);
+        const listings = await scrapeFromUrl(page, browser, config, seenUrls, remaining);
         allListings.push(...listings);
         console.log(`\n✅ Category ${i + 1} complete: ${listings.length} listings (Total: ${allListings.length})\n`);
       } catch (categoryError) {
         console.error(`\n❌ Error scraping category ${i + 1} (${config.name}): ${categoryError}`);
         console.log(`   Continuing with next category...\n`);
-        // Continue to next category even if this one fails
       }
-      
-      // Delay between different types
+
+      if (capTotal != null && allListings.length >= capTotal) break;
       await new Promise(resolve => setTimeout(resolve, 3000));
     }
   } finally {

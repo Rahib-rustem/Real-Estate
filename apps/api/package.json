@@ -19,6 +19,8 @@
     "scrape:agencies": "ts-node -r tsconfig-paths/register scripts/scrape-agencies.ts",
     "scrape:kompleks": "ts-node -r tsconfig-paths/register scripts/scrape-kompleks.ts",
     "scrape:all": "ts-node -r tsconfig-paths/register scripts/scrape-all-types.ts",
+    "scrape:100": "SCRAPE_TARGET=100 ts-node -r tsconfig-paths/register scripts/scrape-all-types.ts",
+    "scrape:fast": "SCRAPE_FAST=1 ts-node -r tsconfig-paths/register scripts/scrape-all-types.ts",
     "scrape:setup": "ts-node -r tsconfig-paths/register scripts/scrape-and-setup.ts",
     "create:promotions": "ts-node -r tsconfig-paths/register scripts/create-promotions.ts",
     "create:missing-categories": "ts-node -r tsconfig-paths/register scripts/create-missing-category-listings.ts",

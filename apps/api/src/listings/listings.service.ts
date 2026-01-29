@@ -978,6 +978,48 @@ export class ListingsService {
         queryBuilder.andWhere('listing.id ILIKE :listingId', { listingId: `%${filters.listingId}%` });
       }
 
+      // Exclude specific listing IDs (e.g., to prevent duplicates with VIP Elanlar section)
+      // bina.az behavior: VIP Elanlar shows first ~8 VIP + Premium, Elanlar section excludes those IDs
+      const excludeListingIds = (filters as any).excludeListingIds as string[] | undefined;
+      if (excludeListingIds && excludeListingIds.length > 0) {
+        queryBuilder.andWhere('listing.id NOT IN (:...excludeIds)', { excludeIds: excludeListingIds });
+      }
+
+      // bina.az Elanlar section: Only show promoted listings that were recently promoted
+      // This explains why SOME promoted listings appear (not all) - only recently promoted ones
+      // Logic: If listing has promotion, only include if promotion started within last N days
+      const onlyRecentlyPromoted = (filters as any).onlyRecentlyPromoted === true || (filters as any).onlyRecentlyPromoted === 'true';
+      const recentlyPromotedDays = (filters as any).recentlyPromotedDays ? parseInt((filters as any).recentlyPromotedDays, 10) : 30;
+      
+      if (onlyRecentlyPromoted) {
+        // For listings WITH promotions: Only include if promotion started recently (within last N days)
+        // For listings WITHOUT promotions: Include all (regular listings)
+        // Use make_interval for safe parameter binding (INTERVAL '1 day' * param can be DB-dependent)
+        const days = Math.max(1, Math.min(365, recentlyPromotedDays));
+        // make_interval(years, months, weeks, days, hours, mins, secs) - positional for compatibility
+        queryBuilder.andWhere(
+          `(
+            NOT EXISTS (
+              SELECT 1 FROM promotions
+              WHERE promotions.listing_id = listing.id
+              AND promotions.status = 'active'
+              AND promotions.start_at < NOW()
+              AND promotions.end_at > NOW()
+            )
+            OR
+            EXISTS (
+              SELECT 1 FROM promotions
+              WHERE promotions.listing_id = listing.id
+              AND promotions.status = 'active'
+              AND promotions.start_at < NOW()
+              AND promotions.end_at > NOW()
+              AND promotions.start_at >= NOW() - make_interval(0, 0, 0, :recentlyPromotedDays, 0, 0, 0)
+            )
+          )`,
+          { recentlyPromotedDays: days },
+        );
+      }
+
       // Only show published listings for public (unless status filter is explicitly set)
       // Also exclude expired listings (they should have status = EXPIRED, but double-check expiresAt)
       if (!filters.status && !filters.ownerId) {
@@ -1120,6 +1162,23 @@ export class ListingsService {
         );
       }
 
+      // bina.az Elanlar section: Exclude VIP + Premium (already shown in VIP Elanlar section)
+      // But keep Highlight and Regular listings
+      // This prevents duplicates between VIP Elanlar and Elanlar sections
+      const excludeVIPAndPremium = (filters as any).excludeVIPAndPremium === true || (filters as any).excludeVIPAndPremium === 'true';
+      if (excludeVIPAndPremium) {
+        queryBuilder.andWhere(
+          `NOT EXISTS (
+            SELECT 1 FROM promotions
+            WHERE promotions.listing_id = listing.id
+            AND promotions.status = 'active'
+            AND promotions.start_at < NOW()
+            AND promotions.end_at > NOW()
+            AND promotions.type IN ('top_placement', 'featured')
+          )`,
+        );
+      }
+
       // Filter by specific promotion type (for filtered VIP/Premium sections)
       // This allows efficient server-side filtering instead of client-side filtering
       // Type assertion needed until shared package types are fully synced
@@ -1191,11 +1250,17 @@ export class ListingsService {
 
       // Sorting - First by promotion priority, then by user-selected sort
       // bina.az behavior: Promoted listings at top, then regular listings by selected sort
+      // BUT: Elanlar section skips promotion priority and mixes all types together
       const sortBy: 'price' | 'createdAt' | 'publishedAt' | 'updatedAt' | 'area' = filters.sortBy || 'publishedAt'; // Default: most recently published first
       const sortOrder = filters.sortOrder || 'desc';
+      const skipPromotionPriority = (filters as any).skipPromotionPriority === true || (filters as any).skipPromotionPriority === 'true';
 
-      // Order: 1) Promoted listings first (by priority), 2) Then by user-selected sort
-      queryBuilder.orderBy('promotion_priority', 'ASC'); // Lower number = higher priority (VIP first)
+      // bina.az Elanlar section: Skip promotion priority, mix all types together
+      // Order by user-selected sort only (most recent published first by default)
+      if (!skipPromotionPriority) {
+        // Order: 1) Promoted listings first (by priority), 2) Then by user-selected sort
+        queryBuilder.orderBy('promotion_priority', 'ASC'); // Lower number = higher priority (VIP first)
+      }
 
       // Handle different sort fields - some are in JSONB propertyDetails
       if (sortBy === 'area') {
