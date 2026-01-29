@@ -29,12 +29,14 @@ export class AgenciesController {
   }
 
   @Get('agents/available')
+  @RequirePermission('agencies.read')
   @ApiOperation({ summary: 'Get available agent users (not joined to any agency)' })
   async getAvailableAgents() {
     return this.agenciesService.getAgentUsers(false);
   }
 
   @Get('agents/search')
+  @RequirePermission('agencies.read')
   @ApiOperation({ summary: 'Search agent by mobile number' })
   async searchAgent(@Query('mobileNumber') mobileNumber: string) {
     if (!mobileNumber) {
@@ -66,12 +68,14 @@ export class AgenciesController {
   }
 
   @Post(':id/members/:customerId')
+  @RequirePermission('agencies.update')
   @ApiOperation({ summary: 'Add a member to agency' })
   async addMember(@Param('id') agencyId: string, @Param('customerId') customerId: string) {
     return this.agenciesService.addMember(agencyId, customerId);
   }
 
   @Delete(':id/members/:customerId')
+  @RequirePermission('agencies.update')
   @ApiOperation({ summary: 'Remove a member from agency' })
   async removeMember(@Param('id') agencyId: string, @Param('customerId') customerId: string) {
     await this.agenciesService.removeMember(agencyId, customerId);
@@ -79,12 +83,14 @@ export class AgenciesController {
   }
 
   @Get(':id/members')
+  @RequirePermission('agencies.read')
   @ApiOperation({ summary: 'Get all members of an agency' })
   async getMembers(@Param('id') agencyId: string) {
     return this.agenciesService.getAgencyMembers(agencyId);
   }
 
   @Post(':id/join-requests')
+  @RequirePermission('agencies.update')
   @ApiOperation({ summary: 'Send join request to an agent' })
   async sendJoinRequest(
     @Param('id') agencyId: string,
@@ -94,6 +100,7 @@ export class AgenciesController {
   }
 
   @Get(':id/join-requests/pending')
+  @RequirePermission('agencies.read')
   @ApiOperation({ summary: 'Get pending join requests for an agency' })
   async getPendingRequests(@Param('id') agencyId: string) {
     return this.agenciesService.getAgencyPendingRequests(agencyId);
