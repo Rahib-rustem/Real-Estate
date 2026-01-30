@@ -246,6 +246,14 @@ export class BusinessApplicationsController {
     }
   }
 
+  @Get('my-entity/status-history')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get entity status history (publish/unpublish events)' })
+  async getMyEntityStatusHistory(@CurrentUser() customer: Customer) {
+    return this.businessApplicationsService.getMyEntityStatusHistory(customer.id);
+  }
+
   @Get('dashboard')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

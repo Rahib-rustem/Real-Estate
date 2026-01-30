@@ -9,10 +9,8 @@ import {
   publishMyComplex,
   unpublishMyAgency,
   unpublishMyComplex,
-  getPersonalAccountTransactions,
   getPackages,
   type BusinessApplication,
-  type PersonalAccountTransaction,
 } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
 
@@ -102,11 +100,9 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
   const [applications, setApplications] = useState<BusinessApplication[]>([]);
   const [entity, setEntity] = useState<EntityInfo | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
-  const [transactions, setTransactions] = useState<PersonalAccountTransaction[]>([]);
   const [availablePackages, setAvailablePackages] = useState<PackageTierInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
-  const [showTransactions, setShowTransactions] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -115,15 +111,13 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
   async function loadData() {
     try {
       setLoading(true);
-      const [appsData, dashboardData, transactionsData, packagesData] = await Promise.all([
+      const [appsData, dashboardData, packagesData] = await Promise.all([
         getMyBusinessApplications(),
         getBusinessDashboard().catch(() => null),
-        getPersonalAccountTransactions({ limit: 10 }).catch(() => ({ transactions: [], total: 0 })),
         getPackages().catch(() => []),
       ]);
       setApplications(appsData);
       setDashboard(dashboardData as DashboardData);
-      setTransactions(transactionsData.transactions);
       setAvailablePackages(packagesData as unknown as PackageTierInfo[]);
       if (dashboardData?.entity) {
         setEntity(dashboardData.entity as EntityInfo);
@@ -481,94 +475,6 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
                   Paket al
                 </Link>
               </div>
-            )}
-          </div>
-        )}
-
-        {/* Transaction History */}
-        {entity && (
-          <div className="bg-white rounded-lg shadow-sm p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-gray-900">Əməliyyat Tarixçəsi</h3>
-              <button
-                onClick={() => setShowTransactions(!showTransactions)}
-                className="text-sm text-blue-600 hover:text-blue-800"
-              >
-                {showTransactions ? 'Gizlət' : 'Göstər'}
-              </button>
-            </div>
-
-            {showTransactions && (
-              <>
-                {transactions.length > 0 ? (
-                  <div className="space-y-3">
-                    {transactions.map((tx) => (
-                      <div
-                        key={tx.id}
-                        className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={`p-2 rounded-full ${
-                            tx.type === 'top_up' ? 'bg-green-100' :
-                            tx.type === 'purchase' ? 'bg-blue-100' : 'bg-gray-100'
-                          }`}>
-                            <svg className={`w-4 h-4 ${
-                              tx.type === 'top_up' ? 'text-green-600' :
-                              tx.type === 'purchase' ? 'text-blue-600' : 'text-gray-600'
-                            }`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              {tx.type === 'top_up' ? (
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                              ) : tx.type === 'purchase' ? (
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                              ) : (
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 15v-1a4 4 0 00-4-4H8m0 0l3 3m-3-3l3-3m9 14V5a2 2 0 00-2-2H6a2 2 0 00-2 2v16l4-2 4 2 4-2 4 2z" />
-                              )}
-                            </svg>
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-gray-900">
-                              {tx.type === 'top_up' ? 'Balans artırma' :
-                               tx.type === 'purchase' ? 'Alış' : 'Geri qaytarma'}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              {new Date(tx.createdAt).toLocaleDateString('az-AZ', {
-                                year: 'numeric',
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </p>
-                            {tx.description && (
-                              <p className="text-xs text-gray-500 mt-0.5">{tx.description}</p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className={`font-medium ${
-                            tx.type === 'top_up' || tx.type === 'refund' ? 'text-green-600' : 'text-gray-900'
-                          }`}>
-                            {tx.type === 'top_up' || tx.type === 'refund' ? '+' : '-'}
-                            {Number(tx.amount).toFixed(2)} ₼
-                          </p>
-                          <span className={`text-xs px-1.5 py-0.5 rounded ${
-                            tx.status === 'completed' ? 'bg-green-100 text-green-700' :
-                            tx.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                            'bg-red-100 text-red-700'
-                          }`}>
-                            {tx.status === 'completed' ? 'Tamamlandı' :
-                             tx.status === 'pending' ? 'Gözləyir' : 'Ləğv edildi'}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-500 text-center py-4">
-                    Hələ əməliyyat yoxdur
-                  </p>
-                )}
-              </>
             )}
           </div>
         )}

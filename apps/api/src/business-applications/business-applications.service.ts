@@ -12,9 +12,13 @@ import {
   Agency,
   AgencyMember,
   ResidentialComplex,
+  AuditModule as AuditModuleEnum,
+  AuditAction,
+  ActorType,
 } from '@apartments/database';
 import { NotificationService } from '../notifications/notification.service';
 import { CustomerNotificationService } from '../notifications/customer-notification.service';
+import { AuditLogService } from '../audit/audit-log.service';
 
 /** Statuses returned by my-applications; rejected are excluded. */
 const VISIBLE_TO_USER_STATUSES: BusinessApplicationStatus[] = [
@@ -80,6 +84,7 @@ export class BusinessApplicationsService {
     private readonly notificationService: NotificationService,
     @Inject(forwardRef(() => CustomerNotificationService))
     private readonly customerNotificationService: CustomerNotificationService,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   async create(dto: CreateBusinessApplicationDto, userId?: string): Promise<BusinessApplication> {
@@ -425,12 +430,18 @@ export class BusinessApplicationsService {
     entityType: 'agency' | 'residential_complex',
     entityId: string,
     status: EntityStatus,
+    adminId?: string,
   ): Promise<void> {
+    let entityName = '';
+    let previousStatus: EntityStatus | undefined;
+
     if (entityType === 'agency') {
       const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
       if (!agency) {
         throw new NotFoundException('Agentlik tapılmadı');
       }
+      entityName = agency.name;
+      previousStatus = agency.entityStatus;
       agency.entityStatus = status;
       // Sync isActive with entityStatus for backward compatibility
       agency.isActive = status === EntityStatus.ACTIVE;
@@ -440,8 +451,29 @@ export class BusinessApplicationsService {
       if (!complex) {
         throw new NotFoundException('Yaşayış kompleksi tapılmadı');
       }
+      entityName = complex.name;
+      previousStatus = complex.entityStatus;
       complex.entityStatus = status;
       await this.residentialComplexRepository.save(complex);
+    }
+
+    // Log to audit if admin ID is provided
+    if (adminId) {
+      const action = status === EntityStatus.ACTIVE ? AuditAction.PUBLISHED : AuditAction.UNPUBLISHED;
+      await this.auditLogService.log({
+        module: entityType === 'agency' ? AuditModuleEnum.AGENCIES : AuditModuleEnum.RESIDENTIAL_COMPLEXES,
+        actorType: ActorType.ADMIN,
+        actorId: adminId,
+        action: action,
+        entityType: entityType,
+        entityId: entityId,
+        entityName: entityName,
+        changes: {
+          before: { entityStatus: previousStatus },
+          after: { entityStatus: status },
+          fields: ['entityStatus'],
+        },
+      });
     }
 
     this.logger.log(`Entity ${entityType}/${entityId} status set to ${status}`);
@@ -455,6 +487,8 @@ export class BusinessApplicationsService {
     entityType: 'agency' | 'residential_complex',
     entityId: string,
   ): Promise<void> {
+    let entityName = '';
+
     if (entityType === 'agency') {
       const member = await this.agencyMemberRepository.findOne({
         where: { agencyId: entityId, customerId: userId, isActive: true },
@@ -472,6 +506,7 @@ export class BusinessApplicationsService {
         throw new BadRequestException('Bu agentlik dərc edilə bilməz');
       }
 
+      entityName = agency.name;
       agency.entityStatus = EntityStatus.ACTIVE;
       agency.isActive = true;
       await this.agencyRepository.save(agency);
@@ -487,10 +522,27 @@ export class BusinessApplicationsService {
         throw new BadRequestException('Bu kompleks dərc edilə bilməz');
       }
 
+      entityName = complex.name;
       complex.entityStatus = EntityStatus.ACTIVE;
       complex.status = 'active'; // Also set the construction status
       await this.residentialComplexRepository.save(complex);
     }
+
+    // Log to audit
+    await this.auditLogService.log({
+      module: entityType === 'agency' ? AuditModuleEnum.AGENCIES : AuditModuleEnum.RESIDENTIAL_COMPLEXES,
+      actorType: ActorType.CUSTOMER,
+      actorId: userId,
+      action: AuditAction.PUBLISHED,
+      entityType: entityType,
+      entityId: entityId,
+      entityName: entityName,
+      changes: {
+        before: { entityStatus: EntityStatus.PENDING_REVIEW },
+        after: { entityStatus: EntityStatus.ACTIVE },
+        fields: ['entityStatus'],
+      },
+    });
 
     // Notify user
     if (userId) {
@@ -515,6 +567,8 @@ export class BusinessApplicationsService {
     entityType: 'agency' | 'residential_complex',
     entityId: string,
   ): Promise<void> {
+    let entityName = '';
+
     if (entityType === 'agency') {
       const member = await this.agencyMemberRepository.findOne({
         where: { agencyId: entityId, customerId: userId, isActive: true },
@@ -522,6 +576,9 @@ export class BusinessApplicationsService {
       if (!member) {
         throw new BadRequestException('Bu agentliyə girişiniz yoxdur');
       }
+
+      const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
+      entityName = agency?.name || '';
 
       await this.agencyRepository.update(entityId, {
         entityStatus: EntityStatus.INACTIVE,
@@ -535,10 +592,28 @@ export class BusinessApplicationsService {
         throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
       }
 
+      entityName = complex.name;
+
       await this.residentialComplexRepository.update(entityId, {
         entityStatus: EntityStatus.INACTIVE,
       });
     }
+
+    // Log to audit
+    await this.auditLogService.log({
+      module: entityType === 'agency' ? AuditModuleEnum.AGENCIES : AuditModuleEnum.RESIDENTIAL_COMPLEXES,
+      actorType: ActorType.CUSTOMER,
+      actorId: userId,
+      action: AuditAction.UNPUBLISHED,
+      entityType: entityType,
+      entityId: entityId,
+      entityName: entityName,
+      changes: {
+        before: { entityStatus: EntityStatus.ACTIVE },
+        after: { entityStatus: EntityStatus.INACTIVE },
+        fields: ['entityStatus'],
+      },
+    });
 
     this.logger.log(`Entity ${entityType}/${entityId} unpublished by user ${userId}`);
   }
@@ -554,5 +629,98 @@ export class BusinessApplicationsService {
       ],
       order: { createdAt: 'DESC' },
     });
+  }
+
+  /**
+   * Get entity status history for current user (publish/unpublish for agency and/or complex).
+   * Merges both if user has both, so "Dərc et" / "Deaktiv et" appear in Paketlər və yerləşdirmələr archive.
+   */
+  async getMyEntityStatusHistory(
+    userId: string,
+    limit = 50,
+  ): Promise<{
+    events: Array<{
+      id: string;
+      action: string;
+      actorType: string;
+      actorName: string;
+      createdAt: Date;
+      changes?: any;
+    }>;
+    total: number;
+  }> {
+    const agency = await this.getMyAgency(userId);
+    const complex = await this.getMyComplex(userId);
+
+    if (!agency && !complex) {
+      return { events: [], total: 0 };
+    }
+
+    const allEvents: Array<{
+      id: string;
+      action: string;
+      actorType: string;
+      actorName: string;
+      createdAt: Date;
+      changes?: any;
+    }> = [];
+
+    if (agency) {
+      const { events } = await this.getEntityStatusHistory('agency', agency.id, limit);
+      allEvents.push(...events);
+    }
+    if (complex) {
+      const { events } = await this.getEntityStatusHistory('residential_complex', complex.id, limit);
+      allEvents.push(...events);
+    }
+
+    allEvents.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const trimmed = allEvents.slice(0, limit);
+
+    return {
+      events: trimmed,
+      total: trimmed.length,
+    };
+  }
+
+  /**
+   * Get entity status history for one entity (publish/unpublish events)
+   */
+  async getEntityStatusHistory(
+    entityType: 'agency' | 'residential_complex',
+    entityId: string,
+    limit = 20,
+  ): Promise<{
+    events: Array<{
+      id: string;
+      action: string;
+      actorType: string;
+      actorName: string;
+      createdAt: Date;
+      changes?: any;
+    }>;
+    total: number;
+  }> {
+    const { logs } = await this.auditLogService.getLogs({
+      entityType: entityType,
+      entityId: entityId,
+      limit,
+    });
+
+    const statusEvents = logs.filter(
+      (log) => log.action === AuditAction.PUBLISHED || log.action === AuditAction.UNPUBLISHED,
+    );
+
+    return {
+      events: statusEvents.map((log) => ({
+        id: log.id,
+        action: String(log.action).toLowerCase(),
+        actorType: log.actorType,
+        actorName: log.actorName || log.actorId || '',
+        createdAt: log.createdAt,
+        changes: log.changes,
+      })),
+      total: statusEvents.length,
+    };
   }
 }

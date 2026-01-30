@@ -1,10 +1,59 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { getMyTransactions, getPersonalAccountTransactions, Transaction, PersonalAccountTransaction } from '@/shared/libs/api';
+import { getMyTransactions, getPersonalAccountTransactions, getEntityStatusHistory, Transaction, PersonalAccountTransaction, EntityStatusEvent } from '@/shared/libs/api';
 import type { CabinetTab } from '../components/CabinetTabs';
 
 export type TransactionFilter = 'all' | 'personal_account' | 'packages_promotions';
+
+/** Which API sources to fetch for each filter (bina.az approach). Used by hook and tests. */
+export function getTransactionFilterSources(filter: TransactionFilter): {
+  fetchListingTransactions: boolean;
+  fetchEntityStatusHistory: boolean;
+  fetchPersonalAccount: boolean;
+} {
+  switch (filter) {
+    case 'all':
+      return {
+        fetchListingTransactions: true,
+        fetchEntityStatusHistory: true,
+        fetchPersonalAccount: true,
+      };
+    case 'personal_account':
+      return {
+        fetchListingTransactions: false,
+        fetchEntityStatusHistory: false,
+        fetchPersonalAccount: true,
+      };
+    case 'packages_promotions':
+      return {
+        fetchListingTransactions: true,
+        fetchEntityStatusHistory: true,
+        fetchPersonalAccount: false,
+      };
+    default:
+      return {
+        fetchListingTransactions: true,
+        fetchEntityStatusHistory: true,
+        fetchPersonalAccount: true,
+      };
+  }
+}
+
+// Convert entity status event to transaction-like object for unified display
+function statusEventToTransaction(event: EntityStatusEvent): Transaction {
+  return {
+    id: event.id,
+    createdAt: event.createdAt,
+    status: 'COMPLETED',
+    type: event.action === 'published' ? 'entity_published' : 'entity_unpublished',
+    description: event.action === 'published' ? 'Biznes səhifəsi dərc edildi' : 'Biznes səhifəsi deaktiv edildi',
+    amount: 0,
+    currency: 'AZN',
+    actorType: event.actorType,
+    actorName: event.actorName,
+  } as unknown as Transaction;
+}
 
 function isAborted(err: unknown): boolean {
   if (err instanceof Error && err.name === 'CanceledError') return true;
@@ -12,27 +61,26 @@ function isAborted(err: unknown): boolean {
   return e?.code === 'ERR_CANCELED' || e?.code === 'ABORT_ERR';
 }
 
-let transactionsLoadInFlight = false;
-
 export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilter) {
   const [transactions, setTransactions] = useState<(Transaction | PersonalAccountTransaction)[]>([]);
   const [transactionsLoading, setTransactionsLoading] = useState(false);
   const [transactionsError, setTransactionsError] = useState<string>('');
   const mountedRef = useRef(true);
+  const loadingForFilterRef = useRef<TransactionFilter | null>(null);
 
   const loadTransactions = useCallback(async (filterType: TransactionFilter, signal: AbortSignal) => {
-    if (transactionsLoadInFlight) return;
-    transactionsLoadInFlight = true;
+    loadingForFilterRef.current = filterType;
     try {
       setTransactionsError('');
       setTransactionsLoading(true);
 
       const allTransactions: (Transaction | PersonalAccountTransaction)[] = [];
+      const sources = getTransactionFilterSources(filterType);
 
-      if (filterType === 'all' || filterType === 'packages_promotions') {
+      if (sources.fetchListingTransactions) {
         try {
           const listingTransactions = await getMyTransactions(signal);
-          if (!mountedRef.current) return;
+          if (signal.aborted || !mountedRef.current) return;
           allTransactions.push(...listingTransactions);
         } catch (err) {
           if (isAborted(err)) return;
@@ -40,10 +88,22 @@ export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilte
         }
       }
 
-      if (filterType === 'all' || filterType === 'personal_account') {
+      if (sources.fetchEntityStatusHistory) {
+        try {
+          const statusHistory = await getEntityStatusHistory();
+          if (signal.aborted || !mountedRef.current) return;
+          const statusTransactions = statusHistory.events.map(statusEventToTransaction);
+          allTransactions.push(...statusTransactions);
+        } catch (err) {
+          if (isAborted(err)) return;
+          console.warn('Error loading entity status history:', err);
+        }
+      }
+
+      if (sources.fetchPersonalAccount) {
         try {
           const personalAccountData = await getPersonalAccountTransactions(undefined, signal);
-          if (!mountedRef.current) return;
+          if (signal.aborted || !mountedRef.current) return;
           allTransactions.push(...personalAccountData.transactions);
         } catch (err) {
           if (isAborted(err)) return;
@@ -51,7 +111,8 @@ export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilte
         }
       }
 
-      if (!mountedRef.current) return;
+      if (signal.aborted || !mountedRef.current) return;
+      if (loadingForFilterRef.current !== filterType) return;
 
       let result = allTransactions;
       if (filterType === 'packages_promotions') {
@@ -75,13 +136,15 @@ export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilte
     } catch (err) {
       if (isAborted(err)) return;
       console.error('Error loading transactions:', err);
-      if (mountedRef.current) {
+      if (mountedRef.current && loadingForFilterRef.current === filterType) {
         setTransactions([]);
         setTransactionsError('Əməliyyatlar yüklənmədi');
       }
     } finally {
-      transactionsLoadInFlight = false;
-      if (mountedRef.current) setTransactionsLoading(false);
+      if (loadingForFilterRef.current === filterType) {
+        loadingForFilterRef.current = null;
+        if (mountedRef.current) setTransactionsLoading(false);
+      }
     }
   }, []);
 

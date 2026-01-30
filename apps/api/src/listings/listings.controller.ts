@@ -314,16 +314,30 @@ export class ListingsController {
   async createPromotionPayment(
     @Param('id') id: string,
     @CurrentUser() user: Customer | AdminUser,
-    @Body() body: { type: PromotionType },
+    @Body() body: { type: PromotionType; paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance' },
   ) {
+    const normalizedType =
+      (PromotionType as any)[body.type as any] || (body.type as unknown as PromotionType);
+
+    if (body.paymentMethod === 'personal_balance') {
+      const promotion = await this.promotionService.tryPromoteWithPersonalBalance(
+        user.id,
+        id,
+        normalizedType,
+      );
+      if (promotion) {
+        return { promotion, paidWithPersonalBalance: true };
+      }
+    }
+
     // Try to pay from service balance first
-    const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, body.type);
+    const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, normalizedType);
     if (promotion) {
       return { promotion, paidWithServiceBalance: true };
     }
 
     // Fall back to external payment
-    return this.paymentService.createPromotionPaymentIntent(user.id, id, body.type);
+    return this.paymentService.createPromotionPaymentIntent(user.id, id, normalizedType);
   }
 
   @Get(':id/promotions/pricing')
@@ -410,4 +424,3 @@ export class ListingsController {
     return this.autoBoostService.getBoostStats(promotionId);
   }
 }
-

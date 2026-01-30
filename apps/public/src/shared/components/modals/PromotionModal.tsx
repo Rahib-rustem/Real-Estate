@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { getPromotionPricing, createPromotionPayment, PromotionPricing } from '@/shared/libs/api';
+import { useState, useEffect, useMemo } from 'react';
+import { createPromotionPayment } from '@/shared/libs/api';
+import { usePersonalAccount } from '@/modules/packages/hooks/usePersonalAccount';
 
 interface PromotionModalProps {
   listingId: string;
@@ -12,26 +13,76 @@ interface PromotionModalProps {
 }
 
 export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultSelectedType }: PromotionModalProps) {
-  const [pricing, setPricing] = useState<Record<string, PromotionPricing> | null>(null);
   const [selectedType, setSelectedType] = useState<string>(defaultSelectedType || '');
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('');
+  const [paymentMethod, setPaymentMethod] = useState<'bank_card' | 'portmanat' | 'personal_balance'>('bank_card');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>('');
+  const { account, loading: accountLoading } = usePersonalAccount();
+
+  const promotionCatalog = useMemo(
+    () => ({
+      HIGHLIGHT: {
+        title: 'Elanı irəli çək',
+        description:
+          'Elan bütün və Yeni tikili almaq elanlarının axtarış nəticələrinin içində birinci yerə qalxacaq.',
+        accent: 'bg-yellow-50 border-yellow-200',
+        plans: [
+          { id: 'highlight-1', label: '1 dəfə', price: 3 },
+          { id: 'highlight-3', label: '3 dəfə (24 saatdan bir)', price: 6, oldPrice: 9 },
+          { id: 'highlight-5', label: '5 dəfə (24 saatdan bir)', price: 9, oldPrice: 15 },
+          { id: 'highlight-10', label: '10 dəfə (24 saatdan bir)', price: 15, oldPrice: 30 },
+        ],
+      },
+      FEATURED: {
+        title: 'VIP et',
+        description:
+          'Elan VIP bölməsində və Yeni tikili almaq elanlarının axtarış nəticələrinin içində təsadüfi qaydada göstəriləcək.',
+        accent: 'bg-blue-50 border-blue-200',
+        highlight: {
+          before: '1 DƏFƏ İRƏLİ ÇƏK',
+          now: 'HƏR GÜN İRƏLİ ÇƏK',
+          bonus: 'BONUS',
+        },
+        plans: [
+          { id: 'vip-1', label: '1 gün', note: '2 irəli çək (8 saatdan bir)', price: 5 },
+          { id: 'vip-5', label: '5 gün', price: 15, oldPrice: 25 },
+          { id: 'vip-15', label: '15 gün', price: 25, oldPrice: 75 },
+          { id: 'vip-30', label: '30 gün', price: 35, oldPrice: 150 },
+        ],
+      },
+      TOP_PLACEMENT: {
+        title: 'Premium et',
+        description:
+          'Elan əsas səhifədə göstəriləcək və xidmətin aktivlik müddətinin sonunadək orada qalacaq.',
+        accent: 'bg-purple-50 border-purple-200',
+        highlight: {
+          before: '1 DƏFƏ İRƏLİ ÇƏK + VIP',
+          now: 'HƏR GÜN İRƏLİ ÇƏK + VIP',
+          bonus: 'BONUS',
+        },
+        plans: [
+          { id: 'premium-1', label: '1 gün', note: '3 irəli çək (8 saatdan bir)', price: 7 },
+          { id: 'premium-5', label: '5 gün', price: 20, oldPrice: 35 },
+          { id: 'premium-15', label: '15 gün', price: 40, oldPrice: 105 },
+          { id: 'premium-30', label: '30 gün', price: 60, oldPrice: 210 },
+        ],
+      },
+    }),
+    [],
+  );
 
   useEffect(() => {
     if (isOpen) {
-      loadPricing();
       setSelectedType(defaultSelectedType || '');
     }
   }, [isOpen, defaultSelectedType]);
 
-  const loadPricing = async () => {
-    try {
-      const data = await getPromotionPricing();
-      setPricing(data);
-    } catch (err) {
-      setError('Qiymətlər yüklənmədi');
-    }
-  };
+  useEffect(() => {
+    if (!selectedType) return;
+    const plans = promotionCatalog[selectedType as keyof typeof promotionCatalog]?.plans || [];
+    setSelectedPlanId(plans[0]?.id || '');
+  }, [selectedType, promotionCatalog]);
 
   const handlePromote = async () => {
     if (!selectedType) {
@@ -39,40 +90,53 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
       return;
     }
 
+    if (!selectedPlanId) {
+      setError('Xidmətin müddətini seçin');
+      return;
+    }
+
     setIsLoading(true);
     setError('');
 
     try {
-      // Create payment intent
-      const paymentIntent = await createPromotionPayment(listingId, selectedType);
+      const plan = promotionCatalog[selectedType as keyof typeof promotionCatalog]?.plans.find(
+        item => item.id === selectedPlanId,
+      );
+      if (!plan) {
+        setError('Xidmətin müddətini seçin');
+        setIsLoading(false);
+        return;
+      }
 
-      // Check if Stripe integration is available (clientSecret present)
+      if (paymentMethod === 'personal_balance') {
+        const balance = account?.balance ?? 0;
+        if (plan && balance < plan.price) {
+          setError('Şəxsi hesab balansı kifayət etmir');
+          setIsLoading(false);
+          return;
+        }
+      }
+
+      const paymentIntent = await createPromotionPayment(listingId, selectedType, {
+        paymentMethod,
+      });
+
+      if ((paymentIntent as any).paidWithServiceBalance || (paymentIntent as any).promotion) {
+        if (onSuccess) onSuccess();
+        onClose();
+        return;
+      }
+
       if (paymentIntent.clientSecret) {
-        // TODO: Implement Stripe Elements integration
-        // For now, show message to install Stripe
         setError(
-          'Stripe ödəniş inteqrasiyası hazırlanır. Hal-hazırda ödənişlər mock rejimdədir. ' +
-          'Stripe.js yükləmək üçün: npm install @stripe/stripe-js @stripe/react-stripe-js'
+          'Bank kartı və Portmanat ödəniş inteqrasiyası hazırlanır. Hal-hazırda ödənişlər mock rejimdədir.'
         );
         setIsLoading(false);
         return;
       }
 
-      // Mock mode - simulate successful payment
       if (paymentIntent.status === 'completed') {
-        // Show success message with toast notification instead of alert
-        const selectedPricing = pricing?.[selectedType];
-        const successMessage = `✅ Ödəniş uğurlu!\n\n` +
-          `Məbləğ: ${paymentIntent.amount} AZN\n` +
-          `Promosyon: ${selectedPricing?.nameAz}\n` +
-          `Müddət: ${selectedPricing?.durationDays} gün\n\n` +
-          `Promosyon aktivləşdirildi! 🎉`;
-
-        alert(successMessage);
-
-        if (onSuccess) {
-          onSuccess();
-        }
+        if (onSuccess) onSuccess();
         onClose();
       } else {
         setError('Ödəniş uğursuz oldu. Zəhmət olmasa yenidən cəhd edin.');
@@ -88,25 +152,15 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
   if (!isOpen) return null;
 
   const promotionTypes = [
-    {
-      key: 'HIGHLIGHT',
-      icon: '✨',
-      color: 'bg-yellow-50 border-yellow-200',
-      selectedColor: 'bg-yellow-100 border-yellow-400',
-    },
-    {
-      key: 'FEATURED',
-      icon: '⭐',
-      color: 'bg-blue-50 border-blue-200',
-      selectedColor: 'bg-blue-100 border-blue-400',
-    },
-    {
-      key: 'TOP_PLACEMENT',
-      icon: '🏆',
-      color: 'bg-purple-50 border-purple-200',
-      selectedColor: 'bg-purple-100 border-purple-400',
-    },
+    { key: 'HIGHLIGHT' },
+    { key: 'FEATURED' },
+    { key: 'TOP_PLACEMENT' },
   ];
+
+  const selectedConfig = selectedType ? promotionCatalog[selectedType as keyof typeof promotionCatalog] : null;
+
+  const formatPrice = (value: number) =>
+    new Intl.NumberFormat('az-AZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
@@ -122,7 +176,9 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
           {/* Header */}
           <div className="px-6 py-4 border-b border-gray-200">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-900">Elanı irəli çək</h2>
+              <h2 className="text-2xl font-bold text-gray-900">
+                {selectedConfig?.title || 'Elanı irəli çək'}
+              </h2>
               <button
                 onClick={onClose}
                 className="text-gray-400 hover:text-gray-600"
@@ -142,77 +198,130 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
               </div>
             )}
 
-            {!pricing ? (
-              <div className="flex justify-center py-8">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {promotionTypes.map(({ key, icon, color, selectedColor }) => {
-                  const promo = pricing[key];
-                  if (!promo) return null;
+            <div className="space-y-4">
+              {promotionTypes.map(({ key }) => {
+                const promo = promotionCatalog[key as keyof typeof promotionCatalog];
+                if (!promo) return null;
 
-                  const isSelected = selectedType === key;
+                const isSelected = selectedType === key;
+                const borderClass = isSelected ? 'border-gray-900 shadow-sm' : 'border-gray-200';
 
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => setSelectedType(key)}
-                      className={`w-full text-left p-4 border-2 rounded-lg transition-all ${
-                        isSelected ? selectedColor : color
-                      } hover:shadow-md`}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
-                            <span className="text-2xl">{icon}</span>
-                            <h3 className="text-lg font-semibold text-gray-900">
-                              {promo.nameAz}
-                            </h3>
-                          </div>
-                          <p className="text-sm text-gray-600 mb-2">
-                            {promo.descriptionAz}
-                          </p>
-                          <div className="flex items-center gap-3 text-sm">
-                            <span className="font-medium text-gray-700">
-                              Müddət: {promo.durationDays} gün
-                            </span>
-                            <span className="text-gray-400">•</span>
-                            <span className="text-2xl font-bold text-gray-900">
-                              {promo.price} AZN
-                            </span>
-                          </div>
-                        </div>
-                        <div className="ml-4">
-                          {isSelected && (
-                            <svg className="w-6 h-6 text-green-600" fill="currentColor" viewBox="0 0 20 20">
-                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                            </svg>
-                          )}
-                        </div>
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setSelectedType(key)}
+                    className={`w-full text-left p-4 border rounded-xl transition-all ${borderClass} ${promo.accent}`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900">{promo.title}</h3>
+                        <p className="text-sm text-gray-600 mt-1">{promo.description}</p>
                       </div>
-                    </button>
-                  );
-                })}
+                      {isSelected && (
+                        <div className="ml-4 text-green-600">
+                          <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                          </svg>
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedConfig && (
+              <div className="mt-6 space-y-6">
+                <p className="text-sm text-gray-700">{selectedConfig.description}</p>
+
+                {selectedConfig.highlight && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="rounded-lg border border-gray-200 p-3 text-center">
+                      <div className="text-xs text-gray-500 uppercase">Əvvəl</div>
+                      <div className="text-sm font-semibold text-gray-900 mt-1">
+                        {selectedConfig.highlight.before}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-gray-900 bg-gray-900 text-white p-3 text-center">
+                      <div className="text-xs uppercase opacity-80">İndi</div>
+                      <div className="text-sm font-semibold mt-1">{selectedConfig.highlight.now}</div>
+                    </div>
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-center">
+                      <div className="text-xs text-amber-700 uppercase">Bonus</div>
+                      <div className="text-sm font-semibold text-amber-900 mt-1">
+                        {selectedConfig.highlight.bonus}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <div className="text-xs font-semibold text-gray-500 tracking-wide uppercase mb-3">
+                    Xidmətin müddətini seçin
+                  </div>
+                  <div className="space-y-2">
+                    {selectedConfig.plans.map(plan => (
+                      <button
+                        key={plan.id}
+                        onClick={() => setSelectedPlanId(plan.id)}
+                        className={`w-full flex items-center justify-between rounded-lg border px-4 py-3 text-left transition-all ${
+                          selectedPlanId === plan.id
+                            ? 'border-gray-900 bg-gray-50'
+                            : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-sm font-semibold text-gray-900">{plan.label}</div>
+                          {plan.note && <div className="text-xs text-gray-500 mt-1">{plan.note}</div>}
+                        </div>
+                        <div className="text-right">
+                          {plan.oldPrice && (
+                            <div className="text-xs text-gray-400 line-through">
+                              {formatPrice(plan.oldPrice)} AZN
+                            </div>
+                          )}
+                          <div className="text-sm font-semibold text-gray-900">
+                            {formatPrice(plan.price)} AZN
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-xs font-semibold text-gray-500 tracking-wide uppercase mb-3">
+                    Ödəniş üsulunu seçin
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {[
+                      { id: 'bank_card', label: 'Bank kartı' },
+                      { id: 'portmanat', label: 'Portmanat' },
+                      {
+                        id: 'personal_balance',
+                        label: `Şəxsi hesab (${accountLoading ? '...' : `${formatPrice(account?.balance ?? 0)} AZN`})`,
+                      },
+                    ].map(method => (
+                      <button
+                        key={method.id}
+                        onClick={() => setPaymentMethod(method.id as typeof paymentMethod)}
+                        className={`rounded-lg border px-3 py-2 text-sm font-medium transition-all ${
+                          paymentMethod === method.id
+                            ? 'border-gray-900 bg-gray-900 text-white'
+                            : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        {method.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <p className="text-xs text-gray-500">
+                  «Ödə» düyməsini sıxmaqla siz bina.az-ın İstifadəçi razılaşmasını və Ofertanı qəbul etdiyinizi təsdiqləmiş olursunuz.
+                </p>
               </div>
             )}
-
-            {/* Info */}
-            <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-              <div className="flex gap-2">
-                <svg className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-                </svg>
-                <div className="text-sm text-blue-800">
-                  <p className="font-medium mb-1">Məlumat:</p>
-                  <ul className="list-disc list-inside space-y-1">
-                    <li>Promosyon dərhal aktivləşir</li>
-                    <li>7 gün ərzində aktiv olacaq</li>
-                    <li>İstənilən vaxt ləğv edə bilərsiniz</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* Footer */}
@@ -226,10 +335,10 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
             </button>
             <button
               onClick={handlePromote}
-              disabled={!selectedType || isLoading}
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+              disabled={!selectedType || !selectedPlanId || isLoading}
+              className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-black disabled:bg-gray-300 disabled:cursor-not-allowed"
             >
-              {isLoading ? 'Gözləyin...' : 'Ödəniş et'}
+              {isLoading ? 'Gözləyin...' : 'Ödə'}
             </button>
           </div>
         </div>

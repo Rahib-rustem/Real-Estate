@@ -7,6 +7,7 @@ import { PromotionType, PromotionStatus } from '@apartments/shared';
 import { NotificationService } from '../../notifications/notification.service';
 import { UserPackageService } from '../../packages/user-package.service';
 import { BalanceService } from '../../packages/balance.service';
+import { PersonalAccountService } from '../../packages/personal-account.service';
 
 // Promotion Pricing Configuration
 export const PROMOTION_PRICING = {
@@ -54,6 +55,9 @@ export class PromotionService {
     @Inject(forwardRef(() => BalanceService))
     @Optional()
     private readonly balanceService?: BalanceService,
+    @Inject(forwardRef(() => PersonalAccountService))
+    @Optional()
+    private readonly personalAccountService?: PersonalAccountService,
   ) {}
 
   /**
@@ -191,6 +195,39 @@ export class PromotionService {
 
     // Has enough balance — create promotion (which deducts from service balance)
     return this.createPromotion(userId, listingId, type);
+  }
+
+  /**
+   * Try to promote using personal account balance. Throws if insufficient balance.
+   */
+  async tryPromoteWithPersonalBalance(
+    userId: string,
+    listingId: string,
+    type: PromotionType,
+  ): Promise<Promotion | null> {
+    if (!this.personalAccountService) {
+      return null;
+    }
+
+    if (!PROMOTION_PRICING[type]) {
+      throw new BadRequestException('Promosyon növü yanlışdır');
+    }
+
+    const { finalPrice } = await this.calculatePromotionPrice(userId, listingId, type);
+    const account = await this.personalAccountService.getOrCreateAccount(userId);
+    if (Number(account.balance) < finalPrice) {
+      throw new BadRequestException('Şəxsi hesab balansı kifayət etmir');
+    }
+
+    const transaction = await this.personalAccountService.deduct(
+      userId,
+      finalPrice,
+      `Promosyon ödənişi: ${PROMOTION_PRICING[type].nameAz}`,
+      'listing',
+      listingId,
+    );
+
+    return this.createPromotion(userId, listingId, type, transaction.id);
   }
 
   /**

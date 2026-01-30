@@ -7,6 +7,7 @@ import {
   Body,
   Query,
   UseGuards,
+  Request,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import {
@@ -103,8 +104,10 @@ export class BusinessApplicationsAdminController {
     @Param('entityType') entityType: 'agency' | 'residential_complex',
     @Param('entityId') entityId: string,
     @Body() body: { status: EntityStatus },
+    @Request() req: any,
   ) {
-    await this.businessApplicationsService.setEntityStatus(entityType, entityId, body.status);
+    const adminId = req.user?.id || req.admin?.id;
+    await this.businessApplicationsService.setEntityStatus(entityType, entityId, body.status, adminId);
     return { success: true, status: body.status };
   }
 }

@@ -877,9 +877,21 @@ export async function getPromotionPricing(): Promise<Record<string, PromotionPri
 export async function createPromotionPayment(
   listingId: string,
   promotionType: string,
-): Promise<PaymentIntentResponse> {
+  options?: {
+    paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance';
+  },
+): Promise<PaymentIntentResponse & { paidWithServiceBalance?: boolean; promotion?: any }> {
+  const normalizedType =
+    promotionType === 'HIGHLIGHT'
+      ? 'highlight'
+      : promotionType === 'FEATURED'
+        ? 'featured'
+        : promotionType === 'TOP_PLACEMENT'
+          ? 'top_placement'
+          : promotionType;
   const response = await api.post(`/listings/${listingId}/promote`, {
-    type: promotionType,
+    type: normalizedType,
+    paymentMethod: options?.paymentMethod,
   });
   return response.data;
 }
@@ -1447,6 +1459,21 @@ export async function unpublishMyAgency(): Promise<any> {
 // Unpublish complex page
 export async function unpublishMyComplex(): Promise<any> {
   const response = await api.patch('/business/my-complex/unpublish');
+  return response.data;
+}
+
+// Get entity status history (publish/unpublish events)
+export interface EntityStatusEvent {
+  id: string;
+  action: 'published' | 'unpublished';
+  actorType: 'admin' | 'customer' | 'system';
+  actorName: string;
+  createdAt: string;
+  changes?: any;
+}
+
+export async function getEntityStatusHistory(): Promise<{ events: EntityStatusEvent[]; total: number }> {
+  const response = await api.get('/business/my-entity/status-history');
   return response.data;
 }
 

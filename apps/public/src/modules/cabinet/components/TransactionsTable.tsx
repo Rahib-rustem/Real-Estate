@@ -20,6 +20,8 @@ const TYPE_LABELS: Record<string, string> = {
   refund: 'Geri qaytarma',
   refunded: 'Geri qaytarma',
   promotion_purchase: 'Promosiya',
+  entity_published: 'Səhifə dərc edildi',
+  entity_unpublished: 'Səhifə deaktiv edildi',
 };
 
 const STATUS_BADGE_VARIANT: Record<string, 'success' | 'warning' | 'error' | 'default'> = {
@@ -64,13 +66,26 @@ export interface TransactionRow {
 }
 
 function toRow(t: Transaction | PersonalAccountTransaction): TransactionRow {
-  const desc =
-    'listing' in t && t.listing
-      ? t.listing.title || 'Elan silinib'
-      : 'description' in t && t.description
-        ? t.description
-        : 'Əməliyyat';
   const type = 'type' in t ? String((t as { type?: string }).type || '') : '';
+
+  // Handle entity status events specially
+  const isEntityStatusEvent = type === 'entity_published' || type === 'entity_unpublished';
+
+  let desc: string;
+  if (isEntityStatusEvent) {
+    const actorType = (t as any).actorType;
+    const actorName = (t as any).actorName;
+    const actorLabel = actorType === 'admin' ? 'Admin' : 'İstifadəçi';
+    desc = actorName ? `${actorLabel}: ${actorName}` : actorLabel;
+  } else {
+    desc =
+      'listing' in t && t.listing
+        ? t.listing.title || 'Elan silinib'
+        : 'description' in t && t.description
+          ? t.description
+          : 'Əməliyyat';
+  }
+
   const typeLabel =
     TYPE_LABELS[type] ||
     (type.toLowerCase().includes('refund') ? 'Geri qaytarma' : type ? 'Əməliyyat' : '—');
@@ -102,7 +117,7 @@ function toRow(t: Transaction | PersonalAccountTransaction): TransactionRow {
     createdAt,
     createdAtSort,
     amount,
-    amountDisplay: `${amount.toFixed(2)} ${currencyDisplay}`,
+    amountDisplay: isEntityStatusEvent ? '—' : `${amount.toFixed(2)} ${currencyDisplay}`,
     currency: currencyDisplay,
     shortId: t.id.substring(0, 8),
   };
@@ -199,11 +214,27 @@ export function TransactionsTable({
     },
   ];
 
+  const emptyStateByFilter: Record<TransactionFilter, { title: string; description: string }> = {
+    all: {
+      title: 'Əməliyyat yoxdur',
+      description: 'Hal hazırda sizin əməliyyatınız görünmür.',
+    },
+    personal_account: {
+      title: 'Şəxsi hesab əməliyyatı yoxdur',
+      description: 'Balans artırdıqda və ya balansdan ödəniş etdikdə burada görünəcək.',
+    },
+    packages_promotions: {
+      title: 'Paket və yerləşdirmə əməliyyatı yoxdur',
+      description:
+        'Promosiya alındıqda, paket alındıqda və ya biznes səhifəsi dərc/deaktiv edildikdə burada görünəcək.',
+    },
+  };
+  const { title: emptyTitle, description: emptyDescription } = emptyStateByFilter[filter];
   const emptyState = (
     <EmptyState
       icon={EmptyStateIcons.document}
-      title="Əməliyyat yoxdur"
-      description="Hal hazırda sizin əməliyyatınız görünmür."
+      title={emptyTitle}
+      description={emptyDescription}
       size="sm"
     />
   );
