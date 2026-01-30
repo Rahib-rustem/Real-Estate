@@ -12,6 +12,7 @@ import {
 } from 'typeorm';
 import { Listing } from './listing.entity';
 import { Customer } from './customer.entity';
+import { EntityStatus } from './business-application.entity';
 
 // Apartment type interface for structured data
 export interface ApartmentType {
@@ -78,10 +79,10 @@ export class ResidentialComplex {
   @Column({ name: 'developer_description_ru', type: 'text', nullable: true })
   developerDescriptionRu?: string; // Developer company description (RU)
 
-  @Column({ name: 'logo_url', nullable: true })
+  @Column({ name: 'logo_url', type: 'text', nullable: true })
   logoUrl?: string; // Complex or developer logo
 
-  @Column({ name: 'cover_image_url', nullable: true })
+  @Column({ name: 'cover_image_url', type: 'text', nullable: true })
   coverImageUrl?: string; // Main cover image
 
   @Column({ name: 'images', type: 'jsonb', nullable: true })
@@ -95,7 +96,7 @@ export class ResidentialComplex {
   @Index()
   district?: string;
 
-  @Column({ name: 'address', nullable: true })
+  @Column({ name: 'address', type: 'text', nullable: true })
   address?: string; // Full address
 
   @Column({ name: 'lat', type: 'decimal', precision: 10, scale: 8, nullable: true })
@@ -130,7 +131,17 @@ export class ResidentialComplex {
 
   @Column({ name: 'status', default: 'active' })
   @Index()
-  status: 'active' | 'inactive' | 'upcoming' | 'completed'; // Complex status
+  status: 'active' | 'inactive' | 'upcoming' | 'completed'; // Complex construction/project status
+
+  @Column({
+    name: 'entity_status',
+    type: 'enum',
+    enum: EntityStatus,
+    enumName: 'entity_status_enum',
+    default: EntityStatus.DRAFT,
+  })
+  @Index()
+  entityStatus: EntityStatus; // Business page visibility status
 
   @Column({ name: 'amenities', type: 'jsonb', nullable: true })
   amenities?: string[]; // Amenities (e.g., ["Gym", "Pool", "Parking", "Security"])
@@ -147,22 +158,22 @@ export class ResidentialComplex {
   @Column({ name: 'financing', type: 'jsonb', nullable: true })
   financing?: FinancingOption; // Financing/credit options
 
-  @Column({ name: 'contact_email', nullable: true })
+  @Column({ name: 'contact_email', type: 'text', nullable: true })
   contactEmail?: string; // Contact email
 
-  @Column({ name: 'contact_phone', nullable: true })
+  @Column({ name: 'contact_phone', type: 'text', nullable: true })
   contactPhone?: string; // Contact phone number
 
-  @Column({ name: 'main_office_address', nullable: true })
+  @Column({ name: 'main_office_address', type: 'text', nullable: true })
   mainOfficeAddress?: string; // Main office address
 
-  @Column({ name: 'sales_office_address', nullable: true })
+  @Column({ name: 'sales_office_address', type: 'text', nullable: true })
   salesOfficeAddress?: string; // Sales office address
 
-  @Column({ name: 'working_hours', nullable: true })
+  @Column({ name: 'working_hours', type: 'text', nullable: true })
   workingHours?: string; // Working hours (e.g., "Monday–Saturday, 09:00–18:00")
 
-  @Column({ name: 'landmark_nearby', nullable: true })
+  @Column({ name: 'landmark_nearby', type: 'text', nullable: true })
   landmarkNearby?: string; // Nearby landmark (e.g., "Near Heydar Aliyev Center")
 
   @Column({ name: 'location_description', type: 'text', nullable: true })

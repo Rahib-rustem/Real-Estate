@@ -5,9 +5,13 @@ import {
   updateResidentialComplex,
   deleteResidentialComplex,
   updateComplexStatus,
+  getUnlinkedApplications,
+  linkApplicationToEntity,
+  setEntityStatus,
   CreateResidentialComplexDto,
   UpdateResidentialComplexDto,
   ResidentialComplex,
+  BusinessApplication,
 } from '../../../lib/api';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useToast } from '../../../shared/contexts/ToastContext';
@@ -100,6 +104,22 @@ export function ResidentialComplexesView() {
     }
   }
 
+  const ENTITY_STATUS_LABELS: Record<string, string> = {
+    draft: 'Hazırlanır',
+    pending_review: 'İstifadəçi gözləyir',
+    active: 'Aktiv',
+    inactive: 'Deaktiv',
+    suspended: 'Dayandırılıb',
+  };
+
+  const ENTITY_STATUS_COLORS: Record<string, 'gray' | 'info' | 'success' | 'warning' | 'error'> = {
+    draft: 'gray',
+    pending_review: 'info',
+    active: 'success',
+    inactive: 'warning',
+    suspended: 'error',
+  };
+
   const columns: Column<ResidentialComplex>[] = useMemo(() => [
     {
       key: 'name',
@@ -158,6 +178,31 @@ export function ResidentialComplexesView() {
       ),
     },
     {
+      key: 'entityStatus',
+      label: 'Biznes Status',
+      render: (_, complex) => {
+        const entityStatus = (complex as any).entityStatus || 'active';
+        const hasOwner = !!(complex as any).ownerId;
+
+        if (!hasOwner) {
+          return <span className="text-xs text-gray-400">-</span>;
+        }
+
+        return (
+          <div className="flex flex-col gap-1">
+            <Badge variant={ENTITY_STATUS_COLORS[entityStatus] || 'gray'} size="sm">
+              {ENTITY_STATUS_LABELS[entityStatus] || entityStatus}
+            </Badge>
+            {entityStatus === 'draft' && (
+              <span className="text-xs text-gray-500">
+                Saxladıqda avtomatik dəyişəcək
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
       key: 'featured',
       label: t('admin.premium'),
       render: (_, complex) => (
@@ -180,7 +225,7 @@ export function ResidentialComplexesView() {
         </div>
       ),
     },
-  ], [t, handleStatusChange, handleDelete]);
+  ], [t, handleStatusChange, handleDelete, ENTITY_STATUS_LABELS, ENTITY_STATUS_COLORS]);
 
   return (
     <div className="p-6 space-y-6">
@@ -270,6 +315,46 @@ interface ComplexModalProps {
 
 function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) {
   const { t } = useI18n();
+  const { showToast } = useToast();
+  const [unlinkedApplications, setUnlinkedApplications] = useState<BusinessApplication[]>([]);
+  const [selectedApplicationId, setSelectedApplicationId] = useState<string>('');
+  const [linkingApplication, setLinkingApplication] = useState(false);
+
+  // Load unlinked applications for linking (only when editing)
+  useEffect(() => {
+    if (complex?.id) {
+      loadUnlinkedApplications();
+    }
+  }, [complex?.id]);
+
+  async function loadUnlinkedApplications() {
+    try {
+      const apps = await getUnlinkedApplications();
+      // Filter to only show residential_complex type applications
+      setUnlinkedApplications(apps.filter(app => app.serviceType === 'residential_complex'));
+    } catch (err) {
+      console.error('Error loading unlinked applications:', err);
+    }
+  }
+
+  async function handleLinkApplication() {
+    if (!complex?.id || !selectedApplicationId) return;
+
+    try {
+      setLinkingApplication(true);
+      await linkApplicationToEntity(selectedApplicationId, complex.id);
+      // Set entity status to pending_review so user can review and publish
+      await setEntityStatus('residential_complex', complex.id, 'pending_review');
+      showToast('Müraciət kompleksə bağlandı. İstifadəçi indi səhifəni nəzərdən keçirib dərc edə bilər.', 'success');
+      setSelectedApplicationId('');
+      await loadUnlinkedApplications();
+    } catch (err: any) {
+      showToast(err.message || 'Müraciət bağlana bilmədi', 'error');
+    } finally {
+      setLinkingApplication(false);
+    }
+  }
+
   const [formData, setFormData] = useState({
     name: complex?.name || '',
     nameAz: complex?.nameAz || '',
@@ -514,6 +599,59 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
         </div>
       ),
     },
+    // Business Application Linking (only show when editing an existing complex)
+    ...(complex?.id ? [{
+      id: 'linking',
+      title: 'Biznes müraciəti',
+      subtitle: 'İstifadəçinin biznes müraciətini bu kompleksə bağlayın',
+      tone: 'orange',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+        </svg>
+      ),
+      content: (
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600">
+            İstifadəçi biznes müraciəti göndərdikdən sonra, admin onu yaratdığı kompleksə bağlayır.
+            Bağlandıqdan sonra istifadəçi kompleks səhifəsini nəzərdən keçirib dərc edə bilər.
+          </p>
+
+          {unlinkedApplications.length > 0 ? (
+            <div className="space-y-3">
+              <Select
+                label="Bağlanacaq müraciət"
+                value={selectedApplicationId}
+                onChange={(e) => setSelectedApplicationId(e.target.value)}
+                options={[
+                  { value: '', label: 'Müraciət seçin...' },
+                  ...unlinkedApplications.map(app => ({
+                    value: app.id,
+                    label: `${app.companyName} - ${app.name} (${app.mobileNumber})`,
+                  })),
+                ]}
+              />
+              {selectedApplicationId && (
+                <Button
+                  variant="primary"
+                  onClick={handleLinkApplication}
+                  disabled={linkingApplication}
+                  isLoading={linkingApplication}
+                >
+                  Müraciəti bağla
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="p-4 bg-gray-50 rounded-lg text-center">
+              <p className="text-sm text-gray-500">
+                Bağlanacaq yaşayış kompleksi müraciəti yoxdur.
+              </p>
+            </div>
+          )}
+        </div>
+      ),
+    }] : []),
     {
       id: 'location',
       title: t('admin.locationTitle'),

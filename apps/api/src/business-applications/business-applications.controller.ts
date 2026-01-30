@@ -137,8 +137,12 @@ export class BusinessApplicationsController {
       throw new NotFoundException('Agentlik tapılmadı');
     }
 
-    // Set agency as active (published)
-    await this.businessApplicationsService.publishAgency(agency.id);
+    // Set agency as active (published) using new flow
+    await this.businessApplicationsService.publishEntityByUser(
+      customer.id,
+      'agency',
+      agency.id,
+    );
 
     // Activate pending packages for this agency
     await this.userPackageService.activatePendingPackagesForEntity(
@@ -159,8 +163,12 @@ export class BusinessApplicationsController {
       throw new NotFoundException('Yaşayış kompleksi tapılmadı');
     }
 
-    // Set complex as active (published)
-    await this.businessApplicationsService.publishComplex(complex.id);
+    // Set complex as active (published) using new flow
+    await this.businessApplicationsService.publishEntityByUser(
+      customer.id,
+      'residential_complex',
+      complex.id,
+    );
 
     // Activate pending packages for this complex
     await this.userPackageService.activatePendingPackagesForEntity(
@@ -169,6 +177,44 @@ export class BusinessApplicationsController {
     );
 
     return { message: 'Kompleks səhifəsi yayımlandı', complexId: complex.id };
+  }
+
+  @Patch('my-agency/unpublish')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Unpublish (disable) agency page' })
+  async unpublishMyAgency(@CurrentUser() customer: Customer) {
+    const agency = await this.businessApplicationsService.getMyAgency(customer.id);
+    if (!agency) {
+      throw new NotFoundException('Agentlik tapılmadı');
+    }
+
+    await this.businessApplicationsService.unpublishEntityByUser(
+      customer.id,
+      'agency',
+      agency.id,
+    );
+
+    return { message: 'Agentlik səhifəsi deaktiv edildi', agencyId: agency.id };
+  }
+
+  @Patch('my-complex/unpublish')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Unpublish (disable) residential complex page' })
+  async unpublishMyComplex(@CurrentUser() customer: Customer) {
+    const complex = await this.businessApplicationsService.getMyComplex(customer.id);
+    if (!complex) {
+      throw new NotFoundException('Yaşayış kompleksi tapılmadı');
+    }
+
+    await this.businessApplicationsService.unpublishEntityByUser(
+      customer.id,
+      'residential_complex',
+      complex.id,
+    );
+
+    return { message: 'Kompleks səhifəsi deaktiv edildi', complexId: complex.id };
   }
 
   @Get('my-applications')
@@ -211,12 +257,13 @@ export class BusinessApplicationsController {
     const entityType = agency ? PackageType.AGENCY : complex ? PackageType.RESIDENTIAL_COMPLEX : null;
     const entityId = agency?.id || complex?.id || null;
 
-    let activePackage = null;
+    let currentPackage = null;
     let serviceBalance = null;
     let listingBalance = null;
 
     if (entityType && entityId) {
-      activePackage = await this.userPackageService.getActivePackage(customer.id, entityType, entityId);
+      // Get current package (active OR pending) so users can see their purchased package immediately
+      currentPackage = await this.userPackageService.getCurrentPackage(customer.id, entityType, entityId);
       serviceBalance = await this.balanceService.getOrCreateServiceBalance(customer.id, entityType, entityId);
 
       if (entityType === PackageType.AGENCY) {
@@ -226,19 +273,26 @@ export class BusinessApplicationsController {
 
     return {
       entity: agency
-        ? { type: 'agency', id: agency.id, name: agency.name, isActive: agency.isActive }
+        ? { type: 'agency', id: agency.id, name: agency.name, isActive: agency.isActive, entityStatus: (agency as any).entityStatus || 'active' }
         : complex
-        ? { type: 'residential_complex', id: complex.id, name: complex.name, status: complex.status }
+        ? { type: 'residential_complex', id: complex.id, name: complex.name, status: complex.status, entityStatus: (complex as any).entityStatus || 'active' }
         : null,
-      package: activePackage
+      package: currentPackage
         ? {
-            id: activePackage.id,
-            tier: activePackage.package?.tier,
-            name: activePackage.package?.nameAz,
-            startDate: activePackage.startDate,
-            endDate: activePackage.endDate,
-            daysRemaining: Math.max(0, Math.ceil((new Date(activePackage.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24))),
-            discountPercent: activePackage.package?.discountPercent || 0,
+            id: currentPackage.id,
+            tier: currentPackage.package?.tier,
+            name: currentPackage.package?.nameAz || currentPackage.package?.name,
+            price: currentPackage.package?.price,
+            startDate: currentPackage.startDate,
+            endDate: currentPackage.endDate,
+            status: currentPackage.status, // Include package status (active/pending)
+            daysRemaining: currentPackage.status === 'active'
+              ? Math.max(0, Math.ceil((new Date(currentPackage.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+              : Math.ceil((new Date(currentPackage.endDate).getTime() - new Date(currentPackage.startDate).getTime()) / (1000 * 60 * 60 * 24)),
+            discountPercent: currentPackage.package?.discountPercent || 0,
+            serviceBalanceInitial: currentPackage.serviceBalanceInitial,
+            listingBalanceInitial: currentPackage.listingBalanceInitial,
+            createdAt: currentPackage.createdAt,
           }
         : null,
       serviceBalance: serviceBalance ? Number(serviceBalance.balance) : 0,

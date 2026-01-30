@@ -7,12 +7,14 @@ import {
   BusinessApplication,
   BusinessApplicationStatus,
   BusinessServiceType,
+  EntityStatus,
   Customer,
   Agency,
   AgencyMember,
   ResidentialComplex,
 } from '@apartments/database';
 import { NotificationService } from '../notifications/notification.service';
+import { CustomerNotificationService } from '../notifications/customer-notification.service';
 
 /** Statuses returned by my-applications; rejected are excluded. */
 const VISIBLE_TO_USER_STATUSES: BusinessApplicationStatus[] = [
@@ -76,6 +78,8 @@ export class BusinessApplicationsService {
     @InjectRepository(ResidentialComplex)
     private readonly residentialComplexRepository: Repository<ResidentialComplex>,
     private readonly notificationService: NotificationService,
+    @Inject(forwardRef(() => CustomerNotificationService))
+    private readonly customerNotificationService: CustomerNotificationService,
   ) {}
 
   async create(dto: CreateBusinessApplicationDto, userId?: string): Promise<BusinessApplication> {
@@ -95,7 +99,14 @@ export class BusinessApplicationsService {
       status: BusinessApplicationStatus.PENDING,
     });
 
-    return this.businessApplicationRepository.save(application);
+    const saved = await this.businessApplicationRepository.save(application);
+
+    // Send notification to user about submission
+    if (userId) {
+      await this.customerNotificationService.notifyBusinessRequestSubmitted(userId, dto.companyName);
+    }
+
+    return saved;
   }
 
   async findAll(status?: BusinessApplicationStatus): Promise<BusinessApplication[]> {
@@ -173,10 +184,12 @@ export class BusinessApplicationsService {
           customer.userType = 'agent';
           await this.customerRepository.save(customer);
 
-          // Auto-create Agency entity (inactive until user publishes page)
+          // Auto-create Agency entity with draft status (admin needs to complete details)
           const agency = this.agencyRepository.create({
             name: application.companyName,
+            ownerId: application.userId,
             isActive: false,
+            entityStatus: EntityStatus.DRAFT, // Admin needs to complete details first
           });
           const savedAgency = await this.agencyRepository.save(agency);
 
@@ -188,29 +201,45 @@ export class BusinessApplicationsService {
           });
           await this.agencyMemberRepository.save(member);
 
-          this.logger.log(`Created Agency "${savedAgency.name}" (${savedAgency.id}) for user ${application.userId}`);
+          // Link the application to the created entity
+          application.entityId = savedAgency.id;
+
+          this.logger.log(`Created Agency "${savedAgency.name}" (${savedAgency.id}) for user ${application.userId} and linked to application ${application.id}`);
         } else if (application.serviceType === BusinessServiceType.RESIDENTIAL_COMPLEX) {
           customer.userType = 'agent';
           await this.customerRepository.save(customer);
 
-          // Auto-create ResidentialComplex entity
+          // Auto-create ResidentialComplex entity with draft status
           const complex = this.residentialComplexRepository.create({
             name: application.companyName,
             ownerId: application.userId,
             status: 'inactive',
+            entityStatus: EntityStatus.DRAFT, // Admin needs to complete details first
           });
           const savedComplex = await this.residentialComplexRepository.save(complex);
 
-          this.logger.log(`Created ResidentialComplex "${savedComplex.name}" (${savedComplex.id}) for user ${application.userId}`);
+          // Link the application to the created entity
+          application.entityId = savedComplex.id;
+
+          this.logger.log(`Created ResidentialComplex "${savedComplex.name}" (${savedComplex.id}) for user ${application.userId} and linked to application ${application.id}`);
         }
       }
     }
 
     const savedApplication = await this.businessApplicationRepository.save(application);
 
-    // Send notification to applicant
+    // Send notifications to applicant
     const entityType = application.serviceType === BusinessServiceType.AGENCY ? 'agency' : 'residential_complex';
     await this.notificationService.sendBusinessApplicationApprovedNotification(savedApplication, entityType);
+
+    // Send in-app notification
+    if (application.userId) {
+      await this.customerNotificationService.notifyBusinessRequestApproved(
+        application.userId,
+        application.companyName,
+        entityType,
+      );
+    }
 
     return savedApplication;
   }
@@ -232,8 +261,17 @@ export class BusinessApplicationsService {
 
     const savedApplication = await this.businessApplicationRepository.save(application);
 
-    // Send notification to applicant
+    // Send notifications to applicant
     await this.notificationService.sendBusinessApplicationRejectedNotification(savedApplication, rejectReason);
+
+    // Send in-app notification
+    if (application.userId) {
+      await this.customerNotificationService.notifyBusinessRequestRejected(
+        application.userId,
+        application.companyName,
+        rejectReason,
+      );
+    }
 
     return savedApplication;
   }
@@ -300,6 +338,221 @@ export class BusinessApplicationsService {
   async getMyComplex(userId: string): Promise<ResidentialComplex | null> {
     return this.residentialComplexRepository.findOne({
       where: { ownerId: userId },
+    });
+  }
+
+  /**
+   * Link a business application to an existing entity (Agency or ResidentialComplex)
+   * This is the new flow where admin creates entity first, then links it to the application
+   */
+  async linkToEntity(applicationId: string, entityId: string): Promise<BusinessApplication> {
+    const application = await this.findOne(applicationId);
+
+    if (application.status !== BusinessApplicationStatus.PENDING && application.status !== BusinessApplicationStatus.APPROVED) {
+      throw new BadRequestException('Yalnız gözləmədə və ya təsdiqlənmiş müraciət birləşdirilə bilər');
+    }
+
+    // Verify entity exists and update it
+    if (application.serviceType === BusinessServiceType.AGENCY) {
+      const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
+      if (!agency) {
+        throw new NotFoundException('Agentlik tapılmadı');
+      }
+
+      // Set owner if application has userId
+      if (application.userId) {
+        agency.ownerId = application.userId;
+        agency.entityStatus = EntityStatus.PENDING_REVIEW;
+        await this.agencyRepository.save(agency);
+
+        // Add user as agency member if not already
+        const existingMember = await this.agencyMemberRepository.findOne({
+          where: { agencyId: entityId, customerId: application.userId },
+        });
+        if (!existingMember) {
+          const member = this.agencyMemberRepository.create({
+            agencyId: entityId,
+            customerId: application.userId,
+            isActive: true,
+          });
+          await this.agencyMemberRepository.save(member);
+        }
+
+        // Update user type
+        await this.customerRepository.update(application.userId, { userType: 'agent' });
+      }
+    } else if (application.serviceType === BusinessServiceType.RESIDENTIAL_COMPLEX) {
+      const complex = await this.residentialComplexRepository.findOne({ where: { id: entityId } });
+      if (!complex) {
+        throw new NotFoundException('Yaşayış kompleksi tapılmadı');
+      }
+
+      // Set owner
+      if (application.userId) {
+        complex.ownerId = application.userId;
+        complex.entityStatus = EntityStatus.PENDING_REVIEW;
+        await this.residentialComplexRepository.save(complex);
+
+        // Update user type
+        await this.customerRepository.update(application.userId, { userType: 'agent' });
+      }
+    }
+
+    // Update application
+    application.entityId = entityId;
+    application.status = BusinessApplicationStatus.APPROVED;
+    application.reviewedAt = new Date();
+    const savedApplication = await this.businessApplicationRepository.save(application);
+
+    // Notify user that entity is ready for review
+    if (application.userId) {
+      const entityType = application.serviceType === BusinessServiceType.AGENCY ? 'agency' : 'residential_complex';
+      await this.customerNotificationService.notifyEntityReadyForReview(
+        application.userId,
+        application.companyName,
+        entityType,
+      );
+    }
+
+    this.logger.log(`Application ${applicationId} linked to entity ${entityId}`);
+    return savedApplication;
+  }
+
+  /**
+   * Set entity status (Admin action)
+   */
+  async setEntityStatus(
+    entityType: 'agency' | 'residential_complex',
+    entityId: string,
+    status: EntityStatus,
+  ): Promise<void> {
+    if (entityType === 'agency') {
+      const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
+      if (!agency) {
+        throw new NotFoundException('Agentlik tapılmadı');
+      }
+      agency.entityStatus = status;
+      // Sync isActive with entityStatus for backward compatibility
+      agency.isActive = status === EntityStatus.ACTIVE;
+      await this.agencyRepository.save(agency);
+    } else {
+      const complex = await this.residentialComplexRepository.findOne({ where: { id: entityId } });
+      if (!complex) {
+        throw new NotFoundException('Yaşayış kompleksi tapılmadı');
+      }
+      complex.entityStatus = status;
+      await this.residentialComplexRepository.save(complex);
+    }
+
+    this.logger.log(`Entity ${entityType}/${entityId} status set to ${status}`);
+  }
+
+  /**
+   * Publish entity (User action - set status to ACTIVE)
+   */
+  async publishEntityByUser(
+    userId: string,
+    entityType: 'agency' | 'residential_complex',
+    entityId: string,
+  ): Promise<void> {
+    if (entityType === 'agency') {
+      const member = await this.agencyMemberRepository.findOne({
+        where: { agencyId: entityId, customerId: userId, isActive: true },
+      });
+      if (!member) {
+        throw new BadRequestException('Bu agentliyə girişiniz yoxdur');
+      }
+
+      const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
+      if (!agency) {
+        throw new NotFoundException('Agentlik tapılmadı');
+      }
+
+      if (agency.entityStatus !== EntityStatus.PENDING_REVIEW && agency.entityStatus !== EntityStatus.INACTIVE) {
+        throw new BadRequestException('Bu agentlik dərc edilə bilməz');
+      }
+
+      agency.entityStatus = EntityStatus.ACTIVE;
+      agency.isActive = true;
+      await this.agencyRepository.save(agency);
+    } else {
+      const complex = await this.residentialComplexRepository.findOne({
+        where: { id: entityId, ownerId: userId },
+      });
+      if (!complex) {
+        throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
+      }
+
+      if (complex.entityStatus !== EntityStatus.PENDING_REVIEW && complex.entityStatus !== EntityStatus.INACTIVE) {
+        throw new BadRequestException('Bu kompleks dərc edilə bilməz');
+      }
+
+      complex.entityStatus = EntityStatus.ACTIVE;
+      complex.status = 'active'; // Also set the construction status
+      await this.residentialComplexRepository.save(complex);
+    }
+
+    // Notify user
+    if (userId) {
+      await this.customerNotificationService.create({
+        customerId: userId,
+        type: 'entity_published' as any,
+        category: 'business' as any,
+        titleAz: 'Səhifəniz dərc olundu',
+        messageAz: `${entityType === 'agency' ? 'Agentlik' : 'Yaşayış kompleksi'} səhifəniz uğurla dərc olundu və indi saytda görünür.`,
+        link: '/cabinet?tab=business',
+      });
+    }
+
+    this.logger.log(`Entity ${entityType}/${entityId} published by user ${userId}`);
+  }
+
+  /**
+   * Unpublish/disable entity (User action - set status to INACTIVE)
+   */
+  async unpublishEntityByUser(
+    userId: string,
+    entityType: 'agency' | 'residential_complex',
+    entityId: string,
+  ): Promise<void> {
+    if (entityType === 'agency') {
+      const member = await this.agencyMemberRepository.findOne({
+        where: { agencyId: entityId, customerId: userId, isActive: true },
+      });
+      if (!member) {
+        throw new BadRequestException('Bu agentliyə girişiniz yoxdur');
+      }
+
+      await this.agencyRepository.update(entityId, {
+        entityStatus: EntityStatus.INACTIVE,
+        isActive: false,
+      });
+    } else {
+      const complex = await this.residentialComplexRepository.findOne({
+        where: { id: entityId, ownerId: userId },
+      });
+      if (!complex) {
+        throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
+      }
+
+      await this.residentialComplexRepository.update(entityId, {
+        entityStatus: EntityStatus.INACTIVE,
+      });
+    }
+
+    this.logger.log(`Entity ${entityType}/${entityId} unpublished by user ${userId}`);
+  }
+
+  /**
+   * Get applications that can be linked to entities (pending or approved without entityId)
+   */
+  async getUnlinkedApplications(): Promise<BusinessApplication[]> {
+    return this.businessApplicationRepository.find({
+      where: [
+        { status: BusinessApplicationStatus.PENDING, entityId: null as any },
+        { status: BusinessApplicationStatus.APPROVED, entityId: null as any },
+      ],
+      order: { createdAt: 'DESC' },
     });
   }
 }

@@ -739,6 +739,18 @@ export async function getMyAgency(): Promise<any | null> {
   return response.data;
 }
 
+export async function getMyComplex(): Promise<any | null> {
+  try {
+    const response = await api.get('/business/my-complex');
+    return response.data;
+  } catch (error: any) {
+    if (error.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 // Get current user data from backend (to refresh localStorage)
 export async function getCurrentUserFromApi(): Promise<any> {
   // Verify token exists before making request
@@ -1405,6 +1417,36 @@ export async function submitBusinessApplication(data: {
 // Get current user's business applications
 export async function getMyBusinessApplications(): Promise<BusinessApplication[]> {
   const response = await api.get('/business/my-applications');
+  return response.data;
+}
+
+// Get business dashboard (entity, package, balances)
+export async function getBusinessDashboard(): Promise<any> {
+  const response = await api.get('/business/dashboard');
+  return response.data;
+}
+
+// Publish agency page
+export async function publishMyAgency(): Promise<any> {
+  const response = await api.patch('/business/my-agency/publish');
+  return response.data;
+}
+
+// Publish complex page
+export async function publishMyComplex(): Promise<any> {
+  const response = await api.patch('/business/my-complex/publish');
+  return response.data;
+}
+
+// Unpublish agency page
+export async function unpublishMyAgency(): Promise<any> {
+  const response = await api.patch('/business/my-agency/unpublish');
+  return response.data;
+}
+
+// Unpublish complex page
+export async function unpublishMyComplex(): Promise<any> {
+  const response = await api.patch('/business/my-complex/unpublish');
   return response.data;
 }
 

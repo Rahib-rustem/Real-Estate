@@ -246,6 +246,34 @@ export class UserPackageService {
   }
 
   /**
+   * Get current package (active OR pending) for user/entity
+   * This allows users to see their purchased package even before entity is published
+   */
+  async getCurrentPackage(
+    userId: string,
+    entityType: PackageType,
+    entityId: string,
+  ): Promise<UserPackage | null> {
+    // First try to get active package
+    const activePackage = await this.getActivePackage(userId, entityType, entityId);
+    if (activePackage) {
+      return activePackage;
+    }
+
+    // If no active package, get the most recent pending package
+    return this.userPackageRepository.findOne({
+      where: {
+        userId,
+        entityType,
+        entityId,
+        status: UserPackageStatus.PENDING,
+      },
+      relations: ['package'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  /**
    * Get all packages for user/entity
    */
   async getUserPackages(

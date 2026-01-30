@@ -36,7 +36,12 @@ export function usePersonalAccount() {
   };
 
   const topUp = async (amount: number, paymentMethod: 'bank_card' | 'terminal' | 'portmanat') => {
-    const transaction = await topUpPersonalAccount({ amount, paymentMethod });
+    // Pass paymentRef to auto-complete transaction (fake payment for now)
+    const transaction = await topUpPersonalAccount({
+      amount,
+      paymentMethod,
+      paymentRef: `topup_${Date.now()}`, // Auto-complete transaction
+    });
     // Refresh balance after top-up
     await refresh();
     return transaction;

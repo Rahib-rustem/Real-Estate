@@ -9,7 +9,8 @@ export type AccordionTone =
   | 'pink'
   | 'emerald'
   | 'cyan'
-  | 'gray';
+  | 'gray'
+  | 'orange';
 
 export interface AccordionItem {
   id: string;
@@ -43,6 +44,7 @@ const toneStyles: Record<AccordionTone, { wrapper: string; icon: string }> = {
   emerald: { wrapper: 'bg-emerald-100', icon: 'text-emerald-600' },
   cyan: { wrapper: 'bg-cyan-100', icon: 'text-cyan-600' },
   gray: { wrapper: 'bg-gray-100', icon: 'text-gray-600' },
+  orange: { wrapper: 'bg-orange-100', icon: 'text-orange-600' },
 };
 
 export function Accordion({
@@ -84,14 +86,15 @@ export function Accordion({
     <div className={`space-y-4 ${className}`}>
       {items.map((item) => {
         const isExpanded = item.collapsible === false || expandedSet.has(item.id);
-        const tone = item.tone || 'gray';
+        const tone: AccordionTone = (item.tone && toneStyles[item.tone] ? item.tone : 'gray');
+        const styles = toneStyles[tone];
         const contentId = `${item.id}-content`;
         const header = (
           <div className="flex items-center justify-between w-full gap-4">
             <div className="flex items-center gap-3">
               {item.icon && (
-                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${toneStyles[tone].wrapper}`}>
-                  <span className={toneStyles[tone].icon}>{item.icon}</span>
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${styles.wrapper}`}>
+                  <span className={styles.icon}>{item.icon}</span>
                 </div>
               )}
               <div className="text-left">

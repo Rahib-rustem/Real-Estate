@@ -21,6 +21,15 @@ export enum BusinessServiceType {
   RESIDENTIAL_COMPLEX = 'residential_complex',
 }
 
+// Entity status for Agency and ResidentialComplex business pages
+export enum EntityStatus {
+  DRAFT = 'draft',                    // Admin created, not linked to user yet
+  PENDING_REVIEW = 'pending_review',  // Linked to user, waiting for user to review
+  ACTIVE = 'active',                  // User published, visible on site
+  INACTIVE = 'inactive',              // User disabled temporarily
+  SUSPENDED = 'suspended',            // Admin suspended
+}
+
 @Entity('business_applications')
 @Index(['status'])
 @Index(['userId'])
@@ -63,6 +72,10 @@ export class BusinessApplication {
     default: BusinessApplicationStatus.PENDING,
   })
   status: BusinessApplicationStatus;
+
+  @Column({ name: 'entity_id', nullable: true })
+  @Index()
+  entityId?: string; // ID of linked Agency or ResidentialComplex after admin creates it
 
   @Column({ name: 'admin_notes', type: 'text', nullable: true })
   adminNotes?: string;

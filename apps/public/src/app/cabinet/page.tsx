@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, payForListing } from '@/shared/libs/api';
+import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, payForListing, getBusinessDashboard } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
 import { PackagesAndPromotionsView, TopUpModal, usePersonalAccount } from '@/modules/packages';
@@ -23,6 +23,7 @@ export default function CabinetPage() {
   const [activeTab, setActiveTab] = useState<CabinetTab>(tabFromUrl);
   const [user, setUser] = useState<any>(null);
   const [hasBusinessAccess, setHasBusinessAccess] = useState(false);
+  const [businessEntity, setBusinessEntity] = useState<{ type: 'agency' | 'residential_complex'; id: string } | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>(filterFromUrl);
   const {
     listings,
@@ -92,14 +93,26 @@ export default function CabinetPage() {
         };
         setUser(updatedUser);
         
-        // Check business access
+        // Check business access and get entity info using dashboard API
         try {
-          const businessApplications = await getMyBusinessApplications();
-          const approvedApplication = businessApplications.find((app) => app.status === 'approved');
-          // User has business access if: agent OR has approved business application
-          setHasBusinessAccess(freshUserData.userType === 'agent' || !!approvedApplication);
+          // Get business dashboard - this returns entity info if user has one
+          const dashboard = await getBusinessDashboard();
+          console.log('[Cabinet] Business dashboard:', dashboard);
+
+          if (dashboard?.entity) {
+            const entityType = dashboard.entity.type === 'agency' ? 'agency' : 'residential_complex';
+            setBusinessEntity({ type: entityType, id: dashboard.entity.id });
+            setHasBusinessAccess(true);
+            console.log('[Cabinet] Found business entity:', entityType, dashboard.entity.id);
+          } else {
+            // No entity yet, check if user has approved application (will get entity soon)
+            const businessApplications = await getMyBusinessApplications();
+            const approvedApplication = businessApplications.find((app) => app.status === 'approved');
+            setHasBusinessAccess(freshUserData.userType === 'agent' || !!approvedApplication);
+            console.log('[Cabinet] No entity, hasBusinessAccess:', freshUserData.userType === 'agent' || !!approvedApplication);
+          }
         } catch (err) {
-          console.warn('[Cabinet] Error checking business applications:', err);
+          console.warn('[Cabinet] Error checking business dashboard:', err);
           // Default: agents have access
           setHasBusinessAccess(freshUserData.userType === 'agent');
         }
@@ -219,10 +232,10 @@ export default function CabinetPage() {
 
         {activeTab === 'packages' && (
           <>
-            {hasBusinessAccess ? (
+            {hasBusinessAccess && businessEntity ? (
               <PackagesAndPromotionsView
-                entityType={user?.userType === 'agent' ? 'agency' : 'residential_complex'}
-                entityId={myAgency?.id || user?.id || ''}
+                entityType={businessEntity.type}
+                entityId={businessEntity.id}
               />
             ) : (
               <div className="bg-white rounded-lg shadow-sm p-8">

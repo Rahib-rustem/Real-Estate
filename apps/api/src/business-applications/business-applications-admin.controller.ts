@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Post,
   Patch,
   Param,
   Body,
@@ -16,7 +17,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
-import { BusinessApplicationStatus } from '@apartments/database';
+import { BusinessApplicationStatus, EntityStatus } from '@apartments/database';
 
 @ApiTags('admin/business-applications')
 @Controller('admin/business-applications')
@@ -76,5 +77,34 @@ export class BusinessApplicationsAdminController {
     @Body() dto: SendNoteToApplicantDto,
   ) {
     return this.businessApplicationsService.sendNote(id, dto.note);
+  }
+
+  @Get('unlinked')
+  @RequirePermission('business_applications.read')
+  @ApiOperation({ summary: 'Get applications that can be linked to entities' })
+  async getUnlinkedApplications() {
+    return this.businessApplicationsService.getUnlinkedApplications();
+  }
+
+  @Post(':id/link-entity')
+  @RequirePermission('business_applications.manage')
+  @ApiOperation({ summary: 'Link a business application to an existing entity' })
+  async linkToEntity(
+    @Param('id') id: string,
+    @Body() body: { entityId: string },
+  ) {
+    return this.businessApplicationsService.linkToEntity(id, body.entityId);
+  }
+
+  @Patch('entity/:entityType/:entityId/status')
+  @RequirePermission('business_applications.manage')
+  @ApiOperation({ summary: 'Set entity status (draft, pending_review, active, inactive, suspended)' })
+  async setEntityStatus(
+    @Param('entityType') entityType: 'agency' | 'residential_complex',
+    @Param('entityId') entityId: string,
+    @Body() body: { status: EntityStatus },
+  ) {
+    await this.businessApplicationsService.setEntityStatus(entityType, entityId, body.status);
+    return { success: true, status: body.status };
   }
 }

@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { isLoggedIn, getCurrentUser } from '@/shared/libs/api';
+import { isLoggedIn, getMyAgency, getMyComplex } from '@/shared/libs/api';
 import { PackagesView } from '@/modules/packages';
-import { Alert, Button } from '@/design-system';
+import { Alert, Button, Loading } from '@/design-system';
+import Link from 'next/link';
+
 // Using simple SVG icon instead of lucide-react
 const ArrowLeftIcon = () => (
   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -16,22 +18,98 @@ export default function PackagesPage() {
   const router = useRouter();
   const [entityType, setEntityType] = useState<'residential_complex' | 'agency' | null>(null);
   const [entityId, setEntityId] = useState<string | null>(null);
+  const [entityName, setEntityName] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [hasNoEntity, setHasNoEntity] = useState(false);
 
-  // Check if user is logged in
-  if (typeof window !== 'undefined' && !isLoggedIn()) {
-    router.push('/login');
-    return null;
+  // Check if user is logged in and fetch their entity
+  useEffect(() => {
+    async function loadUserEntity() {
+      if (typeof window === 'undefined') return;
+
+      if (!isLoggedIn()) {
+        router.push('/login');
+        return;
+      }
+
+      try {
+        setLoading(true);
+
+        // Try to get user's agency first
+        const agency = await getMyAgency();
+        if (agency && agency.id) {
+          setEntityType('agency');
+          setEntityId(agency.id);
+          setEntityName(agency.name);
+          setLoading(false);
+          return;
+        }
+
+        // If no agency, try to get user's complex
+        const complex = await getMyComplex();
+        if (complex && complex.id) {
+          setEntityType('residential_complex');
+          setEntityId(complex.id);
+          setEntityName(complex.name);
+          setLoading(false);
+          return;
+        }
+
+        // User has no agency or complex
+        setHasNoEntity(true);
+      } catch (error) {
+        console.error('Error loading user entity:', error);
+        setHasNoEntity(true);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadUserEntity();
+  }, [router]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Loading />
+      </div>
+    );
   }
 
-  // Get user info to determine entity type
-  const user = getCurrentUser();
-  
-  // For now, we'll show both types and let user select
-  // In production, this would be determined by user's complex/agency
-  const handleEntitySelect = (type: 'residential_complex' | 'agency', id: string) => {
-    setEntityType(type);
-    setEntityId(id);
-  };
+  // User has no agency or complex
+  if (hasNoEntity) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Button
+            variant="outline"
+            onClick={() => router.back()}
+            className="mb-4 flex items-center gap-2"
+          >
+            <ArrowLeftIcon />
+            Geri
+          </Button>
+
+          <div className="bg-white rounded-lg shadow-sm p-8 text-center">
+            <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg className="w-8 h-8 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">Biznes Hesabı Yoxdur</h1>
+            <p className="text-gray-600 mb-6">
+              Paket almaq üçün əvvəlcə agentlik və ya yaşayış kompleksi üçün müraciət etməlisiniz.
+            </p>
+            <Link href="/business/apply">
+              <Button variant="primary">
+                Biznes üçün müraciət et
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -47,59 +125,23 @@ export default function PackagesPage() {
             Geri
           </Button>
           <h1 className="text-3xl font-bold text-gray-900">Paketlər</h1>
-          <p className="text-gray-600 mt-2">
-            Yaşayış kompleksi və ya agentlik üçün paket seçin və satın alın
-          </p>
+          {entityName && (
+            <p className="text-gray-600 mt-2">
+              {entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi'}: <strong>{entityName}</strong>
+            </p>
+          )}
         </div>
-
-        {/* Entity Selection (if not already determined) */}
-        {!entityType && (
-          <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">
-              Paket növünü seçin
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Button
-                variant="outline"
-                className="h-auto p-6 flex flex-col items-start"
-                onClick={() => {
-                  // For now, use user ID as entity ID
-                  // In production, get from user's residential complex
-                  handleEntitySelect('residential_complex', user?.id || '');
-                }}
-              >
-                <span className="text-lg font-semibold mb-2">Yaşayış Kompleksi</span>
-                <span className="text-sm text-gray-600">
-                  Yaşayış kompleksi üçün paketlər
-                </span>
-              </Button>
-              <Button
-                variant="outline"
-                className="h-auto p-6 flex flex-col items-start"
-                onClick={() => {
-                  // For now, use user ID as entity ID
-                  // In production, get from user's agency
-                  handleEntitySelect('agency', user?.id || '');
-                }}
-              >
-                <span className="text-lg font-semibold mb-2">Agentlik</span>
-                <span className="text-sm text-gray-600">
-                  Agentlik üçün paketlər
-                </span>
-              </Button>
-            </div>
-          </div>
-        )}
 
         {/* Packages View */}
         {entityType && entityId ? (
           <PackagesView
             entityType={entityType}
             entityId={entityId}
+            entityName={entityName || undefined}
           />
         ) : (
-          <Alert variant="info">
-            Zəhmət olmasa, paket növünü seçin
+          <Alert variant="error">
+            Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.
           </Alert>
         )}
       </div>

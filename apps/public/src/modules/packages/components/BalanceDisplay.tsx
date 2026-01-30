@@ -29,7 +29,7 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading }: Bala
         <Card className="p-6">
           <Loading />
         </Card>
-        {listingBalance !== undefined && (
+        {listingBalance != null && (
           <Card className="p-6">
             <Loading />
           </Card>
@@ -40,7 +40,7 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading }: Bala
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {serviceBalance !== undefined && (
+      {serviceBalance != null && (
         <Card className="p-6 bg-gradient-to-br from-blue-50 to-blue-100">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
@@ -64,7 +64,7 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading }: Bala
         </Card>
       )}
 
-      {listingBalance !== undefined && (
+      {listingBalance != null && (
         <Card className="p-6 bg-gradient-to-br from-green-50 to-green-100">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
@@ -77,21 +77,23 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading }: Bala
               </div>
             </div>
           </div>
-          {listingBalance ? (
+          {listingBalance && listingBalance.quota != null ? (
             <>
               <div className="text-3xl font-bold text-gray-900 mb-2">
-                {listingBalance.quota - listingBalance.used} / {listingBalance.quota}
+                {(listingBalance.quota || 0) - (listingBalance.used || 0)} / {listingBalance.quota || 0}
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div
-                  className="bg-green-500 h-2 rounded-full transition-all"
-                  style={{
-                    width: `${((listingBalance.quota - listingBalance.used) / listingBalance.quota) * 100}%`,
-                  }}
-                />
-              </div>
+              {listingBalance.quota > 0 && (
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div
+                    className="bg-green-500 h-2 rounded-full transition-all"
+                    style={{
+                      width: `${(((listingBalance.quota || 0) - (listingBalance.used || 0)) / (listingBalance.quota || 1)) * 100}%`,
+                    }}
+                  />
+                </div>
+              )}
               <p className="text-xs text-gray-500 mt-2">
-                {listingBalance.used} elan istifadə olunub
+                {listingBalance.used || 0} elan istifadə olunub
               </p>
             </>
           ) : (

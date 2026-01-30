@@ -46,6 +46,7 @@ export * from './entities/service-balance.entity';
 export * from './entities/listing-balance.entity';
 export * from './entities/personal-account.entity';
 export * from './entities/business-application.entity';
+export * from './entities/customer-notification.entity';
 
 // Export enums explicitly
 export { PackageType, PackageTier } from './entities/package.entity';
@@ -72,4 +73,5 @@ export { NotificationType, NotificationCategory, AdminNotification } from './ent
 export { AdminSetting } from './entities/admin-setting.entity';
 export { TaxonomyItemType, TaxonomyItemStatus, TaxonomyItem } from './entities/taxonomy-item.entity';
 export { AuditModule, AuditAction, ActorType, AuditLog } from './entities/audit-log.entity';
-export { BusinessApplicationStatus, BusinessServiceType, BusinessApplication } from './entities/business-application.entity';
+export { BusinessApplicationStatus, BusinessServiceType, EntityStatus, BusinessApplication } from './entities/business-application.entity';
+export { CustomerNotificationType, CustomerNotificationCategory, CustomerNotificationPriority, CustomerNotification } from './entities/customer-notification.entity';

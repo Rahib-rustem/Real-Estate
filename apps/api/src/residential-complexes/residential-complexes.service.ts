@@ -1,7 +1,7 @@
 import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ResidentialComplex, Listing } from '@apartments/database';
+import { ResidentialComplex, Listing, EntityStatus } from '@apartments/database';
 import { ListingStatus, ListingResponse } from '@apartments/shared';
 import { ListingsService } from '../listings/listings.service';
 
@@ -127,6 +127,15 @@ export class ResidentialComplexesService {
     }
 
     Object.assign(complex, data);
+
+    // Auto-update entityStatus: when admin saves a draft complex that has an owner,
+    // automatically change status to pending_review so user can preview and publish
+    // This eliminates the need for a separate "Hazırdır" button
+    if (complex.ownerId && complex.entityStatus === EntityStatus.DRAFT) {
+      complex.entityStatus = EntityStatus.PENDING_REVIEW;
+      console.log(`[ResidentialComplex] Auto-updated entityStatus to pending_review for complex ${id} (owner: ${complex.ownerId})`);
+    }
+
     return await this.residentialComplexesRepository.save(complex);
   }
 
@@ -162,7 +171,12 @@ export class ResidentialComplexesService {
 
   /**
    * Find kompleks by address matching, description pattern, or coordinates
-   * Used for automatic listing association (industry standard)
+   * Used for automatic listing association (bina.az style matching)
+   *
+   * Matching priority:
+   * 1. Exact name match in title/description (highest confidence)
+   * 2. Coordinate match within radius (high confidence)
+   * 3. Address match with scoring (medium confidence)
    */
   async findMatchingKompleks(
     address: { city?: string; district?: string; street?: string },
@@ -178,35 +192,38 @@ export class ResidentialComplexesService {
       return null;
     }
 
-    // Method 1: Address matching (highest priority)
-    if (address.city || address.district || address.street) {
+    // Method 1: Name matching in title/description (HIGHEST PRIORITY - bina.az style)
+    // If user mentions complex name, it's almost certainly that complex
+    if (description) {
+      const textToSearch = description.toLowerCase();
+
       for (const complex of complexes) {
-        // Check city match
-        if (address.city && complex.city && 
-            address.city.toLowerCase().trim() === complex.city.toLowerCase().trim()) {
-          
-          // Check district match
-          if (address.district && complex.district) {
-            const listingDistrict = address.district.toLowerCase().trim();
-            const complexDistrict = complex.district.toLowerCase().trim();
-            if (listingDistrict.includes(complexDistrict) || complexDistrict.includes(listingDistrict)) {
-              // Check street/address match
-              if (address.street && complex.address) {
-                const listingStreet = address.street.toLowerCase().trim();
-                const complexAddress = complex.address.toLowerCase().trim();
-                if (listingStreet.includes(complexAddress) || complexAddress.includes(listingStreet)) {
-                  return complex;
-                }
-              } else if (address.district && complex.district) {
-                // If district matches well, return it
-                return complex;
-              }
+        // Get all name variations
+        const names = [
+          complex.name,
+          complex.nameAz,
+          complex.nameRu,
+        ].filter(Boolean).map(n => n!.toLowerCase().trim());
+
+        for (const name of names) {
+          if (name.length < 3) continue; // Skip very short names to avoid false positives
+
+          // Exact word boundary match (more reliable)
+          // Handles: "Port Baku Residence", "Port Baku", "Порт Баку"
+          const nameWords = name.split(/\s+/);
+          const significantWords = nameWords.filter(w => w.length >= 3);
+
+          if (significantWords.length >= 2) {
+            // For multi-word names, check if all significant words appear
+            const allWordsFound = significantWords.every(word => textToSearch.includes(word));
+            if (allWordsFound) {
+              console.log(`✅ Matched complex "${complex.name}" by name in description`);
+              return complex;
             }
-          } else if (address.street && complex.address) {
-            // Check street/address match without district
-            const listingStreet = address.street.toLowerCase().trim();
-            const complexAddress = complex.address.toLowerCase().trim();
-            if (listingStreet.includes(complexAddress) || complexAddress.includes(listingStreet)) {
+          } else if (significantWords.length === 1 && significantWords[0].length >= 5) {
+            // For single long word names, require exact match
+            if (textToSearch.includes(significantWords[0])) {
+              console.log(`✅ Matched complex "${complex.name}" by single-word name in description`);
               return complex;
             }
           }
@@ -214,36 +231,16 @@ export class ResidentialComplexesService {
       }
     }
 
-    // Method 2: Description pattern matching
-    if (description) {
-      const descriptionLower = description.toLowerCase();
-      for (const complex of complexes) {
-        // Check if kompleks name appears in description
-        const complexName = complex.name?.toLowerCase() || '';
-        const complexNameAz = complex.nameAz?.toLowerCase() || '';
-        const complexNameRu = complex.nameRu?.toLowerCase() || '';
-        
-        if (complexName && descriptionLower.includes(complexName)) {
-          return complex;
-        }
-        if (complexNameAz && descriptionLower.includes(complexNameAz)) {
-          return complex;
-        }
-        if (complexNameRu && descriptionLower.includes(complexNameRu)) {
-          return complex;
-        }
-      }
-    }
-
-    // Method 3: Coordinate-based matching (if both have coordinates)
+    // Method 2: Coordinate-based matching (HIGH CONFIDENCE)
+    // If listing is within the complex boundary, it's likely that complex
     if (coordinates?.lat && coordinates?.lng) {
       let closestComplex: ResidentialComplex | null = null;
       let closestDistance = Infinity;
-      const MAX_DISTANCE_KM = 0.5; // 500 meters radius
+      // Increased radius to 300m for better coverage of large complexes
+      const MAX_DISTANCE_KM = 0.3;
 
       for (const complex of complexes) {
         if (complex.lat && complex.lng) {
-          // Calculate distance using Haversine formula
           const distance = this.calculateDistance(
             coordinates.lat,
             coordinates.lng,
@@ -259,11 +256,184 @@ export class ResidentialComplexesService {
       }
 
       if (closestComplex) {
+        console.log(`✅ Matched complex "${closestComplex.name}" by coordinates (${(closestDistance * 1000).toFixed(0)}m)`);
         return closestComplex;
       }
     }
 
+    // Method 3: Address matching with scoring (MEDIUM CONFIDENCE)
+    // Uses fuzzy matching for Azerbaijani address variations
+    if (address.city || address.district || address.street) {
+      let bestMatch: ResidentialComplex | null = null;
+      let bestScore = 0;
+      const MIN_SCORE_THRESHOLD = 2; // Require at least city + district match
+
+      for (const complex of complexes) {
+        let score = 0;
+
+        // City match (required for address matching)
+        if (address.city && complex.city) {
+          if (this.normalizeCity(address.city) === this.normalizeCity(complex.city)) {
+            score += 1;
+          } else {
+            continue; // Skip if city doesn't match
+          }
+        }
+
+        // District match with fuzzy matching
+        if (address.district && complex.district) {
+          if (this.matchDistrict(address.district, complex.district)) {
+            score += 1;
+          }
+        }
+
+        // Street/address match with fuzzy matching
+        if (address.street && complex.address) {
+          const streetScore = this.matchStreet(address.street, complex.address);
+          if (streetScore > 0) {
+            score += streetScore; // Can be 1 or 2 depending on match quality
+          }
+        }
+
+        if (score > bestScore && score >= MIN_SCORE_THRESHOLD) {
+          bestScore = score;
+          bestMatch = complex;
+        }
+      }
+
+      if (bestMatch) {
+        console.log(`✅ Matched complex "${bestMatch.name}" by address (score: ${bestScore})`);
+        return bestMatch;
+      }
+    }
+
     return null;
+  }
+
+  /**
+   * Normalize city name for comparison
+   * Handles: "Bakı", "Baki", "Баку", "Baku"
+   */
+  private normalizeCity(city: string): string {
+    return city
+      .toLowerCase()
+      .trim()
+      .replace(/ı/g, 'i')
+      .replace(/ə/g, 'e')
+      .replace(/ö/g, 'o')
+      .replace(/ü/g, 'u')
+      .replace(/ş/g, 's')
+      .replace(/ç/g, 'c')
+      .replace(/ğ/g, 'g');
+  }
+
+  /**
+   * Match district names with Azerbaijani variations
+   * Handles: "Yasamal", "Yasamal r.", "Yasamal rayonu", "Ясамал"
+   */
+  private matchDistrict(listingDistrict: string, complexDistrict: string): boolean {
+    // Normalize both districts
+    const normalize = (d: string) => {
+      return d
+        .toLowerCase()
+        .trim()
+        // Remove common suffixes
+        .replace(/\s*(rayonu|r\.|ray\.|rayon|район)\s*$/i, '')
+        // Normalize Azerbaijani characters
+        .replace(/ı/g, 'i')
+        .replace(/ə/g, 'e')
+        .replace(/ö/g, 'o')
+        .replace(/ü/g, 'u')
+        .replace(/ş/g, 's')
+        .replace(/ç/g, 'c')
+        .replace(/ğ/g, 'g')
+        .trim();
+    };
+
+    const normalizedListing = normalize(listingDistrict);
+    const normalizedComplex = normalize(complexDistrict);
+
+    // Exact match after normalization
+    if (normalizedListing === normalizedComplex) {
+      return true;
+    }
+
+    // One contains the other (for partial matches)
+    if (normalizedListing.includes(normalizedComplex) || normalizedComplex.includes(normalizedListing)) {
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
+   * Match street addresses with Azerbaijani variations
+   * Returns score: 0 = no match, 1 = partial match, 2 = strong match
+   * Handles: "Nizami küç.", "Nizami küçəsi", "ул. Низами", etc.
+   */
+  private matchStreet(listingStreet: string, complexAddress: string): number {
+    // Normalize addresses
+    const normalize = (s: string) => {
+      return s
+        .toLowerCase()
+        .trim()
+        // Remove common street type suffixes
+        .replace(/\s*(küçəsi|küç\.|küçesi|küçə|kuc\.|prospekti|pr\.|pros\.|улица|ул\.|проспект|пр\.)\s*/gi, ' ')
+        // Remove building/apartment numbers for matching
+        .replace(/\s*\d+[a-z]?\s*(mənzil|m\.|mn\.|blok|korpus|bina)?\s*\d*\s*/gi, ' ')
+        // Normalize Azerbaijani characters
+        .replace(/ı/g, 'i')
+        .replace(/ə/g, 'e')
+        .replace(/ö/g, 'o')
+        .replace(/ü/g, 'u')
+        .replace(/ş/g, 's')
+        .replace(/ç/g, 'c')
+        .replace(/ğ/g, 'g')
+        // Clean up extra spaces
+        .replace(/\s+/g, ' ')
+        .trim();
+    };
+
+    const normalizedListing = normalize(listingStreet);
+    const normalizedComplex = normalize(complexAddress);
+
+    // Exact match after normalization
+    if (normalizedListing === normalizedComplex) {
+      return 2; // Strong match
+    }
+
+    // Extract significant words (3+ characters)
+    const listingWords = normalizedListing.split(' ').filter(w => w.length >= 3);
+    const complexWords = normalizedComplex.split(' ').filter(w => w.length >= 3);
+
+    if (listingWords.length === 0 || complexWords.length === 0) {
+      return 0;
+    }
+
+    // Check if main street name matches
+    // Usually the street name is the longest significant word
+    const mainListingWord = listingWords.reduce((a, b) => a.length >= b.length ? a : b);
+    const mainComplexWord = complexWords.reduce((a, b) => a.length >= b.length ? a : b);
+
+    if (mainListingWord === mainComplexWord && mainListingWord.length >= 4) {
+      return 2; // Strong match - main street name matches
+    }
+
+    // Partial match - one contains the other
+    if (normalizedListing.includes(normalizedComplex) || normalizedComplex.includes(normalizedListing)) {
+      return 1; // Partial match
+    }
+
+    // Check if any significant words match
+    const matchingWords = listingWords.filter(lw =>
+      complexWords.some(cw => lw === cw || lw.includes(cw) || cw.includes(lw))
+    );
+
+    if (matchingWords.length > 0) {
+      return 1; // Partial match
+    }
+
+    return 0;
   }
 
   /**

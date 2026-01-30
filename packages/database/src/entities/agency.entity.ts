@@ -6,15 +6,27 @@ import {
   UpdateDateColumn,
   DeleteDateColumn,
   OneToMany,
+  ManyToOne,
+  JoinColumn,
   Index,
 } from 'typeorm';
 import { AgencyMember } from './agency-member.entity';
 import { AgencyJoinRequest } from './agency-join-request.entity';
+import { Customer } from './customer.entity';
+import { EntityStatus } from './business-application.entity';
 
 @Entity('agencies')
 export class Agency {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @Column({ name: 'owner_id', nullable: true })
+  @Index()
+  ownerId?: string; // Primary owner user ID
+
+  @ManyToOne(() => Customer, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'owner_id' })
+  owner?: Customer;
 
   @Column({ name: 'name' })
   @Index()
@@ -35,9 +47,19 @@ export class Agency {
   @Column({ name: 'working_hours', nullable: true })
   workingHours?: string; // e.g., "Hər gün: 10:00 - 20:00"
 
-  @Column({ name: 'is_active', default: true })
+  @Column({ name: 'is_active', default: false })
   @Index()
-  isActive: boolean;
+  isActive: boolean; // Legacy field - use entityStatus instead
+
+  @Column({
+    name: 'entity_status',
+    type: 'enum',
+    enum: EntityStatus,
+    enumName: 'entity_status_enum',
+    default: EntityStatus.DRAFT,
+  })
+  @Index()
+  entityStatus: EntityStatus;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

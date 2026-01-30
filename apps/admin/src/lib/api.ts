@@ -602,6 +602,27 @@ export async function sendNoteToApplicant(id: string, note: string): Promise<Bus
   return response.data;
 }
 
+export async function linkApplicationToEntity(applicationId: string, entityId: string): Promise<BusinessApplication> {
+  const response = await api.post(`/admin/business-applications/${applicationId}/link-entity`, { entityId });
+  invalidateCache('/admin/business-applications');
+  return response.data;
+}
+
+export async function getUnlinkedApplications(): Promise<BusinessApplication[]> {
+  const response = await api.get('/admin/business-applications/unlinked');
+  return response.data;
+}
+
+export type EntityStatus = 'draft' | 'pending_review' | 'active' | 'inactive' | 'suspended';
+
+export async function setEntityStatus(
+  entityType: 'agency' | 'residential_complex',
+  entityId: string,
+  status: EntityStatus,
+): Promise<void> {
+  await api.patch(`/admin/business-applications/entity/${entityType}/${entityId}/status`, { status });
+}
+
 // Role & Permission Management
 export interface CreateRoleDto {
   name: string;

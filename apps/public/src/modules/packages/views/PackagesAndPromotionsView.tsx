@@ -133,6 +133,23 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Aktiv Paket</h3>
                   <PackageStatus userPackage={activePackage} />
                 </div>
+              ) : userPackages.filter(p => p.status === 'pending').length > 0 ? (
+                <div className="space-y-6">
+                  <Alert variant="warning">
+                    <div className="font-medium">Paketiniz aktivləşdirilməyi gözləyir</div>
+                    <div className="text-sm mt-1">
+                      Paketin aktivləşdirilməsi üçün biznes səhifənizi ({entityType === 'agency' ? 'agentlik' : 'yaşayış kompleksi'}) dərc etməlisiniz.
+                    </div>
+                  </Alert>
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Gözləyən Paketlər</h3>
+                    <div className="space-y-3">
+                      {userPackages.filter(p => p.status === 'pending').map((pkg) => (
+                        <PackageStatus key={pkg.id} userPackage={pkg} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
               ) : (
                 <div className="space-y-6">
                   <div className="text-center py-8">
@@ -203,13 +220,16 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                 </div>
               )}
 
-              {userPackages.length > 0 && (
+              {/* Show package history only if there are expired/cancelled packages or when there's an active package */}
+              {(activePackage || userPackages.some(p => p.status === 'expired' || p.status === 'cancelled')) && userPackages.length > 0 && (
                 <div className="mt-6">
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Paket tarixçəsi</h3>
                   <div className="space-y-3">
-                    {userPackages.map((pkg) => (
-                      <PackageStatus key={pkg.id} userPackage={pkg} />
-                    ))}
+                    {userPackages
+                      .filter(pkg => pkg.id !== activePackage?.id) // Don't duplicate active package
+                      .map((pkg) => (
+                        <PackageStatus key={pkg.id} userPackage={pkg} />
+                      ))}
                   </div>
                 </div>
               )}

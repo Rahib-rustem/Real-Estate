@@ -82,6 +82,9 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
     );
   }
 
+  // Find pending packages (purchased but not yet activated)
+  const pendingPackages = userPackages.filter(p => p.status === 'pending');
+
   return (
     <div className="space-y-6">
       {/* Active Package Status */}
@@ -89,6 +92,22 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
         <div>
           <h2 className="text-xl font-bold text-gray-900 mb-4">Aktiv Paket</h2>
           <PackageStatus userPackage={activePackage} />
+        </div>
+      )}
+
+      {/* Pending Packages (purchased but waiting for activation) */}
+      {pendingPackages.length > 0 && !activePackage && (
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 mb-4">Gözləyən Paketlər</h2>
+          <Alert variant="warning" className="mb-4">
+            <div className="font-medium">Paketiniz aktivləşdirilməyi gözləyir</div>
+            <div className="text-sm mt-1">
+              Paketin aktivləşdirilməsi üçün biznes səhifənizi (agentlik/kompleks) dərc etməlisiniz.
+            </div>
+          </Alert>
+          {pendingPackages.map((pkg) => (
+            <PackageStatus key={pkg.id} userPackage={pkg} />
+          ))}
         </div>
       )}
 

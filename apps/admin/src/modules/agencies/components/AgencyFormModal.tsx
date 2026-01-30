@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Agency } from '@apartments/shared';
-import type { CreateAgencyDto, UpdateAgencyDto } from '../../../lib/api';
+import type { CreateAgencyDto, UpdateAgencyDto, BusinessApplication } from '../../../lib/api';
+import { getUnlinkedApplications, linkApplicationToEntity, setEntityStatus } from '../../../lib/api';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Modal, Input, Button, Checkbox, SaveIcon } from '../../../shared/components';
+import { useToast } from '../../../shared/contexts/ToastContext';
+import { Modal, Input, Button, Checkbox, SaveIcon, Select } from '../../../shared/components';
 
 interface AgencyFormModalProps {
   agency: Agency | null;
@@ -12,6 +14,7 @@ interface AgencyFormModalProps {
 
 export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalProps) {
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [formData, setFormData] = useState<CreateAgencyDto & { isActive?: boolean }>({
     name: agency?.name || '',
     description: agency?.description || '',
@@ -22,6 +25,44 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
     isActive: agency?.isActive ?? true,
   });
   const [loading, setLoading] = useState(false);
+  const [unlinkedApplications, setUnlinkedApplications] = useState<BusinessApplication[]>([]);
+  const [selectedApplicationId, setSelectedApplicationId] = useState<string>('');
+  const [linkingApplication, setLinkingApplication] = useState(false);
+
+  // Load unlinked applications for linking (only when editing)
+  useEffect(() => {
+    if (agency?.id) {
+      loadUnlinkedApplications();
+    }
+  }, [agency?.id]);
+
+  async function loadUnlinkedApplications() {
+    try {
+      const apps = await getUnlinkedApplications();
+      // Filter to only show agency type applications
+      setUnlinkedApplications(apps.filter(app => app.serviceType === 'agency'));
+    } catch (err) {
+      console.error('Error loading unlinked applications:', err);
+    }
+  }
+
+  async function handleLinkApplication() {
+    if (!agency?.id || !selectedApplicationId) return;
+
+    try {
+      setLinkingApplication(true);
+      await linkApplicationToEntity(selectedApplicationId, agency.id);
+      // Set entity status to pending_review so user can review and publish
+      await setEntityStatus('agency', agency.id, 'pending_review');
+      showToast('Müraciət agentliyə bağlandı. İstifadəçi indi səhifəni nəzərdən keçirib dərc edə bilər.', 'success');
+      setSelectedApplicationId('');
+      await loadUnlinkedApplications();
+    } catch (err: any) {
+      showToast(err.message || 'Müraciət bağlana bilmədi', 'error');
+    } finally {
+      setLinkingApplication(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -103,6 +144,51 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
             label={t('admin.activeListings')}
             className="items-center"
           />
+        )}
+
+        {/* Business Application Linking (only for existing agencies) */}
+        {agency?.id && (
+          <div className="border-t border-gray-200 pt-4 mt-4">
+            <h4 className="text-sm font-semibold text-gray-700 mb-3">Biznes müraciətini bağla</h4>
+            <p className="text-xs text-gray-500 mb-3">
+              İstifadəçi biznes müraciəti göndərdikdən sonra, admin onu yaratdığı agentliyə bağlayır.
+              Bağlandıqdan sonra istifadəçi agentlik səhifəsini nəzərdən keçirib dərc edə bilər.
+            </p>
+
+            {unlinkedApplications.length > 0 ? (
+              <div className="space-y-3">
+                <Select
+                  label="Bağlanacaq müraciət"
+                  value={selectedApplicationId}
+                  onChange={(e) => setSelectedApplicationId(e.target.value)}
+                  options={[
+                    { value: '', label: 'Müraciət seçin...' },
+                    ...unlinkedApplications.map(app => ({
+                      value: app.id,
+                      label: `${app.companyName} - ${app.name} (${app.mobileNumber})`,
+                    })),
+                  ]}
+                />
+                {selectedApplicationId && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleLinkApplication}
+                    disabled={linkingApplication}
+                    isLoading={linkingApplication}
+                  >
+                    Müraciəti bağla
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="p-3 bg-gray-50 rounded-lg text-center">
+                <p className="text-sm text-gray-500">
+                  Bağlanacaq agentlik müraciəti yoxdur.
+                </p>
+              </div>
+            )}
+          </div>
         )}
 
         <div className="flex justify-end space-x-3 pt-4">

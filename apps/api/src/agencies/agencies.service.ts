@@ -10,6 +10,7 @@ import {
   AuditModule as AuditModuleEnum,
   AuditAction,
   ActorType,
+  EntityStatus,
 } from '@apartments/database';
 import { AuditLogService } from '../audit/audit-log.service';
 import { Request } from 'express';
@@ -83,7 +84,7 @@ export class AgenciesService {
     const whereClause = includeInactive ? '' : 'WHERE a.is_active = true';
 
     const agenciesData = await this.agenciesRepository.manager.query(`
-      SELECT 
+      SELECT
         a.id,
         a.name,
         a.description,
@@ -92,6 +93,8 @@ export class AgenciesService {
         a.address,
         a.working_hours as "workingHours",
         a.is_active as "isActive",
+        a.owner_id as "ownerId",
+        a.entity_status as "entityStatus",
         a.created_at as "createdAt",
         a.updated_at as "updatedAt"
       FROM agencies a
@@ -134,6 +137,8 @@ export class AgenciesService {
         address: agencyRow.address,
         workingHours: agencyRow.workingHours,
         isActive: agencyRow.isActive,
+        ownerId: agencyRow.ownerId,
+        entityStatus: agencyRow.entityStatus,
         createdAt: agencyRow.createdAt,
         updatedAt: agencyRow.updatedAt,
         members: membersData
@@ -173,6 +178,8 @@ export class AgenciesService {
         a.address,
         a.working_hours as "workingHours",
         a.is_active as "isActive",
+        a.owner_id as "ownerId",
+        a.entity_status as "entityStatus",
         a.created_at as "createdAt",
         a.updated_at as "updatedAt"
       FROM agencies a
@@ -217,6 +224,8 @@ export class AgenciesService {
       address: agencyRow.address,
       workingHours: agencyRow.workingHours,
       isActive: agencyRow.isActive,
+      ownerId: agencyRow.ownerId,
+      entityStatus: agencyRow.entityStatus,
       createdAt: agencyRow.createdAt,
       updatedAt: agencyRow.updatedAt,
       members: membersData.map((m: any) => ({
@@ -257,6 +266,15 @@ export class AgenciesService {
     };
 
     Object.assign(agency, dto);
+
+    // Auto-update entityStatus: when admin saves a draft agency that has an owner,
+    // automatically change status to pending_review so user can preview and publish
+    // This eliminates the need for a separate "Hazırdır" button
+    if (agency.ownerId && agency.entityStatus === EntityStatus.DRAFT) {
+      agency.entityStatus = EntityStatus.PENDING_REVIEW;
+      console.log(`[Agency] Auto-updated entityStatus to pending_review for agency ${id} (owner: ${agency.ownerId})`);
+    }
+
     const updatedAgency = await this.agenciesRepository.save(agency);
 
     // Log audit entry
