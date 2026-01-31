@@ -1034,7 +1034,23 @@ export class ListingsService {
       if (filters.city) {
         queryBuilder.andWhere('address.city = :city', { city: filters.city });
       } else if (filters.cities && filters.cities.length > 0) {
-        queryBuilder.andWhere('address.city IN (:...cities)', { cities: filters.cities });
+        const normalizeCity = (value: string) =>
+          value
+            .toLowerCase()
+            .replace(/ə/g, 'e')
+            .replace(/ğ/g, 'g')
+            .replace(/ı/g, 'i')
+            .replace(/ö/g, 'o')
+            .replace(/ü/g, 'u')
+            .replace(/ş/g, 's')
+            .replace(/ç/g, 'c');
+
+        const normalizedCities = filters.cities.map(normalizeCity);
+
+        queryBuilder.andWhere(
+          `translate(lower(address.city), 'əğıöüşç', 'egiousc') IN (:...cities)`,
+          { cities: normalizedCities },
+        );
       }
 
       // Filter by district
@@ -2290,4 +2306,3 @@ export class ListingsService {
     }
   }
 }
-

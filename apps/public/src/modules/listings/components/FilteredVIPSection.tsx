@@ -76,17 +76,20 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
           }
         }
 
-        // bina.az behavior: Randomize/rotate the listings shown
-        // This ensures different listings appear on each page reload
-        // Shuffle array using Fisher-Yates algorithm
-        const shuffled = [...allListings];
-        for (let i = shuffled.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-        }
+        let selectedListings: ListingResponse[] = allListings;
 
-        // Take first 8 listings from shuffled array
-        const selectedListings = shuffled.slice(0, 8);
+        if (allListings.length > 8) {
+          // bina.az behavior: Randomize/rotate the listings shown when there are many
+          // Shuffle array using Fisher-Yates algorithm
+          const shuffled = [...allListings];
+          for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+          }
+
+          // Take first 8 listings from shuffled array
+          selectedListings = shuffled.slice(0, 8);
+        }
 
         setListings(selectedListings);
         

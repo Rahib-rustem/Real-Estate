@@ -83,7 +83,7 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
         sortBy: sort.sortBy,
         sortOrder: sort.sortOrder,
         limit: 20,
-        skipPromotionPriority: true, // bina.az: Mix all types together, no priority ordering
+        skipPromotionPriority: false, // Ensure Irəli çək listings surface to the top in filtered views
         excludeListingIds: vipSectionListingIds.length > 0 ? vipSectionListingIds : undefined, // Exclude VIP section listings
         onlyRecentlyPromoted: true, // Only show promoted listings that were recently promoted (last 30 days)
         recentlyPromotedDays: 30, // Show promotions from last 30 days

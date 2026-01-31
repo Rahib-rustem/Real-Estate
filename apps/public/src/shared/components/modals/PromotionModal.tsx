@@ -34,7 +34,7 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
           { id: 'highlight-10', label: '10 dəfə (24 saatdan bir)', price: 15, oldPrice: 30 },
         ],
       },
-      FEATURED: {
+      TOP_PLACEMENT: {
         title: 'VIP et',
         description:
           'Elan VIP bölməsində və Yeni tikili almaq elanlarının axtarış nəticələrinin içində təsadüfi qaydada göstəriləcək.',
@@ -51,7 +51,7 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
           { id: 'vip-30', label: '30 gün', price: 35, oldPrice: 150 },
         ],
       },
-      TOP_PLACEMENT: {
+      FEATURED: {
         title: 'Premium et',
         description:
           'Elan əsas səhifədə göstəriləcək və xidmətin aktivlik müddətinin sonunadək orada qalacaq.',
@@ -153,8 +153,8 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
 
   const promotionTypes = [
     { key: 'HIGHLIGHT' },
-    { key: 'FEATURED' },
     { key: 'TOP_PLACEMENT' },
+    { key: 'FEATURED' },
   ];
 
   const selectedConfig = selectedType ? promotionCatalog[selectedType as keyof typeof promotionCatalog] : null;

@@ -41,6 +41,7 @@ export type RentalType = 'long_term' | 'daily' | null;
 
 export interface CreateListingFormData extends CreateListingDto {
   propertyCategory?: PropertyCategory;
+  commercialType?: 'office' | 'garage' | 'object';
   district?: string;
   roomCount?: number;
   area?: number;
@@ -63,4 +64,3 @@ export interface LocationState {
   lat: number;
   lng: number;
 }
-

@@ -49,9 +49,14 @@ export const useLocations = (
           // Set Bakı as default city - use city NAME, not ID
           setBakuCityId(baku.id);
           setSelectedCities([baku]);
-          // Only update filter if URL hasn't been parsed yet (to prevent duplicate requests)
-          // If URL is already parsed and pathname starts with /baki/, cities are already set
-          if (!urlParsed || !pathname?.startsWith('/baki/')) {
+          const firstSegment = pathname?.split('/').filter(Boolean)[0];
+          const isExplicitCityInPath =
+            firstSegment && firstSegment !== 'baki' && firstSegment !== 'baku';
+          const hasSelectedCity = (filter.cities || []).length > 0;
+
+          // Only update filter if URL hasn't been parsed yet AND no explicit city is in the path
+          // This prevents briefly showing the correct city and then overriding it with Bakı
+          if (!urlParsed && !isExplicitCityInPath && !hasSelectedCity) {
             // Clean any existing UUIDs and set Bakı name (not ID)
             // Only set Bakı if no city is already selected (to allow user to select different city)
             setFilter(prev => {
@@ -90,4 +95,3 @@ export const useLocations = (
     landmarks,
   };
 };
-

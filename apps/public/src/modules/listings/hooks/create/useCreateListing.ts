@@ -230,7 +230,19 @@ export function useCreateListing() {
   const handleCategorySelect = (category: PropertyCategory, displayName: string) => {
     setSelectedCategory(category);
     setSelectedCategoryDisplay(displayName);
-    setFormData((prev) => ({ ...prev, propertyCategory: category }));
+    const commercialType =
+      category === PropertyCategory.COMMERCIAL
+        ? displayName === 'Qaraj'
+          ? 'garage'
+          : displayName === 'Obyekt'
+            ? 'object'
+            : 'office'
+        : undefined;
+    setFormData((prev) => ({
+      ...prev,
+      propertyCategory: category,
+      commercialType,
+    }));
     setCurrentStep(3);
   };
 
@@ -853,4 +865,3 @@ export function useCreateListing() {
     handleRemoveImage,
   };
 }
-

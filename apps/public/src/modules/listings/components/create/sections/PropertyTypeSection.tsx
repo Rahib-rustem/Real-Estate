@@ -68,9 +68,19 @@ export function PropertyTypeSection({
             return;
           }
           
+          const commercialType =
+            category === PropertyCategory.COMMERCIAL
+              ? displayName === 'Qaraj'
+                ? 'garage'
+                : displayName === 'Obyekt'
+                  ? 'object'
+                  : 'office'
+              : undefined;
+
           setFormData((prev) => ({
             ...prev,
             propertyCategory: category,
+            commercialType,
           }));
           setSelectedCategory(category);
           setSelectedCategoryDisplay(displayName);
@@ -80,4 +90,3 @@ export function PropertyTypeSection({
     </div>
   );
 }
-

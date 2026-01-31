@@ -106,7 +106,7 @@ export function PropertyDetailsSection({
                 : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4'
         }`}>
           {/* Room Count */}
-          {!isSimplifiedForm && !isOfficeForm && !isObjectForm && (
+          {!isSimplifiedForm && !isObjectForm && (
             <div data-field-error="roomCount">
               <Input
                 type="number"
@@ -277,4 +277,3 @@ export function PropertyDetailsSection({
     </div>
   );
 }
-

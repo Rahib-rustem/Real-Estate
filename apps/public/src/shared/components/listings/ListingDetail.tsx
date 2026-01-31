@@ -22,12 +22,17 @@ const formatPrice = (price: number): string => {
 };
 
 // Helper function to get property category name in Azerbaijani
-const getCategoryName = (category?: PropertyCategory): string => {
+const getCategoryName = (category?: PropertyCategory, commercialType?: string): string => {
+  if (category === PropertyCategory.COMMERCIAL) {
+    if (commercialType === 'garage') return 'Qaraj';
+    if (commercialType === 'object') return 'Obyekt';
+    return 'Ofis';
+  }
+
   const categoryNames: Record<string, string> = {
     [PropertyCategory.APARTMENTS]: 'Mənzil',
     [PropertyCategory.HOUSES]: 'Həyət evi/Bağ evi',
     [PropertyCategory.NEW_CONSTRUCTION]: 'Yeni tikili',
-    [PropertyCategory.COMMERCIAL]: 'Ofis',
     [PropertyCategory.LAND]: 'Torpaq',
   };
   return categoryNames[category || ''] || 'Mənzil';
@@ -170,7 +175,10 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     ? `${propertyDetails.roomCount || ''} otaqlı yeni tikili`.trim()
     : currentListing.propertyCategory === PropertyCategory.APARTMENTS
     ? `${propertyDetails.roomCount || ''} otaqlı köhnə tikili`.trim()
-    : `${propertyDetails.roomCount || ''} otaqlı ${getCategoryName(currentListing.propertyCategory)}`.trim();
+    : `${propertyDetails.roomCount || ''} otaqlı ${getCategoryName(
+        currentListing.propertyCategory,
+        propertyDetails.commercialType,
+      )}`.trim();
 
   // Build title (safe: address may be null for removed/invalid listings)
   const titleText = currentListing.listingType === ListingType.SALE ? 'Satılır' : 'Kirayə verilir';
@@ -306,7 +314,9 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                 <tbody className="divide-y divide-gray-200">
                   <tr>
                     <td className="px-6 py-4 text-sm font-medium text-gray-900 w-1/3">Kateqoriya</td>
-                    <td className="px-6 py-4 text-sm text-gray-700">{getCategoryName(currentListing.propertyCategory)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-700">
+                      {getCategoryName(currentListing.propertyCategory, propertyDetails.commercialType)}
+                    </td>
                   </tr>
                   {currentListing.propertyCategory === PropertyCategory.HOUSES && propertyDetails.landAreaSot && (
                     <tr>
@@ -729,9 +739,9 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     <span className="text-xs text-gray-600">₼3-dən</span>
                   </button>
 
-                  {/* VIP et (FEATURED) */}
+                  {/* VIP et (TOP_PLACEMENT) */}
                   <button
-                    onClick={() => isMyListing && currentListing.status === ListingStatus.PUBLISHED ? setPromotionModalType('FEATURED') : null}
+                    onClick={() => isMyListing && currentListing.status === ListingStatus.PUBLISHED ? setPromotionModalType('TOP_PLACEMENT') : null}
                     disabled={!isMyListing || currentListing.status !== ListingStatus.PUBLISHED}
                     className={`w-full flex items-center justify-between px-4 py-2 border rounded-lg transition-all ${
                       isMyListing && currentListing.status === ListingStatus.PUBLISHED
@@ -746,9 +756,9 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     <span className="text-xs text-gray-600">₼5-dən</span>
                   </button>
 
-                  {/* Premium (TOP_PLACEMENT) */}
+                  {/* Premium (FEATURED) */}
                   <button
-                    onClick={() => isMyListing && currentListing.status === ListingStatus.PUBLISHED ? setPromotionModalType('TOP_PLACEMENT') : null}
+                    onClick={() => isMyListing && currentListing.status === ListingStatus.PUBLISHED ? setPromotionModalType('FEATURED') : null}
                     disabled={!isMyListing || currentListing.status !== ListingStatus.PUBLISHED}
                     className={`w-full flex items-center justify-between px-4 py-2 border rounded-lg transition-all ${
                       isMyListing && currentListing.status === ListingStatus.PUBLISHED
