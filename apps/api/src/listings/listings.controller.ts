@@ -423,4 +423,82 @@ export class ListingsController {
   ) {
     return this.autoBoostService.getBoostStats(promotionId);
   }
+
+  @Get('promotions/my/analytics')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get promotion analytics for the current user' })
+  async getMyPromotionAnalytics(@CurrentUser() user: Customer | AdminUser) {
+    return this.promotionService.getUserPromotionAnalytics(user.id);
+  }
+
+  @Post('promotions/bulk-calculate')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Calculate total price for bulk promotions' })
+  async calculateBulkPromotionPrice(
+    @CurrentUser() user: Customer | AdminUser,
+    @Body() body: { items: Array<{ listingId: string; type: PromotionType }> },
+  ) {
+    return this.promotionService.calculateBulkPromotionPrice(user.id, body.items);
+  }
+
+  @Post('promotions/bulk-purchase')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Purchase promotions for multiple listings at once' })
+  async bulkPurchasePromotions(
+    @CurrentUser() user: Customer | AdminUser,
+    @Body() body: {
+      items: Array<{ listingId: string; type: PromotionType }>;
+      paymentSource: 'service_balance' | 'personal_balance';
+    },
+  ) {
+    return this.promotionService.bulkPurchasePromotions(
+      user.id,
+      body.items,
+      body.paymentSource,
+    );
+  }
+
+  @Post('promotions/schedule')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Schedule a promotion to start at a future date' })
+  async schedulePromotion(
+    @CurrentUser() user: Customer | AdminUser,
+    @Body() body: {
+      listingId: string;
+      type: PromotionType;
+      scheduledStartDate: string; // ISO date string
+    },
+  ) {
+    const startDate = new Date(body.scheduledStartDate);
+    return this.promotionService.createScheduledPromotion(
+      user.id,
+      body.listingId,
+      body.type,
+      startDate,
+    );
+  }
+
+  @Get('promotions/my/scheduled')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get all scheduled promotions for the current user' })
+  async getMyScheduledPromotions(@CurrentUser() user: Customer | AdminUser) {
+    return this.promotionService.getScheduledPromotions(user.id);
+  }
+
+  @Delete('promotions/scheduled/:id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Cancel a scheduled promotion (refunds payment)' })
+  async cancelScheduledPromotion(
+    @CurrentUser() user: Customer | AdminUser,
+    @Param('id') promotionId: string,
+  ) {
+    await this.promotionService.cancelScheduledPromotion(user.id, promotionId);
+    return { success: true, message: 'Planlaşdırılmış promosiya ləğv edildi' };
+  }
 }

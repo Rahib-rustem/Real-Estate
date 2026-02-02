@@ -142,6 +142,7 @@ export enum PromotionType {
 }
 
 export enum PromotionStatus {
+  SCHEDULED = 'scheduled',
   ACTIVE = 'active',
   INACTIVE = 'inactive',
   EXPIRED = 'expired',
@@ -162,6 +163,27 @@ export interface PromotionMeta {
   budget?: number;
   impressions?: number;
   clicks?: number;
+  // Scheduled/activation tracking
+  scheduledAt?: string;
+  activatedAt?: string;
+  cancelledAt?: string;
+  cancelledBy?: string;
+  // Auto-boost tracking
+  boostCount?: number;
+  lastBoostedAt?: string;
+  boostHistory?: Array<{
+    boostedAt: string;
+    boostNumber: number;
+  }>;
+  // Admin features
+  isAdminGift?: boolean;
+  grantedBy?: string;
+  // Expiry notification tracking
+  lastExpiryNotificationSent?: string;
+  // Renewal tracking
+  renewedAt?: string;
+  renewedBy?: string;
+  renewalCount?: number;
 }
 
 // Role & Permission types

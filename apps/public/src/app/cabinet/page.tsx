@@ -227,6 +227,8 @@ export default function CabinetPage() {
             }}
             loadListings={loadListings}
             onGoToAddBalance={() => setShowTopUpModal(true)}
+            entityType={businessEntity?.type}
+            entityId={businessEntity?.id}
           />
         )}
 

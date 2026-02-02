@@ -1231,6 +1231,8 @@ export interface UserPackage {
   paymentRef?: string;
   activatedAt?: string;
   expiredAt?: string;
+  autoRenew?: boolean;
+  autoRenewFailedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -1308,6 +1310,73 @@ export async function getActivePackage(
   }
 }
 
+// Toggle auto-renewal for a package (authenticated)
+export async function togglePackageAutoRenewal(
+  packageId: string,
+  autoRenew: boolean
+): Promise<UserPackage> {
+  const response = await api.patch(`/packages/my-packages/${packageId}/auto-renew`, {
+    autoRenew,
+  });
+  return response.data;
+}
+
+// Package upgrade types
+export interface ProRatedCredit {
+  daysRemaining: number;
+  totalDays: number;
+  percentRemaining: number;
+  creditAmount: number;
+  serviceBalanceCredit: number;
+  listingBalanceCredit: number;
+}
+
+export interface UpgradeOption {
+  package: Package;
+  originalPrice: number;
+  upgradePrice: number;
+  savings: number;
+}
+
+export interface PackageUpgradeOptions {
+  currentPackage: UserPackage;
+  proRatedCredit: ProRatedCredit;
+  upgradeOptions: UpgradeOption[];
+}
+
+// Get upgrade options for a package (authenticated)
+export async function getPackageUpgradeOptions(
+  packageId: string
+): Promise<PackageUpgradeOptions> {
+  const response = await api.get(`/packages/my-packages/${packageId}/upgrade-options`);
+  return response.data;
+}
+
+// Upgrade package to a higher tier (authenticated)
+export async function upgradePackage(
+  currentPackageId: string,
+  newPackageId: string
+): Promise<UserPackage> {
+  const response = await api.post(`/packages/my-packages/${currentPackageId}/upgrade`, {
+    newPackageId,
+  });
+  return response.data;
+}
+
+// Top up service balance directly (deducts from personal account)
+export async function topUpServiceBalance(
+  entityType: 'residential_complex' | 'agency',
+  entityId: string,
+  amount: number
+): Promise<ServiceBalance> {
+  const response = await api.post('/packages/balance/service/top-up', {
+    entityType,
+    entityId,
+    amount,
+  });
+  return response.data;
+}
+
 // Get service balance (authenticated)
 export async function getServiceBalance(
   entityType: 'residential_complex' | 'agency',
@@ -1322,6 +1391,24 @@ export async function getServiceBalance(
 // Get listing balance (authenticated, for agencies)
 export async function getListingBalance(agencyId: string): Promise<ListingBalance> {
   const response = await api.get('/packages/balance/listing', {
+    params: { agencyId },
+  });
+  return response.data;
+}
+
+// Listing quota status with warning level (for agencies)
+export interface ListingQuotaStatus {
+  quota: number;
+  used: number;
+  remaining: number;
+  percentUsed: number;
+  warningLevel: 'normal' | 'warning' | 'critical' | 'exhausted' | 'unlimited';
+  message?: string;
+  messageAz?: string;
+}
+
+export async function getListingQuotaStatus(agencyId: string): Promise<ListingQuotaStatus> {
+  const response = await api.get('/packages/balance/listing/status', {
     params: { agencyId },
   });
   return response.data;
@@ -1393,6 +1480,32 @@ export async function getPersonalAccountTransactions(
 // Complete transaction (authenticated, after payment confirmation)
 export async function completePersonalAccountTransaction(transactionId: string): Promise<PersonalAccountTransaction> {
   const response = await api.post(`/personal-account/transactions/${transactionId}/complete`);
+  return response.data;
+}
+
+// Receipt/invoice data structure
+export interface TransactionReceipt {
+  receiptNumber: string;
+  transactionId: string;
+  date: string;
+  time: string;
+  type: string;
+  typeAz: string;
+  amount: number;
+  status: string;
+  statusAz: string;
+  paymentMethod?: string;
+  paymentMethodAz?: string;
+  description?: string;
+  userName?: string;
+  userPhone?: string;
+  userEmail?: string;
+  html?: string;
+}
+
+// Get receipt for a transaction (authenticated)
+export async function getTransactionReceipt(transactionId: string): Promise<TransactionReceipt> {
+  const response = await api.get(`/personal-account/transactions/${transactionId}/receipt`);
   return response.data;
 }
 
@@ -1479,3 +1592,168 @@ export async function getEntityStatusHistory(): Promise<{ events: EntityStatusEv
 
 // REMOVED: Health check on page load - was causing pending requests
 // Health check is now only called explicitly when needed
+
+// ============================================
+// USER PROMOTIONS API
+// ============================================
+
+// Extended Promotion interface with listing info
+export interface UserPromotion extends Promotion {
+  listing?: {
+    id: string;
+    title: string;
+    images?: string[];
+    price?: number;
+    location?: { city?: string; district?: string };
+  };
+  daysRemaining?: number;
+}
+
+// Get user's promotions across all listings
+export async function getMyPromotions(status?: 'active' | 'inactive' | 'expired'): Promise<UserPromotion[]> {
+  const response = await api.get('/listings/my/promotions', { params: status ? { status } : {} });
+  // Add daysRemaining calculation
+  const promotions = response.data || [];
+  return promotions.map((p: UserPromotion) => ({
+    ...p,
+    daysRemaining: p.endAt ? Math.max(0, Math.ceil((new Date(p.endAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 0,
+  }));
+}
+
+// Get promotion pricing for a specific listing (with package discount applied)
+export interface PromotionPricingWithDiscount {
+  type: string;
+  basePrice: number;
+  discount: number;
+  finalPrice: number;
+}
+
+export async function getPromotionPricingForListing(listingId: string): Promise<PromotionPricingWithDiscount[]> {
+  const response = await api.get(`/listings/${listingId}/promotions/pricing`);
+  return response.data;
+}
+
+// Renew a promotion
+export async function renewPromotion(
+  listingId: string,
+  type: string,
+): Promise<{ promotion?: Promotion; paidWithServiceBalance?: boolean; transactionId?: string }> {
+  const response = await api.post(`/listings/${listingId}/promotions/renew`, { type });
+  return response.data;
+}
+
+// Promotion analytics types
+export interface PromotionAnalytics {
+  totalPromotions: number;
+  activePromotions: number;
+  expiredPromotions: number;
+  totalSpent: number;
+  totalImpressions: number;
+  totalClicks: number;
+  averageCTR: number;
+  byType: Record<string, { count: number; impressions: number; clicks: number; spent: number }>;
+  recentPerformance: Array<{ date: string; impressions: number; clicks: number }>;
+}
+
+// Get promotion analytics
+export async function getMyPromotionAnalytics(): Promise<PromotionAnalytics> {
+  const response = await api.get('/listings/promotions/my/analytics');
+  return response.data;
+}
+
+// Bulk promotion types
+export interface BulkPromotionItem {
+  listingId: string;
+  type: 'highlight' | 'featured' | 'top_placement';
+}
+
+export interface BulkPromotionPriceResult {
+  items: Array<{
+    listingId: string;
+    type: string;
+    basePrice: number;
+    discount: number;
+    finalPrice: number;
+  }>;
+  totalBasePrice: number;
+  totalDiscount: number;
+  totalFinalPrice: number;
+}
+
+export interface BulkPromotionResult {
+  successful: Promotion[];
+  failed: Array<{
+    listingId: string;
+    type: string;
+    error: string;
+  }>;
+}
+
+// Calculate bulk promotion prices
+export async function calculateBulkPromotionPrice(
+  items: BulkPromotionItem[],
+): Promise<BulkPromotionPriceResult> {
+  const response = await api.post('/listings/promotions/bulk-calculate', { items });
+  return response.data;
+}
+
+// Purchase promotions in bulk
+export async function bulkPurchasePromotions(
+  items: BulkPromotionItem[],
+  paymentSource: 'service_balance' | 'personal_balance',
+): Promise<BulkPromotionResult> {
+  const response = await api.post('/listings/promotions/bulk-purchase', {
+    items,
+    paymentSource,
+  });
+  return response.data;
+}
+
+// Scheduled promotion types
+export interface ScheduledPromotion extends Promotion {
+  meta?: {
+    budget?: number;
+    impressions?: number;
+    clicks?: number;
+    scheduledAt?: string;
+    activatedAt?: string;
+    cancelledAt?: string;
+    cancelledBy?: string;
+  };
+}
+
+// Schedule a promotion to start at a future date
+export async function schedulePromotion(
+  listingId: string,
+  type: 'highlight' | 'featured' | 'top_placement',
+  scheduledStartDate: Date,
+): Promise<ScheduledPromotion> {
+  const response = await api.post('/listings/promotions/schedule', {
+    listingId,
+    type,
+    scheduledStartDate: scheduledStartDate.toISOString(),
+  });
+  return response.data;
+}
+
+// Get all scheduled promotions for the current user
+export async function getMyScheduledPromotions(): Promise<ScheduledPromotion[]> {
+  const response = await api.get('/listings/promotions/my/scheduled');
+  return response.data;
+}
+
+// Cancel a scheduled promotion (refunds payment)
+export async function cancelScheduledPromotion(
+  promotionId: string,
+): Promise<{ success: boolean; message: string }> {
+  const response = await api.delete(`/listings/promotions/scheduled/${promotionId}`);
+  return response.data;
+}
+
+// Get my listings (for promotion selection)
+export async function getMyListingsForPromotion(): Promise<ListingResponse[]> {
+  const response = await api.get('/listings/my');
+  // Filter to only published listings
+  const listings = response.data?.data || response.data || [];
+  return listings.filter((l: ListingResponse) => l.status === 'published');
+}

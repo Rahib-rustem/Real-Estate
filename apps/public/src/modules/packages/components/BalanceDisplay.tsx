@@ -1,7 +1,10 @@
 'use client';
 
-import { ServiceBalance, ListingBalance } from '@/shared/libs/api';
-import { Card, Loading } from '@/design-system';
+import { useState } from 'react';
+import { ServiceBalance, ListingBalance, topUpServiceBalance } from '@/shared/libs/api';
+import { Card, Loading, Button, Modal } from '@/design-system';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { usePersonalAccount } from '../hooks/usePersonalAccount';
 
 // Using simple SVG icons instead of lucide-react
 const WalletIcon = () => (
@@ -16,13 +19,48 @@ const FileTextIcon = () => (
   </svg>
 );
 
+// Plus icon
+const PlusIcon = () => (
+  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+  </svg>
+);
+
 interface BalanceDisplayProps {
   serviceBalance?: ServiceBalance | null;
   listingBalance?: ListingBalance | null;
   loading?: boolean;
+  entityType?: 'residential_complex' | 'agency';
+  entityId?: string;
+  onBalanceUpdated?: () => void;
 }
 
-export function BalanceDisplay({ serviceBalance, listingBalance, loading }: BalanceDisplayProps) {
+export function BalanceDisplay({ serviceBalance, listingBalance, loading, entityType, entityId, onBalanceUpdated }: BalanceDisplayProps) {
+  const { showToast } = useToast();
+  const { account } = usePersonalAccount();
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const [topUpAmount, setTopUpAmount] = useState(10);
+  const [isTopUpLoading, setIsTopUpLoading] = useState(false);
+
+  const personalBalance = account ? Number(account.balance) : 0;
+  const canTopUp = entityType && entityId && personalBalance > 0;
+
+  const handleTopUp = async () => {
+    if (!entityType || !entityId) return;
+
+    try {
+      setIsTopUpLoading(true);
+      await topUpServiceBalance(entityType, entityId, topUpAmount);
+      showToast(`Xidmət balansı ${topUpAmount} AZN artırıldı`, 'success');
+      setShowTopUpModal(false);
+      setTopUpAmount(10);
+      onBalanceUpdated?.();
+    } catch (error: any) {
+      showToast(error.message || 'Xəta baş verdi', 'error');
+    } finally {
+      setIsTopUpLoading(false);
+    }
+  };
   if (loading) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -44,7 +82,7 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading }: Bala
         <Card className="p-6 bg-gradient-to-br from-blue-50 to-blue-100">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-500 rounded-lg">
+              <div className="p-2 bg-blue-500 rounded-lg text-white">
                 <WalletIcon />
               </div>
               <div>
@@ -52,6 +90,17 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading }: Bala
                 <p className="text-xs text-gray-500">Promosiyalar üçün</p>
               </div>
             </div>
+            {canTopUp && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowTopUpModal(true)}
+                className="text-xs"
+              >
+                <PlusIcon />
+                <span className="ml-1">Artır</span>
+              </Button>
+            )}
           </div>
           <div className="text-3xl font-bold text-gray-900">
             {serviceBalance ? parseFloat(serviceBalance.balance).toFixed(2) : '0.00'} ₼
@@ -101,6 +150,76 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading }: Bala
           )}
         </Card>
       )}
+
+      {/* Service Balance Top-up Modal */}
+      <Modal
+        isOpen={showTopUpModal}
+        onClose={() => setShowTopUpModal(false)}
+        title="Xidmət balansını artır"
+      >
+        <div className="space-y-4">
+          <div className="p-4 bg-blue-50 rounded-lg">
+            <p className="text-sm text-gray-600 mb-2">Şəxsi hesab balansınız:</p>
+            <p className="text-2xl font-bold text-blue-600">{personalBalance.toFixed(2)} ₼</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Artırılacaq məbləğ (AZN)
+            </label>
+            <div className="flex flex-wrap gap-2 mb-3">
+              {[5, 10, 20, 50, 100].map((amount) => (
+                <button
+                  key={amount}
+                  onClick={() => setTopUpAmount(amount)}
+                  disabled={amount > personalBalance}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    topUpAmount === amount
+                      ? 'bg-blue-600 text-white'
+                      : amount > personalBalance
+                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  {amount} ₼
+                </button>
+              ))}
+            </div>
+            <input
+              type="number"
+              min="1"
+              max={personalBalance}
+              value={topUpAmount}
+              onChange={(e) => setTopUpAmount(Math.min(Number(e.target.value), personalBalance))}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          {topUpAmount > personalBalance && (
+            <p className="text-sm text-red-600">
+              Kifayət qədər balans yoxdur. Əvvəlcə şəxsi hesabınızı artırın.
+            </p>
+          )}
+
+          <div className="flex gap-3">
+            <Button
+              variant="primary"
+              onClick={handleTopUp}
+              disabled={isTopUpLoading || topUpAmount <= 0 || topUpAmount > personalBalance}
+              className="flex-1"
+            >
+              {isTopUpLoading ? 'Gözləyin...' : `${topUpAmount} ₼ artır`}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setShowTopUpModal(false)}
+              disabled={isTopUpLoading}
+            >
+              Ləğv et
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

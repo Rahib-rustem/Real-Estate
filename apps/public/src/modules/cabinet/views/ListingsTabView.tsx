@@ -7,6 +7,7 @@ import { ListingCard } from '@/shared/components/listings';
 import type { ListingResponse } from '@apartments/shared';
 import { ListingStatus } from '@apartments/shared';
 import { ListingsSkeleton } from '../components/ListingsSkeleton';
+import { PromotionPurchaseModal } from '@/modules/packages/components/PromotionPurchaseModal';
 
 interface ListingsTabViewProps {
   statusFilter: string;
@@ -23,6 +24,9 @@ interface ListingsTabViewProps {
   loadListings?: () => void;
   /** Call to open "Şəxsi hesabın balansını artır" (top-up) modal */
   onGoToAddBalance?: () => void;
+  /** Entity info for promotions (optional - if user has business entity) */
+  entityType?: 'residential_complex' | 'agency';
+  entityId?: string;
 }
 
 export function ListingsTabView({
@@ -39,8 +43,23 @@ export function ListingsTabView({
   onPayForListing,
   loadListings,
   onGoToAddBalance,
+  entityType,
+  entityId,
 }: ListingsTabViewProps) {
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [showPromotionModal, setShowPromotionModal] = useState(false);
+  const [selectedListingForPromotion, setSelectedListingForPromotion] = useState<ListingResponse | null>(null);
+
+  const handleOpenPromotionModal = (listing: ListingResponse) => {
+    setSelectedListingForPromotion(listing);
+    setShowPromotionModal(true);
+  };
+
+  const handlePromotionSuccess = () => {
+    setShowPromotionModal(false);
+    setSelectedListingForPromotion(null);
+    loadListings?.();
+  };
 
   const handlePay = async (listingId: string) => {
     if (!onPayForListing) return;
@@ -174,12 +193,38 @@ export function ListingsTabView({
                       {payingId === listing.id ? '...' : 'Ödəniş et (3 AZN)'}
                     </Button>
                   )}
+                  {listing.status === ListingStatus.PUBLISHED && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenPromotionModal(listing)}
+                      className="w-full text-purple-600 border-purple-200 hover:bg-purple-50 hover:border-purple-300"
+                    >
+                      <span className="mr-1">⭐</span> Promosiya et
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         )}
       </div>
+
+      {/* Promotion Purchase Modal */}
+      {selectedListingForPromotion && (
+        <PromotionPurchaseModal
+          isOpen={showPromotionModal}
+          onClose={() => {
+            setShowPromotionModal(false);
+            setSelectedListingForPromotion(null);
+          }}
+          listing={selectedListingForPromotion}
+          entityType={entityType}
+          entityId={entityId}
+          onSuccess={handlePromotionSuccess}
+        />
+      )}
     </div>
   );
 }

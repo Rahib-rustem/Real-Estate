@@ -281,6 +281,218 @@ export class PromotionService {
   }
 
   /**
+   * Create a scheduled promotion for a listing
+   * The promotion will automatically activate at the scheduled time
+   */
+  async createScheduledPromotion(
+    userId: string,
+    listingId: string,
+    type: PromotionType,
+    scheduledStartDate: Date,
+    paymentRef?: string,
+  ): Promise<Promotion> {
+    const logger = new Logger('PromotionService');
+
+    // Validate scheduled date is in the future
+    const now = new Date();
+    if (scheduledStartDate <= now) {
+      throw new BadRequestException({
+        message: 'Scheduled date must be in the future',
+        messageAz: 'Planlaşdırılmış tarix gələcəkdə olmalıdır',
+      });
+    }
+
+    // Verify listing ownership
+    const listing = await this.listingRepository.findOne({
+      where: { id: listingId },
+    });
+
+    if (!listing) {
+      throw new BadRequestException('Listing not found');
+    }
+
+    if (listing.ownerId !== userId) {
+      throw new ForbiddenException('You can only promote your own listings');
+    }
+
+    // Check for conflicting scheduled or active promotion
+    const existingPromotion = await this.promotionRepository.findOne({
+      where: [
+        {
+          listingId,
+          type,
+          status: PromotionStatus.ACTIVE,
+          endAt: MoreThan(scheduledStartDate),
+        },
+        {
+          listingId,
+          type,
+          status: PromotionStatus.SCHEDULED,
+        },
+      ],
+    });
+
+    if (existingPromotion) {
+      if (existingPromotion.status === PromotionStatus.SCHEDULED) {
+        throw new BadRequestException({
+          message: 'This listing already has a scheduled promotion of this type',
+          messageAz: 'Bu elanın artıq bu növ planlaşdırılmış promosiyası var',
+        });
+      } else {
+        throw new BadRequestException({
+          message: 'This listing has an active promotion that conflicts with the scheduled date',
+          messageAz: 'Bu elanın planlaşdırılmış tarixlə konflikti olan aktiv promosiyası var',
+        });
+      }
+    }
+
+    // Calculate dates and price
+    const pricing = PROMOTION_PRICING[type];
+    const endAt = new Date(scheduledStartDate);
+    endAt.setDate(endAt.getDate() + pricing.durationDays);
+
+    // Resolve payment details and deduct immediately (payment upfront)
+    const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(userId, listingId, type);
+    if (!paymentRef && entityType && entityId && this.balanceService) {
+      await this.balanceService.deductServiceBalance(userId, entityType, entityId, finalPrice);
+    }
+
+    // Create scheduled promotion
+    const promotion = await this.promotionRepository.save({
+      listingId,
+      type,
+      startAt: scheduledStartDate,
+      endAt,
+      status: PromotionStatus.SCHEDULED,
+      paymentRef,
+      meta: {
+        budget: finalPrice,
+        impressions: 0,
+        clicks: 0,
+        scheduledAt: now.toISOString(),
+      },
+    });
+
+    logger.log(`Scheduled promotion ${promotion.id} for listing ${listingId} to start at ${scheduledStartDate}`);
+
+    return promotion;
+  }
+
+  /**
+   * Get user's scheduled promotions
+   */
+  async getScheduledPromotions(userId: string): Promise<Promotion[]> {
+    const listings = await this.listingRepository.find({
+      where: { ownerId: userId },
+      select: ['id'],
+    });
+
+    if (listings.length === 0) return [];
+
+    const listingIds = listings.map((l) => l.id);
+
+    return this.promotionRepository
+      .createQueryBuilder('promotion')
+      .leftJoinAndSelect('promotion.listing', 'listing')
+      .where('promotion.listingId IN (:...listingIds)', { listingIds })
+      .andWhere('promotion.status = :status', { status: PromotionStatus.SCHEDULED })
+      .orderBy('promotion.startAt', 'ASC')
+      .getMany();
+  }
+
+  /**
+   * Cancel a scheduled promotion (refunds payment)
+   */
+  async cancelScheduledPromotion(userId: string, promotionId: string): Promise<void> {
+    const logger = new Logger('PromotionService');
+
+    const promotion = await this.promotionRepository.findOne({
+      where: { id: promotionId },
+      relations: ['listing'],
+    });
+
+    if (!promotion) {
+      throw new BadRequestException('Promotion not found');
+    }
+
+    if (promotion.listing?.ownerId !== userId) {
+      throw new ForbiddenException('You can only cancel your own promotions');
+    }
+
+    if (promotion.status !== PromotionStatus.SCHEDULED) {
+      throw new BadRequestException({
+        message: 'Only scheduled promotions can be cancelled',
+        messageAz: 'Yalnız planlaşdırılmış promosiyalar ləğv edilə bilər',
+      });
+    }
+
+    // Refund to service balance if it was deducted
+    if (promotion.meta?.budget && !promotion.paymentRef && this.balanceService) {
+      const { entityType, entityId } = await this.resolvePromotionPayment(
+        userId,
+        promotion.listingId,
+        promotion.type,
+      );
+      if (entityType && entityId) {
+        await this.balanceService.addServiceBalance(userId, entityType, entityId, promotion.meta.budget);
+        logger.log(`Refunded ${promotion.meta.budget} AZN for cancelled scheduled promotion ${promotionId}`);
+      }
+    }
+
+    // Mark as inactive (cancelled)
+    await this.promotionRepository.update(promotionId, {
+      status: PromotionStatus.INACTIVE,
+      meta: {
+        ...promotion.meta,
+        cancelledAt: new Date().toISOString(),
+        cancelledBy: userId,
+      },
+    });
+
+    logger.log(`Cancelled scheduled promotion ${promotionId}`);
+  }
+
+  /**
+   * Cron job - activate scheduled promotions that are due
+   * Runs every minute to ensure promotions start on time
+   */
+  @Cron('* * * * *') // Every minute
+  async activateScheduledPromotions(): Promise<void> {
+    const logger = new Logger('PromotionService');
+    const now = new Date();
+
+    try {
+      const duePromotions = await this.promotionRepository.find({
+        where: {
+          status: PromotionStatus.SCHEDULED,
+          startAt: LessThan(now),
+        },
+        relations: ['listing'],
+      });
+
+      if (duePromotions.length > 0) {
+        logger.log(`Found ${duePromotions.length} scheduled promotions due for activation`);
+
+        for (const promotion of duePromotions) {
+          await this.promotionRepository.update(promotion.id, {
+            status: PromotionStatus.ACTIVE,
+            meta: {
+              ...promotion.meta,
+              activatedAt: now.toISOString(),
+            },
+          });
+
+          logger.log(`Activated scheduled promotion ${promotion.id} for listing ${promotion.listingId}`);
+        }
+
+        logger.log(`Successfully activated ${duePromotions.length} scheduled promotions`);
+      }
+    } catch (error) {
+      logger.error('Error activating scheduled promotions:', error);
+    }
+  }
+
+  /**
    * Cron job - expire promotions that have ended
    * Runs every 5 minutes to ensure expired promotions are removed quickly
    * This prevents users from seeing expired promotions for up to 59 minutes
@@ -642,5 +854,214 @@ Təşəkkürlər!`,
     type: PromotionType,
   ): Promise<Promotion> {
     return this.createPromotion(userId, listingId, type);
+  }
+
+  /**
+   * Purchase promotions for multiple listings at once (bulk purchase)
+   * Uses service balance first, then personal account balance
+   */
+  async bulkPurchasePromotions(
+    userId: string,
+    items: Array<{ listingId: string; type: PromotionType }>,
+    paymentSource: 'service_balance' | 'personal_balance',
+  ): Promise<{ successful: Promotion[]; failed: Array<{ listingId: string; type: PromotionType; error: string }> }> {
+    const logger = new Logger('PromotionService');
+    const successful: Promotion[] = [];
+    const failed: Array<{ listingId: string; type: PromotionType; error: string }> = [];
+
+    // Validate all listings belong to user first
+    for (const item of items) {
+      const listing = await this.listingRepository.findOne({
+        where: { id: item.listingId },
+      });
+
+      if (!listing) {
+        failed.push({ ...item, error: 'Elan tapılmadı' });
+        continue;
+      }
+
+      if (listing.ownerId !== userId) {
+        failed.push({ ...item, error: 'Yalnız öz elanlarınızı promosiya edə bilərsiniz' });
+        continue;
+      }
+
+      // Check for existing active promotion
+      const existingPromotion = await this.promotionRepository.findOne({
+        where: {
+          listingId: item.listingId,
+          type: item.type,
+          status: PromotionStatus.ACTIVE,
+          endAt: MoreThan(new Date()),
+        },
+      });
+
+      if (existingPromotion) {
+        failed.push({ ...item, error: 'Bu elanın artıq bu növ aktiv promosyonu var' });
+        continue;
+      }
+
+      // Try to purchase
+      try {
+        let promotion: Promotion | null = null;
+
+        if (paymentSource === 'service_balance') {
+          promotion = await this.tryPromoteWithServiceBalance(userId, item.listingId, item.type);
+          if (!promotion) {
+            failed.push({ ...item, error: 'Xidmət balansı kifayət etmir' });
+            continue;
+          }
+        } else {
+          promotion = await this.tryPromoteWithPersonalBalance(userId, item.listingId, item.type);
+          if (!promotion) {
+            failed.push({ ...item, error: 'Şəxsi hesab balansı kifayət etmir' });
+            continue;
+          }
+        }
+
+        successful.push(promotion);
+        logger.log(`Bulk promotion created for listing ${item.listingId}, type ${item.type}`);
+      } catch (error: any) {
+        failed.push({ ...item, error: error.message || 'Xəta baş verdi' });
+      }
+    }
+
+    return { successful, failed };
+  }
+
+  /**
+   * Get promotion analytics for a user
+   * Returns aggregated stats for all user's promotions
+   */
+  async getUserPromotionAnalytics(userId: string): Promise<{
+    totalPromotions: number;
+    activePromotions: number;
+    expiredPromotions: number;
+    totalSpent: number;
+    totalImpressions: number;
+    totalClicks: number;
+    averageCTR: number;
+    byType: Record<string, { count: number; impressions: number; clicks: number; spent: number }>;
+    recentPerformance: Array<{ date: string; impressions: number; clicks: number }>;
+  }> {
+    const listings = await this.listingRepository.find({
+      where: { ownerId: userId },
+      select: ['id'],
+    });
+
+    if (listings.length === 0) {
+      return {
+        totalPromotions: 0,
+        activePromotions: 0,
+        expiredPromotions: 0,
+        totalSpent: 0,
+        totalImpressions: 0,
+        totalClicks: 0,
+        averageCTR: 0,
+        byType: {},
+        recentPerformance: [],
+      };
+    }
+
+    const listingIds = listings.map((l) => l.id);
+    const now = new Date();
+
+    const promotions = await this.promotionRepository
+      .createQueryBuilder('promotion')
+      .where('promotion.listingId IN (:...listingIds)', { listingIds })
+      .getMany();
+
+    let totalImpressions = 0;
+    let totalClicks = 0;
+    let totalSpent = 0;
+    let activeCount = 0;
+    let expiredCount = 0;
+
+    const byType: Record<string, { count: number; impressions: number; clicks: number; spent: number }> = {};
+
+    for (const promo of promotions) {
+      const impressions = promo.meta?.impressions || 0;
+      const clicks = promo.meta?.clicks || 0;
+      const spent = promo.meta?.budget || 0;
+
+      totalImpressions += impressions;
+      totalClicks += clicks;
+      totalSpent += spent;
+
+      if (promo.status === PromotionStatus.ACTIVE && promo.endAt > now) {
+        activeCount++;
+      } else if (promo.status === PromotionStatus.EXPIRED || promo.endAt <= now) {
+        expiredCount++;
+      }
+
+      // Aggregate by type
+      if (!byType[promo.type]) {
+        byType[promo.type] = { count: 0, impressions: 0, clicks: 0, spent: 0 };
+      }
+      byType[promo.type].count++;
+      byType[promo.type].impressions += impressions;
+      byType[promo.type].clicks += clicks;
+      byType[promo.type].spent += spent;
+    }
+
+    const averageCTR = totalImpressions > 0 ? (totalClicks / totalImpressions) * 100 : 0;
+
+    // Generate recent performance (last 7 days placeholder - would need daily tracking for real data)
+    const recentPerformance: Array<{ date: string; impressions: number; clicks: number }> = [];
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      recentPerformance.push({
+        date: date.toISOString().split('T')[0],
+        impressions: Math.round(totalImpressions / 7), // Simplified average
+        clicks: Math.round(totalClicks / 7),
+      });
+    }
+
+    return {
+      totalPromotions: promotions.length,
+      activePromotions: activeCount,
+      expiredPromotions: expiredCount,
+      totalSpent: Math.round(totalSpent * 100) / 100,
+      totalImpressions,
+      totalClicks,
+      averageCTR: Math.round(averageCTR * 100) / 100,
+      byType,
+      recentPerformance,
+    };
+  }
+
+  /**
+   * Calculate total price for bulk promotions
+   */
+  async calculateBulkPromotionPrice(
+    userId: string,
+    items: Array<{ listingId: string; type: PromotionType }>,
+  ): Promise<{
+    items: Array<{ listingId: string; type: PromotionType; basePrice: number; discount: number; finalPrice: number }>;
+    totalBasePrice: number;
+    totalDiscount: number;
+    totalFinalPrice: number;
+  }> {
+    const results: Array<{ listingId: string; type: PromotionType; basePrice: number; discount: number; finalPrice: number }> = [];
+
+    for (const item of items) {
+      const { basePrice, discount, finalPrice } = await this.calculatePromotionPrice(
+        userId,
+        item.listingId,
+        item.type,
+      );
+      results.push({ ...item, basePrice, discount, finalPrice });
+    }
+
+    const totalBasePrice = results.reduce((sum, r) => sum + r.basePrice, 0);
+    const totalFinalPrice = results.reduce((sum, r) => sum + r.finalPrice, 0);
+    const totalDiscount = totalBasePrice - totalFinalPrice;
+
+    return {
+      items: results,
+      totalBasePrice: Math.round(totalBasePrice * 100) / 100,
+      totalDiscount: Math.round(totalDiscount * 100) / 100,
+      totalFinalPrice: Math.round(totalFinalPrice * 100) / 100,
+    };
   }
 }

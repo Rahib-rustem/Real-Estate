@@ -481,6 +481,75 @@ Təşəkkürlər!`,
   }
 
   /**
+   * Send notification when package is about to expire
+   */
+  async sendPackageExpiringNotification(
+    email: string,
+    packageName: string,
+    entityName: string,
+    entityType: 'agency' | 'residential_complex',
+    daysRemaining: number,
+    expiryDate: Date,
+  ): Promise<void> {
+    try {
+      const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const formattedDate = expiryDate.toLocaleDateString('az-AZ', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+
+      const urgencyColor = daysRemaining === 1 ? '#dc2626' : daysRemaining === 3 ? '#f59e0b' : '#2563eb';
+      const urgencyBg = daysRemaining === 1 ? '#fee2e2' : daysRemaining === 3 ? '#fef3c7' : '#dbeafe';
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Paketinizin müddəti bitir - ${daysRemaining} gün qalıb`,
+        body: `Hörmətli istifadəçi,
+
+"${entityName}" üçün "${packageName}" paketinizin müddəti ${daysRemaining} gün sonra (${formattedDate}) bitir.
+
+Paketin bitməsi ilə:
+- Xidmət balansınız sıfırlanacaq
+- Paket endirimləri dayandırılacaq
+${entityType === 'agency' ? '- Elan limiti sıfırlanacaq' : ''}
+
+Paketi yeniləmək üçün: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: ${urgencyColor};">Paketinizin müddəti bitir ⏰</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>"<strong>${entityName}</strong>" (${entityTypeName}) üçün "<strong>${packageName}</strong>" paketinizin müddəti <strong>${daysRemaining} gün</strong> sonra bitir.</p>
+            <div style="background: ${urgencyBg}; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid ${urgencyColor};">
+              <p><strong>Bitmə tarixi:</strong> ${formattedDate}</p>
+              <p><strong>Qalan gün:</strong> ${daysRemaining}</p>
+            </div>
+            <p><strong>Paketin bitməsi ilə:</strong></p>
+            <ul style="margin: 10px 0; padding-left: 20px; color: #6b7280;">
+              <li>Xidmət balansınız sıfırlanacaq</li>
+              <li>Paket endirimləri dayandırılacaq</li>
+              ${entityType === 'agency' ? '<li>Elan limiti sıfırlanacaq</li>' : ''}
+            </ul>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: ${urgencyColor}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Paketi yenilə
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Package expiring notification sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending package expiring notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
    * Send notification when promotion expires
    */
   async sendPromotionExpiredNotification(listingId: string, promotionType: string): Promise<void> {

@@ -56,6 +56,11 @@ export class Promotion {
     budget?: number;
     impressions?: number;
     clicks?: number;
+    // Scheduled/activation tracking
+    scheduledAt?: string;
+    activatedAt?: string;
+    cancelledAt?: string;
+    cancelledBy?: string;
     // Auto-boost tracking
     boostCount?: number;
     lastBoostedAt?: string;
@@ -74,4 +79,3 @@ export class Promotion {
     renewalCount?: number;
   };
 }
-

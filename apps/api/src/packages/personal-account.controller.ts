@@ -138,4 +138,14 @@ export class PersonalAccountController {
   async completeTransaction(@Param('id') id: string) {
     return this.personalAccountService.completeTransaction(id);
   }
+
+  @Get('transactions/:id/receipt')
+  @ApiOperation({ summary: 'Get receipt/invoice for a transaction' })
+  async getReceipt(@CurrentUser() user: Customer, @Param('id') id: string) {
+    const userId = (user as any)?.id;
+    if (!userId) {
+      throw new BadRequestException('User ID is required');
+    }
+    return this.personalAccountService.generateReceipt(id, userId);
+  }
 }

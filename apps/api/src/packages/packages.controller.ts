@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Param,
   UseGuards,
@@ -11,6 +12,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger'
 import { PackagesService } from './packages.service';
 import { UserPackageService } from './user-package.service';
 import { BalanceService } from './balance.service';
+import { PersonalAccountService } from './personal-account.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer } from '@apartments/database';
@@ -24,6 +26,7 @@ export class PackagesController {
     private readonly packagesService: PackagesService,
     private readonly userPackageService: UserPackageService,
     private readonly balanceService: BalanceService,
+    private readonly personalAccountService: PersonalAccountService,
   ) {}
 
   @Get()
@@ -119,5 +122,97 @@ export class PackagesController {
   ) {
     await this.userPackageService.verifyAgencyMembership(user.id, agencyId);
     return this.balanceService.getOrCreateListingBalance(agencyId);
+  }
+
+  @Get('balance/listing/status')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get listing quota status with warning level (for agencies)' })
+  @ApiQuery({ name: 'agencyId', required: true })
+  async getListingQuotaStatus(
+    @CurrentUser() user: Customer,
+    @Query('agencyId') agencyId: string,
+  ) {
+    await this.userPackageService.verifyAgencyMembership(user.id, agencyId);
+    return this.balanceService.getListingQuotaStatus(agencyId);
+  }
+
+  @Patch('my-packages/:id/auto-renew')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Toggle auto-renewal for a package' })
+  async toggleAutoRenewal(
+    @CurrentUser() user: Customer,
+    @Param('id') packageId: string,
+    @Body() dto: { autoRenew: boolean },
+  ) {
+    return this.userPackageService.toggleAutoRenewal(
+      user.id,
+      packageId,
+      dto.autoRenew,
+    );
+  }
+
+  @Post('balance/service/top-up')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Top up service balance directly (deducts from personal account)' })
+  async topUpServiceBalance(
+    @CurrentUser() user: Customer,
+    @Body()
+    dto: {
+      entityType: PackageType;
+      entityId: string;
+      amount: number;
+    },
+  ) {
+    // Verify user has access to the entity
+    if (dto.entityType === PackageType.AGENCY) {
+      await this.userPackageService.verifyAgencyMembership(user.id, dto.entityId);
+    }
+
+    // Deduct from personal account first
+    await this.personalAccountService.deduct(
+      user.id,
+      dto.amount,
+      `Xidmət balansının artırılması - ${dto.amount} AZN`,
+      dto.entityType,
+      dto.entityId,
+    );
+
+    // Then add to service balance
+    return this.balanceService.topUpServiceBalance(
+      user.id,
+      dto.entityType,
+      dto.entityId,
+      dto.amount,
+    );
+  }
+
+  @Get('my-packages/:id/upgrade-options')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get upgrade options for current package with pro-rated pricing' })
+  async getUpgradeOptions(
+    @CurrentUser() user: Customer,
+    @Param('id') packageId: string,
+  ) {
+    return this.userPackageService.getUpgradeOptions(user.id, packageId);
+  }
+
+  @Post('my-packages/:id/upgrade')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Upgrade current package to a higher tier (with pro-rated credit)' })
+  async upgradePackage(
+    @CurrentUser() user: Customer,
+    @Param('id') currentPackageId: string,
+    @Body() dto: { newPackageId: string },
+  ) {
+    return this.userPackageService.upgradePackage(
+      user.id,
+      currentPackageId,
+      dto.newPackageId,
+    );
   }
 }

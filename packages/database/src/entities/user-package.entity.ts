@@ -86,6 +86,12 @@ export class UserPackage {
   @Column({ name: 'expired_at', type: 'timestamptz', nullable: true })
   expiredAt?: Date; // When package was actually expired
 
+  @Column({ name: 'auto_renew', type: 'boolean', default: false })
+  autoRenew: boolean; // If true, package will auto-renew when it expires
+
+  @Column({ name: 'auto_renew_failed_at', type: 'timestamptz', nullable: true })
+  autoRenewFailedAt?: Date; // When auto-renewal last failed (insufficient balance)
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

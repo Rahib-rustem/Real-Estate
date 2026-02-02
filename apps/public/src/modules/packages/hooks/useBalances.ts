@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getServiceBalance, getListingBalance, ServiceBalance, ListingBalance } from '@/shared/libs/api';
+import { getServiceBalance, getListingBalance, getListingQuotaStatus, ServiceBalance, ListingBalance, ListingQuotaStatus } from '@/shared/libs/api';
 
 export function useServiceBalance(
   entityType: 'residential_complex' | 'agency' | undefined,
@@ -11,30 +11,30 @@ export function useServiceBalance(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadBalance() {
-      if (!entityType || !entityId) {
-        setLoading(false);
-        return;
-      }
-
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await getServiceBalance(entityType, entityId);
-        setBalance(data);
-      } catch (err: any) {
-        setError(err.message || 'Failed to load service balance');
-        console.error('Error loading service balance:', err);
-      } finally {
-        setLoading(false);
-      }
+  const loadBalance = async () => {
+    if (!entityType || !entityId) {
+      setLoading(false);
+      return;
     }
 
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getServiceBalance(entityType, entityId);
+      setBalance(data);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load service balance');
+      console.error('Error loading service balance:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     loadBalance();
   }, [entityType, entityId]);
 
-  return { balance, loading, error };
+  return { balance, loading, error, refresh: loadBalance };
 }
 
 export function useListingBalance(agencyId: string | undefined) {
@@ -66,4 +66,35 @@ export function useListingBalance(agencyId: string | undefined) {
   }, [agencyId]);
 
   return { balance, loading, error };
+}
+
+export function useListingQuotaStatus(agencyId: string | undefined) {
+  const [status, setStatus] = useState<ListingQuotaStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadStatus = async () => {
+    if (!agencyId) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getListingQuotaStatus(agencyId);
+      setStatus(data);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load listing quota status');
+      console.error('Error loading listing quota status:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStatus();
+  }, [agencyId]);
+
+  return { status, loading, error, refresh: loadStatus };
 }

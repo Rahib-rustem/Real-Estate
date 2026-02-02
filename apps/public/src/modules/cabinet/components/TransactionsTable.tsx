@@ -11,8 +11,10 @@ import {
   type Column,
 } from '@/design-system';
 import type { Transaction, PersonalAccountTransaction } from '@/shared/libs/api';
+import { getTransactionReceipt } from '@/shared/libs/api';
 import { TRANSACTION_STATUS_LABELS } from '@/shared/constants/transactions';
 import type { TransactionFilter } from '../hooks/useTransactions';
+import { useToast } from '@/shared/contexts/ToastContext';
 
 const TYPE_LABELS: Record<string, string> = {
   top_up: 'Balans artırma',
@@ -63,6 +65,9 @@ export interface TransactionRow {
   amountDisplay: string;
   currency: string;
   shortId: string;
+  type: string;
+  statusRaw: string;
+  isPersonalAccountTransaction: boolean;
 }
 
 function toRow(t: Transaction | PersonalAccountTransaction): TransactionRow {
@@ -108,6 +113,9 @@ function toRow(t: Transaction | PersonalAccountTransaction): TransactionRow {
   });
   const createdAtSort = new Date(t.createdAt).getTime();
 
+  // Check if it's a personal account transaction (has type field with top_up, purchase, or refund)
+  const isPersonalAccountTransaction = ['top_up', 'purchase', 'refund'].includes(type);
+
   return {
     id: t.id,
     description: desc,
@@ -120,6 +128,9 @@ function toRow(t: Transaction | PersonalAccountTransaction): TransactionRow {
     amountDisplay: isEntityStatusEvent ? '—' : `${amount.toFixed(2)} ${currencyDisplay}`,
     currency: currencyDisplay,
     shortId: t.id.substring(0, 8),
+    type,
+    statusRaw: status,
+    isPersonalAccountTransaction,
   };
 }
 
@@ -131,6 +142,13 @@ export interface TransactionsTableProps {
   onFilterChange: (filter: TransactionFilter) => void;
 }
 
+// Receipt icon SVG component
+const ReceiptIcon = () => (
+  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+  </svg>
+);
+
 export function TransactionsTable({
   transactions,
   loading,
@@ -138,10 +156,32 @@ export function TransactionsTable({
   filter,
   onFilterChange,
 }: TransactionsTableProps) {
+  const { showToast } = useToast();
   const [sortState, setSortState] = useState<{ key: string; direction: 'asc' | 'desc' } | null>({
     key: 'createdAtSort',
     direction: 'desc',
   });
+  const [downloadingReceiptId, setDownloadingReceiptId] = useState<string | null>(null);
+
+  const handleDownloadReceipt = async (transactionId: string) => {
+    try {
+      setDownloadingReceiptId(transactionId);
+      const receipt = await getTransactionReceipt(transactionId);
+
+      if (receipt.html) {
+        // Open receipt in a new window for printing
+        const printWindow = window.open('', '_blank', 'width=500,height=700');
+        if (printWindow) {
+          printWindow.document.write(receipt.html);
+          printWindow.document.close();
+        }
+      }
+    } catch (err: any) {
+      showToast(err.message || 'Qəbz yüklənə bilmədi', 'error');
+    } finally {
+      setDownloadingReceiptId(null);
+    }
+  };
   const rawRows = useMemo(() => transactions.map(toRow), [transactions]);
   const rows = useMemo(() => {
     if (!sortState) return rawRows;
@@ -205,12 +245,41 @@ export function TransactionsTable({
     {
       key: 'amount',
       header: 'Məbləğ',
-      width: '14%',
+      width: '12%',
       align: 'right',
       sortable: true,
       render: (row) => (
         <span className="font-semibold text-gray-900 tabular-nums">{row.amountDisplay}</span>
       ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      width: '8%',
+      align: 'center',
+      render: (row) => {
+        // Only show receipt button for completed personal account transactions
+        const canShowReceipt =
+          row.isPersonalAccountTransaction &&
+          (row.statusRaw === 'completed' || row.statusRaw === 'COMPLETED');
+
+        if (!canShowReceipt) return null;
+
+        return (
+          <button
+            onClick={() => handleDownloadReceipt(row.id)}
+            disabled={downloadingReceiptId === row.id}
+            className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors disabled:opacity-50"
+            title="Qəbz"
+          >
+            {downloadingReceiptId === row.id ? (
+              <span className="w-4 h-4 block border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+            ) : (
+              <ReceiptIcon />
+            )}
+          </button>
+        );
+      },
     },
   ];
 

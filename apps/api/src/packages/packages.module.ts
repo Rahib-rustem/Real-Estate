@@ -12,6 +12,7 @@ import {
   Agency,
   AgencyMember,
   ResidentialComplex,
+  Customer,
 } from '@apartments/database';
 import { PackagesService } from './packages.service';
 import { BalanceService } from './balance.service';
@@ -22,6 +23,7 @@ import { AdminPackagesController } from './admin-packages.controller';
 import { PersonalAccountController } from './personal-account.controller';
 import { AdminPersonalAccountController } from './admin-personal-account.controller';
 import { AdminModule } from '../admin/admin.module';
+import { NotificationModule } from '../notifications/notification.module';
 
 @Module({
   imports: [
@@ -36,9 +38,11 @@ import { AdminModule } from '../admin/admin.module';
       Agency,
       AgencyMember,
       ResidentialComplex,
+      Customer,
     ]),
     ScheduleModule.forRoot(),
     forwardRef(() => AdminModule), // Import AdminModule to get AdminGuard
+    forwardRef(() => NotificationModule), // Import NotificationModule for package expiry notifications
   ],
   controllers: [PackagesController, AdminPackagesController, PersonalAccountController, AdminPersonalAccountController],
   providers: [PackagesService, BalanceService, UserPackageService, PersonalAccountService],

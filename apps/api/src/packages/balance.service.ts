@@ -213,6 +213,35 @@ export class BalanceService {
   }
 
   /**
+   * Add to listing balance with pessimistic locking
+   * Prevents race conditions when multiple requests try to add simultaneously
+   */
+  async addListingBalance(agencyId: string, amount: number): Promise<ListingBalance> {
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the row for update to prevent race conditions
+      let balance = await manager.findOne(ListingBalance, {
+        where: { agencyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!balance) {
+        // Create new balance if doesn't exist
+        balance = manager.create(ListingBalance, {
+          agencyId,
+          quota: amount,
+          used: 0,
+          lastUpdated: new Date(),
+        });
+      } else {
+        balance.quota = balance.quota + amount;
+        balance.lastUpdated = new Date();
+      }
+
+      return manager.save(balance);
+    });
+  }
+
+  /**
    * Use listing quota (deduct from quota) with pessimistic locking
    * Prevents race conditions when multiple listings are created simultaneously
    */
@@ -262,6 +291,92 @@ export class BalanceService {
     const balance = await this.getListingBalance(agencyId);
     if (!balance) return 0;
     return Math.max(0, balance.quota - balance.used);
+  }
+
+  /**
+   * Get listing quota status with warning level for agencies
+   * Returns quota info plus warning level:
+   * - 'normal': <70% used
+   * - 'warning': 70-89% used
+   * - 'critical': 90-99% used
+   * - 'exhausted': 100% used
+   */
+  async getListingQuotaStatus(agencyId: string): Promise<{
+    quota: number;
+    used: number;
+    remaining: number;
+    percentUsed: number;
+    warningLevel: 'normal' | 'warning' | 'critical' | 'exhausted' | 'unlimited';
+    message?: string;
+    messageAz?: string;
+  }> {
+    const balance = await this.getListingBalance(agencyId);
+
+    // No balance record = no package = unlimited
+    if (!balance || balance.quota === 0) {
+      return {
+        quota: 0,
+        used: 0,
+        remaining: 0,
+        percentUsed: 0,
+        warningLevel: 'unlimited',
+        message: 'No listing quota limit',
+        messageAz: 'Elan limiti yoxdur',
+      };
+    }
+
+    const remaining = Math.max(0, balance.quota - balance.used);
+    const percentUsed = Math.round((balance.used / balance.quota) * 100);
+
+    let warningLevel: 'normal' | 'warning' | 'critical' | 'exhausted' = 'normal';
+    let message: string | undefined;
+    let messageAz: string | undefined;
+
+    if (percentUsed >= 100) {
+      warningLevel = 'exhausted';
+      message = 'Your listing quota is exhausted. Please upgrade your package or purchase a top-up.';
+      messageAz = 'Elan limitiniz bitdi. Paketinizi yeniləyin və ya əlavə limit alın.';
+    } else if (percentUsed >= 90) {
+      warningLevel = 'critical';
+      message = `Only ${remaining} listings remaining (${percentUsed}% used). Consider upgrading soon.`;
+      messageAz = `Yalnız ${remaining} elan qaldı (${percentUsed}% istifadə olunub). Tezliklə yeniləməyi düşünün.`;
+    } else if (percentUsed >= 70) {
+      warningLevel = 'warning';
+      message = `${remaining} listings remaining (${percentUsed}% used).`;
+      messageAz = `${remaining} elan qaldı (${percentUsed}% istifadə olunub).`;
+    }
+
+    return {
+      quota: balance.quota,
+      used: balance.used,
+      remaining,
+      percentUsed,
+      warningLevel,
+      message,
+      messageAz,
+    };
+  }
+
+  /**
+   * Top up service balance directly (deducting from personal account)
+   * Returns the updated balance
+   */
+  async topUpServiceBalance(
+    userId: string,
+    entityType: PackageType,
+    entityId: string,
+    amount: number,
+  ): Promise<ServiceBalance> {
+    if (amount <= 0) {
+      throw new BadRequestException('Amount must be greater than 0');
+    }
+
+    if (amount > 10000) {
+      throw new BadRequestException('Maximum top-up amount is 10,000 AZN');
+    }
+
+    // Add to service balance
+    return this.addServiceBalance(userId, entityType, entityId, amount);
   }
 
   /**

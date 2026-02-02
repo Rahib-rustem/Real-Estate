@@ -1,7 +1,9 @@
 'use client';
 
-import { UserPackage } from '@/shared/libs/api';
-import { Card, Badge } from '@/design-system';
+import { useState } from 'react';
+import { UserPackage, togglePackageAutoRenewal } from '@/shared/libs/api';
+import { Card, Badge, Button } from '@/design-system';
+import { useToast } from '@/shared/contexts/ToastContext';
 // Using simple SVG icons instead of lucide-react
 const CheckCircleIcon = () => (
   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -21,11 +23,50 @@ const ClockIcon = () => (
   </svg>
 );
 
+// Arrow up icon for upgrade
+const ArrowUpIcon = () => (
+  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
+  </svg>
+);
+
 interface PackageStatusProps {
   userPackage: UserPackage;
+  onAutoRenewalChange?: () => void;
+  onUpgradeClick?: () => void;
 }
 
-export function PackageStatus({ userPackage }: PackageStatusProps) {
+// Refresh icon
+const RefreshIcon = () => (
+  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+  </svg>
+);
+
+export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick }: PackageStatusProps) {
+  const { showToast } = useToast();
+  const [isToggling, setIsToggling] = useState(false);
+  const [autoRenew, setAutoRenew] = useState(userPackage.autoRenew || false);
+
+  const handleToggleAutoRenewal = async () => {
+    try {
+      setIsToggling(true);
+      const newValue = !autoRenew;
+      await togglePackageAutoRenewal(userPackage.id, newValue);
+      setAutoRenew(newValue);
+      showToast(
+        newValue
+          ? 'Avtomatik yeniləmə aktivləşdirildi'
+          : 'Avtomatik yeniləmə deaktiv edildi',
+        'success'
+      );
+      onAutoRenewalChange?.();
+    } catch (error: any) {
+      showToast(error.message || 'Xəta baş verdi', 'error');
+    } finally {
+      setIsToggling(false);
+    }
+  };
   const statusConfig = {
     pending: { label: 'Gözləyir', color: 'bg-yellow-100 text-yellow-800', icon: ClockIcon },
     active: { label: 'Aktiv', color: 'bg-green-100 text-green-800', icon: CheckCircleIcon },
@@ -103,6 +144,56 @@ export function PackageStatus({ userPackage }: PackageStatusProps) {
                 </span>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Auto-renewal toggle - only show for active or pending packages */}
+        {(userPackage.status === 'active' || userPackage.status === 'pending') && (
+          <div className="pt-3 border-t border-gray-200">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <RefreshIcon />
+                <span className="text-sm text-gray-600">Avtomatik yeniləmə</span>
+              </div>
+              <button
+                onClick={handleToggleAutoRenewal}
+                disabled={isToggling}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 ${
+                  autoRenew ? 'bg-blue-600' : 'bg-gray-200'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    autoRenew ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+            {autoRenew && (
+              <p className="text-xs text-gray-500 mt-2">
+                Paket müddəti bitdikdə avtomatik olaraq şəxsi hesabınızdan yenilənəcək.
+              </p>
+            )}
+            {userPackage.autoRenewFailedAt && (
+              <p className="text-xs text-red-600 mt-2">
+                Son avtomatik yeniləmə uğursuz olub. Şəxsi hesab balansınızı yoxlayın.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Upgrade button - only show for active packages */}
+        {userPackage.status === 'active' && onUpgradeClick && (
+          <div className="pt-3 border-t border-gray-200">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onUpgradeClick}
+              leftIcon={<ArrowUpIcon />}
+              className="w-full"
+            >
+              Paketi Yüksəlt
+            </Button>
           </div>
         )}
       </div>

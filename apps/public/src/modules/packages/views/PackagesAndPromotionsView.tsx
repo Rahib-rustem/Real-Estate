@@ -1,10 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { UserPackage, Package, purchasePackage } from '@/shared/libs/api';
-import { useUserPackages, useServiceBalance, useListingBalance, usePackages } from '../hooks';
-import { BalanceDisplay, PackageStatus, PackageCard } from '../components';
-import { Button, Alert, Loading, Modal } from '@/design-system';
+import { UserPackage, Package, purchasePackage, type ListingResponse, type UserPromotion } from '@/shared/libs/api';
+import { useUserPackages, useServiceBalance, useListingBalance, useListingQuotaStatus, usePackages } from '../hooks';
+import { useMyPromotions, useMyListingsForPromotion, usePromotionActions, usePromotionAnalytics, useScheduledPromotions } from '../hooks/usePromotions';
+import { BalanceDisplay, PackageStatus, PackageCard, ListingQuotaWarning, PromotionAnalyticsDashboard, PackageUpgradeModal, ScheduledPromotionCard } from '../components';
+import { ActivePromotionCard } from '../components/ActivePromotionCard';
+import { PromotionPurchaseModal } from '../components/PromotionPurchaseModal';
+import { Button, Alert, Loading, Modal, EmptyState, EmptyStateIcons } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
 
 interface PackagesAndPromotionsViewProps {
@@ -31,20 +34,38 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
     entityType,
     entityId
   );
-  const { balance: serviceBalance, loading: balanceLoading } = useServiceBalance(
+  const { balance: serviceBalance, loading: balanceLoading, refresh: refreshServiceBalance } = useServiceBalance(
     entityType,
     entityId
   );
   const { balance: listingBalance, loading: listingBalanceLoading } = useListingBalance(
     entityType === 'agency' ? entityId : undefined
   );
+  const { status: quotaStatus } = useListingQuotaStatus(
+    entityType === 'agency' ? entityId : undefined
+  );
   const { packages: availablePackages, loading: packagesLoading, error: packagesError } = usePackages(entityType);
+
+  // Promotion hooks
+  const { promotions, activePromotions, expiredPromotions, loading: promotionsLoading, refresh: refreshPromotions } = useMyPromotions();
+  const { listings: myListings, loading: listingsLoading } = useMyListingsForPromotion();
+  const { renewPromotion: renewPromotionAction, purchasing: renewingPromotion } = usePromotionActions();
+  const { analytics: promotionAnalytics, loading: analyticsLoading } = usePromotionAnalytics();
+  const { scheduledPromotions, loading: scheduledLoading, refresh: refreshScheduledPromotions } = useScheduledPromotions();
 
   const [activeTab, setActiveTab] = useState<'packages' | 'promotions'>('packages');
   const [showPackageSelection, setShowPackageSelection] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
+
+  // Promotion state
+  const [showPromotionModal, setShowPromotionModal] = useState(false);
+  const [selectedListingForPromotion, setSelectedListingForPromotion] = useState<ListingResponse | null>(null);
+  const [promotionToRenew, setPromotionToRenew] = useState<UserPromotion | null>(null);
+
+  // Upgrade state
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   const handlePurchase = async () => {
     if (!selectedPackage) return;
@@ -72,6 +93,33 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
     }
   };
 
+  const handlePromotionRenew = async (promotion: UserPromotion) => {
+    if (!promotion.listing?.id) {
+      showToast('Elan tapılmadı', 'error');
+      return;
+    }
+
+    try {
+      await renewPromotionAction(promotion.listing.id, promotion.type);
+      showToast('Promosiya uğurla yeniləndi!', 'success');
+      refreshPromotions();
+    } catch (error: any) {
+      showToast(error.message || 'Promosiya yenilənə bilmədi', 'error');
+    }
+  };
+
+  const handleOpenPromotionModal = (listing: ListingResponse) => {
+    setSelectedListingForPromotion(listing);
+    setShowPromotionModal(true);
+  };
+
+  const handlePromotionSuccess = () => {
+    refreshPromotions();
+    refreshScheduledPromotions();
+    setShowPromotionModal(false);
+    setSelectedListingForPromotion(null);
+  };
+
   if (userPackagesLoading || balanceLoading || listingBalanceLoading) {
     return (
       <div className="space-y-6">
@@ -89,7 +137,21 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
           serviceBalance={serviceBalance}
           listingBalance={listingBalance}
           loading={false}
+          entityType={entityType}
+          entityId={entityId}
+          onBalanceUpdated={refreshServiceBalance}
         />
+        {/* Listing Quota Warning for Agencies */}
+        {entityType === 'agency' && quotaStatus && (
+          <ListingQuotaWarning
+            status={quotaStatus}
+            className="mt-4"
+            onUpgradeClick={() => {
+              setActiveTab('packages');
+              setShowPackageSelection(true);
+            }}
+          />
+        )}
       </div>
 
       {/* Tabs: Packages and Promotions */}
@@ -131,7 +193,10 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               {activePackage ? (
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Aktiv Paket</h3>
-                  <PackageStatus userPackage={activePackage} />
+                  <PackageStatus
+                    userPackage={activePackage}
+                    onUpgradeClick={() => setShowUpgradeModal(true)}
+                  />
                 </div>
               ) : userPackages.filter(p => p.status === 'pending').length > 0 ? (
                 <div className="space-y-6">
@@ -237,22 +302,134 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
           )}
 
           {activeTab === 'promotions' && (
-            <div className="space-y-4">
-              <div className="text-center py-12">
-                <div className="flex justify-center mb-4">
-                  <div className="p-4 bg-gray-100 rounded-full">
-                    <ShoppingCartIcon />
+            <div className="space-y-6">
+              {/* Purchase New Promotion Section */}
+              <div className="border-b border-gray-200 pb-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-gray-900">Yeni Promosiya Al</h3>
+                </div>
+
+                {listingsLoading ? (
+                  <Loading />
+                ) : myListings.length === 0 ? (
+                  <Alert variant="info">
+                    Promosiya almaq üçün əvvəlcə elan yerləşdirməlisiniz.
+                  </Alert>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {myListings.slice(0, 6).map((listing) => (
+                      <button
+                        key={listing.id}
+                        onClick={() => handleOpenPromotionModal(listing)}
+                        className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-all text-left"
+                      >
+                        <div className="w-12 h-12 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
+                          {listing.images?.[0] ? (
+                            <img
+                              src={listing.images[0]}
+                              alt={listing.title}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-gray-400">
+                              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                              </svg>
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-gray-900 truncate text-sm">{listing.title}</div>
+                          <div className="text-xs text-gray-500">{listing.price?.toLocaleString()} ₼</div>
+                        </div>
+                        <div className="text-blue-600">
+                          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                          </svg>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {myListings.length > 6 && (
+                  <p className="text-sm text-gray-500 mt-3">
+                    Daha çox elan görmək üçün "Mənim elanlarım" bölməsini ziyarət edin.
+                  </p>
+                )}
+              </div>
+
+              {/* Active Promotions */}
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                  Aktiv Promosiyalar {activePromotions.length > 0 && `(${activePromotions.length})`}
+                </h3>
+
+                {promotionsLoading ? (
+                  <Loading />
+                ) : activePromotions.length === 0 ? (
+                  <EmptyState
+                    icon={EmptyStateIcons.document}
+                    title="Aktiv promosiya yoxdur"
+                    description="Elanlarınızı promosiya edərək daha çox müştəri əldə edin."
+                    size="sm"
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    {activePromotions.map((promotion) => (
+                      <ActivePromotionCard
+                        key={promotion.id}
+                        promotion={promotion}
+                        onRenew={handlePromotionRenew}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Scheduled Promotions */}
+              {scheduledPromotions.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    Planlaşdırılmış Promosiyalar ({scheduledPromotions.length})
+                  </h3>
+                  <div className="space-y-3">
+                    {scheduledPromotions.map((promotion) => (
+                      <ScheduledPromotionCard
+                        key={promotion.id}
+                        promotion={promotion}
+                        onCancelled={refreshScheduledPromotions}
+                      />
+                    ))}
                   </div>
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 mt-4 mb-2">
-                  Aktiv yerləşdirmələr
-                </h3>
-                <p className="text-gray-600 mb-6 max-w-md mx-auto">
-                  Burada aktiv promosiyalarınız (VIP, Premium, Marked) görünəcək.
-                </p>
-                <Alert variant="info" className="max-w-md mx-auto">
-                  Yerləşdirmələr tezliklə əlavə ediləcək. Burada elanlarınız üçün satın aldığınız promosiyalar görünəcək.
-                </Alert>
+              )}
+
+              {/* Expired Promotions */}
+              {expiredPromotions.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    Müddəti Bitmiş Promosiyalar ({expiredPromotions.length})
+                  </h3>
+                  <div className="space-y-3">
+                    {expiredPromotions.slice(0, 5).map((promotion) => (
+                      <ActivePromotionCard
+                        key={promotion.id}
+                        promotion={promotion}
+                        onRenew={handlePromotionRenew}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Promotion Analytics Dashboard */}
+              <div className="border-t border-gray-200 pt-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">Promosiya Analitikası</h3>
+                <PromotionAnalyticsDashboard
+                  analytics={promotionAnalytics}
+                  loading={analyticsLoading}
+                />
               </div>
             </div>
           )}
@@ -283,7 +460,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
             </div>
 
             <Alert variant="info">
-              Ödəniş prosesi tezliklə əlavə ediləcək. Hazırda test məqsədi ilə paket avtomatik aktivləşdiriləcək.
+              Ödəniş şəxsi hesab balansınızdan çıxılacaq.
             </Alert>
 
             <div className="flex gap-3">
@@ -306,6 +483,35 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
           </div>
         )}
       </Modal>
+
+      {/* Promotion Purchase Modal */}
+      {selectedListingForPromotion && (
+        <PromotionPurchaseModal
+          isOpen={showPromotionModal}
+          onClose={() => {
+            setShowPromotionModal(false);
+            setSelectedListingForPromotion(null);
+          }}
+          listing={selectedListingForPromotion}
+          entityType={entityType}
+          entityId={entityId}
+          onSuccess={handlePromotionSuccess}
+        />
+      )}
+
+      {/* Package Upgrade Modal */}
+      {activePackage && (
+        <PackageUpgradeModal
+          isOpen={showUpgradeModal}
+          onClose={() => setShowUpgradeModal(false)}
+          currentPackageId={activePackage.id}
+          onSuccess={() => {
+            showToast('Paket uğurla yüksəldildi!', 'success');
+            refreshUserPackages();
+            refreshServiceBalance();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -7,7 +7,27 @@ import {
   PaymentMethod,
   TransactionType,
   TransactionStatus,
+  Customer,
 } from '@apartments/database';
+
+export interface ReceiptData {
+  receiptNumber: string;
+  transactionId: string;
+  date: string;
+  time: string;
+  type: string;
+  typeAz: string;
+  amount: number;
+  status: string;
+  statusAz: string;
+  paymentMethod?: string;
+  paymentMethodAz?: string;
+  description?: string;
+  userName?: string;
+  userPhone?: string;
+  userEmail?: string;
+  html?: string;
+}
 
 @Injectable()
 export class PersonalAccountService {
@@ -18,6 +38,8 @@ export class PersonalAccountService {
     private readonly personalAccountRepository: Repository<PersonalAccount>,
     @InjectRepository(PersonalAccountTransaction)
     private readonly transactionRepository: Repository<PersonalAccountTransaction>,
+    @InjectRepository(Customer)
+    private readonly customerRepository: Repository<Customer>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -380,5 +402,181 @@ export class PersonalAccountService {
       totalRefunds: parseFloat(refunds?.total || '0'),
       pendingTransactions: pending,
     };
+  }
+
+  /**
+   * Generate receipt/invoice for a transaction
+   */
+  async generateReceipt(transactionId: string, userId: string): Promise<ReceiptData> {
+    const transaction = await this.transactionRepository.findOne({
+      where: { id: transactionId, userId },
+    });
+
+    if (!transaction) {
+      throw new NotFoundException(`Transaction ${transactionId} not found`);
+    }
+
+    // Get user info
+    const customer = await this.customerRepository.findOne({
+      where: { id: userId },
+    });
+
+    const typeAzMap: Record<string, string> = {
+      [TransactionType.TOP_UP]: 'Balansın artırılması',
+      [TransactionType.PURCHASE]: 'Alış',
+      [TransactionType.REFUND]: 'Geri ödəmə',
+    };
+
+    const statusAzMap: Record<string, string> = {
+      [TransactionStatus.PENDING]: 'Gözləyir',
+      [TransactionStatus.COMPLETED]: 'Tamamlandı',
+      [TransactionStatus.FAILED]: 'Uğursuz',
+      [TransactionStatus.CANCELLED]: 'Ləğv edildi',
+    };
+
+    const paymentMethodAzMap: Record<string, string> = {
+      [PaymentMethod.BANK_CARD]: 'Bank kartı',
+      [PaymentMethod.TERMINAL]: 'Terminal',
+      [PaymentMethod.PORTMANAT]: 'Portmanat',
+    };
+
+    const date = new Date(transaction.createdAt);
+    const receiptNumber = `QBZ-${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}-${transaction.id.slice(-6).toUpperCase()}`;
+
+    const receiptData: ReceiptData = {
+      receiptNumber,
+      transactionId: transaction.id,
+      date: date.toLocaleDateString('az-AZ', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }),
+      time: date.toLocaleTimeString('az-AZ', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      type: transaction.type,
+      typeAz: typeAzMap[transaction.type] || transaction.type,
+      amount: Number(transaction.amount),
+      status: transaction.status,
+      statusAz: statusAzMap[transaction.status] || transaction.status,
+      paymentMethod: transaction.paymentMethod,
+      paymentMethodAz: transaction.paymentMethod ? paymentMethodAzMap[transaction.paymentMethod] : undefined,
+      description: transaction.description,
+      userName:
+        [customer?.profileData?.firstName, customer?.profileData?.lastName].filter(Boolean).join(' ') ||
+        customer?.mobileNumber,
+      userPhone: customer?.mobileNumber,
+      userEmail: customer?.profileData?.email,
+    };
+
+    // Generate HTML receipt
+    receiptData.html = this.generateReceiptHtml(receiptData);
+
+    return receiptData;
+  }
+
+  /**
+   * Generate printable HTML receipt
+   */
+  private generateReceiptHtml(data: ReceiptData): string {
+    const signClass = data.type === TransactionType.PURCHASE ? 'color: #dc2626;' : 'color: #16a34a;';
+    const signPrefix = data.type === TransactionType.PURCHASE ? '-' : '+';
+
+    return `
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Qəbz ${data.receiptNumber}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; background: #f3f4f6; padding: 20px; }
+    .receipt { max-width: 400px; margin: 0 auto; background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); overflow: hidden; }
+    .header { background: #2563eb; color: white; padding: 24px; text-align: center; }
+    .header h1 { font-size: 18px; margin-bottom: 4px; }
+    .header .subtitle { font-size: 12px; opacity: 0.8; }
+    .content { padding: 24px; }
+    .receipt-number { text-align: center; padding: 12px; background: #f3f4f6; border-radius: 8px; margin-bottom: 20px; }
+    .receipt-number .label { font-size: 11px; color: #6b7280; text-transform: uppercase; }
+    .receipt-number .value { font-size: 14px; font-weight: bold; color: #1f2937; margin-top: 4px; }
+    .amount { text-align: center; padding: 20px 0; border-bottom: 1px dashed #e5e7eb; margin-bottom: 20px; }
+    .amount .value { font-size: 32px; font-weight: bold; ${signClass} }
+    .amount .currency { font-size: 18px; ${signClass} }
+    .details { margin-bottom: 20px; }
+    .detail-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-label { color: #6b7280; font-size: 13px; }
+    .detail-value { color: #1f2937; font-size: 13px; font-weight: 500; text-align: right; max-width: 60%; }
+    .status { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+    .status.completed { background: #dcfce7; color: #16a34a; }
+    .status.pending { background: #fef3c7; color: #d97706; }
+    .status.failed { background: #fee2e2; color: #dc2626; }
+    .footer { padding: 16px 24px; background: #f9fafb; text-align: center; font-size: 11px; color: #6b7280; }
+    @media print {
+      body { background: white; padding: 0; }
+      .receipt { box-shadow: none; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt">
+    <div class="header">
+      <h1>Apartments.az</h1>
+      <div class="subtitle">Əmlak axtarış platforması</div>
+    </div>
+    <div class="content">
+      <div class="receipt-number">
+        <div class="label">Qəbz nömrəsi</div>
+        <div class="value">${data.receiptNumber}</div>
+      </div>
+      <div class="amount">
+        <span class="value">${signPrefix}${data.amount.toFixed(2)}</span>
+        <span class="currency">AZN</span>
+      </div>
+      <div class="details">
+        <div class="detail-row">
+          <span class="detail-label">Əməliyyat növü</span>
+          <span class="detail-value">${data.typeAz}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Tarix</span>
+          <span class="detail-value">${data.date}, ${data.time}</span>
+        </div>
+        ${data.paymentMethodAz ? `
+        <div class="detail-row">
+          <span class="detail-label">Ödəniş üsulu</span>
+          <span class="detail-value">${data.paymentMethodAz}</span>
+        </div>
+        ` : ''}
+        <div class="detail-row">
+          <span class="detail-label">Status</span>
+          <span class="detail-value">
+            <span class="status ${data.status}">${data.statusAz}</span>
+          </span>
+        </div>
+        ${data.description ? `
+        <div class="detail-row">
+          <span class="detail-label">Təsvir</span>
+          <span class="detail-value">${data.description}</span>
+        </div>
+        ` : ''}
+        ${data.userName ? `
+        <div class="detail-row">
+          <span class="detail-label">Müştəri</span>
+          <span class="detail-value">${data.userName}</span>
+        </div>
+        ` : ''}
+      </div>
+    </div>
+    <div class="footer">
+      <p>Əməliyyat ID: ${data.transactionId}</p>
+      <p style="margin-top: 8px;">Bu qəbz elektron qaydada yaradılıb.</p>
+    </div>
+  </div>
+</body>
+</html>
+    `.trim();
   }
 }

@@ -3,14 +3,18 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  Inject,
+  forwardRef,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
-import { Repository, LessThan, MoreThan } from 'typeorm';
-import { UserPackage, Package, PackageType, UserPackageStatus, Agency, AgencyMember, ResidentialComplex } from '@apartments/database';
+import { Repository, LessThan, MoreThan, Between } from 'typeorm';
+import { UserPackage, Package, PackageType, UserPackageStatus, Agency, AgencyMember, ResidentialComplex, Customer } from '@apartments/database';
 import { BalanceService } from './balance.service';
 import { PackagesService } from './packages.service';
 import { PersonalAccountService } from './personal-account.service';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class UserPackageService {
@@ -27,9 +31,14 @@ export class UserPackageService {
     private readonly agencyMemberRepository: Repository<AgencyMember>,
     @InjectRepository(ResidentialComplex)
     private readonly residentialComplexRepository: Repository<ResidentialComplex>,
+    @InjectRepository(Customer)
+    private readonly customerRepository: Repository<Customer>,
     private readonly balanceService: BalanceService,
     private readonly packagesService: PackagesService,
     private readonly personalAccountService: PersonalAccountService,
+    @Optional()
+    @Inject(forwardRef(() => NotificationService))
+    private readonly notificationService?: NotificationService,
   ) {}
 
   /**
@@ -353,8 +362,277 @@ export class UserPackageService {
   }
 
   /**
+   * Calculate pro-rated credit for remaining package time
+   * Returns the credit amount based on unused portion of the current package
+   */
+  calculateProRatedCredit(userPackage: UserPackage): {
+    daysRemaining: number;
+    totalDays: number;
+    percentRemaining: number;
+    creditAmount: number;
+    serviceBalanceCredit: number;
+    listingBalanceCredit: number;
+  } {
+    const now = new Date();
+    const startDate = new Date(userPackage.startDate);
+    const endDate = new Date(userPackage.endDate);
+
+    // Total days in the package period
+    const totalDays = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+
+    // Remaining days
+    const daysRemaining = Math.max(0, Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+
+    // Percentage remaining
+    const percentRemaining = totalDays > 0 ? (daysRemaining / totalDays) * 100 : 0;
+
+    // Calculate package price (assuming 30-day base)
+    const basePrice = Number(userPackage.package?.price || 0);
+    const durationMultiplier = totalDays / 30;
+    const originalPrice = basePrice * durationMultiplier;
+
+    // Pro-rated credit for money
+    const creditAmount = (percentRemaining / 100) * originalPrice;
+
+    // Pro-rated service balance credit
+    const serviceBalanceCredit = (percentRemaining / 100) * Number(userPackage.serviceBalanceInitial || 0);
+
+    // Pro-rated listing balance credit (rounded down)
+    const listingBalanceCredit = Math.floor((percentRemaining / 100) * (userPackage.listingBalanceInitial || 0));
+
+    return {
+      daysRemaining,
+      totalDays,
+      percentRemaining: Number(percentRemaining.toFixed(2)),
+      creditAmount: Number(creditAmount.toFixed(2)),
+      serviceBalanceCredit: Number(serviceBalanceCredit.toFixed(2)),
+      listingBalanceCredit,
+    };
+  }
+
+  /**
+   * Get upgrade options for current package
+   * Returns available packages that can be upgraded to, with pricing
+   */
+  async getUpgradeOptions(
+    userId: string,
+    userPackageId: string,
+  ): Promise<{
+    currentPackage: UserPackage;
+    proRatedCredit: ReturnType<UserPackageService['calculateProRatedCredit']>;
+    upgradeOptions: Array<{
+      package: Package;
+      originalPrice: number;
+      upgradePrice: number;
+      savings: number;
+    }>;
+  }> {
+    const userPackage = await this.userPackageRepository.findOne({
+      where: { id: userPackageId, userId },
+      relations: ['package'],
+    });
+
+    if (!userPackage) {
+      throw new NotFoundException(`User package ${userPackageId} not found`);
+    }
+
+    if (userPackage.status !== UserPackageStatus.ACTIVE) {
+      throw new BadRequestException('Can only upgrade active packages');
+    }
+
+    if (!userPackage.package) {
+      throw new BadRequestException('Package details not found');
+    }
+
+    const proRatedCredit = this.calculateProRatedCredit(userPackage);
+
+    // Get all packages of the same type that have higher value
+    const allPackages = await this.packageRepository.find({
+      where: {
+        type: userPackage.entityType,
+        isActive: true,
+      },
+      order: { price: 'ASC' },
+    });
+
+    const currentPrice = Number(userPackage.package.price);
+    const upgradeOptions = allPackages
+      .filter(pkg => Number(pkg.price) > currentPrice) // Only higher tier packages
+      .map(pkg => {
+        const originalPrice = Number(pkg.price);
+        const upgradePrice = Math.max(0, originalPrice - proRatedCredit.creditAmount);
+        return {
+          package: pkg,
+          originalPrice,
+          upgradePrice: Number(upgradePrice.toFixed(2)),
+          savings: Number(proRatedCredit.creditAmount.toFixed(2)),
+        };
+      });
+
+    return {
+      currentPackage: userPackage,
+      proRatedCredit,
+      upgradeOptions,
+    };
+  }
+
+  /**
+   * Upgrade current package to a higher tier package
+   * Applies pro-rated credit from remaining time on current package
+   */
+  async upgradePackage(
+    userId: string,
+    currentPackageId: string,
+    newPackageId: string,
+  ): Promise<UserPackage> {
+    const userPackage = await this.userPackageRepository.findOne({
+      where: { id: currentPackageId, userId },
+      relations: ['package'],
+    });
+
+    if (!userPackage) {
+      throw new NotFoundException(`User package ${currentPackageId} not found`);
+    }
+
+    if (userPackage.status !== UserPackageStatus.ACTIVE) {
+      throw new BadRequestException('Can only upgrade active packages');
+    }
+
+    const newPackage = await this.packagesService.findOne(newPackageId);
+
+    // Validate it's actually an upgrade (higher price)
+    if (Number(newPackage.price) <= Number(userPackage.package?.price || 0)) {
+      throw new BadRequestException('New package must be higher tier than current package');
+    }
+
+    // Validate same type
+    if (newPackage.type !== userPackage.entityType) {
+      throw new BadRequestException('Cannot upgrade to a package of different type');
+    }
+
+    // Calculate pro-rated credit
+    const proRatedCredit = this.calculateProRatedCredit(userPackage);
+
+    // Calculate upgrade price
+    const newPackagePrice = Number(newPackage.price);
+    const upgradePrice = Math.max(0, newPackagePrice - proRatedCredit.creditAmount);
+
+    this.logger.log(
+      `Upgrading package ${currentPackageId} to ${newPackageId}. Credit: ${proRatedCredit.creditAmount} AZN, Upgrade price: ${upgradePrice} AZN`,
+    );
+
+    // Deduct upgrade price from personal account
+    if (upgradePrice > 0) {
+      await this.personalAccountService.deduct(
+        userId,
+        upgradePrice,
+        `Paket yüksəltməsi: ${userPackage.package?.nameAz} → ${newPackage.nameAz} (${proRatedCredit.creditAmount.toFixed(2)} AZN kredit tətbiq edildi)`,
+        userPackage.entityType,
+        userPackage.entityId,
+      );
+    }
+
+    const now = new Date();
+    const endDate = new Date();
+    endDate.setDate(endDate.getDate() + newPackage.durationDays);
+
+    // Create new package subscription
+    const newUserPackage = this.userPackageRepository.create({
+      userId,
+      packageId: newPackage.id,
+      entityType: userPackage.entityType,
+      entityId: userPackage.entityId,
+      startDate: now,
+      endDate,
+      status: UserPackageStatus.ACTIVE,
+      activatedAt: now,
+      serviceBalanceInitial: Number(newPackage.serviceBalance),
+      listingBalanceInitial: newPackage.listingBalance,
+      autoRenew: userPackage.autoRenew, // Preserve auto-renew setting
+      paymentRef: `upgrade_${currentPackageId}_${Date.now()}`,
+    });
+
+    const savedNewPackage = await this.userPackageRepository.save(newUserPackage);
+
+    // Cancel current package (upgrade terminates it)
+    userPackage.status = UserPackageStatus.CANCELLED;
+    userPackage.expiredAt = now;
+    await this.userPackageRepository.save(userPackage);
+
+    // Update service balance (add the difference)
+    const currentServiceBalance = await this.balanceService.getOrCreateServiceBalance(
+      userId,
+      userPackage.entityType,
+      userPackage.entityId,
+    );
+    const newServiceBalance = Number(newPackage.serviceBalance);
+    const serviceBalanceDiff = newServiceBalance - proRatedCredit.serviceBalanceCredit;
+
+    if (serviceBalanceDiff > 0) {
+      await this.balanceService.topUpServiceBalance(
+        userId,
+        userPackage.entityType,
+        userPackage.entityId,
+        serviceBalanceDiff,
+      );
+    }
+
+    // Update listing balance for agencies
+    if (userPackage.entityType === PackageType.AGENCY && newPackage.listingBalance) {
+      const currentListingBalance = await this.balanceService.getOrCreateListingBalance(
+        userPackage.entityId,
+      );
+      const listingBalanceDiff = newPackage.listingBalance - proRatedCredit.listingBalanceCredit;
+
+      if (listingBalanceDiff > 0) {
+        await this.balanceService.addListingBalance(userPackage.entityId, listingBalanceDiff);
+      }
+    }
+
+    this.logger.log(`Successfully upgraded package ${currentPackageId} to ${savedNewPackage.id}`);
+
+    return savedNewPackage;
+  }
+
+  /**
+   * Toggle auto-renewal for a user package
+   */
+  async toggleAutoRenewal(
+    userId: string,
+    userPackageId: string,
+    autoRenew: boolean,
+  ): Promise<UserPackage> {
+    const userPackage = await this.userPackageRepository.findOne({
+      where: { id: userPackageId, userId },
+      relations: ['package'],
+    });
+
+    if (!userPackage) {
+      throw new NotFoundException(`User package ${userPackageId} not found`);
+    }
+
+    if (userPackage.status !== UserPackageStatus.ACTIVE && userPackage.status !== UserPackageStatus.PENDING) {
+      throw new BadRequestException('Can only set auto-renewal for active or pending packages');
+    }
+
+    userPackage.autoRenew = autoRenew;
+
+    // Clear failed flag if enabling auto-renewal
+    if (autoRenew) {
+      userPackage.autoRenewFailedAt = undefined;
+    }
+
+    await this.userPackageRepository.save(userPackage);
+
+    this.logger.log(`Auto-renewal ${autoRenew ? 'enabled' : 'disabled'} for package ${userPackageId}`);
+
+    return userPackage;
+  }
+
+  /**
    * Cron job - expire packages that have ended
    * Runs every 5 minutes
+   * Also handles auto-renewal for packages with autoRenew enabled
    */
   @Cron('*/5 * * * *')
   async expirePackages(): Promise<void> {
@@ -369,10 +647,66 @@ export class UserPackageService {
     });
 
     if (expiredPackages.length > 0) {
-      this.logger.log(`Found ${expiredPackages.length} expired packages, expiring...`);
+      this.logger.log(`Found ${expiredPackages.length} expired packages, processing...`);
 
       for (const userPackage of expiredPackages) {
-        // Update status
+        // Check if auto-renewal is enabled
+        if (userPackage.autoRenew && userPackage.package) {
+          try {
+            // Attempt auto-renewal by purchasing the same package
+            await this.purchasePackage(
+              userPackage.userId,
+              userPackage.packageId,
+              userPackage.entityType,
+              userPackage.entityId,
+              userPackage.package.durationDays,
+              `auto_renew_${Date.now()}`,
+            );
+
+            this.logger.log(`Package ${userPackage.id} auto-renewed successfully`);
+
+            // Mark original as expired (new one is now active)
+            userPackage.status = UserPackageStatus.EXPIRED;
+            userPackage.expiredAt = now;
+            await this.userPackageRepository.save(userPackage);
+
+            // Send auto-renewal success notification
+            if (this.notificationService) {
+              const customer = await this.customerRepository.findOne({ where: { id: userPackage.userId } });
+              if (customer?.profileData?.email) {
+                await this.notificationService.sendEmail({
+                  to: customer.profileData.email,
+                  subject: 'Paketiniz avtomatik yeniləndi',
+                  body: `Hörmətli istifadəçi,\n\n"${userPackage.package.nameAz}" paketiniz avtomatik olaraq yeniləndi.\n\nTəşəkkürlər!`,
+                  html: `<p>Hörmətli istifadəçi,</p><p>"<strong>${userPackage.package.nameAz}</strong>" paketiniz avtomatik olaraq yeniləndi.</p><p>Təşəkkürlər!</p>`,
+                });
+              }
+            }
+
+            continue; // Skip normal expiration
+          } catch (error: any) {
+            this.logger.warn(`Auto-renewal failed for package ${userPackage.id}: ${error.message}`);
+
+            // Mark auto-renewal as failed
+            userPackage.autoRenewFailedAt = now;
+            await this.userPackageRepository.save(userPackage);
+
+            // Send auto-renewal failure notification
+            if (this.notificationService) {
+              const customer = await this.customerRepository.findOne({ where: { id: userPackage.userId } });
+              if (customer?.profileData?.email) {
+                await this.notificationService.sendEmail({
+                  to: customer.profileData.email,
+                  subject: 'Paketiniz avtomatik yenilənə bilmədi',
+                  body: `Hörmətli istifadəçi,\n\n"${userPackage.package.nameAz}" paketiniz avtomatik yenilənə bilmədi.\n\nSəbəb: ${error.message}\n\nZəhmət olmasa şəxsi hesab balansınızı artırın və paketi əl ilə yeniləyin.\n\nTəşəkkürlər!`,
+                  html: `<p>Hörmətli istifadəçi,</p><p>"<strong>${userPackage.package.nameAz}</strong>" paketiniz avtomatik yenilənə bilmədi.</p><p><strong>Səbəb:</strong> ${error.message}</p><p>Zəhmət olmasa şəxsi hesab balansınızı artırın və paketi əl ilə yeniləyin.</p><p>Təşəkkürlər!</p>`,
+                });
+              }
+            }
+          }
+        }
+
+        // Normal expiration (no auto-renew or auto-renew failed)
         userPackage.status = UserPackageStatus.EXPIRED;
         userPackage.expiredAt = now;
 
@@ -392,7 +726,7 @@ export class UserPackageService {
         this.logger.log(`Package ${userPackage.id} expired and balances reset`);
       }
 
-      this.logger.log(`Successfully expired ${expiredPackages.length} packages`);
+      this.logger.log(`Successfully processed ${expiredPackages.length} packages`);
     }
   }
 
@@ -420,6 +754,81 @@ export class UserPackageService {
       }
 
       this.logger.log(`Successfully activated ${scheduledPackages.length} packages`);
+    }
+  }
+
+  /**
+   * Cron job - send package expiry notifications
+   * Runs daily at 9 AM to notify users when packages are expiring in 7, 3, or 1 days
+   */
+  @Cron('0 9 * * *') // Every day at 9 AM
+  async sendPackageExpiryNotifications(): Promise<void> {
+    if (!this.notificationService) {
+      this.logger.warn('NotificationService not available, skipping package expiry notifications');
+      return;
+    }
+
+    const now = new Date();
+    const notificationDays = [7, 3, 1]; // Days before expiry to send notifications
+
+    for (const daysRemaining of notificationDays) {
+      const targetDate = new Date(now);
+      targetDate.setDate(targetDate.getDate() + daysRemaining);
+
+      // Find packages expiring on the target date (within the day)
+      const startOfDay = new Date(targetDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(targetDate);
+      endOfDay.setHours(23, 59, 59, 999);
+
+      const expiringPackages = await this.userPackageRepository.find({
+        where: {
+          status: UserPackageStatus.ACTIVE,
+          endDate: Between(startOfDay, endOfDay),
+        },
+        relations: ['package'],
+      });
+
+      if (expiringPackages.length > 0) {
+        this.logger.log(`Found ${expiringPackages.length} packages expiring in ${daysRemaining} day(s)`);
+
+        for (const userPackage of expiringPackages) {
+          try {
+            // Get user email
+            const customer = await this.customerRepository.findOne({
+              where: { id: userPackage.userId },
+            });
+
+            if (!customer?.profileData?.email) {
+              this.logger.warn(`No email for user ${userPackage.userId}, skipping notification`);
+              continue;
+            }
+
+            // Get entity name for the notification
+            let entityName = '';
+            if (userPackage.entityType === PackageType.AGENCY) {
+              const agency = await this.agencyRepository.findOne({ where: { id: userPackage.entityId } });
+              entityName = agency?.name || 'Agentlik';
+            } else if (userPackage.entityType === PackageType.RESIDENTIAL_COMPLEX) {
+              const complex = await this.residentialComplexRepository.findOne({ where: { id: userPackage.entityId } });
+              entityName = complex?.name || 'Yaşayış Kompleksi';
+            }
+
+            await this.notificationService.sendPackageExpiringNotification(
+              customer.profileData.email,
+              userPackage.package?.nameAz || 'Paket',
+              entityName,
+              userPackage.entityType,
+              daysRemaining,
+              userPackage.endDate,
+            );
+
+            this.logger.log(`Sent expiry notification for package ${userPackage.id} (${daysRemaining} days remaining)`);
+          } catch (error: any) {
+            this.logger.error(`Error sending expiry notification for package ${userPackage.id}: ${error.message}`);
+          }
+        }
+      }
     }
   }
 }
