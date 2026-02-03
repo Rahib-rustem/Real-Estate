@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   DataTable,
   Button,
@@ -8,6 +8,7 @@ import {
   EmptyState,
   EmptyStateIcons,
   Alert,
+  Pagination,
   type Column,
 } from '@/design-system';
 import type { Transaction, PersonalAccountTransaction } from '@/shared/libs/api';
@@ -157,11 +158,13 @@ export function TransactionsTable({
   onFilterChange,
 }: TransactionsTableProps) {
   const { showToast } = useToast();
+  const [page, setPage] = useState(1);
   const [sortState, setSortState] = useState<{ key: string; direction: 'asc' | 'desc' } | null>({
     key: 'createdAtSort',
     direction: 'desc',
   });
   const [downloadingReceiptId, setDownloadingReceiptId] = useState<string | null>(null);
+  const pageSize = 10;
 
   const handleDownloadReceipt = async (transactionId: string) => {
     try {
@@ -195,6 +198,20 @@ export function TransactionsTable({
       return sortState.direction === 'asc' ? cmp : -cmp;
     });
   }, [rawRows, sortState]);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const pagedRows = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return rows.slice(start, start + pageSize);
+  }, [page, pageSize, rows]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filter, sortState?.key, sortState?.direction]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   const columns: Column<TransactionRow>[] = [
     {
@@ -347,7 +364,7 @@ export function TransactionsTable({
       )}
 
       <DataTable<TransactionRow>
-        data={rows}
+        data={pagedRows}
         columns={columns}
         rowKey="id"
         isLoading={loading}
@@ -360,6 +377,18 @@ export function TransactionsTable({
         onSortChange={setSortState}
         className="border border-gray-200 rounded-lg"
       />
+
+      {rows.length > 0 && totalPages > 1 && (
+        <div className="flex items-center justify-center mt-4">
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            disabled={loading}
+            size="sm"
+          />
+        </div>
+      )}
     </div>
   );
 }
