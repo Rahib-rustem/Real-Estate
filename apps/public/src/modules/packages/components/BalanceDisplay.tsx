@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ServiceBalance, ListingBalance, topUpServiceBalance } from '@/shared/libs/api';
-import { Card, Loading, Button, Modal } from '@/design-system';
+import { Card, Loading, Button, Modal, ModalHeader, ModalBody, ModalFooter } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { usePersonalAccount } from '../hooks/usePersonalAccount';
 
@@ -96,9 +96,9 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading, entity
                 size="sm"
                 onClick={() => setShowTopUpModal(true)}
                 className="text-xs"
+                leftIcon={<PlusIcon />}
               >
-                <PlusIcon />
-                <span className="ml-1">Artır</span>
+                Artır
               </Button>
             )}
           </div>
@@ -155,9 +155,12 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading, entity
       <Modal
         isOpen={showTopUpModal}
         onClose={() => setShowTopUpModal(false)}
-        title="Xidmət balansını artır"
+        size="md"
+        className="w-full max-w-md"
+        showCloseButton
       >
-        <div className="space-y-4">
+        <ModalHeader>Xidmət balansını artır</ModalHeader>
+        <ModalBody className="space-y-4">
           <div className="p-4 bg-blue-50 rounded-lg">
             <p className="text-sm text-gray-600 mb-2">Şəxsi hesab balansınız:</p>
             <p className="text-2xl font-bold text-blue-600">{personalBalance.toFixed(2)} ₼</p>
@@ -200,25 +203,23 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading, entity
               Kifayət qədər balans yoxdur. Əvvəlcə şəxsi hesabınızı artırın.
             </p>
           )}
-
-          <div className="flex gap-3">
-            <Button
-              variant="primary"
-              onClick={handleTopUp}
-              disabled={isTopUpLoading || topUpAmount <= 0 || topUpAmount > personalBalance}
-              className="flex-1"
-            >
-              {isTopUpLoading ? 'Gözləyin...' : `${topUpAmount} ₼ artır`}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setShowTopUpModal(false)}
-              disabled={isTopUpLoading}
-            >
-              Ləğv et
-            </Button>
-          </div>
-        </div>
+        </ModalBody>
+        <ModalFooter>
+          <Button
+            variant="outline"
+            onClick={() => setShowTopUpModal(false)}
+            disabled={isTopUpLoading}
+          >
+            Ləğv et
+          </Button>
+          <Button
+            variant="primary"
+            onClick={handleTopUp}
+            disabled={isTopUpLoading || topUpAmount <= 0 || topUpAmount > personalBalance}
+          >
+            {isTopUpLoading ? 'Gözləyin...' : `${topUpAmount} ₼ artır`}
+          </Button>
+        </ModalFooter>
       </Modal>
     </div>
   );

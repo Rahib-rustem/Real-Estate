@@ -76,9 +76,15 @@ export function TopUpModal({ isOpen, onClose, currentBalance, onTopUp }: TopUpMo
   const newBalance = currentBalance + (parseFloat(amount) || 0);
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="md" showCloseButton>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      size="sm"
+      showCloseButton
+      className="w-full max-w-md max-h-[80vh]"
+    >
       <ModalHeader>Şəxsi hesabın balansını artır</ModalHeader>
-      <ModalBody>
+      <ModalBody className="flex-none">
         <form id="top-up-form" onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Artırılacaq məbləğ, AZN"
