@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Package, purchasePackage } from '@/shared/libs/api';
 import { usePackages, useUserPackages, useServiceBalance, useListingBalance } from '../hooks';
 import { PackageCard, BalanceDisplay, PackageStatus } from '../components';
-import { Button, Alert, Loading, Modal } from '@/design-system';
+import { Button, Alert, Loading, Modal, ModalHeader, ModalBody, ModalFooter } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
 // Using simple SVG icons instead of lucide-react
 const ShoppingCartIcon = () => (
@@ -153,48 +153,51 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
       <Modal
         isOpen={showPurchaseModal}
         onClose={() => setShowPurchaseModal(false)}
-        title="Paket Satın Al"
+        size="md"
+        showCloseButton
+        className="w-full max-w-2xl"
       >
-        {selectedPackage && (
-          <div className="space-y-4">
-            <div className="p-4 bg-gray-50 rounded-lg">
-              <h3 className="font-semibold text-gray-900 mb-2">{selectedPackage.nameAz}</h3>
-              <div className="space-y-1 text-sm text-gray-600">
-                <div>Qiymət: {parseFloat(selectedPackage.price).toFixed(2)} ₼</div>
-                <div>Müddət: {selectedPackage.durationDays} gün</div>
-                <div>Xidmət balansı: {parseFloat(selectedPackage.serviceBalance).toFixed(2)} ₼</div>
-                {selectedPackage.listingBalance && (
-                  <div>Elan kvotası: {selectedPackage.listingBalance} elan</div>
-                )}
-                {selectedPackage.discountPercent > 0 && (
-                  <div className="text-green-600">Endirim: {selectedPackage.discountPercent}%</div>
-                )}
+        <ModalHeader>Paket Satın Al</ModalHeader>
+        <ModalBody className="space-y-4">
+          {selectedPackage && (
+            <>
+              <div className="p-4 bg-gray-50 rounded-lg">
+                <h3 className="font-semibold text-gray-900 mb-2">{selectedPackage.nameAz}</h3>
+                <div className="space-y-1 text-sm text-gray-600">
+                  <div>Qiymət: {parseFloat(selectedPackage.price).toFixed(2)} ₼</div>
+                  <div>Müddət: {selectedPackage.durationDays} gün</div>
+                  <div>Xidmət balansı: {parseFloat(selectedPackage.serviceBalance).toFixed(2)} ₼</div>
+                  {selectedPackage.listingBalance && (
+                    <div>Elan kvotası: {selectedPackage.listingBalance} elan</div>
+                  )}
+                  {selectedPackage.discountPercent > 0 && (
+                    <div className="text-green-600">Endirim: {selectedPackage.discountPercent}%</div>
+                  )}
+                </div>
               </div>
-            </div>
 
-            <Alert variant="info">
-              Ödəniş prosesi tezliklə əlavə ediləcək. Hazırda test məqsədi ilə paket avtomatik aktivləşdiriləcək.
-            </Alert>
-
-            <div className="flex gap-3">
-              <Button
-                variant="primary"
-                onClick={handlePurchase}
-                disabled={purchasing}
-                className="flex-1"
-              >
-                {purchasing ? 'Gözləyin...' : 'Təsdiqlə'}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => setShowPurchaseModal(false)}
-                disabled={purchasing}
-              >
-                Ləğv et
-              </Button>
-            </div>
-          </div>
-        )}
+              <Alert variant="info">
+                Ödəniş prosesi tezliklə əlavə ediləcək. Hazırda test məqsədi ilə paket avtomatik aktivləşdiriləcək.
+              </Alert>
+            </>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button
+            variant="outline"
+            onClick={() => setShowPurchaseModal(false)}
+            disabled={purchasing}
+          >
+            Ləğv et
+          </Button>
+          <Button
+            variant="primary"
+            onClick={handlePurchase}
+            disabled={purchasing}
+          >
+            {purchasing ? 'Gözləyin...' : 'Təsdiqlə'}
+          </Button>
+        </ModalFooter>
       </Modal>
     </div>
   );
