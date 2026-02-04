@@ -1,6 +1,6 @@
 # Cabinet, Packages, Promotions & Balance - Complete Documentation
 
-**Last Updated:** 2026-02-03
+**Last Updated:** 2026-02-04
 **Status:** Production Ready (Payment Gateway Pending)
 
 ---
@@ -41,6 +41,7 @@
 | **Expiry Notifications** | Fully Functional | 100% |
 | **Invoice/Receipt Generation** | Fully Functional | 100% |
 | **Service Balance Top-Up** | Fully Functional | 100% |
+| **Agency Member Management** | Fully Functional | 100% |
 
 ### Key Points
 
@@ -49,8 +50,9 @@
 - All promotion types (VIP, Premium, Highlight) are fully implemented
 - Search results correctly prioritize promoted listings
 - Auto-renewal works for both packages and promotions
-- Email notifications sent for expiring packages (7, 3, 1 days) and promotions (2 days)
+- Email notifications sent for expiring packages (3, 1 days) and promotions (2 days)
 - Invoice generation available in HTML format (printable to PDF)
+- Agency member management with **bidirectional invitations** (owners invite users, users request to join)
 
 ---
 
@@ -67,7 +69,8 @@ apps/public/src/modules/
 │   │   ├── ListingPaymentInfo.tsx     # Payment status display
 │   │   ├── ListingsSkeleton.tsx       # Listings loader
 │   │   ├── TransactionsSkeleton.tsx   # Transactions loader
-│   │   └── TransactionsTable.tsx      # Transaction history table
+│   │   ├── TransactionsTable.tsx      # Transaction history table
+│   │   └── AgencyMemberManagement.tsx # Agency member management
 │   ├── hooks/
 │   │   ├── useAgentRequests.ts        # Agency join requests
 │   │   ├── useListings.ts             # User listings management

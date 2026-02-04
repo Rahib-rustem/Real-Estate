@@ -5,7 +5,7 @@ import { usePermissions } from '../../../shared/hooks/usePermissions';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Card, CardHeader, CardContent, ConfirmModal, EmptyState, Skeleton, Alert, PlusIcon } from '../../../shared/components';
+import { PageHeader, Card, CardHeader, CardContent, ConfirmModal, EmptyState, Skeleton, Alert } from '../../../shared/components';
 import {
   getAgencies,
   createAgency,
@@ -172,21 +172,12 @@ export function AgenciesView() {
       <PageHeader
         title={t('agencies.title')}
         description={t('agencies.description')}
-        action={
-          !loading && hasPermission('agencies.create')
-            ? {
-                label: t('agencies.createAgency'),
-                onClick: () => setShowCreateModal(true),
-                variant: 'primary',
-                icon: (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                  </svg>
-                ),
-              }
-            : undefined
-        }
       />
+
+      <Alert variant="info">
+        Agentliklər yalnız biznes müraciətinin admin tərəfindən təsdiqlənməsindən sonra yaradılır.
+        Yeni agentlik üçün əvvəlcə “Biznes müraciətləri” səhifəsindən müraciəti təsdiqləyin.
+      </Alert>
 
       {error && <Alert variant="error">{error}</Alert>}
 
@@ -215,13 +206,6 @@ export function AgenciesView() {
           }
           title={t('common.noData')}
           description={t('agencies.noAgenciesFound')}
-          action={
-            hasPermission('agencies.create') ? (
-              <Button icon={<PlusIcon className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
-                {t('agencies.createAgency')}
-              </Button>
-            ) : undefined
-          }
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

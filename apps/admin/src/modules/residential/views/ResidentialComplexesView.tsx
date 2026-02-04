@@ -29,7 +29,7 @@ export function ResidentialComplexesView() {
   const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingComplex, setEditingComplex] = useState<ResidentialComplex | null>(null);
-  const [includeInactive, setIncludeInactive] = useState(false);
+  const [includeInactive, setIncludeInactive] = useState(true);
   const deleteModal = useConfirmModal();
   const [deletingComplexId, setDeletingComplexId] = useState<string | null>(null);
 
@@ -316,9 +316,12 @@ interface ComplexModalProps {
 function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) {
   const { t } = useI18n();
   const { showToast } = useToast();
+  const entityStatus = (complex as any)?.entityStatus || 'active';
+  const hasOwner = !!(complex as any)?.ownerId;
   const [unlinkedApplications, setUnlinkedApplications] = useState<BusinessApplication[]>([]);
   const [selectedApplicationId, setSelectedApplicationId] = useState<string>('');
   const [linkingApplication, setLinkingApplication] = useState(false);
+  const [sendingToOwner, setSendingToOwner] = useState(false);
 
   // Load unlinked applications for linking (only when editing)
   useEffect(() => {
@@ -343,15 +346,27 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     try {
       setLinkingApplication(true);
       await linkApplicationToEntity(selectedApplicationId, complex.id);
-      // Set entity status to pending_review so user can review and publish
-      await setEntityStatus('residential_complex', complex.id, 'pending_review');
-      showToast('Müraciət kompleksə bağlandı. İstifadəçi indi səhifəni nəzərdən keçirib dərc edə bilər.', 'success');
+      showToast('Müraciət kompleksə bağlandı. Admin məlumatları tamamladıqdan sonra sahibə göndərə bilər.', 'success');
       setSelectedApplicationId('');
       await loadUnlinkedApplications();
     } catch (err: any) {
       showToast(err.message || 'Müraciət bağlana bilmədi', 'error');
     } finally {
       setLinkingApplication(false);
+    }
+  }
+
+  async function handleSendToOwner() {
+    if (!complex?.id) return;
+    try {
+      setSendingToOwner(true);
+      await setEntityStatus('residential_complex', complex.id, 'pending_review');
+      showToast('Kompleks sahibinə baxış üçün göndərildi', 'success');
+      onClose();
+    } catch (err: any) {
+      showToast(err.message || 'Status yenilənə bilmədi', 'error');
+    } finally {
+      setSendingToOwner(false);
     }
   }
 
@@ -1265,6 +1280,17 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
 
         {/* Fixed Footer */}
         <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t border-gray-200 mt-6">
+          {complex?.id && hasOwner && entityStatus === 'draft' && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleSendToOwner}
+              disabled={isSubmitting || sendingToOwner}
+              isLoading={sendingToOwner}
+            >
+              Sahibə göndər (Baxış üçün)
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

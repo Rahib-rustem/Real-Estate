@@ -14,6 +14,22 @@ interface AgencyCardProps {
 export function AgencyCard({ agency, onView, onViewMembers, onEdit, onDelete }: AgencyCardProps) {
   const { t } = useI18n();
   const { hasPermission } = usePermissions();
+  const entityStatus = (agency as any).entityStatus || 'active';
+  const hasOwner = !!(agency as any).ownerId;
+  const ENTITY_STATUS_LABELS: Record<string, string> = {
+    draft: 'Qaralama',
+    pending_review: 'Baxışda',
+    active: 'Aktiv',
+    inactive: 'Deaktiv',
+    suspended: 'Dayandırılıb',
+  };
+  const ENTITY_STATUS_COLORS: Record<string, 'gray' | 'info' | 'success' | 'warning' | 'error'> = {
+    draft: 'gray',
+    pending_review: 'info',
+    active: 'success',
+    inactive: 'warning',
+    suspended: 'error',
+  };
 
   return (
     <Card 
@@ -52,9 +68,16 @@ export function AgencyCard({ agency, onView, onViewMembers, onEdit, onDelete }: 
             )}
             <div>
               <CardTitle>{agency.name}</CardTitle>
-              <Badge variant={agency.isActive ? 'success' : 'gray'} className="mt-1">
-                {agency.isActive ? t('admin.active') : t('admin.inactive')}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <Badge variant={agency.isActive ? 'success' : 'gray'}>
+                  {agency.isActive ? t('admin.active') : t('admin.inactive')}
+                </Badge>
+                {hasOwner && (
+                  <Badge variant={ENTITY_STATUS_COLORS[entityStatus] || 'gray'}>
+                    {ENTITY_STATUS_LABELS[entityStatus] || entityStatus}
+                  </Badge>
+                )}
+              </div>
             </div>
           </div>
         </div>

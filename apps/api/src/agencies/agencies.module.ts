@@ -21,7 +21,9 @@ import { NotificationModule } from '../notifications/notification.module';
     AuditModule, // Import AuditModule for audit logging
     forwardRef(() => NotificationModule), // Import NotificationModule for customer notifications
   ],
-  controllers: [AgenciesController, PublicAgenciesController, UserJoinRequestsController, AgencyOwnerController, UserAgencyRequestsController],
+  // IMPORTANT: AgencyOwnerController must come BEFORE PublicAgenciesController
+  // so that /agencies/my is matched before /agencies/:id
+  controllers: [AgenciesController, AgencyOwnerController, PublicAgenciesController, UserJoinRequestsController, UserAgencyRequestsController],
   providers: [AgenciesService, AdminGuard, PermissionGuard], // Add guards
   exports: [AgenciesService],
 })

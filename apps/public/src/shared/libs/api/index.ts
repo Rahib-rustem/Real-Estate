@@ -1554,12 +1554,20 @@ export async function getBusinessDashboard(): Promise<any> {
 // Publish agency page
 export async function publishMyAgency(): Promise<any> {
   const response = await api.patch('/business/my-agency/publish');
+  if (response.status >= 400) {
+    const message = response.data?.messageAz || response.data?.message || 'Dərc etmək mümkün olmadı';
+    throw new Error(message);
+  }
   return response.data;
 }
 
 // Publish complex page
 export async function publishMyComplex(): Promise<any> {
   const response = await api.patch('/business/my-complex/publish');
+  if (response.status >= 400) {
+    const message = response.data?.messageAz || response.data?.message || 'Dərc etmək mümkün olmadı';
+    throw new Error(message);
+  }
   return response.data;
 }
 
@@ -1756,4 +1764,164 @@ export async function getMyListingsForPromotion(): Promise<ListingResponse[]> {
   // Filter to only published listings
   const listings = response.data?.data || response.data || [];
   return listings.filter((l: ListingResponse) => l.status === 'published');
+}
+
+// ============================================
+// AGENCY MEMBER MANAGEMENT API
+// ============================================
+
+export interface AgencyMember {
+  id: string;
+  customerId: string;
+  agencyId: string;
+  isActive: boolean;
+  customer?: {
+    id: string;
+    mobileNumber: string;
+    profileData?: {
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      avatarUrl?: string;
+    };
+  };
+}
+
+export interface AgencyJoinRequest {
+  id: string;
+  agencyId: string;
+  customerId: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  requestType: 'invitation' | 'request';
+  message?: string;
+  createdAt: string;
+  agency?: {
+    id: string;
+    name: string;
+    logoUrl?: string;
+  };
+  customer?: {
+    id: string;
+    mobileNumber: string;
+    profileData?: {
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      avatarUrl?: string;
+    };
+  };
+}
+
+// Agency Owner APIs
+
+// Get my agency (as owner)
+export async function getMyOwnedAgency(): Promise<any | null> {
+  const response = await api.get('/agencies/my');
+  return response.data;
+}
+
+// Get members of my agency
+export async function getMyAgencyMembers(): Promise<AgencyMember[]> {
+  const response = await api.get('/agencies/my/members');
+  return response.data;
+}
+
+// Invite user to my agency by phone number
+export async function inviteUserToAgency(mobileNumber: string, message?: string): Promise<AgencyJoinRequest> {
+  const response = await api.post('/agencies/my/members/invite', { mobileNumber, message });
+  return response.data;
+}
+
+// Remove member from my agency
+export async function removeMemberFromAgency(memberId: string): Promise<void> {
+  await api.delete(`/agencies/my/members/${memberId}`);
+}
+
+// Get pending invitations sent by my agency
+export async function getMyAgencyPendingInvites(): Promise<AgencyJoinRequest[]> {
+  const response = await api.get('/agencies/my/pending-invites');
+  return response.data;
+}
+
+// Cancel a pending invitation
+export async function cancelAgencyInvite(inviteId: string): Promise<void> {
+  await api.delete(`/agencies/my/pending-invites/${inviteId}`);
+}
+
+// Get join requests from users wanting to join my agency
+export async function getMyAgencyJoinRequests(): Promise<AgencyJoinRequest[]> {
+  const response = await api.get('/agencies/my/join-requests');
+  return response.data;
+}
+
+// Approve a user's join request
+export async function approveAgencyJoinRequest(requestId: string): Promise<AgencyMember> {
+  const response = await api.post(`/agencies/my/join-requests/${requestId}/approve`);
+  return response.data;
+}
+
+// Reject a user's join request
+export async function rejectAgencyJoinRequest(requestId: string): Promise<void> {
+  await api.post(`/agencies/my/join-requests/${requestId}/reject`);
+}
+
+// User Agency Request APIs
+
+export interface AvailableAgency {
+  id: string;
+  name: string;
+  description?: string;
+  logoUrl?: string;
+  bannerUrl?: string;
+  address?: string;
+  memberCount: number;
+  hasPendingRequest: boolean;
+  isCurrentAgency: boolean;
+}
+
+// Get available agencies to join
+export async function getAvailableAgencies(search?: string): Promise<AvailableAgency[]> {
+  const response = await api.get('/users/me/agency-requests/available-agencies', {
+    params: search ? { search } : {},
+  });
+  return response.data;
+}
+
+// Request to join an agency
+export async function requestToJoinAgency(agencyId: string, message?: string): Promise<AgencyJoinRequest> {
+  const response = await api.post('/users/me/agency-requests', { agencyId, message });
+  return response.data;
+}
+
+// Get my pending requests to join agencies (as a user)
+export async function getMyPendingJoinRequests(): Promise<AgencyJoinRequest[]> {
+  const response = await api.get('/users/me/agency-requests/my-requests');
+  return response.data;
+}
+
+// Cancel my join request
+export async function cancelMyAgencyJoinRequest(requestId: string): Promise<void> {
+  await api.delete(`/users/me/agency-requests/${requestId}`);
+}
+
+// Leave current agency
+export async function leaveAgency(): Promise<void> {
+  await api.post('/users/me/agency-requests/leave');
+}
+
+// Get pending invitations from agencies (for user to accept/reject)
+export async function getMyAgencyInvitations(): Promise<AgencyJoinRequest[]> {
+  const response = await api.get('/users/me/join-requests');
+  return response.data;
+}
+
+// Accept invitation from agency
+export async function acceptAgencyInvitation(requestId: string): Promise<AgencyMember> {
+  const response = await api.post(`/users/me/join-requests/${requestId}/approve`);
+  return response.data;
+}
+
+// Reject invitation from agency
+export async function rejectAgencyInvitation(requestId: string): Promise<void> {
+  await api.post(`/users/me/join-requests/${requestId}/reject`);
 }

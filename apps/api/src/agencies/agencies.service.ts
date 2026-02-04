@@ -270,13 +270,8 @@ export class AgenciesService {
 
     Object.assign(agency, dto);
 
-    // Auto-update entityStatus: when admin saves a draft agency that has an owner,
-    // automatically change status to pending_review so user can preview and publish
-    // This eliminates the need for a separate "Hazırdır" button
-    if (agency.ownerId && agency.entityStatus === EntityStatus.DRAFT) {
-      agency.entityStatus = EntityStatus.PENDING_REVIEW;
-      console.log(`[Agency] Auto-updated entityStatus to pending_review for agency ${id} (owner: ${agency.ownerId})`);
-    }
+    // Keep entityStatus unchanged on admin save.
+    // Admin explicitly sends to owner for review via setEntityStatus.
 
     const updatedAgency = await this.agenciesRepository.save(agency);
 
@@ -627,7 +622,7 @@ export class AgenciesService {
     // Notify the agency owner that user accepted the invitation
     try {
       if (request.agency?.ownerId) {
-        const userName = customer.profileData?.name || '';
+        const userName = customer.profileData?.firstName ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim() : '';
         await this.notificationService.notifyAgencyInvitationAccepted(
           request.agency.ownerId,
           request.agency.name,
@@ -664,7 +659,7 @@ export class AgenciesService {
     try {
       if (request.agency?.ownerId) {
         const customer = await this.customersRepository.findOne({ where: { id: customerId } });
-        const userName = customer?.profileData?.name || '';
+        const userName = (customer?.profileData?.firstName ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim() : '') || '';
         await this.notificationService.notifyAgencyInvitationRejected(
           request.agency.ownerId,
           request.agency.name,
@@ -1126,7 +1121,7 @@ export class AgenciesService {
     // Notify the agency owner about the join request
     try {
       if (agency.ownerId) {
-        const userName = customer?.profileData?.name || '';
+        const userName = (customer?.profileData?.firstName ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim() : '') || '';
         await this.notificationService.notifyAgencyJoinRequestReceived(
           agency.ownerId,
           agency.name,
@@ -1200,5 +1195,21 @@ export class AgenciesService {
     await this.agencyMembersRepository.save(membership);
 
     console.log(`[AgenciesService] User ${userId} left agency ${membership.agency?.name}`);
+
+    // Notify the agency owner that a member left
+    try {
+      if (membership.agency?.ownerId) {
+        const customer = await this.customersRepository.findOne({ where: { id: userId } });
+        const memberName = (customer?.profileData?.firstName ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim() : '') || '';
+        await this.notificationService.notifyAgencyMemberLeft(
+          membership.agency.ownerId,
+          membership.agency.name,
+          memberName,
+          customer?.mobileNumber || '',
+        );
+      }
+    } catch (error) {
+      console.error('[AgenciesService] Error sending member left notification:', error);
+    }
   }
 }

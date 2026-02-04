@@ -128,13 +128,8 @@ export class ResidentialComplexesService {
 
     Object.assign(complex, data);
 
-    // Auto-update entityStatus: when admin saves a draft complex that has an owner,
-    // automatically change status to pending_review so user can preview and publish
-    // This eliminates the need for a separate "Hazırdır" button
-    if (complex.ownerId && complex.entityStatus === EntityStatus.DRAFT) {
-      complex.entityStatus = EntityStatus.PENDING_REVIEW;
-      console.log(`[ResidentialComplex] Auto-updated entityStatus to pending_review for complex ${id} (owner: ${complex.ownerId})`);
-    }
+    // Keep entityStatus unchanged on admin save.
+    // Admin explicitly sends to owner for review via setEntityStatus.
 
     return await this.residentialComplexesRepository.save(complex);
   }

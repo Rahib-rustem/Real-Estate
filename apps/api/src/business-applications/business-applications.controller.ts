@@ -137,6 +137,21 @@ export class BusinessApplicationsController {
       throw new NotFoundException('Agentlik tapılmadı');
     }
 
+    // Require a package purchase or positive service balance before publish
+    const currentPackage = await this.userPackageService.getCurrentPackage(
+      customer.id,
+      PackageType.AGENCY,
+      agency.id,
+    );
+    const serviceBalance = await this.balanceService.getServiceBalance(
+      customer.id,
+      PackageType.AGENCY,
+      agency.id,
+    );
+    if (!currentPackage && (!serviceBalance || Number(serviceBalance.balance) <= 0)) {
+      throw new BadRequestException('Agentlik səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın');
+    }
+
     // Set agency as active (published) using new flow
     await this.businessApplicationsService.publishEntityByUser(
       customer.id,
@@ -161,6 +176,21 @@ export class BusinessApplicationsController {
     const complex = await this.businessApplicationsService.getMyComplex(customer.id);
     if (!complex) {
       throw new NotFoundException('Yaşayış kompleksi tapılmadı');
+    }
+
+    // Require a package purchase or positive service balance before publish
+    const currentPackage = await this.userPackageService.getCurrentPackage(
+      customer.id,
+      PackageType.RESIDENTIAL_COMPLEX,
+      complex.id,
+    );
+    const serviceBalance = await this.balanceService.getServiceBalance(
+      customer.id,
+      PackageType.RESIDENTIAL_COMPLEX,
+      complex.id,
+    );
+    if (!currentPackage && (!serviceBalance || Number(serviceBalance.balance) <= 0)) {
+      throw new BadRequestException('Kompleks səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın');
     }
 
     // Set complex as active (published) using new flow

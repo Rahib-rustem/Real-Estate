@@ -15,6 +15,8 @@ interface AgencyFormModalProps {
 export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalProps) {
   const { t } = useI18n();
   const { showToast } = useToast();
+  const entityStatus = (agency as any)?.entityStatus || 'active';
+  const hasOwner = !!(agency as any)?.ownerId;
   const [formData, setFormData] = useState<CreateAgencyDto & { isActive?: boolean }>({
     name: agency?.name || '',
     description: agency?.description || '',
@@ -52,9 +54,7 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
     try {
       setLinkingApplication(true);
       await linkApplicationToEntity(selectedApplicationId, agency.id);
-      // Set entity status to pending_review so user can review and publish
-      await setEntityStatus('agency', agency.id, 'pending_review');
-      showToast('Müraciət agentliyə bağlandı. İstifadəçi indi səhifəni nəzərdən keçirib dərc edə bilər.', 'success');
+      showToast('Müraciət agentliyə bağlandı. Admin məlumatları tamamladıqdan sonra sahibə göndərə bilər.', 'success');
       setSelectedApplicationId('');
       await loadUnlinkedApplications();
     } catch (err: any) {
@@ -72,6 +72,20 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
       onClose();
     } catch (err) {
       // Error handling is done in parent
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSendToOwner() {
+    if (!agency?.id) return;
+    try {
+      setLoading(true);
+      await setEntityStatus('agency', agency.id, 'pending_review');
+      showToast('Agentlik sahibinə baxış üçün göndərildi', 'success');
+      onClose();
+    } catch (err: any) {
+      showToast(err.message || 'Status yenilənə bilmədi', 'error');
     } finally {
       setLoading(false);
     }
@@ -191,7 +205,17 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
           </div>
         )}
 
-        <div className="flex justify-end space-x-3 pt-4">
+        <div className="flex flex-wrap justify-end gap-3 pt-4">
+          {agency?.id && hasOwner && entityStatus === 'draft' && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleSendToOwner}
+              disabled={loading}
+            >
+              Sahibə göndər (Baxış üçün)
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

@@ -124,6 +124,7 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
   ) => {
     const isDisabled = disabled || isLoading;
     const switchId = id || `switch-${Math.random().toString(36).slice(2, 9)}`;
+    const isChecked = checked ?? defaultChecked ?? false;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       onChange?.(e.target.checked);
@@ -152,11 +153,11 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
             {...props}
           />
           <span
-            className={switchTrackVariants({ size, checked })}
+            className={switchTrackVariants({ size, checked: isChecked })}
             aria-hidden="true"
           >
             <span className={cn(
-              switchThumbVariants({ size, checked }),
+              switchThumbVariants({ size, checked: isChecked }),
               'flex items-center justify-center'
             )}>
               {isLoading && (

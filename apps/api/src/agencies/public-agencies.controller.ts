@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Inject, forwardRef } from '@nestjs/common';
+import { Controller, Get, Param, Inject, forwardRef, NotFoundException } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { AgenciesService } from './agencies.service';
 import { Public } from '../auth/decorators/public.decorator';
@@ -38,6 +38,11 @@ export class PublicAgenciesController {
   @Public()
   @ApiOperation({ summary: 'Get agency by ID (public)' })
   async findOne(@Param('id') id: string) {
+    // Validate UUID format - reject non-UUID ids like 'my', 'top', etc.
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(id)) {
+      throw new NotFoundException('Agency not found');
+    }
     return this.agenciesService.findOne(id);
   }
 
@@ -90,6 +95,11 @@ export class PublicAgenciesController {
   @Cache(300000) // Cache for 5 minutes
   @ApiOperation({ summary: 'Get all listings from an agency (all member agents)' })
   async getAgencyListings(@Param('id') id: string) {
+    // Validate UUID format
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(id)) {
+      return { data: [], total: 0, page: 1, limit: 100, totalPages: 0 };
+    }
     const agency = await this.agenciesService.findOne(id);
     if (!agency || !agency.isActive) {
       return { data: [], total: 0, page: 1, limit: 100, totalPages: 0 };

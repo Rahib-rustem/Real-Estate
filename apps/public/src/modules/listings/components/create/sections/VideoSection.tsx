@@ -421,11 +421,13 @@ export function VideoSection({ formData, setFormData }: VideoSectionProps) {
                       }))
                     }
                     className={cn(
-                      'rounded-full border px-3 py-1.5 text-xs font-semibold transition-all',
+                      'rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-200',
+                      'active:scale-[0.97]',
                       edits.effect === value
-                        ? 'border-primary-600 bg-primary-50 text-primary-700 shadow-sm'
+                        ? 'border-primary-600 bg-primary-50 text-primary-700 shadow-sm ring-2 ring-primary-500/20'
                         : 'border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-50'
                     )}
+                    aria-pressed={edits.effect === value}
                   >
                     {label}
                   </button>

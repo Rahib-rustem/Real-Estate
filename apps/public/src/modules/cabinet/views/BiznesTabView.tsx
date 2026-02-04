@@ -10,9 +10,11 @@ import {
   unpublishMyAgency,
   unpublishMyComplex,
   getPackages,
+  getMyOwnedAgency,
   type BusinessApplication,
 } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
+import { AgencyMemberManagement } from '../components/AgencyMemberManagement';
 
 interface BiznesTabViewProps {
   userType?: string;
@@ -67,6 +69,12 @@ interface DashboardData {
   listingBalance: { quota: number; used: number; remaining: number } | null;
 }
 
+interface OwnedAgency {
+  id: string;
+  name: string;
+  ownerId: string;
+}
+
 const ENTITY_STATUS_LABELS: Record<EntityStatus, string> = {
   draft: 'Hazırlanır',
   pending_review: 'Nəzərdən keçirilməyi gözləyir',
@@ -101,6 +109,7 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
   const [entity, setEntity] = useState<EntityInfo | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [availablePackages, setAvailablePackages] = useState<PackageTierInfo[]>([]);
+  const [ownedAgency, setOwnedAgency] = useState<OwnedAgency | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
 
@@ -111,14 +120,16 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
   async function loadData() {
     try {
       setLoading(true);
-      const [appsData, dashboardData, packagesData] = await Promise.all([
+      const [appsData, dashboardData, packagesData, ownedAgencyData] = await Promise.all([
         getMyBusinessApplications(),
         getBusinessDashboard().catch(() => null),
         getPackages().catch(() => []),
+        getMyOwnedAgency().catch(() => null),
       ]);
       setApplications(appsData);
       setDashboard(dashboardData as DashboardData);
       setAvailablePackages(packagesData as unknown as PackageTierInfo[]);
+      setOwnedAgency(ownedAgencyData as OwnedAgency | null);
       if (dashboardData?.entity) {
         setEntity(dashboardData.entity as EntityInfo);
       }
@@ -141,7 +152,12 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
       showToast('Səhifəniz uğurla dərc olundu!', 'success');
       await loadData();
     } catch (err: any) {
-      showToast(err.message || 'Dərc etmək mümkün olmadı', 'error');
+      const apiMessage =
+        err?.response?.data?.messageAz ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Dərc etmək mümkün olmadı';
+      showToast(apiMessage, 'error');
     } finally {
       setPublishing(false);
     }
@@ -336,8 +352,8 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
                 <p className="text-xs text-gray-500">Xidmət balansı</p>
                 <p className="font-medium text-gray-900">
                   {dashboard.package.status === 'active'
-                    ? `${dashboard.serviceBalance?.toFixed(2) || '0.00'} ₼`
-                    : `${dashboard.package.serviceBalanceInitial?.toFixed(2) || '0.00'} ₼ (gözləyir)`
+                    ? `${Number(dashboard.serviceBalance || 0).toFixed(2)} ₼`
+                    : `${Number(dashboard.package.serviceBalanceInitial || 0).toFixed(2)} ₼ (gözləyir)`
                   }
                 </p>
               </div>
@@ -524,6 +540,11 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
               Səhifəni göstər
             </Link>
           </div>
+        )}
+
+        {/* Agency Member Management - only for agency owners */}
+        {entity.type === 'agency' && ownedAgency && (entityStatus === 'active' || entityStatus === 'pending_review') && (
+          <AgencyMemberManagement agencyId={entity.id} agencyName={entity.name} />
         )}
       </div>
     );
