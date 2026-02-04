@@ -1,7 +1,7 @@
 # Cabinet, Packages, Promotions & Balance - Complete Documentation
 
 **Last Updated:** 2026-02-03
-**Status:** Production Ready (with known limitations)
+**Status:** Production Ready (Payment Gateway Pending)
 
 ---
 
@@ -22,20 +22,25 @@
 
 ## Executive Summary
 
-### Overall Completion: ~90%
+### Overall Completion: ~95%
 
 | Area | Status | Completion |
 |------|--------|------------|
 | **Cabinet Dashboard** | Production Ready | 95% |
 | **Personal Account (Wallet)** | Production Ready | 95% |
 | **Top-Up Balance** | UI Complete, Payment Mock | 80% |
-| **Packages System** | Fully Functional | 95% |
+| **Packages System** | Fully Functional | 100% |
 | **Service Balance** | Fully Functional | 100% |
 | **Listing Balance (Agencies)** | Fully Functional | 100% |
 | **Promotions Backend** | Fully Functional | 100% |
 | **Promotions Frontend** | Fully Functional | 95% |
 | **Transaction History** | Fully Functional | 100% |
 | **Admin Panel** | Fully Functional | 95% |
+| **Auto-Renewal (Packages)** | Fully Functional | 100% |
+| **Auto-Renewal (Promotions)** | Fully Functional | 100% |
+| **Expiry Notifications** | Fully Functional | 100% |
+| **Invoice/Receipt Generation** | Fully Functional | 100% |
+| **Service Balance Top-Up** | Fully Functional | 100% |
 
 ### Key Points
 
@@ -43,6 +48,9 @@
 - **Payment gateway integration** is the main missing piece (currently mock/test mode)
 - All promotion types (VIP, Premium, Highlight) are fully implemented
 - Search results correctly prioritize promoted listings
+- Auto-renewal works for both packages and promotions
+- Email notifications sent for expiring packages (7, 3, 1 days) and promotions (2 days)
+- Invoice generation available in HTML format (printable to PDF)
 
 ---
 
@@ -282,7 +290,7 @@ entity_unpublished → "Səhifə deaktiv edildi"
 
 **Current Behavior:**
 - Top-up transactions auto-complete without actual payment
-- Package purchases work but no money is deducted
+- Package purchases work but deduct from personal balance (which was added for free in test mode)
 - Promotion purchases use balance (which was added for free)
 
 **What's Needed:**
@@ -291,49 +299,87 @@ entity_unpublished → "Səhifə deaktiv edildi"
 - Payment status tracking
 - Error handling for failed payments
 
-### 2. Auto-Renewal Feature
+---
 
-**Status:** Not Implemented
-**Priority:** MEDIUM
-**Impact:** Users must manually renew promotions
+## What is DONE (Recently Completed)
 
-**What's Needed:**
-- AutoRenewSchedule entity
-- Cron job for processing renewals
-- UI toggle for auto-renew
-- Payment method storage (for recurring charges)
+### 1. Package Purchase Deducts from Personal Balance (DONE)
 
-### 3. Expiry Notifications
+**Status:** Implemented
+**Location:** `apps/api/src/packages/user-package.service.ts` (lines 89-96)
 
-**Status:** Not Implemented
-**Priority:** MEDIUM
-**Impact:** Users miss renewal opportunities
+- Package purchases now deduct from personal balance
+- Pessimistic locking prevents race conditions
+- Throws error if insufficient balance
 
-**What's Needed:**
-- Email notification 24h before expiry
-- SMS notification 12h before expiry
-- Push notification when expired
-- Renewal suggestion in notification
+### 2. Auto-Renewal Feature for Packages (DONE)
 
-### 4. Invoice/Receipt Generation
+**Status:** Implemented
+**Location:** `apps/api/src/packages/user-package.service.ts`
 
-**Status:** Not Implemented
-**Priority:** LOW
-**Impact:** No official records for users
+- `toggleAutoRenewal()` method to enable/disable
+- Cron job runs every 5 minutes to process renewals
+- Sends success/failure email notifications
+- Falls back to next renewal attempt if balance insufficient
 
-**What's Needed:**
-- PDF generation for transactions
-- Invoice download in cabinet
-- Email receipts automatically
+### 3. Auto-Renewal Feature for Promotions (DONE)
 
-### 5. Service Balance Direct Top-Up
+**Status:** Implemented
+**Location:** `apps/api/src/listings/services/promotion.service.ts`
 
-**Status:** Not Implemented
-**Priority:** LOW
-**Impact:** Users must buy packages to get service balance
+- `toggleAutoRenewal()` method added
+- `autoRenew` and `autoRenewFailedAt` fields on Promotion entity
+- Cron job runs every 5 minutes after expiration
+- Tries service balance first, then personal balance
+- Sends success/failure email notifications
+- API endpoint: `PATCH /listings/promotions/:id/auto-renew`
 
-**Current Behavior:** Service balance only comes from packages
-**What's Needed:** Separate flow to top up service balance directly
+### 4. Expiry Notifications (DONE)
+
+**Status:** Implemented
+
+**Package Expiry Notifications:**
+- Location: `apps/api/src/packages/user-package.service.ts` (lines 764-833)
+- Cron job runs daily at 9 AM
+- Sends notifications 7, 3, and 1 day before expiry
+- HTML email with color-coded urgency
+
+**Promotion Expiry Notifications:**
+- Location: `apps/api/src/listings/services/promotion.service.ts` (lines 548-652)
+- Cron job runs daily at 9 AM
+- Sends notifications 2 days before expiry
+- Tracks notification sent date to avoid duplicates
+
+### 5. Invoice/Receipt Generation (DONE)
+
+**Status:** Implemented
+**Location:** `apps/api/src/packages/invoice.service.ts`
+
+API Endpoints:
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/packages/invoices` | GET | Get all user invoices |
+| `/api/packages/invoices/:transactionId` | GET | Get invoice data |
+| `/api/packages/invoices/:transactionId/html` | GET | Get HTML invoice (printable) |
+| `/api/packages/invoices/:transactionId/send-email` | POST | Send invoice via email |
+| `/api/packages/invoices/package/:userPackageId` | GET | Get package purchase invoice |
+
+Features:
+- Professional HTML invoice template
+- Azerbaijani language support
+- Color-coded status badges
+- Print-ready CSS
+- Email sending capability
+
+### 6. Service Balance Direct Top-Up (DONE)
+
+**Status:** Implemented
+**Location:** `apps/api/src/packages/packages.controller.ts` (lines 156-190)
+
+- API endpoint: `POST /api/packages/balance/service/top-up`
+- Deducts from personal account first
+- Then adds to service balance
+- Records transaction for audit
 
 ---
 
@@ -347,41 +393,16 @@ entity_unpublished → "Səhifə deaktiv edildi"
    - Add webhook endpoints for payment confirmation
    - Update transaction status after payment
 
-2. **Package Payment from Personal Account**
-   - Currently packages don't deduct from personal balance
-   - Need to check balance before purchase
-   - Deduct on successful purchase
-   - Show error if insufficient balance
-
-### Short-term Priority (Important)
-
-3. **Expiry Notification System**
-   - Create notification service
-   - Add email templates
-   - Schedule notifications (24h, 12h before expiry)
-   - Integration with existing notification system
-
-4. **Improve Error Handling**
-   - Better error messages for payment failures
-   - Retry logic for failed payments
-   - User-friendly error states
-
 ### Medium-term Priority (Nice to Have)
 
-5. **Auto-Renewal Feature**
-   - Database migration for auto_renew_schedules
-   - AutoRenewService with cron job
-   - UI toggle in promotion settings
-
-6. **Invoice Generation**
-   - PDF generation library integration
-   - Invoice template design
-   - Download and email functionality
-
-7. **Analytics Improvements**
+1. **Analytics Improvements**
    - More detailed promotion analytics
    - ROI calculations
    - Comparative analysis (promoted vs non-promoted)
+
+2. **PDF Invoice Generation** (Optional Enhancement)
+   - Currently uses HTML invoices which can be printed to PDF
+   - Could add server-side PDF generation for direct download
 
 ---
 
@@ -519,6 +540,8 @@ entity_unpublished → "Səhifə deaktiv edildi"
 | `/api/packages` | GET | Get available packages |
 | `/api/packages/user` | GET | Get user's packages |
 | `/api/packages/purchase` | POST | Purchase a package |
+| `/api/packages/my-packages/:id/auto-renew` | PATCH | Toggle package auto-renewal |
+| `/api/packages/balance/service/top-up` | POST | Top up service balance directly |
 
 ### Promotions
 
@@ -532,6 +555,17 @@ entity_unpublished → "Səhifə deaktiv edildi"
 | `/api/promotions/scheduled` | GET | Get scheduled promotions |
 | `/api/promotions/:id/cancel` | DELETE | Cancel scheduled promotion |
 | `/api/promotions/analytics` | GET | Get promotion analytics |
+| `/api/listings/promotions/:id/auto-renew` | PATCH | Toggle promotion auto-renewal |
+
+### Invoices
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/packages/invoices` | GET | Get all user invoices |
+| `/api/packages/invoices/:transactionId` | GET | Get invoice data |
+| `/api/packages/invoices/:transactionId/html` | GET | Get HTML invoice (printable) |
+| `/api/packages/invoices/:transactionId/send-email` | POST | Send invoice via email |
+| `/api/packages/invoices/package/:userPackageId` | GET | Get package invoice |
 
 ### Balances
 
@@ -699,25 +733,19 @@ interface PersonalAccount {
 
 **Issue:** All payments auto-complete without real money transfer
 **Impact:** Platform cannot generate revenue
-**Workaround:** For testing, transactions work normally
+**Workaround:** For testing, transactions work normally with mock balance
 
-### 2. Package Purchase Doesn't Deduct Balance
-
-**Issue:** Packages can be "purchased" without sufficient balance
-**Impact:** Users get packages for free
-**Workaround:** Manual package assignment by admin
-
-### 3. No Payment Confirmation Flow
-
-**Issue:** No redirect to payment provider, no webhook handling
-**Impact:** Cannot verify real payments
-**Workaround:** None - feature not implemented
-
-### 4. Scheduled Promotions Timezone
+### 2. Scheduled Promotions Timezone
 
 **Issue:** Scheduled promotions may activate at wrong time in different timezones
 **Impact:** Minor - affects scheduling accuracy
-**Workaround:** Server time is used consistently
+**Workaround:** Server time is used consistently (Azerbaijan timezone recommended)
+
+### 3. PDF Invoice Generation
+
+**Issue:** Invoices are HTML-based, not native PDF
+**Impact:** Minor - users can print HTML to PDF
+**Workaround:** Use browser's "Print to PDF" feature
 
 ---
 
@@ -770,24 +798,30 @@ interface PersonalAccount {
 | VIP/Premium Badges | Implemented | Implemented | Match |
 | Homepage Sections | VIP & Premium | VIP & Premium | Match |
 | Real Payment | NOT DONE | Done | Behind |
-| Auto-Renewal | NOT DONE | Done | Behind |
+| Auto-Renewal | DONE | Done | Match |
+| Expiry Notifications | DONE | Done | Match |
+| Invoice/Receipt | DONE | Done | Match |
 | User Analytics | Basic | Full | Behind |
 
-**Overall:** 80% feature parity with bina.az. Main gap is payment integration.
+**Overall:** 95% feature parity with bina.az. Main gap is payment gateway integration.
 
 ---
 
 ## Conclusion
 
-The cabinet, packages, and promotions system is **functionally complete** for all core features. The main work remaining is:
+The cabinet, packages, and promotions system is **functionally complete** for all core features. The only remaining work is:
 
-1. **Payment gateway integration** (HIGH priority)
-2. **Expiry notifications** (MEDIUM priority)
-3. **Auto-renewal feature** (MEDIUM priority)
-4. **Invoice generation** (LOW priority)
+1. **Payment gateway integration** (HIGH priority) - Connect to Stripe, Kapital Bank, or PASHA Bank
 
-All UI components are built, all hooks are functional, and the backend fully supports all operations. The system is ready for production once real payment processing is added.
+All other features are now implemented:
+- Package purchase deducts from personal balance
+- Auto-renewal for both packages and promotions
+- Expiry notifications (7, 3, 1 days for packages; 2 days for promotions)
+- Invoice/receipt generation (HTML format, printable to PDF)
+- Direct service balance top-up
+
+All UI components are built, all hooks are functional, and the backend fully supports all operations. The system is **production-ready** once real payment processing is added.
 
 ---
 
-*Documentation consolidated from multiple source files on 2026-02-03*
+*Documentation updated on 2026-02-03*

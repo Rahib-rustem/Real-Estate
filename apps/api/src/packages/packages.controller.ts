@@ -7,12 +7,16 @@ import {
   Param,
   UseGuards,
   Query,
+  Res,
+  Header,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { Response } from 'express';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery, ApiProduces } from '@nestjs/swagger';
 import { PackagesService } from './packages.service';
 import { UserPackageService } from './user-package.service';
 import { BalanceService } from './balance.service';
 import { PersonalAccountService } from './personal-account.service';
+import { InvoiceService } from './invoice.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer } from '@apartments/database';
@@ -27,6 +31,7 @@ export class PackagesController {
     private readonly userPackageService: UserPackageService,
     private readonly balanceService: BalanceService,
     private readonly personalAccountService: PersonalAccountService,
+    private readonly invoiceService: InvoiceService,
   ) {}
 
   @Get()
@@ -214,5 +219,66 @@ export class PackagesController {
       currentPackageId,
       dto.newPackageId,
     );
+  }
+
+  // ============================================
+  // INVOICE ENDPOINTS
+  // ============================================
+
+  @Get('invoices')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get all user invoices' })
+  async getUserInvoices(@CurrentUser() user: Customer) {
+    return this.invoiceService.getUserInvoices(user.id);
+  }
+
+  @Get('invoices/:transactionId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get invoice data for a transaction' })
+  async getInvoiceData(
+    @CurrentUser() user: Customer,
+    @Param('transactionId') transactionId: string,
+  ) {
+    return this.invoiceService.generateInvoiceData(transactionId, user.id);
+  }
+
+  @Get('invoices/:transactionId/html')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get invoice as HTML (for print/PDF)' })
+  @ApiProduces('text/html')
+  @Header('Content-Type', 'text/html')
+  async getInvoiceHtml(
+    @CurrentUser() user: Customer,
+    @Param('transactionId') transactionId: string,
+    @Res() res: Response,
+  ) {
+    const html = await this.invoiceService.generateInvoiceHtml(transactionId, user.id);
+    res.send(html);
+  }
+
+  @Post('invoices/:transactionId/send-email')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Send invoice via email' })
+  async sendInvoiceEmail(
+    @CurrentUser() user: Customer,
+    @Param('transactionId') transactionId: string,
+  ) {
+    await this.invoiceService.sendInvoiceEmail(transactionId, user.id);
+    return { success: true, message: 'Qəbz email ünvanına göndərildi' };
+  }
+
+  @Get('invoices/package/:userPackageId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get invoice data for a package purchase' })
+  async getPackageInvoice(
+    @CurrentUser() user: Customer,
+    @Param('userPackageId') userPackageId: string,
+  ) {
+    return this.invoiceService.generatePackageInvoiceData(userPackageId, user.id);
   }
 }

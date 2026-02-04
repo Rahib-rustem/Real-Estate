@@ -7,12 +7,14 @@ import {
   Customer,
   AgencyJoinRequest,
   JoinRequestStatus,
+  JoinRequestType,
   AuditModule as AuditModuleEnum,
   AuditAction,
   ActorType,
   EntityStatus,
 } from '@apartments/database';
 import { AuditLogService } from '../audit/audit-log.service';
+import { CustomerNotificationService } from '../notifications/customer-notification.service';
 import { Request } from 'express';
 
 export interface CreateAgencyDto {
@@ -46,6 +48,7 @@ export class AgenciesService {
     @InjectRepository(AgencyJoinRequest)
     private joinRequestsRepository: Repository<AgencyJoinRequest>,
     private readonly auditLogService: AuditLogService,
+    private readonly notificationService: CustomerNotificationService,
   ) {}
 
   async create(dto: CreateAgencyDto, adminUserId?: string, request?: Request): Promise<Agency> {
@@ -545,15 +548,16 @@ export class AgenciesService {
       agencyId,
       customerId,
       status: JoinRequestStatus.PENDING,
+      requestType: JoinRequestType.INVITATION,
       message,
     });
 
-    console.log(`[AgenciesService] Join request sent to user ${customer.mobileNumber} (userType: ${customer.userType}) for agency ${agency.name}`);
+    console.log(`[AgenciesService] Join request (invitation) sent to user ${customer.mobileNumber} (userType: ${customer.userType}) for agency ${agency.name}`);
 
     return this.joinRequestsRepository.save(request);
   }
 
-  // Get join requests for an agent
+  // Get invitations sent to an agent (INVITATION type only)
   async getAgentJoinRequests(customerId: string): Promise<AgencyJoinRequest[]> {
     console.log('[AgenciesService] getAgentJoinRequests called for customerId:', customerId);
 
@@ -562,13 +566,14 @@ export class AgenciesService {
       .leftJoinAndSelect('request.agency', 'agency')
       .where('request.customerId = :customerId', { customerId })
       .andWhere('request.status = :status', { status: JoinRequestStatus.PENDING })
+      .andWhere('request.requestType = :requestType', { requestType: JoinRequestType.INVITATION })
       .orderBy('request.createdAt', 'DESC')
       .getMany();
 
     console.log(
       '[AgenciesService] Found',
       requests.length,
-      'pending join requests for customer',
+      'pending invitations for customer',
       customerId,
     );
     return requests;
@@ -617,13 +622,31 @@ export class AgenciesService {
 
     console.log(`[AgenciesService] User ${customer.mobileNumber} joined agency ${request.agency?.name || request.agencyId}`);
 
-    return this.agencyMembersRepository.save(member);
+    const savedMember = await this.agencyMembersRepository.save(member);
+
+    // Notify the agency owner that user accepted the invitation
+    try {
+      if (request.agency?.ownerId) {
+        const userName = customer.profileData?.name || '';
+        await this.notificationService.notifyAgencyInvitationAccepted(
+          request.agency.ownerId,
+          request.agency.name,
+          userName,
+          customer.mobileNumber,
+        );
+      }
+    } catch (error) {
+      console.error('[AgenciesService] Error sending invitation accepted notification:', error);
+    }
+
+    return savedMember;
   }
 
-  // Reject join request
+  // Reject join request (user rejects agency's invitation)
   async rejectJoinRequest(requestId: string, customerId: string): Promise<void> {
     const request = await this.joinRequestsRepository.findOne({
       where: { id: requestId, customerId },
+      relations: ['agency'],
     });
 
     if (!request) {
@@ -636,6 +659,22 @@ export class AgenciesService {
 
     request.status = JoinRequestStatus.REJECTED;
     await this.joinRequestsRepository.save(request);
+
+    // Notify the agency owner that user rejected the invitation
+    try {
+      if (request.agency?.ownerId) {
+        const customer = await this.customersRepository.findOne({ where: { id: customerId } });
+        const userName = customer?.profileData?.name || '';
+        await this.notificationService.notifyAgencyInvitationRejected(
+          request.agency.ownerId,
+          request.agency.name,
+          userName,
+          customer?.mobileNumber || '',
+        );
+      }
+    } catch (error) {
+      console.error('[AgenciesService] Error sending invitation rejected notification:', error);
+    }
   }
 
   // Get pending join requests for an agency
@@ -686,5 +725,480 @@ export class AgenciesService {
       listingCount: parseInt(agency.listingCount, 10),
       memberCount: parseInt(agency.memberCount, 10),
     }));
+  }
+
+  // ============================================
+  // AGENCY OWNER MEMBER MANAGEMENT
+  // ============================================
+
+  /**
+   * Get agency where user is the owner
+   */
+  async getAgencyByOwner(ownerId: string): Promise<Agency | null> {
+    const agencyData = await this.agenciesRepository.manager.query(
+      `
+      SELECT
+        a.id,
+        a.name,
+        a.description,
+        a.logo_url as "logoUrl",
+        a.banner_url as "bannerUrl",
+        a.address,
+        a.working_hours as "workingHours",
+        a.is_active as "isActive",
+        a.owner_id as "ownerId",
+        a.entity_status as "entityStatus",
+        a.created_at as "createdAt",
+        a.updated_at as "updatedAt"
+      FROM agencies a
+      WHERE a.owner_id = $1 AND a.is_active = true
+    `,
+      [ownerId],
+    );
+
+    if (agencyData.length === 0) {
+      return null;
+    }
+
+    const agencyRow = agencyData[0];
+    return this.agenciesRepository.create({
+      id: agencyRow.id,
+      name: agencyRow.name,
+      description: agencyRow.description,
+      logoUrl: agencyRow.logoUrl,
+      bannerUrl: agencyRow.bannerUrl,
+      address: agencyRow.address,
+      workingHours: agencyRow.workingHours,
+      isActive: agencyRow.isActive,
+      ownerId: agencyRow.ownerId,
+      entityStatus: agencyRow.entityStatus,
+      createdAt: agencyRow.createdAt,
+      updatedAt: agencyRow.updatedAt,
+    });
+  }
+
+  /**
+   * Owner invites a user by phone number
+   */
+  async inviteUserByPhone(
+    agencyId: string,
+    mobileNumber: string,
+    message?: string,
+  ): Promise<AgencyJoinRequest> {
+    const normalizedMobile = mobileNumber.replace(/\D/g, '');
+
+    // Find user by phone
+    const customer = await this.customersRepository.findOne({
+      where: { mobileNumber: normalizedMobile },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Bu nömrə ilə istifadəçi tapılmadı');
+    }
+
+    // Check if already a member
+    const existingMember = await this.agencyMembersRepository.findOne({
+      where: { agencyId, customerId: customer.id, isActive: true },
+    });
+    if (existingMember) {
+      throw new BadRequestException('Bu istifadəçi artıq agentliyin üzvüdür');
+    }
+
+    // Check if there's already a pending invitation
+    const existingInvitation = await this.joinRequestsRepository.findOne({
+      where: {
+        agencyId,
+        customerId: customer.id,
+        status: JoinRequestStatus.PENDING,
+        requestType: JoinRequestType.INVITATION,
+      },
+    });
+    if (existingInvitation) {
+      throw new BadRequestException('Bu istifadəçiyə artıq dəvət göndərilib');
+    }
+
+    const agency = await this.findOne(agencyId);
+    const request = this.joinRequestsRepository.create({
+      agencyId,
+      customerId: customer.id,
+      status: JoinRequestStatus.PENDING,
+      requestType: JoinRequestType.INVITATION,
+      message,
+    });
+
+    const savedRequest = await this.joinRequestsRepository.save(request);
+
+    console.log(`[AgenciesService] Owner invitation sent to user ${customer.mobileNumber} for agency ${agency?.name}`);
+
+    // Send notification to the invited user
+    try {
+      await this.notificationService.notifyAgencyInvitationReceived(
+        customer.id,
+        agency?.name || 'Agentlik',
+        message,
+      );
+    } catch (error) {
+      console.error('[AgenciesService] Error sending invitation notification:', error);
+    }
+
+    return savedRequest;
+  }
+
+  /**
+   * Remove member by member ID
+   */
+  async removeMemberByMemberId(agencyId: string, memberId: string): Promise<void> {
+    const member = await this.agencyMembersRepository.findOne({
+      where: { id: memberId, agencyId },
+      relations: ['customer'],
+    });
+
+    if (!member) {
+      throw new NotFoundException('Üzv tapılmadı');
+    }
+
+    member.isActive = false;
+    await this.agencyMembersRepository.save(member);
+
+    // Notify the removed member
+    try {
+      const agency = await this.findOne(agencyId);
+      await this.notificationService.notifyAgencyMemberRemoved(
+        member.customerId,
+        agency?.name || 'Agentlik',
+      );
+    } catch (error) {
+      console.error('[AgenciesService] Error sending member removed notification:', error);
+    }
+  }
+
+  /**
+   * Get pending invitations sent by agency (INVITATION type)
+   */
+  async getAgencyPendingInvitations(agencyId: string): Promise<AgencyJoinRequest[]> {
+    return this.joinRequestsRepository.find({
+      where: {
+        agencyId,
+        status: JoinRequestStatus.PENDING,
+        requestType: JoinRequestType.INVITATION,
+      },
+      relations: ['customer'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  /**
+   * Cancel an invitation
+   */
+  async cancelInvitation(agencyId: string, inviteId: string): Promise<void> {
+    const invitation = await this.joinRequestsRepository.findOne({
+      where: {
+        id: inviteId,
+        agencyId,
+        requestType: JoinRequestType.INVITATION,
+        status: JoinRequestStatus.PENDING,
+      },
+    });
+
+    if (!invitation) {
+      throw new NotFoundException('Dəvət tapılmadı');
+    }
+
+    invitation.status = JoinRequestStatus.CANCELLED;
+    await this.joinRequestsRepository.save(invitation);
+  }
+
+  /**
+   * Get join requests from users wanting to join agency (REQUEST type)
+   */
+  async getAgencyJoinRequests(agencyId: string): Promise<AgencyJoinRequest[]> {
+    return this.joinRequestsRepository.find({
+      where: {
+        agencyId,
+        status: JoinRequestStatus.PENDING,
+        requestType: JoinRequestType.REQUEST,
+      },
+      relations: ['customer'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  /**
+   * Owner approves user's join request
+   */
+  async approveUserJoinRequest(agencyId: string, requestId: string): Promise<AgencyMember> {
+    const request = await this.joinRequestsRepository.findOne({
+      where: {
+        id: requestId,
+        agencyId,
+        requestType: JoinRequestType.REQUEST,
+        status: JoinRequestStatus.PENDING,
+      },
+      relations: ['customer'],
+    });
+
+    if (!request) {
+      throw new NotFoundException('Müraciət tapılmadı');
+    }
+
+    // Auto-upgrade user to 'agent' type
+    const customer = request.customer;
+    if (customer && customer.userType !== 'agent') {
+      console.log(`[AgenciesService] Upgrading user ${customer.mobileNumber} from '${customer.userType}' to 'agent' (join request approved by owner)`);
+      customer.userType = 'agent';
+      await this.customersRepository.save(customer);
+    }
+
+    // Update request status
+    request.status = JoinRequestStatus.APPROVED;
+    await this.joinRequestsRepository.save(request);
+
+    // Create agency membership
+    const member = this.agencyMembersRepository.create({
+      agencyId: request.agencyId,
+      customerId: request.customerId,
+      isActive: true,
+    });
+
+    const agency = await this.findOne(agencyId);
+    console.log(`[AgenciesService] User ${customer?.mobileNumber} joined agency ${agency?.name} (request approved by owner)`);
+
+    const savedMember = await this.agencyMembersRepository.save(member);
+
+    // Notify the user that their request was approved
+    try {
+      await this.notificationService.notifyAgencyJoinRequestApproved(
+        request.customerId,
+        agency?.name || 'Agentlik',
+      );
+    } catch (error) {
+      console.error('[AgenciesService] Error sending join request approved notification:', error);
+    }
+
+    return savedMember;
+  }
+
+  /**
+   * Owner rejects user's join request
+   */
+  async rejectUserJoinRequest(agencyId: string, requestId: string): Promise<void> {
+    const request = await this.joinRequestsRepository.findOne({
+      where: {
+        id: requestId,
+        agencyId,
+        requestType: JoinRequestType.REQUEST,
+        status: JoinRequestStatus.PENDING,
+      },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Müraciət tapılmadı');
+    }
+
+    request.status = JoinRequestStatus.REJECTED;
+    await this.joinRequestsRepository.save(request);
+
+    // Notify the user that their request was rejected
+    try {
+      const agency = await this.findOne(agencyId);
+      await this.notificationService.notifyAgencyJoinRequestRejected(
+        request.customerId,
+        agency?.name || 'Agentlik',
+      );
+    } catch (error) {
+      console.error('[AgenciesService] Error sending join request rejected notification:', error);
+    }
+  }
+
+  // ============================================
+  // USER AGENCY REQUEST MANAGEMENT
+  // ============================================
+
+  /**
+   * Get agencies available for user to join
+   */
+  async getAvailableAgenciesForUser(userId: string, search?: string): Promise<any[]> {
+    // Check if user is already a member of an agency
+    const existingMembership = await this.agencyMembersRepository.findOne({
+      where: { customerId: userId, isActive: true },
+    });
+
+    let query = `
+      SELECT
+        a.id,
+        a.name,
+        a.description,
+        a.logo_url as "logoUrl",
+        a.banner_url as "bannerUrl",
+        a.address,
+        COUNT(DISTINCT m.customer_id) as "memberCount"
+      FROM agencies a
+      LEFT JOIN agency_members m ON a.id = m.agency_id AND m.is_active = true
+      WHERE a.is_active = true
+        AND a.entity_status = 'published'
+    `;
+
+    const params: any[] = [];
+
+    if (search) {
+      params.push(`%${search}%`);
+      query += ` AND a.name ILIKE $${params.length}`;
+    }
+
+    query += `
+      GROUP BY a.id, a.name, a.description, a.logo_url, a.banner_url, a.address
+      ORDER BY "memberCount" DESC, a.name ASC
+      LIMIT 50
+    `;
+
+    const agencies = await this.agenciesRepository.manager.query(query, params);
+
+    // Get user's pending requests
+    const pendingRequests = await this.joinRequestsRepository.find({
+      where: {
+        customerId: userId,
+        status: JoinRequestStatus.PENDING,
+      },
+      select: ['agencyId'],
+    });
+    const pendingAgencyIds = new Set(pendingRequests.map((r) => r.agencyId));
+
+    return agencies.map((agency: any) => ({
+      id: agency.id,
+      name: agency.name,
+      description: agency.description,
+      logoUrl: agency.logoUrl,
+      bannerUrl: agency.bannerUrl,
+      address: agency.address,
+      memberCount: parseInt(agency.memberCount, 10),
+      hasPendingRequest: pendingAgencyIds.has(agency.id),
+      isCurrentAgency: existingMembership?.agencyId === agency.id,
+    }));
+  }
+
+  /**
+   * User requests to join an agency
+   */
+  async userRequestToJoinAgency(
+    userId: string,
+    agencyId: string,
+    message?: string,
+  ): Promise<AgencyJoinRequest> {
+    // Check if user is already a member of another agency
+    const existingMembership = await this.agencyMembersRepository.findOne({
+      where: { customerId: userId, isActive: true },
+    });
+    if (existingMembership) {
+      throw new BadRequestException('Başqa agentliyin üzvü olduğunuz üçün yeni agentliyə qoşula bilməzsiniz');
+    }
+
+    // Check if agency exists and is active
+    const agency = await this.findOne(agencyId);
+    if (!agency || !agency.isActive) {
+      throw new NotFoundException('Agentlik tapılmadı');
+    }
+
+    // Check if there's already a pending request
+    const existingRequest = await this.joinRequestsRepository.findOne({
+      where: {
+        agencyId,
+        customerId: userId,
+        status: JoinRequestStatus.PENDING,
+      },
+    });
+    if (existingRequest) {
+      throw new BadRequestException('Bu agentliyə artıq müraciət göndərmisiniz');
+    }
+
+    const request = this.joinRequestsRepository.create({
+      agencyId,
+      customerId: userId,
+      status: JoinRequestStatus.PENDING,
+      requestType: JoinRequestType.REQUEST,
+      message,
+    });
+
+    const savedRequest = await this.joinRequestsRepository.save(request);
+
+    const customer = await this.customersRepository.findOne({ where: { id: userId } });
+    console.log(`[AgenciesService] User ${customer?.mobileNumber} requested to join agency ${agency.name}`);
+
+    // Notify the agency owner about the join request
+    try {
+      if (agency.ownerId) {
+        const userName = customer?.profileData?.name || '';
+        await this.notificationService.notifyAgencyJoinRequestReceived(
+          agency.ownerId,
+          agency.name,
+          userName,
+          customer?.mobileNumber || '',
+          message,
+        );
+      }
+    } catch (error) {
+      console.error('[AgenciesService] Error sending join request notification to owner:', error);
+    }
+
+    return savedRequest;
+  }
+
+  /**
+   * Get user's pending join requests
+   */
+  async getUserPendingRequests(userId: string): Promise<AgencyJoinRequest[]> {
+    return this.joinRequestsRepository.find({
+      where: {
+        customerId: userId,
+        status: JoinRequestStatus.PENDING,
+        requestType: JoinRequestType.REQUEST,
+      },
+      relations: ['agency'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  /**
+   * User cancels their join request
+   */
+  async cancelUserJoinRequest(userId: string, requestId: string): Promise<void> {
+    const request = await this.joinRequestsRepository.findOne({
+      where: {
+        id: requestId,
+        customerId: userId,
+        requestType: JoinRequestType.REQUEST,
+        status: JoinRequestStatus.PENDING,
+      },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Müraciət tapılmadı');
+    }
+
+    request.status = JoinRequestStatus.CANCELLED;
+    await this.joinRequestsRepository.save(request);
+  }
+
+  /**
+   * User leaves their current agency
+   */
+  async leaveAgency(userId: string): Promise<void> {
+    const membership = await this.agencyMembersRepository.findOne({
+      where: { customerId: userId, isActive: true },
+      relations: ['agency'],
+    });
+
+    if (!membership) {
+      throw new NotFoundException('Siz heç bir agentliyin üzvü deyilsiniz');
+    }
+
+    // Check if user is the owner - they cannot leave
+    if (membership.agency?.ownerId === userId) {
+      throw new BadRequestException('Agentliyin sahibi kimi ayrıla bilməzsiniz');
+    }
+
+    membership.isActive = false;
+    await this.agencyMembersRepository.save(membership);
+
+    console.log(`[AgenciesService] User ${userId} left agency ${membership.agency?.name}`);
   }
 }

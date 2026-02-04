@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, ForbiddenException, Logger, Inject, fo
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
 import { Repository, MoreThan, LessThan, Between } from 'typeorm';
-import { Promotion, Listing, PackageType, AgencyMember } from '@apartments/database';
+import { Promotion, Listing, PackageType, AgencyMember, Customer } from '@apartments/database';
 import { PromotionType, PromotionStatus } from '@apartments/shared';
 import { NotificationService } from '../../notifications/notification.service';
 import { UserPackageService } from '../../packages/user-package.service';
@@ -39,6 +39,8 @@ export const PROMOTION_PRICING = {
 
 @Injectable()
 export class PromotionService {
+  private readonly logger = new Logger(PromotionService.name);
+
   constructor(
     @InjectRepository(Promotion)
     private readonly promotionRepository: Repository<Promotion>,
@@ -46,6 +48,8 @@ export class PromotionService {
     private readonly listingRepository: Repository<Listing>,
     @InjectRepository(AgencyMember)
     private readonly agencyMemberRepository: Repository<AgencyMember>,
+    @InjectRepository(Customer)
+    private readonly customerRepository: Repository<Customer>,
     @Inject(forwardRef(() => NotificationService))
     @Optional()
     private readonly notificationService?: NotificationService,
@@ -644,6 +648,201 @@ Təşəkkürlər!`,
       }
     } catch (error) {
       logger.error('Error sending expiry notifications:', error);
+    }
+  }
+
+  /**
+   * Toggle auto-renewal for a promotion
+   */
+  async toggleAutoRenewal(
+    userId: string,
+    promotionId: string,
+    autoRenew: boolean,
+  ): Promise<Promotion> {
+    const promotion = await this.promotionRepository.findOne({
+      where: { id: promotionId },
+      relations: ['listing'],
+    });
+
+    if (!promotion) {
+      throw new BadRequestException('Promosiya tapılmadı');
+    }
+
+    if (promotion.listing?.ownerId !== userId) {
+      throw new ForbiddenException('Yalnız öz promosiyalarınızı idarə edə bilərsiniz');
+    }
+
+    if (promotion.status !== PromotionStatus.ACTIVE) {
+      throw new BadRequestException('Yalnız aktiv promosiyalar üçün avtomatik yeniləmə tənzimlənə bilər');
+    }
+
+    promotion.autoRenew = autoRenew;
+    if (autoRenew) {
+      promotion.autoRenewFailedAt = undefined;
+    }
+
+    await this.promotionRepository.save(promotion);
+
+    this.logger.log(`Auto-renewal ${autoRenew ? 'enabled' : 'disabled'} for promotion ${promotionId}`);
+
+    return promotion;
+  }
+
+  /**
+   * Cron job - auto-renew promotions that have expired with autoRenew enabled
+   * Runs every 5 minutes after the expire job
+   */
+  @Cron('*/5 * * * *') // Every 5 minutes
+  async autoRenewPromotions(): Promise<void> {
+    const now = new Date();
+    const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
+
+    try {
+      // Find promotions that just expired with auto-renew enabled
+      const expiredPromotions = await this.promotionRepository.find({
+        where: {
+          status: PromotionStatus.EXPIRED,
+          autoRenew: true,
+          endAt: Between(fiveMinutesAgo, now),
+        },
+        relations: ['listing', 'listing.owner'],
+      });
+
+      if (expiredPromotions.length === 0) {
+        return;
+      }
+
+      this.logger.log(`Found ${expiredPromotions.length} promotions for auto-renewal`);
+
+      for (const promotion of expiredPromotions) {
+        if (!promotion.listing || !promotion.listing.owner) {
+          continue;
+        }
+
+        const userId = promotion.listing.ownerId;
+
+        try {
+          // Try to renew using service balance first, then personal balance
+          let newPromotion: Promotion | null = null;
+
+          // Try service balance first
+          newPromotion = await this.tryPromoteWithServiceBalance(
+            userId,
+            promotion.listingId,
+            promotion.type,
+          );
+
+          // If service balance failed, try personal balance
+          if (!newPromotion && this.personalAccountService) {
+            try {
+              newPromotion = await this.tryPromoteWithPersonalBalance(
+                userId,
+                promotion.listingId,
+                promotion.type,
+              );
+            } catch (error: any) {
+              // Personal balance also insufficient
+              this.logger.warn(`Auto-renewal failed for promotion ${promotion.id}: ${error.message}`);
+            }
+          }
+
+          if (newPromotion) {
+            // Success - carry over auto-renew setting
+            newPromotion.autoRenew = true;
+            newPromotion.meta = {
+              ...newPromotion.meta,
+              renewedAt: now.toISOString(),
+              renewalCount: (promotion.meta?.renewalCount || 0) + 1,
+            };
+            await this.promotionRepository.save(newPromotion);
+
+            this.logger.log(`Auto-renewed promotion ${promotion.id} -> ${newPromotion.id}`);
+
+            // Send success notification
+            if (this.notificationService) {
+              const email = promotion.listing.owner.profileData?.email;
+              if (email) {
+                await this.notificationService.sendEmail({
+                  to: email,
+                  subject: 'Premium xidmətiniz avtomatik yeniləndi',
+                  body: `Hörmətli istifadəçi,
+
+Elanınız "${promotion.listing.title}" üçün "${PROMOTION_PRICING[promotion.type].nameAz}" premium xidməti avtomatik olaraq yeniləndi.
+
+Elan nömrəsi: ${promotion.listing.id}
+Premium xidmət: ${PROMOTION_PRICING[promotion.type].nameAz}
+Yeni bitmə tarixi: ${newPromotion.endAt.toLocaleDateString('az-AZ')}
+
+Təşəkkürlər!`,
+                  html: `
+                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                      <h2 style="color: #16a34a;">Premium xidmətiniz avtomatik yeniləndi ✅</h2>
+                      <p>Hörmətli istifadəçi,</p>
+                      <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${PROMOTION_PRICING[promotion.type].nameAz}</strong>" premium xidməti avtomatik olaraq yeniləndi.</p>
+                      <div style="background: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #16a34a;">
+                        <p><strong>Elan nömrəsi:</strong> ${promotion.listing.id}</p>
+                        <p><strong>Premium xidmət:</strong> ${PROMOTION_PRICING[promotion.type].nameAz}</p>
+                        <p><strong>Yeni bitmə tarixi:</strong> ${newPromotion.endAt.toLocaleDateString('az-AZ')}</p>
+                      </div>
+                      <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+                    </div>
+                  `,
+                });
+              }
+            }
+          } else {
+            throw new Error('Balans kifayət etmir');
+          }
+        } catch (error: any) {
+          // Mark auto-renewal as failed
+          promotion.autoRenewFailedAt = now;
+          await this.promotionRepository.save(promotion);
+
+          this.logger.warn(`Auto-renewal failed for promotion ${promotion.id}: ${error.message}`);
+
+          // Send failure notification
+          if (this.notificationService) {
+            const email = promotion.listing.owner.profileData?.email;
+            if (email) {
+              await this.notificationService.sendEmail({
+                to: email,
+                subject: 'Premium xidmət avtomatik yenilənə bilmədi',
+                body: `Hörmətli istifadəçi,
+
+Elanınız "${promotion.listing.title}" üçün "${PROMOTION_PRICING[promotion.type].nameAz}" premium xidməti avtomatik yenilənə bilmədi.
+
+Səbəb: ${error.message}
+
+Zəhmət olmasa balansınızı artırın və əl ilə yeniləyin.
+
+Balansı artırmaq: ${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet
+
+Təşəkkürlər!`,
+                html: `
+                  <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                    <h2 style="color: #dc2626;">Premium xidmət avtomatik yenilənə bilmədi ❌</h2>
+                    <p>Hörmətli istifadəçi,</p>
+                    <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${PROMOTION_PRICING[promotion.type].nameAz}</strong>" premium xidməti avtomatik yenilənə bilmədi.</p>
+                    <div style="background: #fee2e2; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626;">
+                      <p><strong>Səbəb:</strong> ${error.message}</p>
+                    </div>
+                    <p>Zəhmət olmasa balansınızı artırın və əl ilə yeniləyin.</p>
+                    <a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet"
+                       style="display: inline-block; background: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+                      Balansı artır
+                    </a>
+                    <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+                  </div>
+                `,
+              });
+            }
+          }
+        }
+      }
+
+      this.logger.log(`Processed ${expiredPromotions.length} auto-renewal attempts`);
+    } catch (error) {
+      this.logger.error('Error in auto-renewal job:', error);
     }
   }
 

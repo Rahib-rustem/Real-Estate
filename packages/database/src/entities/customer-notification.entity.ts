@@ -44,10 +44,15 @@ export enum CustomerNotificationType {
   PROMOTION_ENDED = 'promotion_ended',
 
   // Agency
+  AGENCY_INVITATION_RECEIVED = 'agency_invitation_received',
+  AGENCY_INVITATION_ACCEPTED = 'agency_invitation_accepted',
+  AGENCY_INVITATION_REJECTED = 'agency_invitation_rejected',
+  AGENCY_JOIN_REQUEST_RECEIVED = 'agency_join_request_received',
   AGENCY_JOIN_REQUEST_APPROVED = 'agency_join_request_approved',
   AGENCY_JOIN_REQUEST_REJECTED = 'agency_join_request_rejected',
   AGENCY_MEMBER_ADDED = 'agency_member_added',
   AGENCY_MEMBER_REMOVED = 'agency_member_removed',
+  AGENCY_MEMBER_LEFT = 'agency_member_left',
 
   // General
   SYSTEM_ANNOUNCEMENT = 'system_announcement',

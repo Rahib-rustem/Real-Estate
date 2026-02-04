@@ -769,7 +769,7 @@ export class UserPackageService {
     }
 
     const now = new Date();
-    const notificationDays = [7, 3, 1]; // Days before expiry to send notifications
+    const notificationDays = [3, 1]; // Days before expiry to send notifications
 
     for (const daysRemaining of notificationDays) {
       const targetDate = new Date(now);

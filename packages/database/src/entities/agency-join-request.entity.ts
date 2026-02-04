@@ -18,6 +18,11 @@ export enum JoinRequestStatus {
   CANCELLED = 'cancelled',
 }
 
+export enum JoinRequestType {
+  INVITATION = 'invitation', // Agency/owner invites user to join
+  REQUEST = 'request', // User requests to join agency
+}
+
 @Entity('agency_join_requests')
 export class AgencyJoinRequest {
   @PrimaryGeneratedColumn('uuid')
@@ -48,8 +53,17 @@ export class AgencyJoinRequest {
   @Index()
   status: JoinRequestStatus;
 
+  @Column({
+    name: 'request_type',
+    type: 'enum',
+    enum: JoinRequestType,
+    default: JoinRequestType.INVITATION,
+  })
+  @Index()
+  requestType: JoinRequestType;
+
   @Column({ name: 'message', type: 'text', nullable: true })
-  message?: string; // Optional message from agency when sending request
+  message?: string; // Optional message from requester (agency or user)
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

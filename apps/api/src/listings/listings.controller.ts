@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Patch,
   Delete,
   Body,
   Param,
@@ -500,5 +501,17 @@ export class ListingsController {
   ) {
     await this.promotionService.cancelScheduledPromotion(user.id, promotionId);
     return { success: true, message: 'Planlaşdırılmış promosiya ləğv edildi' };
+  }
+
+  @Patch('promotions/:id/auto-renew')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Toggle auto-renewal for a promotion' })
+  async togglePromotionAutoRenewal(
+    @CurrentUser() user: Customer | AdminUser,
+    @Param('id') promotionId: string,
+    @Body() body: { autoRenew: boolean },
+  ) {
+    return this.promotionService.toggleAutoRenewal(user.id, promotionId, body.autoRenew);
   }
 }

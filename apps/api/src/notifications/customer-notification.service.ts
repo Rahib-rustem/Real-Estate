@@ -428,4 +428,168 @@ export class CustomerNotificationService {
       metadata: { userName },
     });
   }
+
+  // ============ Agency notification methods ============
+
+  /**
+   * Notify user that they received an invitation from an agency
+   */
+  async notifyAgencyInvitationReceived(
+    customerId: string,
+    agencyName: string,
+    message?: string,
+  ): Promise<void> {
+    await this.create({
+      customerId,
+      type: CustomerNotificationType.AGENCY_INVITATION_RECEIVED,
+      category: CustomerNotificationCategory.AGENCY,
+      priority: CustomerNotificationPriority.HIGH,
+      titleAz: 'Agentlikdən dəvət aldınız',
+      messageAz: `"${agencyName}" agentliyi sizi üzv olmağa dəvət edir.${message ? ` Mesaj: ${message}` : ''}`,
+      link: '/cabinet?tab=join-requests',
+      metadata: { agencyName, message },
+      sendEmail: true,
+    });
+  }
+
+  /**
+   * Notify agency owner that a user accepted their invitation
+   */
+  async notifyAgencyInvitationAccepted(
+    ownerId: string,
+    agencyName: string,
+    userName: string,
+    userPhone: string,
+  ): Promise<void> {
+    await this.create({
+      customerId: ownerId,
+      type: CustomerNotificationType.AGENCY_INVITATION_ACCEPTED,
+      category: CustomerNotificationCategory.AGENCY,
+      titleAz: 'Dəvət qəbul edildi',
+      messageAz: `${userName || userPhone} dəvətinizi qəbul etdi və "${agencyName}" agentliyinə qoşuldu.`,
+      link: '/cabinet?tab=business',
+      metadata: { agencyName, userName, userPhone },
+    });
+  }
+
+  /**
+   * Notify agency owner that a user rejected their invitation
+   */
+  async notifyAgencyInvitationRejected(
+    ownerId: string,
+    agencyName: string,
+    userName: string,
+    userPhone: string,
+  ): Promise<void> {
+    await this.create({
+      customerId: ownerId,
+      type: CustomerNotificationType.AGENCY_INVITATION_REJECTED,
+      category: CustomerNotificationCategory.AGENCY,
+      titleAz: 'Dəvət rədd edildi',
+      messageAz: `${userName || userPhone} "${agencyName}" agentliyinə qoşulmaq dəvətini rədd etdi.`,
+      link: '/cabinet?tab=business',
+      metadata: { agencyName, userName, userPhone },
+    });
+  }
+
+  /**
+   * Notify agency owner that a user requested to join their agency
+   */
+  async notifyAgencyJoinRequestReceived(
+    ownerId: string,
+    agencyName: string,
+    userName: string,
+    userPhone: string,
+    message?: string,
+  ): Promise<void> {
+    await this.create({
+      customerId: ownerId,
+      type: CustomerNotificationType.AGENCY_JOIN_REQUEST_RECEIVED,
+      category: CustomerNotificationCategory.AGENCY,
+      priority: CustomerNotificationPriority.HIGH,
+      titleAz: 'Yeni qoşulma müraciəti',
+      messageAz: `${userName || userPhone} "${agencyName}" agentliyinə qoşulmaq üçün müraciət göndərdi.${message ? ` Mesaj: ${message}` : ''}`,
+      link: '/cabinet?tab=business',
+      metadata: { agencyName, userName, userPhone, message },
+      sendEmail: true,
+    });
+  }
+
+  /**
+   * Notify user that their join request was approved
+   */
+  async notifyAgencyJoinRequestApproved(
+    customerId: string,
+    agencyName: string,
+  ): Promise<void> {
+    await this.create({
+      customerId,
+      type: CustomerNotificationType.AGENCY_JOIN_REQUEST_APPROVED,
+      category: CustomerNotificationCategory.AGENCY,
+      priority: CustomerNotificationPriority.HIGH,
+      titleAz: 'Müraciətiniz qəbul edildi',
+      messageAz: `"${agencyName}" agentliyinə qoşulmaq müraciətiniz qəbul edildi. İndi agentliyin üzvüsünüz!`,
+      link: '/cabinet?tab=business',
+      metadata: { agencyName },
+      sendEmail: true,
+    });
+  }
+
+  /**
+   * Notify user that their join request was rejected
+   */
+  async notifyAgencyJoinRequestRejected(
+    customerId: string,
+    agencyName: string,
+  ): Promise<void> {
+    await this.create({
+      customerId,
+      type: CustomerNotificationType.AGENCY_JOIN_REQUEST_REJECTED,
+      category: CustomerNotificationCategory.AGENCY,
+      titleAz: 'Müraciətiniz rədd edildi',
+      messageAz: `"${agencyName}" agentliyinə qoşulmaq müraciətiniz rədd edildi.`,
+      link: '/cabinet',
+      metadata: { agencyName },
+    });
+  }
+
+  /**
+   * Notify user that they were removed from an agency
+   */
+  async notifyAgencyMemberRemoved(
+    customerId: string,
+    agencyName: string,
+  ): Promise<void> {
+    await this.create({
+      customerId,
+      type: CustomerNotificationType.AGENCY_MEMBER_REMOVED,
+      category: CustomerNotificationCategory.AGENCY,
+      priority: CustomerNotificationPriority.HIGH,
+      titleAz: 'Agentlikdən çıxarıldınız',
+      messageAz: `"${agencyName}" agentliyindən çıxarıldınız.`,
+      link: '/cabinet',
+      metadata: { agencyName },
+      sendEmail: true,
+    });
+  }
+
+  /**
+   * Notify agency owner that a member left
+   */
+  async notifyAgencyMemberLeft(
+    ownerId: string,
+    agencyName: string,
+    memberName: string,
+    memberPhone: string,
+  ): Promise<void> {
+    await this.create({
+      customerId: ownerId,
+      type: CustomerNotificationType.AGENCY_MEMBER_LEFT,
+      category: CustomerNotificationCategory.AGENCY,
+      titleAz: 'Üzv agentlikdən ayrıldı',
+      messageAz: `${memberName || memberPhone} "${agencyName}" agentliyindən ayrıldı.`,
+      link: '/cabinet?tab=business',
+      metadata: { agencyName, memberName, memberPhone },
+    });
+  }
 }

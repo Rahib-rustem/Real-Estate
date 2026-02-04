@@ -51,6 +51,12 @@ export class Promotion {
   @Column({ name: 'payment_ref', nullable: true })
   paymentRef?: string;
 
+  @Column({ name: 'auto_renew', default: false })
+  autoRenew: boolean;
+
+  @Column({ name: 'auto_renew_failed_at', type: 'timestamptz', nullable: true })
+  autoRenewFailedAt?: Date;
+
   @Column({ type: 'jsonb', nullable: true })
   meta?: {
     budget?: number;

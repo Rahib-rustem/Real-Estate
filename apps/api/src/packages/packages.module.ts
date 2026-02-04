@@ -18,6 +18,7 @@ import { PackagesService } from './packages.service';
 import { BalanceService } from './balance.service';
 import { UserPackageService } from './user-package.service';
 import { PersonalAccountService } from './personal-account.service';
+import { InvoiceService } from './invoice.service';
 import { PackagesController } from './packages.controller';
 import { AdminPackagesController } from './admin-packages.controller';
 import { PersonalAccountController } from './personal-account.controller';
@@ -45,7 +46,7 @@ import { NotificationModule } from '../notifications/notification.module';
     forwardRef(() => NotificationModule), // Import NotificationModule for package expiry notifications
   ],
   controllers: [PackagesController, AdminPackagesController, PersonalAccountController, AdminPersonalAccountController],
-  providers: [PackagesService, BalanceService, UserPackageService, PersonalAccountService],
-  exports: [PackagesService, BalanceService, UserPackageService, PersonalAccountService],
+  providers: [PackagesService, BalanceService, UserPackageService, PersonalAccountService, InvoiceService],
+  exports: [PackagesService, BalanceService, UserPackageService, PersonalAccountService, InvoiceService],
 })
 export class PackagesModule {}

@@ -54,7 +54,7 @@ export { UserPackageStatus } from './entities/user-package.entity';
 export { PaymentMethod, TransactionType, TransactionStatus } from './entities/personal-account.entity';
 
 // Explicitly export enum and entity for better TypeScript support
-export { JoinRequestStatus, AgencyJoinRequest } from './entities/agency-join-request.entity';
+export { JoinRequestStatus, JoinRequestType, AgencyJoinRequest } from './entities/agency-join-request.entity';
 export { DisputeStatus, DisputeReason, TransactionDispute } from './entities/transaction-dispute.entity';
 export { RefundStatus, RefundReason, Refund } from './entities/refund.entity';
 export { TicketStatus, TicketPriority, SupportTicket } from './entities/support-ticket.entity';
