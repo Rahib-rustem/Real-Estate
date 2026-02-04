@@ -13,6 +13,7 @@ import {
   LocationSection,
   PropertyDetailsSection,
   ImagesSection,
+  VideoSection,
   PriceSection,
   ContactSection,
 } from '../components/create/sections';
@@ -267,6 +268,14 @@ export default function CreateListingView() {
                 />
               </div>
 
+              {/* Video (Optional) */}
+              <div className="border border-gray-200 rounded-lg p-6 bg-white">
+                <VideoSection
+                  formData={formData}
+                  setFormData={setFormData}
+                />
+              </div>
+
               {/* Price and Additional Info */}
               <div className="border border-gray-200 rounded-lg p-6 bg-white">
                 <PriceSection
@@ -349,4 +358,3 @@ export default function CreateListingView() {
     </div>
   );
 }
-

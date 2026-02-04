@@ -67,6 +67,17 @@ export function useCreateListing() {
     contactPhone: '',
     additionalInfo: '',
     images: [],
+    video: null,
+    videoEdits: {
+      trimStart: 0,
+      trimEnd: 0,
+      overlayText: '',
+      textPosition: 'bottom-left',
+      textStyle: 'subtitle',
+      effect: 'none',
+      muteOriginal: false,
+      music: null,
+    },
   });
 
   // Load user data on mount - validate user is actually logged in
@@ -696,10 +707,10 @@ export function useCreateListing() {
     }
 
     try {
-      const { images, ...payloadWithoutImages } = formData;
+      const { images, video, videoEdits, ...payloadWithoutMedia } = formData;
       const cleanPayload: any = {};
-      Object.keys(payloadWithoutImages).forEach(key => {
-        const value = payloadWithoutImages[key as keyof typeof payloadWithoutImages];
+      Object.keys(payloadWithoutMedia).forEach(key => {
+        const value = payloadWithoutMedia[key as keyof typeof payloadWithoutMedia];
         if (value === undefined || value === null) return;
         
         if (typeof value === 'object' && !Array.isArray(value) && value.constructor === Object) {

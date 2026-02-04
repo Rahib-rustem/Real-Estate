@@ -58,9 +58,43 @@ export interface CreateListingFormData extends CreateListingDto {
   contactPhone?: string;
   additionalInfo?: string;
   images?: File[];
+  video?: File | null;
+  videoEdits?: VideoEdits;
 }
 
 export interface LocationState {
   lat: number;
   lng: number;
+}
+
+export type VideoTextPosition =
+  | 'top-left'
+  | 'top-center'
+  | 'top-right'
+  | 'center'
+  | 'bottom-left'
+  | 'bottom-center'
+  | 'bottom-right';
+
+export type VideoTextStyle = 'title' | 'subtitle' | 'caption';
+
+export type VideoEffect =
+  | 'none'
+  | 'cinematic'
+  | 'warm'
+  | 'cool'
+  | 'bw'
+  | 'vintage'
+  | 'vibrant'
+  | 'soft';
+
+export interface VideoEdits {
+  trimStart: number;
+  trimEnd: number;
+  overlayText: string;
+  textPosition: VideoTextPosition;
+  textStyle: VideoTextStyle;
+  effect: VideoEffect;
+  muteOriginal: boolean;
+  music?: File | null;
 }

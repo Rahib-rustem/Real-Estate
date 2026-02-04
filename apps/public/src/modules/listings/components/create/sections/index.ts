@@ -5,5 +5,6 @@ export { PropertyTypeSection } from './PropertyTypeSection';
 export { LocationSection } from './LocationSection';
 export { PropertyDetailsSection } from './PropertyDetailsSection';
 export { ImagesSection } from './ImagesSection';
+export { VideoSection } from './VideoSection';
 export { PriceSection } from './PriceSection';
 export { ContactSection } from './ContactSection';
