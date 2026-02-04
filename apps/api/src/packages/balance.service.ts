@@ -107,9 +107,13 @@ export class BalanceService {
       }
 
       if (Number(balance.balance) < amount) {
-        throw new BadRequestException(
-          `Insufficient balance. Available: ${balance.balance} AZN, Required: ${amount} AZN`,
-        );
+        const available = Number(balance.balance).toFixed(2);
+        const required = Number(amount).toFixed(2);
+        throw new BadRequestException({
+          message: `Insufficient balance. Available: ${available} AZN, Required: ${required} AZN`,
+          messageAz: `Balans kifayət deyil. Mövcud: ${available} AZN, Tələb olunan: ${required} AZN`,
+          messageRu: `Недостаточно средств. Доступно: ${available} AZN, Требуется: ${required} AZN`,
+        });
       }
 
       balance.balance = Number(balance.balance) - amount;

@@ -48,9 +48,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? exception.message
         : 'Internal server error';
 
-    // Extract message and messageAz from the exception response
+    // Extract message, messageAz, messageRu from the exception response
     let messageText: string;
     let messageAz: string | undefined;
+    let messageRu: string | undefined;
     
     if (typeof message === 'string') {
       messageText = message;
@@ -58,6 +59,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const messageObj = message as any;
       messageText = messageObj.message || messageObj.messageAz || JSON.stringify(message);
       messageAz = messageObj.messageAz;
+      messageRu = messageObj.messageRu;
     } else {
       messageText = JSON.stringify(message);
     }
@@ -70,9 +72,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
       error: exception instanceof Error ? exception.name : 'Error',
     };
 
-    // Include messageAz if it exists
+    // Include messageAz/messageRu if they exist
     if (messageAz) {
       responseBody.messageAz = messageAz;
+    }
+    if (messageRu) {
+      responseBody.messageRu = messageRu;
     }
 
     // Send notification for critical errors (500+)
@@ -113,4 +118,3 @@ export class AllExceptionsFilter implements ExceptionFilter {
     response.status(status).json(responseBody);
   }
 }
-

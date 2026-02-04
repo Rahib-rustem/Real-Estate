@@ -530,6 +530,10 @@ export async function getMyListings(filters?: { page?: number; limit?: number; s
 /** Pay for a PAYMENT_PENDING listing (deduct balance and publish). */
 export async function payForListing(listingId: string): Promise<ListingResponse> {
   const response = await api.post(`/listings/${listingId}/pay`);
+  if (response.status >= 400) {
+    const message = response.data?.messageAz || response.data?.message || 'Ödəniş həyata keçirilə bilmədi';
+    throw new Error(message);
+  }
   return response.data;
 }
 
@@ -893,6 +897,10 @@ export async function createPromotionPayment(
     type: normalizedType,
     paymentMethod: options?.paymentMethod,
   });
+  if (response.status >= 400) {
+    const message = response.data?.messageAz || response.data?.message || 'Promosyon üçün ödəniş mümkün olmadı';
+    throw new Error(message);
+  }
   return response.data;
 }
 
@@ -1278,6 +1286,10 @@ export async function purchasePackage(data: {
   paymentRef?: string;
 }): Promise<UserPackage> {
   const response = await api.post('/packages/purchase', data);
+  if (response.status >= 400) {
+    const message = response.data?.messageAz || response.data?.message || 'Paket alışı uğursuz oldu';
+    throw new Error(message);
+  }
   return response.data;
 }
 
@@ -1360,6 +1372,10 @@ export async function upgradePackage(
   const response = await api.post(`/packages/my-packages/${currentPackageId}/upgrade`, {
     newPackageId,
   });
+  if (response.status >= 400) {
+    const message = response.data?.messageAz || response.data?.message || 'Paket yüksəltmə alınmadı';
+    throw new Error(message);
+  }
   return response.data;
 }
 
@@ -1374,6 +1390,10 @@ export async function topUpServiceBalance(
     entityId,
     amount,
   });
+  if (response.status >= 400) {
+    const message = response.data?.messageAz || response.data?.message || 'Balans artırıla bilmədi';
+    throw new Error(message);
+  }
   return response.data;
 }
 
@@ -1647,6 +1667,10 @@ export async function renewPromotion(
   type: string,
 ): Promise<{ promotion?: Promotion; paidWithServiceBalance?: boolean; transactionId?: string }> {
   const response = await api.post(`/listings/${listingId}/promotions/renew`, { type });
+  if (response.status >= 400) {
+    const message = response.data?.messageAz || response.data?.message || 'Promosyon yenilənə bilmədi';
+    throw new Error(message);
+  }
   return response.data;
 }
 
@@ -1714,6 +1738,10 @@ export async function bulkPurchasePromotions(
     items,
     paymentSource,
   });
+  if (response.status >= 400) {
+    const message = response.data?.messageAz || response.data?.message || 'Toplu promosyon alışı uğursuz oldu';
+    throw new Error(message);
+  }
   return response.data;
 }
 
