@@ -88,13 +88,43 @@ export type VideoEffect =
   | 'vibrant'
   | 'soft';
 
+export type VideoRotation = 0 | 90 | 180 | 270;
+export type VideoFlip = 'none' | 'horizontal' | 'vertical' | 'both';
+export type VideoAspectRatio = '16:9' | '9:16' | '4:3' | '1:1' | 'original';
+
+export interface VideoCrop {
+  x: number;      // X offset (percentage 0-100)
+  y: number;      // Y offset (percentage 0-100)
+  width: number;  // Width (percentage 0-100)
+  height: number; // Height (percentage 0-100)
+}
+
 export interface VideoEdits {
+  // Basic editing
   trimStart: number;
   trimEnd: number;
+
+  // Visual effects
+  effect: VideoEffect;
+  brightness: number;   // -1 to 1 (0 = no change)
+  contrast: number;     // 0 to 2 (1 = no change)
+  saturation: number;   // 0 to 2 (1 = no change)
+
+  // Text overlay
   overlayText: string;
   textPosition: VideoTextPosition;
   textStyle: VideoTextStyle;
-  effect: VideoEffect;
+
+  // Audio
   muteOriginal: boolean;
   music?: File | null;
+
+  // Transform
+  rotate: VideoRotation;
+  flip: VideoFlip;
+  speed: number;        // 0.25 to 4 (1 = normal)
+
+  // Crop/Aspect ratio
+  crop?: VideoCrop;
+  aspectRatio: VideoAspectRatio;
 }

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { NSFWDetectionService } from './nsfw-detection.service';
 import { TextModerationService } from './text-moderation.service';
 import { VideoModerationService } from './video-moderation.service';
+import { EnhancedVideoModerationService } from './enhanced-video-moderation.service';
 import { ProfanityDetectionService } from './profanity-detection.service';
 import { CloudImageModerationService } from './cloud-image-moderation.service';
 
@@ -52,6 +53,7 @@ export class FreeModerationService {
     private readonly nsfwService: NSFWDetectionService,
     private readonly textService: TextModerationService,
     private readonly videoService: VideoModerationService,
+    private readonly enhancedVideoService: EnhancedVideoModerationService,
     private readonly profanityService: ProfanityDetectionService,
     private readonly cloudImageService: CloudImageModerationService,
   ) {}
@@ -129,11 +131,11 @@ export class FreeModerationService {
       }
     }
 
-    // Step 3: Video moderation (cloud-powered AI)
+    // Step 3: Video moderation (enhanced AI with cloud fallback)
     if (dto.videoUrls && dto.videoUrls.length > 0) {
-      this.logger.log(`🎬 Moderating ${dto.videoUrls.length} videos with cloud AI...`);
+      this.logger.log(`🎬 Moderating ${dto.videoUrls.length} videos with enhanced AI...`);
 
-      // Try cloud service first (Sightengine)
+      // Try cloud service first (Sightengine) if available
       if (this.cloudImageService.isReady()) {
         const videoResult = await this.cloudImageService.moderateVideos(dto.videoUrls);
 
@@ -151,8 +153,37 @@ export class FreeModerationService {
         }
 
         this.logger.log(`✅ All ${dto.videoUrls.length} videos passed cloud moderation`);
+      } else if (this.enhancedVideoService.isReady()) {
+        // Use enhanced video moderation (local NSFW.js with frame analysis + audio)
+        const videoResults = [];
+        for (const videoUrl of dto.videoUrls) {
+          this.logger.log(`🎬 Running enhanced moderation on video: ${videoUrl}`);
+          const videoResult = await this.enhancedVideoService.moderateVideo(videoUrl);
+          videoResults.push(videoResult);
+
+          if (!videoResult.approved) {
+            result.approved = false;
+            result.rejectionReason = videoResult.reason;
+            result.severity = videoResult.severity;
+            result.videos = {
+              approved: false,
+              rejectedVideo: videoUrl,
+              reason: videoResult.reason,
+              results: videoResults,
+            };
+
+            this.logger.warn(`❌ Listing rejected: Enhanced video moderation failed - ${videoResult.reason}`);
+            return result;
+          }
+
+          // Log moderation details
+          this.logger.log(
+            `✅ Video passed enhanced moderation: ${videoResult.details.framesAnalyzed} frames analyzed, ` +
+            `${videoResult.details.processingTimeMs}ms processing time`,
+          );
+        }
       } else {
-        // Fallback to local video service if cloud not configured
+        // Fallback to basic video service
         const videoResults = [];
         for (const videoUrl of dto.videoUrls) {
           const videoResult = await this.videoService.moderateVideo(videoUrl);
@@ -214,12 +245,19 @@ export class FreeModerationService {
   }
 
   /**
-   * Moderate only videos
+   * Moderate only videos (uses enhanced service with cloud fallback)
    */
   async moderateVideos(videoUrls: string[]): Promise<ModerationResult['videos']> {
     const results = [];
+
+    // Use enhanced video moderation if available
+    const useEnhanced = this.enhancedVideoService.isReady();
+
     for (const videoUrl of videoUrls) {
-      const result = await this.videoService.moderateVideo(videoUrl);
+      const result = useEnhanced
+        ? await this.enhancedVideoService.moderateVideo(videoUrl)
+        : await this.videoService.moderateVideo(videoUrl);
+
       results.push(result);
 
       if (!result.approved) {
@@ -264,6 +302,8 @@ export class FreeModerationService {
     nsfw: boolean;
     text: boolean;
     video: boolean;
+    enhancedVideo: boolean;
+    cloudImage: boolean;
     profanity: boolean;
     allReady: boolean;
   } {
@@ -271,12 +311,14 @@ export class FreeModerationService {
       nsfw: this.nsfwService.isReady(),
       text: this.textService.isReady(),
       video: this.videoService.isReady(),
+      enhancedVideo: this.enhancedVideoService.isReady(),
+      cloudImage: this.cloudImageService.isReady(),
       profanity: true, // bad-words is always ready
     };
 
     return {
       ...status,
-      allReady: status.nsfw && status.text && status.video && status.profanity,
+      allReady: status.nsfw && status.text && (status.video || status.enhancedVideo) && status.profanity,
     };
   }
 
@@ -293,7 +335,8 @@ export class FreeModerationService {
     const issues = [];
     if (!status.nsfw) issues.push('NSFW detection offline');
     if (!status.text) issues.push('Text moderation offline');
-    if (!status.video) issues.push('Video moderation offline');
+    if (!status.video && !status.enhancedVideo) issues.push('Video moderation offline');
+    if (!status.cloudImage) issues.push('Cloud image moderation offline (using local fallback)');
 
     return `⚠️ Issues: ${issues.join(', ')}. Listings will be allowed by default (fail-open).`;
   }

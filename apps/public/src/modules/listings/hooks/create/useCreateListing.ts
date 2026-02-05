@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, isLoggedIn, getCurrentUser, getCurrentUserFromApi, requestOtp, verifyOtp } from '@/shared/libs/api';
+import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, uploadVideoWithTus, isLoggedIn, getCurrentUser, getCurrentUserFromApi, requestOtp, verifyOtp } from '@/shared/libs/api';
 import { MediaType } from '@apartments/shared';
 import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -77,6 +77,13 @@ export function useCreateListing() {
       effect: 'none',
       muteOriginal: false,
       music: null,
+      brightness: 0,
+      contrast: 1,
+      saturation: 1,
+      rotate: 0,
+      flip: 'none',
+      speed: 1,
+      aspectRatio: 'original',
     },
   });
 
@@ -523,7 +530,60 @@ export function useCreateListing() {
           );
         }
       }
-      
+
+      // Upload video using TUS resumable upload if video is provided
+      console.log('📹 Video check:', {
+        hasVideo: !!formData.video,
+        videoName: formData.video?.name,
+        videoSize: formData.video?.size,
+        videoType: formData.video?.type,
+      });
+
+      if (formData.video) {
+        try {
+          console.log('📹 Starting video upload with TUS...');
+
+          // Prepare video edits for server-side processing (exclude music File)
+          const videoEditsPayload = formData.videoEdits ? {
+            trimStart: formData.videoEdits.trimStart,
+            trimEnd: formData.videoEdits.trimEnd,
+            overlayText: formData.videoEdits.overlayText,
+            textPosition: formData.videoEdits.textPosition,
+            textStyle: formData.videoEdits.textStyle,
+            effect: formData.videoEdits.effect,
+            muteOriginal: formData.videoEdits.muteOriginal,
+            brightness: formData.videoEdits.brightness,
+            contrast: formData.videoEdits.contrast,
+            saturation: formData.videoEdits.saturation,
+            rotate: formData.videoEdits.rotate,
+            flip: formData.videoEdits.flip,
+            speed: formData.videoEdits.speed,
+            aspectRatio: formData.videoEdits.aspectRatio,
+          } : undefined;
+
+          const videoResult = await uploadVideoWithTus(
+            listing.id,
+            formData.video,
+            (progress) => {
+              console.log(`📹 Video upload progress: ${progress.percentage}%`);
+            },
+            undefined,
+            videoEditsPayload
+          );
+          console.log('✅ Video uploaded successfully:', videoResult.mediaId);
+
+          if (videoEditsPayload) {
+            console.log('📹 Video edits will be processed server-side:', videoEditsPayload);
+          }
+        } catch (videoError: any) {
+          console.error('❌ Video upload failed:', videoError);
+          showToast(
+            'Elan yaradıldı, lakin video yüklənə bilmədi. Daha sonra videonu əlavə edə bilərsiniz.',
+            'warning'
+          );
+        }
+      }
+
       if (loggedIn) {
         try {
           const updatedUser = await getCurrentUserFromApi();
@@ -707,6 +767,14 @@ export function useCreateListing() {
     }
 
     try {
+      // Debug: Check if video exists before extracting
+      console.log('📤 handleSubmit - formData check:', {
+        hasVideo: !!formData.video,
+        videoName: formData.video?.name,
+        videoSize: formData.video?.size,
+        hasImages: formData.images?.length || 0,
+      });
+
       const { images, video, videoEdits, ...payloadWithoutMedia } = formData;
       const cleanPayload: any = {};
       Object.keys(payloadWithoutMedia).forEach(key => {

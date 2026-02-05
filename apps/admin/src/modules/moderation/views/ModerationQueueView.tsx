@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { getModerationQueue, approveListing, rejectListing, getValidationHistory, ValidationHistoryItem } from '../../../lib/api';
-import { ListingResponse, ListingStatus, PropertyCategory } from '@apartments/shared';
+import { ListingResponse, ListingStatus, PropertyCategory, MediaType } from '@apartments/shared';
 import { usePermissions } from '../../../shared/hooks/usePermissions';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, Skeleton, ApproveIcon, RejectIcon, ViewIcon, ChevronLeftIcon, ChevronRightIcon } from '../../../shared/components';
+import { PageHeader, Button, Badge, Card, CardHeader, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, Skeleton, ApproveIcon, RejectIcon, ViewIcon, ChevronLeftIcon, ChevronRightIcon } from '../../../shared/components';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { ListingDetailModal } from '../components';
 
 export function ModerationQueueView() {
   const { t } = useI18n();
@@ -31,6 +32,10 @@ export function ModerationQueueView() {
   const [, setValidationHistoryListingId] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const lastRequestRef = useRef<string | null>(null); // Prevent duplicate calls
+
+  // Listing detail modal state
+  const [selectedListing, setSelectedListing] = useState<ListingResponse | null>(null);
+  const [showDetailModal, setShowDetailModal] = useState(false);
 
   useEffect(() => {
     loadListings();
@@ -115,6 +120,56 @@ export function ModerationQueueView() {
       setRejectReason('');
       setRejectingListingId(null);
       // Reset to first page if current page becomes empty
+      if (listings.length === 1 && currentPage > 1) {
+        setCurrentPage(1);
+      } else {
+        await loadListings();
+      }
+    } catch (err: any) {
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
+      showToast(errorMessage, 'error');
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
+  // Open listing detail modal
+  function openDetailModal(listing: ListingResponse) {
+    setSelectedListing(listing);
+    setShowDetailModal(true);
+  }
+
+  // Handle approve from detail modal
+  async function handleApproveFromModal(id: string) {
+    try {
+      setActionLoading(id);
+      await approveListing(id);
+      showToast(t('listings.listingUpdated'), 'success');
+      setShowDetailModal(false);
+      setSelectedListing(null);
+      if (listings.length === 1 && currentPage > 1) {
+        setCurrentPage(1);
+      } else {
+        await loadListings();
+      }
+    } catch (err: any) {
+      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
+      showToast(errorMessage, 'error');
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
+  // Handle reject from detail modal
+  async function handleRejectFromModal(id: string, reason: string) {
+    try {
+      setActionLoading(id);
+      await rejectListing(id, reason);
+      showToast(t('listings.listingUpdated'), 'success');
+      setShowDetailModal(false);
+      setSelectedListing(null);
       if (listings.length === 1 && currentPage > 1) {
         setCurrentPage(1);
       } else {
@@ -270,11 +325,61 @@ export function ModerationQueueView() {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {listings.map((listing) => (
+          {listings.map((listing) => {
+            // Get primary image
+            const images = listing.media?.filter((m) => m.type === MediaType.IMAGE) || [];
+            const primaryImage = images.find((m) => m.isPrimary) || images[0];
+            const hasVideo = listing.media?.some((m) => m.type === MediaType.VIDEO);
+
+            return (
             <Card key={listing.id} hover>
+              {/* Thumbnail Image */}
+              <div
+                className="relative h-40 bg-gray-100 cursor-pointer group"
+                onClick={() => openDetailModal(listing)}
+              >
+                {primaryImage ? (
+                  <img
+                    src={primaryImage.thumbUrl || primaryImage.url}
+                    alt={listing.title}
+                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-gray-400">
+                    <svg className="w-12 h-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                )}
+                {/* Media count badges */}
+                <div className="absolute top-2 left-2 flex gap-1">
+                  {images.length > 0 && (
+                    <span className="bg-black/60 text-white text-xs px-2 py-0.5 rounded">
+                      📷 {images.length}
+                    </span>
+                  )}
+                  {hasVideo && (
+                    <span className="bg-black/60 text-white text-xs px-2 py-0.5 rounded">
+                      🎬
+                    </span>
+                  )}
+                </div>
+                {/* Click overlay */}
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                  <span className="text-white text-sm font-medium opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 px-3 py-1.5 rounded-full">
+                    Ətraflı bax
+                  </span>
+                </div>
+              </div>
+
               <CardHeader>
                 <div className="flex justify-between items-start">
-                  <CardTitle className="line-clamp-2 flex-1">{listing.title}</CardTitle>
+                  <span
+                    className="line-clamp-2 flex-1 font-semibold text-gray-900 cursor-pointer hover:text-indigo-600 transition-colors"
+                    onClick={() => openDetailModal(listing)}
+                  >
+                    {listing.title}
+                  </span>
                   <Badge variant={getStatusBadgeVariant(listing.status)}>
                     {listing.status}
                   </Badge>
@@ -366,18 +471,28 @@ export function ModerationQueueView() {
                   )}
                 </div>
 
-                {/* View Validation History Button */}
-                <div className="pt-3 border-t mb-2">
+                {/* View Details & Validation History Buttons */}
+                <div className="pt-3 border-t mb-2 flex gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={<ViewIcon className="w-4 h-4" />}
+                    onClick={() => openDetailModal(listing)}
+                    className="flex-1"
+                    responsive
+                    tooltip="Elanın bütün detallarını göstər"
+                  >
+                    Ətraflı
+                  </Button>
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<ViewIcon className="w-4 h-4" />}
                     onClick={() => openValidationHistoryModal(listing.id)}
-                    className="w-full"
+                    className="flex-1"
                     responsive
                     tooltip={t('admin.viewValidationHistory')}
                   >
-                    {t('admin.viewValidationHistory')}
+                    Tarixçə
                   </Button>
                 </div>
 
@@ -436,7 +551,8 @@ export function ModerationQueueView() {
                 )}
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -683,6 +799,20 @@ export function ModerationQueueView() {
           </div>
         </Modal>
       )}
+
+      {/* Listing Detail Modal */}
+      <ListingDetailModal
+        listing={selectedListing}
+        isOpen={showDetailModal}
+        onClose={() => {
+          setShowDetailModal(false);
+          setSelectedListing(null);
+        }}
+        onApprove={handleApproveFromModal}
+        onReject={handleRejectFromModal}
+        actionLoading={actionLoading === selectedListing?.id}
+        hasPermission={hasPermission('moderation_queue.update')}
+      />
     </div>
   );
 }

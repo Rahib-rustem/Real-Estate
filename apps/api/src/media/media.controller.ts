@@ -1,7 +1,9 @@
-import { Controller, Post, Delete, Body, Param, UseGuards, Get, Res, Query, NotFoundException } from '@nestjs/common';
+import { Controller, Post, Delete, Body, Param, UseGuards, Get, Res, Query, NotFoundException, Sse, MessageEvent } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Response } from 'express';
+import { Observable, interval, map, takeWhile, startWith, switchMap, from, catchError, of } from 'rxjs';
 import { MediaService } from './media.service';
+import { VideoStatusService, VideoProcessingStatus } from './video-status.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
@@ -17,7 +19,10 @@ import { CompleteMediaUploadDtoClass } from './dto/complete-upload.dto';
 @ApiTags('media')
 @Controller('media')
 export class MediaController {
-  constructor(private readonly mediaService: MediaService) {}
+  constructor(
+    private readonly mediaService: MediaService,
+    private readonly videoStatusService: VideoStatusService,
+  ) {}
 
   @Get(':mediaId')
   @Public()
@@ -101,6 +106,63 @@ export class MediaController {
     @Body('listingId') listingId: string,
   ): Promise<void> {
     return this.mediaService.delete(mediaId, listingId);
+  }
+
+  /**
+   * Get video processing status
+   */
+  @Get('video/:mediaId/status')
+  @Public()
+  @ApiOperation({ summary: 'Get video processing status' })
+  async getVideoStatus(@Param('mediaId') mediaId: string) {
+    const status = await this.videoStatusService.getStatus(mediaId);
+    if (!status) {
+      throw new NotFoundException(`Status not found for video ${mediaId}`);
+    }
+    return status;
+  }
+
+  /**
+   * Get all video statuses for a listing
+   */
+  @Get('listing/:listingId/video-statuses')
+  @Public()
+  @ApiOperation({ summary: 'Get all video processing statuses for a listing' })
+  async getListingVideoStatuses(@Param('listingId') listingId: string) {
+    return this.videoStatusService.getListingVideoStatuses(listingId);
+  }
+
+  /**
+   * Server-Sent Events endpoint for real-time video processing status updates
+   */
+  @Sse('video/:mediaId/status/stream')
+  @Public()
+  @ApiOperation({ summary: 'Subscribe to video processing status updates (SSE)' })
+  videoStatusStream(@Param('mediaId') mediaId: string): Observable<MessageEvent> {
+    // Poll every 2 seconds for status updates
+    return interval(2000).pipe(
+      startWith(0),
+      switchMap(() => from(this.videoStatusService.getStatus(mediaId))),
+      map((status) => {
+        if (!status) {
+          return { data: { error: 'Status not found', mediaId } } as MessageEvent;
+        }
+        return { data: status } as MessageEvent;
+      }),
+      // Stop streaming when completed or failed
+      takeWhile((event) => {
+        const data = event.data as any;
+        return (
+          !data.error &&
+          data.status !== VideoProcessingStatus.COMPLETED &&
+          data.status !== VideoProcessingStatus.FAILED
+        );
+      }, true), // inclusive: emit the final completed/failed status
+      catchError((error) => {
+        console.error(`SSE error for mediaId ${mediaId}:`, error);
+        return of({ data: { error: error.message, mediaId } } as MessageEvent);
+      }),
+    );
   }
 }
 

@@ -168,8 +168,29 @@ async function bootstrap() {
       'Authorization',
       'Accept-Language',
       'X-Request-ID',
+      // TUS resumable upload headers
+      'Tus-Resumable',
+      'Upload-Length',
+      'Upload-Metadata',
+      'Upload-Offset',
+      'Upload-Checksum',
+      'Upload-Concat',
+      'Upload-Defer-Length',
     ],
-    exposedHeaders: process.env.CORS_EXPOSED_HEADERS?.split(',') || ['X-Total-Count', 'X-Page-Count'],
+    exposedHeaders: process.env.CORS_EXPOSED_HEADERS?.split(',') || [
+      'X-Total-Count',
+      'X-Page-Count',
+      // TUS response headers that client needs to read
+      'Upload-Offset',
+      'Upload-Length',
+      'Tus-Resumable',
+      'Tus-Version',
+      'Tus-Extension',
+      'Tus-Max-Size',
+      'Location',
+      'X-Media-Id',
+      'X-RateLimit-Remaining',
+    ],
     maxAge: parseInt(process.env.CORS_MAX_AGE || '86400'), // 24 hours default
   });
 

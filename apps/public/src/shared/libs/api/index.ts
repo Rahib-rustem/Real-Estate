@@ -563,6 +563,148 @@ export async function completeMediaUpload(dto: CompleteMediaUploadDto): Promise<
   }
 }
 
+// TUS Resumable Upload functions for large videos
+export interface TusUploadResult {
+  uploadId: string;
+  uploadUrl: string;
+  mediaId: string;
+}
+
+export interface TusUploadProgress {
+  bytesUploaded: number;
+  bytesTotal: number;
+  percentage: number;
+}
+
+/**
+ * Video edit options for server-side processing
+ */
+export interface VideoEditsPayload {
+  trimStart?: number;
+  trimEnd?: number;
+  overlayText?: string;
+  textPosition?: string;
+  textStyle?: string;
+  effect?: string;
+  muteOriginal?: boolean;
+  musicVolume?: number;
+}
+
+/**
+ * Create a TUS upload for large video files
+ */
+export async function createTusUpload(
+  listingId: string,
+  file: File,
+  mediaType: MediaType = MediaType.VIDEO,
+  videoEdits?: VideoEditsPayload,
+): Promise<TusUploadResult> {
+  const metadataItems = [
+    `listingId ${btoa(listingId)}`,
+    `mediaType ${btoa(mediaType)}`,
+    `mimeType ${btoa(file.type)}`,
+    `filename ${btoa(file.name)}`,
+  ];
+
+  // Add video edits to metadata if provided
+  if (videoEdits) {
+    metadataItems.push(`videoEdits ${btoa(JSON.stringify(videoEdits))}`);
+  }
+
+  const metadataHeader = metadataItems.join(',');
+
+  console.log('[TUS] Creating upload:', {
+    metadataHeader,
+    listingId,
+    mediaType,
+    mimeType: file.type,
+    filename: file.name,
+    size: file.size,
+  });
+
+  const response = await api.post('/media/tus', undefined, {
+    headers: {
+      'Content-Type': 'application/json',
+      'Tus-Resumable': '1.0.0',
+      'Upload-Length': file.size.toString(),
+      'Upload-Metadata': metadataHeader,
+    },
+  });
+
+  return response.data;
+}
+
+/**
+ * Upload video using TUS protocol with progress tracking
+ * Supports pause/resume on network failure
+ */
+export async function uploadVideoWithTus(
+  listingId: string,
+  file: File,
+  onProgress?: (progress: TusUploadProgress) => void,
+  signal?: AbortSignal,
+  videoEdits?: VideoEditsPayload,
+): Promise<{ mediaId: string }> {
+  const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB chunks
+
+  // Create upload with video edits
+  const { uploadId, mediaId } = await createTusUpload(listingId, file, MediaType.VIDEO, videoEdits);
+  console.log(`[TUS] Created upload: ${uploadId}, mediaId: ${mediaId}`);
+
+  let offset = 0;
+
+  while (offset < file.size) {
+    if (signal?.aborted) {
+      throw new Error('Upload cancelled');
+    }
+
+    const chunk = file.slice(offset, offset + CHUNK_SIZE);
+    const chunkBuffer = await chunk.arrayBuffer();
+
+    const response = await fetch(`${api.defaults.baseURL}/media/tus/${uploadId}`, {
+      method: 'PATCH',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('authToken')}`,
+        'Tus-Resumable': '1.0.0',
+        'Upload-Offset': offset.toString(),
+        'Content-Type': 'application/offset+octet-stream',
+      },
+      body: chunkBuffer,
+      signal,
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Upload failed');
+    }
+
+    const newOffset = response.headers.get('Upload-Offset');
+    offset = newOffset ? parseInt(newOffset, 10) : offset + chunkBuffer.byteLength;
+
+    onProgress?.({
+      bytesUploaded: offset,
+      bytesTotal: file.size,
+      percentage: Math.round((offset / file.size) * 100),
+    });
+
+    console.log(`[TUS] Progress: ${Math.round((offset / file.size) * 100)}%`);
+  }
+
+  console.log(`[TUS] Upload complete: ${mediaId}`);
+  return { mediaId };
+}
+
+/**
+ * Cancel a TUS upload
+ */
+export async function cancelTusUpload(uploadId: string): Promise<void> {
+  await api.delete(`/media/tus/${uploadId}`, {
+    headers: {
+      'Tus-Resumable': '1.0.0',
+    },
+  });
+}
+
 // Profile functions
 export async function updateProfile(profileData: {
   firstName?: string;

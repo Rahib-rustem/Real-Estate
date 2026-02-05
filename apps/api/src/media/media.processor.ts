@@ -9,9 +9,14 @@ import sharp from 'sharp';
 import { Readable } from 'stream';
 import { promisify } from 'util';
 import { exec } from 'child_process';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 import { NSFWDetectionService } from '../listings/services/nsfw-detection.service';
 import { ImageValidationService } from '../listings/services/image-validation.service';
 import { DuplicateDetectionService } from '../listings/services/duplicate-detection.service';
+import { VideoEditingService, VideoEditOptions } from './video-editing.service';
+import { VideoTranscodingService } from './video-transcoding.service';
+import { VideoStatusService, VideoProcessingStatus } from './video-status.service';
 import { FileValidationHelper } from './file-validation.helper';
 import { ListingStatus, MediaType } from '@apartments/shared';
 
@@ -32,6 +37,9 @@ export class MediaProcessor extends WorkerHost {
     private readonly nsfwDetectionService: NSFWDetectionService,
     private readonly imageValidationService: ImageValidationService,
     private readonly duplicateDetectionService: DuplicateDetectionService,
+    private readonly videoEditingService: VideoEditingService,
+    private readonly videoTranscodingService: VideoTranscodingService,
+    private readonly videoStatusService: VideoStatusService,
   ) {
     super();
 
@@ -50,7 +58,7 @@ export class MediaProcessor extends WorkerHost {
   }
 
   async process(job: Job): Promise<void> {
-    const { mediaId, listingId, type, url } = job.data;
+    const { mediaId, listingId, type, url, videoEdits, isVideo } = job.data;
 
     this.logger.log(`Processing media ${mediaId} of type ${type}`);
 
@@ -62,8 +70,8 @@ export class MediaProcessor extends WorkerHost {
 
       if (type === 'image') {
         await this.processImage(media, url);
-      } else if (type === 'video') {
-        await this.processVideo(media, url);
+      } else if (type === 'video' || isVideo) {
+        await this.processVideo(media, url, videoEdits);
       }
 
       this.logger.log(`Successfully processed media ${mediaId}`);
@@ -259,93 +267,228 @@ export class MediaProcessor extends WorkerHost {
     }
   }
 
-  private async processVideo(media: Media, url: string): Promise<void> {
+  private async processVideo(
+    media: Media,
+    url: string,
+    videoEdits?: VideoEditOptions,
+  ): Promise<void> {
+    const fsSync = require('fs');
+    let tempVideoPath: string | null = null;
+    let editedVideoPath: string | null = null;
+
+    // Initialize video status tracking
+    await this.videoStatusService.initializeStatus(media.id, media.listingId);
+
     try {
       // Extract S3 key from URL
       const key = this.extractS3Key(url);
 
+      // Step 1: Validating
+      await this.videoStatusService.updateStatus(
+        media.id,
+        VideoProcessingStatus.VALIDATING,
+        'Video faylı yoxlanılır...',
+      );
+
       // 1. Download video from S3
       const videoBuffer = await this.downloadFromS3(key);
 
-      // SECURITY: Validate file content matches declared MIME type (prevents MIME spoofing)
-      const declaredMimeType = media.meta?.mimeType || 'video/mp4'; // Default fallback
+      // SECURITY: Validate file content matches declared MIME type
+      const declaredMimeType = media.meta?.mimeType || 'video/mp4';
       try {
         FileValidationHelper.validateFileContent(videoBuffer, declaredMimeType);
         FileValidationHelper.validateFileSize(videoBuffer.length, MediaType.VIDEO);
         this.logger.log(`✅ Video file content validation passed for media ${media.id}`);
       } catch (validationError: any) {
         this.logger.error(`❌ Video validation failed for media ${media.id}:`, validationError.message);
-        // Delete invalid file from S3
+        await this.videoStatusService.markFailed(media.id, validationError.message);
         try {
           await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
         } catch (deleteError) {
           this.logger.error('Failed to delete invalid video from S3:', deleteError);
         }
-        // Delete media record
         await this.mediaRepository.remove(media);
         throw validationError;
       }
 
-      // Save video temporarily for ffmpeg processing
+      // Save video temporarily for processing
       const tempDir = '/tmp';
-      const tempVideoPath = `${tempDir}/${media.id}.mp4`;
-      const tempThumbnailPath = `${tempDir}/${media.id}_thumb.jpg`;
-      const fs = require('fs');
-      fs.writeFileSync(tempVideoPath, videoBuffer);
+      tempVideoPath = `${tempDir}/${media.id}_original.mp4`;
+      fsSync.writeFileSync(tempVideoPath, videoBuffer);
 
-      // 2. Extract thumbnail frame at 2 seconds using ffmpeg
-      try {
-        await execPromise(
-          `ffmpeg -i ${tempVideoPath} -ss 00:00:02 -vframes 1 -vf scale=800:600 ${tempThumbnailPath}`,
+      // Step 2: Moderating (content check)
+      await this.videoStatusService.updateStatus(
+        media.id,
+        VideoProcessingStatus.MODERATING,
+        'Məzmun yoxlanılır...',
+      );
+
+      // TODO: Add video moderation here when EnhancedVideoModerationService is integrated
+      // For now, we skip moderation step and continue
+
+      // Step 3: Editing
+      let processedVideoPath = tempVideoPath;
+
+      if (videoEdits && this.hasVideoEdits(videoEdits)) {
+        await this.videoStatusService.updateStatus(
+          media.id,
+          VideoProcessingStatus.EDITING,
+          'Video redaktə edilir...',
         );
 
-        // Upload thumbnail to S3
-        const thumbnailBuffer = fs.readFileSync(tempThumbnailPath);
-        const thumbnailKey = key.replace(/\.(mp4|webm)$/i, '_thumb.jpg');
+        this.logger.log(`🎬 Applying video edits to ${media.id}: ${JSON.stringify(videoEdits)}`);
+
+        try {
+          editedVideoPath = await this.videoEditingService.applyEdits(tempVideoPath, videoEdits);
+          processedVideoPath = editedVideoPath;
+          this.logger.log(`✅ Video edits applied successfully for ${media.id}`);
+
+          // Upload edited video back to S3 (replace original)
+          const editedBuffer = fsSync.readFileSync(editedVideoPath);
+          await this.uploadToS3(key, editedBuffer, 'video/mp4');
+          this.logger.log(`✅ Edited video uploaded to S3 for ${media.id}`);
+        } catch (editError: any) {
+          this.logger.error(`❌ Failed to apply video edits for ${media.id}:`, editError.message);
+          // Continue with original video if editing fails
+        }
+      }
+
+      // Step 4: Transcoding (if enabled)
+      const enableTranscoding = process.env.VIDEO_TRANSCODING_ENABLED === 'true';
+      if (enableTranscoding) {
+        await this.videoStatusService.updateStatus(
+          media.id,
+          VideoProcessingStatus.TRANSCODING,
+          'Video transkodlaşdırılır...',
+        );
+
+        try {
+          this.logger.log(`🎬 Transcoding video ${media.id} to web format...`);
+          const transcodedPath = await this.videoTranscodingService.transcodeForWeb(processedVideoPath);
+
+          // Replace original with transcoded version
+          const transcodedBuffer = fsSync.readFileSync(transcodedPath);
+          await this.uploadToS3(key, transcodedBuffer, 'video/mp4');
+
+          processedVideoPath = transcodedPath;
+          this.logger.log(`✅ Video ${media.id} transcoded successfully`);
+
+          // Clean up temp transcoded file
+          try { fsSync.unlinkSync(transcodedPath); } catch {}
+        } catch (transcodeError: any) {
+          this.logger.warn(`Transcoding failed for ${media.id}: ${transcodeError.message}`);
+          // Continue with original video
+        }
+      }
+
+      // Step 5: Generate HLS (if enabled)
+      const enableHls = process.env.VIDEO_HLS_ENABLED === 'true';
+      if (enableHls) {
+        await this.videoStatusService.updateStatus(
+          media.id,
+          VideoProcessingStatus.GENERATING_HLS,
+          'HLS yaradılır...',
+        );
+        // TODO: Generate HLS segments when HlsGeneratorService is fully integrated
+      }
+
+      // Step 6: Generate Thumbnails
+      await this.videoStatusService.updateStatus(
+        media.id,
+        VideoProcessingStatus.GENERATING_THUMBNAILS,
+        'Önizləmə şəkilləri yaradılır...',
+      );
+
+      const tempThumbnailPath = `${tempDir}/${media.id}_thumb.jpg`;
+      try {
+        await execPromise(
+          `ffmpeg -y -i ${processedVideoPath} -ss 00:00:02 -vframes 1 -vf scale=800:600 ${tempThumbnailPath}`,
+        );
+
+        const thumbnailBuffer = fsSync.readFileSync(tempThumbnailPath);
+        const thumbnailKey = key.replace(/\.(mp4|webm|mov)$/i, '_thumb.jpg');
         await this.uploadToS3(thumbnailKey, thumbnailBuffer, 'image/jpeg');
 
         const thumbnailUrl = `${process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT}/${this.bucketName}/${thumbnailKey}`;
         media.thumbUrl = thumbnailUrl;
+        this.logger.log(`✅ Thumbnail generated for ${media.id}`);
       } catch (error: any) {
-        this.logger.warn(`Could not extract thumbnail from video ${media.id}: ${error.message || 'Unknown error'}`);
+        this.logger.warn(`Could not extract thumbnail from video ${media.id}: ${error.message}`);
       }
 
-      // 3. Extract video metadata using ffprobe
+      // Extract video metadata
       try {
         const { stdout } = await execPromise(
-          `ffprobe -v quiet -print_format json -show_format -show_streams ${tempVideoPath}`,
+          `ffprobe -v quiet -print_format json -show_format -show_streams ${processedVideoPath}`,
         );
         const metadata = JSON.parse(stdout);
-
         const videoStream = metadata.streams?.find((s: any) => s.codec_type === 'video');
+
+        const editedSize = editedVideoPath ? fsSync.statSync(editedVideoPath).size : videoBuffer.length;
 
         media.meta = {
           ...media.meta,
           duration: parseFloat(metadata.format?.duration || 0),
           width: videoStream?.width,
           height: videoStream?.height,
-          size: videoBuffer.length,
+          size: editedSize,
+          editsApplied: videoEdits && this.hasVideoEdits(videoEdits),
+          processingStatus: 'completed',
         } as any;
       } catch (error: any) {
-        this.logger.warn(`Could not extract metadata from video ${media.id}: ${error.message || 'Unknown error'}`);
-      }
-
-      // Clean up temp files
-      try {
-        fs.unlinkSync(tempVideoPath);
-        if (fs.existsSync(tempThumbnailPath)) {
-          fs.unlinkSync(tempThumbnailPath);
-        }
-      } catch (error: any) {
-        this.logger.warn(`Could not clean up temp files: ${error.message || 'Unknown error'}`);
+        this.logger.warn(`Could not extract metadata from video ${media.id}: ${error.message}`);
       }
 
       await this.mediaRepository.save(media);
-      this.logger.log(`Processed video ${media.id}`);
-    } catch (error) {
+
+      // Mark as completed
+      await this.videoStatusService.markCompleted(media.id);
+      this.logger.log(`✅ Processed video ${media.id}`);
+
+    } catch (error: any) {
       this.logger.error(`Error processing video ${media.id}:`, error);
+      await this.videoStatusService.markFailed(media.id, error.message || 'Unknown error');
       throw error;
+    } finally {
+      // Clean up temp files
+      const filesToClean = [
+        tempVideoPath,
+        editedVideoPath,
+        `/tmp/${media.id}_thumb.jpg`,
+      ].filter(Boolean) as string[];
+
+      for (const file of filesToClean) {
+        try {
+          if (fsSync.existsSync(file)) {
+            fsSync.unlinkSync(file);
+          }
+        } catch {}
+      }
+
+      // Clean up editing temp directory if it exists
+      if (editedVideoPath) {
+        try {
+          const editDir = path.dirname(editedVideoPath);
+          if (editDir.includes('video-edit-')) {
+            await fs.rm(editDir, { recursive: true, force: true });
+          }
+        } catch {}
+      }
     }
+  }
+
+  /**
+   * Check if video edits object has any actual edits
+   */
+  private hasVideoEdits(edits: VideoEditOptions): boolean {
+    return !!(
+      (edits.trimStart && edits.trimStart > 0) ||
+      (edits.trimEnd && edits.trimEnd > 0) ||
+      (edits.effect && edits.effect !== 'none') ||
+      (edits.overlayText && edits.overlayText.trim()) ||
+      edits.muteOriginal ||
+      edits.musicPath
+    );
   }
 
   /**

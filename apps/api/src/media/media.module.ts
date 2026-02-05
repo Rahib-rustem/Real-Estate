@@ -4,22 +4,33 @@ import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule } from '@nestjs/config';
 import { MediaService } from './media.service';
 import { MediaController } from './media.controller';
+import { TusUploadController } from './tus-upload.controller';
+import { TusUploadService } from './tus-upload.service';
+import { VideoEditingService } from './video-editing.service';
+import { VideoTranscodingService } from './video-transcoding.service';
+import { HlsGeneratorService } from './hls-generator.service';
+import { VideoStatusService } from './video-status.service';
+import { CdnService } from './cdn.service';
+import { StorageLifecycleService } from './storage-lifecycle.service';
+import { UploadRateLimiterService } from './upload-rate-limiter.service';
+import { VideoAnalyticsService } from './video-analytics.service';
+import { VideoAnalyticsController } from './video-analytics.controller';
 import { Media, Listing } from '@apartments/database';
 import { MediaProcessor } from './media.processor';
 import { ListingsModule } from '../listings/listings.module';
 
 @Module({
   imports: [
-    ConfigModule, // For CDN configuration
+    ConfigModule,
     TypeOrmModule.forFeature([Media, Listing]),
     BullModule.registerQueue({
       name: 'media-processing',
     }),
-    forwardRef(() => ListingsModule), // Import ListingsModule for NSFW detection
+    forwardRef(() => ListingsModule),
   ],
-  controllers: [MediaController],
-  providers: [MediaService, MediaProcessor],
-  exports: [MediaService],
+  controllers: [MediaController, TusUploadController, VideoAnalyticsController],
+  providers: [MediaService, MediaProcessor, TusUploadService, VideoEditingService, VideoTranscodingService, HlsGeneratorService, VideoStatusService, CdnService, StorageLifecycleService, UploadRateLimiterService, VideoAnalyticsService],
+  exports: [MediaService, TusUploadService, VideoEditingService, VideoTranscodingService, HlsGeneratorService, VideoStatusService, CdnService, StorageLifecycleService, UploadRateLimiterService, VideoAnalyticsService],
 })
 export class MediaModule {}
 
