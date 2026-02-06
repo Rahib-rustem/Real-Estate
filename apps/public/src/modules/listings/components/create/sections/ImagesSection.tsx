@@ -9,8 +9,8 @@ interface ImagesSectionProps {
   isObjectForm: boolean;
   formData: CreateListingFormData;
   setFormData: React.Dispatch<React.SetStateAction<CreateListingFormData>>;
-  handleImageChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  handleRemoveImage: (index: number) => void;
+  handleImageChange?: (e: React.ChangeEvent<HTMLInputElement>) => void; // Deprecated - now handled internally
+  handleRemoveImage?: (index: number) => void; // Deprecated - now handled internally
   fieldErrors?: Record<string, string>;
   setFieldErrors?: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }
@@ -19,10 +19,7 @@ export function ImagesSection({
   isSimplifiedForm,
   isOfficeForm,
   isObjectForm,
-  formData,
   setFormData,
-  handleImageChange,
-  handleRemoveImage,
   fieldErrors = {},
   setFieldErrors,
 }: ImagesSectionProps) {
@@ -36,51 +33,48 @@ export function ImagesSection({
   const handleFilesChange = (uploadFiles: UploadFile[]) => {
     // Convert UploadFile[] to File[] maintaining the order
     const files = uploadFiles.map(uf => uf.file);
-    
-    const currentImages = formData.images || [];
-    
-    // Check if files were added (new files not in currentImages)
-    const newFiles = files.filter(
-      newFile => !currentImages.some(
-        existingFile => 
-          existingFile.name === newFile.name && 
-          existingFile.size === newFile.size &&
-          Math.abs((existingFile.lastModified || 0) - (newFile.lastModified || 0)) < 1000 // Same file if within 1 second
-      )
-    );
-    
-    if (newFiles.length > 0) {
-      // New files added - use the existing handler
-      const dataTransfer = new DataTransfer();
-      newFiles.forEach(f => dataTransfer.items.add(f));
-      
-      const syntheticEvent = {
-        target: {
-          files: dataTransfer.files,
-        },
-      } as React.ChangeEvent<HTMLInputElement>;
-      
-      handleImageChange(syntheticEvent);
-    } else {
-      // Files were reordered or removed - sync the order/removal
-      // Map uploadFiles to existing files in formData, maintaining order
-      const syncedFiles = files.map(uploadFile => {
-        // Find matching file in current images by name, size, and lastModified
-        const match = currentImages.find(
-          img => 
-            img.name === uploadFile.name && 
-            img.size === uploadFile.size &&
-            Math.abs((img.lastModified || 0) - (uploadFile.lastModified || 0)) < 1000
-        );
-        return match || uploadFile; // Use existing file object if found, otherwise use new one
-      });
-      
-      // Update formData with synced files (maintains order and handles removals)
-      setFormData(prev => ({
-        ...prev,
-        images: syncedFiles,
-      }));
-    }
+
+    // Use functional update to get the LATEST formData.images and avoid stale closure issues
+    setFormData(prev => {
+      const currentImages = prev.images || [];
+
+      // Check if files were added (new files not in currentImages)
+      const newFiles = files.filter(
+        newFile => !currentImages.some(
+          existingFile =>
+            existingFile.name === newFile.name &&
+            existingFile.size === newFile.size &&
+            Math.abs((existingFile.lastModified || 0) - (newFile.lastModified || 0)) < 1000
+        )
+      );
+
+      if (newFiles.length > 0) {
+        // New files added - append them to existing images
+        // This avoids duplicates by using functional update with latest state
+        return {
+          ...prev,
+          images: [...currentImages, ...newFiles],
+        };
+      } else if (files.length !== currentImages.length) {
+        // Files were removed or reordered - sync the order
+        const syncedFiles = files.map(uploadFile => {
+          const match = currentImages.find(
+            img =>
+              img.name === uploadFile.name &&
+              img.size === uploadFile.size &&
+              Math.abs((img.lastModified || 0) - (uploadFile.lastModified || 0)) < 1000
+          );
+          return match || uploadFile;
+        });
+        return {
+          ...prev,
+          images: syncedFiles,
+        };
+      }
+
+      // No changes needed
+      return prev;
+    });
   };
 
   return (

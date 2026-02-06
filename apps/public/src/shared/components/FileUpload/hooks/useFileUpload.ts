@@ -108,21 +108,22 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
         uploadStatus: 'processing' as const, // Show loading immediately
         uploadProgress: 0,
       }));
-      
+
       // Update state immediately to show loading overlays
+      // Use functional update to avoid stale closure issues
       const filesWithLoading = [...files, ...tempFiles];
       setFiles(filesWithLoading);
-      onFilesChange?.(filesWithLoading);
-      
+      // Don't call onFilesChange here - wait until processing is complete to avoid duplicates
+
       // Process files (create previews) - this simulates the "upload" process
       const uploadFiles: UploadFile[] = await Promise.all(
         tempFiles.map(async (tempFile, index) => {
           // Simulate processing delay for better UX (like binaz.az)
           await new Promise(resolve => setTimeout(resolve, 300 + index * 100));
-          
+
           // Create preview
           const preview = await createPreview(tempFile.file);
-          
+
           // Return final file (ready for actual upload on form submit)
           return {
             ...tempFile,
@@ -133,9 +134,19 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
       );
 
       // Update with final files (previews ready, status pending)
-      const updatedFiles = [...files, ...uploadFiles];
-      setFiles(updatedFiles);
-      onFilesChange?.(updatedFiles);
+      // Use functional update to get the latest state and replace temp files with processed ones
+      setFiles(prev => {
+        // Get IDs of the files we just processed
+        const processedIds = new Set(uploadFiles.map(f => f.id));
+        // Keep existing files that aren't being replaced, then add processed files
+        const existingFiles = prev.filter(f => !processedIds.has(f.id));
+        return [...existingFiles, ...uploadFiles];
+      });
+
+      // Only call onFilesChange ONCE after processing is complete
+      // Use the files we know are final (existing + newly processed)
+      const finalFiles = [...files, ...uploadFiles];
+      onFilesChange?.(finalFiles);
 
       // Auto-upload if enabled and listingId is available
       if (autoUpload && listingId) {
