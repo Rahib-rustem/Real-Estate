@@ -75,3 +75,5 @@ export { TaxonomyItemType, TaxonomyItemStatus, TaxonomyItem } from './entities/t
 export { AuditModule, AuditAction, ActorType, AuditLog } from './entities/audit-log.entity';
 export { BusinessApplicationStatus, BusinessServiceType, EntityStatus, BusinessApplication } from './entities/business-application.entity';
 export { CustomerNotificationType, CustomerNotificationCategory, CustomerNotificationPriority, CustomerNotification } from './entities/customer-notification.entity';
+export { PromotionPricing } from './entities/promotion-pricing.entity';
+export { BalanceType, AdjustmentType, BalanceAdjustment } from './entities/balance-adjustment.entity';

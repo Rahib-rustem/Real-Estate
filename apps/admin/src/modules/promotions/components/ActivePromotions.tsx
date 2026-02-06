@@ -1,12 +1,14 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getAllPromotions, deactivatePromotion, PromotionWithListing } from '../../../lib/api';
+import { getAllPromotions, deactivatePromotion, refundPromotion, PromotionWithListing } from '../../../lib/api';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Button, Badge, Card, DataTable, ConfirmModal, Select, type Column, XIcon, ViewIcon } from '../../../shared/components';
+import { useToast } from '../../../shared/contexts/ToastContext';
+import { Button, Badge, Card, DataTable, ConfirmModal, Modal, Select, type Column, XIcon, ViewIcon, RefundIcon } from '../../../shared/components';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
 
 export function ActivePromotions() {
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [promotions, setPromotions] = useState<PromotionWithListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -15,6 +17,15 @@ export function ActivePromotions() {
   const [filters, setFilters] = useState({
     status: '',
     type: '',
+  });
+
+  // Refund modal state
+  const [showRefundModal, setShowRefundModal] = useState(false);
+  const [refundingPromotion, setRefundingPromotion] = useState<PromotionWithListing | null>(null);
+  const [refunding, setRefunding] = useState(false);
+  const [refundForm, setRefundForm] = useState({
+    refundType: 'partial' as 'full' | 'partial',
+    reason: '',
   });
 
   useEffect(() => {
@@ -82,6 +93,33 @@ export function ActivePromotions() {
     } catch (error) {
       console.error('Error deactivating promotion:', error);
       alert(t('admin.failedToDeactivatePromotion'));
+    }
+  };
+
+  const handleOpenRefundModal = (promotion: PromotionWithListing) => {
+    setRefundingPromotion(promotion);
+    setRefundForm({ refundType: 'partial', reason: '' });
+    setShowRefundModal(true);
+  };
+
+  const handleRefund = async () => {
+    if (!refundingPromotion || !refundForm.reason.trim()) return;
+
+    try {
+      setRefunding(true);
+      const result = await refundPromotion(
+        refundingPromotion.id,
+        refundForm.refundType,
+        refundForm.reason,
+      );
+      showToast(`Promosiya uğurla geri qaytarıldı: ${result.refund.amount} AZN`, 'success');
+      setShowRefundModal(false);
+      setRefundingPromotion(null);
+      fetchPromotions();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Geri qaytarma zamanı xəta baş verdi'), 'error');
+    } finally {
+      setRefunding(false);
     }
   };
 
@@ -172,19 +210,29 @@ export function ActivePromotions() {
             {t('common.view')}
           </Button>
           {promotion.status === 'ACTIVE' && (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<XIcon className="w-4 h-4" />}
-              onClick={() => handleDeactivate(promotion.id)}
-            >
-              {t('admin.deactivate')}
-            </Button>
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<RefundIcon className="w-4 h-4" />}
+                onClick={() => handleOpenRefundModal(promotion)}
+              >
+                Geri qaytar
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<XIcon className="w-4 h-4" />}
+                onClick={() => handleDeactivate(promotion.id)}
+              >
+                {t('admin.deactivate')}
+              </Button>
+            </>
           )}
         </div>
       ),
     },
-  ], [t, formatDate, getTypeBadgeVariant, getStatusBadgeVariant, handleDeactivate]);
+  ], [t, formatDate, getTypeBadgeVariant, getStatusBadgeVariant, handleDeactivate, handleOpenRefundModal]);
 
   return (
     <div className="space-y-4">
@@ -257,6 +305,88 @@ export function ActivePromotions() {
         confirmText={t('admin.deactivate')}
         cancelText={t('common.cancel')}
       />
+
+      {/* Refund Modal */}
+      <Modal
+        isOpen={showRefundModal}
+        onClose={() => {
+          setShowRefundModal(false);
+          setRefundingPromotion(null);
+        }}
+        title="Promosiya geri qaytarma"
+        size="md"
+      >
+        <div className="space-y-4">
+          {refundingPromotion && (
+            <div className="bg-gray-50 rounded-lg p-4">
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-gray-500">Elan:</span>
+                <span className="font-medium">{refundingPromotion.listing?.title || 'N/A'}</span>
+                <span className="text-gray-500">Promosiya növü:</span>
+                <Badge variant={getTypeBadgeVariant(refundingPromotion.type)}>
+                  {refundingPromotion.type}
+                </Badge>
+                <span className="text-gray-500">Başlama tarixi:</span>
+                <span>{formatDate(refundingPromotion.startAt)}</span>
+                <span className="text-gray-500">Bitmə tarixi:</span>
+                <span>{formatDate(refundingPromotion.endAt)}</span>
+                <span className="text-gray-500">Ödənilib:</span>
+                <span className="font-medium">{refundingPromotion.meta?.budget || 0} AZN</span>
+              </div>
+            </div>
+          )}
+
+          <Select
+            label="Geri qaytarma növü"
+            value={refundForm.refundType}
+            onChange={(e) => setRefundForm({ ...refundForm, refundType: e.target.value as 'full' | 'partial' })}
+            options={[
+              { value: 'partial', label: 'Qalan günlər üçün (qismən)' },
+              { value: 'full', label: 'Tam məbləğ' },
+            ]}
+          />
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Səbəb *
+            </label>
+            <textarea
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              rows={3}
+              value={refundForm.reason}
+              onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })}
+              placeholder="Geri qaytarma səbəbini yazın (minimum 3 simvol)"
+            />
+          </div>
+
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+            <p className="text-sm text-yellow-800">
+              <strong>Qeyd:</strong> Geri qaytarma istifadəçinin xidmət balansına köçürüləcək. Promosiya ləğv ediləcək.
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowRefundModal(false);
+                setRefundingPromotion(null);
+              }}
+              disabled={refunding}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleRefund}
+              isLoading={refunding}
+              disabled={!refundForm.reason || refundForm.reason.length < 3}
+            >
+              Geri qaytar
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

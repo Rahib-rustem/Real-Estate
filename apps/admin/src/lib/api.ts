@@ -1950,6 +1950,79 @@ export async function deactivatePromotion(promotionId: string): Promise<void> {
   invalidateCache('/admin/promotions');
 }
 
+export async function refundPromotion(
+  promotionId: string,
+  refundType: 'full' | 'partial',
+  reason: string,
+): Promise<{
+  success: boolean;
+  refund: {
+    id: string;
+    amount: number;
+    refundType: string;
+    reason: string;
+    promotionType: string;
+    listingId: string;
+  };
+  promotion: {
+    id: string;
+    status: string;
+  };
+}> {
+  const response = await api.post(`/admin/promotions/${promotionId}/refund`, {
+    refundType,
+    reason,
+  });
+  invalidateCache('/admin/promotions');
+  invalidateCache('/admin/balances');
+  return response.data;
+}
+
+export interface PromotionRefund {
+  id: string;
+  promotionId: string;
+  amount: number;
+  reason: string;
+  status: 'pending' | 'completed' | 'failed';
+  createdAt: string;
+  completedAt?: string;
+  promotion?: {
+    id: string;
+    type: string;
+    listingId: string;
+    listing?: {
+      id: string;
+      title: string;
+    };
+  };
+  admin?: {
+    id: string;
+    name: string;
+  };
+}
+
+export async function getPromotionRefunds(filters?: {
+  page?: number;
+  limit?: number;
+  promotionId?: string;
+  status?: string;
+}): Promise<{
+  data: PromotionRefund[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
+  const response = await cachedGet<{
+    data: PromotionRefund[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>('/admin/promotions/refunds', { params: filters });
+  return response.data;
+}
+
 // CMS Management
 export interface CMSPage {
   id: string;
@@ -2445,4 +2518,215 @@ export async function approveNewsletterSubscriber(id: string): Promise<Newslette
   const response = await api.post(`/newsletter/subscribers/${id}/approve`);
   invalidateCache('/newsletter');
   return response.data.subscriber;
+}
+
+// ===== Package Management =====
+
+export interface Package {
+  id: string;
+  type: 'residential_complex' | 'agency';
+  tier: 'basic' | 'silver' | 'gold' | 'platinum';
+  name: string;
+  nameAz: string;
+  price: number;
+  durationDays: number;
+  serviceBalance: number;
+  listingBalance?: number;
+  discountPercent: number;
+  features?: string[];
+  description?: string;
+  descriptionAz?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserPackage {
+  id: string;
+  userId: string;
+  packageId: string;
+  entityType: 'residential_complex' | 'agency';
+  entityId: string;
+  startDate: string;
+  endDate: string;
+  status: 'pending' | 'active' | 'expired' | 'cancelled';
+  serviceBalanceInitial: number;
+  listingBalanceInitial?: number;
+  autoRenew: boolean;
+  package?: Package;
+  user?: User;
+}
+
+export interface CreatePackageDto {
+  type: 'residential_complex' | 'agency';
+  tier: 'basic' | 'silver' | 'gold' | 'platinum';
+  name: string;
+  nameAz: string;
+  price: number;
+  durationDays: number;
+  serviceBalance: number;
+  listingBalance?: number;
+  discountPercent?: number;
+  features?: string[];
+  description?: string;
+  descriptionAz?: string;
+}
+
+export interface UpdatePackageDto extends Partial<CreatePackageDto> {
+  isActive?: boolean;
+}
+
+export async function getPackages(type?: 'residential_complex' | 'agency'): Promise<Package[]> {
+  const params = type ? { type } : {};
+  const response = await cachedGet<Package[]>('/admin/packages', { params });
+  return response.data;
+}
+
+export async function createPackage(data: CreatePackageDto): Promise<Package> {
+  const response = await api.post('/admin/packages', data);
+  invalidateCache('/admin/packages');
+  return response.data;
+}
+
+export async function updatePackage(id: string, data: UpdatePackageDto): Promise<Package> {
+  const response = await api.put(`/admin/packages/${id}`, data);
+  invalidateCache('/admin/packages');
+  return response.data;
+}
+
+export async function deactivatePackage(id: string): Promise<void> {
+  await api.delete(`/admin/packages/${id}`);
+  invalidateCache('/admin/packages');
+}
+
+export async function initializePackages(): Promise<{ message: string }> {
+  const response = await api.post('/admin/packages/initialize');
+  invalidateCache('/admin/packages');
+  return response.data;
+}
+
+export async function getUserPackages(filters?: {
+  userId?: string;
+  entityType?: 'residential_complex' | 'agency';
+  entityId?: string;
+}): Promise<UserPackage[]> {
+  const params: Record<string, string> = {};
+  if (filters?.userId) params.userId = filters.userId;
+  if (filters?.entityType) params.entityType = filters.entityType;
+  if (filters?.entityId) params.entityId = filters.entityId;
+
+  const response = await cachedGet<UserPackage[]>('/admin/packages/user-packages', { params });
+  return response.data;
+}
+
+export async function activateUserPackage(id: string): Promise<UserPackage> {
+  const response = await api.post(`/admin/packages/user-packages/${id}/activate`);
+  invalidateCache('/admin/packages');
+  return response.data;
+}
+
+// ===== Balance Management =====
+
+// Simplified user info returned by balance endpoints
+export interface BalanceUser {
+  id: string;
+  mobileNumber: string;
+  firstName?: string;
+  lastName?: string;
+}
+
+export interface ServiceBalance {
+  id: string;
+  userId: string;
+  entityType: 'residential_complex' | 'agency';
+  entityId: string;
+  balance: number;
+  lastUpdated: string;
+  user?: BalanceUser;
+}
+
+export interface ListingBalance {
+  id: string;
+  agencyId: string;
+  quota: number;
+  used: number;
+  lastUpdated: string;
+  agency?: Agency;
+}
+
+export interface BalanceAdjustment {
+  id: string;
+  userId: string;
+  entityType?: string;
+  entityId?: string;
+  balanceType: 'service' | 'listing';
+  adjustmentType: 'credit' | 'debit' | 'refund' | 'package_grant' | 'admin_grant' | 'admin_deduct' | 'promotion_purchase' | 'expiry';
+  amount: number;
+  balanceBefore: number;
+  balanceAfter: number;
+  reason?: string;
+  referenceType?: string;
+  referenceId?: string;
+  adminId?: string;
+  createdAt: string;
+  user?: BalanceUser;
+  admin?: { id: string; name: string };
+}
+
+export async function getServiceBalances(filters?: {
+  userId?: string;
+  entityType?: string;
+  entityId?: string;
+}): Promise<ServiceBalance[]> {
+  const params: Record<string, string> = {};
+  if (filters?.userId) params.userId = filters.userId;
+  if (filters?.entityType) params.entityType = filters.entityType;
+  if (filters?.entityId) params.entityId = filters.entityId;
+
+  const response = await cachedGet<ServiceBalance[]>('/admin/balances/service', { params });
+  return response.data;
+}
+
+export async function getListingBalances(agencyId?: string): Promise<ListingBalance[]> {
+  const params = agencyId ? { agencyId } : {};
+  const response = await cachedGet<ListingBalance[]>('/admin/balances/listing', { params });
+  return response.data;
+}
+
+export async function adjustServiceBalance(data: {
+  userId: string;
+  entityType: string;
+  entityId: string;
+  amount: number;
+  reason: string;
+}): Promise<BalanceAdjustment> {
+  const response = await api.post('/admin/balances/service/adjust', data);
+  invalidateCache('/admin/balances');
+  return response.data;
+}
+
+export async function adjustListingBalance(data: {
+  agencyId: string;
+  amount: number;
+  reason: string;
+}): Promise<BalanceAdjustment> {
+  const response = await api.post('/admin/balances/listing/adjust', data);
+  invalidateCache('/admin/balances');
+  return response.data;
+}
+
+export async function getBalanceAdjustments(filters?: {
+  userId?: string;
+  balanceType?: 'service' | 'listing';
+  page?: number;
+  limit?: number;
+}): Promise<{ data: BalanceAdjustment[]; total: number }> {
+  const params: Record<string, string> = {};
+  if (filters?.userId) params.userId = filters.userId;
+  if (filters?.balanceType) params.balanceType = filters.balanceType;
+  if (filters?.page) params.page = filters.page.toString();
+  if (filters?.limit) params.limit = filters.limit.toString();
+
+  const response = await cachedGet<{ data: BalanceAdjustment[]; total: number }>('/admin/balances/adjustments', { params });
+  return response.data;
 }

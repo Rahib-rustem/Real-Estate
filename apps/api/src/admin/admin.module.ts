@@ -29,6 +29,11 @@ import {
   UserSuspension,
   UserCommunication,
   Promotion,
+  PromotionPricing,
+  PromotionRefund,
+  BalanceAdjustment,
+  ServiceBalance,
+  ListingBalance,
   Agency,
   Media,
   AdminSetting,
@@ -54,6 +59,8 @@ import { NotificationsAdminController } from './controllers/notifications-admin.
 import { ListingsAdminController } from './controllers/listings-admin.controller';
 import { SettingsAdminController } from './controllers/settings-admin.controller';
 import { TaxonomyAdminController } from './controllers/taxonomy-admin.controller';
+import { BalanceAdminController } from './controllers/balance-admin.controller';
+import { BalanceAdminService } from './services/balance-admin.service';
 import { SettingsAdminService } from './services/settings-admin.service';
 import { TaxonomyAdminService } from './services/taxonomy-admin.service';
 
@@ -84,6 +91,11 @@ import { TaxonomyAdminService } from './services/taxonomy-admin.service';
       UserSuspension,
       UserCommunication,
       Promotion,
+      PromotionPricing,
+      PromotionRefund,
+      BalanceAdjustment,
+      ServiceBalance,
+      ListingBalance,
       Agency,
       Media,
       AdminSetting,
@@ -106,6 +118,7 @@ import { TaxonomyAdminService } from './services/taxonomy-admin.service';
     ListingsAdminController,
     SettingsAdminController,
     TaxonomyAdminController,
+    BalanceAdminController,
   ],
   providers: [
     AdminService,
@@ -117,6 +130,7 @@ import { TaxonomyAdminService } from './services/taxonomy-admin.service';
     PromotionsAdminService,
     SettingsAdminService,
     TaxonomyAdminService,
+    BalanceAdminService,
     AdminGuard,
     PermissionGuard,
   ],

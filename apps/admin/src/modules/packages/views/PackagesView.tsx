@@ -1,0 +1,639 @@
+import { useState, useEffect, useMemo } from 'react';
+import { useI18n } from '../../../shared/contexts/I18nContext';
+import { useToast } from '../../../shared/contexts/ToastContext';
+import {
+  PageHeader,
+  Card,
+  CardContent,
+  Button,
+  Badge,
+  DataTable,
+  Modal,
+  Input,
+  Select,
+  Alert,
+  Skeleton,
+  Tabs,
+  type Column,
+  EditIcon,
+  DeleteIcon,
+  RefreshIcon,
+  SaveIcon,
+} from '../../../shared/components';
+import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import * as api from '../../../lib/api';
+
+type Package = api.Package;
+type UserPackage = api.UserPackage;
+
+const PACKAGE_TYPES = [
+  { value: 'residential_complex', label: 'Yaşayış kompleksi' },
+  { value: 'agency', label: 'Agentlik' },
+];
+
+const PACKAGE_TIERS = [
+  { value: 'basic', label: 'BASIC' },
+  { value: 'silver', label: 'SILVER' },
+  { value: 'gold', label: 'GOLD' },
+  { value: 'platinum', label: 'PLATINUM' },
+];
+
+const DURATION_OPTIONS = [
+  { value: 30, label: '30 gün' },
+  { value: 60, label: '60 gün' },
+  { value: 90, label: '90 gün' },
+];
+
+const DISCOUNT_OPTIONS = [
+  { value: 0, label: '0%' },
+  { value: 10, label: '10%' },
+  { value: 15, label: '15%' },
+  { value: 20, label: '20%' },
+];
+
+export function PackagesView() {
+  const { t } = useI18n();
+  const { showToast } = useToast();
+  const [activeTab, setActiveTab] = useState('packages');
+  const [packages, setPackages] = useState<Package[]>([]);
+  const [userPackages, setUserPackages] = useState<UserPackage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filterType, setFilterType] = useState<'all' | 'residential_complex' | 'agency'>('all');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingPackage, setEditingPackage] = useState<Package | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Form state
+  const [formData, setFormData] = useState<api.CreatePackageDto>({
+    type: 'agency',
+    tier: 'basic',
+    name: '',
+    nameAz: '',
+    price: 0,
+    durationDays: 30,
+    serviceBalance: 0,
+    listingBalance: undefined,
+    discountPercent: 0,
+    features: [],
+    description: '',
+    descriptionAz: '',
+  });
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function loadData() {
+    try {
+      setLoading(true);
+      setError(null);
+      const [packagesData, userPackagesData] = await Promise.all([
+        api.getPackages(),
+        api.getUserPackages(),
+      ]);
+      setPackages(packagesData);
+      setUserPackages(userPackagesData);
+    } catch (err: any) {
+      setError(getApiErrorMessage(err, t('errors.generic')));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const filteredPackages = useMemo(() => {
+    if (filterType === 'all') return packages;
+    return packages.filter((p) => p.type === filterType);
+  }, [packages, filterType]);
+
+  const handleCreate = () => {
+    setFormData({
+      type: 'agency',
+      tier: 'basic',
+      name: '',
+      nameAz: '',
+      price: 0,
+      durationDays: 30,
+      serviceBalance: 0,
+      listingBalance: undefined,
+      discountPercent: 0,
+      features: [],
+      description: '',
+      descriptionAz: '',
+    });
+    setEditingPackage(null);
+    setShowCreateModal(true);
+  };
+
+  const handleEdit = (pkg: Package) => {
+    setFormData({
+      type: pkg.type,
+      tier: pkg.tier,
+      name: pkg.name,
+      nameAz: pkg.nameAz,
+      price: Number(pkg.price),
+      durationDays: pkg.durationDays,
+      serviceBalance: Number(pkg.serviceBalance),
+      listingBalance: pkg.listingBalance,
+      discountPercent: pkg.discountPercent,
+      features: pkg.features || [],
+      description: pkg.description || '',
+      descriptionAz: pkg.descriptionAz || '',
+    });
+    setEditingPackage(pkg);
+    setShowCreateModal(true);
+  };
+
+  const handleSave = async () => {
+    try {
+      setSaving(true);
+      setError(null);
+
+      if (editingPackage) {
+        await api.updatePackage(editingPackage.id, formData);
+        showToast('Paket yeniləndi', 'success');
+      } else {
+        await api.createPackage(formData);
+        showToast('Paket yaradıldı', 'success');
+      }
+
+      setShowCreateModal(false);
+      loadData();
+    } catch (err: any) {
+      setError(getApiErrorMessage(err, t('errors.generic')));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeactivate = async (pkg: Package) => {
+    if (!confirm(`"${pkg.name}" paketini deaktiv etmək istəyirsiniz?`)) return;
+
+    try {
+      await api.deactivatePackage(pkg.id);
+      showToast('Paket deaktiv edildi', 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
+    }
+  };
+
+  const handleActivateUserPackage = async (userPkg: UserPackage) => {
+    try {
+      await api.activateUserPackage(userPkg.id);
+      showToast('İstifadəçi paketi aktivləşdirildi', 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
+    }
+  };
+
+  const handleInitialize = async () => {
+    if (!confirm('Standart paketləri yenidən yaratmaq istəyirsiniz? Bu mövcud paketləri yeniləyəcək.')) return;
+
+    try {
+      await api.initializePackages();
+      showToast('Paketlər yeniləndi', 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
+    }
+  };
+
+  const packageColumns: Column<Package>[] = useMemo(
+    () => [
+      {
+        key: 'type',
+        label: 'Növ',
+        render: (_, pkg) => (
+          <Badge variant={pkg.type === 'agency' ? 'primary' : 'info'}>
+            {pkg.type === 'agency' ? 'Agentlik' : 'Yaşayış kompleksi'}
+          </Badge>
+        ),
+      },
+      {
+        key: 'tier',
+        label: 'Səviyyə',
+        render: (_, pkg) => {
+          const colors: Record<string, 'gray' | 'info' | 'warning' | 'success'> = {
+            basic: 'gray',
+            silver: 'info',
+            gold: 'warning',
+            platinum: 'success',
+          };
+          return <Badge variant={colors[pkg.tier]}>{pkg.tier.toUpperCase()}</Badge>;
+        },
+      },
+      {
+        key: 'name',
+        label: 'Ad',
+        render: (_, pkg) => (
+          <div>
+            <div className="font-medium">{pkg.nameAz}</div>
+            <div className="text-sm text-gray-500">{pkg.name}</div>
+          </div>
+        ),
+      },
+      {
+        key: 'price',
+        label: 'Qiymət',
+        render: (_, pkg) => (
+          <div className="font-semibold text-green-600">
+            {Number(pkg.price).toFixed(2)} AZN
+          </div>
+        ),
+      },
+      {
+        key: 'durationDays',
+        label: 'Müddət',
+        render: (_, pkg) => `${pkg.durationDays} gün`,
+      },
+      {
+        key: 'serviceBalance',
+        label: 'Xidmət balansı',
+        render: (_, pkg) => `${Number(pkg.serviceBalance).toFixed(2)} AZN`,
+      },
+      {
+        key: 'listingBalance',
+        label: 'Elan limiti',
+        render: (_, pkg) =>
+          pkg.listingBalance !== null && pkg.listingBalance !== undefined
+            ? pkg.listingBalance
+            : '-',
+      },
+      {
+        key: 'discountPercent',
+        label: 'Endirim',
+        render: (_, pkg) =>
+          pkg.discountPercent > 0 ? (
+            <Badge variant="success">{pkg.discountPercent}%</Badge>
+          ) : (
+            '-'
+          ),
+      },
+      {
+        key: 'isActive',
+        label: 'Status',
+        render: (_, pkg) => (
+          <Badge variant={pkg.isActive ? 'success' : 'gray'}>
+            {pkg.isActive ? 'Aktiv' : 'Deaktiv'}
+          </Badge>
+        ),
+      },
+      {
+        key: 'actions',
+        label: t('common.actions'),
+        render: (_, pkg) => (
+          <div className="flex gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<EditIcon className="w-4 h-4" />}
+              onClick={() => handleEdit(pkg)}
+            >
+              {t('common.edit')}
+            </Button>
+            {pkg.isActive && (
+              <Button
+                variant="danger"
+                size="sm"
+                icon={<DeleteIcon className="w-4 h-4" />}
+                onClick={() => handleDeactivate(pkg)}
+              >
+                Deaktiv
+              </Button>
+            )}
+          </div>
+        ),
+      },
+    ],
+    [t]
+  );
+
+  const userPackageColumns: Column<UserPackage>[] = useMemo(
+    () => [
+      {
+        key: 'user',
+        label: 'İstifadəçi',
+        render: (_, up) => up.user?.profileData?.firstName || up.userId,
+      },
+      {
+        key: 'entityType',
+        label: 'Növ',
+        render: (_, up) => (
+          <Badge variant={up.entityType === 'agency' ? 'primary' : 'info'}>
+            {up.entityType === 'agency' ? 'Agentlik' : 'Yaşayış kompleksi'}
+          </Badge>
+        ),
+      },
+      {
+        key: 'package',
+        label: 'Paket',
+        render: (_, up) =>
+          up.package ? (
+            <Badge variant="info">{up.package.tier.toUpperCase()}</Badge>
+          ) : (
+            '-'
+          ),
+      },
+      {
+        key: 'startDate',
+        label: 'Başlama',
+        render: (_, up) => new Date(up.startDate).toLocaleDateString('az-AZ'),
+      },
+      {
+        key: 'endDate',
+        label: 'Bitmə',
+        render: (_, up) => new Date(up.endDate).toLocaleDateString('az-AZ'),
+      },
+      {
+        key: 'status',
+        label: 'Status',
+        render: (_, up) => {
+          const colors: Record<string, 'warning' | 'success' | 'gray' | 'error'> = {
+            pending: 'warning',
+            active: 'success',
+            expired: 'gray',
+            cancelled: 'error',
+          };
+          const labels: Record<string, string> = {
+            pending: 'Gözləyir',
+            active: 'Aktiv',
+            expired: 'Bitib',
+            cancelled: 'Ləğv edilib',
+          };
+          return <Badge variant={colors[up.status]}>{labels[up.status]}</Badge>;
+        },
+      },
+      {
+        key: 'autoRenew',
+        label: 'Avto-yenilənmə',
+        render: (_, up) => (up.autoRenew ? 'Bəli' : 'Xeyr'),
+      },
+      {
+        key: 'actions',
+        label: t('common.actions'),
+        render: (_, up) =>
+          up.status === 'pending' ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => handleActivateUserPackage(up)}
+            >
+              Aktivləşdir
+            </Button>
+          ) : null,
+      },
+    ],
+    [t]
+  );
+
+  if (loading) {
+    return (
+      <div className="p-6 space-y-6">
+        <Skeleton variant="text" width="40%" height={24} className="mb-4" />
+        <Card padding="md">
+          <div className="space-y-3">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} variant="text" width="100%" height={20} />
+            ))}
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <PageHeader
+        title="Paketlər"
+        description="Agentlik və yaşayış kompleksi paketlərini idarə edin"
+        action={{
+          label: 'Yeni paket',
+          onClick: handleCreate,
+          variant: 'primary',
+        }}
+      />
+
+      <div className="flex gap-2 mb-4">
+        <Button
+          variant="ghost"
+          icon={<RefreshIcon className="w-4 h-4" />}
+          onClick={loadData}
+        >
+          Yenilə
+        </Button>
+        <Button variant="secondary" onClick={handleInitialize}>
+          Standartları yüklə
+        </Button>
+      </div>
+
+      {error && <Alert variant="error">{error}</Alert>}
+
+      <Tabs
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { id: 'packages', label: 'Paketlər' },
+          { id: 'subscriptions', label: 'Abunəliklər' },
+        ]}
+      />
+
+      {activeTab === 'packages' && (
+        <Card padding="none">
+          <div className="p-4 border-b flex gap-4 items-center">
+            <Select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value as any)}
+              options={[
+                { value: 'all', label: 'Hamısı' },
+                ...PACKAGE_TYPES,
+              ]}
+              className="w-48"
+            />
+            <div className="text-sm text-gray-500">
+              Cəmi: {filteredPackages.length} paket
+            </div>
+          </div>
+          <CardContent>
+            <DataTable
+              columns={packageColumns}
+              data={filteredPackages}
+              emptyTitle="Heç bir paket tapılmadı"
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {activeTab === 'subscriptions' && (
+        <Card padding="none">
+          <CardContent>
+            <DataTable
+              columns={userPackageColumns}
+              data={userPackages}
+              emptyTitle="Heç bir abunəlik tapılmadı"
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Create/Edit Modal */}
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title={editingPackage ? 'Paketi redaktə et' : 'Yeni paket yarat'}
+        size="lg"
+      >
+        <div className="space-y-4">
+          {error && <Alert variant="error">{error}</Alert>}
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Növ"
+              value={formData.type}
+              onChange={(e) =>
+                setFormData({ ...formData, type: e.target.value as any })
+              }
+              options={PACKAGE_TYPES}
+              disabled={!!editingPackage}
+            />
+            <Select
+              label="Səviyyə"
+              value={formData.tier}
+              onChange={(e) =>
+                setFormData({ ...formData, tier: e.target.value as any })
+              }
+              options={PACKAGE_TIERS}
+              disabled={!!editingPackage}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Ad (EN)"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="Basic Package"
+            />
+            <Input
+              label="Ad (AZ)"
+              value={formData.nameAz}
+              onChange={(e) => setFormData({ ...formData, nameAz: e.target.value })}
+              placeholder="Əsas Paket"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <Input
+              label="Qiymət (AZN)"
+              type="number"
+              value={formData.price}
+              onChange={(e) =>
+                setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })
+              }
+            />
+            <Select
+              label="Müddət"
+              value={formData.durationDays}
+              onChange={(e) =>
+                setFormData({ ...formData, durationDays: parseInt(e.target.value) })
+              }
+              options={DURATION_OPTIONS.map((d) => ({
+                value: d.value.toString(),
+                label: d.label,
+              }))}
+            />
+            <Select
+              label="Endirim"
+              value={formData.discountPercent?.toString() || '0'}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  discountPercent: parseInt(e.target.value),
+                })
+              }
+              options={DISCOUNT_OPTIONS.map((d) => ({
+                value: d.value.toString(),
+                label: d.label,
+              }))}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Xidmət balansı (AZN)"
+              type="number"
+              value={formData.serviceBalance}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  serviceBalance: parseFloat(e.target.value) || 0,
+                })
+              }
+            />
+            {formData.type === 'agency' && (
+              <Input
+                label="Elan limiti"
+                type="number"
+                value={formData.listingBalance || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    listingBalance: parseInt(e.target.value) || undefined,
+                  })
+                }
+              />
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Təsvir (EN)
+              </label>
+              <textarea
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                rows={3}
+                value={formData.description || ''}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Təsvir (AZ)
+              </label>
+              <textarea
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                rows={3}
+                value={formData.descriptionAz || ''}
+                onChange={(e) =>
+                  setFormData({ ...formData, descriptionAz: e.target.value })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <Button
+              variant="ghost"
+              onClick={() => setShowCreateModal(false)}
+              disabled={saving}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              icon={<SaveIcon className="w-4 h-4" />}
+              onClick={handleSave}
+              isLoading={saving}
+            >
+              {editingPackage ? t('common.save') : t('common.create')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

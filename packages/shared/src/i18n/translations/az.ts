@@ -642,6 +642,8 @@ export const az = {
     last30Days: 'Son 30 gün',
     manageListings: 'Bütün elanları idarə et',
     promotions: 'Promosiyalar',
+    packages: 'Paketlər',
+    balances: 'Balanslar',
     transactions: 'Tranzaksiyalar',
     cms: 'CMS',
     userManagement: 'İstifadəçi idarəetməsi',

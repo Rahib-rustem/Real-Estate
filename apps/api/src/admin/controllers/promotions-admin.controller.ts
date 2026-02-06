@@ -78,7 +78,7 @@ export class PromotionsAdminController {
 
   /**
    * PUT /admin/promotions/pricing/:type
-   * Update pricing for a specific promotion type
+   * Update pricing for a specific promotion type (persisted to database)
    */
   @Put('pricing/:type')
   @RequirePermission('promotions.write')
@@ -88,15 +88,21 @@ export class PromotionsAdminController {
     pricing: {
       price?: number;
       durationDays?: number;
-      nameEn?: string;
       nameAz?: string;
       nameRu?: string;
-      descriptionEn?: string;
+      nameEn?: string;
       descriptionAz?: string;
       descriptionRu?: string;
+      descriptionEn?: string;
+      displayOrder?: number;
+      badgeColor?: string;
+      isActive?: boolean;
+      discountPercent?: number;
+      minQuantityForDiscount?: number;
     },
+    @Request() req,
   ) {
-    return this.promotionsAdminService.updatePromotionPricing(type, pricing);
+    return this.promotionsAdminService.updatePromotionPricing(type, pricing, req.user.id);
   }
 
   /**
@@ -202,5 +208,46 @@ export class PromotionsAdminController {
       body.durationDays || 7,
       req.user.id,
     );
+  }
+
+  /**
+   * POST /admin/promotions/:id/refund
+   * Refund a promotion (cancel and credit back to user's balance)
+   */
+  @Post(':id/refund')
+  @RequirePermission('promotions.write')
+  async refundPromotion(
+    @Param('id') promotionId: string,
+    @Body() body: { refundType: 'full' | 'partial'; reason: string },
+    @Request() req,
+  ) {
+    return this.promotionsAdminService.refundPromotion(
+      promotionId,
+      body.refundType,
+      body.reason,
+      req.user.id,
+    );
+  }
+
+  /**
+   * GET /admin/promotions/refunds
+   * Get promotion refund history
+   */
+  @Get('refunds')
+  @RequirePermission('promotions.read')
+  async getPromotionRefunds(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('promotionId') promotionId?: string,
+    @Query('adminUserId') adminUserId?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.promotionsAdminService.getPromotionRefunds({
+      page: page ? parseInt(page) : undefined,
+      limit: limit ? parseInt(limit) : undefined,
+      promotionId,
+      adminUserId,
+      status,
+    });
   }
 }

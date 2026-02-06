@@ -18,6 +18,8 @@ import { Listings } from './pages/Listings';
 import { ListingDetail } from './pages/ListingDetail';
 import { AllNotifications } from './pages/AllNotifications';
 import { Promotions } from './pages/Promotions';
+import { Packages } from './pages/Packages';
+import { Balances } from './pages/Balances';
 import { Settings } from './pages/Settings';
 import { Taxonomy } from './pages/Taxonomy';
 import { UserManagement } from './pages/UserManagement';
@@ -321,6 +323,22 @@ function AppContent() {
             element={
               <ProtectedRoute requiredPermission="listings.read">
                 <Promotions />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/packages"
+            element={
+              <ProtectedRoute requiredPermission="listings.read">
+                <Packages />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/balances"
+            element={
+              <ProtectedRoute requiredPermission="listings.read">
+                <Balances />
               </ProtectedRoute>
             }
           />

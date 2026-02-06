@@ -24,6 +24,7 @@ export { ChevronDownIcon } from './ChevronDownIcon';
 export { ChevronUpIcon } from './ChevronUpIcon';
 export { MoreVerticalIcon } from './MoreVerticalIcon';
 export { RefreshIcon } from './RefreshIcon';
+export { RefundIcon } from './RefundIcon';
 export { HomeIcon } from './HomeIcon';
 export { ArrowLeftIcon } from './ArrowLeftIcon';
 export { BellIcon } from './BellIcon';

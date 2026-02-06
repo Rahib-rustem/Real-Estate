@@ -56,11 +56,11 @@ export class EnhancedVideoModerationService {
   private readonly logger = new Logger(EnhancedVideoModerationService.name);
 
   // Configuration
-  private readonly FRAME_INTERVAL = 3;         // Extract 1 frame every 3 seconds
-  private readonly MAX_FRAMES = 30;            // Maximum frames to analyze
+  private readonly FRAME_INTERVAL = 3; // Extract 1 frame every 3 seconds
+  private readonly MAX_FRAMES = 30; // Maximum frames to analyze
   private readonly CONFIDENCE_THRESHOLD = 0.7; // Confidence for auto-reject
-  private readonly WARNING_THRESHOLD = 0.5;    // Confidence for flagging
-  private readonly MAX_DURATION = 300;         // 5 minutes max
+  private readonly WARNING_THRESHOLD = 0.5; // Confidence for flagging
+  private readonly MAX_DURATION = 300; // 5 minutes max
 
   constructor(
     private readonly nsfwService: NSFWDetectionService,
@@ -108,10 +108,10 @@ export class EnhancedVideoModerationService {
 
       // Analyze frames
       const frameAnalyses = await this.analyzeFrames(framePaths);
-      const flaggedFrames = frameAnalyses.filter(f => !f.approved);
+      const flaggedFrames = frameAnalyses.filter((f) => !f.approved);
 
       // Check for critical issues (immediate rejection)
-      const criticalIssue = frameAnalyses.find(f => f.severity === 'CRITICAL');
+      const criticalIssue = frameAnalyses.find((f) => f.severity === 'CRITICAL');
       if (criticalIssue) {
         return {
           approved: false,
@@ -122,7 +122,7 @@ export class EnhancedVideoModerationService {
             framesAnalyzed: framePaths.length,
             flaggedFrames: flaggedFrames.length,
             audioAnalyzed: false,
-            cloudModerationUsed: frameAnalyses.some(f => f.source === 'cloud'),
+            cloudModerationUsed: frameAnalyses.some((f) => f.source === 'cloud'),
             processingTimeMs: Date.now() - startTime,
           },
         };
@@ -143,7 +143,7 @@ export class EnhancedVideoModerationService {
       }
 
       // Check for warning-level issues
-      const warningIssue = frameAnalyses.find(f => f.severity === 'WARNING');
+      const warningIssue = frameAnalyses.find((f) => f.severity === 'WARNING');
       if (warningIssue || audioIssues.length > 0) {
         return {
           approved: true, // Allow but flag for review
@@ -155,7 +155,7 @@ export class EnhancedVideoModerationService {
             flaggedFrames: flaggedFrames.length,
             audioAnalyzed: audioAnalysisEnabled,
             audioIssues,
-            cloudModerationUsed: frameAnalyses.some(f => f.source === 'cloud'),
+            cloudModerationUsed: frameAnalyses.some((f) => f.source === 'cloud'),
             processingTimeMs: Date.now() - startTime,
           },
         };
@@ -171,11 +171,10 @@ export class EnhancedVideoModerationService {
           framesAnalyzed: framePaths.length,
           flaggedFrames: 0,
           audioAnalyzed: audioAnalysisEnabled,
-          cloudModerationUsed: frameAnalyses.some(f => f.source === 'cloud'),
+          cloudModerationUsed: frameAnalyses.some((f) => f.source === 'cloud'),
           processingTimeMs: Date.now() - startTime,
         },
       };
-
     } catch (error: any) {
       this.logger.error(`❌ Video moderation error: ${error.message}`);
       // Fail open - allow video if moderation fails
@@ -230,18 +229,21 @@ export class EnhancedVideoModerationService {
 
       ffmpeg(videoPath)
         .outputOptions([
-          `-vf`, `fps=1/${this.FRAME_INTERVAL}`,
-          '-frames:v', frameCount.toString(),
-          '-q:v', '2',
+          `-vf`,
+          `fps=1/${this.FRAME_INTERVAL}`,
+          '-frames:v',
+          frameCount.toString(),
+          '-q:v',
+          '2',
         ])
         .output(framePattern)
         .on('end', async () => {
           try {
             const files = await fs.readdir(outputDir);
             const framePaths = files
-              .filter(f => f.endsWith('.jpg'))
+              .filter((f) => f.endsWith('.jpg'))
               .sort()
-              .map(f => path.join(outputDir, f));
+              .map((f) => path.join(outputDir, f));
             resolve(framePaths);
           } catch (error: any) {
             reject(new Error(`Failed to read frames: ${error.message}`));
@@ -286,7 +288,9 @@ export class EnhancedVideoModerationService {
         // If local passed but confidence is low, try cloud
         const maxUnsafeProb = localResult.maxUnsafeProbability || 0;
         if (useCloud && maxUnsafeProb > this.WARNING_THRESHOLD) {
-          const cloudResult = await this.cloudModerationService.moderateImage(`file://${framePath}`);
+          const cloudResult = await this.cloudModerationService.moderateImage(
+            `file://${framePath}`,
+          );
 
           if (!cloudResult.approved) {
             results.push({
@@ -311,7 +315,6 @@ export class EnhancedVideoModerationService {
           severity: 'SAFE',
           source: maxUnsafeProb > this.WARNING_THRESHOLD ? 'cloud' : 'local',
         });
-
       } catch (error: any) {
         this.logger.warn(`Frame analysis failed at ${timestamp}s: ${error.message}`);
         // Continue with other frames
@@ -351,7 +354,6 @@ export class EnhancedVideoModerationService {
       if (hasLoudAudio) {
         this.logger.debug('Audio has significant content - manual review may be needed');
       }
-
     } catch (error: any) {
       this.logger.debug(`Audio analysis skipped: ${error.message}`);
     }
@@ -365,12 +367,7 @@ export class EnhancedVideoModerationService {
   private async extractAudio(videoPath: string, audioPath: string): Promise<void> {
     return new Promise((resolve, reject) => {
       ffmpeg(videoPath)
-        .outputOptions([
-          '-vn',
-          '-acodec', 'pcm_s16le',
-          '-ar', '16000',
-          '-ac', '1',
-        ])
+        .outputOptions(['-vn', '-acodec', 'pcm_s16le', '-ar', '16000', '-ac', '1'])
         .output(audioPath)
         .on('end', () => resolve())
         .on('error', (err) => reject(err))
@@ -384,7 +381,7 @@ export class EnhancedVideoModerationService {
   private async checkAudioLevels(audioPath: string): Promise<boolean> {
     try {
       const { stdout } = await execPromise(
-        `ffmpeg -i ${audioPath} -af "volumedetect" -f null - 2>&1 | grep mean_volume`
+        `ffmpeg -i ${audioPath} -af "volumedetect" -f null - 2>&1 | grep mean_volume`,
       );
       const meanVolume = parseFloat(stdout.match(/mean_volume:\s*(-?\d+\.?\d*)/)?.[1] || '-100');
       return meanVolume > -40; // Has significant audio if above -40dB
