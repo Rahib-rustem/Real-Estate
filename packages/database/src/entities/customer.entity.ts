@@ -48,6 +48,15 @@ export class Customer {
   @Index()
   tier: string; // User tier for listing limits
 
+  @Column({ name: 'is_trusted_for_auto_moderation', default: false })
+  isTrustedForAutoModeration: boolean; // Admin-approved for auto-moderation (bina.az style)
+
+  @Column({ name: 'trusted_at', nullable: true })
+  trustedAt?: Date; // When admin approved user for auto-moderation
+
+  @Column({ name: 'trusted_by_admin_id', nullable: true })
+  trustedByAdminId?: string; // Which admin approved this user
+
   @Column({ name: 'verified_at', nullable: true })
   verifiedAt?: Date;
 

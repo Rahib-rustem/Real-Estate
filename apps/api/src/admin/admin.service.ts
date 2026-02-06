@@ -17,7 +17,7 @@ import {
   Agency,
   Media,
 } from '@apartments/database';
-import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse, TransactionStatus } from '@apartments/shared';
+import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse, TransactionStatus, ValidationSeverity } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
 import { ListingExpirationService } from '../listings/services/listing-expiration.service';
 import { ListingsService } from '../listings/listings.service';
@@ -78,6 +78,21 @@ export class AdminService {
 
     console.log(`✅ [AdminService] Listing approved: ${updated.id}, status: ${updated.status}`);
 
+    // Save validation history for admin approval
+    try {
+      await this.validationRepository.save({
+        listingId,
+        validationType: 'rule_based',
+        isValid: true,
+        severity: null,
+        errors: [],
+        warnings: [],
+      });
+      console.log(`✅ Validation history saved for approved listing: ${listingId}`);
+    } catch (validationError: any) {
+      console.error('❌ Failed to save validation history for approval:', validationError?.message);
+    }
+
     // Log audit - don't let audit logging errors prevent approval
     try {
       const auditLog = await this.logAction(adminId, 'listing.approved', 'listing', listingId, {
@@ -129,6 +144,26 @@ export class AdminService {
     listing.status = ListingStatus.REJECTED;
     listing.rejectionReason = reason; // Save rejection reason
     const updated = await this.listingsRepository.save(listing);
+
+    // Save validation history for admin rejection
+    try {
+      await this.validationRepository.save({
+        listingId,
+        validationType: 'rule_based',
+        isValid: false,
+        severity: ValidationSeverity.CRITICAL,
+        errors: [{
+          field: 'manual_review',
+          severity: ValidationSeverity.CRITICAL,
+          message: reason,
+          messageAz: reason,
+        }],
+        warnings: [],
+      });
+      console.log(`✅ Validation history saved for rejected listing: ${listingId}`);
+    } catch (validationError: any) {
+      console.error('❌ Failed to save validation history for rejection:', validationError?.message);
+    }
 
     // Log audit with full details - don't let audit logging errors prevent rejection
     try {
@@ -2275,5 +2310,87 @@ export class AdminService {
         error.message || 'Failed to upgrade user tier',
       );
     }
+  }
+
+  /**
+   * BINA.AZ STYLE: Trust/untrust user for auto-moderation
+   *
+   * When trusted:
+   * - User's listings will be auto-approved after passing validation
+   * - No manual admin review required
+   *
+   * When untrusted:
+   * - User's listings will always require manual admin approval
+   * - Even if validation passes, listing goes to PENDING status
+   */
+  async setUserTrustStatus(
+    userId: string,
+    isTrusted: boolean,
+    adminId: string,
+  ): Promise<{ success: boolean; message: string; user: Customer }> {
+    const customer = await this.customersRepository.findOne({ where: { id: userId } });
+    if (!customer) {
+      throw new NotFoundException('User not found');
+    }
+
+    const previousTrustStatus = (customer as any).isTrustedForAutoModeration || false;
+
+    // Update trust status
+    (customer as any).isTrustedForAutoModeration = isTrusted;
+
+    if (isTrusted) {
+      (customer as any).trustedAt = new Date();
+      (customer as any).trustedByAdminId = adminId;
+    } else {
+      // Keep trustedAt and trustedByAdminId for audit purposes
+    }
+
+    await this.customersRepository.save(customer);
+
+    // Log the action
+    await this.logAction(
+      adminId,
+      isTrusted ? 'user.trusted' : 'user.untrusted',
+      'user',
+      userId,
+      {
+        isTrusted,
+        previousTrustStatus,
+        userMobile: customer.mobileNumber,
+        userType: customer.userType,
+      },
+    );
+
+    console.log(`✅ [AdminService] User ${userId} trust status changed: ${previousTrustStatus} → ${isTrusted} by admin ${adminId}`);
+
+    const message = isTrusted
+      ? 'İstifadəçi etibarlı olaraq təyin edildi. Elanları avtomatik təsdiqlənəcək.'
+      : 'İstifadəçinin etibarlı statusu ləğv edildi. Elanları manual təsdiq tələb edəcək.';
+
+    return {
+      success: true,
+      message,
+      user: customer,
+    };
+  }
+
+  /**
+   * Get user trust status
+   */
+  async getUserTrustStatus(userId: string): Promise<{
+    isTrusted: boolean;
+    trustedAt?: Date;
+    trustedByAdminId?: string;
+  }> {
+    const customer = await this.customersRepository.findOne({ where: { id: userId } });
+    if (!customer) {
+      throw new NotFoundException('User not found');
+    }
+
+    return {
+      isTrusted: (customer as any).isTrustedForAutoModeration || false,
+      trustedAt: (customer as any).trustedAt,
+      trustedByAdminId: (customer as any).trustedByAdminId,
+    };
   }
 }

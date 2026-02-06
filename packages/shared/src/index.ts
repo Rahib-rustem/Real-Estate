@@ -14,6 +14,10 @@ export interface Customer {
   agencyAddress?: string; // Agency physical address
   agencyWorkingHours?: string; // e.g., "Hər gün: 10:00 - 20:00"
   tier?: string; // User tier for listing limits
+  // Auto-moderation trust status (bina.az style)
+  isTrustedForAutoModeration?: boolean; // Admin-approved for auto-moderation
+  trustedAt?: Date; // When admin approved user for auto-moderation
+  trustedByAdminId?: string; // Which admin approved this user
   verifiedAt?: Date;
   listingsCount?: number;
   rejectedListingsCount?: number;

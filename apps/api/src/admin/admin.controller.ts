@@ -125,6 +125,35 @@ export class AdminController {
     return this.adminService.upgradeUserTier(userId, tier, admin.id);
   }
 
+  @Post('users/:userId/trust')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('users.update')
+  @ApiOperation({ summary: 'Trust user for auto-moderation (bina.az style) - listings will be auto-approved' })
+  async trustUser(
+    @Param('userId') userId: string,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    return this.adminService.setUserTrustStatus(userId, true, admin.id);
+  }
+
+  @Post('users/:userId/untrust')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('users.update')
+  @ApiOperation({ summary: 'Remove user trust - listings will require manual approval' })
+  async untrustUser(
+    @Param('userId') userId: string,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    return this.adminService.setUserTrustStatus(userId, false, admin.id);
+  }
+
+  @Get('users/:userId/trust-status')
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Get user trust status for auto-moderation' })
+  async getUserTrustStatus(@Param('userId') userId: string) {
+    return this.adminService.getUserTrustStatus(userId);
+  }
+
   @Post('listings/:id/approve')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('moderation_queue.update')
@@ -194,8 +223,22 @@ export class AdminController {
   async updatePublicUser(
     @Param('userId') userId: string,
     @Body()
-    updateData: { profileData?: ProfileData; userType?: 'owner' | 'agent'; isVerified?: boolean },
+    updateData: {
+      profileData?: ProfileData;
+      userType?: 'owner' | 'agent';
+      isVerified?: boolean;
+      isTrustedForAutoModeration?: boolean; // bina.az style: trust user for auto-moderation
+    },
+    @CurrentUser() admin: Customer | AdminUser,
   ) {
+    // If trust status is being changed, use the dedicated method
+    if (updateData.isTrustedForAutoModeration !== undefined) {
+      await this.adminService.setUserTrustStatus(
+        userId,
+        updateData.isTrustedForAutoModeration,
+        admin.id
+      );
+    }
     return this.adminService.updatePublicUser(userId, updateData);
   }
 

@@ -1649,19 +1649,30 @@ export class ListingsService {
       try {
         // Check if user requires manual approval for edits
         const requiresApproval = await this.userTierService.requiresManualApproval(userId);
-        
+
         if (requiresApproval) {
+          // Run validation on updated listing
+          const validationResult = await this.validationService.validateListing(dto as any, updated.id);
+
           // Change status to pending for re-moderation
           updated.status = ListingStatus.PENDING;
           await this.listingsRepository.save(updated);
-          
+
+          // Save validation history for re-moderation
+          await this.validationService.saveValidationResult(
+            updated.id,
+            'rule_based',
+            validationResult,
+          );
+          console.log(`✅ Validation history saved for listing edit (re-moderation): ${updated.id}`);
+
           // Create admin notification for listing edit requiring re-moderation
           const notification = await this.adminNotificationService.notifyListingEdited(
             updated.id,
             updated.title || 'Başlıqsız elan',
             userId,
           );
-          
+
           // Broadcast notification via WebSocket
           try {
             await this.notificationGateway.broadcastNotification(notification);

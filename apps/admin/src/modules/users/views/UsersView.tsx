@@ -30,10 +30,8 @@ export function UsersView() {
   } = usePagedQuery({ initialPageSize: 10 });
   const [total, setTotal] = useState(0);
   const [bulkDeleting, setBulkDeleting] = useState(false);
-  const [showTierModal, setShowTierModal] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<'new' | 'verified' | 'premium' | 'agent'>('new');
-  const [tierUpdating, setTierUpdating] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [trustUpdating, setTrustUpdating] = useState<string | null>(null); // User ID being updated
   const [editFormData, setEditFormData] = useState<{
     firstName: string;
     lastName: string;
@@ -194,28 +192,27 @@ export function UsersView() {
     }
   };
 
-  const handleTierClick = (user: User) => {
-    setSelectedUser(user);
-    setSelectedTier((user.tier || 'new') as 'new' | 'verified' | 'premium' | 'agent');
-    setShowTierModal(true);
-    setError(null);
-  };
+  // Trust/Untrust user for auto-moderation (bina.az style)
+  const handleToggleTrust = async (user: User) => {
+    const isTrusted = (user as any).isTrustedForAutoModeration;
 
-  const handleTierUpgrade = async () => {
-    if (!selectedUser) return;
-
-    setError(null);
-    setTierUpdating(true);
     try {
-      await api.upgradeUserTier(selectedUser.id, selectedTier);
-      showToast('User tier updated successfully', 'success');
-      setShowTierModal(false);
+      setTrustUpdating(user.id);
+
+      if (isTrusted) {
+        await api.untrustUser(user.id);
+        showToast(t('admin.userUntrusted'), 'success');
+      } else {
+        await api.trustUser(user.id);
+        showToast(t('admin.userTrusted'), 'success');
+      }
+
       loadUsers();
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      setError(errorMessage);
+      showToast(errorMessage, 'error');
     } finally {
-      setTierUpdating(false);
+      setTrustUpdating(null);
     }
   };
 
@@ -227,6 +224,7 @@ export function UsersView() {
     { key: 'userType', label: t('admin.userType'), render: (_, user) => user.userType === 'agent' ? t('listings.agent') : t('listings.owner') },
     { key: 'tier', label: t('admin.tier'), render: (_, user) => user.tier ? user.tier.toUpperCase() : 'NEW' },
     { key: 'isVerified', label: t('admin.verified'), render: (_, user) => user.isVerified ? t('common.yes') : t('common.no') },
+    { key: 'isTrusted', label: t('admin.autoModeration'), render: (_, user) => (user as any).isTrustedForAutoModeration ? t('admin.trusted') : t('admin.notTrusted') },
     { key: 'createdAt', label: t('admin.createdAt'), render: (_, user) => formatDate(user.createdAt) },
   ];
 
@@ -324,6 +322,19 @@ export function UsersView() {
       sortable: true,
     },
     {
+      key: 'isTrusted',
+      label: t('admin.autoModeration'),
+      render: (_, user) => {
+        const isTrusted = (user as any).isTrustedForAutoModeration;
+        return (
+          <Badge variant={isTrusted ? 'success' : 'warning'}>
+            {isTrusted ? t('admin.trusted') : t('admin.notTrusted')}
+          </Badge>
+        );
+      },
+      sortable: true,
+    },
+    {
       key: 'createdAt',
       label: t('admin.createdAt'),
       render: (_, user) => (
@@ -334,36 +345,44 @@ export function UsersView() {
     {
       key: 'actions',
       label: t('common.actions'),
-      render: (_, user) => (
-        <div className="flex gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<EditIcon className="w-4 h-4" />}
-            onClick={() => handleEdit(user)}
-          >
-            {t('common.edit')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleTierClick(user)}
-          >
-            {t('admin.tier')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<DeleteIcon className="w-4 h-4" />}
-            onClick={() => handleDeleteClick(user)}
-          >
-            {t('common.delete')}
-          </Button>
-        </div>
-      ),
+      render: (_, user) => {
+        const isTrusted = (user as any).isTrustedForAutoModeration;
+        const isUpdatingTrust = trustUpdating === user.id;
+
+        return (
+          <div className="flex gap-2 flex-wrap">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<EditIcon className="w-4 h-4" />}
+              onClick={() => handleEdit(user)}
+            >
+              {t('common.edit')}
+            </Button>
+            <Button
+              variant={isTrusted ? 'danger' : 'primary'}
+              size="sm"
+              onClick={() => handleToggleTrust(user)}
+              disabled={isUpdatingTrust}
+              isLoading={isUpdatingTrust}
+              title={isTrusted ? t('admin.untrustTooltip') : t('admin.trustTooltip')}
+            >
+              {isTrusted ? t('admin.untrust') : t('admin.trust')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<DeleteIcon className="w-4 h-4" />}
+              onClick={() => handleDeleteClick(user)}
+            >
+              {t('common.delete')}
+            </Button>
+          </div>
+        );
+      },
       sortable: false,
     },
-  ], [t, selectedIds, formatDate, handleSelectUser, handleEdit, handleTierClick, handleDeleteClick]);
+  ], [t, selectedIds, formatDate, handleSelectUser, handleEdit, handleDeleteClick, handleToggleTrust, trustUpdating]);
 
   if (loading) {
     return (
@@ -577,121 +596,6 @@ export function UsersView() {
         cancelText={t('common.cancel')}
       />
 
-      {/* Tier Upgrade Modal */}
-      {showTierModal && selectedUser && (
-        <Modal
-          isOpen={showTierModal}
-          onClose={() => {
-                  setShowTierModal(false);
-                  setError(null);
-                }}
-          title="Change User Tier"
-          size="md"
-        >
-          <div className="space-y-4">
-            {error && <Alert variant="error">{error}</Alert>}
-
-            <div>
-              <p className="text-gray-700 mb-4">
-                Change tier for{' '}
-                <span className="font-semibold">
-                  {selectedUser.profileData?.firstName || selectedUser.mobileNumber}
-                </span>
-              </p>
-              <p className="text-sm text-gray-600 mb-2">
-                Current tier:{' '}
-                <Badge
-                  variant={
-                selectedUser.tier === 'agent'
-                      ? 'info'
-                  : selectedUser.tier === 'premium'
-                      ? 'info'
-                  : selectedUser.tier === 'verified'
-                      ? 'success'
-                      : 'gray'
-                  }
-                >
-                  {selectedUser.tier ? selectedUser.tier.toUpperCase() : 'NEW'}
-                </Badge>
-              </p>
-            </div>
-
-            <Select
-              label={t('admin.selectNewTier')}
-                value={selectedTier}
-                onChange={(e) => setSelectedTier(e.target.value as 'new' | 'verified' | 'premium' | 'agent')}
-              options={[
-                { value: 'new', label: t('admin.tierNew') },
-                { value: 'verified', label: t('admin.tierVerified') },
-                { value: 'premium', label: t('admin.tierPremium') },
-                { value: 'agent', label: t('admin.tierAgent') },
-              ]}
-            />
-
-            <Card padding="md" className="bg-indigo-50 border-indigo-200">
-              <h3 className="text-sm font-semibold text-indigo-900 mb-2">{t('admin.tierLimits')}</h3>
-              <div className="text-xs text-indigo-800 space-y-1">
-                {selectedTier === 'new' && (
-                  <>
-                    <p>• {t('admin.tierNewMaxActive')}</p>
-                    <p>• {t('admin.tierNewMaxWeek')}</p>
-                    <p>• {t('admin.tierNewApproval')}</p>
-                    <p>• {t('admin.tierNewExpire')}</p>
-                  </>
-                )}
-                {selectedTier === 'verified' && (
-                  <>
-                    <p>• {t('admin.tierVerifiedMaxActive')}</p>
-                    <p>• {t('admin.tierVerifiedMaxWeek')}</p>
-                    <p>• {t('admin.tierVerifiedApproval')}</p>
-                    <p>• {t('admin.tierVerifiedExpire')}</p>
-                  </>
-                )}
-                {selectedTier === 'premium' && (
-                  <>
-                    <p>• {t('admin.tierPremiumMaxActive')}</p>
-                    <p>• {t('admin.tierPremiumMaxWeek')}</p>
-                    <p>• {t('admin.tierPremiumApproval')}</p>
-                    <p>• {t('admin.tierPremiumExpire')}</p>
-                  </>
-                )}
-                {selectedTier === 'agent' && (
-                  <>
-                    <p>• {t('admin.tierAgentMaxActive')}</p>
-                    <p>• {t('admin.tierAgentMaxWeek')}</p>
-                    <p>• {t('admin.tierAgentApproval')}</p>
-                    <p>• {t('admin.tierAgentExpire')}</p>
-                  </>
-                )}
-              </div>
-            </Card>
-
-            <div className="flex gap-3 pt-4">
-              <Button
-                variant="primary"
-                className="flex-1"
-                icon={<SaveIcon className="w-4 h-4" />}
-                onClick={handleTierUpgrade}
-                disabled={tierUpdating}
-                isLoading={tierUpdating}
-              >
-                {t('common.update')}
-              </Button>
-              <Button
-                variant="ghost"
-                className="flex-1"
-                onClick={() => {
-                  setShowTierModal(false);
-                  setError(null);
-                }}
-                disabled={tierUpdating}
-              >
-                {t('common.cancel')}
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }

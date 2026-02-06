@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { Agency } from '@apartments/shared';
-import { usePermissions } from '../../../shared/hooks/usePermissions';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
@@ -28,7 +27,6 @@ export function AgenciesView() {
   const [agencies, setAgencies] = useState<Agency[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { hasPermission } = usePermissions();
   const { showToast } = useToast();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingAgency, setEditingAgency] = useState<Agency | null>(null);

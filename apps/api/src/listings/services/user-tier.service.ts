@@ -92,39 +92,48 @@ export class UserTierService {
 
   /**
    * Calculate user tier based on user properties
+   *
+   * BINA.AZ STYLE APPROVAL:
+   * - ALL users start as NEW tier (requires manual approval)
+   * - Only admin can approve user for auto-moderation (isTrustedForAutoModeration = true)
+   * - Phone verification (isVerified) is NOT enough for auto-approval
+   * - Account age is NOT enough for auto-approval
    */
   private async calculateUserTier(user: Customer): Promise<UserTier> {
-    const accountAge = Date.now() - new Date(user.createdAt).getTime();
-    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-    const accountAgeDays = Math.floor(accountAge / (24 * 60 * 60 * 1000));
+    const accountAgeDays = Math.floor((Date.now() - new Date(user.createdAt).getTime()) / (24 * 60 * 60 * 1000));
 
     console.log(`🔍 [UserTierService] Calculating tier for user ${user.id}:`, {
       userType: user.userType,
       isVerified: user.isVerified,
+      isTrustedForAutoModeration: (user as any).isTrustedForAutoModeration || false,
       accountAgeDays: accountAgeDays,
       createdAt: user.createdAt,
     });
 
-    // If user type is agent, return AGENT tier
-    if (user.userType === 'agent') {
-      console.log(`✅ [UserTierService] User is agent, assigning AGENT tier`);
+    // BINA.AZ STYLE: Only admin-approved users get auto-moderation
+    const isTrusted = (user as any).isTrustedForAutoModeration === true;
+
+    // If user type is agent AND trusted by admin, return AGENT tier
+    if (user.userType === 'agent' && isTrusted) {
+      console.log(`✅ [UserTierService] User is trusted agent, assigning AGENT tier (auto-moderation enabled)`);
       return UserTier.AGENT;
     }
 
-    // Check if user has premium subscription (this would be implemented in payment service)
-    // For now, we'll check based on other criteria
+    // If user type is agent but NOT trusted, still NEW tier (manual approval required)
+    if (user.userType === 'agent' && !isTrusted) {
+      console.log(`⏳ [UserTierService] User is agent but NOT trusted by admin, assigning NEW tier (manual approval required)`);
+      return UserTier.NEW;
+    }
 
-    // If phone is verified and account is older than 30 days
-    if (user.isVerified && accountAge > thirtyDaysMs) {
-      console.log(
-        `✅ [UserTierService] User is verified and >30 days old (${accountAgeDays} days), assigning VERIFIED tier`,
-      );
+    // If admin approved user for auto-moderation (trusted), give VERIFIED tier
+    if (isTrusted) {
+      console.log(`✅ [UserTierService] User is trusted by admin, assigning VERIFIED tier (auto-moderation enabled)`);
       return UserTier.VERIFIED;
     }
 
-    // Default to NEW
+    // Default to NEW - ALL users require manual approval until admin trusts them
     console.log(
-      `✅ [UserTierService] User assigned NEW tier (default) - isVerified: ${user.isVerified}, accountAge: ${accountAgeDays} days`,
+      `⏳ [UserTierService] User assigned NEW tier (manual approval required) - isTrusted: false, isVerified: ${user.isVerified}, accountAge: ${accountAgeDays} days`,
     );
     return UserTier.NEW;
   }

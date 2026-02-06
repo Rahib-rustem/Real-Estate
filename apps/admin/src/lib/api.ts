@@ -436,6 +436,46 @@ export async function upgradeUserTier(
   return response.data;
 }
 
+/**
+ * Trust user for auto-moderation (bina.az style)
+ * When trusted, user's listings will be auto-approved after validation
+ */
+export async function trustUser(userId: string): Promise<{
+  success: boolean;
+  message: string;
+  user: User;
+}> {
+  const response = await api.post(`/admin/users/${userId}/trust`);
+  invalidateCache('/admin/public-users');
+  return response.data;
+}
+
+/**
+ * Remove user trust for auto-moderation
+ * User's listings will require manual admin approval
+ */
+export async function untrustUser(userId: string): Promise<{
+  success: boolean;
+  message: string;
+  user: User;
+}> {
+  const response = await api.post(`/admin/users/${userId}/untrust`);
+  invalidateCache('/admin/public-users');
+  return response.data;
+}
+
+/**
+ * Get user trust status
+ */
+export async function getUserTrustStatus(userId: string): Promise<{
+  isTrusted: boolean;
+  trustedAt?: Date;
+  trustedByAdminId?: string;
+}> {
+  const response = await api.get(`/admin/users/${userId}/trust-status`);
+  return response.data;
+}
+
 export async function getAuditLogs(
   entityType?: string,
   entityId?: string,
