@@ -64,14 +64,14 @@ export function ActivePromotions() {
   };
 
   const getStatusBadgeVariant = (status: string): 'success' | 'error' | 'gray' => {
-    if (status === 'ACTIVE') return 'success';
-    if (status === 'CANCELLED') return 'error';
+    if (status === 'active') return 'success';
+    if (status === 'inactive') return 'error';
     return 'gray';
   };
 
   const getTypeBadgeVariant = (type: string): 'warning' | 'primary' | 'info' => {
-    if (type === 'HIGHLIGHT') return 'warning';
-    if (type === 'FEATURED') return 'primary';
+    if (type === 'highlight') return 'warning';
+    if (type === 'featured') return 'primary';
     return 'info';
   };
 
@@ -209,7 +209,7 @@ export function ActivePromotions() {
           >
             {t('common.view')}
           </Button>
-          {promotion.status === 'ACTIVE' && (
+          {promotion.status === 'active' && (
             <>
               <Button
                 variant="ghost"
@@ -245,9 +245,9 @@ export function ActivePromotions() {
             onChange={(e) => setFilters({ ...filters, status: e.target.value })}
             options={[
               { value: '', label: t('admin.allStatuses') },
-              { value: 'ACTIVE', label: t('admin.active') },
-              { value: 'EXPIRED', label: t('admin.expired') },
-              { value: 'CANCELLED', label: t('admin.cancelled') },
+              { value: 'active', label: t('admin.active') },
+              { value: 'expired', label: t('admin.expired') },
+              { value: 'inactive', label: t('admin.cancelled') },
             ]}
           />
           <Select
@@ -256,9 +256,9 @@ export function ActivePromotions() {
             onChange={(e) => setFilters({ ...filters, type: e.target.value })}
             options={[
               { value: '', label: t('admin.allTypes') },
-              { value: 'HIGHLIGHT', label: t('admin.highlight') },
-              { value: 'FEATURED', label: t('admin.featured') },
-              { value: 'TOP_PLACEMENT', label: t('admin.topPlacement') },
+              { value: 'highlight', label: t('admin.highlight') },
+              { value: 'featured', label: t('admin.featured') },
+              { value: 'top_placement', label: t('admin.topPlacement') },
             ]}
           />
         </div>

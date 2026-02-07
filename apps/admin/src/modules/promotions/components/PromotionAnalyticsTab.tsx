@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getPromotionAnalytics, getAllPromotions, PromotionAnalytics, PromotionWithListing } from '../../../lib/api';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Card, EmptyState, Skeleton, Badge, Button, RefreshIcon } from '../../../shared/components';
+import { Card, EmptyState, Skeleton, Button, RefreshIcon } from '../../../shared/components';
 import { StatCard } from './StatCard';
 
 // Simple bar chart component
@@ -137,31 +137,31 @@ export function PromotionAnalyticsTab() {
   }, [recentPromotions]);
 
   const typeColors: Record<string, string> = {
-    HIGHLIGHT: '#f59e0b',
-    FEATURED: '#3b82f6',
-    TOP_PLACEMENT: '#8b5cf6',
-    URGENT: '#ef4444',
+    highlight: '#f59e0b',
+    featured: '#3b82f6',
+    top_placement: '#8b5cf6',
+    urgent: '#ef4444',
   };
 
   const typeLabels: Record<string, string> = {
-    HIGHLIGHT: 'Vurğulama',
-    FEATURED: 'Seçilmiş',
-    TOP_PLACEMENT: 'Üst Yerləşdirmə',
-    URGENT: 'Təcili',
+    highlight: 'Vurğulama',
+    featured: 'Seçilmiş',
+    top_placement: 'Üst Yerləşdirmə',
+    urgent: 'Təcili',
   };
 
   const statusColors: Record<string, string> = {
-    ACTIVE: '#22c55e',
-    EXPIRED: '#6b7280',
-    INACTIVE: '#ef4444',
-    SCHEDULED: '#3b82f6',
+    active: '#22c55e',
+    expired: '#6b7280',
+    inactive: '#ef4444',
+    scheduled: '#3b82f6',
   };
 
   const statusLabels: Record<string, string> = {
-    ACTIVE: 'Aktiv',
-    EXPIRED: 'Bitmiş',
-    INACTIVE: 'Qeyri-aktiv',
-    SCHEDULED: 'Planlaşdırılmış',
+    active: 'Aktiv',
+    expired: 'Bitmiş',
+    inactive: 'Qeyri-aktiv',
+    scheduled: 'Planlaşdırılmış',
   };
 
   if (loading) {

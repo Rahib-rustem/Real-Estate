@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getAllPromotions, deactivatePromotion, PromotionWithListing } from '../../../lib/api';
+import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { Button, Card, EmptyState, Skeleton, Badge, Select, ConfirmModal, ViewIcon, XIcon, RefreshIcon } from '../../../shared/components';
@@ -22,14 +23,17 @@ export function FeaturedManagement() {
     try {
       setLoading(true);
       const response = await getAllPromotions({
-        type: 'FEATURED',
-        status: 'ACTIVE',
+        type: 'featured',
+        status: 'active',
         limit: 100,
       });
       setFeaturedListings(response.data);
     } catch (error) {
-      console.error('Error fetching featured listings:', error);
-      showToast('Seçilmiş elanları yükləmək alınmadı', 'error');
+      const message = getApiErrorMessage(error, 'Seçilmiş elanları yükləmək alınmadı');
+      if (message) {
+        console.error('Error fetching featured listings:', error);
+        showToast(message, 'error');
+      }
     } finally {
       setLoading(false);
     }

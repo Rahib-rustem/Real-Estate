@@ -263,7 +263,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     {
       path: '/promotions',
       label: t('admin.promotions'),
-      permission: 'listings.read',
+      permission: 'promotions.read',
       icon: (
         <svg
           className="w-5 h-5"
@@ -323,7 +323,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     {
       path: '/transactions',
       label: t('admin.transactions'),
-      permission: 'listings.read',
+      permission: 'transactions.read',
       icon: (
         <svg
           className="w-5 h-5"

@@ -359,7 +359,7 @@ export function BalancesView() {
           <CardContent>
             <DataTable
               columns={serviceColumns}
-              data={serviceBalances}
+              data={Array.isArray(serviceBalances) ? serviceBalances : []}
               emptyTitle="Heç bir xidmət balansı tapılmadı"
             />
           </CardContent>
@@ -371,7 +371,7 @@ export function BalancesView() {
           <CardContent>
             <DataTable
               columns={listingColumns}
-              data={listingBalances}
+              data={Array.isArray(listingBalances) ? listingBalances : []}
               emptyTitle="Heç bir elan limiti tapılmadı"
             />
           </CardContent>
@@ -383,7 +383,7 @@ export function BalancesView() {
           <CardContent>
             <DataTable
               columns={adjustmentColumns}
-              data={adjustments}
+              data={Array.isArray(adjustments) ? adjustments : []}
               emptyTitle="Heç bir düzəliş tapılmadı"
             />
           </CardContent>

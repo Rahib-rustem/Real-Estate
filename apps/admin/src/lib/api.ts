@@ -1861,10 +1861,10 @@ export async function getUserStatistics(userId: string): Promise<UserStatistics>
 export interface PromotionWithListing {
   id: string;
   listingId: string;
-  type: 'HIGHLIGHT' | 'FEATURED' | 'TOP_PLACEMENT';
+  type: 'highlight' | 'featured' | 'top_placement';
   startAt: string;
   endAt: string;
-  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+  status: 'active' | 'expired' | 'inactive' | 'scheduled';
   paymentRef?: string;
   meta?: {
     budget?: number;
@@ -1883,12 +1883,9 @@ export interface PromotionWithListing {
 export interface PromotionAnalytics {
   totalPromotions: number;
   activePromotions: number;
+  expiredPromotions: number;
   totalRevenue: number;
-  byType: {
-    HIGHLIGHT: { count: number; revenue: number };
-    FEATURED: { count: number; revenue: number };
-    TOP_PLACEMENT: { count: number; revenue: number };
-  };
+  byType: Record<string, { count: number; revenue: number }>;
   renewalRate: number;
 }
 
@@ -2683,14 +2680,14 @@ export async function getServiceBalances(filters?: {
   if (filters?.entityType) params.entityType = filters.entityType;
   if (filters?.entityId) params.entityId = filters.entityId;
 
-  const response = await cachedGet<ServiceBalance[]>('/admin/balances/service', { params });
-  return response.data;
+  const response = await cachedGet<{ data: ServiceBalance[]; total: number }>('/admin/balances/service', { params });
+  return response.data?.data || [];
 }
 
 export async function getListingBalances(agencyId?: string): Promise<ListingBalance[]> {
   const params = agencyId ? { agencyId } : {};
-  const response = await cachedGet<ListingBalance[]>('/admin/balances/listing', { params });
-  return response.data;
+  const response = await cachedGet<{ data: ListingBalance[]; total: number }>('/admin/balances/listing', { params });
+  return response.data?.data || [];
 }
 
 export async function adjustServiceBalance(data: {
