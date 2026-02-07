@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js';
 import { createPromotionPayment } from '@/shared/libs/api';
 import { usePersonalAccount } from '@/modules/packages/hooks/usePersonalAccount';
 
@@ -12,12 +14,31 @@ interface PromotionModalProps {
   defaultSelectedType?: string;
 }
 
-export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultSelectedType }: PromotionModalProps) {
+const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
+const stripePromise = stripeKey ? loadStripe(stripeKey) : null;
+
+interface PromotionModalInnerProps extends PromotionModalProps {
+  stripe: Stripe | null;
+  elements: StripeElements | null;
+  stripeUnavailable: boolean;
+}
+
+function PromotionModalInner({
+  listingId,
+  isOpen,
+  onClose,
+  onSuccess,
+  defaultSelectedType,
+  stripe,
+  elements,
+  stripeUnavailable,
+}: PromotionModalInnerProps) {
   const [selectedType, setSelectedType] = useState<string>(defaultSelectedType || '');
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'bank_card' | 'portmanat' | 'personal_balance'>('bank_card');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>('');
+  const [cardError, setCardError] = useState<string>('');
   const { account, loading: accountLoading } = usePersonalAccount();
 
   const promotionCatalog = useMemo(
@@ -97,6 +118,7 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
 
     setIsLoading(true);
     setError('');
+    setCardError('');
 
     try {
       const plan = promotionCatalog[selectedType as keyof typeof promotionCatalog]?.plans.find(
@@ -127,11 +149,28 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
         return;
       }
 
-      if (paymentIntent.clientSecret) {
-        setError(
-          'Bank kartı və Portmanat ödəniş inteqrasiyası hazırlanır. Hal-hazırda ödənişlər mock rejimdədir.'
-        );
-        setIsLoading(false);
+      if (paymentIntent.clientSecret && paymentMethod === 'bank_card') {
+        if (stripeUnavailable || !stripe || !elements) {
+          setCardError('Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.');
+          setIsLoading(false);
+          return;
+        }
+        const cardElement = elements.getElement(CardElement);
+        if (!cardElement) {
+          setCardError('Kart məlumatları boşdur');
+          setIsLoading(false);
+          return;
+        }
+        const confirmation = await stripe.confirmCardPayment(paymentIntent.clientSecret, {
+          payment_method: { card: cardElement },
+        });
+        if (confirmation.error) {
+          setCardError(confirmation.error.message || 'Ödəniş uğursuz oldu');
+          setIsLoading(false);
+          return;
+        }
+        if (onSuccess) onSuccess();
+        onClose();
         return;
       }
 
@@ -293,6 +332,11 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
                   <div className="text-xs font-semibold text-gray-500 tracking-wide uppercase mb-3">
                     Ödəniş üsulunu seçin
                   </div>
+                  {paymentMethod === 'bank_card' && stripeUnavailable && (
+                    <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
+                      Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {[
                       { id: 'bank_card', label: 'Bank kartı' },
@@ -315,6 +359,28 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
                       </button>
                     ))}
                   </div>
+                  {paymentMethod === 'bank_card' && !stripeUnavailable && (
+                    <div className="mt-3">
+                      <label className="text-sm font-medium text-gray-700">Kart məlumatları</label>
+                      <div className="mt-2 rounded-md border border-gray-200 bg-white px-3 py-2">
+                        <CardElement
+                          options={{
+                            hidePostalCode: true,
+                            style: {
+                              base: {
+                                fontSize: '14px',
+                                color: '#111827',
+                                '::placeholder': { color: '#9CA3AF' },
+                              },
+                            },
+                          }}
+                        />
+                      </div>
+                      {cardError && (
+                        <p className="mt-1 text-xs text-red-600">{cardError}</p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-xs text-gray-500">
@@ -345,4 +411,40 @@ export function PromotionModal({ listingId, isOpen, onClose, onSuccess, defaultS
       </div>
     </div>
   );
+}
+
+function PromotionModalWithStripe(props: PromotionModalProps) {
+  const stripe = useStripe();
+  const elements = useElements();
+  return (
+    <PromotionModalInner
+      {...props}
+      stripe={stripe}
+      elements={elements}
+      stripeUnavailable={!stripeKey}
+    />
+  );
+}
+
+function PromotionModalNoStripe(props: PromotionModalProps) {
+  return (
+    <PromotionModalInner
+      {...props}
+      stripe={null}
+      elements={null}
+      stripeUnavailable={true}
+    />
+  );
+}
+
+export function PromotionModal(props: PromotionModalProps) {
+  const shouldUseStripe = useMemo(() => !!stripePromise, []);
+  if (shouldUseStripe && stripePromise) {
+    return (
+      <Elements stripe={stripePromise}>
+        <PromotionModalWithStripe {...props} />
+      </Elements>
+    );
+  }
+  return <PromotionModalNoStripe {...props} />;
 }

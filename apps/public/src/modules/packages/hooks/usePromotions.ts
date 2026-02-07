@@ -210,11 +210,12 @@ export function useSchedulePromotion() {
     listingId: string,
     promotionType: 'highlight' | 'featured' | 'top_placement',
     scheduledStartDate: Date,
+    paymentMethod?: 'service_balance' | 'personal_balance' | 'bank_card',
   ) => {
     try {
       setScheduling(true);
       setError(null);
-      const result = await schedulePromotion(listingId, promotionType, scheduledStartDate);
+      const result = await schedulePromotion(listingId, promotionType, scheduledStartDate, paymentMethod);
       return result;
     } catch (err: any) {
       const msg = err.response?.data?.message || err.response?.data?.messageAz || err.message || 'Promosiya planlaşdırıla bilmədi';

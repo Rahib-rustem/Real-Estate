@@ -46,7 +46,7 @@ export default function CabinetPage() {
     handleApproveRequest,
     handleRejectRequest,
   } = useAgentRequests({ user, showToast, loadListings });
-  const { account, topUp } = usePersonalAccount();
+  const { account, topUp, refresh } = usePersonalAccount();
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const currentBalance = account != null ? Number(account.balance) : 0;
 
@@ -274,6 +274,10 @@ export default function CabinetPage() {
           onClose={() => setShowTopUpModal(false)}
           currentBalance={currentBalance}
           onTopUp={handleTopUpFromPage}
+          onSuccess={async () => {
+            await refresh();
+            loadListings();
+          }}
         />
       </div>
     </div>

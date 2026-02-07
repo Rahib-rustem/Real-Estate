@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { Elements, CardElement, useElements, useStripe } from '@stripe/react-stripe-js';
+import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js';
 import {
   Modal,
   ModalHeader,
@@ -14,12 +16,17 @@ import {
   type SelectOption,
 } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
+import {
+  createPersonalAccountTopUpIntent,
+  completePersonalAccountTransaction,
+} from '@/shared/libs/api';
 
 interface TopUpModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentBalance: number;
   onTopUp: (amount: number, paymentMethod: string) => Promise<void>;
+  onSuccess?: () => void;
 }
 
 const PAYMENT_METHODS: SelectOption[] = [
@@ -28,16 +35,36 @@ const PAYMENT_METHODS: SelectOption[] = [
   { value: 'portmanat', label: 'Portmanat' },
 ];
 
-export function TopUpModal({ isOpen, onClose, currentBalance, onTopUp }: TopUpModalProps) {
+const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
+const stripePromise = stripeKey ? loadStripe(stripeKey) : null;
+
+interface TopUpFormProps extends TopUpModalProps {
+  stripe: Stripe | null;
+  elements: StripeElements | null;
+  stripeUnavailable: boolean;
+}
+
+function TopUpForm({
+  isOpen,
+  onClose,
+  currentBalance,
+  onTopUp,
+  onSuccess,
+  stripe,
+  elements,
+  stripeUnavailable,
+}: TopUpFormProps) {
   const { showToast } = useToast();
   const [amount, setAmount] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<string>('bank_card');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cardError, setCardError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setCardError(null);
 
     const amountNum = parseFloat(amount);
 
@@ -58,8 +85,65 @@ export function TopUpModal({ isOpen, onClose, currentBalance, onTopUp }: TopUpMo
 
     try {
       setLoading(true);
+      if (paymentMethod === 'bank_card') {
+        if (stripeUnavailable || !stripe || !elements) {
+          setError('Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.');
+          return;
+        }
+
+        const intent = await createPersonalAccountTopUpIntent({
+          amount: amountNum,
+          paymentMethod: 'bank_card',
+        });
+
+        if (intent.paymentProvider !== 'stripe' || !intent.clientSecret) {
+          await completePersonalAccountTransaction(intent.transaction.id);
+          showToast('Balans uğurla artırıldı!', 'success');
+          onSuccess?.();
+          setAmount('');
+          setPaymentMethod('bank_card');
+          onClose();
+          return;
+        }
+
+        const cardElement = elements.getElement(CardElement);
+        if (!cardElement) {
+          setCardError('Kart məlumatları boşdur');
+          return;
+        }
+
+        const result = await stripe.confirmCardPayment(intent.clientSecret, {
+          payment_method: {
+            card: cardElement,
+          },
+        });
+
+        if (result.error) {
+          setCardError(result.error.message || 'Ödəniş alınmadı');
+          return;
+        }
+
+        if (result.paymentIntent?.status === 'succeeded') {
+          showToast('Ödəniş uğurla tamamlandı. Balans yenilənir...', 'success');
+          onSuccess?.();
+          setAmount('');
+          setPaymentMethod('bank_card');
+          onClose();
+          return;
+        }
+
+        showToast('Ödəniş emal olunur. Balans qısa müddətdə yenilənəcək.', 'info');
+        onSuccess?.();
+        setAmount('');
+        setPaymentMethod('bank_card');
+        onClose();
+        return;
+      }
+
+      // Non-card methods: keep mock flow until provider is available
       await onTopUp(amountNum, paymentMethod);
       showToast('Balans uğurla artırıldı!', 'success');
+      onSuccess?.();
       setAmount('');
       setPaymentMethod('bank_card');
       onClose();
@@ -122,6 +206,36 @@ export function TopUpModal({ isOpen, onClose, currentBalance, onTopUp }: TopUpMo
             containerClassName="w-full"
           />
 
+          {paymentMethod === 'bank_card' && !stripeUnavailable && (
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Kart məlumatları</label>
+              <div className="rounded-md border border-gray-200 bg-white px-3 py-2">
+                <CardElement
+                  options={{
+                    hidePostalCode: true,
+                    style: {
+                      base: {
+                        fontSize: '14px',
+                        color: '#111827',
+                        '::placeholder': { color: '#9CA3AF' },
+                      },
+                    },
+                  }}
+                />
+              </div>
+              {(cardError || stripeUnavailable) && (
+                <p className="text-xs text-red-600">
+                  {cardError || 'Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.'}
+                </p>
+              )}
+            </div>
+          )}
+          {paymentMethod === 'bank_card' && stripeUnavailable && (
+            <Alert variant="error" className="text-sm">
+              Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.
+            </Alert>
+          )}
+
           <Card padding="sm">
             <div className="flex justify-between text-sm mb-2">
               <span className="text-gray-600">Cari balans</span>
@@ -149,4 +263,41 @@ export function TopUpModal({ isOpen, onClose, currentBalance, onTopUp }: TopUpMo
       </ModalFooter>
     </Modal>
   );
+}
+
+function TopUpFormWithStripe(props: TopUpModalProps) {
+  const stripe = useStripe();
+  const elements = useElements();
+  return (
+    <TopUpForm
+      {...props}
+      stripe={stripe}
+      elements={elements}
+      stripeUnavailable={!stripeKey}
+    />
+  );
+}
+
+function TopUpFormNoStripe(props: TopUpModalProps) {
+  return (
+    <TopUpForm
+      {...props}
+      stripe={null}
+      elements={null}
+      stripeUnavailable={true}
+    />
+  );
+}
+
+export function TopUpModal(props: TopUpModalProps) {
+  const shouldUseStripe = useMemo(() => !!stripePromise, []);
+  if (shouldUseStripe && stripePromise) {
+    return (
+      <Elements stripe={stripePromise}>
+        <TopUpFormWithStripe {...props} />
+      </Elements>
+    );
+  }
+
+  return <TopUpFormNoStripe {...props} />;
 }

@@ -111,6 +111,35 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
           </div>
         )}
 
+        {paymentStatus.reason === 'trial' && (
+          <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-indigo-600 text-lg">&#9203;</span>
+              <span className="font-medium text-indigo-800">Trial aktivdir</span>
+            </div>
+            <p className="text-sm text-indigo-700">
+              Trial ilə {paymentStatus.trialRemaining} elan qalıb.
+              {paymentStatus.trialEndsAt && (
+                <span className="block mt-1">
+                  Trial bitmə tarixi: {formatDate(paymentStatus.trialEndsAt)}
+                </span>
+              )}
+            </p>
+          </div>
+        )}
+
+        {paymentStatus.reason === 'blocked' && (
+          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-red-600 text-lg">&#9940;</span>
+              <span className="font-medium text-red-800">Yeni elan yaradılması bloklanıb</span>
+            </div>
+            <p className="text-sm text-red-700">
+              {paymentStatus.blockedReasonAz || paymentStatus.blockedReason || 'Paket tələb olunur.'}
+            </p>
+          </div>
+        )}
+
         {paymentStatus.reason === 'payment_required' && (
           <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">

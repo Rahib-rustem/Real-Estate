@@ -245,12 +245,16 @@ export async function createListing(dto: CreateListingDto): Promise<ListingRespo
 // Listing Payment API functions (bina.az model)
 export interface ListingPaymentCheck {
   requiresPayment: boolean;
-  reason: 'free_listing' | 'agency_package' | 'payment_required';
+  reason: 'free_listing' | 'agency_package' | 'trial' | 'payment_required' | 'blocked';
   price?: number;
   canPayFromBalance?: boolean;
   currentBalance?: number;
   agencyListingQuota?: number;
   freeListingExpiresAt?: string;
+  trialEndsAt?: string;
+  trialRemaining?: number;
+  blockedReason?: string;
+  blockedReasonAz?: string;
 }
 
 export interface ListingPaymentResult {
@@ -1626,6 +1630,23 @@ export async function topUpPersonalAccount(data: {
   return response.data;
 }
 
+// Create payment intent for personal account top-up (authenticated)
+export async function createPersonalAccountTopUpIntent(data: {
+  amount: number;
+  paymentMethod: 'bank_card' | 'terminal' | 'portmanat';
+}): Promise<{
+  transaction: PersonalAccountTransaction;
+  clientSecret?: string;
+  paymentProvider: string;
+}> {
+  const response = await api.post('/personal-account/top-up/intent', data);
+  if (response.status >= 400) {
+    const msg = (response.data as any)?.message || 'Ödəniş intenti yaradıla bilmədi';
+    throw new Error(msg);
+  }
+  return response.data;
+}
+
 // Get personal account transactions (authenticated)
 export async function getPersonalAccountTransactions(
   filters?: {
@@ -1905,11 +1926,13 @@ export async function schedulePromotion(
   listingId: string,
   type: 'highlight' | 'featured' | 'top_placement',
   scheduledStartDate: Date,
-): Promise<ScheduledPromotion> {
+  paymentMethod?: 'service_balance' | 'personal_balance' | 'bank_card',
+): Promise<ScheduledPromotion | PaymentIntentResponse> {
   const response = await api.post('/listings/promotions/schedule', {
     listingId,
     type,
     scheduledStartDate: scheduledStartDate.toISOString(),
+    paymentMethod,
   });
   return response.data;
 }

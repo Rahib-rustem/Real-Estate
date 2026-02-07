@@ -257,6 +257,7 @@ export function CabinetTabView({
         onClose={() => setShowTopUpModal(false)}
         currentBalance={currentBalance}
         onTopUp={handleTopUp}
+        onSuccess={refresh}
       />
     </div>
   );
