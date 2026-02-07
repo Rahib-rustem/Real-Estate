@@ -1,6 +1,6 @@
 import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { ResidentialComplex, Listing, EntityStatus } from '@apartments/database';
 import { ListingStatus, ListingResponse } from '@apartments/shared';
 import { ListingsService } from '../listings/listings.service';
@@ -64,6 +64,14 @@ export class ResidentialComplexesService {
     return complex;
   }
 
+  async getById(id: string): Promise<ResidentialComplex | null> {
+    return this.residentialComplexesRepository.findOne({ where: { id } });
+  }
+
+  async getByOwner(ownerId: string): Promise<ResidentialComplex | null> {
+    return this.residentialComplexesRepository.findOne({ where: { ownerId } });
+  }
+
   async getComplexListings(complexId: string): Promise<ListingResponse[]> {
     // Use query builder to load all necessary relations (same as ListingsService.findAll)
     const listings = await this.listingsRepository
@@ -103,6 +111,52 @@ export class ResidentialComplexesService {
 
     await this.residentialComplexesRepository.update(complexId, {
       listingCount: count,
+    });
+  }
+
+  async getComplexTrialInfo(complexId: string): Promise<{
+    trialActive: boolean;
+    trialExpired: boolean;
+    trialStarted: boolean;
+    trialStartAt?: Date;
+    trialEndAt?: Date;
+    trialListingQuota?: number;
+  } | null> {
+    const complex = await this.residentialComplexesRepository.findOne({ where: { id: complexId } });
+    if (!complex) return null;
+
+    const now = new Date();
+    const hasTrial = !!complex.trialStartAt && !!complex.trialEndAt;
+    if (!hasTrial) {
+      return {
+        trialActive: false,
+        trialExpired: false,
+        trialStarted: false,
+      };
+    }
+
+    const expired = complex.trialEndAt!.getTime() < now.getTime();
+    return {
+      trialActive: !expired && complex.trialIsActive === true,
+      trialExpired: expired,
+      trialStarted: true,
+      trialStartAt: complex.trialStartAt || undefined,
+      trialEndAt: complex.trialEndAt || undefined,
+      trialListingQuota: complex.trialListingQuota || undefined,
+    };
+  }
+
+  async getComplexActiveListingCount(complexId: string): Promise<number> {
+    return this.listingsRepository.count({
+      where: {
+        residentialComplexId: complexId,
+        status: In([
+          ListingStatus.PENDING,
+          ListingStatus.APPROVED,
+          ListingStatus.PUBLISHED,
+          ListingStatus.PAYMENT_PENDING,
+        ]),
+      },
     });
   }
 

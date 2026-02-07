@@ -174,9 +174,9 @@ export class PromotionsAdminService {
       byType[type].revenue += budget;
     }
 
-    // Calculate renewal rate
+    // Calculate renewal rate - count promotions that have been renewed at least once
     const expiredPromotions = promotions.filter((p) => p.status === PromotionStatus.EXPIRED);
-    const renewedCount = 0; // TODO: Track renewed promotions
+    const renewedCount = promotions.filter((p) => (p.meta?.renewalCount || 0) > 0).length;
     const renewalRate =
       expiredPromotions.length > 0 ? (renewedCount / expiredPromotions.length) * 100 : 0;
 
@@ -187,6 +187,56 @@ export class PromotionsAdminService {
       totalRevenue,
       renewalRate,
       byType,
+    };
+  }
+
+  /**
+   * Get aggregate promotion stats (counts + impressions/clicks)
+   */
+  async getPromotionAggregateStats(startDate?: Date, endDate?: Date) {
+    const baseQuery = this.promotionRepository.createQueryBuilder('promotion');
+
+    if (startDate && endDate) {
+      baseQuery.where('promotion.startAt BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      });
+    }
+
+    const statusRows = await baseQuery.clone()
+      .select('promotion.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('promotion.status')
+      .getRawMany();
+
+    const typeRows = await baseQuery.clone()
+      .select('promotion.type', 'type')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('promotion.type')
+      .getRawMany();
+
+    const totalsRow = await baseQuery.clone()
+      .select('COUNT(*)', 'total')
+      .addSelect("COALESCE(SUM((promotion.meta->>'impressions')::int), 0)", 'impressions')
+      .addSelect("COALESCE(SUM((promotion.meta->>'clicks')::int), 0)", 'clicks')
+      .getRawOne();
+
+    const statusCounts = statusRows.reduce((acc: Record<string, number>, row) => {
+      acc[row.status] = Number(row.count) || 0;
+      return acc;
+    }, {});
+
+    const typeCounts = typeRows.reduce((acc: Record<string, number>, row) => {
+      acc[row.type] = Number(row.count) || 0;
+      return acc;
+    }, {});
+
+    return {
+      statusCounts,
+      typeCounts,
+      totalImpressions: Number(totalsRow?.impressions || 0),
+      totalClicks: Number(totalsRow?.clicks || 0),
+      totalPromotions: Number(totalsRow?.total || 0),
     };
   }
 

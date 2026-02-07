@@ -6,6 +6,9 @@ import { ListingStatus } from '@apartments/shared';
 import { PersonalAccountService } from '../../packages/personal-account.service';
 import { BalanceService } from '../../packages/balance.service';
 import { AgenciesService } from '../../agencies/agencies.service';
+import { ResidentialComplexesService } from '../../residential-complexes/residential-complexes.service';
+import { UserPackageService } from '../../packages/user-package.service';
+import { PackageType } from '@apartments/database';
 
 // Listing payment configuration (matching bina.az)
 export const LISTING_PAYMENT_CONFIG = {
@@ -19,12 +22,16 @@ export const LISTING_PAYMENT_CONFIG = {
 
 export interface ListingPaymentCheck {
   requiresPayment: boolean;
-  reason: 'free_listing' | 'agency_package' | 'payment_required';
+  reason: 'free_listing' | 'agency_package' | 'trial' | 'payment_required' | 'blocked';
   price?: number;
   canPayFromBalance?: boolean;
   currentBalance?: number;
   agencyListingQuota?: number;
   freeListingExpiresAt?: Date;
+  trialEndsAt?: Date;
+  trialRemaining?: number;
+  blockedReason?: string;
+  blockedReasonAz?: string;
 }
 
 export interface ListingPaymentResult {
@@ -46,6 +53,8 @@ export class ListingPaymentService {
     private readonly personalAccountService: PersonalAccountService,
     private readonly balanceService: BalanceService,
     private readonly agenciesService: AgenciesService,
+    private readonly residentialComplexesService: ResidentialComplexesService,
+    private readonly userPackageService: UserPackageService,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -62,11 +71,12 @@ export class ListingPaymentService {
     // Check if user is part of an agency with a package
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
     if (userAgency) {
-      // Agency members can use agency listing balance
-      const hasQuota = await this.balanceService.hasListingQuota(userAgency.id);
-      const remaining = await this.balanceService.getRemainingListingQuota(userAgency.id);
+      const listingBalance = await this.balanceService.getListingBalance(userAgency.id);
+      const hasPackageQuota = !!listingBalance && listingBalance.quota > 0 && listingBalance.used < listingBalance.quota;
+      const hasActivePackage = !!listingBalance && listingBalance.quota > 0;
+      const remaining = listingBalance ? Math.max(0, listingBalance.quota - listingBalance.used) : 0;
 
-      if (hasQuota && remaining > 0) {
+      if (hasPackageQuota && remaining > 0) {
         return {
           requiresPayment: false,
           reason: 'agency_package',
@@ -74,7 +84,44 @@ export class ListingPaymentService {
         };
       }
 
-      // Agency exists but no quota - they need to pay
+      const trialInfo = await this.agenciesService.getAgencyTrialInfo(userAgency.id);
+      if (trialInfo?.trialStarted === false && !hasActivePackage) {
+        return {
+          requiresPayment: false,
+          reason: 'blocked',
+          blockedReason: 'Agency trial not started. Publish agency page to start trial.',
+          blockedReasonAz: 'Agentlik sınaq müddəti başlamayıb. Sınağı başlatmaq üçün agentlik səhifəsini dərc edin.',
+        };
+      }
+      if (trialInfo?.trialActive && trialInfo.trialListingQuota) {
+        const used = await this.agenciesService.getAgencyActiveListingCount(userAgency.id);
+        const remainingTrial = Math.max(0, trialInfo.trialListingQuota - used);
+        if (remainingTrial > 0) {
+          return {
+            requiresPayment: false,
+            reason: 'trial',
+            trialEndsAt: trialInfo.trialEndAt,
+            trialRemaining: remainingTrial,
+          };
+        }
+        return {
+          requiresPayment: false,
+          reason: 'blocked',
+          blockedReason: 'Agency trial listing limit reached.',
+          blockedReasonAz: 'Agentlik sınaq elan limiti bitib.',
+        };
+      }
+
+      if (trialInfo?.trialExpired && (!listingBalance || listingBalance.quota === 0)) {
+        return {
+          requiresPayment: false,
+          reason: 'blocked',
+          blockedReason: 'Agency trial expired. Package required.',
+          blockedReasonAz: 'Agentlik sınaq müddəti bitib. Paket tələb olunur.',
+        };
+      }
+
+      // Agency exists but no quota - they can pay per listing
       const account = await this.personalAccountService.getOrCreateAccount(userId);
       return {
         requiresPayment: true,
@@ -83,6 +130,51 @@ export class ListingPaymentService {
         canPayFromBalance: Number(account.balance) >= LISTING_PAYMENT_CONFIG.LISTING_PRICE,
         currentBalance: Number(account.balance),
       };
+    }
+
+    // Residential complex owner trial check
+    const complex = await this.residentialComplexesService.getByOwner(userId);
+    if (complex) {
+      const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(complex.id);
+      const activePackage = await this.userPackageService.getActivePackage(
+        userId,
+        PackageType.RESIDENTIAL_COMPLEX,
+        complex.id,
+      );
+      if (trialInfo?.trialStarted === false && !activePackage) {
+        return {
+          requiresPayment: false,
+          reason: 'blocked',
+          blockedReason: 'Complex trial not started. Publish brand page to start trial.',
+          blockedReasonAz: 'Kompleks sınaq müddəti başlamayıb. Sınağı başlatmaq üçün səhifəni dərc edin.',
+        };
+      }
+      if (trialInfo?.trialActive && trialInfo.trialListingQuota) {
+        const used = await this.residentialComplexesService.getComplexActiveListingCount(complex.id);
+        const remainingTrial = Math.max(0, trialInfo.trialListingQuota - used);
+        if (remainingTrial > 0) {
+          return {
+            requiresPayment: false,
+            reason: 'trial',
+            trialEndsAt: trialInfo.trialEndAt,
+            trialRemaining: remainingTrial,
+          };
+        }
+        return {
+          requiresPayment: false,
+          reason: 'blocked',
+          blockedReason: 'Complex trial listing limit reached.',
+          blockedReasonAz: 'Kompleks sınaq elan limiti bitib.',
+        };
+      }
+      if (trialInfo?.trialExpired && !activePackage) {
+        return {
+          requiresPayment: false,
+          reason: 'blocked',
+          blockedReason: 'Complex trial expired. Package required.',
+          blockedReasonAz: 'Kompleks sınaq müddəti bitib. Paket tələb olunur.',
+        };
+      }
     }
 
     // Individual user - check if they have a free listing available

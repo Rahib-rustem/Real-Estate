@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { PageHeader, Tabs } from '../../../shared/components';
-import { ActivePromotions, PromotionAnalyticsTab, PricingConfiguration, FeaturedManagement } from '../components';
+import { ActivePromotions, PromotionAnalyticsTab, PricingConfiguration, FeaturedManagement, RefundHistory } from '../components';
 
-type TabType = 'active' | 'analytics' | 'pricing' | 'featured';
+type TabType = 'active' | 'analytics' | 'pricing' | 'featured' | 'refunds';
 
 export function PromotionsView() {
   const { t } = useI18n();
@@ -23,6 +23,7 @@ export function PromotionsView() {
           { id: 'analytics', label: t('admin.analyticsTab') },
           { id: 'pricing', label: t('admin.pricingConfigurationTab') },
           { id: 'featured', label: t('admin.featuredManagementTab') },
+          { id: 'refunds', label: 'Geri qaytarmalar' },
         ]}
         activeTab={activeTab}
         onChange={(tabId) => setActiveTab(tabId as TabType)}
@@ -33,6 +34,7 @@ export function PromotionsView() {
       {activeTab === 'analytics' && <PromotionAnalyticsTab />}
       {activeTab === 'pricing' && <PricingConfiguration />}
       {activeTab === 'featured' && <FeaturedManagement />}
+      {activeTab === 'refunds' && <RefundHistory />}
     </div>
   );
 }

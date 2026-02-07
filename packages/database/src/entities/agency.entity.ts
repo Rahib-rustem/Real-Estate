@@ -61,6 +61,18 @@ export class Agency {
   @Index()
   entityStatus: EntityStatus;
 
+  @Column({ name: 'trial_start_at', type: 'timestamp', nullable: true })
+  trialStartAt?: Date;
+
+  @Column({ name: 'trial_end_at', type: 'timestamp', nullable: true })
+  trialEndAt?: Date;
+
+  @Column({ name: 'trial_listing_quota', type: 'int', nullable: true })
+  trialListingQuota?: number;
+
+  @Column({ name: 'trial_is_active', type: 'boolean', default: false })
+  trialIsActive: boolean;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
@@ -76,4 +88,3 @@ export class Agency {
   @OneToMany(() => AgencyJoinRequest, (request) => request.agency)
   joinRequests: AgencyJoinRequest[];
 }
-

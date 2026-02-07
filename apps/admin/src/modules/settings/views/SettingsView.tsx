@@ -5,7 +5,7 @@ import { getAdminSettings, updateAdminSettings, type AdminSettingsPayload } from
 import { PageHeader, Card, CardHeader, CardTitle, CardContent, Tabs, Input, Select, Checkbox, Button, ImageUpload, Alert, Skeleton } from '../../../shared/components';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 
-type SettingsTab = 'general' | 'branding' | 'notifications' | 'security';
+type SettingsTab = 'general' | 'branding' | 'notifications' | 'security' | 'business';
 
 export function SettingsView() {
   const { t } = useI18n();
@@ -42,6 +42,12 @@ export function SettingsView() {
     passwordMinLength: '8',
     allowedIps: '',
   });
+  const [business, setBusiness] = useState<AdminSettingsPayload['business']>({
+    trialEnabled: true,
+    trialDurationDays: 10,
+    trialAgencyListingQuota: 15,
+    trialComplexListingQuota: 20,
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +64,9 @@ export function SettingsView() {
         if (!isMounted) return;
         localStorage.setItem(storageKey, JSON.stringify(data));
         setGeneral((prev) => ({ ...prev, ...data.general }));
+        if (data.business) {
+          setBusiness((prev) => ({ ...prev, ...data.business }));
+        }
         setBranding((prev) => ({ ...prev, ...data.branding }));
         setNotifications((prev) => ({ ...prev, ...data.notifications }));
         setSecurity((prev) => ({ ...prev, ...data.security }));
@@ -69,6 +78,9 @@ export function SettingsView() {
             try {
               const parsed = JSON.parse(cached) as AdminSettingsPayload;
               setGeneral((prev) => ({ ...prev, ...parsed.general }));
+              if (parsed.business) {
+                setBusiness((prev) => ({ ...prev, ...parsed.business }));
+              }
               setBranding((prev) => ({ ...prev, ...parsed.branding }));
               setNotifications((prev) => ({ ...prev, ...parsed.notifications }));
               setSecurity((prev) => ({ ...prev, ...parsed.security }));
@@ -97,6 +109,7 @@ export function SettingsView() {
 
   const tabs = [
     { id: 'general', label: t('admin.generalSettings') },
+    { id: 'business', label: 'Biznes' },
     { id: 'branding', label: t('admin.branding') },
     { id: 'notifications', label: t('admin.notificationsSettings') },
     { id: 'security', label: t('admin.securitySettings') },
@@ -109,6 +122,7 @@ export function SettingsView() {
       setWarning(null);
       const payload: AdminSettingsPayload = {
         general,
+        business,
         branding,
         notifications,
         security,
@@ -257,6 +271,47 @@ export function SettingsView() {
                 checked={general.allowRegistrations}
                 onChange={(e) => setGeneral({ ...general, allowRegistrations: e.target.checked })}
                 label={t('admin.allowRegistrations')}
+              />
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {!loading && activeTab === 'business' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Trial Ayarları</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Checkbox
+                label="Trial aktivdir"
+                checked={business.trialEnabled}
+                onChange={(e) => setBusiness({ ...business, trialEnabled: e.target.checked })}
+              />
+              <Input
+                label="Trial müddəti (gün)"
+                type="number"
+                value={business.trialDurationDays}
+                onChange={(e) =>
+                  setBusiness({ ...business, trialDurationDays: parseInt(e.target.value) || 0 })
+                }
+              />
+              <Input
+                label="Agentlik trial elan limiti"
+                type="number"
+                value={business.trialAgencyListingQuota}
+                onChange={(e) =>
+                  setBusiness({ ...business, trialAgencyListingQuota: parseInt(e.target.value) || 0 })
+                }
+              />
+              <Input
+                label="Kompleks trial elan limiti"
+                type="number"
+                value={business.trialComplexListingQuota}
+                onChange={(e) =>
+                  setBusiness({ ...business, trialComplexListingQuota: parseInt(e.target.value) || 0 })
+                }
               />
             </CardContent>
           </Card>

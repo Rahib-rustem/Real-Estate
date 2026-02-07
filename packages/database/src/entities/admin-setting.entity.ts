@@ -8,6 +8,9 @@ export class AdminSetting {
   @Column({ type: 'jsonb' })
   general: Record<string, any>;
 
+  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" })
+  business: Record<string, any>;
+
   @Column({ type: 'jsonb' })
   branding: Record<string, any>;
 

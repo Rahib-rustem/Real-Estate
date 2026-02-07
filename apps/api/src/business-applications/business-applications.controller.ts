@@ -148,7 +148,16 @@ export class BusinessApplicationsController {
       PackageType.AGENCY,
       agency.id,
     );
-    if (!currentPackage && (!serviceBalance || Number(serviceBalance.balance) <= 0)) {
+    let canPublish = !!currentPackage || (serviceBalance && Number(serviceBalance.balance) > 0);
+    if (!canPublish) {
+      const trial = await this.businessApplicationsService.ensureTrialOnPublish('agency', agency.id);
+      if (trial.trialActive) {
+        canPublish = true;
+      } else if (trial.trialExpired) {
+        throw new BadRequestException('Sınaq müddəti bitib. Agentlik səhifəsini dərc etmək üçün paket alın');
+      }
+    }
+    if (!canPublish) {
       throw new BadRequestException('Agentlik səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın');
     }
 
@@ -189,7 +198,16 @@ export class BusinessApplicationsController {
       PackageType.RESIDENTIAL_COMPLEX,
       complex.id,
     );
-    if (!currentPackage && (!serviceBalance || Number(serviceBalance.balance) <= 0)) {
+    let canPublish = !!currentPackage || (serviceBalance && Number(serviceBalance.balance) > 0);
+    if (!canPublish) {
+      const trial = await this.businessApplicationsService.ensureTrialOnPublish('residential_complex', complex.id);
+      if (trial.trialActive) {
+        canPublish = true;
+      } else if (trial.trialExpired) {
+        throw new BadRequestException('Sınaq müddəti bitib. Kompleks səhifəsini dərc etmək üçün paket alın');
+      }
+    }
+    if (!canPublish) {
       throw new BadRequestException('Kompleks səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın');
     }
 

@@ -143,6 +143,18 @@ export class ResidentialComplex {
   @Index()
   entityStatus: EntityStatus; // Business page visibility status
 
+  @Column({ name: 'trial_start_at', type: 'timestamp', nullable: true })
+  trialStartAt?: Date;
+
+  @Column({ name: 'trial_end_at', type: 'timestamp', nullable: true })
+  trialEndAt?: Date;
+
+  @Column({ name: 'trial_listing_quota', type: 'int', nullable: true })
+  trialListingQuota?: number;
+
+  @Column({ name: 'trial_is_active', type: 'boolean', default: false })
+  trialIsActive: boolean;
+
   @Column({ name: 'amenities', type: 'jsonb', nullable: true })
   amenities?: string[]; // Amenities (e.g., ["Gym", "Pool", "Parking", "Security"])
 

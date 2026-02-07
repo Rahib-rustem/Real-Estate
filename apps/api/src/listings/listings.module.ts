@@ -15,6 +15,8 @@ import {
   MetroStation,
   Landmark,
   AgencyMember,
+  PaymentWebhookEvent,
+  Refund,
 } from '@apartments/database';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { AdminModule } from '../admin/admin.module';
@@ -30,6 +32,8 @@ import { DuplicateDetectionService } from './services/duplicate-detection.servic
 import { ListingExpirationService } from './services/listing-expiration.service';
 import { PromotionService } from './services/promotion.service';
 import { PaymentService } from './services/payment.service';
+import { PaymentWebhookService } from './services/payment-webhook.service';
+import { PaymentWebhookProcessorService } from './services/payment-webhook-processor.service';
 import { WebhooksController } from './webhooks.controller';
 import { NSFWDetectionService } from './services/nsfw-detection.service';
 import { ProfanityDetectionService } from './services/profanity-detection.service';
@@ -59,6 +63,8 @@ import { RedisModule } from '../common/redis/redis.module';
       MetroStation,
       Landmark,
       AgencyMember,
+      PaymentWebhookEvent,
+      Refund,
     ]),
     // ScheduleModule is now globally registered in AppModule
     forwardRef(() => AgenciesModule), // Import AgenciesModule to use AgenciesService
@@ -79,6 +85,8 @@ import { RedisModule } from '../common/redis/redis.module';
     ListingExpirationService,
     PromotionService,
     PaymentService,
+    PaymentWebhookService,
+    PaymentWebhookProcessorService,
     NSFWDetectionService,
     ProfanityDetectionService,
     AutoBoostService,
@@ -98,6 +106,8 @@ import { RedisModule } from '../common/redis/redis.module';
     ListingExpirationService,
     PromotionService,
     PaymentService,
+    PaymentWebhookService,
+    PaymentWebhookProcessorService,
     NSFWDetectionService,
     ProfanityDetectionService,
     AutoBoostService,

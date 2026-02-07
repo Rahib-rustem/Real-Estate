@@ -11,7 +11,8 @@ import {
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Request } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
-import { PaymentService } from './services/payment.service';
+import { PaymentWebhookService } from './services/payment-webhook.service';
+import { PaymentWebhookProcessorService } from './services/payment-webhook-processor.service';
 
 @ApiTags('webhooks')
 @Controller('webhooks')
@@ -19,7 +20,10 @@ export class WebhooksController {
   private readonly logger = new Logger(WebhooksController.name);
   private stripe: any = null;
 
-  constructor(private readonly paymentService: PaymentService) {
+  constructor(
+    private readonly paymentWebhookService: PaymentWebhookService,
+    private readonly paymentWebhookProcessor: PaymentWebhookProcessorService,
+  ) {
     // Initialize Stripe for webhook verification
     this.initializeStripe();
   }
@@ -106,107 +110,23 @@ export class WebhooksController {
       throw new Error(`Webhook Error: ${err.message}`);
     }
 
+    // Record webhook event (idempotent)
+    await this.paymentWebhookService.recordEvent('stripe', event.id, event.type, event);
+
     // Handle the event
     this.logger.log(`Received Stripe webhook event: ${event.type} (ID: ${event.id})`);
 
     try {
-      switch (event.type) {
-        case 'payment_intent.succeeded':
-          await this.handlePaymentSuccess(event.data.object);
-          break;
+      await this.paymentWebhookProcessor.processStripeEvent(event);
 
-        case 'payment_intent.payment_failed':
-          await this.handlePaymentFailure(event.data.object);
-          break;
-
-        case 'payment_intent.canceled':
-          await this.handlePaymentCanceled(event.data.object);
-          break;
-
-        case 'charge.refunded':
-          await this.handleRefund(event.data.object);
-          break;
-
-        default:
-          this.logger.log(`Unhandled event type: ${event.type}`);
-      }
-
+      await this.paymentWebhookService.markProcessed('stripe', event.id);
       return { received: true, eventId: event.id };
     } catch (error: any) {
       this.logger.error(`Error processing webhook event ${event.type}:`, error);
+      await this.paymentWebhookService.markFailed('stripe', event.id, error?.message || 'Unknown error');
       // Return 200 to prevent Stripe from retrying (we'll handle retries manually if needed)
       return { received: true, error: error.message };
     }
   }
 
-  private async handlePaymentSuccess(paymentIntent: any) {
-    const { id: paymentIntentId, metadata } = paymentIntent;
-
-    if (!metadata || !metadata.transactionId) {
-      this.logger.warn(`Payment intent ${paymentIntentId} missing transaction metadata`);
-      return;
-    }
-
-    this.logger.log(`Processing successful payment: ${paymentIntentId} for transaction: ${metadata.transactionId}`);
-
-    try {
-      await this.paymentService.handlePaymentSuccess(paymentIntentId, metadata);
-      this.logger.log(`✅ Successfully processed payment for transaction ${metadata.transactionId}`);
-    } catch (error: any) {
-      this.logger.error(`Failed to process payment success: ${error.message}`, error.stack);
-      throw error;
-    }
-  }
-
-  private async handlePaymentFailure(paymentIntent: any) {
-    const { id: paymentIntentId, metadata } = paymentIntent;
-
-    if (!metadata || !metadata.transactionId) {
-      this.logger.warn(`Payment intent ${paymentIntentId} missing transaction metadata`);
-      return;
-    }
-
-    this.logger.log(`Processing failed payment: ${paymentIntentId} for transaction: ${metadata.transactionId}`);
-
-    try {
-      await this.paymentService.handlePaymentFailure(
-        paymentIntentId,
-        metadata.transactionId,
-      );
-      this.logger.log(`✅ Successfully processed payment failure for transaction ${metadata.transactionId}`);
-    } catch (error: any) {
-      this.logger.error(`Failed to process payment failure: ${error.message}`, error.stack);
-      throw error;
-    }
-  }
-
-  private async handlePaymentCanceled(paymentIntent: any) {
-    const { id: paymentIntentId, metadata } = paymentIntent;
-
-    this.logger.log(`Payment canceled: ${paymentIntentId}`);
-
-    if (metadata?.transactionId) {
-      try {
-        await this.paymentService.handlePaymentFailure(
-          paymentIntentId,
-          metadata.transactionId,
-        );
-      } catch (error: any) {
-        this.logger.error(`Failed to process payment cancellation: ${error.message}`);
-      }
-    }
-  }
-
-  private async handleRefund(charge: any) {
-    const { payment_intent: paymentIntentId, refunds } = charge;
-
-    this.logger.log(`Refund processed for payment intent: ${paymentIntentId}`);
-
-    // Stripe handles refunds automatically, we just need to log it
-    // The refund endpoint in PaymentService handles manual refunds
-    if (refunds?.data?.length > 0) {
-      const refund = refunds.data[0];
-      this.logger.log(`Refund details: ${refund.id}, Amount: ${refund.amount / 100} ${refund.currency.toUpperCase()}`);
-    }
-  }
 }

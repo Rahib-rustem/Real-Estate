@@ -1,7 +1,15 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
-import { ServiceBalance, ListingBalance, PackageType } from '@apartments/database';
+import { Repository, DataSource, EntityManager } from 'typeorm';
+import {
+  ServiceBalance,
+  ListingBalance,
+  PackageType,
+  BalanceAdjustment,
+  BalanceType,
+  AdjustmentType,
+} from '@apartments/database';
+import { ListingStatus } from '@apartments/shared';
 
 @Injectable()
 export class BalanceService {
@@ -10,8 +18,104 @@ export class BalanceService {
     private readonly serviceBalanceRepository: Repository<ServiceBalance>,
     @InjectRepository(ListingBalance)
     private readonly listingBalanceRepository: Repository<ListingBalance>,
+    @InjectRepository(BalanceAdjustment)
+    private readonly balanceAdjustmentRepository: Repository<BalanceAdjustment>,
     private readonly dataSource: DataSource,
   ) {}
+
+  /**
+   * Create a balance adjustment record for audit trail
+   */
+  private async createAdjustmentRecord(
+    manager: EntityManager,
+    params: {
+      userId: string;
+      entityType?: string;
+      entityId?: string;
+      balanceType: BalanceType;
+      adjustmentType: AdjustmentType;
+      amount: number;
+      balanceBefore: number;
+      balanceAfter: number;
+      reason?: string;
+      referenceType?: string;
+      referenceId?: string;
+    },
+  ): Promise<BalanceAdjustment> {
+    const adjustment = manager.create(BalanceAdjustment, {
+      userId: params.userId,
+      entityType: params.entityType,
+      entityId: params.entityId,
+      balanceType: params.balanceType,
+      adjustmentType: params.adjustmentType,
+      amount: Math.abs(params.amount),
+      balanceBefore: params.balanceBefore,
+      balanceAfter: params.balanceAfter,
+      reason: params.reason,
+      referenceType: params.referenceType,
+      referenceId: params.referenceId,
+    });
+    return manager.save(adjustment);
+  }
+
+  private async getAgencyTrialQuotaInfo(agencyId: string): Promise<{
+    active: boolean;
+    expired: boolean;
+    quota: number;
+    used: number;
+    remaining: number;
+    endAt?: Date;
+  } | null> {
+    const rows = await this.listingBalanceRepository.manager.query(
+      `SELECT trial_start_at, trial_end_at, trial_listing_quota, trial_is_active FROM agencies WHERE id = $1`,
+      [agencyId],
+    );
+    const row = rows?.[0];
+    if (!row || !row.trial_start_at || !row.trial_end_at || !row.trial_is_active) {
+      return null;
+    }
+
+    const endAt = new Date(row.trial_end_at);
+    const now = new Date();
+    const expired = endAt.getTime() < now.getTime();
+    if (expired) {
+      return {
+        active: false,
+        expired: true,
+        quota: Number(row.trial_listing_quota || 0),
+        used: 0,
+        remaining: 0,
+        endAt,
+      };
+    }
+
+    const statuses = [
+      ListingStatus.PENDING,
+      ListingStatus.APPROVED,
+      ListingStatus.PUBLISHED,
+      ListingStatus.PAYMENT_PENDING,
+    ];
+    const countRows = await this.listingBalanceRepository.manager.query(
+      `
+      SELECT COUNT(DISTINCT l.id) as "listingCount"
+      FROM agency_members m
+      LEFT JOIN listings l ON m.customer_id = l.owner_id AND l.status = ANY($2)
+      WHERE m.agency_id = $1 AND m.is_active = true
+    `,
+      [agencyId, statuses],
+    );
+    const used = Number(countRows?.[0]?.listingCount || 0);
+    const quota = Number(row.trial_listing_quota || 0);
+    const remaining = Math.max(0, quota - used);
+    return {
+      active: true,
+      expired: false,
+      quota,
+      used,
+      remaining,
+      endAt,
+    };
+  }
 
   /**
    * Initialize service balance for a user/entity
@@ -86,12 +190,19 @@ export class BalanceService {
   /**
    * Deduct from service balance with pessimistic locking
    * Prevents race conditions when multiple requests try to deduct simultaneously
+   * Logs to BalanceAdjustment for audit trail
    */
   async deductServiceBalance(
     userId: string,
     entityType: PackageType,
     entityId: string,
     amount: number,
+    options?: {
+      adjustmentType?: AdjustmentType;
+      reason?: string;
+      referenceType?: string;
+      referenceId?: string;
+    },
   ): Promise<ServiceBalance> {
     return this.dataSource.transaction(async (manager) => {
       // Lock the row for update to prevent race conditions
@@ -106,8 +217,10 @@ export class BalanceService {
         );
       }
 
-      if (Number(balance.balance) < amount) {
-        const available = Number(balance.balance).toFixed(2);
+      const balanceBefore = Number(balance.balance);
+
+      if (balanceBefore < amount) {
+        const available = balanceBefore.toFixed(2);
         const required = Number(amount).toFixed(2);
         throw new BadRequestException({
           message: `Insufficient balance. Available: ${available} AZN, Required: ${required} AZN`,
@@ -116,22 +229,46 @@ export class BalanceService {
         });
       }
 
-      balance.balance = Number(balance.balance) - amount;
+      balance.balance = balanceBefore - amount;
       balance.lastUpdated = new Date();
 
-      return manager.save(balance);
+      await manager.save(balance);
+
+      // Create audit trail record
+      await this.createAdjustmentRecord(manager, {
+        userId,
+        entityType,
+        entityId,
+        balanceType: BalanceType.SERVICE,
+        adjustmentType: options?.adjustmentType || AdjustmentType.DEBIT,
+        amount,
+        balanceBefore,
+        balanceAfter: Number(balance.balance),
+        reason: options?.reason,
+        referenceType: options?.referenceType,
+        referenceId: options?.referenceId,
+      });
+
+      return balance;
     });
   }
 
   /**
    * Add to service balance with pessimistic locking
    * Prevents race conditions when multiple requests try to add simultaneously
+   * Logs to BalanceAdjustment for audit trail
    */
   async addServiceBalance(
     userId: string,
     entityType: PackageType,
     entityId: string,
     amount: number,
+    options?: {
+      adjustmentType?: AdjustmentType;
+      reason?: string;
+      referenceType?: string;
+      referenceId?: string;
+    },
   ): Promise<ServiceBalance> {
     return this.dataSource.transaction(async (manager) => {
       // Lock the row for update to prevent race conditions
@@ -139,6 +276,8 @@ export class BalanceService {
         where: { userId, entityType, entityId },
         lock: { mode: 'pessimistic_write' },
       });
+
+      const balanceBefore = balance ? Number(balance.balance) : 0;
 
       if (!balance) {
         // Create new balance if doesn't exist
@@ -154,7 +293,24 @@ export class BalanceService {
         balance.lastUpdated = new Date();
       }
 
-      return manager.save(balance);
+      await manager.save(balance);
+
+      // Create audit trail record
+      await this.createAdjustmentRecord(manager, {
+        userId,
+        entityType,
+        entityId,
+        balanceType: BalanceType.SERVICE,
+        adjustmentType: options?.adjustmentType || AdjustmentType.CREDIT,
+        amount,
+        balanceBefore,
+        balanceAfter: Number(balance.balance),
+        reason: options?.reason,
+        referenceType: options?.referenceType,
+        referenceId: options?.referenceId,
+      });
+
+      return balance;
     });
   }
 
@@ -249,7 +405,15 @@ export class BalanceService {
    * Use listing quota (deduct from quota) with pessimistic locking
    * Prevents race conditions when multiple listings are created simultaneously
    */
-  async useListingQuota(agencyId: string): Promise<ListingBalance> {
+  async useListingQuota(
+    agencyId: string,
+    options?: {
+      userId?: string;
+      reason?: string;
+      referenceType?: string;
+      referenceId?: string;
+    },
+  ): Promise<ListingBalance> {
     return this.dataSource.transaction(async (manager) => {
       // Lock the row for update to prevent race conditions
       const balance = await manager.findOne(ListingBalance, {
@@ -269,22 +433,41 @@ export class BalanceService {
         );
       }
 
+      const usedBefore = balance.used;
       balance.used = balance.used + 1;
       balance.lastUpdated = new Date();
 
-      return manager.save(balance);
+      await manager.save(balance);
+
+      // Create audit trail record if userId is provided
+      if (options?.userId) {
+        await this.createAdjustmentRecord(manager, {
+          userId: options.userId,
+          entityType: 'agency',
+          entityId: agencyId,
+          balanceType: BalanceType.LISTING,
+          adjustmentType: AdjustmentType.DEBIT,
+          amount: 1,
+          balanceBefore: balance.quota - usedBefore,
+          balanceAfter: balance.quota - balance.used,
+          reason: options?.reason || 'Listing published',
+          referenceType: options?.referenceType,
+          referenceId: options?.referenceId,
+        });
+      }
+
+      return balance;
     });
   }
 
   /**
    * Check if agency has available listing quota.
-   * Returns true (unlimited) if no listing balance record exists (no package purchased).
-   * Only enforces quota if a balance record exists with quota > 0.
+   * Returns true only if package quota is available.
    */
   async hasListingQuota(agencyId: string): Promise<boolean> {
     const balance = await this.getListingBalance(agencyId);
-    if (!balance) return true; // No package = no quota limit (unlimited)
-    if (balance.quota === 0) return true; // Quota of 0 means not enforced
+    if (!balance) return false;
+    if (balance.quota === 0) return false;
     return balance.used < balance.quota;
   }
 
@@ -293,7 +476,10 @@ export class BalanceService {
    */
   async getRemainingListingQuota(agencyId: string): Promise<number> {
     const balance = await this.getListingBalance(agencyId);
-    if (!balance) return 0;
+    if (!balance || balance.quota === 0) {
+      const trial = await this.getAgencyTrialQuotaInfo(agencyId);
+      return trial?.active ? trial.remaining : 0;
+    }
     return Math.max(0, balance.quota - balance.used);
   }
 
@@ -316,16 +502,33 @@ export class BalanceService {
   }> {
     const balance = await this.getListingBalance(agencyId);
 
-    // No balance record = no package = unlimited
+    // No balance record or quota == 0 means no active package quota
     if (!balance || balance.quota === 0) {
+      const trial = await this.getAgencyTrialQuotaInfo(agencyId);
+      if (trial?.active) {
+        const percentUsed = trial.quota > 0 ? Math.round((trial.used / trial.quota) * 100) : 0;
+        let warningLevel: 'normal' | 'warning' | 'critical' | 'exhausted' = 'normal';
+        if (percentUsed >= 100) warningLevel = 'exhausted';
+        else if (percentUsed >= 90) warningLevel = 'critical';
+        else if (percentUsed >= 70) warningLevel = 'warning';
+        return {
+          quota: trial.quota,
+          used: trial.used,
+          remaining: trial.remaining,
+          percentUsed,
+          warningLevel,
+          message: 'Trial listing quota',
+          messageAz: 'Sınaq elan limiti',
+        };
+      }
       return {
         quota: 0,
         used: 0,
         remaining: 0,
         percentUsed: 0,
-        warningLevel: 'unlimited',
-        message: 'No listing quota limit',
-        messageAz: 'Elan limiti yoxdur',
+        warningLevel: 'exhausted',
+        message: 'No active listing quota. Package required.',
+        messageAz: 'Aktiv elan limiti yoxdur. Paket tələb olunur.',
       };
     }
 

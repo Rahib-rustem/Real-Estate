@@ -293,7 +293,7 @@ export class PromotionService {
     listingId: string,
     type: PromotionType,
     scheduledStartDate: Date,
-    paymentRef?: string,
+    paymentMethod?: 'service_balance' | 'personal_balance',
   ): Promise<Promotion> {
     const logger = new Logger('PromotionService');
 
@@ -357,7 +357,28 @@ export class PromotionService {
 
     // Resolve payment details and deduct immediately (payment upfront)
     const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(userId, listingId, type);
-    if (!paymentRef && entityType && entityId && this.balanceService) {
+    let paymentRef: string | undefined;
+
+    if (paymentMethod === 'personal_balance') {
+      if (!this.personalAccountService) {
+        throw new BadRequestException('Personal account service not available');
+      }
+      const transaction = await this.personalAccountService.deduct(
+        userId,
+        finalPrice,
+        `Promosiya planlaşdırıldı: ${PROMOTION_PRICING[type].nameAz}`,
+        'listing',
+        listingId,
+      );
+      paymentRef = transaction.id;
+    } else {
+      // Default to service balance if available
+      if (!entityType || !entityId || !this.balanceService) {
+        throw new BadRequestException({
+          message: 'Service balance not available. Use personal balance.',
+          messageAz: 'Xidmət balansı mövcud deyil. Şəxsi hesabdan istifadə edin.',
+        });
+      }
       await this.balanceService.deductServiceBalance(userId, entityType, entityId, finalPrice);
     }
 
@@ -379,6 +400,89 @@ export class PromotionService {
 
     logger.log(`Scheduled promotion ${promotion.id} for listing ${listingId} to start at ${scheduledStartDate}`);
 
+    return promotion;
+  }
+
+  /**
+   * Create a scheduled promotion after external payment succeeds (no balance deduction).
+   */
+  async createScheduledPromotionFromPayment(
+    userId: string,
+    listingId: string,
+    type: PromotionType,
+    scheduledStartDate: Date,
+    paymentRef: string,
+  ): Promise<Promotion> {
+    const logger = new Logger('PromotionService');
+
+    // Validate scheduled date is in the future
+    const now = new Date();
+    if (scheduledStartDate <= now) {
+      throw new BadRequestException({
+        message: 'Scheduled date must be in the future',
+        messageAz: 'Planlaşdırılmış tarix gələcəkdə olmalıdır',
+      });
+    }
+
+    const listing = await this.listingRepository.findOne({ where: { id: listingId } });
+    if (!listing) {
+      throw new BadRequestException('Listing not found');
+    }
+    if (listing.ownerId !== userId) {
+      throw new ForbiddenException('You can only promote your own listings');
+    }
+
+    const existingPromotion = await this.promotionRepository.findOne({
+      where: [
+        {
+          listingId,
+          type,
+          status: PromotionStatus.ACTIVE,
+          endAt: MoreThan(scheduledStartDate),
+        },
+        {
+          listingId,
+          type,
+          status: PromotionStatus.SCHEDULED,
+        },
+      ],
+    });
+
+    if (existingPromotion) {
+      if (existingPromotion.status === PromotionStatus.SCHEDULED) {
+        throw new BadRequestException({
+          message: 'This listing already has a scheduled promotion of this type',
+          messageAz: 'Bu elanın artıq bu növ planlaşdırılmış promosiyası var',
+        });
+      }
+      throw new BadRequestException({
+        message: 'This listing has an active promotion that conflicts with the scheduled date',
+        messageAz: 'Bu elanın planlaşdırılmış tarixlə konflikti olan aktiv promosiyası var',
+      });
+    }
+
+    const pricing = PROMOTION_PRICING[type];
+    const endAt = new Date(scheduledStartDate);
+    endAt.setDate(endAt.getDate() + pricing.durationDays);
+
+    const { finalPrice } = await this.calculatePromotionPrice(userId, listingId, type);
+
+    const promotion = await this.promotionRepository.save({
+      listingId,
+      type,
+      startAt: scheduledStartDate,
+      endAt,
+      status: PromotionStatus.SCHEDULED,
+      paymentRef,
+      meta: {
+        budget: finalPrice,
+        impressions: 0,
+        clicks: 0,
+        scheduledAt: now.toISOString(),
+      },
+    });
+
+    logger.log(`Scheduled promotion ${promotion.id} (paid) for listing ${listingId} to start at ${scheduledStartDate}`);
     return promotion;
   }
 
@@ -924,35 +1028,33 @@ Təşəkkürlər!`,
   }
 
   /**
-   * Increment promotion impressions
+   * Increment promotion impressions (atomic update to prevent race conditions)
    */
   async incrementImpressions(promotionId: string): Promise<void> {
-    const promotion = await this.promotionRepository.findOne({
-      where: { id: promotionId },
-    });
-
-    if (promotion && promotion.meta) {
-      const impressions = (promotion.meta.impressions || 0) + 1;
-      await this.promotionRepository.update(promotionId, {
-        meta: { ...promotion.meta, impressions },
-      });
-    }
+    await this.promotionRepository
+      .createQueryBuilder()
+      .update()
+      .set({
+        meta: () =>
+          `jsonb_set(COALESCE(meta, '{}'), '{impressions}', (COALESCE((meta->>'impressions')::int, 0) + 1)::text::jsonb)`,
+      })
+      .where('id = :id', { id: promotionId })
+      .execute();
   }
 
   /**
-   * Increment promotion clicks
+   * Increment promotion clicks (atomic update to prevent race conditions)
    */
   async incrementClicks(promotionId: string): Promise<void> {
-    const promotion = await this.promotionRepository.findOne({
-      where: { id: promotionId },
-    });
-
-    if (promotion && promotion.meta) {
-      const clicks = (promotion.meta.clicks || 0) + 1;
-      await this.promotionRepository.update(promotionId, {
-        meta: { ...promotion.meta, clicks },
-      });
-    }
+    await this.promotionRepository
+      .createQueryBuilder()
+      .update()
+      .set({
+        meta: () =>
+          `jsonb_set(COALESCE(meta, '{}'), '{clicks}', (COALESCE((meta->>'clicks')::int, 0) + 1)::text::jsonb)`,
+      })
+      .where('id = :id', { id: promotionId })
+      .execute();
   }
 
   /**

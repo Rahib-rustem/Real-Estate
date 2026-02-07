@@ -83,6 +83,27 @@ export class PersonalAccountController {
     );
   }
 
+  @Post('top-up/intent')
+  @ApiOperation({ summary: 'Create payment intent for personal account top-up' })
+  async createTopUpIntent(
+    @CurrentUser() user: Customer,
+    @Body()
+    dto: {
+      amount: number;
+      paymentMethod: PaymentMethod;
+    },
+  ) {
+    const userId = (user as any)?.id;
+    if (!userId) {
+      throw new BadRequestException('User ID is required');
+    }
+    return this.personalAccountService.createTopUpIntent(
+      userId,
+      dto.amount,
+      dto.paymentMethod,
+    );
+  }
+
   @Get('transactions')
   @ApiOperation({ summary: 'Get personal account transactions' })
   @ApiQuery({ name: 'type', required: false, enum: TransactionType })

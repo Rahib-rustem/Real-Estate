@@ -32,6 +32,8 @@ export interface ReceiptData {
 @Injectable()
 export class PersonalAccountService {
   private readonly logger = new Logger(PersonalAccountService.name);
+  private stripe: any = null;
+  private readonly paymentProvider: string;
 
   constructor(
     @InjectRepository(PersonalAccount)
@@ -41,7 +43,30 @@ export class PersonalAccountService {
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
     private readonly dataSource: DataSource,
-  ) {}
+  ) {
+    this.paymentProvider = process.env.PAYMENT_PROVIDER || 'mock';
+    if (this.paymentProvider === 'stripe') {
+      this.initializeStripe();
+    }
+  }
+
+  private async initializeStripe() {
+    const apiKey = process.env.STRIPE_SECRET_KEY;
+    if (!apiKey) {
+      this.logger.error('STRIPE_SECRET_KEY not configured. Personal account payments will use mock mode.');
+      return;
+    }
+
+    try {
+      const Stripe = (await import('stripe')).default;
+      this.stripe = new Stripe(apiKey, {
+        apiVersion: '2025-12-15.clover',
+      });
+      this.logger.log('Stripe initialized for personal account payments');
+    } catch (error) {
+      this.logger.error(`Failed to initialize Stripe: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
 
   /**
    * Get or create personal account for user
@@ -125,6 +150,75 @@ export class PersonalAccountService {
   }
 
   /**
+   * Create a payment intent for a top-up (real payment flow).
+   * Returns transaction + clientSecret for Stripe, or mock secret in dev.
+   */
+  async createTopUpIntent(
+    userId: string,
+    amount: number,
+    paymentMethod: PaymentMethod,
+  ): Promise<{
+    transaction: PersonalAccountTransaction;
+    clientSecret?: string;
+    paymentProvider: string;
+  }> {
+    if (amount <= 0) {
+      throw new BadRequestException('Amount must be greater than 0');
+    }
+
+    if (amount > 10000) {
+      throw new BadRequestException('Maximum top-up amount is 10,000 AZN');
+    }
+
+    const transaction = this.transactionRepository.create({
+      userId,
+      type: TransactionType.TOP_UP,
+      amount,
+      status: TransactionStatus.PENDING,
+      paymentMethod,
+      description: `Şəxsi hesabın balansının artırılması - ${amount} AZN`,
+    });
+
+    const savedTransaction = await this.transactionRepository.save(transaction);
+
+    if (this.paymentProvider === 'stripe' && this.stripe) {
+      try {
+        const paymentIntent = await this.stripe.paymentIntents.create({
+          amount: Math.round(amount * 100),
+          currency: 'azn',
+          metadata: {
+            personalAccountTransactionId: savedTransaction.id,
+            userId,
+            purpose: 'personal_account_topup',
+          },
+          automatic_payment_methods: {
+            enabled: true,
+          },
+        });
+
+        await this.transactionRepository.update(savedTransaction.id, {
+          paymentRef: paymentIntent.id,
+        });
+
+        return {
+          transaction: await this.transactionRepository.findOneBy({ id: savedTransaction.id }),
+          clientSecret: paymentIntent.client_secret || undefined,
+          paymentProvider: this.paymentProvider,
+        };
+      } catch (error) {
+        this.logger.error(`Stripe payment intent creation failed: ${error instanceof Error ? error.message : String(error)}`);
+        throw new BadRequestException('Failed to create payment intent');
+      }
+    }
+
+    return {
+      transaction: savedTransaction,
+      clientSecret: `mock_client_secret_${savedTransaction.id}`,
+      paymentProvider: this.paymentProvider,
+    };
+  }
+
+  /**
    * Complete a transaction (after payment confirmation) with pessimistic locking
    * Prevents double-completion and race conditions
    */
@@ -172,6 +266,29 @@ export class PersonalAccountService {
       await manager.save(account);
 
       return transaction;
+    });
+  }
+
+  /**
+   * Mark a transaction as failed/cancelled (idempotent).
+   */
+  async failTransaction(transactionId: string, status: TransactionStatus = TransactionStatus.FAILED): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const transaction = await manager.findOne(PersonalAccountTransaction, {
+        where: { id: transactionId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!transaction) {
+        throw new NotFoundException(`Transaction ${transactionId} not found`);
+      }
+
+      if (transaction.status === TransactionStatus.COMPLETED) {
+        return;
+      }
+
+      transaction.status = status;
+      await manager.save(transaction);
     });
   }
 

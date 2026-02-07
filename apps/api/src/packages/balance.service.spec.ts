@@ -591,15 +591,15 @@ describe('BalanceService', () => {
   });
 
   describe('hasListingQuota', () => {
-    it('should return true when no balance exists (unlimited)', async () => {
+    it('should return false when no balance exists', async () => {
       listingBalanceRepository.findOne.mockResolvedValue(null);
 
       const result = await service.hasListingQuota(agencyId);
 
-      expect(result).toBe(true);
+      expect(result).toBe(false);
     });
 
-    it('should return true when quota is 0 (not enforced)', async () => {
+    it('should return false when quota is 0', async () => {
       const mockBalance = {
         id: 'listing-balance-1',
         agencyId,
@@ -610,7 +610,7 @@ describe('BalanceService', () => {
 
       const result = await service.hasListingQuota(agencyId);
 
-      expect(result).toBe(true);
+      expect(result).toBe(false);
     });
 
     it('should return true when quota available', async () => {

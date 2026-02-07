@@ -29,4 +29,5 @@ export { HomeIcon } from './HomeIcon';
 export { ArrowLeftIcon } from './ArrowLeftIcon';
 export { BellIcon } from './BellIcon';
 export { UsersIcon } from './UsersIcon';
+export { ClockIcon } from './ClockIcon';
 

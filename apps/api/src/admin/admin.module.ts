@@ -35,9 +35,13 @@ import {
   ServiceBalance,
   ListingBalance,
   Agency,
+  ResidentialComplex,
+  UserPackage,
   Media,
   AdminSetting,
   TaxonomyItem,
+  PersonalAccountTransaction,
+  PaymentWebhookEvent,
 } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
 import { NotificationModule } from '../notifications/notification.module';
@@ -55,6 +59,8 @@ import { UsersAdminService } from './services/users-admin.service';
 import { UsersAdminController } from './controllers/users-admin.controller';
 import { PromotionsAdminService } from './services/promotions-admin.service';
 import { PromotionsAdminController } from './controllers/promotions-admin.controller';
+import { PaymentsAdminController } from './controllers/payments-admin.controller';
+import { PaymentsAdminService } from './services/payments-admin.service';
 import { NotificationsAdminController } from './controllers/notifications-admin.controller';
 import { ListingsAdminController } from './controllers/listings-admin.controller';
 import { SettingsAdminController } from './controllers/settings-admin.controller';
@@ -63,6 +69,8 @@ import { BalanceAdminController } from './controllers/balance-admin.controller';
 import { BalanceAdminService } from './services/balance-admin.service';
 import { SettingsAdminService } from './services/settings-admin.service';
 import { TaxonomyAdminService } from './services/taxonomy-admin.service';
+import { TrialsAdminController } from './controllers/trials-admin.controller';
+import { TrialsAdminService } from './services/trials-admin.service';
 
 @Module({
   imports: [
@@ -100,6 +108,10 @@ import { TaxonomyAdminService } from './services/taxonomy-admin.service';
       Media,
       AdminSetting,
       TaxonomyItem,
+      PersonalAccountTransaction,
+      PaymentWebhookEvent,
+      ResidentialComplex,
+      UserPackage,
     ]),
     forwardRef(() => ListingsModule),
     NotificationModule,
@@ -114,11 +126,13 @@ import { TaxonomyAdminService } from './services/taxonomy-admin.service';
     PublicCmsController,
     UsersAdminController,
     PromotionsAdminController,
+    PaymentsAdminController,
     NotificationsAdminController,
     ListingsAdminController,
     SettingsAdminController,
     TaxonomyAdminController,
     BalanceAdminController,
+    TrialsAdminController,
   ],
   providers: [
     AdminService,
@@ -131,6 +145,8 @@ import { TaxonomyAdminService } from './services/taxonomy-admin.service';
     SettingsAdminService,
     TaxonomyAdminService,
     BalanceAdminService,
+    PaymentsAdminService,
+    TrialsAdminService,
     AdminGuard,
     PermissionGuard,
   ],

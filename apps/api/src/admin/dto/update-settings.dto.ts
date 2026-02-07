@@ -1,10 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsObject } from 'class-validator';
+import { IsObject, IsOptional } from 'class-validator';
 
 export class UpdateSettingsDto {
   @ApiProperty()
   @IsObject()
   general: Record<string, any>;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsObject()
+  business?: Record<string, any>;
 
   @ApiProperty()
   @IsObject()

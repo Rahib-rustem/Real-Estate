@@ -13,6 +13,7 @@ import {
   ActorType,
   EntityStatus,
 } from '@apartments/database';
+import { ListingStatus } from '@apartments/shared';
 import { AuditLogService } from '../audit/audit-log.service';
 import { CustomerNotificationService } from '../notifications/customer-notification.service';
 import { Request } from 'express';
@@ -720,6 +721,58 @@ export class AgenciesService {
       listingCount: parseInt(agency.listingCount, 10),
       memberCount: parseInt(agency.memberCount, 10),
     }));
+  }
+
+  async getAgencyTrialInfo(agencyId: string): Promise<{
+    trialActive: boolean;
+    trialExpired: boolean;
+    trialStarted: boolean;
+    trialStartAt?: Date;
+    trialEndAt?: Date;
+    trialListingQuota?: number;
+  } | null> {
+    const agency = await this.agenciesRepository.findOne({ where: { id: agencyId } });
+    if (!agency) return null;
+
+    const now = new Date();
+    const hasTrial = !!agency.trialStartAt && !!agency.trialEndAt;
+    if (!hasTrial) {
+      return {
+        trialActive: false,
+        trialExpired: false,
+        trialStarted: false,
+      };
+    }
+
+    const expired = agency.trialEndAt!.getTime() < now.getTime();
+    return {
+      trialActive: !expired && agency.trialIsActive === true,
+      trialExpired: expired,
+      trialStarted: true,
+      trialStartAt: agency.trialStartAt || undefined,
+      trialEndAt: agency.trialEndAt || undefined,
+      trialListingQuota: agency.trialListingQuota || undefined,
+    };
+  }
+
+  async getAgencyActiveListingCount(agencyId: string): Promise<number> {
+    const statuses = [
+      ListingStatus.PENDING,
+      ListingStatus.APPROVED,
+      ListingStatus.PUBLISHED,
+      ListingStatus.PAYMENT_PENDING,
+    ];
+    const rows = await this.agenciesRepository.manager.query(
+      `
+      SELECT COUNT(DISTINCT l.id) as "listingCount"
+      FROM agency_members m
+      LEFT JOIN listings l ON m.customer_id = l.owner_id AND l.status = ANY($2)
+      WHERE m.agency_id = $1 AND m.is_active = true
+    `,
+      [agencyId, statuses],
+    );
+    const count = rows?.[0]?.listingCount;
+    return Number.isFinite(Number(count)) ? Number(count) : 0;
   }
 
   // ============================================

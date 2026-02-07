@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getPromotionAnalytics, getAllPromotions, PromotionAnalytics, PromotionWithListing } from '../../../lib/api';
+import { getPromotionAnalytics, getPromotionAggregateStats, PromotionAnalytics } from '../../../lib/api';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { Card, EmptyState, Skeleton, Button, RefreshIcon } from '../../../shared/components';
 import { StatCard } from './StatCard';
@@ -83,7 +83,13 @@ function DonutChart({ data, size = 160 }: { data: { label: string; value: number
 export function PromotionAnalyticsTab() {
   const { t } = useI18n();
   const [analytics, setAnalytics] = useState<PromotionAnalytics | null>(null);
-  const [recentPromotions, setRecentPromotions] = useState<PromotionWithListing[]>([]);
+  const [aggregateStats, setAggregateStats] = useState<{
+    statusCounts: Record<string, number>;
+    typeCounts: Record<string, number>;
+    totalImpressions: number;
+    totalClicks: number;
+    totalPromotions: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -93,12 +99,12 @@ export function PromotionAnalyticsTab() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [analyticsData, promotionsData] = await Promise.all([
+      const [analyticsData, aggregateData] = await Promise.all([
         getPromotionAnalytics(),
-        getAllPromotions({ limit: 100 }),
+        getPromotionAggregateStats(),
       ]);
       setAnalytics(analyticsData);
-      setRecentPromotions(promotionsData.data);
+      setAggregateStats(aggregateData);
     } catch (error) {
       console.error('Error fetching analytics:', error);
     } finally {
@@ -108,33 +114,20 @@ export function PromotionAnalyticsTab() {
 
   // Calculate additional stats
   const extendedStats = useMemo(() => {
-    if (!recentPromotions.length) return null;
+    if (!aggregateStats) return null;
 
-    // Status distribution
-    const statusCounts = recentPromotions.reduce((acc, p) => {
-      acc[p.status] = (acc[p.status] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-
-    // Type distribution
-    const typeCounts = recentPromotions.reduce((acc, p) => {
-      acc[p.type] = (acc[p.type] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-
-    // Calculate total impressions and clicks
-    const totalImpressions = recentPromotions.reduce((sum, p) => sum + (p.meta?.impressions || 0), 0);
-    const totalClicks = recentPromotions.reduce((sum, p) => sum + (p.meta?.clicks || 0), 0);
+    const totalImpressions = aggregateStats.totalImpressions || 0;
+    const totalClicks = aggregateStats.totalClicks || 0;
     const avgCTR = totalImpressions > 0 ? (totalClicks / totalImpressions * 100).toFixed(2) : '0.00';
 
     return {
-      statusCounts,
-      typeCounts,
+      statusCounts: aggregateStats.statusCounts,
+      typeCounts: aggregateStats.typeCounts,
       totalImpressions,
       totalClicks,
       avgCTR,
     };
-  }, [recentPromotions]);
+  }, [aggregateStats]);
 
   const typeColors: Record<string, string> = {
     highlight: '#f59e0b',

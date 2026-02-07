@@ -472,14 +472,24 @@ export class ListingsController {
       listingId: string;
       type: PromotionType;
       scheduledStartDate: string; // ISO date string
+      paymentMethod?: 'service_balance' | 'personal_balance' | 'bank_card';
     },
   ) {
     const startDate = new Date(body.scheduledStartDate);
+    if (body.paymentMethod === 'bank_card') {
+      return this.paymentService.createScheduledPromotionPaymentIntent(
+        user.id,
+        body.listingId,
+        body.type,
+        startDate,
+      );
+    }
     return this.promotionService.createScheduledPromotion(
       user.id,
       body.listingId,
       body.type,
       startDate,
+      body.paymentMethod,
     );
   }
 

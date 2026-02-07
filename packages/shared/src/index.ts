@@ -562,6 +562,8 @@ export enum TransactionStatus {
   COMPLETED = 'completed',
   FAILED = 'failed',
   REFUNDED = 'refunded',
+  DISPUTED = 'disputed',
+  CANCELLED = 'cancelled',
 }
 
 export interface Transaction {

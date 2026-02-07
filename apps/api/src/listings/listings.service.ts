@@ -9,7 +9,7 @@ import {
 import { SanitizeService } from '../common/sanitization/sanitize.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { Listing, Address, Media, Customer, AdminUser, MetroStation, Landmark } from '@apartments/database';
+import { Listing, Address, Media, Customer, AdminUser, MetroStation, Landmark, PackageType } from '@apartments/database';
 import { AgenciesService } from '../agencies/agencies.service';
 import { AdminService } from '../admin/admin.service';
 import {
@@ -38,6 +38,7 @@ import { AuditLogService } from '../audit/audit-log.service';
 import { AuditModule as AuditModuleEnum, AuditAction, ActorType } from '@apartments/database';
 import { BalanceService } from '../packages/balance.service';
 import { PersonalAccountService } from '../packages/personal-account.service';
+import { UserPackageService } from '../packages/user-package.service';
 import { Request } from 'express';
 
 // Listing payment configuration (matching bina.az)
@@ -87,6 +88,8 @@ export class ListingsService {
     private readonly balanceService: BalanceService,
     private readonly redisService: RedisService,
     private readonly personalAccountService: PersonalAccountService,
+    @Inject(forwardRef(() => UserPackageService))
+    private readonly userPackageService: UserPackageService,
   ) {}
 
   /**
@@ -199,13 +202,41 @@ export class ListingsService {
     // STEP 1.5: Check listing payment (bina.az model)
     // Priority: 1. Agency package quota, 2. Free listing, 3. Personal account balance
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
-    let paymentMethod: 'agency_package' | 'free' | 'personal_balance' | null = null;
+    let paymentMethod: 'agency_package' | 'trial' | 'free' | 'personal_balance' | null = null;
 
     if (userAgency) {
-      // Check agency listing quota first
-      const hasQuota = await this.balanceService.hasListingQuota(userAgency.id);
-      if (hasQuota) {
+      const listingBalance = await this.balanceService.getListingBalance(userAgency.id);
+      const hasPackageQuota = !!listingBalance && listingBalance.quota > 0 && listingBalance.used < listingBalance.quota;
+      const hasActivePackage = !!listingBalance && listingBalance.quota > 0;
+
+      if (hasPackageQuota) {
         paymentMethod = 'agency_package';
+      } else {
+        const trialInfo = await this.agenciesService.getAgencyTrialInfo(userAgency.id);
+        if (trialInfo?.trialExpired && !hasActivePackage) {
+          throw new ForbiddenException({
+            message: 'Agency trial expired. Please purchase a package to create new listings.',
+            messageAz: 'Agentlik sınaq müddəti bitib. Yeni elan yaratmaq üçün paket alın.',
+          });
+        }
+
+        if (trialInfo?.trialStarted === false && !hasActivePackage) {
+          throw new ForbiddenException({
+            message: 'Agency trial has not started. Publish your agency page to begin the trial.',
+            messageAz: 'Agentlik sınaq müddəti başlamayıb. Sınağı başlatmaq üçün agentlik səhifəsini dərc edin.',
+          });
+        }
+
+        if (trialInfo?.trialActive && trialInfo.trialListingQuota) {
+          const used = await this.agenciesService.getAgencyActiveListingCount(userAgency.id);
+          if (used >= trialInfo.trialListingQuota) {
+            throw new ForbiddenException({
+              message: 'Agency trial listing limit reached. Please purchase a package to continue.',
+              messageAz: 'Agentlik sınaq elan limiti bitib. Davam etmək üçün paket alın.',
+            });
+          }
+          paymentMethod = 'trial';
+        }
       }
     }
 
@@ -446,6 +477,45 @@ export class ListingsService {
       }
     }
 
+    const resolvedComplexId = dto.residentialComplexId || detectedKompleksId || null;
+
+    if (resolvedComplexId) {
+      const complex = await this.residentialComplexesService.getById(resolvedComplexId);
+      if (complex?.ownerId === userId) {
+        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(resolvedComplexId);
+        const activePackage = await this.userPackageService.getActivePackage(
+          userId,
+          PackageType.RESIDENTIAL_COMPLEX,
+          resolvedComplexId,
+        );
+
+        if (trialInfo?.trialExpired && !activePackage) {
+          throw new ForbiddenException({
+            message: 'Residential complex trial expired. Please purchase a package to create new listings.',
+            messageAz: 'Kompleks sınaq müddəti bitib. Yeni elan yaratmaq üçün paket alın.',
+          });
+        }
+
+        if (trialInfo?.trialStarted === false && !activePackage) {
+          throw new ForbiddenException({
+            message: 'Residential complex trial has not started. Publish your brand page to begin the trial.',
+            messageAz: 'Kompleks sınaq müddəti başlamayıb. Sınağı başlatmaq üçün səhifəni dərc edin.',
+          });
+        }
+
+        if (!paymentMethod && trialInfo?.trialActive && trialInfo.trialListingQuota) {
+          const used = await this.residentialComplexesService.getComplexActiveListingCount(resolvedComplexId);
+          if (used >= trialInfo.trialListingQuota) {
+            throw new ForbiddenException({
+              message: 'Residential complex trial listing limit reached. Please purchase a package to continue.',
+              messageAz: 'Kompleks sınaq elan limiti bitib. Davam etmək üçün paket alın.',
+            });
+          }
+          paymentMethod = 'trial';
+        }
+      }
+    }
+
     // Create listing with validation data
     const listingData: any = {
       ownerId: userId,
@@ -464,7 +534,7 @@ export class ListingsService {
       rejectionReason,
       flaggedForReview: validationResult.warnings.length > 0,
       // Use explicitly provided kompleks ID, or auto-detected one, or null
-      residentialComplexId: dto.residentialComplexId || detectedKompleksId || null,
+      residentialComplexId: resolvedComplexId,
     };
 
     // Add property details if any
@@ -493,7 +563,9 @@ export class ListingsService {
     // Process payment only when listing is auto-approved (PUBLISHED). PENDING listings pay at approval time.
     if (listingStatus === ListingStatus.PUBLISHED && paymentMethod) {
       try {
-        if (paymentMethod === 'agency_package' && userAgency) {
+        if (paymentMethod === 'trial') {
+          console.log(`✅ Trial listing created for listing ${savedListing.id}`);
+        } else if (paymentMethod === 'agency_package' && userAgency) {
           await this.balanceService.useListingQuota(userAgency.id);
           console.log(`✅ Used agency listing quota for listing ${savedListing.id}`);
         } else if (paymentMethod === 'free') {
@@ -845,12 +917,42 @@ export class ListingsService {
 
     const userId = listing.ownerId;
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
-    let paymentMethod: 'agency_package' | 'free' | 'personal_balance' | null = null;
+    let paymentMethod: 'agency_package' | 'trial' | 'free' | 'personal_balance' | null = null;
 
     if (userAgency) {
-      const hasQuota = await this.balanceService.hasListingQuota(userAgency.id);
-      if (hasQuota) paymentMethod = 'agency_package';
+      const listingBalance = await this.balanceService.getListingBalance(userAgency.id);
+      const hasPackageQuota = !!listingBalance && listingBalance.quota > 0 && listingBalance.used < listingBalance.quota;
+      const hasActivePackage = !!listingBalance && listingBalance.quota > 0;
+      if (hasPackageQuota) {
+        paymentMethod = 'agency_package';
+      } else {
+        const trialInfo = await this.agenciesService.getAgencyTrialInfo(userAgency.id);
+        const trialWindowValid = trialInfo?.trialEndAt && listing.createdAt <= trialInfo.trialEndAt;
+        if ((trialInfo?.trialActive || trialWindowValid) && trialInfo?.trialListingQuota) {
+          paymentMethod = 'trial';
+        } else if (trialInfo?.trialExpired && !hasActivePackage) {
+          paymentMethod = null;
+        }
+      }
     }
+    if (!paymentMethod && listing.residentialComplexId) {
+      const complex = await this.residentialComplexesService.getById(listing.residentialComplexId);
+      if (complex?.ownerId === userId) {
+        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(listing.residentialComplexId);
+        const activePackage = await this.userPackageService.getActivePackage(
+          userId,
+          PackageType.RESIDENTIAL_COMPLEX,
+          listing.residentialComplexId,
+        );
+        const trialWindowValid = trialInfo?.trialEndAt && listing.createdAt <= trialInfo.trialEndAt;
+        if ((trialInfo?.trialActive || trialWindowValid) && trialInfo?.trialListingQuota) {
+          paymentMethod = 'trial';
+        } else if (trialInfo?.trialExpired && !activePackage) {
+          paymentMethod = null;
+        }
+      }
+    }
+
     if (!paymentMethod) {
       const customer = await this.customersRepository.findOne({ where: { id: userId } });
       if (customer) {
@@ -865,7 +967,9 @@ export class ListingsService {
 
     if (paymentMethod) {
       try {
-        if (paymentMethod === 'agency_package' && userAgency) {
+        if (paymentMethod === 'trial') {
+          // No payment required for trial listings
+        } else if (paymentMethod === 'agency_package' && userAgency) {
           await this.balanceService.useListingQuota(userAgency.id);
         } else if (paymentMethod === 'free') {
           await this.customersRepository.update(userId, { lastFreeListingAt: new Date() });

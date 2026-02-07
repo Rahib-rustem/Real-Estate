@@ -16,6 +16,7 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
 import { PromotionType, PromotionStatus } from '@apartments/shared';
+import { UpdatePromotionPricingDto } from '../dto/update-promotion-pricing.dto';
 
 @Controller('admin/promotions')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
@@ -67,6 +68,19 @@ export class PromotionsAdminController {
   }
 
   /**
+   * GET /admin/promotions/analytics/aggregate
+   * Get aggregate stats for promotions (status/type counts + impressions/clicks)
+   */
+  @Get('analytics/aggregate')
+  @RequirePermission('promotions.read')
+  async getAggregateAnalytics(@Query('startDate') startDate?: string, @Query('endDate') endDate?: string) {
+    return this.promotionsAdminService.getPromotionAggregateStats(
+      startDate ? new Date(startDate) : undefined,
+      endDate ? new Date(endDate) : undefined,
+    );
+  }
+
+  /**
    * GET /admin/promotions/pricing
    * Get all promotion pricing configuration
    */
@@ -84,22 +98,7 @@ export class PromotionsAdminController {
   @RequirePermission('promotions.write')
   async updatePromotionPricing(
     @Param('type') type: PromotionType,
-    @Body()
-    pricing: {
-      price?: number;
-      durationDays?: number;
-      nameAz?: string;
-      nameRu?: string;
-      nameEn?: string;
-      descriptionAz?: string;
-      descriptionRu?: string;
-      descriptionEn?: string;
-      displayOrder?: number;
-      badgeColor?: string;
-      isActive?: boolean;
-      discountPercent?: number;
-      minQuantityForDiscount?: number;
-    },
+    @Body() pricing: UpdatePromotionPricingDto,
     @Request() req,
   ) {
     return this.promotionsAdminService.updatePromotionPricing(type, pricing, req.user.id);

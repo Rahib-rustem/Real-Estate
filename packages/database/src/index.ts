@@ -47,6 +47,7 @@ export * from './entities/listing-balance.entity';
 export * from './entities/personal-account.entity';
 export * from './entities/business-application.entity';
 export * from './entities/customer-notification.entity';
+export * from './entities/payment-webhook-event.entity';
 
 // Export enums explicitly
 export { PackageType, PackageTier } from './entities/package.entity';
@@ -77,3 +78,4 @@ export { BusinessApplicationStatus, BusinessServiceType, EntityStatus, BusinessA
 export { CustomerNotificationType, CustomerNotificationCategory, CustomerNotificationPriority, CustomerNotification } from './entities/customer-notification.entity';
 export { PromotionPricing } from './entities/promotion-pricing.entity';
 export { BalanceType, AdjustmentType, BalanceAdjustment } from './entities/balance-adjustment.entity';
+export { PaymentWebhookEvent } from './entities/payment-webhook-event.entity';

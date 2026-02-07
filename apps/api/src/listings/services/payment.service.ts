@@ -136,13 +136,79 @@ export class PaymentService {
   }
 
   /**
+   * Create a payment intent for a scheduled promotion
+   */
+  async createScheduledPromotionPaymentIntent(
+    userId: string,
+    listingId: string,
+    promotionType: PromotionType,
+    scheduledStartDate: Date,
+  ): Promise<PaymentIntentResponse> {
+    const { finalPrice } = await this.promotionService.calculatePromotionPrice(userId, listingId, promotionType);
+
+    const transaction = await this.transactionRepository.save({
+      userId,
+      listingId,
+      type: TransactionType.PROMOTION_PURCHASE,
+      amount: finalPrice,
+      currency: 'AZN',
+      status: TransactionStatus.PENDING,
+      paymentProvider: this.paymentProvider,
+    });
+
+    if (this.paymentProvider === 'stripe' && this.stripe) {
+      try {
+        const paymentIntent = await this.stripe.paymentIntents.create({
+          amount: Math.round(finalPrice * 100),
+          currency: 'azn',
+          metadata: {
+            transactionId: transaction.id,
+            userId,
+            listingId,
+            promotionType,
+            scheduledStartDate: scheduledStartDate.toISOString(),
+            isScheduled: 'true',
+          },
+          automatic_payment_methods: {
+            enabled: true,
+          },
+        });
+
+        await this.transactionRepository.update(transaction.id, {
+          paymentIntentId: paymentIntent.id,
+        });
+
+        return {
+          transactionId: transaction.id,
+          amount: finalPrice,
+          currency: 'AZN',
+          status: TransactionStatus.PENDING,
+          clientSecret: paymentIntent.client_secret,
+        };
+      } catch (error) {
+        this.logger.error(`Stripe payment intent creation failed: ${error instanceof Error ? error.message : String(error)}`);
+        throw new BadRequestException('Failed to create payment intent');
+      }
+    }
+
+    this.logger.warn(`Payment provider: ${this.paymentProvider} - Using mock payment`);
+    return {
+      transactionId: transaction.id,
+      amount: finalPrice,
+      currency: 'AZN',
+      status: TransactionStatus.PENDING,
+      clientSecret: `mock_client_secret_${transaction.id}`,
+    };
+  }
+
+  /**
    * Handle payment success webhook
    */
   async handlePaymentSuccess(
     paymentIntentId: string,
     metadata: Record<string, any>,
   ): Promise<void> {
-    const { transactionId, userId, listingId, promotionType } = metadata;
+    const { transactionId, userId, listingId, promotionType, scheduledStartDate, isScheduled } = metadata;
 
     // Update transaction status
     await this.transactionRepository.update(transactionId, {
@@ -151,13 +217,23 @@ export class PaymentService {
       paymentIntentId,
     });
 
-    // Create promotion
-    await this.promotionService.createPromotion(
-      userId,
-      listingId,
-      promotionType as PromotionType,
-      paymentIntentId,
-    );
+    // Create promotion (scheduled or immediate)
+    if (isScheduled === 'true' && scheduledStartDate) {
+      await this.promotionService.createScheduledPromotionFromPayment(
+        userId,
+        listingId,
+        promotionType as PromotionType,
+        new Date(scheduledStartDate),
+        paymentIntentId,
+      );
+    } else {
+      await this.promotionService.createPromotion(
+        userId,
+        listingId,
+        promotionType as PromotionType,
+        paymentIntentId,
+      );
+    }
 
     // Get transaction for notification
     const transaction = await this.transactionRepository.findOne({

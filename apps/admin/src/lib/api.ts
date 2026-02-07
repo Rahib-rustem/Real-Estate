@@ -1501,6 +1501,12 @@ export interface AdminSettingsPayload {
     maintenanceMode: boolean;
     allowRegistrations: boolean;
   };
+  business: {
+    trialEnabled: boolean;
+    trialDurationDays: number;
+    trialAgencyListingQuota: number;
+    trialComplexListingQuota: number;
+  };
   branding: {
     logo: string[];
     favicon: string[];
@@ -1928,6 +1934,23 @@ export async function getPromotionAnalytics(): Promise<PromotionAnalytics> {
   return response.data;
 }
 
+export async function getPromotionAggregateStats(params?: { startDate?: string; endDate?: string }): Promise<{
+  statusCounts: Record<string, number>;
+  typeCounts: Record<string, number>;
+  totalImpressions: number;
+  totalClicks: number;
+  totalPromotions: number;
+}> {
+  const response = await cachedGet<{
+    statusCounts: Record<string, number>;
+    typeCounts: Record<string, number>;
+    totalImpressions: number;
+    totalClicks: number;
+    totalPromotions: number;
+  }>('/admin/promotions/analytics/aggregate', { params });
+  return response.data;
+}
+
 export async function getPromotionPricing(): Promise<PromotionPricing[]> {
   const response = await cachedGet<PromotionPricing[]>('/admin/promotions/pricing');
   return response.data;
@@ -1972,6 +1995,52 @@ export async function refundPromotion(
   });
   invalidateCache('/admin/promotions');
   invalidateCache('/admin/balances');
+  return response.data;
+}
+
+export async function extendPromotion(
+  promotionId: string,
+  additionalDays: number,
+): Promise<PromotionWithListing> {
+  const response = await api.post(`/admin/promotions/${promotionId}/extend`, {
+    additionalDays,
+  });
+  invalidateCache('/admin/promotions');
+  return response.data;
+}
+
+export async function renewPromotion(
+  promotionId: string,
+  durationDays: number,
+): Promise<PromotionWithListing> {
+  const response = await api.post(`/admin/promotions/${promotionId}/renew`, {
+    durationDays,
+  });
+  invalidateCache('/admin/promotions');
+  return response.data;
+}
+
+export async function createFreePromotion(
+  listingId: string,
+  type: 'highlight' | 'featured' | 'top_placement',
+  durationDays: number,
+): Promise<PromotionWithListing> {
+  const response = await api.post('/admin/promotions/create-free', {
+    listingId,
+    type,
+    durationDays,
+  });
+  invalidateCache('/admin/promotions');
+  return response.data;
+}
+
+export async function bulkDeactivatePromotions(
+  promotionIds: string[],
+): Promise<{ deactivated: number; failed: number }> {
+  const response = await api.post('/admin/promotions/bulk-deactivate', {
+    promotionIds,
+  });
+  invalidateCache('/admin/promotions');
   return response.data;
 }
 
@@ -2725,5 +2794,250 @@ export async function getBalanceAdjustments(filters?: {
   if (filters?.limit) params.limit = filters.limit.toString();
 
   const response = await cachedGet<{ data: BalanceAdjustment[]; total: number }>('/admin/balances/adjustments', { params });
+  return response.data;
+}
+
+// ===== Personal Account (Admin) =====
+
+export interface PersonalAccountTransaction {
+  id: string;
+  userId: string;
+  type: 'top_up' | 'purchase' | 'refund';
+  amount: number | string;
+  status: 'pending' | 'completed' | 'failed' | 'cancelled';
+  paymentMethod?: 'bank_card' | 'terminal' | 'portmanat';
+  paymentRef?: string;
+  description?: string;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentIntentRecord {
+  id: string;
+  userId: string;
+  provider: string | null;
+  paymentIntentId?: string | null;
+  status: string;
+  amount: number | string;
+  currency: string;
+  purpose: 'promotion_purchase' | 'personal_account_topup';
+  relatedId?: string | null;
+  createdAt: string;
+  source: 'transactions' | 'personal_account';
+}
+
+export interface PaymentWebhookEvent {
+  id: string;
+  provider: string;
+  eventId: string;
+  eventType: string;
+  status: 'received' | 'processed' | 'failed';
+  error?: string | null;
+  createdAt: string;
+  processedAt?: string | null;
+}
+
+export async function getAdminPersonalAccountTransactions(filters?: {
+  userId?: string;
+  type?: 'top_up' | 'purchase' | 'refund';
+  status?: 'pending' | 'completed' | 'failed' | 'cancelled';
+  page?: number;
+  limit?: number;
+}): Promise<{ data: PersonalAccountTransaction[]; total: number }> {
+  const limit = filters?.limit ?? 20;
+  const page = filters?.page ?? 1;
+  const offset = (page - 1) * limit;
+  const params: Record<string, string> = {
+    limit: limit.toString(),
+    offset: offset.toString(),
+  };
+  if (filters?.userId) params.userId = filters.userId;
+  if (filters?.type) params.type = filters.type;
+  if (filters?.status) params.status = filters.status;
+
+  const response = await cachedGet<{ transactions: PersonalAccountTransaction[]; total: number }>(
+    '/admin/personal-accounts/transactions',
+    { params }
+  );
+  return { data: response.data.transactions || [], total: response.data.total || 0 };
+}
+
+export async function getAdminPersonalAccountStats(): Promise<{
+  totalTopUps: number;
+  totalPurchases: number;
+  totalRefunds: number;
+  pendingTransactions: number;
+}> {
+  const response = await cachedGet<{
+    totalTopUps: number;
+    totalPurchases: number;
+    totalRefunds: number;
+    pendingTransactions: number;
+  }>('/admin/personal-accounts/stats');
+  return response.data;
+}
+
+export async function adminIssuePersonalAccountRefund(data: {
+  userId: string;
+  amount: number;
+  reason: string;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+}): Promise<{ message: string; transaction: PersonalAccountTransaction }> {
+  const response = await api.post('/admin/personal-accounts/refund', data);
+  return response.data;
+}
+
+// ===== Payments (Admin) =====
+
+export async function getPaymentIntents(filters?: {
+  page?: number;
+  limit?: number;
+  provider?: string;
+  status?: string;
+  purpose?: 'promotion_purchase' | 'personal_account_topup';
+  userId?: string;
+  paymentIntentId?: string;
+}): Promise<{ data: PaymentIntentRecord[]; total: number; page: number; limit: number; totalPages: number }> {
+  const params: Record<string, string> = {};
+  if (filters?.page) params.page = filters.page.toString();
+  if (filters?.limit) params.limit = filters.limit.toString();
+  if (filters?.provider) params.provider = filters.provider;
+  if (filters?.status) params.status = filters.status;
+  if (filters?.purpose) params.purpose = filters.purpose;
+  if (filters?.userId) params.userId = filters.userId;
+  if (filters?.paymentIntentId) params.paymentIntentId = filters.paymentIntentId;
+  const response = await cachedGet<{ data: PaymentIntentRecord[]; total: number; page: number; limit: number; totalPages: number }>(
+    '/admin/payments/intents',
+    { params }
+  );
+  return response.data;
+}
+
+export async function getPaymentWebhookEvents(filters?: {
+  page?: number;
+  limit?: number;
+  provider?: string;
+  status?: string;
+  eventType?: string;
+  eventId?: string;
+  paymentIntentId?: string;
+}): Promise<{ data: PaymentWebhookEvent[]; total: number; page: number; limit: number; totalPages: number }> {
+  const params: Record<string, string> = {};
+  if (filters?.page) params.page = filters.page.toString();
+  if (filters?.limit) params.limit = filters.limit.toString();
+  if (filters?.provider) params.provider = filters.provider;
+  if (filters?.status) params.status = filters.status;
+  if (filters?.eventType) params.eventType = filters.eventType;
+  if (filters?.eventId) params.eventId = filters.eventId;
+  if (filters?.paymentIntentId) params.paymentIntentId = filters.paymentIntentId;
+  const response = await cachedGet<{ data: PaymentWebhookEvent[]; total: number; page: number; limit: number; totalPages: number }>(
+    '/admin/payments/webhooks',
+    { params }
+  );
+  return response.data;
+}
+
+export async function replayPaymentWebhookEvent(id: string): Promise<{ success: boolean }> {
+  const response = await api.post(`/admin/payments/webhooks/${id}/replay`);
+  return response.data;
+}
+
+// Trial Management
+export interface TrialEntity {
+  id: string;
+  name: string;
+  type: 'agency' | 'residential_complex';
+  trialStartAt: string | null;
+  trialEndAt: string | null;
+  trialListingQuota: number | null;
+  trialIsActive: boolean;
+  trialStatus: 'not_started' | 'active' | 'expired' | 'converted';
+  daysRemaining: number | null;
+  usedListings: number;
+  hasActivePackage: boolean;
+  entityStatus: string;
+  createdAt: string;
+}
+
+export interface TrialStats {
+  totalTrials: number;
+  activeTrials: number;
+  expiredTrials: number;
+  convertedTrials: number;
+  notStartedTrials: number;
+  conversionRate: number;
+  avgTrialDuration: number;
+  expiringIn3Days: number;
+}
+
+export async function getAllTrials(filters?: {
+  type?: 'agency' | 'residential_complex';
+  status?: 'not_started' | 'active' | 'expired' | 'converted';
+  page?: number;
+  limit?: number;
+}): Promise<{ data: TrialEntity[]; total: number; page: number; limit: number }> {
+  const params: Record<string, string> = {};
+  if (filters?.type) params.type = filters.type;
+  if (filters?.status) params.status = filters.status;
+  if (filters?.page) params.page = filters.page.toString();
+  if (filters?.limit) params.limit = filters.limit.toString();
+  const response = await cachedGet<{ data: TrialEntity[]; total: number; page: number; limit: number }>(
+    '/admin/trials',
+    { params },
+  );
+  return response.data;
+}
+
+export async function getTrialStats(): Promise<TrialStats> {
+  const response = await cachedGet<TrialStats>('/admin/trials/stats');
+  return response.data;
+}
+
+export async function extendTrial(
+  entityId: string,
+  entityType: 'agency' | 'residential_complex',
+  additionalDays: number,
+  reason: string,
+): Promise<unknown> {
+  invalidateCache('/admin/trials');
+  const response = await api.post(`/admin/trials/${entityId}/extend`, {
+    entityType,
+    additionalDays,
+    reason,
+  });
+  return response.data;
+}
+
+export async function addTrialQuota(
+  entityId: string,
+  entityType: 'agency' | 'residential_complex',
+  additionalQuota: number,
+  reason: string,
+): Promise<unknown> {
+  invalidateCache('/admin/trials');
+  const response = await api.post(`/admin/trials/${entityId}/add-quota`, {
+    entityType,
+    additionalQuota,
+    reason,
+  });
+  return response.data;
+}
+
+export async function startTrial(
+  entityId: string,
+  entityType: 'agency' | 'residential_complex',
+  durationDays: number,
+  listingQuota: number,
+): Promise<unknown> {
+  invalidateCache('/admin/trials');
+  const response = await api.post(`/admin/trials/${entityId}/start`, {
+    entityType,
+    durationDays,
+    listingQuota,
+  });
   return response.data;
 }

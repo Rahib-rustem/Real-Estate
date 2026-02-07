@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getAllPromotions, deactivatePromotion, refundPromotion, PromotionWithListing } from '../../../lib/api';
+import { getAllPromotions, deactivatePromotion, refundPromotion, extendPromotion, renewPromotion, PromotionWithListing } from '../../../lib/api';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
-import { Button, Badge, Card, DataTable, ConfirmModal, Modal, Select, type Column, XIcon, ViewIcon, RefundIcon } from '../../../shared/components';
+import { Button, Badge, Card, DataTable, ConfirmModal, Modal, Select, Input, type Column, XIcon, ViewIcon, RefundIcon, ClockIcon, PlusIcon } from '../../../shared/components';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
 
 export function ActivePromotions() {
@@ -27,6 +27,19 @@ export function ActivePromotions() {
     refundType: 'partial' as 'full' | 'partial',
     reason: '',
   });
+
+  // Extend modal state
+  const [showExtendModal, setShowExtendModal] = useState(false);
+  const [extendingPromotion, setExtendingPromotion] = useState<PromotionWithListing | null>(null);
+  const [extending, setExtending] = useState(false);
+  const [extendDays, setExtendDays] = useState(7);
+
+  // Renew modal state
+  const [showRenewModal, setShowRenewModal] = useState(false);
+  const [renewingPromotion, setRenewingPromotion] = useState<PromotionWithListing | null>(null);
+  const [renewing, setRenewing] = useState(false);
+  const [renewDays, setRenewDays] = useState(7);
+
 
   useEffect(() => {
     fetchPromotions();
@@ -123,6 +136,53 @@ export function ActivePromotions() {
     }
   };
 
+  const handleOpenExtendModal = (promotion: PromotionWithListing) => {
+    setExtendingPromotion(promotion);
+    setExtendDays(7);
+    setShowExtendModal(true);
+  };
+
+  const handleExtend = async () => {
+    if (!extendingPromotion || extendDays < 1) return;
+
+    try {
+      setExtending(true);
+      await extendPromotion(extendingPromotion.id, extendDays);
+      showToast(`Promosiya ${extendDays} gün uzadıldı`, 'success');
+      setShowExtendModal(false);
+      setExtendingPromotion(null);
+      fetchPromotions();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Promosiya uzadıla bilmədi'), 'error');
+    } finally {
+      setExtending(false);
+    }
+  };
+
+  const handleOpenRenewModal = (promotion: PromotionWithListing) => {
+    setRenewingPromotion(promotion);
+    setRenewDays(7);
+    setShowRenewModal(true);
+  };
+
+  const handleRenew = async () => {
+    if (!renewingPromotion || renewDays < 1) return;
+
+    try {
+      setRenewing(true);
+      await renewPromotion(renewingPromotion.id, renewDays);
+      showToast(`Promosiya ${renewDays} gün müddətinə yeniləndi`, 'success');
+      setShowRenewModal(false);
+      setRenewingPromotion(null);
+      fetchPromotions();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Promosiya yenilənə bilmədi'), 'error');
+    } finally {
+      setRenewing(false);
+    }
+  };
+
+
   const columns: Column<PromotionWithListing>[] = useMemo(() => [
     {
       key: 'listing',
@@ -200,39 +260,52 @@ export function ActivePromotions() {
       key: 'actions',
       label: t('common.actions'),
       render: (_, promotion) => (
-        <div className="flex gap-2">
+        <div className="flex gap-1 flex-wrap">
           <Button
             variant="ghost"
             size="sm"
             icon={<ViewIcon className="w-4 h-4" />}
             onClick={() => window.open(`/listings/${promotion.listingId}`, '_blank')}
-          >
-            {t('common.view')}
-          </Button>
+            title={t('common.view')}
+          />
           {promotion.status === 'active' && (
             <>
               <Button
                 variant="ghost"
                 size="sm"
+                icon={<ClockIcon className="w-4 h-4" />}
+                onClick={() => handleOpenExtendModal(promotion)}
+                title="Uzat"
+              />
+              <Button
+                variant="ghost"
+                size="sm"
                 icon={<RefundIcon className="w-4 h-4" />}
                 onClick={() => handleOpenRefundModal(promotion)}
-              >
-                Geri qaytar
-              </Button>
+                title="Geri qaytar"
+              />
               <Button
                 variant="ghost"
                 size="sm"
                 icon={<XIcon className="w-4 h-4" />}
                 onClick={() => handleDeactivate(promotion.id)}
-              >
-                {t('admin.deactivate')}
-              </Button>
+                title={t('admin.deactivate')}
+              />
             </>
+          )}
+          {promotion.status === 'expired' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<PlusIcon className="w-4 h-4" />}
+              onClick={() => handleOpenRenewModal(promotion)}
+              title="Yenilə"
+            />
           )}
         </div>
       ),
     },
-  ], [t, formatDate, getTypeBadgeVariant, getStatusBadgeVariant, handleDeactivate, handleOpenRefundModal]);
+  ], [t, formatDate, getTypeBadgeVariant, getStatusBadgeVariant, handleDeactivate, handleOpenRefundModal, handleOpenExtendModal, handleOpenRenewModal]);
 
   return (
     <div className="space-y-4">
@@ -387,6 +460,136 @@ export function ActivePromotions() {
           </div>
         </div>
       </Modal>
+
+      {/* Extend Modal */}
+      <Modal
+        isOpen={showExtendModal}
+        onClose={() => {
+          setShowExtendModal(false);
+          setExtendingPromotion(null);
+        }}
+        title="Promosiya müddətini uzat"
+        size="sm"
+      >
+        <div className="space-y-4">
+          {extendingPromotion && (
+            <div className="bg-gray-50 rounded-lg p-4">
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-gray-500">Elan:</span>
+                <span className="font-medium">{extendingPromotion.listing?.title || 'N/A'}</span>
+                <span className="text-gray-500">Promosiya növü:</span>
+                <Badge variant={getTypeBadgeVariant(extendingPromotion.type)}>
+                  {extendingPromotion.type}
+                </Badge>
+                <span className="text-gray-500">Hazırki bitmə tarixi:</span>
+                <span>{formatDate(extendingPromotion.endAt)}</span>
+              </div>
+            </div>
+          )}
+
+          <Input
+            type="number"
+            label="Əlavə gün sayı"
+            value={extendDays.toString()}
+            onChange={(e) => setExtendDays(Math.max(1, Math.min(30, parseInt(e.target.value) || 1)))}
+            min={1}
+            max={30}
+          />
+
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+            <p className="text-sm text-blue-800">
+              <strong>Yeni bitmə tarixi:</strong>{' '}
+              {extendingPromotion && formatDate(
+                new Date(new Date(extendingPromotion.endAt).getTime() + extendDays * 24 * 60 * 60 * 1000).toISOString()
+              )}
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowExtendModal(false);
+                setExtendingPromotion(null);
+              }}
+              disabled={extending}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleExtend}
+              isLoading={extending}
+            >
+              Uzat
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Renew Modal */}
+      <Modal
+        isOpen={showRenewModal}
+        onClose={() => {
+          setShowRenewModal(false);
+          setRenewingPromotion(null);
+        }}
+        title="Promosiyani yenilə"
+        size="sm"
+      >
+        <div className="space-y-4">
+          {renewingPromotion && (
+            <div className="bg-gray-50 rounded-lg p-4">
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-gray-500">Elan:</span>
+                <span className="font-medium">{renewingPromotion.listing?.title || 'N/A'}</span>
+                <span className="text-gray-500">Promosiya növü:</span>
+                <Badge variant={getTypeBadgeVariant(renewingPromotion.type)}>
+                  {renewingPromotion.type}
+                </Badge>
+                <span className="text-gray-500">Status:</span>
+                <Badge variant="error">Bitmiş</Badge>
+              </div>
+            </div>
+          )}
+
+          <Input
+            type="number"
+            label="Yeni müddət (gün)"
+            value={renewDays.toString()}
+            onChange={(e) => setRenewDays(Math.max(1, Math.min(30, parseInt(e.target.value) || 1)))}
+            min={1}
+            max={30}
+          />
+
+          <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+            <p className="text-sm text-green-800">
+              Promosiya yenidən aktivləşdiriləcək və {renewDays} gün müddətinə davam edəcək.
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowRenewModal(false);
+                setRenewingPromotion(null);
+              }}
+              disabled={renewing}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleRenew}
+              isLoading={renewing}
+            >
+              Yenilə
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
     </div>
   );
 }

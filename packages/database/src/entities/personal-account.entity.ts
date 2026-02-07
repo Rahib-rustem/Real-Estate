@@ -28,6 +28,8 @@ export enum TransactionStatus {
   COMPLETED = 'completed',
   FAILED = 'failed',
   CANCELLED = 'cancelled',
+  REFUNDED = 'refunded',
+  DISPUTED = 'disputed',
 }
 
 @Entity('personal_accounts')

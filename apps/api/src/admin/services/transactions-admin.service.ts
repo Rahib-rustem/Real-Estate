@@ -183,24 +183,38 @@ export class TransactionsAdminService {
       throw new NotFoundException('Transaction not found');
     }
 
-    if (transaction.status !== TransactionStatus.COMPLETED) {
+    // Allow refund on completed transactions or already partially refunded
+    if (transaction.status !== TransactionStatus.COMPLETED && transaction.status !== TransactionStatus.REFUNDED) {
       throw new BadRequestException('Can only refund completed transactions');
     }
 
-    if (refundData.amount > Number(transaction.amount)) {
-      throw new BadRequestException('Refund amount cannot exceed transaction amount');
-    }
-
-    // Check if already refunded
-    const existingRefund = await this.refundRepository.findOne({
+    // Calculate total already refunded
+    const existingRefunds = await this.refundRepository.find({
       where: {
         transactionId,
-        status: In([RefundStatus.COMPLETED, RefundStatus.PROCESSING]),
+        status: RefundStatus.COMPLETED,
       },
     });
 
-    if (existingRefund) {
-      throw new BadRequestException('Transaction already has a pending or completed refund');
+    const totalAlreadyRefunded = existingRefunds.reduce((sum, r) => sum + Number(r.amount), 0);
+    const remainingRefundable = Number(transaction.amount) - totalAlreadyRefunded;
+
+    if (refundData.amount > remainingRefundable) {
+      throw new BadRequestException(
+        `Refund amount cannot exceed remaining refundable amount (${remainingRefundable.toFixed(2)} AZN)`,
+      );
+    }
+
+    // Check if there's a pending refund
+    const pendingRefund = await this.refundRepository.findOne({
+      where: {
+        transactionId,
+        status: RefundStatus.PROCESSING,
+      },
+    });
+
+    if (pendingRefund) {
+      throw new BadRequestException('Transaction has a pending refund. Please wait for it to complete.');
     }
 
     // Create refund record
@@ -231,6 +245,18 @@ export class TransactionsAdminService {
       refund.status = RefundStatus.COMPLETED;
       refund.processedAt = new Date();
       await this.refundRepository.save(refund);
+
+      // Update transaction status to REFUNDED
+      const newTotalRefunded = totalAlreadyRefunded + refundData.amount;
+      if (newTotalRefunded >= Number(transaction.amount)) {
+        // Full refund - mark transaction as fully refunded
+        transaction.status = TransactionStatus.REFUNDED;
+        await this.transactionRepository.save(transaction);
+      } else if (transaction.status !== TransactionStatus.REFUNDED) {
+        // Partial refund - also mark as refunded for tracking
+        transaction.status = TransactionStatus.REFUNDED;
+        await this.transactionRepository.save(transaction);
+      }
 
       return refund;
     } catch (error: any) {

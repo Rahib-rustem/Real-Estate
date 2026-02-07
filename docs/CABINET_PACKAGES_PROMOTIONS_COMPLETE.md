@@ -344,7 +344,7 @@ entity_unpublished → "Səhifə deaktiv edildi"
 **Package Expiry Notifications:**
 - Location: `apps/api/src/packages/user-package.service.ts` (lines 764-833)
 - Cron job runs daily at 9 AM
-- Sends notifications 7, 3, and 1 day before expiry
+- Sends notifications 3 and 1 day before expiry
 - HTML email with color-coded urgency
 
 **Promotion Expiry Notifications:**
@@ -819,7 +819,7 @@ The cabinet, packages, and promotions system is **functionally complete** for al
 All other features are now implemented:
 - Package purchase deducts from personal balance
 - Auto-renewal for both packages and promotions
-- Expiry notifications (7, 3, 1 days for packages; 2 days for promotions)
+- Expiry notifications (3, 1 days for packages; 2 days for promotions)
 - Invoice/receipt generation (HTML format, printable to PDF)
 - Direct service balance top-up
 

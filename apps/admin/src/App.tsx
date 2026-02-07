@@ -20,6 +20,7 @@ import { AllNotifications } from './pages/AllNotifications';
 import { Promotions } from './pages/Promotions';
 import { Packages } from './pages/Packages';
 import { Balances } from './pages/Balances';
+import { Trials } from './pages/Trials';
 import { Settings } from './pages/Settings';
 import { Taxonomy } from './pages/Taxonomy';
 import { UserManagement } from './pages/UserManagement';
@@ -339,6 +340,14 @@ function AppContent() {
             element={
               <ProtectedRoute requiredPermission="listings.read">
                 <Balances />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/trials"
+            element={
+              <ProtectedRoute requiredPermission="listings.read">
+                <Trials />
               </ProtectedRoute>
             }
           />

@@ -16,6 +16,12 @@ const defaultSettings = (): UpdateSettingsDto => ({
     maintenanceMode: false,
     allowRegistrations: true,
   },
+  business: {
+    trialEnabled: true,
+    trialDurationDays: 10,
+    trialAgencyListingQuota: 15,
+    trialComplexListingQuota: 20,
+  },
   branding: {
     logo: [],
     favicon: [],
@@ -60,7 +66,10 @@ export class SettingsAdminService {
       const created = this.settingsRepository.create(payload);
       return this.settingsRepository.save(created);
     }
-    const merged = this.settingsRepository.merge(existing, payload);
+    const merged = this.settingsRepository.merge(existing, {
+      ...payload,
+      business: payload.business ?? (existing as any).business,
+    });
     return this.settingsRepository.save(merged);
   }
 }

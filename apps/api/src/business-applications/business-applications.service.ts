@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, LessThan } from 'typeorm';
 import { IsEmail, IsEnum, IsNotEmpty, IsString } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import {
@@ -12,10 +12,14 @@ import {
   Agency,
   AgencyMember,
   ResidentialComplex,
+  AdminSetting,
+  PackageType,
   AuditModule as AuditModuleEnum,
   AuditAction,
   ActorType,
 } from '@apartments/database';
+import { Cron } from '@nestjs/schedule';
+import { UserPackageService } from '../packages/user-package.service';
 import { NotificationService } from '../notifications/notification.service';
 import { CustomerNotificationService } from '../notifications/customer-notification.service';
 import { AuditLogService } from '../audit/audit-log.service';
@@ -25,6 +29,20 @@ const VISIBLE_TO_USER_STATUSES: BusinessApplicationStatus[] = [
   BusinessApplicationStatus.APPROVED,
   BusinessApplicationStatus.PENDING,
 ];
+
+type TrialConfig = {
+  enabled: boolean;
+  durationDays: number;
+  agencyListingQuota: number;
+  complexListingQuota: number;
+};
+
+const DEFAULT_TRIAL_CONFIG: TrialConfig = {
+  enabled: true,
+  durationDays: 10,
+  agencyListingQuota: 15,
+  complexListingQuota: 20,
+};
 
 export class RejectBusinessApplicationDto {
   @ApiProperty()
@@ -81,10 +99,14 @@ export class BusinessApplicationsService {
     private readonly agencyMemberRepository: Repository<AgencyMember>,
     @InjectRepository(ResidentialComplex)
     private readonly residentialComplexRepository: Repository<ResidentialComplex>,
+    @InjectRepository(AdminSetting)
+    private readonly adminSettingsRepository: Repository<AdminSetting>,
     private readonly notificationService: NotificationService,
     @Inject(forwardRef(() => CustomerNotificationService))
     private readonly customerNotificationService: CustomerNotificationService,
     private readonly auditLogService: AuditLogService,
+    @Inject(forwardRef(() => UserPackageService))
+    private readonly userPackageService: UserPackageService,
   ) {}
 
   async create(dto: CreateBusinessApplicationDto, userId?: string): Promise<BusinessApplication> {
@@ -112,6 +134,110 @@ export class BusinessApplicationsService {
     }
 
     return saved;
+  }
+
+  private async getTrialConfig(): Promise<TrialConfig> {
+    const settings = await this.adminSettingsRepository.findOne({ where: {} });
+    const business = (settings as any)?.business || {};
+    return {
+      enabled: typeof business.trialEnabled === 'boolean' ? business.trialEnabled : DEFAULT_TRIAL_CONFIG.enabled,
+      durationDays: Number.isFinite(Number(business.trialDurationDays))
+        ? Number(business.trialDurationDays)
+        : DEFAULT_TRIAL_CONFIG.durationDays,
+      agencyListingQuota: Number.isFinite(Number(business.trialAgencyListingQuota))
+        ? Number(business.trialAgencyListingQuota)
+        : DEFAULT_TRIAL_CONFIG.agencyListingQuota,
+      complexListingQuota: Number.isFinite(Number(business.trialComplexListingQuota))
+        ? Number(business.trialComplexListingQuota)
+        : DEFAULT_TRIAL_CONFIG.complexListingQuota,
+    };
+  }
+
+  async ensureTrialOnPublish(entityType: 'agency' | 'residential_complex', entityId: string): Promise<{
+    trialEnabled: boolean;
+    trialActive: boolean;
+    trialExpired: boolean;
+    trialStarted: boolean;
+    trialEndAt?: Date;
+    trialListingQuota?: number;
+  }> {
+    const config = await this.getTrialConfig();
+    if (!config.enabled) {
+      return { trialEnabled: false, trialActive: false, trialExpired: false, trialStarted: false };
+    }
+
+    const now = new Date();
+    if (entityType === 'agency') {
+      const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
+      if (!agency) {
+        throw new NotFoundException('Agentlik tapılmadı');
+      }
+
+      if (agency.trialStartAt && agency.trialEndAt) {
+        const expired = agency.trialEndAt.getTime() < now.getTime();
+        return {
+          trialEnabled: true,
+          trialActive: !expired,
+          trialExpired: expired,
+          trialStarted: false,
+          trialEndAt: agency.trialEndAt,
+          trialListingQuota: agency.trialListingQuota || undefined,
+        };
+      }
+
+      const endAt = new Date(now);
+      endAt.setDate(endAt.getDate() + config.durationDays);
+      await this.agencyRepository.update(entityId, {
+        trialStartAt: now,
+        trialEndAt: endAt,
+        trialListingQuota: config.agencyListingQuota,
+        trialIsActive: true,
+      });
+
+      return {
+        trialEnabled: true,
+        trialActive: true,
+        trialExpired: false,
+        trialStarted: true,
+        trialEndAt: endAt,
+        trialListingQuota: config.agencyListingQuota,
+      };
+    }
+
+    const complex = await this.residentialComplexRepository.findOne({ where: { id: entityId } });
+    if (!complex) {
+      throw new NotFoundException('Yaşayış kompleksi tapılmadı');
+    }
+
+    if (complex.trialStartAt && complex.trialEndAt) {
+      const expired = complex.trialEndAt.getTime() < now.getTime();
+      return {
+        trialEnabled: true,
+        trialActive: !expired,
+        trialExpired: expired,
+        trialStarted: false,
+        trialEndAt: complex.trialEndAt,
+        trialListingQuota: complex.trialListingQuota || undefined,
+      };
+    }
+
+    const endAt = new Date(now);
+    endAt.setDate(endAt.getDate() + config.durationDays);
+    await this.residentialComplexRepository.update(entityId, {
+      trialStartAt: now,
+      trialEndAt: endAt,
+      trialListingQuota: config.complexListingQuota,
+      trialIsActive: true,
+    });
+
+    return {
+      trialEnabled: true,
+      trialActive: true,
+      trialExpired: false,
+      trialStarted: true,
+      trialEndAt: endAt,
+      trialListingQuota: config.complexListingQuota,
+    };
   }
 
   async findAll(status?: BusinessApplicationStatus): Promise<BusinessApplication[]> {
@@ -616,6 +742,77 @@ export class BusinessApplicationsService {
     });
 
     this.logger.log(`Entity ${entityType}/${entityId} unpublished by user ${userId}`);
+  }
+
+  /**
+   * Cron job - expire business trials and unpublish brand pages if no active package
+   */
+  @Cron('0 * * * *') // hourly
+  async expireBusinessTrials(): Promise<void> {
+    const now = new Date();
+
+    const agencies = await this.agencyRepository.find({
+      where: {
+        trialIsActive: true,
+        trialEndAt: LessThan(now),
+        entityStatus: EntityStatus.ACTIVE,
+      },
+    });
+
+    for (const agency of agencies) {
+      let hasActivePackage = false;
+      if (agency.ownerId) {
+        const pkg = await this.userPackageService.getActivePackage(
+          agency.ownerId,
+          PackageType.AGENCY,
+          agency.id,
+        );
+        hasActivePackage = !!pkg;
+      }
+
+      await this.agencyRepository.update(agency.id, {
+        trialIsActive: false,
+      });
+
+      if (!hasActivePackage) {
+        await this.agencyRepository.update(agency.id, {
+          entityStatus: EntityStatus.INACTIVE,
+          isActive: false,
+        });
+        this.logger.log(`Agency ${agency.id} unpublished after trial expiry`);
+      }
+    }
+
+    const complexes = await this.residentialComplexRepository.find({
+      where: {
+        trialIsActive: true,
+        trialEndAt: LessThan(now),
+        entityStatus: EntityStatus.ACTIVE,
+      },
+    });
+
+    for (const complex of complexes) {
+      let hasActivePackage = false;
+      if (complex.ownerId) {
+        const pkg = await this.userPackageService.getActivePackage(
+          complex.ownerId,
+          PackageType.RESIDENTIAL_COMPLEX,
+          complex.id,
+        );
+        hasActivePackage = !!pkg;
+      }
+
+      await this.residentialComplexRepository.update(complex.id, {
+        trialIsActive: false,
+      });
+
+      if (!hasActivePackage) {
+        await this.residentialComplexRepository.update(complex.id, {
+          entityStatus: EntityStatus.INACTIVE,
+        });
+        this.logger.log(`ResidentialComplex ${complex.id} unpublished after trial expiry`);
+      }
+    }
   }
 
   /**
