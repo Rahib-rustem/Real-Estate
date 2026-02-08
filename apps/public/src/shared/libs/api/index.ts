@@ -253,6 +253,7 @@ export interface ListingPaymentCheck {
   freeListingExpiresAt?: string;
   trialEndsAt?: string;
   trialRemaining?: number;
+  trialQuota?: number;
   blockedReason?: string;
   blockedReasonAz?: string;
 }

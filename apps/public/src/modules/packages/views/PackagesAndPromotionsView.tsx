@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { UserPackage, Package, purchasePackage, type ListingResponse, type UserPromotion } from '@/shared/libs/api';
 import { useUserPackages, useServiceBalance, useListingBalance, useListingQuotaStatus, usePackages } from '../hooks';
 import { useMyPromotions, useMyListingsForPromotion, usePromotionActions, usePromotionAnalytics, useScheduledPromotions } from '../hooks/usePromotions';
-import { BalanceDisplay, PackageStatus, PackageCard, ListingQuotaWarning, PromotionAnalyticsDashboard, PackageUpgradeModal, ScheduledPromotionCard } from '../components';
+import { BalanceDisplay, PackageStatus, PackageCard, ListingQuotaWarning, PromotionAnalyticsDashboard, PackageUpgradeModal, ScheduledPromotionCard, FreeTrialCard } from '../components';
 import { ActivePromotionCard } from '../components/ActivePromotionCard';
 import { PromotionPurchaseModal } from '../components/PromotionPurchaseModal';
 import { Button, Alert, Loading, Modal, ModalHeader, ModalBody, ModalFooter, EmptyState, EmptyStateIcons } from '@/design-system';
@@ -54,7 +54,6 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
   const { scheduledPromotions, loading: scheduledLoading, refresh: refreshScheduledPromotions } = useScheduledPromotions();
 
   const [activeTab, setActiveTab] = useState<'packages' | 'promotions'>('packages');
-  const [showPackageSelection, setShowPackageSelection] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
@@ -141,14 +140,13 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
           entityId={entityId}
           onBalanceUpdated={refreshServiceBalance}
         />
-        {/* Listing Quota Warning for Agencies */}
-        {entityType === 'agency' && quotaStatus && (
+        {/* Listing Quota Warning for Agencies - only show if user had packages before */}
+        {entityType === 'agency' && quotaStatus && userPackages.length > 0 && (
           <ListingQuotaWarning
             status={quotaStatus}
             className="mt-4"
             onUpgradeClick={() => {
               setActiveTab('packages');
-              setShowPackageSelection(true);
             }}
           />
         )}
@@ -217,71 +215,59 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                 </div>
               ) : (
                 <div className="space-y-6">
-                  <div className="text-center py-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                      Sizin hələki elan paketiniz yoxdur
-                    </h3>
-                    <p className="text-gray-600 mb-6">
-                      Burada yerləşdirmələr və elan paketləriniz əks olunacaq.
-                    </p>
-                    <Button
-                      variant="primary"
-                      onClick={() => setShowPackageSelection(true)}
-                      leftIcon={<ShoppingCartIcon />}
-                      className="whitespace-nowrap mx-auto"
-                    >
-                      Paket al
-                    </Button>
-                  </div>
-
-                  {/* Package Selection (shown when "Paket al" is clicked) */}
-                  {showPackageSelection && (
-                    <div className="border-t border-gray-200 pt-6 mt-6">
-                      <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-lg font-semibold text-gray-900">Mövcud Paketlər</h3>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setShowPackageSelection(false);
-                            setSelectedPackage(null);
-                          }}
-                        >
-                          Bağla
-                        </Button>
+                  {/* Show expired package warning only if user HAD a package before */}
+                  {userPackages.some(p => p.status === 'expired' || p.status === 'cancelled') && (
+                    <Alert variant="warning">
+                      <div className="font-medium">Paketinizin müddəti bitib</div>
+                      <div className="text-sm mt-1">
+                        Elan yerləşdirməyə davam etmək üçün yeni paket seçin.
                       </div>
+                    </Alert>
+                  )}
 
-                      {packagesLoading ? (
-                        <Loading />
-                      ) : packagesError ? (
-                        <Alert variant="error">{packagesError}</Alert>
-                      ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {/* Package Selection - Always visible for users without active package */}
+                  <div>
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-lg font-semibold text-gray-900">Mövcud Paketlər</h3>
+                    </div>
+
+                    {packagesLoading ? (
+                      <Loading />
+                    ) : packagesError ? (
+                      <Alert variant="error">{packagesError}</Alert>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <div className="flex gap-4 pb-2 snap-x snap-mandatory items-stretch">
+                          {/* Free Trial Card - First in list */}
+                          <div className="min-w-[200px] sm:min-w-[230px] md:min-w-[250px] snap-start h-[700px]">
+                            <FreeTrialCard />
+                          </div>
                           {availablePackages.map((pkg) => (
-                            <PackageCard
-                              key={pkg.id}
-                              pkg={pkg}
-                              isSelected={selectedPackage?.id === pkg.id}
-                              onSelect={setSelectedPackage}
-                            />
+                            <div key={pkg.id} className="min-w-[200px] sm:min-w-[230px] md:min-w-[250px] snap-start h-[700px]">
+                              <PackageCard
+                                pkg={pkg}
+                                isSelected={selectedPackage?.id === pkg.id}
+                                onSelect={setSelectedPackage}
+                              />
+                            </div>
                           ))}
                         </div>
-                      )}
+                      </div>
+                    )}
 
-                      {selectedPackage && (
-                        <div className="mt-6 flex justify-end">
-                          <Button
-                            variant="primary"
-                            onClick={() => setShowPurchaseModal(true)}
-                            leftIcon={<ShoppingCartIcon />}
-                            className="whitespace-nowrap"
-                          >
-                            Satın al
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    {selectedPackage && (
+                      <div className="mt-6 flex justify-end">
+                        <Button
+                          variant="primary"
+                          onClick={() => setShowPurchaseModal(true)}
+                          leftIcon={<ShoppingCartIcon />}
+                          className="whitespace-nowrap"
+                        >
+                          Satın al
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

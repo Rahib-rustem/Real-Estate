@@ -30,6 +30,7 @@ export interface ListingPaymentCheck {
   freeListingExpiresAt?: Date;
   trialEndsAt?: Date;
   trialRemaining?: number;
+  trialQuota?: number;
   blockedReason?: string;
   blockedReasonAz?: string;
 }
@@ -102,6 +103,7 @@ export class ListingPaymentService {
             reason: 'trial',
             trialEndsAt: trialInfo.trialEndAt,
             trialRemaining: remainingTrial,
+            trialQuota: trialInfo.trialListingQuota,
           };
         }
         return {
@@ -158,6 +160,7 @@ export class ListingPaymentService {
             reason: 'trial',
             trialEndsAt: trialInfo.trialEndAt,
             trialRemaining: remainingTrial,
+            trialQuota: trialInfo.trialListingQuota,
           };
         }
         return {

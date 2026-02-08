@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, payForListing, getBusinessDashboard } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
-import { PackagesAndPromotionsView, TopUpModal, usePersonalAccount } from '@/modules/packages';
+import { PackagesAndPromotionsView, TopUpModal, usePersonalAccount, TrialStatusBanner } from '@/modules/packages';
 
 export default function CabinetPage() {
   const router = useRouter();
@@ -176,6 +176,9 @@ export default function CabinetPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* Trial Status Banner - shows at top when user is on trial */}
+      <TrialStatusBanner variant="banner" />
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Tabs */}
         <CabinetTabs

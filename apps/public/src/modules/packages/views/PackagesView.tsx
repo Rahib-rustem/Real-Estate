@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Package, purchasePackage } from '@/shared/libs/api';
 import { usePackages, useUserPackages, useServiceBalance, useListingBalance } from '../hooks';
-import { PackageCard, BalanceDisplay, PackageStatus } from '../components';
+import { PackageCard, BalanceDisplay, PackageStatus, CurrentPlanCard, FreeTrialCard } from '../components';
 import { Button, Alert, Loading, Modal, ModalHeader, ModalBody, ModalFooter } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
 // Using simple SVG icons instead of lucide-react
@@ -85,6 +85,10 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
   // Find pending packages (purchased but not yet activated)
   const pendingPackages = userPackages.filter(p => p.status === 'pending');
 
+  const scrollToPackages = () => {
+    document.getElementById('available-packages')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
     <div className="space-y-6">
       {/* Active Package Status */}
@@ -121,10 +125,10 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
         />
       </div>
 
-      {/* Package Selection */}
-      <div>
+      {/* Package Selection - includes Free Trial as first card */}
+      <div id="available-packages">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-900">Mövcud Paketlər</h2>
+          <h2 className="text-xl font-bold text-gray-900">Planlar</h2>
           {selectedPackage && (
             <Button
               variant="primary"
@@ -137,15 +141,22 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {packages.map((pkg) => (
-            <PackageCard
-              key={pkg.id}
-              pkg={pkg}
-              isSelected={selectedPackage?.id === pkg.id}
-              onSelect={setSelectedPackage}
-            />
-          ))}
+        <div className="overflow-x-auto">
+          <div className="flex gap-6 pb-2 snap-x snap-mandatory items-stretch">
+            {/* Free Trial Card - First in list */}
+            <div className="min-w-[200px] sm:min-w-[230px] md:min-w-[250px] snap-start h-[700px]">
+              <FreeTrialCard />
+            </div>
+            {packages.map((pkg) => (
+              <div key={pkg.id} className="min-w-[200px] sm:min-w-[230px] md:min-w-[250px] snap-start h-[700px]">
+                <PackageCard
+                  pkg={pkg}
+                  isSelected={selectedPackage?.id === pkg.id}
+                  onSelect={setSelectedPackage}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

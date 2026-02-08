@@ -36,7 +36,7 @@ export function PackageCard({ pkg, isSelected, onSelect, showPurchaseButton = tr
 
   return (
     <Card
-      className={`relative border-2 transition-all ${
+      className={`relative border-2 transition-all h-full flex flex-col ${
         isSelected
           ? 'border-blue-500 shadow-lg scale-105'
           : tierColors[pkg.tier as keyof typeof tierColors]
@@ -48,21 +48,21 @@ export function PackageCard({ pkg, isSelected, onSelect, showPurchaseButton = tr
         </div>
       )}
 
-      <div className="p-6">
+      <div className="p-5 flex flex-col h-full">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xl font-bold text-gray-900">{pkg.nameAz}</h3>
+          <h3 className="text-lg font-bold text-gray-900">{pkg.nameAz}</h3>
           <Badge className={badge.color}>{badge.label}</Badge>
         </div>
 
-        <div className="mb-6">
-          <div className="text-3xl font-bold text-gray-900 mb-1">
+        <div className="mb-4">
+          <div className="text-2xl font-bold text-gray-900 mb-1">
             {parseFloat(pkg.price).toFixed(2)} ₼
           </div>
-          <div className="text-sm text-gray-600">{pkg.durationDays} gün</div>
+          <div className="text-xs text-gray-600">{pkg.durationDays} gün</div>
         </div>
 
-        <div className="space-y-3 mb-6">
-          <div className="flex items-center justify-between text-sm">
+        <div className="space-y-2 mb-4">
+          <div className="flex items-center justify-between text-xs">
             <span className="text-gray-600">Xidmət balansı:</span>
             <span className="font-semibold text-gray-900">
               {parseFloat(pkg.serviceBalance).toFixed(2)} ₼
@@ -70,14 +70,14 @@ export function PackageCard({ pkg, isSelected, onSelect, showPurchaseButton = tr
           </div>
 
           {pkg.listingBalance && (
-            <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center justify-between text-xs">
               <span className="text-gray-600">Elan kvotası:</span>
               <span className="font-semibold text-gray-900">{pkg.listingBalance} elan</span>
             </div>
           )}
 
           {pkg.discountPercent > 0 && (
-            <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center justify-between text-xs">
               <span className="text-gray-600">Endirim:</span>
               <span className="font-semibold text-green-600">{pkg.discountPercent}%</span>
             </div>
@@ -85,11 +85,11 @@ export function PackageCard({ pkg, isSelected, onSelect, showPurchaseButton = tr
         </div>
 
         {pkg.features && pkg.features.length > 0 && (
-          <div className="mb-6">
-            <h4 className="text-sm font-semibold text-gray-900 mb-2">Daxildir:</h4>
+          <div className="mb-4">
+            <h4 className="text-xs font-semibold text-gray-900 mb-2">Daxildir:</h4>
             <ul className="space-y-1">
               {pkg.features.slice(0, 3).map((feature, index) => (
-                <li key={index} className="text-sm text-gray-600 flex items-start">
+                <li key={index} className="text-xs text-gray-600 flex items-start">
                   <span className="text-green-500 mr-2 mt-0.5 flex-shrink-0">
                     <CheckIcon />
                   </span>
@@ -101,13 +101,15 @@ export function PackageCard({ pkg, isSelected, onSelect, showPurchaseButton = tr
         )}
 
         {showPurchaseButton && onSelect && (
-          <Button
-            variant={isSelected ? 'primary' : 'outline'}
-            className="w-full"
-            onClick={() => onSelect(pkg)}
-          >
-            {isSelected ? 'Seçildi' : 'Seç'}
-          </Button>
+          <div className="mt-auto pt-4">
+            <Button
+              variant={isSelected ? 'primary' : 'outline'}
+              className="w-full h-10"
+              onClick={() => onSelect(pkg)}
+            >
+              {isSelected ? 'Seçildi' : 'Seç'}
+            </Button>
+          </div>
         )}
       </div>
     </Card>
