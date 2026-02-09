@@ -95,7 +95,7 @@ export class ListingPaymentService {
         };
       }
       if (trialInfo?.trialActive && trialInfo.trialListingQuota) {
-        const used = await this.agenciesService.getAgencyActiveListingCount(userAgency.id);
+        const used = trialInfo.trialListingUsed ?? 0;
         const remainingTrial = Math.max(0, trialInfo.trialListingQuota - used);
         if (remainingTrial > 0) {
           return {
@@ -152,7 +152,7 @@ export class ListingPaymentService {
         };
       }
       if (trialInfo?.trialActive && trialInfo.trialListingQuota) {
-        const used = await this.residentialComplexesService.getComplexActiveListingCount(complex.id);
+        const used = trialInfo.trialListingUsed ?? 0;
         const remainingTrial = Math.max(0, trialInfo.trialListingQuota - used);
         if (remainingTrial > 0) {
           return {

@@ -127,10 +127,10 @@ export class UserPackageService {
 
     const saved = await this.userPackageRepository.save(userPackage);
 
-    // If payment is already confirmed, activate immediately
-    if (paymentRef) {
-      await this.activatePackage(saved.id);
-    }
+    // Payment is already complete (we deducted from personal account above). Activate immediately
+    // so service balance and listing balance are created — required for promotions and listings.
+    // Previously we only activated when paymentRef was set, which broke "trial → buy paid → promote".
+    await this.activatePackage(saved.id);
 
     return saved;
   }
@@ -158,6 +158,18 @@ export class UserPackageService {
     });
     if (!member) {
       throw new BadRequestException('Bu agentliyə girişiniz yoxdur');
+    }
+  }
+
+  /**
+   * Verify user owns the residential complex (for service balance top-up, package purchase, etc.)
+   */
+  async verifyComplexOwnership(userId: string, complexId: string): Promise<void> {
+    const complex = await this.residentialComplexRepository.findOne({
+      where: { id: complexId, ownerId: userId },
+    });
+    if (!complex) {
+      throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
     }
   }
 

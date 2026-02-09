@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpException, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
 import { InjectConnection } from '@nestjs/typeorm';
@@ -78,12 +78,16 @@ export class HealthController {
       },
     };
 
-    const statusCode = checks.status === 'ok' ? 200 : 503;
+    // Return 503 when DB or Redis is down so load balancers and monitors see failure
+    if (checks.status !== 'ok') {
+      throw new HttpException(checks, HttpStatus.SERVICE_UNAVAILABLE);
+    }
     return checks;
   }
 
   @Get('ready')
   @Public()
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Readiness probe - checks if service is ready to accept traffic' })
   async readiness() {
     const checks: any = {

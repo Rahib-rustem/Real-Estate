@@ -19,9 +19,11 @@
     "db:migrate": "cd packages/database && npm run migrate",
     "db:generate": "cd packages/database && npm run generate",
     "backfill:image-hashes": "npm run backfill:image-hashes --workspace=@apartments/api",
-    "translate:rejection-reasons": "npm run translate:rejection-reasons --workspace=@apartments/api"
+    "translate:rejection-reasons": "npm run translate:rejection-reasons --workspace=@apartments/api",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.51.1",
     "@types/bcrypt": "^6.0.0",
     "@types/cheerio": "^1.0.0",
     "@vitejs/plugin-react": "^5.1.2",

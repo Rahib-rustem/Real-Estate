@@ -152,6 +152,10 @@ export class ResidentialComplex {
   @Column({ name: 'trial_listing_quota', type: 'int', nullable: true })
   trialListingQuota?: number;
 
+  /** Number of trial listing slots ever consumed (never decreases when listing is deleted). */
+  @Column({ name: 'trial_listing_used', type: 'int', default: 0 })
+  trialListingUsed: number;
+
   @Column({ name: 'trial_is_active', type: 'boolean', default: false })
   trialIsActive: boolean;
 

@@ -174,6 +174,8 @@ export class PackagesController {
     // Verify user has access to the entity
     if (dto.entityType === PackageType.AGENCY) {
       await this.userPackageService.verifyAgencyMembership(user.id, dto.entityId);
+    } else if (dto.entityType === PackageType.RESIDENTIAL_COMPLEX) {
+      await this.userPackageService.verifyComplexOwnership(user.id, dto.entityId);
     }
 
     // Deduct from personal account first

@@ -121,6 +121,7 @@ export class ResidentialComplexesService {
     trialStartAt?: Date;
     trialEndAt?: Date;
     trialListingQuota?: number;
+    trialListingUsed?: number;
   } | null> {
     const complex = await this.residentialComplexesRepository.findOne({ where: { id: complexId } });
     if (!complex) return null;
@@ -136,6 +137,7 @@ export class ResidentialComplexesService {
     }
 
     const expired = complex.trialEndAt!.getTime() < now.getTime();
+    const trialListingUsed = Number(complex.trialListingUsed ?? 0);
     return {
       trialActive: !expired && complex.trialIsActive === true,
       trialExpired: expired,
@@ -143,7 +145,13 @@ export class ResidentialComplexesService {
       trialStartAt: complex.trialStartAt || undefined,
       trialEndAt: complex.trialEndAt || undefined,
       trialListingQuota: complex.trialListingQuota || undefined,
+      trialListingUsed,
     };
+  }
+
+  /** Increment trial listing slots consumed (never decremented when listing is deleted). */
+  async incrementTrialListingUsed(complexId: string): Promise<void> {
+    await this.residentialComplexesRepository.increment({ id: complexId }, 'trialListingUsed', 1);
   }
 
   async getComplexActiveListingCount(complexId: string): Promise<number> {

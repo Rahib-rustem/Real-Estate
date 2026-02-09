@@ -67,7 +67,7 @@ export class BalanceService {
     endAt?: Date;
   } | null> {
     const rows = await this.listingBalanceRepository.manager.query(
-      `SELECT trial_start_at, trial_end_at, trial_listing_quota, trial_is_active FROM agencies WHERE id = $1`,
+      `SELECT trial_start_at, trial_end_at, trial_listing_quota, trial_listing_used, trial_is_active FROM agencies WHERE id = $1`,
       [agencyId],
     );
     const row = rows?.[0];
@@ -89,22 +89,7 @@ export class BalanceService {
       };
     }
 
-    const statuses = [
-      ListingStatus.PENDING,
-      ListingStatus.APPROVED,
-      ListingStatus.PUBLISHED,
-      ListingStatus.PAYMENT_PENDING,
-    ];
-    const countRows = await this.listingBalanceRepository.manager.query(
-      `
-      SELECT COUNT(DISTINCT l.id) as "listingCount"
-      FROM agency_members m
-      LEFT JOIN listings l ON m.customer_id = l.owner_id AND l.status = ANY($2)
-      WHERE m.agency_id = $1 AND m.is_active = true
-    `,
-      [agencyId, statuses],
-    );
-    const used = Number(countRows?.[0]?.listingCount || 0);
+    const used = Number(row.trial_listing_used ?? 0);
     const quota = Number(row.trial_listing_quota || 0);
     const remaining = Math.max(0, quota - used);
     return {

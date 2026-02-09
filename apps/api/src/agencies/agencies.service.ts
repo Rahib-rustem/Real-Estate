@@ -730,6 +730,7 @@ export class AgenciesService {
     trialStartAt?: Date;
     trialEndAt?: Date;
     trialListingQuota?: number;
+    trialListingUsed?: number;
   } | null> {
     const agency = await this.agenciesRepository.findOne({ where: { id: agencyId } });
     if (!agency) return null;
@@ -745,6 +746,7 @@ export class AgenciesService {
     }
 
     const expired = agency.trialEndAt!.getTime() < now.getTime();
+    const trialListingUsed = Number(agency.trialListingUsed ?? 0);
     return {
       trialActive: !expired && agency.trialIsActive === true,
       trialExpired: expired,
@@ -752,7 +754,13 @@ export class AgenciesService {
       trialStartAt: agency.trialStartAt || undefined,
       trialEndAt: agency.trialEndAt || undefined,
       trialListingQuota: agency.trialListingQuota || undefined,
+      trialListingUsed,
     };
+  }
+
+  /** Increment trial listing slots consumed (never decremented when listing is deleted). */
+  async incrementTrialListingUsed(agencyId: string): Promise<void> {
+    await this.agenciesRepository.increment({ id: agencyId }, 'trialListingUsed', 1);
   }
 
   async getAgencyActiveListingCount(agencyId: string): Promise<number> {

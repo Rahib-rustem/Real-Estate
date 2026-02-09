@@ -81,7 +81,6 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
       showToast('Paket uğurla satın alındı!', 'success');
       setShowPurchaseModal(false);
       setSelectedPackage(null);
-      setShowPackageSelection(false);
       if (refreshUserPackages) {
         await refreshUserPackages();
       }

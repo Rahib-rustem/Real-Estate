@@ -72,12 +72,28 @@ export async function createTestApp(module: TestingModule): Promise<INestApplica
 
 /**
  * Generate a mock JWT token for authenticated requests
+ * Supports both simple payloads and entity objects (Customer, AdminUser)
  */
 export function generateMockToken(
   jwtService: JwtService,
-  payload: { sub: string; email?: string; role?: string },
+  entityOrPayload: any,
+  isAdmin: boolean = false,
 ): string {
-  return jwtService.sign(payload);
+  // If it's an entity with id, extract relevant fields
+  if (entityOrPayload && entityOrPayload.id) {
+    const payload = {
+      sub: entityOrPayload.id,
+      email: entityOrPayload.email,
+      mobileNumber: entityOrPayload.mobileNumber,
+      userType: entityOrPayload.userType || (isAdmin ? 'admin' : 'individual'),
+      role: entityOrPayload.role,
+      isAdmin,
+    };
+    return jwtService.sign(payload);
+  }
+
+  // Otherwise treat as raw payload
+  return jwtService.sign(entityOrPayload);
 }
 
 /**

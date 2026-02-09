@@ -228,7 +228,7 @@ export class ListingsService {
         }
 
         if (trialInfo?.trialActive && trialInfo.trialListingQuota) {
-          const used = await this.agenciesService.getAgencyActiveListingCount(userAgency.id);
+          const used = trialInfo.trialListingUsed ?? 0;
           if (used >= trialInfo.trialListingQuota) {
             throw new ForbiddenException({
               message: 'Agency trial listing limit reached. Please purchase a package to continue.',
@@ -449,9 +449,11 @@ export class ListingsService {
     }
 
     // STEP 5.5: Auto-detect kompleks association (industry standard)
-    // Only auto-detect if not explicitly provided
+    // Only auto-detect if not explicitly provided AND user is not creating as agency.
+    // When user has an agency, do not auto-link to a kompleks — otherwise the listing
+    // would show under Kompleks instead of Agentlik (agency section excludes residentialComplexId IS NOT NULL).
     let detectedKompleksId: string | null = null;
-    if (!dto.residentialComplexId) {
+    if (!dto.residentialComplexId && !userAgency) {
       try {
         const matchingKompleks = await this.residentialComplexesService.findMatchingKompleks(
           {
@@ -504,7 +506,7 @@ export class ListingsService {
         }
 
         if (!paymentMethod && trialInfo?.trialActive && trialInfo.trialListingQuota) {
-          const used = await this.residentialComplexesService.getComplexActiveListingCount(resolvedComplexId);
+          const used = trialInfo.trialListingUsed ?? 0;
           if (used >= trialInfo.trialListingQuota) {
             throw new ForbiddenException({
               message: 'Residential complex trial listing limit reached. Please purchase a package to continue.',
@@ -545,6 +547,15 @@ export class ListingsService {
     const listing = this.listingsRepository.create(listingData);
     const savedListingResult = await this.listingsRepository.save(listing);
     const savedListing = Array.isArray(savedListingResult) ? savedListingResult[0] : savedListingResult;
+
+    // Consume trial slot as soon as listing is created (never give it back on delete)
+    if (paymentMethod === 'trial') {
+      if (userAgency) {
+        await this.agenciesService.incrementTrialListingUsed(userAgency.id);
+      } else if (resolvedComplexId) {
+        await this.residentialComplexesService.incrementTrialListingUsed(resolvedComplexId);
+      }
+    }
 
     // Ensure rejectionReason is saved if listing was rejected
     if (listingStatus === ListingStatus.REJECTED && rejectionReason) {
