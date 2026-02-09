@@ -746,7 +746,7 @@ export class AgenciesService {
     }
 
     const expired = agency.trialEndAt!.getTime() < now.getTime();
-    const trialListingUsed = Number(agency.trialListingUsed ?? 0);
+    const trialListingUsed = Number((agency as Agency & { trialListingUsed?: number }).trialListingUsed ?? 0);
     return {
       trialActive: !expired && agency.trialIsActive === true,
       trialExpired: expired,

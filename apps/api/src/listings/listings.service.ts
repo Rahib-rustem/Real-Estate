@@ -196,9 +196,7 @@ export class ListingsService {
       });
     }
 
-    // STEP 1: Check user limits
-    await this.userTierService.enforceLimits(userId);
-
+    // STEP 1: Resolve payment method first (agency package / trial / etc.)
     // STEP 1.5: Check listing payment (bina.az model)
     // Priority: 1. Agency package quota, 2. Free listing, 3. Personal account balance
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
@@ -259,9 +257,27 @@ export class ListingsService {
       }
     }
 
+    // When creating under residential complex (owner), set paymentMethod to trial if complex trial has quota,
+    // so we skip tier limits below (same as agency).
+    if (!paymentMethod && dto.residentialComplexId) {
+      const complex = await this.residentialComplexesService.getById(dto.residentialComplexId);
+      if (complex?.ownerId === userId) {
+        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(dto.residentialComplexId);
+        if (trialInfo?.trialActive && trialInfo.trialListingQuota && (trialInfo.trialListingUsed ?? 0) < trialInfo.trialListingQuota) {
+          paymentMethod = 'trial';
+        }
+      }
+    }
+
     // bina.az-style: allow creating listing without payment. Payment is required after approval.
     // If no payment method now, listing will go to PAYMENT_PENDING after approval and user will be notified.
     console.log(`📦 Listing payment method: ${paymentMethod ?? 'deferred (after approval)'} for user ${userId}`);
+
+    // STEP 1b: Check user tier limits (weekly/active) only when creating as individual.
+    // When creating via agency package, agency trial, or complex trial, package/trial quota is the limit — skip tier limits.
+    if (paymentMethod !== 'agency_package' && paymentMethod !== 'trial') {
+      await this.userTierService.enforceLimits(userId);
+    }
 
     // STEP 2: FREE AI Content Moderation (NEW!)
     console.log('🔍 Running FREE AI content moderation...');

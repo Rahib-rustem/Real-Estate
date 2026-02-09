@@ -25,28 +25,30 @@ import {
 } from '@/shared/libs/api';
 import { useServiceBalance } from '../hooks';
 import { usePersonalAccount } from '../hooks/usePersonalAccount';
+import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
 
+// bina.az order: İrəli çək 3, VIP et 5, Premium 7 AZN
 const PROMOTION_TYPES = [
   {
     value: 'HIGHLIGHT',
-    label: 'Vurğulanmış Elan',
+    label: getPromotionDisplay('highlight').labelAz,
     description: 'Elanınız xüsusi fon rəngi ilə vurğulanacaq',
-    icon: '⭐',
+    icon: getPromotionDisplay('highlight').icon,
     color: 'bg-yellow-50 border-yellow-200',
   },
   {
     value: 'FEATURED',
-    label: 'Seçilmiş Elan',
-    description: 'Elanınız əsas səhifədə seçilmiş bölmədə görünəcək',
-    icon: '🏆',
-    color: 'bg-blue-50 border-blue-200',
+    label: `VIP Elan`,
+    description: 'Elanınız əsas səhifədə VIP bölməsində görünəcək',
+    icon: getPromotionDisplay('featured').icon,
+    color: 'bg-purple-50 border-purple-200',
   },
   {
     value: 'TOP_PLACEMENT',
-    label: 'VIP Elan',
+    label: `Premium Elan`,
     description: 'Elanınız həmişə axtarış nəticələrinin ən yuxarısında görünəcək',
-    icon: '👑',
-    color: 'bg-purple-50 border-purple-200',
+    icon: getPromotionDisplay('top_placement').icon,
+    color: 'bg-blue-50 border-blue-200',
   },
 ];
 

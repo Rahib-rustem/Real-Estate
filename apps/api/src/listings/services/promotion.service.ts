@@ -9,29 +9,29 @@ import { UserPackageService } from '../../packages/user-package.service';
 import { BalanceService } from '../../packages/balance.service';
 import { PersonalAccountService } from '../../packages/personal-account.service';
 
-// Promotion Pricing Configuration
+// Promotion Pricing Configuration (bina.az: İrəli çək 3, VIP et 5, Premium 7 AZN)
 export const PROMOTION_PRICING = {
   [PromotionType.HIGHLIGHT]: {
     price: 3,
     durationDays: 7,
     name: 'Highlighted Listing',
-    nameAz: 'Vurğulanmış Elan',
+    nameAz: 'İrəli çək',
     description: 'Your listing will be highlighted with a special background color',
     descriptionAz: 'Elanınız xüsusi fon rəngi ilə vurğulanacaq',
   },
   [PromotionType.FEATURED]: {
     price: 5,
     durationDays: 7,
-    name: 'Featured Listing',
-    nameAz: 'Seçilmiş Elan',
-    description: 'Your listing will appear in the featured section on the homepage',
-    descriptionAz: 'Elanınız əsas səhifədə seçilmiş bölmədə görünəcək',
+    name: 'VIP Listing',
+    nameAz: 'VIP Elan',
+    description: 'Your listing will appear in the VIP section on the homepage',
+    descriptionAz: 'Elanınız əsas səhifədə VIP bölməsində görünəcək',
   },
   [PromotionType.TOP_PLACEMENT]: {
-    price: 10,
+    price: 7,
     durationDays: 7,
-    name: 'Top Placement',
-    nameAz: 'Ən Yuxarı Yerləşdirmə',
+    name: 'Premium Listing',
+    nameAz: 'Premium Elan',
     description: 'Your listing will always appear at the top of search results',
     descriptionAz: 'Elanınız həmişə axtarış nəticələrinin ən yuxarısında görünəcək',
   },

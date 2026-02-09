@@ -5,12 +5,7 @@ import { Card, Badge, Button } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
 import type { ScheduledPromotion } from '@/shared/libs/api';
 import { cancelScheduledPromotion } from '@/shared/libs/api';
-
-const PROMOTION_TYPE_LABELS: Record<string, { label: string; icon: string; color: string }> = {
-  highlight: { label: 'Vurğulanmış', icon: '⭐', color: 'bg-yellow-100 text-yellow-800' },
-  featured: { label: 'Seçilmiş', icon: '🏆', color: 'bg-blue-100 text-blue-800' },
-  top_placement: { label: 'VIP', icon: '👑', color: 'bg-purple-100 text-purple-800' },
-};
+import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
 
 interface ScheduledPromotionCardProps {
   promotion: ScheduledPromotion;
@@ -21,11 +16,7 @@ export function ScheduledPromotionCard({ promotion, onCancelled }: ScheduledProm
   const { showToast } = useToast();
   const [cancelling, setCancelling] = useState(false);
 
-  const typeConfig = PROMOTION_TYPE_LABELS[promotion.type] || {
-    label: promotion.type,
-    icon: '📌',
-    color: 'bg-gray-100 text-gray-800',
-  };
+  const typeConfig = getPromotionDisplay(promotion.type);
 
   const startDate = new Date(promotion.startAt);
   const endDate = new Date(promotion.endAt);
@@ -57,7 +48,7 @@ export function ScheduledPromotionCard({ promotion, onCancelled }: ScheduledProm
           <div>
             <div className="flex items-center gap-2">
               <h4 className="font-medium text-gray-900">
-                {promotion.listing?.title || 'Elan'}
+                Elan
               </h4>
               <Badge className={typeConfig.color}>{typeConfig.label}</Badge>
               <Badge className="bg-orange-100 text-orange-800">Planlaşdırılıb</Badge>

@@ -137,7 +137,7 @@ export class ResidentialComplexesService {
     }
 
     const expired = complex.trialEndAt!.getTime() < now.getTime();
-    const trialListingUsed = Number(complex.trialListingUsed ?? 0);
+    const trialListingUsed = Number((complex as ResidentialComplex & { trialListingUsed?: number }).trialListingUsed ?? 0);
     return {
       trialActive: !expired && complex.trialIsActive === true,
       trialExpired: expired,

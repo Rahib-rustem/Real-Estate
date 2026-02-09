@@ -5,6 +5,7 @@ import { Elements, CardElement, useStripe, useElements } from '@stripe/react-str
 import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js';
 import { createPromotionPayment } from '@/shared/libs/api';
 import { usePersonalAccount } from '@/modules/packages/hooks/usePersonalAccount';
+import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
 
 interface PromotionModalProps {
   listingId: string;
@@ -55,11 +56,11 @@ function PromotionModalInner({
           { id: 'highlight-10', label: '10 dəfə (24 saatdan bir)', price: 15, oldPrice: 30 },
         ],
       },
-      TOP_PLACEMENT: {
-        title: 'VIP et',
+      FEATURED: {
+        title: 'VIP Elan',
         description:
           'Elan VIP bölməsində və Yeni tikili almaq elanlarının axtarış nəticələrinin içində təsadüfi qaydada göstəriləcək.',
-        accent: 'bg-blue-50 border-blue-200',
+        accent: 'bg-purple-50 border-purple-200',
         highlight: {
           before: '1 DƏFƏ İRƏLİ ÇƏK',
           now: 'HƏR GÜN İRƏLİ ÇƏK',
@@ -72,11 +73,11 @@ function PromotionModalInner({
           { id: 'vip-30', label: '30 gün', price: 35, oldPrice: 150 },
         ],
       },
-      FEATURED: {
-        title: 'Premium et',
+      TOP_PLACEMENT: {
+        title: 'Premium Elan',
         description:
           'Elan əsas səhifədə göstəriləcək və xidmətin aktivlik müddətinin sonunadək orada qalacaq.',
-        accent: 'bg-purple-50 border-purple-200',
+        accent: 'bg-blue-50 border-blue-200',
         highlight: {
           before: '1 DƏFƏ İRƏLİ ÇƏK + VIP',
           now: 'HƏR GÜN İRƏLİ ÇƏK + VIP',
@@ -192,8 +193,8 @@ function PromotionModalInner({
 
   const promotionTypes = [
     { key: 'HIGHLIGHT' },
-    { key: 'TOP_PLACEMENT' },
     { key: 'FEATURED' },
+    { key: 'TOP_PLACEMENT' },
   ];
 
   const selectedConfig = selectedType ? promotionCatalog[selectedType as keyof typeof promotionCatalog] : null;
@@ -242,6 +243,7 @@ function PromotionModalInner({
                 const promo = promotionCatalog[key as keyof typeof promotionCatalog];
                 if (!promo) return null;
 
+                const display = getPromotionDisplay(key);
                 const isSelected = selectedType === key;
                 const borderClass = isSelected ? 'border-gray-900 shadow-sm' : 'border-gray-200';
 
@@ -251,13 +253,18 @@ function PromotionModalInner({
                     onClick={() => setSelectedType(key)}
                     className={`w-full text-left p-4 border rounded-xl transition-all ${borderClass} ${promo.accent}`}
                   >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{promo.title}</h3>
-                        <p className="text-sm text-gray-600 mt-1">{promo.description}</p>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span className="text-2xl flex-shrink-0" aria-hidden>
+                          {display.icon}
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="text-lg font-semibold text-gray-900">{promo.title}</h3>
+                          <p className="text-sm text-gray-600 mt-1">{promo.description}</p>
+                        </div>
                       </div>
                       {isSelected && (
-                        <div className="ml-4 text-green-600">
+                        <div className="flex-shrink-0 text-green-600">
                           <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
                             <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                           </svg>

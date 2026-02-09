@@ -268,16 +268,8 @@ export class DuplicateDetectionService {
         matchingFields++;
       }
 
-      console.log(`🔍 Similarity check result for listing ${existing.id}:`, {
-        similarityScore,
-        matchingFields,
-        threshold: { score: 3.8, fields: 4 },
-        isDuplicate: similarityScore >= 3.8 || matchingFields >= 4,
-      });
-
-      // If 3+ critical fields match (room count, area, city) OR similarity threshold met, it's a duplicate
-      // Lowered threshold to catch more duplicates (industry standard: one listing per property per phone)
-      // Optimized: Check critical fields first for early exit
+      // Critical fields: same property = same room count, area (~5%), city, AND district (location)
+      // Different district = different property — do not treat as duplicate even if same phone.
       const roomCountMatch =
         existingDetails?.roomCount &&
         newDetails.roomCount &&
@@ -288,15 +280,29 @@ export class DuplicateDetectionService {
         Math.abs(existingDetails.area - newDetails.area) <=
           Math.max(existingDetails.area, newDetails.area) * 0.05;
       const cityMatch = existing.address?.city?.toLowerCase().trim() === newDetails.city;
+      const existingDistrict = existing.address?.district?.toLowerCase().trim() || '';
+      const newDistrict = newDetails.district || '';
+      const districtMatch =
+        existingDistrict === newDistrict ||
+        (existingDistrict && newDistrict && (existingDistrict.includes(newDistrict) || newDistrict.includes(existingDistrict)));
+      const bothDistrictsEmpty = !existingDistrict && !newDistrict;
 
-      const criticalFieldsMatch = roomCountMatch && areaMatch && cityMatch;
+      const criticalFieldsMatch = roomCountMatch && areaMatch && cityMatch && (districtMatch || bothDistrictsEmpty);
 
-      // Early exit if critical fields match or similarity threshold met
-      if (criticalFieldsMatch || similarityScore >= 3.0 || matchingFields >= 3) {
-        console.log(`❌ DUPLICATE DETECTED! Listing ${existing.id} matches new listing`);
-        console.log(
-          `   Critical fields match: ${criticalFieldsMatch}, similarityScore: ${similarityScore}, matchingFields: ${matchingFields}`,
-        );
+      console.log(`🔍 Similarity check result for listing ${existing.id}:`, {
+        similarityScore,
+        matchingFields,
+        roomCountMatch,
+        areaMatch,
+        cityMatch,
+        districtMatch: districtMatch || bothDistrictsEmpty,
+        isDuplicate: criticalFieldsMatch,
+      });
+
+      // Only treat as duplicate when same property: room + area + city + district (or both districts empty).
+      // This avoids blocking different properties (different location/images) that share the same phone.
+      if (criticalFieldsMatch) {
+        console.log(`❌ DUPLICATE DETECTED! Listing ${existing.id} matches new listing (same property: room+area+city+district)`);
         throw new BadRequestException({
           message:
             'A similar listing with this phone number already exists. Please edit your existing listing or use promotions to boost it.',

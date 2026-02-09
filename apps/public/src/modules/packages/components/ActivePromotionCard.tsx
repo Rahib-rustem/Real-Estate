@@ -4,15 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Badge, Button } from '@/design-system';
 import type { UserPromotion } from '@/shared/libs/api';
-
-const PROMOTION_TYPE_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
-  highlight: { label: 'Vurğulanmış', color: 'bg-yellow-100 text-yellow-800', icon: '⭐' },
-  HIGHLIGHT: { label: 'Vurğulanmış', color: 'bg-yellow-100 text-yellow-800', icon: '⭐' },
-  featured: { label: 'Seçilmiş', color: 'bg-blue-100 text-blue-800', icon: '🏆' },
-  FEATURED: { label: 'Seçilmiş', color: 'bg-blue-100 text-blue-800', icon: '🏆' },
-  top_placement: { label: 'VIP', color: 'bg-purple-100 text-purple-800', icon: '👑' },
-  TOP_PLACEMENT: { label: 'VIP', color: 'bg-purple-100 text-purple-800', icon: '👑' },
-};
+import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
 
 const STATUS_CONFIG: Record<string, { label: string; variant: 'success' | 'warning' | 'error' | 'default' }> = {
   active: { label: 'Aktiv', variant: 'success' },
@@ -29,7 +21,7 @@ interface ActivePromotionCardProps {
 }
 
 export function ActivePromotionCard({ promotion, onRenew }: ActivePromotionCardProps) {
-  const typeConfig = PROMOTION_TYPE_CONFIG[promotion.type] || { label: promotion.type, color: 'bg-gray-100 text-gray-800', icon: '📌' };
+  const typeConfig = getPromotionDisplay(promotion.type);
   const statusConfig = STATUS_CONFIG[promotion.status] || { label: promotion.status, variant: 'default' as const };
   const isExpiringSoon = (promotion.daysRemaining ?? 0) <= 2 && promotion.status === 'active';
   const isActive = promotion.status === 'active' || promotion.status === 'ACTIVE';
