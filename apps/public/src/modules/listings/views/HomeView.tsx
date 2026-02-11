@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, Suspense, lazy } from 'react';
 import { usePathname } from 'next/navigation';
-import { PropertyCategory } from '@apartments/shared';
+import { PropertyCategory } from '@/lib/apartments-shared';
 import { getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';
 import { useUrlSync, useLocations } from '../hooks';
 import { useHomeFilters, useHomeUI, useHomeListings, useHomeEffects } from '../hooks/home';

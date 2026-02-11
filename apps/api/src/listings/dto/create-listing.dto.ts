@@ -83,10 +83,15 @@ export class CreateListingDtoClass implements CreateListingDto {
   @IsOptional()
   propertyCategory?: PropertyCategory;
 
-  @ApiProperty({ enum: ['owner', 'agent'], enumName: 'OwnerType', required: false, description: 'Elanın sahibi (owner) or Mən vasitəçiyəm (agent)' })
-  @IsEnum(['owner', 'agent'])
+  @ApiProperty({ enum: ['owner', 'agent', 'residential_complex'], enumName: 'OwnerType', required: false, description: 'Elanın sahibi (owner), vasitəçi (agent), or Yaşayış kompleksi' })
+  @IsEnum(['owner', 'agent', 'residential_complex'])
   @IsOptional()
-  ownerType?: 'owner' | 'agent';
+  ownerType?: 'owner' | 'agent' | 'residential_complex';
+
+  @ApiProperty({ required: false, description: 'When creating as Yaşayış kompleksi, set to complex entity id' })
+  @IsOptional()
+  @IsString()
+  residentialComplexId?: string;
 
   @ApiProperty({ type: AddressDto })
   @IsObject()

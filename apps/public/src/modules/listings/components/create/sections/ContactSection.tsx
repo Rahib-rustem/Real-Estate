@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { CreateListingFormData, OwnerType } from '../../../types';
 import { formatPhoneNumber } from '../../../utils/phoneFormatter';
 import { Button, Input } from '@/design-system';
@@ -13,6 +14,10 @@ interface ContactSectionProps {
   setFormData: React.Dispatch<React.SetStateAction<CreateListingFormData>>;
   fieldErrors?: Record<string, string>;
   setFieldErrors?: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  /** When true (e.g. Yaşayış kompleksi creating listing), hide "Kimdir?" owner/agent choice */
+  hideOwnerType?: boolean;
+  /** Agency name to show when agent creating (readonly) */
+  agencyName?: string;
 }
 
 export function ContactSection({
@@ -24,6 +29,8 @@ export function ContactSection({
   setFormData,
   fieldErrors = {},
   setFieldErrors,
+  hideOwnerType = false,
+  agencyName,
 }: ContactSectionProps) {
   const clearFieldError = (field: string) => {
     if (setFieldErrors) {
@@ -35,10 +42,34 @@ export function ContactSection({
     }
   };
 
-  // Only make fields read-only if user is actually logged in AND has valid data
+  // Readonly per field: only when user has already added that data in their profile
   const isNameReadOnly = loggedIn && currentUser?.mobileNumber && (currentUser.profileData?.firstName || currentUser.profileData?.lastName);
   const isEmailReadOnly = loggedIn && currentUser?.mobileNumber && currentUser.profileData?.email;
   const isPhoneReadOnly = loggedIn && currentUser?.mobileNumber;
+
+  // Auto-fill from profile when user has the data (and make readonly next time)
+  useEffect(() => {
+    if (!loggedIn || !currentUser) return;
+    const firstName = currentUser.profileData?.firstName || '';
+    const lastName = currentUser.profileData?.lastName || '';
+    const fullName = `${firstName} ${lastName}`.trim() || firstName || lastName;
+    const userEmail = currentUser.profileData?.email || '';
+    const userMobile = currentUser.mobileNumber || '';
+
+    setFormData((prev) => ({
+      ...prev,
+      contactName: fullName || prev.contactName,
+      contactEmail: userEmail || prev.contactEmail,
+      contactPhone: userMobile ? formatPhoneNumber(userMobile) : prev.contactPhone,
+    }));
+  }, [loggedIn, currentUser?.id, currentUser?.mobileNumber, currentUser?.profileData?.firstName, currentUser?.profileData?.lastName, currentUser?.profileData?.email]);
+
+  // Display: formData with fallback from currentUser when field is readonly
+  const displayName = formData.contactName || (isNameReadOnly && currentUser
+    ? `${(currentUser.profileData?.firstName || '')} ${(currentUser.profileData?.lastName || '')}`.trim() || currentUser.profileData?.firstName || currentUser.profileData?.lastName || ''
+    : '');
+  const displayEmail = formData.contactEmail || (isEmailReadOnly && currentUser ? (currentUser.profileData?.email || '') : '');
+  const displayPhone = formData.contactPhone || (isPhoneReadOnly && currentUser?.mobileNumber ? formatPhoneNumber(currentUser.mobileNumber) : '');
 
   return (
     <div>
@@ -46,46 +77,48 @@ export function ContactSection({
         Əlaqə məlumatları <span className="text-error-500">*</span>
       </h3>
 
-      {/* Owner Type Selection */}
-      <div className="mb-6">
-        <label className="block text-sm font-semibold text-gray-700 mb-3">
-          Kimdir? <span className="text-error-500">*</span>
-        </label>
-        <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setOwnerType('owner');
-              setFormData((prev) => ({ ...prev, ownerType: 'owner' }));
-            }}
-            className={cn(
-              "px-6 py-2.5 rounded-md transition-all",
-              (ownerType === 'owner' || formData.ownerType === 'owner')
-                ? "bg-blue-600 text-white shadow-sm" 
-                : "text-gray-700 hover:bg-white hover:text-gray-900"
-            )}
-          >
-            Elanın sahibi
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setOwnerType('agent');
-              setFormData((prev) => ({ ...prev, ownerType: 'agent' }));
-            }}
-            className={cn(
-              "px-6 py-2.5 rounded-md transition-all",
-              ownerType === 'agent'
-                ? "bg-blue-600 text-white shadow-sm" 
-                : "text-gray-700 hover:bg-white hover:text-gray-900"
-            )}
-          >
-            Mən vasitəçiyəm
-          </Button>
+      {/* Owner Type Selection - hidden for Yaşayış kompleksi (listing is always from the complex) */}
+      {!hideOwnerType && (
+        <div className="mb-6">
+          <label className="block text-sm font-semibold text-gray-700 mb-3">
+            Kimdir? <span className="text-error-500">*</span>
+          </label>
+          <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setOwnerType('owner');
+                setFormData((prev) => ({ ...prev, ownerType: 'owner' }));
+              }}
+              className={cn(
+                "px-6 py-2.5 rounded-md transition-all",
+                (ownerType === 'owner' || formData.ownerType === 'owner')
+                  ? "bg-blue-600 text-white shadow-sm" 
+                  : "text-gray-700 hover:bg-white hover:text-gray-900"
+              )}
+            >
+              Elanın sahibi
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setOwnerType('agent');
+                setFormData((prev) => ({ ...prev, ownerType: 'agent' }));
+              }}
+              className={cn(
+                "px-6 py-2.5 rounded-md transition-all",
+                ownerType === 'agent'
+                  ? "bg-blue-600 text-white shadow-sm" 
+                  : "text-gray-700 hover:bg-white hover:text-gray-900"
+              )}
+            >
+              Mən vasitəçiyəm
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       <Stack gap={4}>
         {/* Name Field */}
@@ -93,7 +126,7 @@ export function ContactSection({
           <Input
             label="Ad"
             required
-            value={formData.contactName || ''}
+            value={displayName}
             onChange={(e) => {
               clearFieldError('contactName');
               setFormData((prev) => ({ ...prev, contactName: e.target.value }));
@@ -114,7 +147,7 @@ export function ContactSection({
             label="E-mail"
             type="email"
             required
-            value={formData.contactEmail || ''}
+            value={displayEmail}
             onChange={(e) => {
               clearFieldError('contactEmail');
               setFormData((prev) => ({ ...prev, contactEmail: e.target.value }));
@@ -135,7 +168,7 @@ export function ContactSection({
             label="Telefon nömrəsi"
             type="tel"
             required
-            value={formData.contactPhone || ''}
+            value={displayPhone}
             onChange={(e) => {
               clearFieldError('contactPhone');
               const inputValue = e.target.value;
@@ -157,6 +190,18 @@ export function ContactSection({
             }
           />
         </div>
+
+        {/* Agency name (readonly) when agent creating listing */}
+        {agencyName && (
+          <div data-field-error="agencyName">
+            <Input
+              label="Agentlik"
+              value={agencyName}
+              disabled
+              helperText="Agentlik məlumatları hesabınızdan götürülür"
+            />
+          </div>
+        )}
       </Stack>
     </div>
   );

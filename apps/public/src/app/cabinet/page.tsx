@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, payForListing, getBusinessDashboard } from '@/shared/libs/api';
+import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, getMyIndividualAgent, payForListing, getBusinessDashboard } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
 import { PackagesAndPromotionsView, TopUpModal, usePersonalAccount, TrialStatusBanner } from '@/modules/packages';
@@ -23,7 +23,7 @@ export default function CabinetPage() {
   const [activeTab, setActiveTab] = useState<CabinetTab>(tabFromUrl);
   const [user, setUser] = useState<any>(null);
   const [hasBusinessAccess, setHasBusinessAccess] = useState(false);
-  const [businessEntity, setBusinessEntity] = useState<{ type: 'agency' | 'residential_complex'; id: string } | null>(null);
+  const [businessEntity, setBusinessEntity] = useState<{ type: 'agency' | 'residential_complex' | 'individual_agent'; id: string } | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>(filterFromUrl);
   const {
     listings,
@@ -105,11 +105,18 @@ export default function CabinetPage() {
             setHasBusinessAccess(true);
             console.log('[Cabinet] Found business entity:', entityType, dashboard.entity.id);
           } else {
-            // No entity yet, check if user has approved application (will get entity soon)
-            const businessApplications = await getMyBusinessApplications();
-            const approvedApplication = businessApplications.find((app) => app.status === 'approved');
-            setHasBusinessAccess(freshUserData.userType === 'agent' || !!approvedApplication);
-            console.log('[Cabinet] No entity, hasBusinessAccess:', freshUserData.userType === 'agent' || !!approvedApplication);
+            // No agency/complex: check if user is approved Fərdi agent
+            const individualAgentApp = await getMyIndividualAgent().catch(() => null);
+            if (individualAgentApp) {
+              setBusinessEntity({ type: 'individual_agent', id: updatedUser.id });
+              setHasBusinessAccess(true);
+              console.log('[Cabinet] Fərdi agent detected');
+            } else {
+              const businessApplications = await getMyBusinessApplications();
+              const approvedApplication = businessApplications.find((app) => app.status === 'approved');
+              setHasBusinessAccess(freshUserData.userType === 'agent' || !!approvedApplication);
+              console.log('[Cabinet] No entity, hasBusinessAccess:', freshUserData.userType === 'agent' || !!approvedApplication);
+            }
           }
         } catch (err) {
           console.warn('[Cabinet] Error checking business dashboard:', err);

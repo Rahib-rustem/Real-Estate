@@ -1,4 +1,4 @@
-import { ListingType, PromotionType } from '@apartments/shared';
+import { ListingType, PromotionType } from '@/lib/apartments-shared';
 import { FilterState } from '../types';
 import { ITEMS_PER_PAGE } from '../constants';
 

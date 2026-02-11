@@ -26,7 +26,7 @@ export class NotificationService {
    */
   async sendBusinessApplicationApprovedNotification(
     application: BusinessApplication,
-    entityType: 'agency' | 'residential_complex',
+    entityType: 'agency' | 'residential_complex' | 'individual_agent',
   ): Promise<void> {
     try {
       if (!application.email) {
@@ -34,20 +34,25 @@ export class NotificationService {
         return;
       }
 
-      const entityName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
+      const entityName =
+        entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
+      const displayName = application.companyName || 'Fərdi agent';
       const dashboardUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet/business`;
+
+      const listItems =
+        entityType === 'individual_agent'
+          ? '- Paket ala bilərsiniz\n- Elanlar yerləşdirə bilərsiniz (Vasitəçi kimi)'
+          : `- ${entityName} səhifənizi redaktə edə bilərsiniz\n- Paket ala bilərsiniz\n- Elanlar yerləşdirə bilərsiniz`;
 
       const notification: EmailNotification = {
         to: application.email,
-        subject: `Müraciətiniz təsdiqləndi - ${application.companyName}`,
+        subject: `Müraciətiniz təsdiqləndi - ${displayName}`,
         body: `Hörmətli ${application.name},
 
-Təbrik edirik! "${application.companyName}" üçün ${entityName} müraciətiniz təsdiqləndi.
+Təbrik edirik! "${displayName}" üçün ${entityName} müraciətiniz təsdiqləndi.
 
 İndi siz:
-- ${entityName} səhifənizi redaktə edə bilərsiniz
-- Paket ala bilərsiniz
-- Elanlar yerləşdirə bilərsiniz
+${listItems}
 
 Kabinete daxil olmaq üçün: ${dashboardUrl}
 
@@ -56,13 +61,11 @@ Təşəkkürlər!`,
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h2 style="color: #16a34a;">Müraciətiniz təsdiqləndi ✅</h2>
             <p>Hörmətli <strong>${application.name}</strong>,</p>
-            <p>Təbrik edirik! "<strong>${application.companyName}</strong>" üçün ${entityName} müraciətiniz təsdiqləndi.</p>
+            <p>Təbrik edirik! "<strong>${displayName}</strong>" üçün ${entityName} müraciətiniz təsdiqləndi.</p>
             <div style="background: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #16a34a;">
               <p><strong>İndi siz:</strong></p>
               <ul style="margin: 10px 0; padding-left: 20px;">
-                <li>${entityName} səhifənizi redaktə edə bilərsiniz</li>
-                <li>Paket ala bilərsiniz</li>
-                <li>Elanlar yerləşdirə bilərsiniz</li>
+                ${entityType === 'individual_agent' ? '<li>Paket ala bilərsiniz</li><li>Elanlar yerləşdirə bilərsiniz (Vasitəçi kimi)</li>' : `<li>${entityName} səhifənizi redaktə edə bilərsiniz</li><li>Paket ala bilərsiniz</li><li>Elanlar yerləşdirə bilərsiniz</li>`}
               </ul>
             </div>
             <a href="${dashboardUrl}"
@@ -487,12 +490,13 @@ Təşəkkürlər!`,
     email: string,
     packageName: string,
     entityName: string,
-    entityType: 'agency' | 'residential_complex',
+    entityType: 'agency' | 'residential_complex' | 'individual_agent',
     daysRemaining: number,
     expiryDate: Date,
   ): Promise<void> {
     try {
-      const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
+      const entityTypeName =
+        entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
       const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
       const formattedDate = expiryDate.toLocaleDateString('az-AZ', {
         day: 'numeric',
@@ -511,9 +515,8 @@ Təşəkkürlər!`,
 "${entityName}" üçün "${packageName}" paketinizin müddəti ${daysRemaining} gün sonra (${formattedDate}) bitir.
 
 Paketin bitməsi ilə:
-- Xidmət balansınız sıfırlanacaq
-- Paket endirimləri dayandırılacaq
-${entityType === 'agency' ? '- Elan limiti sıfırlanacaq' : ''}
+${entityType !== 'individual_agent' ? '- Xidmət balansınız sıfırlanacaq\n' : ''}- Paket endirimləri dayandırılacaq
+${entityType === 'agency' || entityType === 'individual_agent' ? '- Elan limiti sıfırlanacaq' : ''}
 
 Paketi yeniləmək üçün: ${cabinetUrl}
 
@@ -529,9 +532,9 @@ Təşəkkürlər!`,
             </div>
             <p><strong>Paketin bitməsi ilə:</strong></p>
             <ul style="margin: 10px 0; padding-left: 20px; color: #6b7280;">
-              <li>Xidmət balansınız sıfırlanacaq</li>
+              ${entityType !== 'individual_agent' ? '<li>Xidmət balansınız sıfırlanacaq</li>' : ''}
               <li>Paket endirimləri dayandırılacaq</li>
-              ${entityType === 'agency' ? '<li>Elan limiti sıfırlanacaq</li>' : ''}
+              ${entityType === 'agency' || entityType === 'individual_agent' ? '<li>Elan limiti sıfırlanacaq</li>' : ''}
             </ul>
             <a href="${cabinetUrl}"
                style="display: inline-block; background: ${urgencyColor}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">

@@ -70,7 +70,7 @@ export interface Listing {
   price: number;
   listingType: ListingType;
   propertyCategory?: PropertyCategory;
-  ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
+  ownerType?: 'owner' | 'agent' | 'residential_complex'; // Elanın sahibi, vasitəçi, or Yaşayış kompleksi
   propertyDetails?: {
     roomCount?: number;
     area?: number;
@@ -304,7 +304,7 @@ export interface CreateListingDto {
   price: number;
   listingType: ListingType;
   propertyCategory?: PropertyCategory;
-  ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
+  ownerType?: 'owner' | 'agent' | 'residential_complex'; // Elanın sahibi, vasitəçi, or Yaşayış kompleksi
   address: Omit<Address, 'id' | 'listingId'>;
   residentialComplexId?: string; // Optional: Associate listing with a kompleks
 }
@@ -315,7 +315,7 @@ export interface UpdateListingDto {
   price?: number;
   listingType?: ListingType;
   propertyCategory?: PropertyCategory;
-  ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
+  ownerType?: 'owner' | 'agent' | 'residential_complex'; // Elanın sahibi, vasitəçi, or Yaşayış kompleksi
   address?: Partial<Omit<Address, 'id' | 'listingId'>>;
   residentialComplexId?: string | null; // Can set or remove kompleks association
 }

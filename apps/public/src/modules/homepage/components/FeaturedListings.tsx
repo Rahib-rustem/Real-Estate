@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getFeaturedListings } from '@/shared/libs/api';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse } from '@/lib/apartments-shared';
 import { Carousel } from '@/shared/components/carousel';
 import { ListingCard } from '@/shared/components/listings/ListingCard';
 

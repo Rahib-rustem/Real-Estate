@@ -19,6 +19,7 @@ export enum BusinessApplicationStatus {
 export enum BusinessServiceType {
   AGENCY = 'agency',
   RESIDENTIAL_COMPLEX = 'residential_complex',
+  INDIVIDUAL_AGENT = 'individual_agent',
 }
 
 // Entity status for Agency and ResidentialComplex business pages
@@ -61,8 +62,8 @@ export class BusinessApplication {
   })
   serviceType: BusinessServiceType;
 
-  @Column({ name: 'company_name' })
-  companyName: string;
+  @Column({ name: 'company_name', nullable: true })
+  companyName?: string; // Not required for INDIVIDUAL_AGENT (Fərdi agent)
 
   @Column({
     name: 'status',

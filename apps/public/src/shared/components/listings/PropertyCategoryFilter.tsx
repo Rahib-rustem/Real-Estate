@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { PropertyCategory } from '@apartments/shared';
+import { PropertyCategory } from '@/lib/apartments-shared';
 
 interface PropertyType {
   label: string;

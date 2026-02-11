@@ -1,4 +1,4 @@
-import { ListingType } from '@apartments/shared';
+import { ListingType } from '@/lib/apartments-shared';
 import { Card, CardBody, RadioGroup } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
 

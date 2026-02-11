@@ -10,7 +10,7 @@ import {
   UserPackage,
 } from '@/shared/libs/api';
 
-export function usePackages(type?: 'residential_complex' | 'agency') {
+export function usePackages(type?: 'residential_complex' | 'agency' | 'individual_agent') {
   const [packages, setPackages] = useState<Package[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

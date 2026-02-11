@@ -1,7 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Disable StrictMode in development to prevent duplicate requests/renders
-  // Keep it enabled in production for better error detection
   reactStrictMode: process.env.NODE_ENV === 'production',
 
   // Enable compression
@@ -67,8 +66,6 @@ const nextConfig = {
 
   // Performance optimizations
   experimental: {
-    // Enable optimized package imports
-    optimizePackageImports: ['@apartments/shared'],
     // Optimize server components
     serverComponentsExternalPackages: [],
   },
@@ -135,14 +132,15 @@ const nextConfig = {
     ];
   },
 
-  // Rewrites (if needed for API proxying)
+  // Proxy API requests so browser uses same-origin (no CORS). Backend used to work; preflight PATCH was still failing.
   async rewrites() {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002/api';
+    const backendOrigin = apiUrl.replace(/\/api\/?$/, ''); // e.g. http://localhost:9002
     return [
-      // Example: Proxy API requests
-      // {
-      //   source: '/api/:path*',
-      //   destination: 'http://localhost:9002/api/:path*',
-      // },
+      {
+        source: '/api/:path*',
+        destination: `${backendOrigin}/api/:path*`,
+      },
     ];
   },
 };

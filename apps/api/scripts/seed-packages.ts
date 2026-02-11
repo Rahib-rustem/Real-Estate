@@ -161,6 +161,73 @@ const PACKAGE_DEFINITIONS = {
       descriptionAz: 'Agentliklər üçün 15% endirimli platin paket',
     },
   ],
+  individual_agent: [
+    {
+      tier: PackageTier.TRIAL,
+      name: 'Free Trial',
+      nameAz: 'Pulsuz Sınaq',
+      price: 0,
+      durationDays: 10,
+      serviceBalance: 0,
+      listingBalance: 5,
+      discountPercent: 0,
+      features: ['Elan kvotası (Vasitəçi kimi)', 'Promosiyalar üçün şəxsi balans'],
+      description: 'Free trial for individual agents',
+      descriptionAz: 'Fərdi agentlər üçün pulsuz sınaq',
+    },
+    {
+      tier: PackageTier.BASIC,
+      name: 'Basic Package',
+      nameAz: 'Əsas Paket',
+      price: 30,
+      durationDays: 30,
+      serviceBalance: 0,
+      listingBalance: 15,
+      discountPercent: 0,
+      features: ['Elan kvotası', 'Vasitəçi (agent) kimi elan yerləşdirmə'],
+      description: 'Basic package for individual agents',
+      descriptionAz: 'Fərdi agentlər üçün əsas paket',
+    },
+    {
+      tier: PackageTier.SILVER,
+      name: 'Silver Package',
+      nameAz: 'Gümüş Paket',
+      price: 60,
+      durationDays: 30,
+      serviceBalance: 0,
+      listingBalance: 40,
+      discountPercent: 0,
+      features: ['Daha çox elan kvotası', 'Vasitəçi kimi elan yerləşdirmə'],
+      description: 'Silver package for individual agents',
+      descriptionAz: 'Fərdi agentlər üçün gümüş paket',
+    },
+    {
+      tier: PackageTier.GOLD,
+      name: 'Gold Package',
+      nameAz: 'Qızıl Paket',
+      price: 100,
+      durationDays: 30,
+      serviceBalance: 0,
+      listingBalance: 80,
+      discountPercent: 0,
+      features: ['Geniş elan kvotası', 'Vasitəçi kimi elan yerləşdirmə'],
+      description: 'Gold package for individual agents',
+      descriptionAz: 'Fərdi agentlər üçün qızıl paket',
+    },
+    {
+      tier: PackageTier.PLATINUM,
+      name: 'Platinum Package',
+      nameAz: 'Platin Paket',
+      price: 150,
+      durationDays: 30,
+      serviceBalance: 0,
+      listingBalance: 150,
+      discountPercent: 0,
+      features: ['Maksimum elan kvotası', 'Vasitəçi kimi elan yerləşdirmə'],
+      description: 'Platinum package for individual agents',
+      descriptionAz: 'Fərdi agentlər üçün platin paket',
+    },
+  ],
 };
 
 async function seedPackages() {
@@ -276,6 +343,54 @@ async function seedPackages() {
         await packageRepository.save(pkg);
         created++;
         console.log(`✅ Created ${pkgDef.tier} package for agencies`);
+      }
+    }
+
+    // Seed individual agent (Fərdi agent) packages
+    for (const pkgDef of PACKAGE_DEFINITIONS.individual_agent) {
+      const existing = await packageRepository.findOne({
+        where: {
+          type: PackageType.INDIVIDUAL_AGENT,
+          tier: pkgDef.tier,
+        },
+      });
+
+      if (existing) {
+        Object.assign(existing, {
+          name: pkgDef.name,
+          nameAz: pkgDef.nameAz,
+          price: pkgDef.price,
+          durationDays: pkgDef.durationDays,
+          serviceBalance: pkgDef.serviceBalance,
+          listingBalance: pkgDef.listingBalance,
+          discountPercent: pkgDef.discountPercent,
+          features: pkgDef.features,
+          description: pkgDef.description,
+          descriptionAz: pkgDef.descriptionAz,
+          isActive: true,
+        });
+        await packageRepository.save(existing);
+        updated++;
+        console.log(`✅ Updated ${pkgDef.tier} package for Fərdi agent`);
+      } else {
+        const pkg = packageRepository.create({
+          type: PackageType.INDIVIDUAL_AGENT,
+          tier: pkgDef.tier,
+          name: pkgDef.name,
+          nameAz: pkgDef.nameAz,
+          price: pkgDef.price,
+          durationDays: pkgDef.durationDays,
+          serviceBalance: pkgDef.serviceBalance,
+          listingBalance: pkgDef.listingBalance,
+          discountPercent: pkgDef.discountPercent,
+          features: pkgDef.features,
+          description: pkgDef.description,
+          descriptionAz: pkgDef.descriptionAz,
+          isActive: true,
+        });
+        await packageRepository.save(pkg);
+        created++;
+        console.log(`✅ Created ${pkgDef.tier} package for Fərdi agent`);
       }
     }
 

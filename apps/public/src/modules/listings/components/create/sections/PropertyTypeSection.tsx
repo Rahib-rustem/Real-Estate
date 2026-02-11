@@ -1,4 +1,4 @@
-import { PropertyCategory } from '@apartments/shared';
+import { PropertyCategory } from '@/lib/apartments-shared';
 import type { CreateListingFormData } from '../../../types';
 import { Select } from '@/design-system';
 

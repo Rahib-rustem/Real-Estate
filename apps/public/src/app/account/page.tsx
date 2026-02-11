@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getMyListings, getCurrentUser, isLoggedIn } from '@/shared/libs/api';
-import { ListingResponse, ListingStatus, PropertyCategory } from '@apartments/shared';
+import { ListingResponse, ListingStatus, PropertyCategory } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
 import { Skeleton } from '@/design-system';
 

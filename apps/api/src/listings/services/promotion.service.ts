@@ -8,34 +8,7 @@ import { NotificationService } from '../../notifications/notification.service';
 import { UserPackageService } from '../../packages/user-package.service';
 import { BalanceService } from '../../packages/balance.service';
 import { PersonalAccountService } from '../../packages/personal-account.service';
-
-// Promotion Pricing Configuration (bina.az: İrəli çək 3, VIP et 5, Premium 7 AZN)
-export const PROMOTION_PRICING = {
-  [PromotionType.HIGHLIGHT]: {
-    price: 3,
-    durationDays: 7,
-    name: 'Highlighted Listing',
-    nameAz: 'İrəli çək',
-    description: 'Your listing will be highlighted with a special background color',
-    descriptionAz: 'Elanınız xüsusi fon rəngi ilə vurğulanacaq',
-  },
-  [PromotionType.FEATURED]: {
-    price: 5,
-    durationDays: 7,
-    name: 'VIP Listing',
-    nameAz: 'VIP Elan',
-    description: 'Your listing will appear in the VIP section on the homepage',
-    descriptionAz: 'Elanınız əsas səhifədə VIP bölməsində görünəcək',
-  },
-  [PromotionType.TOP_PLACEMENT]: {
-    price: 7,
-    durationDays: 7,
-    name: 'Premium Listing',
-    nameAz: 'Premium Elan',
-    description: 'Your listing will always appear at the top of search results',
-    descriptionAz: 'Elanınız həmişə axtarış nəticələrinin ən yuxarısında görünəcək',
-  },
-};
+import { PromotionPricingService } from '../../promotion-pricing/promotion-pricing.service';
 
 @Injectable()
 export class PromotionService {
@@ -50,6 +23,7 @@ export class PromotionService {
     private readonly agencyMemberRepository: Repository<AgencyMember>,
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
+    private readonly promotionPricingService: PromotionPricingService,
     @Inject(forwardRef(() => NotificationService))
     @Optional()
     private readonly notificationService?: NotificationService,
@@ -103,8 +77,8 @@ export class PromotionService {
       });
     }
 
-    // Calculate dates and price
-    const pricing = PROMOTION_PRICING[type];
+    // Calculate dates and price (from admin-configured DB, cached)
+    const pricing = await this.promotionPricingService.getPricing(type);
     const startAt = new Date();
     const endAt = new Date();
     endAt.setDate(endAt.getDate() + pricing.durationDays);
@@ -141,7 +115,8 @@ export class PromotionService {
     listingId: string,
     type: PromotionType,
   ): Promise<{ finalPrice: number; entityType: PackageType | null; entityId: string | null }> {
-    const basePrice = PROMOTION_PRICING[type].price;
+    const pricing = await this.promotionPricingService.getPricing(type);
+    const basePrice = pricing.price;
 
     const listing = await this.listingRepository.findOne({
       where: { id: listingId },
@@ -213,9 +188,7 @@ export class PromotionService {
       return null;
     }
 
-    if (!PROMOTION_PRICING[type]) {
-      throw new BadRequestException('Promosyon növü yanlışdır');
-    }
+    const pricing = await this.promotionPricingService.getPricing(type);
 
     const { finalPrice } = await this.calculatePromotionPrice(userId, listingId, type);
     const account = await this.personalAccountService.getOrCreateAccount(userId);
@@ -226,7 +199,7 @@ export class PromotionService {
     const transaction = await this.personalAccountService.deduct(
       userId,
       finalPrice,
-      `Promosyon ödənişi: ${PROMOTION_PRICING[type].nameAz}`,
+      `Promosyon ödənişi: ${pricing.nameAz}`,
       'listing',
       listingId,
     );
@@ -350,8 +323,8 @@ export class PromotionService {
       }
     }
 
-    // Calculate dates and price
-    const pricing = PROMOTION_PRICING[type];
+    // Calculate dates and price (from admin-configured DB, cached)
+    const pricing = await this.promotionPricingService.getPricing(type);
     const endAt = new Date(scheduledStartDate);
     endAt.setDate(endAt.getDate() + pricing.durationDays);
 
@@ -366,7 +339,7 @@ export class PromotionService {
       const transaction = await this.personalAccountService.deduct(
         userId,
         finalPrice,
-        `Promosiya planlaşdırıldı: ${PROMOTION_PRICING[type].nameAz}`,
+        `Promosiya planlaşdırıldı: ${pricing.nameAz}`,
         'listing',
         listingId,
       );
@@ -461,7 +434,7 @@ export class PromotionService {
       });
     }
 
-    const pricing = PROMOTION_PRICING[type];
+    const pricing = await this.promotionPricingService.getPricing(type);
     const endAt = new Date(scheduledStartDate);
     endAt.setDate(endAt.getDate() + pricing.durationDays);
 
@@ -630,9 +603,10 @@ export class PromotionService {
           // Send expiry notification if listing and owner exist
           if (promotion.listing && promotion.listing.owner && this.notificationService) {
             try {
+              const pricingConfig = await this.promotionPricingService.getPricing(promotion.type as PromotionType);
               await this.notificationService.sendPromotionExpiredNotification(
                 promotion.listingId,
-                PROMOTION_PRICING[promotion.type].nameAz || promotion.type,
+                pricingConfig.nameAz || promotion.type,
               );
             } catch (notifError) {
               logger.warn(`Failed to send expiry notification for promotion ${promotion.id}:`, notifError);
@@ -690,15 +664,16 @@ export class PromotionService {
                 // Send email notification
                 const email = promotion.listing.owner.profileData?.email;
                 if (email && this.notificationService) {
+                  const pricingNameAz = (await this.promotionPricingService.getPricing(promotion.type as PromotionType)).nameAz;
                   await this.notificationService.sendEmail({
                     to: email,
                     subject: `Premium xidmətin müddəti bitir - ${daysRemaining} gün qalıb`,
                     body: `Hörmətli istifadəçi,
 
-Elanınız "${promotion.listing.title}" üçün "${PROMOTION_PRICING[promotion.type].nameAz}" premium xidmətin müddəti ${daysRemaining} gün sonra bitir.
+Elanınız "${promotion.listing.title}" üçün "${pricingNameAz}" premium xidmətin müddəti ${daysRemaining} gün sonra bitir.
 
 Elan nömrəsi: ${promotion.listing.id}
-Premium xidmət: ${PROMOTION_PRICING[promotion.type].nameAz}
+Premium xidmət: ${pricingNameAz}
 Bitmə tarixi: ${promotion.endAt.toLocaleDateString('az-AZ')}
 
 Premium xidməti yeniləmək üçün:
@@ -709,10 +684,10 @@ Təşəkkürlər!`,
                       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                         <h2 style="color: #f59e0b;">Premium xidmətin müddəti bitir ⏰</h2>
                         <p>Hörmətli istifadəçi,</p>
-                        <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${PROMOTION_PRICING[promotion.type].nameAz}</strong>" premium xidmətin müddəti <strong>${daysRemaining} gün</strong> sonra bitir.</p>
+                        <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${pricingNameAz}</strong>" premium xidmətin müddəti <strong>${daysRemaining} gün</strong> sonra bitir.</p>
                         <div style="background: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #f59e0b;">
                           <p><strong>Elan nömrəsi:</strong> ${promotion.listing.id}</p>
-                          <p><strong>Premium xidmət:</strong> ${PROMOTION_PRICING[promotion.type].nameAz}</p>
+                          <p><strong>Premium xidmət:</strong> ${pricingNameAz}</p>
                           <p><strong>Bitmə tarixi:</strong> ${promotion.endAt.toLocaleDateString('az-AZ')}</p>
                         </div>
                         <a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet"
@@ -866,15 +841,16 @@ Təşəkkürlər!`,
             if (this.notificationService) {
               const email = promotion.listing.owner.profileData?.email;
               if (email) {
+                const pricingNameAz = (await this.promotionPricingService.getPricing(promotion.type as PromotionType)).nameAz;
                 await this.notificationService.sendEmail({
                   to: email,
                   subject: 'Premium xidmətiniz avtomatik yeniləndi',
                   body: `Hörmətli istifadəçi,
 
-Elanınız "${promotion.listing.title}" üçün "${PROMOTION_PRICING[promotion.type].nameAz}" premium xidməti avtomatik olaraq yeniləndi.
+Elanınız "${promotion.listing.title}" üçün "${pricingNameAz}" premium xidməti avtomatik olaraq yeniləndi.
 
 Elan nömrəsi: ${promotion.listing.id}
-Premium xidmət: ${PROMOTION_PRICING[promotion.type].nameAz}
+Premium xidmət: ${pricingNameAz}
 Yeni bitmə tarixi: ${newPromotion.endAt.toLocaleDateString('az-AZ')}
 
 Təşəkkürlər!`,
@@ -882,10 +858,10 @@ Təşəkkürlər!`,
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                       <h2 style="color: #16a34a;">Premium xidmətiniz avtomatik yeniləndi ✅</h2>
                       <p>Hörmətli istifadəçi,</p>
-                      <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${PROMOTION_PRICING[promotion.type].nameAz}</strong>" premium xidməti avtomatik olaraq yeniləndi.</p>
+                      <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${pricingNameAz}</strong>" premium xidməti avtomatik olaraq yeniləndi.</p>
                       <div style="background: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #16a34a;">
                         <p><strong>Elan nömrəsi:</strong> ${promotion.listing.id}</p>
-                        <p><strong>Premium xidmət:</strong> ${PROMOTION_PRICING[promotion.type].nameAz}</p>
+                        <p><strong>Premium xidmət:</strong> ${pricingNameAz}</p>
                         <p><strong>Yeni bitmə tarixi:</strong> ${newPromotion.endAt.toLocaleDateString('az-AZ')}</p>
                       </div>
                       <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
@@ -908,12 +884,13 @@ Təşəkkürlər!`,
           if (this.notificationService) {
             const email = promotion.listing.owner.profileData?.email;
             if (email) {
+              const pricingNameAz = (await this.promotionPricingService.getPricing(promotion.type as PromotionType)).nameAz;
               await this.notificationService.sendEmail({
                 to: email,
                 subject: 'Premium xidmət avtomatik yenilənə bilmədi',
                 body: `Hörmətli istifadəçi,
 
-Elanınız "${promotion.listing.title}" üçün "${PROMOTION_PRICING[promotion.type].nameAz}" premium xidməti avtomatik yenilənə bilmədi.
+Elanınız "${promotion.listing.title}" üçün "${pricingNameAz}" premium xidməti avtomatik yenilənə bilmədi.
 
 Səbəb: ${error.message}
 
@@ -926,7 +903,7 @@ Təşəkkürlər!`,
                   <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                     <h2 style="color: #dc2626;">Premium xidmət avtomatik yenilənə bilmədi ❌</h2>
                     <p>Hörmətli istifadəçi,</p>
-                    <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${PROMOTION_PRICING[promotion.type].nameAz}</strong>" premium xidməti avtomatik yenilənə bilmədi.</p>
+                    <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${pricingNameAz}</strong>" premium xidməti avtomatik yenilənə bilmədi.</p>
                     <div style="background: #fee2e2; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626;">
                       <p><strong>Səbəb:</strong> ${error.message}</p>
                     </div>
@@ -951,10 +928,10 @@ Təşəkkürlər!`,
   }
 
   /**
-   * Get promotion pricing
+   * Get promotion pricing (from admin-configured DB, cached)
    */
-  getPromotionPricing(type: PromotionType) {
-    return PROMOTION_PRICING[type];
+  async getPromotionPricing(type: PromotionType) {
+    return this.promotionPricingService.getPricing(type);
   }
 
   /**
@@ -965,7 +942,8 @@ Təşəkkürlər!`,
     listingId: string,
     promotionType: PromotionType,
   ): Promise<{ basePrice: number; discount: number; finalPrice: number }> {
-    const basePrice = PROMOTION_PRICING[promotionType].price;
+    const pricing = await this.promotionPricingService.getPricing(promotionType);
+    const basePrice = pricing.price;
 
     // Get listing to find entity type and ID
     const listing = await this.listingRepository.findOne({
@@ -1021,10 +999,10 @@ Təşəkkürlər!`,
   }
 
   /**
-   * Get all promotion pricing
+   * Get all promotion pricing (from admin-configured DB, cached)
    */
-  getAllPromotionPricing() {
-    return PROMOTION_PRICING;
+  async getAllPromotionPricing() {
+    return this.promotionPricingService.getAllPricing();
   }
 
   /**

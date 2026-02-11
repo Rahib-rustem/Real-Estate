@@ -129,6 +129,22 @@ export class PackagesController {
     return this.balanceService.getOrCreateListingBalance(agencyId);
   }
 
+  @Get('balance/listing/individual-agent')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get Fərdi agent listing quota (for individual agents)' })
+  async getIndividualAgentListingQuota(@CurrentUser() user: Customer) {
+    const balance = await this.balanceService.getIndividualAgentListingBalance(user.id);
+    if (!balance) {
+      return { quota: 0, used: 0, remaining: 0 };
+    }
+    return {
+      quota: balance.quota,
+      used: balance.used,
+      remaining: Math.max(0, balance.quota - balance.used),
+    };
+  }
+
   @Get('balance/listing/status')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { ListingResponse, ListingType } from '@apartments/shared';
+import { ListingResponse, ListingType } from '@/lib/apartments-shared';
 import { useFavorites } from '@/shared/hooks/favorites';
 import { PromotionBadge } from './PromotionBadge';
 

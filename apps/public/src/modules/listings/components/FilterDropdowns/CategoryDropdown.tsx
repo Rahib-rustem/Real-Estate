@@ -1,6 +1,6 @@
 'use client';
 
-import { PropertyCategory } from '@apartments/shared';
+import { PropertyCategory } from '@/lib/apartments-shared';
 import { FilterState } from '../../types';
 import { PROPERTY_CATEGORY_OPTIONS } from '../../constants';
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { getListings } from '@/shared/libs/api';
-import { ListingResponse, ListingFilters } from '@apartments/shared';
+import { ListingResponse, ListingFilters } from '@/lib/apartments-shared';
 import { buildApiFilters } from '../utils/buildApiFilters';
 import { FilterState } from '../types';
 import { ListingGrid } from './ListingGrid';

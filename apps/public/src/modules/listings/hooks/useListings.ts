@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse } from '@/lib/apartments-shared';
 import { getListings } from '@/shared/libs/api';
 import { FilterState } from '../types';
 import { buildApiFilters } from '../utils/buildApiFilters';

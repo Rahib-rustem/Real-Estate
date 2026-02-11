@@ -1,7 +1,7 @@
 'use client';
 
 import { FilterState } from '../types';
-import { PropertyCategory } from '@apartments/shared';
+import { PropertyCategory } from '@/lib/apartments-shared';
 import { PROPERTY_CATEGORY_OPTIONS } from '../constants';
 import { City } from '@/shared/libs/api';
 

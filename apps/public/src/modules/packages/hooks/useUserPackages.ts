@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { getMyPackages, getActivePackage, UserPackage } from '@/shared/libs/api';
 
 export function useUserPackages(
-  entityType?: 'residential_complex' | 'agency',
+  entityType?: 'residential_complex' | 'agency' | 'individual_agent',
   entityId?: string
 ) {
   const [packages, setPackages] = useState<UserPackage[]>([]);

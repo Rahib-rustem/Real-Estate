@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ListingCard, ListingCardSkeleton } from '@/shared/components/listings';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse } from '@/lib/apartments-shared';
 import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface ListingGridProps {

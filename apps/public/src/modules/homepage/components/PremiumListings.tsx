@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { getPremiumListings } from '@/shared/libs/api';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
 
 /**

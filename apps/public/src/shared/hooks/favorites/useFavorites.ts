@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse } from '@/lib/apartments-shared';
 
 const STORAGE_KEY = 'favorite_listings';
 

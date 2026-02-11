@@ -5,7 +5,7 @@
  */
 
 import { generateUploadUrl, uploadFileToS3, completeMediaUpload } from '@/shared/libs/api';
-import { MediaType, CompleteMediaUploadDto } from '@apartments/shared';
+import { MediaType, CompleteMediaUploadDto } from '@/lib/apartments-shared';
 
 export interface UploadProgress {
   fileId: string;

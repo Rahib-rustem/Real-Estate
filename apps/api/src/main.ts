@@ -87,9 +87,46 @@ process.on('uncaughtException', async (error) => {
 });
 
 async function bootstrap() {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const corsOriginsList = isProduction
+    ? (process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean)
+    : (process.env.CORS_ORIGIN_DEV || 'http://localhost:9000,http://localhost:9001,http://localhost:9004,http://localhost:9005').split(',').map((o) => o.trim()).filter(Boolean);
+
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'log'],
     rawBody: true, // Enable raw body for webhook signature verification
+    cors: {
+      origin: isProduction ? (corsOriginsList.length ? corsOriginsList : false) : true,
+      credentials: true,
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'Accept-Language',
+        'X-Request-ID',
+        'Tus-Resumable',
+        'Upload-Length',
+        'Upload-Metadata',
+        'Upload-Offset',
+        'Upload-Checksum',
+        'Upload-Concat',
+        'Upload-Defer-Length',
+      ],
+      exposedHeaders: [
+        'X-Total-Count',
+        'X-Page-Count',
+        'Upload-Offset',
+        'Upload-Length',
+        'Tus-Resumable',
+        'Tus-Version',
+        'Tus-Extension',
+        'Tus-Max-Size',
+        'Location',
+        'X-Media-Id',
+        'X-RateLimit-Remaining',
+      ],
+      maxAge: 86400,
+    },
   });
   appInstance = app; // Store for error handlers
 
@@ -98,7 +135,6 @@ async function bootstrap() {
 
   // Security headers with Helmet
   // Configured for production security while allowing necessary features
-  const isProduction = process.env.NODE_ENV === 'production';
   app.use(
     helmet({
       // Content Security Policy - strict in production
@@ -139,60 +175,9 @@ async function bootstrap() {
   // Enable WebSocket adapter
   app.useWebSocketAdapter(new IoAdapter(app));
 
-  // Enable CORS with environment-based configuration
-  const corsOrigins = process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map(origin => origin.trim())
-    : isProduction
-      ? [] // Production: No defaults - must be explicitly configured
-      : process.env.CORS_ORIGIN_DEV
-        ? process.env.CORS_ORIGIN_DEV.split(',').map(origin => origin.trim())
-        : [
-            // Development defaults (fallback only if CORS_ORIGIN_DEV not set)
-            `${process.env.ADMIN_URL || 'http://localhost:9000'}`,
-            `${process.env.ADMIN_URL_PROD || process.env.ADMIN_URL || 'http://localhost:9001'}`,
-            `${process.env.PUBLIC_URL || 'http://localhost:9004'}`,
-            `${process.env.PUBLIC_URL_PROD || process.env.PUBLIC_URL || 'http://localhost:9005'}`,
-          ];
-
-  if (isProduction && corsOrigins.length === 0) {
+  if (isProduction && corsOriginsList.length === 0) {
     console.warn('⚠️  WARNING: CORS_ORIGIN not set in production. CORS is disabled. Set CORS_ORIGIN environment variable.');
   }
-
-  app.enableCors({
-    origin: corsOrigins.length > 0 ? corsOrigins : false, // Disable CORS if no origins configured in production
-    credentials: true,
-    // Security headers for CORS
-    methods: process.env.CORS_METHODS?.split(',') || ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: process.env.CORS_ALLOWED_HEADERS?.split(',') || [
-      'Content-Type',
-      'Authorization',
-      'Accept-Language',
-      'X-Request-ID',
-      // TUS resumable upload headers
-      'Tus-Resumable',
-      'Upload-Length',
-      'Upload-Metadata',
-      'Upload-Offset',
-      'Upload-Checksum',
-      'Upload-Concat',
-      'Upload-Defer-Length',
-    ],
-    exposedHeaders: process.env.CORS_EXPOSED_HEADERS?.split(',') || [
-      'X-Total-Count',
-      'X-Page-Count',
-      // TUS response headers that client needs to read
-      'Upload-Offset',
-      'Upload-Length',
-      'Tus-Resumable',
-      'Tus-Version',
-      'Tus-Extension',
-      'Tus-Max-Size',
-      'Location',
-      'X-Media-Id',
-      'X-RateLimit-Remaining',
-    ],
-    maxAge: parseInt(process.env.CORS_MAX_AGE || '86400'), // 24 hours default
-  });
 
   // Global validation pipe
   app.useGlobalPipes(

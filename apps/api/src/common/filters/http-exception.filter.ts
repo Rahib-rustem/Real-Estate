@@ -115,6 +115,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     }
 
+    // Ensure CORS headers on error response so browser doesn't report "CORS error" when server returns 5xx
+    // Only reflect origin if it matches the configured allowlist to prevent CORS bypass
+    const origin = request.headers.origin;
+    if (origin) {
+      const isProduction = process.env.NODE_ENV === 'production';
+      const allowedOrigins = isProduction
+        ? (process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean)
+        : (process.env.CORS_ORIGIN_DEV || 'http://localhost:9000,http://localhost:9001,http://localhost:9004,http://localhost:9005').split(',').map((o) => o.trim()).filter(Boolean);
+      const isAllowed = !isProduction || allowedOrigins.includes(origin);
+      if (isAllowed) {
+        response.setHeader('Access-Control-Allow-Origin', origin);
+        response.setHeader('Access-Control-Allow-Credentials', 'true');
+      }
+    }
     response.status(status).json(responseBody);
   }
 }

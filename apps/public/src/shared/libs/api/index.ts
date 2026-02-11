@@ -8,11 +8,15 @@ import {
   MediaType,
   MediaUploadResponse,
   CompleteMediaUploadDto,
-} from '@apartments/shared';
+} from '@/lib/apartments-shared';
 import { requestCache } from './request-cache';
 
+// In browser use relative /api so Next.js rewrites proxy to backend (avoids CORS/preflight).
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002/api',
+  baseURL:
+    typeof window !== 'undefined'
+      ? '/api'
+      : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002/api',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -124,10 +128,10 @@ api.interceptors.response.use(
       console.error(`[API] 🌐 Network error: ${method} ${fullUrl}`);
       console.error('[API] Base URL:', api.defaults.baseURL);
       console.error('[API] Full URL:', fullUrl);
-      console.error('[API] ⚠️ This usually means the API server is not accessible');
-      console.error(`[API] 🔍 Please verify the API is running at: ${baseUrl}`);
-      console.error('[API] 💡 To start the API server, run: cd apps/api && npm run start:dev');
-      return Promise.reject(new Error(`Network error: Cannot reach API server at ${baseUrl}. Please check if the API server is running.`));
+      console.error('[API] ⚠️ This can mean: (1) API server is not running, (2) CORS blocking the request – ensure the API allows your app origin (e.g. CORS_ORIGIN_DEV in apps/api .env)');
+      console.error(`[API] 🔍 Verify API is running: ${baseUrl}/api/docs`);
+      console.error('[API] 💡 Start API: cd apps/api && npm run start:dev');
+      return Promise.reject(new Error(`Network error: Cannot reach API at ${baseUrl}. Check the API is running and CORS allows your app origin (see console).`));
     }
     
     // Handle 401 Unauthorized
@@ -1414,7 +1418,7 @@ export interface ListingBalance {
 }
 
 // Get all packages (public)
-export async function getPackages(type?: 'residential_complex' | 'agency'): Promise<Package[]> {
+export async function getPackages(type?: 'residential_complex' | 'agency' | 'individual_agent'): Promise<Package[]> {
   const response = await api.get('/packages', { params: type ? { type } : {} });
   return response.data;
 }
@@ -1428,7 +1432,7 @@ export async function getPackageById(id: string): Promise<Package> {
 // Purchase package (authenticated)
 export async function purchasePackage(data: {
   packageId: string;
-  entityType: 'residential_complex' | 'agency';
+  entityType: 'residential_complex' | 'agency' | 'individual_agent';
   entityId: string;
   paymentRef?: string;
 }): Promise<UserPackage> {
@@ -1442,7 +1446,7 @@ export async function purchasePackage(data: {
 
 // Get user's packages (authenticated)
 export async function getMyPackages(
-  entityType?: 'residential_complex' | 'agency',
+  entityType?: 'residential_complex' | 'agency' | 'individual_agent',
   entityId?: string
 ): Promise<UserPackage[]> {
   const response = await api.get('/packages/my-packages/all', {
@@ -1453,7 +1457,7 @@ export async function getMyPackages(
 
 // Get active package (authenticated)
 export async function getActivePackage(
-  entityType: 'residential_complex' | 'agency',
+  entityType: 'residential_complex' | 'agency' | 'individual_agent',
   entityId: string
 ): Promise<UserPackage | null> {
   try {
@@ -1581,6 +1585,17 @@ export async function getListingQuotaStatus(agencyId: string): Promise<ListingQu
   return response.data;
 }
 
+// Fərdi agent listing quota (no agency)
+export interface IndividualAgentListingQuota {
+  quota: number;
+  used: number;
+  remaining: number;
+}
+export async function getIndividualAgentListingQuota(): Promise<IndividualAgentListingQuota> {
+  const response = await api.get('/packages/balance/listing/individual-agent');
+  return response.data;
+}
+
 // Personal Account functions
 export interface PersonalAccount {
   id: string;
@@ -1699,8 +1714,8 @@ export interface BusinessApplication {
   name: string;
   mobileNumber: string;
   email: string;
-  serviceType: 'agency' | 'residential_complex';
-  companyName: string;
+  serviceType: 'agency' | 'residential_complex' | 'individual_agent';
+  companyName?: string; // Optional for individual_agent (Fərdi agent)
   status: 'pending' | 'approved' | 'rejected';
   createdAt: string;
   updatedAt: string;
@@ -1711,8 +1726,8 @@ export async function submitBusinessApplication(data: {
   name: string;
   mobileNumber: string;
   email: string;
-  serviceType: 'agency' | 'residential_complex';
-  companyName: string;
+  serviceType: 'agency' | 'residential_complex' | 'individual_agent';
+  companyName?: string; // Optional for individual_agent (Fərdi agent)
 }): Promise<BusinessApplication> {
   const response = await api.post('/business/apply', data);
   if (response.status >= 400) {
@@ -1727,6 +1742,17 @@ export async function submitBusinessApplication(data: {
 export async function getMyBusinessApplications(): Promise<BusinessApplication[]> {
   const response = await api.get('/business/my-applications');
   return response.data;
+}
+
+// Get approved Fərdi agent application for current user (if any)
+export async function getMyIndividualAgent(): Promise<BusinessApplication | null> {
+  try {
+    const response = await api.get('/business/my-individual-agent');
+    return response.data ?? null;
+  } catch (e: any) {
+    if (e?.response?.status === 404) return null;
+    throw e;
+  }
 }
 
 // Get business dashboard (entity, package, balances)

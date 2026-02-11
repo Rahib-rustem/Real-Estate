@@ -28,6 +28,7 @@ const CheckIcon = () => (
 const SERVICE_TYPE_OPTIONS: SelectOption[] = [
   { value: 'agency', label: 'Agentlik' },
   { value: 'residential_complex', label: 'Yaşayış Kompleksi' },
+  { value: 'individual_agent', label: 'Fərdi agent (Vasitəçi)' },
 ];
 
 export default function BusinessApplyPage() {
@@ -39,7 +40,7 @@ export default function BusinessApplyPage() {
     name: string;
     mobileNumber: string;
     email: string;
-    serviceType: 'agency' | 'residential_complex' | '';
+    serviceType: 'agency' | 'residential_complex' | 'individual_agent' | '';
     companyName: string;
   }>({
     name: '',
@@ -70,7 +71,7 @@ export default function BusinessApplyPage() {
       setError('Xidmət növü seçilməlidir');
       return;
     }
-    if (!formData.companyName.trim()) {
+    if (formData.serviceType !== 'individual_agent' && !formData.companyName.trim()) {
       setError('Şirkət adı daxil edilməlidir');
       return;
     }
@@ -95,7 +96,8 @@ export default function BusinessApplyPage() {
       // Call API endpoint
       await submitBusinessApplication({
         ...formData,
-        serviceType: formData.serviceType as 'agency' | 'residential_complex',
+        serviceType: formData.serviceType as 'agency' | 'residential_complex' | 'individual_agent',
+        companyName: formData.serviceType === 'individual_agent' ? undefined : formData.companyName,
       });
       
       showToast('Müraciətiniz uğurla göndərildi! Tezliklə sizinlə əlaqə saxlayacağıq.', 'success');
@@ -273,7 +275,13 @@ export default function BusinessApplyPage() {
               </label>
               <Select
                 value={formData.serviceType}
-                onChange={(e) => setFormData({ ...formData, serviceType: e.target.value as 'agency' | 'residential_complex' | '' })}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    serviceType: e.target.value as 'agency' | 'residential_complex' | 'individual_agent' | '',
+                    companyName: e.target.value === 'individual_agent' ? '' : formData.companyName,
+                  })
+                }
                 options={SERVICE_TYPE_OPTIONS}
                 placeholder="Xidmət növünü seçin"
                 required
@@ -281,19 +289,21 @@ export default function BusinessApplyPage() {
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Şirkət adı <span className="text-red-500">*</span>
-              </label>
-              <Input
-                type="text"
-                value={formData.companyName}
-                onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
-                placeholder="Şirkətinizin adını daxil edin"
-                required
-                className="w-full"
-              />
-            </div>
+            {formData.serviceType !== 'individual_agent' && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Şirkət adı <span className="text-red-500">*</span>
+                </label>
+                <Input
+                  type="text"
+                  value={formData.companyName}
+                  onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
+                  placeholder="Şirkətinizin adını daxil edin"
+                  required
+                  className="w-full"
+                />
+              </div>
+            )}
 
             <div className="flex gap-4">
               <Button

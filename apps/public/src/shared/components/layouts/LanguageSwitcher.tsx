@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@/shared/contexts/I18nContext';
-import { supportedLanguages, Language } from '@apartments/shared';
+import { supportedLanguages, Language } from '@/lib/apartments-shared';
 import { Select } from '@/design-system';
 
 export function LanguageSwitcher() {

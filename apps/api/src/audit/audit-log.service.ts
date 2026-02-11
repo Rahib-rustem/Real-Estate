@@ -459,54 +459,59 @@ export class AuditLogService {
     limit?: number;
     offset?: number;
   }): Promise<{ logs: AuditLog[]; total: number }> {
-    const queryBuilder = this.auditLogRepository.createQueryBuilder('log');
+    try {
+      const queryBuilder = this.auditLogRepository.createQueryBuilder('log');
 
-    if (filters.module) {
-      queryBuilder.andWhere('log.module = :module', { module: filters.module });
+      if (filters.module) {
+        queryBuilder.andWhere('log.module = :module', { module: filters.module });
+      }
+
+      if (filters.actorType) {
+        queryBuilder.andWhere('log.actorType = :actorType', { actorType: filters.actorType });
+      }
+
+      if (filters.actorId) {
+        queryBuilder.andWhere('log.actorId = :actorId', { actorId: filters.actorId });
+      }
+
+      if (filters.action) {
+        queryBuilder.andWhere('log.action = :action', { action: filters.action });
+      }
+
+      if (filters.entityType) {
+        queryBuilder.andWhere('log.entityType = :entityType', { entityType: filters.entityType });
+      }
+
+      if (filters.entityId) {
+        queryBuilder.andWhere('log.entityId = :entityId', { entityId: filters.entityId });
+      }
+
+      if (filters.startDate) {
+        queryBuilder.andWhere('log.createdAt >= :startDate', { startDate: filters.startDate });
+      }
+
+      if (filters.endDate) {
+        queryBuilder.andWhere('log.createdAt <= :endDate', { endDate: filters.endDate });
+      }
+
+      queryBuilder.orderBy('log.createdAt', 'DESC');
+
+      const total = await queryBuilder.getCount();
+
+      if (filters.limit) {
+        queryBuilder.limit(filters.limit);
+      }
+      if (filters.offset) {
+        queryBuilder.offset(filters.offset);
+      }
+
+      const logs = await queryBuilder.getMany();
+
+      return { logs, total };
+    } catch (err: any) {
+      this.logger.warn(`getLogs failed: ${err?.message || err}`, err?.stack);
+      return { logs: [], total: 0 };
     }
-
-    if (filters.actorType) {
-      queryBuilder.andWhere('log.actorType = :actorType', { actorType: filters.actorType });
-    }
-
-    if (filters.actorId) {
-      queryBuilder.andWhere('log.actorId = :actorId', { actorId: filters.actorId });
-    }
-
-    if (filters.action) {
-      queryBuilder.andWhere('log.action = :action', { action: filters.action });
-    }
-
-    if (filters.entityType) {
-      queryBuilder.andWhere('log.entityType = :entityType', { entityType: filters.entityType });
-    }
-
-    if (filters.entityId) {
-      queryBuilder.andWhere('log.entityId = :entityId', { entityId: filters.entityId });
-    }
-
-    if (filters.startDate) {
-      queryBuilder.andWhere('log.createdAt >= :startDate', { startDate: filters.startDate });
-    }
-
-    if (filters.endDate) {
-      queryBuilder.andWhere('log.createdAt <= :endDate', { endDate: filters.endDate });
-    }
-
-    queryBuilder.orderBy('log.createdAt', 'DESC');
-
-    const total = await queryBuilder.getCount();
-
-    if (filters.limit) {
-      queryBuilder.limit(filters.limit);
-    }
-    if (filters.offset) {
-      queryBuilder.offset(filters.offset);
-    }
-
-    const logs = await queryBuilder.getMany();
-
-    return { logs, total };
   }
 
   /**

@@ -1,4 +1,4 @@
-import { PropertyCategory } from '@apartments/shared';
+import { PropertyCategory } from '@/lib/apartments-shared';
 import { Card, CardBody, Button } from '@/design-system';
 import { Stack, Grid } from '@/design-system/layouts';
 

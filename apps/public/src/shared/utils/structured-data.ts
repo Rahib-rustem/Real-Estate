@@ -6,7 +6,7 @@
  * @see https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data
  */
 
-import { ListingResponse, PropertyCategory } from '@apartments/shared';
+import { ListingResponse, PropertyCategory } from '@/lib/apartments-shared';
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
 

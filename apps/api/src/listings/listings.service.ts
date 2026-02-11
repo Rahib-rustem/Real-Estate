@@ -196,11 +196,18 @@ export class ListingsService {
       });
     }
 
-    // STEP 1: Resolve payment method first (agency package / trial / etc.)
+    // If user has an active residential complex, force ownerType and residentialComplexId (bina.az: complex listings always from kompleks)
+    const userComplex = await this.residentialComplexesService.getByOwner(userId);
+    if (userComplex) {
+      dto.ownerType = 'residential_complex';
+      dto.residentialComplexId = userComplex.id;
+    }
+
+    // STEP 1: Resolve payment method first (agency package / individual agent package / trial / etc.)
     // STEP 1.5: Check listing payment (bina.az model)
-    // Priority: 1. Agency package quota, 2. Free listing, 3. Personal account balance
+    // Priority: 1. Agency package quota, 2. Fərdi agent package quota, 3. Free listing, 4. Personal account balance
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
-    let paymentMethod: 'agency_package' | 'trial' | 'free' | 'personal_balance' | null = null;
+    let paymentMethod: 'agency_package' | 'individual_agent_package' | 'trial' | 'free' | 'personal_balance' | null = null;
 
     if (userAgency) {
       const listingBalance = await this.balanceService.getListingBalance(userAgency.id);
@@ -238,7 +245,12 @@ export class ListingsService {
       }
     }
 
-    // If not using agency package, check individual payment options
+    // If not using agency package, check Fərdi agent (individual agent) package quota
+    if (!paymentMethod && (await this.balanceService.hasIndividualAgentListingQuota(userId))) {
+      paymentMethod = 'individual_agent_package';
+    }
+
+    // If not using agency or individual agent package, check individual payment options
     if (!paymentMethod) {
       const customer = await this.customersRepository.findOne({ where: { id: userId } });
       if (customer) {
@@ -274,8 +286,8 @@ export class ListingsService {
     console.log(`📦 Listing payment method: ${paymentMethod ?? 'deferred (after approval)'} for user ${userId}`);
 
     // STEP 1b: Check user tier limits (weekly/active) only when creating as individual.
-    // When creating via agency package, agency trial, or complex trial, package/trial quota is the limit — skip tier limits.
-    if (paymentMethod !== 'agency_package' && paymentMethod !== 'trial') {
+    // When creating via agency package, individual agent package, or trial, package/trial quota is the limit — skip tier limits.
+    if (paymentMethod !== 'agency_package' && paymentMethod !== 'individual_agent_package' && paymentMethod !== 'trial') {
       await this.userTierService.enforceLimits(userId);
     }
 
@@ -595,6 +607,9 @@ export class ListingsService {
         } else if (paymentMethod === 'agency_package' && userAgency) {
           await this.balanceService.useListingQuota(userAgency.id);
           console.log(`✅ Used agency listing quota for listing ${savedListing.id}`);
+        } else if (paymentMethod === 'individual_agent_package') {
+          await this.balanceService.useIndividualAgentListingQuota(userId);
+          console.log(`✅ Used Fərdi agent listing quota for listing ${savedListing.id}`);
         } else if (paymentMethod === 'free') {
           await this.customersRepository.update(userId, {
             lastFreeListingAt: new Date(),
@@ -944,7 +959,7 @@ export class ListingsService {
 
     const userId = listing.ownerId;
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
-    let paymentMethod: 'agency_package' | 'trial' | 'free' | 'personal_balance' | null = null;
+    let paymentMethod: 'agency_package' | 'individual_agent_package' | 'trial' | 'free' | 'personal_balance' | null = null;
 
     if (userAgency) {
       const listingBalance = await this.balanceService.getListingBalance(userAgency.id);
@@ -980,6 +995,10 @@ export class ListingsService {
       }
     }
 
+    if (!paymentMethod && (await this.balanceService.hasIndividualAgentListingQuota(userId))) {
+      paymentMethod = 'individual_agent_package';
+    }
+
     if (!paymentMethod) {
       const customer = await this.customersRepository.findOne({ where: { id: userId } });
       if (customer) {
@@ -998,6 +1017,8 @@ export class ListingsService {
           // No payment required for trial listings
         } else if (paymentMethod === 'agency_package' && userAgency) {
           await this.balanceService.useListingQuota(userAgency.id);
+        } else if (paymentMethod === 'individual_agent_package') {
+          await this.balanceService.useIndividualAgentListingQuota(userId);
         } else if (paymentMethod === 'free') {
           await this.customersRepository.update(userId, { lastFreeListingAt: new Date() });
         } else if (paymentMethod === 'personal_balance') {

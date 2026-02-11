@@ -1,6 +1,6 @@
 import { getListing } from '@/shared/libs/api';
 import { ListingDetail } from '@/shared/components/listings';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse } from '@/lib/apartments-shared';
 import type { Metadata } from 'next';
 import {
   generateListingSchema,

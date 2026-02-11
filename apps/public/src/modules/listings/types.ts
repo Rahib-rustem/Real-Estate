@@ -1,4 +1,4 @@
-import { CreateListingDto, PropertyCategory } from '@apartments/shared';
+import { CreateListingDto, PropertyCategory } from '@/lib/apartments-shared';
 
 export type FilterState = {
   search: string;
@@ -35,7 +35,7 @@ export type FilterState = {
 
 // Create Listing Types
 export type Step = 1 | 2 | 3 | 4;
-export type OwnerType = 'owner' | 'agent' | null;
+export type OwnerType = 'owner' | 'agent' | 'residential_complex' | null;
 export type RenovationStatus = 'renovated' | 'not_renovated' | null;
 export type RentalType = 'long_term' | 'daily' | null;
 

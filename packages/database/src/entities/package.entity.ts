@@ -10,9 +10,11 @@ import {
 export enum PackageType {
   RESIDENTIAL_COMPLEX = 'residential_complex',
   AGENCY = 'agency',
+  INDIVIDUAL_AGENT = 'individual_agent',
 }
 
 export enum PackageTier {
+  TRIAL = 'trial', // Pulsuz Sınaq (for individual_agent)
   BASIC = 'basic',
   SILVER = 'silver',
   GOLD = 'gold',

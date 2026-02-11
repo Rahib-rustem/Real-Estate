@@ -241,16 +241,21 @@ export class CustomerNotificationService {
   async notifyBusinessRequestApproved(
     customerId: string,
     companyName: string,
-    entityType: 'agency' | 'residential_complex',
+    entityType: 'agency' | 'residential_complex' | 'individual_agent',
   ): Promise<void> {
-    const entityName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
+    const entityName =
+      entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
+    const messageAz =
+      entityType === 'individual_agent'
+        ? `Təbrik edirik! Fərdi agent müraciətiniz təsdiqləndi. İndi paket alıb elanlar yerləşdirə bilərsiniz (Vasitəçi kimi).`
+        : `Təbrik edirik! "${companyName}" üçün ${entityName} müraciətiniz təsdiqləndi. İndi biznes səhifənizi idarə edə bilərsiniz.`;
     await this.create({
       customerId,
       type: CustomerNotificationType.BUSINESS_REQUEST_APPROVED,
       category: CustomerNotificationCategory.BUSINESS,
       priority: CustomerNotificationPriority.HIGH,
       titleAz: 'Müraciətiniz təsdiqləndi',
-      messageAz: `Təbrik edirik! "${companyName}" üçün ${entityName} müraciətiniz təsdiqləndi. İndi biznes səhifənizi idarə edə bilərsiniz.`,
+      messageAz,
       link: '/cabinet?tab=business',
       metadata: { companyName, entityType },
       sendEmail: true,

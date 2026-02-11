@@ -1,4 +1,4 @@
-import { PropertyCategory } from '@apartments/shared';
+import { PropertyCategory } from '@/lib/apartments-shared';
 import { FilterState } from '../types';
 
 export const getListingTypePath = (listingType: 'sale' | 'rent' | null): string => {

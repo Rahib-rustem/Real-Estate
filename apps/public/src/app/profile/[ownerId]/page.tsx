@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getListings } from '@/shared/libs/api';
-import { ListingResponse, ListingStatus } from '@apartments/shared';
+import { ListingResponse, ListingStatus } from '@/lib/apartments-shared';
 import { OwnerProfile } from '@/shared/components/profiles';
 
 async function getOwnerListings(ownerId: string): Promise<{ listings: ListingResponse[]; owner: any; displayName: string }> {

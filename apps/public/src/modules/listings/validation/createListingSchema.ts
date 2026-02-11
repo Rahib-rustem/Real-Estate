@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ListingType, PropertyCategory } from '@apartments/shared';
+import { ListingType, PropertyCategory } from '@/lib/apartments-shared';
 import { validatePhoneFormat, normalizePhoneNumber } from '../utils/phoneFormatter';
 
 // Address schema
@@ -28,7 +28,7 @@ const baseListingSchema = z.object({
   propertyCategory: z.nativeEnum(PropertyCategory, {
     required_error: 'Əmlakın növü seçilməlidir',
   }),
-  ownerType: z.enum(['owner', 'agent']).optional(),
+  ownerType: z.enum(['owner', 'agent', 'residential_complex']).optional(),
   district: z.string().optional(),
   roomCount: z.number().int().min(0).optional(),
   area: z.number().positive().optional(),

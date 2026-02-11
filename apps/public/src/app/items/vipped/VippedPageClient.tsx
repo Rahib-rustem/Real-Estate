@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { getListings } from '@/shared/libs/api';
-import { ListingResponse, ListingFilters, PropertyCategory } from '@apartments/shared';
+import { ListingResponse, ListingFilters, PropertyCategory } from '@/lib/apartments-shared';
 import { buildApiFilters } from '@/modules/listings/utils/buildApiFilters';
 import { DEFAULT_FILTERS } from '@/modules/listings/constants';
 import { FilterState } from '@/modules/listings/types';

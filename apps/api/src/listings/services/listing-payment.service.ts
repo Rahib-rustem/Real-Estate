@@ -22,11 +22,12 @@ export const LISTING_PAYMENT_CONFIG = {
 
 export interface ListingPaymentCheck {
   requiresPayment: boolean;
-  reason: 'free_listing' | 'agency_package' | 'trial' | 'payment_required' | 'blocked';
+  reason: 'free_listing' | 'agency_package' | 'individual_agent_package' | 'trial' | 'payment_required' | 'blocked';
   price?: number;
   canPayFromBalance?: boolean;
   currentBalance?: number;
   agencyListingQuota?: number;
+  individualAgentListingQuota?: number;
   freeListingExpiresAt?: Date;
   trialEndsAt?: Date;
   trialRemaining?: number;
@@ -37,7 +38,7 @@ export interface ListingPaymentCheck {
 
 export interface ListingPaymentResult {
   success: boolean;
-  paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'direct_payment';
+  paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'individual_agent_package' | 'direct_payment';
   amountPaid?: number;
   transactionId?: string;
 }
@@ -180,6 +181,19 @@ export class ListingPaymentService {
       }
     }
 
+    // Fərdi agent (individual agent): no agency, no complex – check individual agent package quota
+    if (!userAgency) {
+      const hasIndividualQuota = await this.balanceService.hasIndividualAgentListingQuota(userId);
+      if (hasIndividualQuota) {
+        const remaining = await this.balanceService.getRemainingIndividualAgentListingQuota(userId);
+        return {
+          requiresPayment: false,
+          reason: 'individual_agent_package',
+          individualAgentListingQuota: remaining,
+        };
+      }
+    }
+
     // Individual user - check if they have a free listing available
     const hasFreeListingAvailable = await this.hasFreeListingAvailable(customer);
 
@@ -232,7 +246,7 @@ export class ListingPaymentService {
    */
   async processListingPayment(
     userId: string,
-    paymentMethod: 'free' | 'personal_balance' | 'agency_package',
+    paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'individual_agent_package',
   ): Promise<ListingPaymentResult> {
     const paymentCheck = await this.checkPaymentRequired(userId);
 
@@ -272,6 +286,19 @@ export class ListingPaymentService {
       return {
         success: true,
         paymentMethod: 'agency_package',
+      };
+    }
+
+    // Fərdi agent (individual agent) package quota
+    if (paymentMethod === 'individual_agent_package') {
+      const hasQuota = await this.balanceService.hasIndividualAgentListingQuota(userId);
+      if (!hasQuota) {
+        throw new BadRequestException('Fərdi agent elan limiti bitib. Paket yeniləyin və ya balansınızdan ödəyin.');
+      }
+      await this.balanceService.useIndividualAgentListingQuota(userId);
+      return {
+        success: true,
+        paymentMethod: 'individual_agent_package',
       };
     }
 

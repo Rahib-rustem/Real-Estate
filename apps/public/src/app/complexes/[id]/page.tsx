@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { getResidentialComplex, getResidentialComplexListings, ResidentialComplex } from '@/shared/libs/api';
 import { ListingCard } from '@/shared/components/listings';
-import { MediaType, ListingResponse } from '@apartments/shared';
+import { MediaType, ListingResponse } from '@/lib/apartments-shared';
 import { Select } from '@/design-system';
 
 export default function ComplexDetailPage() {

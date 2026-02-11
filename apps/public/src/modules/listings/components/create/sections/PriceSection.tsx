@@ -1,4 +1,4 @@
-import { ListingType } from '@apartments/shared';
+import { ListingType } from '@/lib/apartments-shared';
 import type { CreateListingFormData, RentalType } from '../../../types';
 import { Button, Input, TextArea, Checkbox } from '@/design-system';
 import { Stack } from '@/design-system/layouts';

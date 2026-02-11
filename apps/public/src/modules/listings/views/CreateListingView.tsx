@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ListingType } from '@apartments/shared';
+import { ListingType } from '@/lib/apartments-shared';
 import { useCreateListing, useLocationData } from '../hooks/create';
 import { Button } from '@/design-system';
 import { cn } from '@/design-system/utils';
@@ -53,6 +53,7 @@ export default function CreateListingView() {
     setRentalType,
     formData,
     setFormData,
+    isResidentialComplexCreation,
     isSimplifiedForm,
     isLandForm,
     isHouseForm,
@@ -143,7 +144,7 @@ export default function CreateListingView() {
         )}
 
         {/* Step 3: Owner Type Selection */}
-        {currentStep === 3 && (
+        {currentStep === 3 && !isResidentialComplexCreation && (
           <OwnerTypeSection
             onBack={() => setCurrentStep(2)}
             onSelect={handleOwnerTypeSelect}
@@ -153,16 +154,18 @@ export default function CreateListingView() {
         {/* Step 4: Full Form */}
         {currentStep === 4 && (
           <form onSubmit={handleFormSubmit} noValidate className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8 md:p-10">
-            <button
-              type="button"
-              onClick={() => setCurrentStep(listingType === ListingType.SALE ? 3 : 2)}
-              className="mb-6 text-blue-600 hover:text-blue-800 flex items-center gap-2 font-medium transition-colors"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-              Geri
-            </button>
+            {!isResidentialComplexCreation && (
+              <button
+                type="button"
+                onClick={() => setCurrentStep(listingType === ListingType.SALE ? 3 : 2)}
+                className="mb-6 text-blue-600 hover:text-blue-800 flex items-center gap-2 font-medium transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+                Geri
+              </button>
+            )}
 
             <h2 className="text-3xl font-bold text-gray-900 mb-2">Yeni elan</h2>
             <p className="text-gray-600 mb-8">Bütün məlumatları doldurun və elanınızı yerləşdirin</p>
@@ -306,6 +309,8 @@ export default function CreateListingView() {
                   setFormData={setFormData}
                   fieldErrors={fieldErrors}
                   setFieldErrors={setFieldErrors}
+                  hideOwnerType={isResidentialComplexCreation}
+                  agencyName={ownerType === 'agent' ? currentUser?.agencyName : undefined}
                 />
               </div>
             </div>

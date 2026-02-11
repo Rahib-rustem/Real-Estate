@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ListingResponse, PropertyCategory, ListingType, ListingStatus } from '@apartments/shared';
+import { ListingResponse, PropertyCategory, ListingType, ListingStatus } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
 
 interface OwnerProfileProps {

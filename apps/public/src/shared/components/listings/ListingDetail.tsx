@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@apartments/shared';
+import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@/lib/apartments-shared';
 import { getListings, getListing, getCurrentUser } from '@/shared/libs/api';
 import { PromoteButton } from './PromoteButton';
 import { PromotionModal } from '../modals/PromotionModal';
@@ -91,6 +91,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   const currentImage = images[currentImageIndex];
 
   // Determine listing type (memoize to prevent unnecessary re-renders)
+  const isFromComplex = Boolean(currentListing.residentialComplex?.id);
   const isAgentListing = currentListing.ownerType === 'agent' && currentListing.owner?.userType === 'agent';
   const isOwnerListing = currentListing.ownerType === 'owner' || !currentListing.ownerType;
   const hasAgency = isAgentListing && currentListing.owner?.agencyId;
@@ -508,8 +509,41 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   </button>
                 )}
 
-                {/* Owner/Agent/Agency Info */}
-                {isOwnerListing ? (
+                {/* Owner/Agent/Agency/Complex Info */}
+                {isFromComplex ? (
+                  // Residential complex listing (bina.az style: kompleks name + label + link to kompleks page)
+                  <div className="mb-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center overflow-hidden">
+                        {currentListing.residentialComplex?.logoUrl ? (
+                          <Image
+                            src={currentListing.residentialComplex.logoUrl}
+                            alt=""
+                            width={40}
+                            height={40}
+                            className="object-cover w-full h-full"
+                          />
+                        ) : (
+                          <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
+                          </svg>
+                        )}
+                      </div>
+                      <div>
+                        <div className="font-medium text-gray-900">
+                          {currentListing.residentialComplex?.nameAz || currentListing.residentialComplex?.name || 'Yaşayış kompleksi'}
+                        </div>
+                        <div className="text-sm text-gray-600">Yaşayış kompleksi</div>
+                      </div>
+                    </div>
+                    <Link
+                      href={`/complexes/${currentListing.residentialComplex?.id}`}
+                      className="inline-flex items-center justify-center w-full bg-blue-600 text-white py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                    >
+                      Yaşayış kompleksinə keç
+                    </Link>
+                  </div>
+                ) : isOwnerListing ? (
                   // Owner Listing
                   <div className="mb-4">
                     <div className="flex items-center gap-3 mb-3">

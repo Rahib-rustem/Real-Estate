@@ -56,11 +56,11 @@ export class Listing {
   @Column({
     name: 'owner_type',
     type: 'enum',
-    enum: ['owner', 'agent'],
+    enum: ['owner', 'agent', 'residential_complex'],
     nullable: true,
   })
   @Index()
-  ownerType?: 'owner' | 'agent'; // Elanın sahibi (owner) or Mən vasitəçiyəm (agent)
+  ownerType?: 'owner' | 'agent' | 'residential_complex'; // Elanın sahibi, vasitəçi, or Yaşayış kompleksi
 
   @Column({
     name: 'property_category',

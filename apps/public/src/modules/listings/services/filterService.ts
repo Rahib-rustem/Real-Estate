@@ -1,4 +1,4 @@
-import { PropertyCategory } from '@apartments/shared';
+import { PropertyCategory } from '@/lib/apartments-shared';
 import type { FilterState } from '../types';
 
 /**

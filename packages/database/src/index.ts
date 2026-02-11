@@ -44,6 +44,7 @@ export * from './entities/package.entity';
 export * from './entities/user-package.entity';
 export * from './entities/service-balance.entity';
 export * from './entities/listing-balance.entity';
+export * from './entities/individual-agent-listing-balance.entity';
 export * from './entities/personal-account.entity';
 export * from './entities/business-application.entity';
 export * from './entities/customer-notification.entity';

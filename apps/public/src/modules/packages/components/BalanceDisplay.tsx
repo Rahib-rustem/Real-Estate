@@ -26,16 +26,24 @@ const PlusIcon = () => (
   </svg>
 );
 
+export interface IndividualAgentQuotaDisplay {
+  quota: number;
+  used: number;
+  remaining: number;
+}
+
 interface BalanceDisplayProps {
   serviceBalance?: ServiceBalance | null;
   listingBalance?: ListingBalance | null;
+  /** Fərdi agent: show only "Elan kvotası: X qaldı" (no service balance) */
+  individualAgentQuota?: IndividualAgentQuotaDisplay | null;
   loading?: boolean;
-  entityType?: 'residential_complex' | 'agency';
+  entityType?: 'residential_complex' | 'agency' | 'individual_agent';
   entityId?: string;
   onBalanceUpdated?: () => void;
 }
 
-export function BalanceDisplay({ serviceBalance, listingBalance, loading, entityType, entityId, onBalanceUpdated }: BalanceDisplayProps) {
+export function BalanceDisplay({ serviceBalance, listingBalance, individualAgentQuota, loading, entityType, entityId, onBalanceUpdated }: BalanceDisplayProps) {
   const { showToast } = useToast();
   const { account } = usePersonalAccount();
   const [showTopUpModal, setShowTopUpModal] = useState(false);
@@ -72,6 +80,43 @@ export function BalanceDisplay({ serviceBalance, listingBalance, loading, entity
             <Loading />
           </Card>
         )}
+      </div>
+    );
+  }
+
+  // Fərdi agent: only quota card, no service balance
+  if (individualAgentQuota != null) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card className="p-6 bg-gradient-to-br from-green-50 to-green-100">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-green-500 rounded-lg">
+                <FileTextIcon />
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-gray-600">Elan kvotası</h3>
+                <p className="text-xs text-gray-500">Fərdi agent paketindən</p>
+              </div>
+            </div>
+          </div>
+          <div className="text-3xl font-bold text-gray-900 mb-2">
+            {individualAgentQuota.remaining} qaldı
+          </div>
+          <p className="text-xs text-gray-500 mt-2">
+            {individualAgentQuota.used} / {individualAgentQuota.quota} elan istifadə olunub
+          </p>
+          {individualAgentQuota.quota > 0 && (
+            <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
+              <div
+                className="bg-green-500 h-2 rounded-full transition-all"
+                style={{
+                  width: `${Math.max(0, (individualAgentQuota.remaining / individualAgentQuota.quota) * 100)}%`,
+                }}
+              />
+            </div>
+          )}
+        </Card>
       </div>
     );
   }

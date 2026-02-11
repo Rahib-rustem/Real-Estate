@@ -1,5 +1,5 @@
-import type { ListingResponse } from '@apartments/shared';
-import { ListingStatus } from '@apartments/shared';
+import type { ListingResponse } from '@/lib/apartments-shared';
+import { ListingStatus } from '@/lib/apartments-shared';
 import type { CabinetStats } from '../models/types';
 
 export function filterListings(listings: ListingResponse[], statusFilter: string) {

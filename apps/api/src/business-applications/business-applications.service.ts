@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThan } from 'typeorm';
-import { IsEmail, IsEnum, IsNotEmpty, IsString } from 'class-validator';
+import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, ValidateIf } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   BusinessApplication,
@@ -78,10 +78,12 @@ export class CreateBusinessApplicationDto {
   @IsEnum(BusinessServiceType)
   serviceType: BusinessServiceType;
 
-  @ApiProperty()
+  @ApiProperty({ required: false, description: 'Not required for Fərdi agent (individual_agent)' })
+  @ValidateIf((o) => o.serviceType !== BusinessServiceType.INDIVIDUAL_AGENT)
   @IsString()
   @IsNotEmpty()
-  companyName: string;
+  @IsOptional()
+  companyName?: string;
 }
 
 @Injectable()
@@ -122,6 +124,7 @@ export class BusinessApplicationsService {
 
     const application = this.businessApplicationRepository.create({
       ...dto,
+      companyName: dto.companyName?.trim() || (dto.serviceType === BusinessServiceType.INDIVIDUAL_AGENT ? 'Fərdi agent' : dto.companyName),
       userId,
       status: BusinessApplicationStatus.PENDING,
     });
@@ -130,7 +133,8 @@ export class BusinessApplicationsService {
 
     // Send notification to user about submission
     if (userId) {
-      await this.customerNotificationService.notifyBusinessRequestSubmitted(userId, dto.companyName);
+      const displayName = dto.serviceType === BusinessServiceType.INDIVIDUAL_AGENT ? 'Fərdi agent' : (dto.companyName?.trim() || 'Biznes');
+      await this.customerNotificationService.notifyBusinessRequestSubmitted(userId, displayName);
     }
 
     return saved;
@@ -353,6 +357,12 @@ export class BusinessApplicationsService {
           application.entityId = savedComplex.id;
 
           this.logger.log(`Created ResidentialComplex "${savedComplex.name}" (${savedComplex.id}) for user ${application.userId} and linked to application ${application.id}`);
+        } else if (application.serviceType === BusinessServiceType.INDIVIDUAL_AGENT) {
+          // Fərdi agent: no agency, no brand page, no service balance
+          customer.userType = 'agent';
+          await this.customerRepository.save(customer);
+          application.entityId = application.userId; // Link to user (no separate entity)
+          this.logger.log(`Approved Fərdi agent for user ${application.userId} (application ${application.id})`);
         }
       }
     }
@@ -360,14 +370,20 @@ export class BusinessApplicationsService {
     const savedApplication = await this.businessApplicationRepository.save(application);
 
     // Send notifications to applicant
-    const entityType = application.serviceType === BusinessServiceType.AGENCY ? 'agency' : 'residential_complex';
+    const entityType =
+      application.serviceType === BusinessServiceType.AGENCY
+        ? 'agency'
+        : application.serviceType === BusinessServiceType.RESIDENTIAL_COMPLEX
+          ? 'residential_complex'
+          : 'individual_agent';
     await this.notificationService.sendBusinessApplicationApprovedNotification(savedApplication, entityType);
 
     // Send in-app notification
     if (application.userId) {
+      const displayName = application.companyName || 'Fərdi agent';
       await this.customerNotificationService.notifyBusinessRequestApproved(
         application.userId,
-        application.companyName,
+        displayName,
         entityType,
       );
     }
@@ -399,7 +415,7 @@ export class BusinessApplicationsService {
     if (application.userId) {
       await this.customerNotificationService.notifyBusinessRequestRejected(
         application.userId,
-        application.companyName,
+        application.companyName || 'Fərdi agent',
         rejectReason,
       );
     }
@@ -473,6 +489,21 @@ export class BusinessApplicationsService {
   }
 
   /**
+   * Get user's approved Fərdi agent (individual agent) application, if any.
+   * Used to show Fərdi agent status in cabinet and for listing/payment flow.
+   */
+  async getApprovedIndividualAgentApplication(userId: string): Promise<BusinessApplication | null> {
+    return this.businessApplicationRepository.findOne({
+      where: {
+        userId,
+        serviceType: BusinessServiceType.INDIVIDUAL_AGENT,
+        status: BusinessApplicationStatus.APPROVED,
+      },
+      order: { reviewedAt: 'DESC' },
+    });
+  }
+
+  /**
    * Link a business application to an existing entity (Agency or ResidentialComplex)
    * This is the new flow where admin creates entity first, then links it to the application
    */
@@ -481,6 +512,10 @@ export class BusinessApplicationsService {
 
     if (application.status !== BusinessApplicationStatus.PENDING && application.status !== BusinessApplicationStatus.APPROVED) {
       throw new BadRequestException('Yalnız gözləmədə və ya təsdiqlənmiş müraciət birləşdirilə bilər');
+    }
+
+    if (application.serviceType === BusinessServiceType.INDIVIDUAL_AGENT) {
+      throw new BadRequestException('Fərdi agent müraciəti üçün entity birləşdirmə tətbiq olunmur');
     }
 
     // Verify entity exists and update it

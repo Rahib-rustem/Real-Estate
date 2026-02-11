@@ -25,6 +25,7 @@ import { SanitizeModule } from './common/sanitization/sanitize.module';
 import { LoggingModule } from './common/logging/logging.module';
 import { CacheModule } from './common/caching/cache.module';
 import { RedisModule } from './common/redis/redis.module';
+import { PromotionPricingModule } from './promotion-pricing/promotion-pricing.module';
 import { SearchModule } from './common/search/search.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
@@ -126,6 +127,7 @@ const logger = new Logger('AppModule');
     LoggingModule,
     CacheModule,
     RedisModule,
+    PromotionPricingModule,
     SearchModule,
     ScheduleModule.forRoot(),
     // Throttler with Redis storage for distributed rate limiting

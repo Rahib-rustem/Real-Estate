@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { getAllAgencyListings } from '@/shared/libs/api';
-import { ListingResponse } from '@apartments/shared';
+import { ListingResponse } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
 import { shuffle } from '@/shared/utils';
 import { useBreakpointCount } from '@/shared/hooks';

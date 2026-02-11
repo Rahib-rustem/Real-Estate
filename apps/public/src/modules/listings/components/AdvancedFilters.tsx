@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { PropertyCategory } from '@apartments/shared';
+import { PropertyCategory } from '@/lib/apartments-shared';
 import { FilterState } from '../types';
 import { ROOM_OPTIONS } from '../constants';
 import { City, District, Township, getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';

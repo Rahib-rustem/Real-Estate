@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Button } from '@/design-system';
 import { cn } from '@/design-system/utils';
 import { ListingCard } from '@/shared/components/listings';
-import type { ListingResponse } from '@apartments/shared';
-import { ListingStatus } from '@apartments/shared';
+import type { ListingResponse } from '@/lib/apartments-shared';
+import { ListingStatus } from '@/lib/apartments-shared';
 import { ListingsSkeleton } from '../components/ListingsSkeleton';
 import { PromotionPurchaseModal } from '@/modules/packages/components/PromotionPurchaseModal';
 
@@ -25,7 +25,7 @@ interface ListingsTabViewProps {
   /** Call to open "Şəxsi hesabın balansını artır" (top-up) modal */
   onGoToAddBalance?: () => void;
   /** Entity info for promotions (optional - if user has business entity) */
-  entityType?: 'residential_complex' | 'agency';
+  entityType?: 'residential_complex' | 'agency' | 'individual_agent';
   entityId?: string;
 }
 

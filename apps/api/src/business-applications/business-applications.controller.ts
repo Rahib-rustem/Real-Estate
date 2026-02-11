@@ -56,6 +56,14 @@ export class BusinessApplicationsController {
     return this.businessApplicationsService.getMyComplex(customer.id);
   }
 
+  @Get('my-individual-agent')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get current user approved Fərdi agent (individual agent) application' })
+  async getMyIndividualAgent(@CurrentUser() customer: Customer) {
+    return this.businessApplicationsService.getApprovedIndividualAgentApplication(customer.id);
+  }
+
   @Patch('my-agency')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -299,7 +307,12 @@ export class BusinessApplicationsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get entity status history (publish/unpublish events)' })
   async getMyEntityStatusHistory(@CurrentUser() customer: Customer) {
-    return this.businessApplicationsService.getMyEntityStatusHistory(customer.id);
+    try {
+      return await this.businessApplicationsService.getMyEntityStatusHistory(customer.id);
+    } catch (err: any) {
+      this.logger.warn(`getMyEntityStatusHistory failed for user ${customer.id}:`, err?.message || err);
+      return { events: [], total: 0 };
+    }
   }
 
   @Get('dashboard')

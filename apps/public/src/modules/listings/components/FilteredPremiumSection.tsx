@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { getListings } from '@/shared/libs/api';
-import { ListingResponse, ListingFilters, PromotionType } from '@apartments/shared';
+import { ListingResponse, ListingFilters, PromotionType } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
 import { buildApiFilters } from '../utils/buildApiFilters';
 import { FilterState } from '../types';

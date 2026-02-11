@@ -4,6 +4,7 @@ import { Repository, DataSource, EntityManager } from 'typeorm';
 import {
   ServiceBalance,
   ListingBalance,
+  IndividualAgentListingBalance,
   PackageType,
   BalanceAdjustment,
   BalanceType,
@@ -18,6 +19,8 @@ export class BalanceService {
     private readonly serviceBalanceRepository: Repository<ServiceBalance>,
     @InjectRepository(ListingBalance)
     private readonly listingBalanceRepository: Repository<ListingBalance>,
+    @InjectRepository(IndividualAgentListingBalance)
+    private readonly individualAgentListingBalanceRepository: Repository<IndividualAgentListingBalance>,
     @InjectRepository(BalanceAdjustment)
     private readonly balanceAdjustmentRepository: Repository<BalanceAdjustment>,
     private readonly dataSource: DataSource,
@@ -547,6 +550,97 @@ export class BalanceService {
       message,
       messageAz,
     };
+  }
+
+  /**
+   * Get individual agent (Fərdi agent) listing balance for a user
+   */
+  async getIndividualAgentListingBalance(userId: string): Promise<IndividualAgentListingBalance | null> {
+    return this.individualAgentListingBalanceRepository.findOne({
+      where: { userId },
+    });
+  }
+
+  /**
+   * Get or create individual agent listing balance (returns 0 quota if doesn't exist)
+   */
+  async getOrCreateIndividualAgentListingBalance(userId: string): Promise<IndividualAgentListingBalance> {
+    let balance = await this.getIndividualAgentListingBalance(userId);
+    if (!balance) {
+      balance = this.individualAgentListingBalanceRepository.create({
+        userId,
+        quota: 0,
+        used: 0,
+        lastUpdated: new Date(),
+      });
+      balance = await this.individualAgentListingBalanceRepository.save(balance);
+    }
+    return balance;
+  }
+
+  /**
+   * Initialize individual agent listing balance (add quota; used when package activates)
+   */
+  async initializeIndividualAgentListingBalance(userId: string, quota: number): Promise<IndividualAgentListingBalance> {
+    let balance = await this.getIndividualAgentListingBalance(userId);
+    if (!balance) {
+      balance = this.individualAgentListingBalanceRepository.create({
+        userId,
+        quota,
+        used: 0,
+        lastUpdated: new Date(),
+      });
+    } else {
+      balance.quota = balance.quota + quota;
+      balance.lastUpdated = new Date();
+    }
+    return this.individualAgentListingBalanceRepository.save(balance);
+  }
+
+  /**
+   * Use individual agent listing quota (deduct one) with pessimistic locking
+   */
+  async useIndividualAgentListingQuota(
+    userId: string,
+    options?: { reason?: string; referenceType?: string; referenceId?: string },
+  ): Promise<IndividualAgentListingBalance> {
+    return this.dataSource.transaction(async (manager) => {
+      const balance = await manager.findOne(IndividualAgentListingBalance, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!balance) {
+        throw new BadRequestException(
+          'Fərdi agent elan limitiniz yoxdur. Paket alın və ya balansınızdan ödəyin.',
+        );
+      }
+      if (balance.used >= balance.quota) {
+        throw new BadRequestException(
+          'Fərdi agent elan limitiniz bitib. Paket yeniləyin və ya balansınızdan ödəyin.',
+        );
+      }
+      balance.used = balance.used + 1;
+      balance.lastUpdated = new Date();
+      return manager.save(balance);
+    });
+  }
+
+  /**
+   * Check if user has individual agent listing quota available
+   */
+  async hasIndividualAgentListingQuota(userId: string): Promise<boolean> {
+    const balance = await this.getIndividualAgentListingBalance(userId);
+    if (!balance || balance.quota === 0) return false;
+    return balance.used < balance.quota;
+  }
+
+  /**
+   * Get remaining individual agent listing quota
+   */
+  async getRemainingIndividualAgentListingQuota(userId: string): Promise<number> {
+    const balance = await this.getIndividualAgentListingBalance(userId);
+    if (!balance || balance.quota === 0) return 0;
+    return Math.max(0, balance.quota - balance.used);
   }
 
   /**

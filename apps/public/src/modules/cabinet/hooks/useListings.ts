@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getMyListings } from '@/shared/libs/api';
-import type { ListingResponse } from '@apartments/shared';
+import type { ListingResponse } from '@/lib/apartments-shared';
 import type { CabinetTab } from '../components/CabinetTabs';
 import { filterListings, getListingStats, getPaymentPendingCount } from '../utils/listings';
 

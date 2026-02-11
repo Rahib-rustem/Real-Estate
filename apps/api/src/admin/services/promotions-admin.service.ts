@@ -20,6 +20,7 @@ import {
 import { PromotionType, PromotionStatus } from '@apartments/shared';
 import { AuditLogService } from '../../audit/audit-log.service';
 import { NotificationService } from '../../notifications/notification.service';
+import { PromotionPricingService } from '../../promotion-pricing/promotion-pricing.service';
 
 export interface PromotionPricingUpdate {
   price?: number;
@@ -59,6 +60,7 @@ export class PromotionsAdminService {
     private readonly dataSource: DataSource,
     private readonly auditLogService: AuditLogService,
     private readonly notificationService: NotificationService,
+    private readonly promotionPricingService: PromotionPricingService,
   ) {}
 
   /**
@@ -316,6 +318,9 @@ export class PromotionsAdminService {
     }
 
     await this.promotionPricingRepository.save(existingPricing);
+
+    // Invalidate promotion pricing cache so public/listing flows use new values
+    await this.promotionPricingService.invalidateCache();
 
     // Log audit trail
     if (adminUserId) {

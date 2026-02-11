@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getServiceBalance, getListingBalance, getListingQuotaStatus, ServiceBalance, ListingBalance, ListingQuotaStatus } from '@/shared/libs/api';
+import { getServiceBalance, getListingBalance, getListingQuotaStatus, getIndividualAgentListingQuota, ServiceBalance, ListingBalance, ListingQuotaStatus, type IndividualAgentListingQuota } from '@/shared/libs/api';
 
 export function useServiceBalance(
-  entityType: 'residential_complex' | 'agency' | undefined,
+  entityType: 'residential_complex' | 'agency' | 'individual_agent' | undefined,
   entityId: string | undefined
 ) {
   const [balance, setBalance] = useState<ServiceBalance | null>(null);
@@ -13,6 +13,12 @@ export function useServiceBalance(
 
   const loadBalance = async () => {
     if (!entityType || !entityId) {
+      setLoading(false);
+      return;
+    }
+    // Fərdi agent has no service balance
+    if (entityType === 'individual_agent') {
+      setBalance(null);
       setLoading(false);
       return;
     }
@@ -35,6 +41,32 @@ export function useServiceBalance(
   }, [entityType, entityId]);
 
   return { balance, loading, error, refresh: loadBalance };
+}
+
+export function useIndividualAgentQuota() {
+  const [quota, setQuota] = useState<IndividualAgentListingQuota | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadQuota = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getIndividualAgentListingQuota();
+      setQuota(data);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load quota');
+      console.error('Error loading individual agent quota:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadQuota();
+  }, []);
+
+  return { quota, loading, error, refresh: loadQuota };
 }
 
 export function useListingBalance(agencyId: string | undefined) {

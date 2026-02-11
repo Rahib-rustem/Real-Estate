@@ -130,7 +130,7 @@ export class ListingsController {
 
   @Get('promotions/pricing')
   @Public()
-  @ApiOperation({ summary: 'Get base promotion pricing (public)' })
+  @ApiOperation({ summary: 'Get base promotion pricing (public, admin-configured, cached)' })
   async getPromotionPricingPublic() {
     return this.promotionService.getAllPromotionPricing();
   }
@@ -180,7 +180,7 @@ export class ListingsController {
   })
   async processListingPayment(
     @CurrentUser() user: Customer | AdminUser,
-    @Body() body: { paymentMethod: 'free' | 'personal_balance' | 'agency_package' },
+    @Body() body: { paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'individual_agent_package' },
   ) {
     return this.listingPaymentService.processListingPayment(user.id, body.paymentMethod);
   }

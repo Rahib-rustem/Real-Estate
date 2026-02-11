@@ -569,12 +569,18 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <span className="text-gray-500">Şirkət adı:</span>
-              <p className="font-medium text-gray-900">{pendingApplication.companyName}</p>
+              <p className="font-medium text-gray-900">
+                {pendingApplication.companyName || (pendingApplication.serviceType === 'individual_agent' ? 'Fərdi agent' : '—')}
+              </p>
             </div>
             <div>
               <span className="text-gray-500">Xidmət növü:</span>
               <p className="font-medium text-gray-900">
-                {pendingApplication.serviceType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi'}
+                {pendingApplication.serviceType === 'agency'
+                  ? 'Agentlik'
+                  : pendingApplication.serviceType === 'residential_complex'
+                    ? 'Yaşayış Kompleksi'
+                    : 'Fərdi agent'}
               </p>
             </div>
             <div>

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { UserPackage, Package, purchasePackage, type ListingResponse, type UserPromotion } from '@/shared/libs/api';
-import { useUserPackages, useServiceBalance, useListingBalance, useListingQuotaStatus, usePackages } from '../hooks';
+import { useUserPackages, useServiceBalance, useListingBalance, useListingQuotaStatus, useIndividualAgentQuota, usePackages } from '../hooks';
 import { useMyPromotions, useMyListingsForPromotion, usePromotionActions, usePromotionAnalytics, useScheduledPromotions } from '../hooks/usePromotions';
 import { BalanceDisplay, PackageStatus, PackageCard, ListingQuotaWarning, PromotionAnalyticsDashboard, PackageUpgradeModal, ScheduledPromotionCard, FreeTrialCard } from '../components';
 import { ActivePromotionCard } from '../components/ActivePromotionCard';
@@ -11,7 +11,7 @@ import { Button, Alert, Loading, Modal, ModalHeader, ModalBody, ModalFooter, Emp
 import { useToast } from '@/shared/contexts/ToastContext';
 
 interface PackagesAndPromotionsViewProps {
-  entityType: 'residential_complex' | 'agency';
+  entityType: 'residential_complex' | 'agency' | 'individual_agent';
   entityId: string;
 }
 
@@ -44,6 +44,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
   const { status: quotaStatus } = useListingQuotaStatus(
     entityType === 'agency' ? entityId : undefined
   );
+  const { quota: individualAgentQuota, loading: individualAgentQuotaLoading, refresh: refreshIndividualAgentQuota } = useIndividualAgentQuota();
   const { packages: availablePackages, loading: packagesLoading, error: packagesError } = usePackages(entityType);
 
   // Promotion hooks
@@ -81,9 +82,8 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
       showToast('Paket uğurla satın alındı!', 'success');
       setShowPurchaseModal(false);
       setSelectedPackage(null);
-      if (refreshUserPackages) {
-        await refreshUserPackages();
-      }
+      if (refreshUserPackages) await refreshUserPackages();
+      if (entityType === 'individual_agent' && refreshIndividualAgentQuota) await refreshIndividualAgentQuota();
     } catch (error: any) {
       showToast(error.message || 'Paket satın alınarkən xəta baş verdi', 'error');
     } finally {
@@ -130,14 +130,17 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
     <div className="space-y-6">
       {/* Balances */}
       <div>
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Balanslar</h2>
+        <h2 className="text-xl font-bold text-gray-900 mb-4">
+          {entityType === 'individual_agent' ? 'Elan kvotası' : 'Balanslar'}
+        </h2>
         <BalanceDisplay
-          serviceBalance={serviceBalance}
-          listingBalance={listingBalance}
-          loading={false}
+          serviceBalance={entityType === 'individual_agent' ? null : serviceBalance}
+          listingBalance={entityType === 'individual_agent' ? null : listingBalance}
+          individualAgentQuota={entityType === 'individual_agent' ? individualAgentQuota : undefined}
+          loading={entityType === 'individual_agent' ? individualAgentQuotaLoading : balanceLoading}
           entityType={entityType}
           entityId={entityId}
-          onBalanceUpdated={refreshServiceBalance}
+          onBalanceUpdated={entityType === 'individual_agent' ? refreshIndividualAgentQuota : refreshServiceBalance}
         />
         {/* Listing Quota Warning for Agencies - only show if user had packages before */}
         {entityType === 'agency' && quotaStatus && userPackages.length > 0 && (
@@ -200,7 +203,9 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                   <Alert variant="warning">
                     <div className="font-medium">Paketiniz aktivləşdirilməyi gözləyir</div>
                     <div className="text-sm mt-1">
-                      Paketin aktivləşdirilməsi üçün biznes səhifənizi ({entityType === 'agency' ? 'agentlik' : 'yaşayış kompleksi'}) dərc etməlisiniz.
+                      {entityType === 'individual_agent'
+                        ? 'Paketin aktivləşdirilməsi üçün gözləyin.'
+                        : `Paketin aktivləşdirilməsi üçün biznes səhifənizi (${entityType === 'agency' ? 'agentlik' : 'yaşayış kompleksi'}) dərc etməlisiniz.`}
                     </div>
                   </Alert>
                   <div>

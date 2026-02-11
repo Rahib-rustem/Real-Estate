@@ -56,7 +56,7 @@ interface PromotionPurchaseModalProps {
   isOpen: boolean;
   onClose: () => void;
   listing: ListingResponse;
-  entityType?: 'residential_complex' | 'agency';
+  entityType?: 'residential_complex' | 'agency' | 'individual_agent';
   entityId?: string;
   onSuccess?: () => void;
 }

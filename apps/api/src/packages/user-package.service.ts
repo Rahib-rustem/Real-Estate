@@ -10,7 +10,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
 import { Repository, LessThan, MoreThan, Between } from 'typeorm';
-import { UserPackage, Package, PackageType, UserPackageStatus, Agency, AgencyMember, ResidentialComplex, Customer } from '@apartments/database';
+import { UserPackage, Package, PackageType, PackageTier, UserPackageStatus, Agency, AgencyMember, ResidentialComplex, Customer } from '@apartments/database';
 import { BalanceService } from './balance.service';
 import { PackagesService } from './packages.service';
 import { PersonalAccountService } from './personal-account.service';
@@ -70,30 +70,38 @@ export class UserPackageService {
       if (!complex) {
         throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
       }
+    } else if (entityType === PackageType.INDIVIDUAL_AGENT) {
+      if (entityId !== userId) {
+        throw new BadRequestException('Fərdi agent paketi yalnız öz hesabınız üçün alına bilər');
+      }
     }
 
     // Validate and apply duration selection (default to package's duration)
     const selectedDuration = durationDays || pkg.durationDays;
-    if (![30, 60, 90].includes(selectedDuration)) {
-      throw new BadRequestException('Duration must be 30, 60, or 90 days');
+    if (![10, 30, 60, 90].includes(selectedDuration)) {
+      throw new BadRequestException('Duration must be 10, 30, 60, or 90 days');
     }
 
-    // Scale balances and price proportionally based on duration multiplier
-    const durationMultiplier = selectedDuration / 30;
+    // Scale balances and price proportionally based on duration multiplier (base 30 days)
+    // Trial packages are already calibrated for their duration, so skip scaling for them
+    const isTrial = pkg.tier === PackageTier.TRIAL;
+    const durationMultiplier = isTrial ? 1 : selectedDuration / 30;
     const scaledServiceBalance = Number(pkg.serviceBalance) * durationMultiplier;
     const scaledListingBalance = pkg.listingBalance
       ? Math.round(pkg.listingBalance * durationMultiplier)
       : undefined;
     const scaledPrice = Number(pkg.price) * durationMultiplier;
 
-    // Deduct from personal account
-    await this.personalAccountService.deduct(
-      userId,
-      scaledPrice,
-      `Paket alışı: ${pkg.nameAz} (${selectedDuration} gün)`,
-      entityType,
-      entityId,
-    );
+    // Deduct from personal account (skip if free e.g. trial)
+    if (scaledPrice > 0) {
+      await this.personalAccountService.deduct(
+        userId,
+        scaledPrice,
+        `Paket alışı: ${pkg.nameAz} (${selectedDuration} gün)`,
+        entityType,
+        entityId,
+      );
+    }
 
     // Check for active package and handle stacking
     const activePackage = await this.getActivePackage(userId, entityType, entityId);
@@ -145,6 +153,8 @@ export class UserPackageService {
     } else if (entityType === PackageType.RESIDENTIAL_COMPLEX) {
       const complex = await this.residentialComplexRepository.findOne({ where: { id: entityId } });
       return !!complex && complex.status === 'active';
+    } else if (entityType === PackageType.INDIVIDUAL_AGENT) {
+      return true; // Fərdi agent has no brand page; package activates immediately
     }
     return false;
   }
@@ -219,18 +229,25 @@ export class UserPackageService {
     userPackage.status = UserPackageStatus.ACTIVE;
     userPackage.activatedAt = now;
 
-    // Initialize balances
-    await this.balanceService.initializeServiceBalance(
-      userPackage.userId,
-      userPackage.entityType,
-      userPackage.entityId,
-      Number(userPackage.serviceBalanceInitial),
-    );
+    // Initialize balances (skip service balance for INDIVIDUAL_AGENT – no service balance)
+    if (userPackage.entityType !== PackageType.INDIVIDUAL_AGENT) {
+      await this.balanceService.initializeServiceBalance(
+        userPackage.userId,
+        userPackage.entityType,
+        userPackage.entityId,
+        Number(userPackage.serviceBalanceInitial),
+      );
+    }
 
-    // Initialize listing balance if agency package
+    // Initialize listing balance: agency → ListingBalance; INDIVIDUAL_AGENT → IndividualAgentListingBalance
     if (userPackage.entityType === PackageType.AGENCY && userPackage.listingBalanceInitial) {
       await this.balanceService.initializeListingBalance(
         userPackage.entityId,
+        userPackage.listingBalanceInitial,
+      );
+    } else if (userPackage.entityType === PackageType.INDIVIDUAL_AGENT && userPackage.listingBalanceInitial) {
+      await this.balanceService.initializeIndividualAgentListingBalance(
+        userPackage.userId,
         userPackage.listingBalanceInitial,
       );
     }
@@ -824,6 +841,8 @@ export class UserPackageService {
             } else if (userPackage.entityType === PackageType.RESIDENTIAL_COMPLEX) {
               const complex = await this.residentialComplexRepository.findOne({ where: { id: userPackage.entityId } });
               entityName = complex?.name || 'Yaşayış Kompleksi';
+            } else if (userPackage.entityType === PackageType.INDIVIDUAL_AGENT) {
+              entityName = 'Fərdi agent';
             }
 
             await this.notificationService.sendPackageExpiringNotification(

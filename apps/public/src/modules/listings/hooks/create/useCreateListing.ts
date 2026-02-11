@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, uploadVideoWithTus, isLoggedIn, getCurrentUser, getCurrentUserFromApi, requestOtp, verifyOtp } from '@/shared/libs/api';
-import { MediaType } from '@apartments/shared';
-import { CreateListingDto, ListingType, PropertyCategory } from '@apartments/shared';
+import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, uploadVideoWithTus, isLoggedIn, getCurrentUser, getCurrentUserFromApi, getBusinessDashboard, requestOtp, verifyOtp } from '@/shared/libs/api';
+import { MediaType } from '@/lib/apartments-shared';
+import { CreateListingDto, ListingType, PropertyCategory } from '@/lib/apartments-shared';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import type { CreateListingFormData, Step, OwnerType, RentalType } from '../../types';
@@ -36,6 +36,8 @@ export function useCreateListing() {
   const [selectedCategoryDisplay, setSelectedCategoryDisplay] = useState<string | null>(null);
   const [ownerType, setOwnerType] = useState<OwnerType>(null);
   const [rentalType, setRentalType] = useState<RentalType>(null);
+  const [isResidentialComplexCreation, setIsResidentialComplexCreation] = useState(false);
+  const [residentialComplexId, setResidentialComplexId] = useState<string | null>(null);
 
   const userDataLoadedRef = useRef(false);
 
@@ -155,6 +157,25 @@ export function useCreateListing() {
                 contactPhone: userMobile ? formatPhoneNumber(userMobile) : prev.contactPhone,
                 contactEmail: userEmail || prev.contactEmail,
               }));
+
+              // Residential complex: skip steps 1–3, go straight to form (bina.az style)
+              const dashboard = await getBusinessDashboard().catch(() => null);
+              if (dashboard?.entity?.type === 'residential_complex' && dashboard?.entity?.id) {
+                setIsResidentialComplexCreation(true);
+                setResidentialComplexId(dashboard.entity.id);
+                setListingType(ListingType.SALE);
+                setSelectedCategory(PropertyCategory.NEW_CONSTRUCTION);
+                setSelectedCategoryDisplay('Yeni tikili');
+                setOwnerType('residential_complex');
+                setFormData((prev) => ({
+                  ...prev,
+                  listingType: ListingType.SALE,
+                  propertyCategory: PropertyCategory.NEW_CONSTRUCTION,
+                  ownerType: 'residential_complex',
+                  residentialComplexId: dashboard.entity.id,
+                }));
+                setCurrentStep(4);
+              }
             }
           } catch (apiError: any) {
             // API call failed, but we have cached user - keep using cached data
@@ -256,12 +277,24 @@ export function useCreateListing() {
             ? 'object'
             : 'office'
         : undefined;
-    setFormData((prev) => ({
-      ...prev,
-      propertyCategory: category,
-      commercialType,
-    }));
-    setCurrentStep(3);
+    if (isResidentialComplexCreation && residentialComplexId) {
+      setOwnerType('residential_complex');
+      setFormData((prev) => ({
+        ...prev,
+        propertyCategory: category,
+        commercialType,
+        ownerType: 'residential_complex',
+        residentialComplexId,
+      }));
+      setCurrentStep(4);
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        propertyCategory: category,
+        commercialType,
+      }));
+      setCurrentStep(3);
+    }
   };
 
   const handleOwnerTypeSelect = (type: OwnerType) => {
@@ -300,7 +333,8 @@ export function useCreateListing() {
     setLoading(true);
 
     try {
-      const listingUserType = ownerType || (formData.ownerType === 'agent' ? 'agent' : 'owner');
+      // For OTP/account: residential_complex users are treated as owner (no agent account type)
+      const listingUserType = ownerType === 'residential_complex' ? 'owner' : (ownerType || (formData.ownerType === 'agent' ? 'agent' : 'owner'));
       
       let firstName: string | undefined;
       let lastName: string | undefined;
@@ -927,6 +961,8 @@ export function useCreateListing() {
     setRentalType,
     formData,
     setFormData,
+    isResidentialComplexCreation,
+    residentialComplexId,
     // Helpers
     isSimplifiedForm,
     isLandForm,
