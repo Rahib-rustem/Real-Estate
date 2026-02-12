@@ -5,6 +5,8 @@ import { getUnlinkedApplications, linkApplicationToEntity, setEntityStatus } fro
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { Modal, Input, Button, Checkbox, SaveIcon, Select, ImageUpload } from '../../../shared/components';
+import { prepareAgencyImages } from '../../../shared/utils/prepareEntityImages';
+import type { ImageItem } from '../../../shared/components/ImageUpload';
 
 interface AgencyFormModalProps {
   agency: Agency | null;
@@ -17,7 +19,7 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
   const { showToast } = useToast();
   const entityStatus = (agency as any)?.entityStatus || 'active';
   const hasOwner = !!(agency as any)?.ownerId;
-  const [formData, setFormData] = useState<CreateAgencyDto & { isActive?: boolean }>({
+  const [formData, setFormData] = useState<Omit<CreateAgencyDto, 'logoUrl' | 'bannerUrl'> & { logoUrl?: ImageItem | string; bannerUrl?: ImageItem | string; isActive?: boolean }>({
     name: agency?.name || '',
     description: agency?.description || '',
     logoUrl: agency?.logoUrl || '',
@@ -33,20 +35,26 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
 
   // Load unlinked applications for linking (only when editing)
   useEffect(() => {
-    if (agency?.id) {
-      loadUnlinkedApplications();
-    }
+    if (!agency?.id) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    (async () => {
+      try {
+        const apps = await getUnlinkedApplications(controller.signal);
+        if (!cancelled) {
+          setUnlinkedApplications(apps.filter(app => app.serviceType === 'agency'));
+        }
+      } catch (err: any) {
+        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED' && !cancelled) {
+          console.error('Error loading unlinked applications:', err);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [agency?.id]);
-
-  async function loadUnlinkedApplications() {
-    try {
-      const apps = await getUnlinkedApplications();
-      // Filter to only show agency type applications
-      setUnlinkedApplications(apps.filter(app => app.serviceType === 'agency'));
-    } catch (err) {
-      console.error('Error loading unlinked applications:', err);
-    }
-  }
 
   async function handleLinkApplication() {
     if (!agency?.id || !selectedApplicationId) return;
@@ -56,7 +64,8 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
       await linkApplicationToEntity(selectedApplicationId, agency.id);
       showToast('Müraciət agentliyə bağlandı. Admin məlumatları tamamladıqdan sonra sahibə göndərə bilər.', 'success');
       setSelectedApplicationId('');
-      await loadUnlinkedApplications();
+      const apps = await getUnlinkedApplications();
+      setUnlinkedApplications(apps.filter(app => app.serviceType === 'agency'));
     } catch (err: any) {
       showToast(err.message || 'Müraciət bağlana bilmədi', 'error');
     } finally {
@@ -69,7 +78,11 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
 
     setLoading(true);
     try {
-      await onSubmit(formData);
+      const { logoUrl, bannerUrl } = await prepareAgencyImages({
+        logoUrl: formData.logoUrl,
+        bannerUrl: formData.bannerUrl,
+      });
+      await onSubmit({ ...formData, logoUrl, bannerUrl });
       onClose();
     } catch (err) {
       // Error handling is done in parent
@@ -126,7 +139,6 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
               value={formData.logoUrl ? [formData.logoUrl] : []}
               onChange={(urls) => setFormData({ ...formData, logoUrl: urls[0] || '' })}
               multiple={false}
-              useEntityApi={true}
             />
           </div>
 
@@ -137,7 +149,6 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
               value={formData.bannerUrl ? [formData.bannerUrl] : []}
               onChange={(urls) => setFormData({ ...formData, bannerUrl: urls[0] || '' })}
               multiple={false}
-              useEntityApi={true}
             />
           </div>
         </div>

@@ -30,6 +30,6 @@ export { ProtectedRoute } from './ProtectedRoute';
 export { ErrorBoundary } from './ErrorBoundary';
 export { NotificationButton } from './NotificationButton';
 export { NotificationDropdown, type Notification } from './NotificationDropdown';
-export { ImageUpload } from './ImageUpload';
+export { ImageUpload, type ImageItem } from './ImageUpload';
 export { GooglePlacesAutocomplete } from './GooglePlacesAutocomplete';
 export { LanguageTabs } from './LanguageTabs';

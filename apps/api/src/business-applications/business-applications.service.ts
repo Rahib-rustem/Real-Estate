@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan } from 'typeorm';
+import { Repository, LessThan, IsNull } from 'typeorm';
 import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, ValidateIf } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import {
@@ -856,8 +856,8 @@ export class BusinessApplicationsService {
   async getUnlinkedApplications(): Promise<BusinessApplication[]> {
     return this.businessApplicationRepository.find({
       where: [
-        { status: BusinessApplicationStatus.PENDING, entityId: null as any },
-        { status: BusinessApplicationStatus.APPROVED, entityId: null as any },
+        { status: BusinessApplicationStatus.PENDING, entityId: IsNull() },
+        { status: BusinessApplicationStatus.APPROVED, entityId: IsNull() },
       ],
       order: { createdAt: 'DESC' },
     });

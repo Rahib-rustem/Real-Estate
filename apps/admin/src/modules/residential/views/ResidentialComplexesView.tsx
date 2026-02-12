@@ -16,9 +16,10 @@ import {
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { ImageUpload } from '../../../shared/components/ImageUpload';
+import { ImageUpload, type ImageItem } from '../../../shared/components/ImageUpload';
+import { prepareResidentialComplexImages } from '../../../shared/utils/prepareEntityImages';
 import { LanguageTabs, LanguageInputField, Language } from '../../../shared/components/LanguageTabs';
-import { PageHeader, Button, Badge, DataTable, ConfirmModal, Select, Modal, Input, Accordion, type AccordionItem, Checkbox, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../../../shared/components';
+import { PageHeader, Button, Badge, DataTable, ConfirmModal, Select, Modal, Input, Accordion, type AccordionItem, Checkbox, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon, ChevronDownIcon, ChevronUpIcon } from '../../../shared/components';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 
 export function ResidentialComplexesView() {
@@ -322,23 +323,52 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
   const [selectedApplicationId, setSelectedApplicationId] = useState<string>('');
   const [linkingApplication, setLinkingApplication] = useState(false);
   const [sendingToOwner, setSendingToOwner] = useState(false);
+  const [collapsedPlans, setCollapsedPlans] = useState<Set<number>>(new Set());
+
+  const togglePlanExpanded = (index: number) => {
+    setCollapsedPlans((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
+
+  const onDeletePlan = (index: number) => {
+    const newPlans = formData.apartmentTypes.filter((_, i) => i !== index);
+    setFormData({ ...formData, apartmentTypes: newPlans });
+    setCollapsedPlans((prev) => {
+      const next = new Set<number>();
+      prev.forEach((i) => {
+        if (i === index) return;
+        next.add(i > index ? i - 1 : i);
+      });
+      return next;
+    });
+  };
 
   // Load unlinked applications for linking (only when editing)
   useEffect(() => {
-    if (complex?.id) {
-      loadUnlinkedApplications();
-    }
+    if (!complex?.id) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    (async () => {
+      try {
+        const apps = await getUnlinkedApplications(controller.signal);
+        if (!cancelled) {
+          setUnlinkedApplications(apps.filter(app => app.serviceType === 'residential_complex'));
+        }
+      } catch (err: any) {
+        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED' && !cancelled) {
+          console.error('Error loading unlinked applications:', err);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [complex?.id]);
-
-  async function loadUnlinkedApplications() {
-    try {
-      const apps = await getUnlinkedApplications();
-      // Filter to only show residential_complex type applications
-      setUnlinkedApplications(apps.filter(app => app.serviceType === 'residential_complex'));
-    } catch (err) {
-      console.error('Error loading unlinked applications:', err);
-    }
-  }
 
   async function handleLinkApplication() {
     if (!complex?.id || !selectedApplicationId) return;
@@ -348,7 +378,8 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
       await linkApplicationToEntity(selectedApplicationId, complex.id);
       showToast(t('admin.applicationLinkedSuccess'), 'success');
       setSelectedApplicationId('');
-      await loadUnlinkedApplications();
+      const apps = await getUnlinkedApplications();
+      setUnlinkedApplications(apps.filter(app => app.serviceType === 'residential_complex'));
     } catch (err: any) {
       showToast(err.message || t('admin.applicationLinkFailed'), 'error');
     } finally {
@@ -370,7 +401,20 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     }
   }
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string; nameAz: string; nameRu: string; description: string; descriptionAz: string; descriptionRu: string;
+    developerName: string; developerDescription: string; developerDescriptionAz: string; developerDescriptionRu: string;
+    logoUrl: ImageItem | string; coverImageUrl: ImageItem | string; images: ImageItem[];
+    city: string; district: string; address: string; lat: number; lng: number;
+    locationDescription: string; locationDescriptionAz: string; locationDescriptionRu: string;
+    totalBuildings: number; totalApartments: number; totalFloors: string | number; elevatorsPerBlock: number;
+    apartmentsPerFloor: string; finishType: string; completionYear: number; status: string;
+    priceRangeMin: number; priceRangeMax: number; amenities: string; features: string;
+    contactPhone: string; contactEmail: string; workingHours: string; mainOfficeAddress: string;
+    salesOfficeAddress: string; landmarkNearby: string;
+    financing: { available: boolean; downPaymentPercent: number; durationMonths: number; interestRate: number; description: string };
+    apartmentTypes: Array<{ bedrooms: number; sizeMin?: number; sizeMax?: number; priceMin?: number; priceMax?: number; imageUrl?: ImageItem | string; bathrooms?: number; balcony?: number }>;
+  }>({
     name: complex?.name || '',
     nameAz: complex?.nameAz || '',
     nameRu: complex?.nameRu || '',
@@ -580,7 +624,6 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     value={formData.logoUrl ? [formData.logoUrl] : []}
                     onChange={(urls) => setFormData({ ...formData, logoUrl: urls[0] || '' })}
                     multiple={false}
-                    useEntityApi={true}
                   />
                 </div>
                 <p className="text-xs text-gray-500">{t('admin.logoHelp')}</p>
@@ -593,7 +636,6 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     value={formData.coverImageUrl ? [formData.coverImageUrl] : []}
                     onChange={(urls) => setFormData({ ...formData, coverImageUrl: urls[0] || '' })}
                     multiple={false}
-                    useEntityApi={true}
                   />
                 </div>
                 <p className="text-xs text-gray-500">{t('admin.coverImageHelp')}</p>
@@ -607,7 +649,6 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     onChange={(urls) => setFormData({ ...formData, images: urls })}
                     multiple={true}
                     maxImages={30}
-                    useEntityApi={true}
                   />
                 </div>
                 <p className="text-xs text-gray-500">{t('admin.galleryMax', { count: 30 })}</p>
@@ -1091,149 +1132,209 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
         </Button>
       ),
       content: (
-        <div className="space-y-4">
-          {formData.apartmentTypes.map((plan, index) => (
-            <div
-              key={index}
-              className="border-2 border-gray-200 rounded-xl p-5 bg-gradient-to-br from-gray-50 to-white hover:border-cyan-300 transition-colors"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <Badge variant="info" size="sm">
-                  Plan #{index + 1}
-                </Badge>
-                <Button
+        <div className="space-y-3">
+          {formData.apartmentTypes.map((plan, index) => {
+            const isExpanded = !collapsedPlans.has(index);
+            return (
+              <div
+                key={index}
+                className="border border-gray-200 rounded-lg overflow-hidden bg-gray-50/50 hover:border-cyan-300 transition-colors"
+              >
+                <button
                   type="button"
-                  variant="danger"
-                  size="sm"
-                  icon={<DeleteIcon className="w-4 h-4" />}
-                  onClick={() => {
-                    const newPlans = formData.apartmentTypes.filter((_, i) => i !== index);
-                    setFormData({ ...formData, apartmentTypes: newPlans });
-                  }}
+                  onClick={() => togglePlanExpanded(index)}
+                  className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-gray-100/50 transition-colors"
                 >
-                  {t('common.delete')}
-                </Button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <Input
-                  label={t('admin.roomsCount')}
-                  type="number"
-                  min="1"
-                  value={plan.bedrooms}
-                  onChange={(e) => {
-                    const newPlans = [...formData.apartmentTypes];
-                    newPlans[index] = { ...plan, bedrooms: parseInt(e.target.value) || 1 };
-                    setFormData({ ...formData, apartmentTypes: newPlans });
-                  }}
-                  placeholder="1"
-                  required
-                />
-                <Input
-                  label={t('admin.minAreaM2')}
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={plan.sizeMin || ''}
-                  onChange={(e) => {
-                    const newPlans = [...formData.apartmentTypes];
-                    newPlans[index] = { ...plan, sizeMin: parseFloat(e.target.value) || 0 };
-                    setFormData({ ...formData, apartmentTypes: newPlans });
-                  }}
-                  placeholder="0"
-                />
-                <Input
-                  label={t('admin.maxAreaM2')}
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={plan.sizeMax || ''}
-                  onChange={(e) => {
-                    const newPlans = [...formData.apartmentTypes];
-                    newPlans[index] = { ...plan, sizeMax: parseFloat(e.target.value) || 0 };
-                    setFormData({ ...formData, apartmentTypes: newPlans });
-                  }}
-                  placeholder="0"
-                />
-                <Input
-                  label={t('admin.minPriceAzn')}
-                  type="number"
-                  step="1000"
-                  min="0"
-                  value={plan.priceMin || ''}
-                  onChange={(e) => {
-                    const newPlans = [...formData.apartmentTypes];
-                    newPlans[index] = { ...plan, priceMin: parseFloat(e.target.value) || 0 };
-                    setFormData({ ...formData, apartmentTypes: newPlans });
-                  }}
-                  placeholder="0"
-                />
-                <Input
-                  label={t('admin.maxPriceAzn')}
-                  type="number"
-                  step="1000"
-                  min="0"
-                  value={plan.priceMax || ''}
-                  onChange={(e) => {
-                    const newPlans = [...formData.apartmentTypes];
-                    newPlans[index] = { ...plan, priceMax: parseFloat(e.target.value) || 0 };
-                    setFormData({ ...formData, apartmentTypes: newPlans });
-                  }}
-                  placeholder="0"
-                />
-                <Input
-                  label={t('admin.bathrooms')}
-                  type="number"
-                  min="0"
-                  value={plan.bathrooms || ''}
-                  onChange={(e) => {
-                    const newPlans = [...formData.apartmentTypes];
-                    newPlans[index] = { ...plan, bathrooms: parseInt(e.target.value) || 0 };
-                    setFormData({ ...formData, apartmentTypes: newPlans });
-                  }}
-                  placeholder="1"
-                />
-                <Input
-                  label={t('admin.balcony')}
-                  type="number"
-                  min="0"
-                  value={plan.balcony || ''}
-                  onChange={(e) => {
-                    const newPlans = [...formData.apartmentTypes];
-                    newPlans[index] = { ...plan, balcony: parseInt(e.target.value) || 0 };
-                    setFormData({ ...formData, apartmentTypes: newPlans });
-                  }}
-                  placeholder="0"
-                />
-                <div className="md:col-span-2 lg:col-span-1">
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('admin.planImage')}</label>
-                  <div className="p-3 bg-white rounded-lg border-2 border-dashed border-gray-300">
-                    <ImageUpload
-                      label=""
-                      value={plan.imageUrl ? [plan.imageUrl] : []}
-                      onChange={(urls) => {
-                        const newPlans = [...formData.apartmentTypes];
-                        newPlans[index] = { ...plan, imageUrl: urls[0] || '' };
-                        setFormData({ ...formData, apartmentTypes: newPlans });
-                      }}
-                      multiple={false}
-                      useEntityApi={true}
-                    />
+                  <div className="flex items-center gap-2">
+                    {isExpanded ? (
+                      <ChevronUpIcon className="w-4 h-4 text-gray-500 shrink-0" />
+                    ) : (
+                      <ChevronDownIcon className="w-4 h-4 text-gray-500 shrink-0" />
+                    )}
+                    <Badge variant="info" size="sm">
+                      Plan #{index + 1}
+                    </Badge>
+                    {plan.bedrooms > 0 && (
+                      <span className="text-xs text-gray-500">
+                        {plan.bedrooms} {t('admin.roomsCount')}
+                        {((plan.sizeMin != null && plan.sizeMin > 0) || (plan.sizeMax != null && plan.sizeMax > 0)) && (
+                          <> · {plan.sizeMin ?? 0}-{plan.sizeMax ?? 0} m²</>
+                        )}
+                      </span>
+                    )}
                   </div>
-                </div>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    icon={<DeleteIcon className="w-3 h-3" />}
+                    className="min-w-0 px-2 py-1 shrink-0"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeletePlan(index);
+                    }}
+                  >
+                    {t('common.delete')}
+                  </Button>
+                </button>
+
+                {isExpanded && (
+                  <div className="px-3 pb-3 pt-1 border-t border-gray-200 bg-white">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mb-3">
+                      <Input
+                        label={t('admin.roomsCount')}
+                        type="number"
+                        min="1"
+                        value={plan.bedrooms}
+                        onChange={(e) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, bedrooms: parseInt(e.target.value) || 1 };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        placeholder="1"
+                        required
+                        className="py-1.5 px-3 text-sm"
+                      />
+                      <Input
+                        label={t('admin.minAreaM2')}
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={plan.sizeMin || ''}
+                        onChange={(e) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, sizeMin: parseFloat(e.target.value) || 0 };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        placeholder="0"
+                        className="py-1.5 px-3 text-sm"
+                      />
+                      <Input
+                        label={t('admin.maxAreaM2')}
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={plan.sizeMax || ''}
+                        onChange={(e) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, sizeMax: parseFloat(e.target.value) || 0 };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        placeholder="0"
+                        className="py-1.5 px-3 text-sm"
+                      />
+                      <Input
+                        label={t('admin.minPriceAzn')}
+                        type="number"
+                        step="1000"
+                        min="0"
+                        value={plan.priceMin || ''}
+                        onChange={(e) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, priceMin: parseFloat(e.target.value) || 0 };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        placeholder="0"
+                        className="py-1.5 px-3 text-sm"
+                      />
+                      <Input
+                        label={t('admin.maxPriceAzn')}
+                        type="number"
+                        step="1000"
+                        min="0"
+                        value={plan.priceMax || ''}
+                        onChange={(e) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, priceMax: parseFloat(e.target.value) || 0 };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        placeholder="0"
+                        className="py-1.5 px-3 text-sm"
+                      />
+                      <Input
+                        label={t('admin.bathrooms')}
+                        type="number"
+                        min="0"
+                        value={plan.bathrooms || ''}
+                        onChange={(e) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, bathrooms: parseInt(e.target.value) || 0 };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        placeholder="1"
+                        className="py-1.5 px-3 text-sm"
+                      />
+                      <Input
+                        label={t('admin.balcony')}
+                        type="number"
+                        min="0"
+                        value={plan.balcony || ''}
+                        onChange={(e) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, balcony: parseInt(e.target.value) || 0 };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        placeholder="0"
+                        className="py-1.5 px-3 text-sm"
+                      />
+                    </div>
+
+                    <div className="mt-2 pt-3 border-t border-gray-100">
+                      <label className="block text-xs font-medium text-gray-600 mb-2">{t('admin.planImage')}</label>
+                      <div className="w-full max-w-[280px] rounded-lg border border-gray-200 bg-gray-50 p-3">
+                        <ImageUpload
+                          label=""
+                          value={plan.imageUrl ? [plan.imageUrl] : []}
+                          onChange={(urls) => {
+                            const newPlans = [...formData.apartmentTypes];
+                            newPlans[index] = { ...plan, imageUrl: urls[0] || '' };
+                            setFormData({ ...formData, apartmentTypes: newPlans });
+                          }}
+                          multiple={false}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
+            );
+          })}
+
+          {/* Add plan button at bottom - always visible when at least one plan exists */}
+          {formData.apartmentTypes.length > 0 && (
+            <div className="pt-2 border-t border-gray-200">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<PlusIcon className="w-4 h-4" />}
+                onClick={handleAddPlan}
+                className="w-full"
+              >
+                {t('admin.addPlan')}
+              </Button>
             </div>
-          ))}
+          )}
 
           {formData.apartmentTypes.length === 0 && (
-            <div className="text-center py-12">
-              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="text-center py-8">
+              <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
                 </svg>
               </div>
               <p className="text-sm text-gray-500 font-medium">{t('admin.noPlansAdded')}</p>
               <p className="text-xs text-gray-400 mt-1">{t('admin.clickAddPlanButton')}</p>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={<PlusIcon className="w-4 h-4" />}
+                onClick={handleAddPlan}
+                className="mt-3"
+              >
+                {t('admin.addPlan')}
+              </Button>
             </div>
           )}
         </div>
@@ -1246,15 +1347,23 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     setIsSubmitting(true);
 
     try {
+      // Upload files and import external URLs before submit
+      const resolved = await prepareResidentialComplexImages({
+        logoUrl: formData.logoUrl,
+        coverImageUrl: formData.coverImageUrl,
+        images: formData.images,
+        apartmentTypes: formData.apartmentTypes,
+      });
+
       const submitData: any = {
         ...formData,
-        amenities: formData.amenities.split(',').map((s) => s.trim()).filter(Boolean),
-        features: formData.features.split(',').map((s) => s.trim()).filter(Boolean),
-        coverImageUrl: formData.coverImageUrl || (formData.images.length > 0 ? formData.images[0] : ''),
-        images: formData.images,
-        logoUrl: formData.logoUrl || '',
+        amenities: (formData.amenities || '').split(',').map((s) => s.trim()).filter(Boolean),
+        features: (formData.features || '').split(',').map((s) => s.trim()).filter(Boolean),
+        coverImageUrl: resolved.coverImageUrl || (resolved.images?.length > 0 ? resolved.images[0] : ''),
+        images: resolved.images,
+        logoUrl: resolved.logoUrl,
         totalFloors: typeof formData.totalFloors === 'string' ? formData.totalFloors : formData.totalFloors.toString(),
-        apartmentTypes: formData.apartmentTypes.filter((plan) => plan.bedrooms > 0), // Only include plans with valid bedroom count
+        apartmentTypes: resolved.apartmentTypes.filter((plan) => plan.bedrooms > 0),
       };
 
       await onSubmit(submitData);

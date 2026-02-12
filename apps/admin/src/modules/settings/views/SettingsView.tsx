@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { getAdminSettings, updateAdminSettings, type AdminSettingsPayload } from '../../../lib/api';
+import { prepareSettingsBrandingImages } from '../../../shared/utils/prepareEntityImages';
 import { PageHeader, Card, CardHeader, CardTitle, CardContent, Tabs, Input, Select, Checkbox, Button, ImageUpload, Alert, Skeleton } from '../../../shared/components';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 
@@ -22,10 +23,10 @@ export function SettingsView() {
     maintenanceMode: false,
     allowRegistrations: true,
   });
-  const [branding, setBranding] = useState<AdminSettingsPayload['branding']>({
-    logo: [] as string[],
-    favicon: [] as string[],
-    loginBackground: [] as string[],
+  const [branding, setBranding] = useState<Omit<AdminSettingsPayload['branding'], 'logo' | 'favicon' | 'loginBackground'> & { logo: (string | File)[]; favicon: (string | File)[]; loginBackground: (string | File)[] }>({
+    logo: [],
+    favicon: [],
+    loginBackground: [],
     brandPrimary: '#1d4ed8',
     brandAccent: '#f97316',
   });
@@ -120,10 +121,11 @@ export function SettingsView() {
       setSaving(true);
       setError(null);
       setWarning(null);
+      const resolvedBranding = await prepareSettingsBrandingImages(branding);
       const payload: AdminSettingsPayload = {
         general,
         business,
-        branding,
+        branding: resolvedBranding,
         notifications,
         security,
       };

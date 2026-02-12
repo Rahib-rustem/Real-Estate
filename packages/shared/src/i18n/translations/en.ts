@@ -115,6 +115,7 @@ export const en = {
       singleOnly: 'You can only select one image',
       fileNotImage: '{{name}} is not an image file',
       count: '{{count}} / {{max}} images',
+      added: 'Added to form (will upload on save)',
       importSuccess: 'Image imported and stored on platform',
       uploadSuccess: 'Image uploaded successfully',
       uploading: 'Uploading...',

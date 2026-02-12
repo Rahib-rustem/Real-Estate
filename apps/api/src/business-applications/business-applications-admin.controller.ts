@@ -43,6 +43,13 @@ export class BusinessApplicationsAdminController {
     return { count: await this.businessApplicationsService.getPendingCount() };
   }
 
+  @Get('unlinked')
+  @RequirePermission('business_applications.read')
+  @ApiOperation({ summary: 'Get applications that can be linked to entities' })
+  async getUnlinkedApplications() {
+    return this.businessApplicationsService.getUnlinkedApplications();
+  }
+
   @Get(':id')
   @RequirePermission('business_applications.read')
   @ApiOperation({ summary: 'Get business application by ID' })
@@ -78,13 +85,6 @@ export class BusinessApplicationsAdminController {
     @Body() dto: SendNoteToApplicantDto,
   ) {
     return this.businessApplicationsService.sendNote(id, dto.note);
-  }
-
-  @Get('unlinked')
-  @RequirePermission('business_applications.read')
-  @ApiOperation({ summary: 'Get applications that can be linked to entities' })
-  async getUnlinkedApplications() {
-    return this.businessApplicationsService.getUnlinkedApplications();
   }
 
   @Post(':id/link-entity')

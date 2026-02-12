@@ -119,6 +119,7 @@ export const az = {
       singleOnly: 'Yalnız bir şəkil seçə bilərsiniz',
       fileNotImage: '{{name}} şəkil faylı deyil',
       count: '{{count}} / {{max}} şəkil',
+      added: 'Forma əlavə edildi (saxlayanda yüklənəcək)',
       importSuccess: 'Şəkil platformada saxlanıldı',
       uploadSuccess: 'Şəkil uğurla yükləndi',
       uploading: 'Yüklənir...',

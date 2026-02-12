@@ -1,4 +1,4 @@
-import { Injectable, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Inject, forwardRef, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { ResidentialComplex, Listing, EntityStatus } from '@apartments/database';
@@ -185,13 +185,37 @@ export class ResidentialComplexesService {
     });
 
     if (!complex) {
-      throw new Error('Complex not found');
+      throw new NotFoundException('Complex not found');
     }
 
-    Object.assign(complex, data);
+    // Sanitize: only allow updatable fields, exclude relations and read-only
+    const allowed = [
+      'name', 'nameAz', 'nameRu', 'description', 'descriptionAz', 'descriptionRu',
+      'developerName', 'developerDescription', 'developerDescriptionAz', 'developerDescriptionRu',
+      'logoUrl', 'coverImageUrl', 'images', 'city', 'district', 'address', 'lat', 'lng',
+      'totalBuildings', 'totalApartments', 'totalFloors', 'elevatorsPerBlock', 'apartmentsPerFloor',
+      'apartmentTypes', 'finishType', 'completionYear', 'status',
+      'amenities', 'features', 'priceRangeMin', 'priceRangeMax', 'financing',
+      'contactEmail', 'contactPhone', 'mainOfficeAddress', 'salesOfficeAddress', 'workingHours',
+      'landmarkNearby', 'locationDescription', 'locationDescriptionAz', 'locationDescriptionRu',
+    ];
+    const sanitized: Record<string, unknown> = {};
+    for (const key of allowed) {
+      if (data[key] !== undefined) sanitized[key] = data[key];
+    }
 
-    // Keep entityStatus unchanged on admin save.
-    // Admin explicitly sends to owner for review via setEntityStatus.
+    // Coerce totalFloors: DB expects number, form may send string "27" or "27-30"
+    if (sanitized.totalFloors !== undefined) {
+      const v = sanitized.totalFloors;
+      if (typeof v === 'string') {
+        const num = parseInt(String(v).split('-')[0].trim(), 10);
+        sanitized.totalFloors = isNaN(num) ? undefined : num;
+      }
+    }
+
+    Object.assign(complex, sanitized);
+
+    // Keep entityStatus, ownerId, listingCount, viewCount unchanged on admin save.
 
     return await this.residentialComplexesRepository.save(complex);
   }

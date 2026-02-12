@@ -663,8 +663,8 @@ export async function linkApplicationToEntity(applicationId: string, entityId: s
   return response.data;
 }
 
-export async function getUnlinkedApplications(): Promise<BusinessApplication[]> {
-  const response = await api.get('/admin/business-applications/unlinked');
+export async function getUnlinkedApplications(signal?: AbortSignal): Promise<BusinessApplication[]> {
+  const response = await api.get('/admin/business-applications/unlinked', { signal });
   return response.data;
 }
 
