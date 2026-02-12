@@ -17,6 +17,7 @@ export function UsersView() {
   const { showToast } = useToast();
   const [showEditModal, setShowEditModal] = useState(false);
   const deleteModal = useConfirmModal();
+  const bulkDeleteModal = useConfirmModal();
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const {
@@ -102,21 +103,22 @@ export function UsersView() {
     setSelectedIds(newSelected);
   }
 
-  async function handleBulkDelete() {
+  function requestBulkDelete() {
     if (selectedIds.size === 0) {
       showToast(t('admin.noUsersSelected'), 'warning');
       return;
     }
+    bulkDeleteModal.open();
+  }
 
-    if (!confirm(t('admin.confirmBulkDeleteUsers', { count: selectedIds.size }))) {
-      return;
-    }
-
+  async function confirmBulkDelete() {
+    if (selectedIds.size === 0) return;
     try {
       setBulkDeleting(true);
       await api.bulkDeleteUsers(Array.from(selectedIds));
       showToast(t('admin.usersDeleted', { count: selectedIds.size }), 'success');
       setSelectedIds(new Set());
+      bulkDeleteModal.close();
       await loadUsers();
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
@@ -441,7 +443,7 @@ export function UsersView() {
             <Button
               variant="ghost"
               size="sm"
-            onClick={handleBulkDelete}
+            onClick={requestBulkDelete}
             disabled={bulkDeleting}
             disabledReason={t('common.processing')}
               isLoading={bulkDeleting}
@@ -594,6 +596,19 @@ export function UsersView() {
         }) : ''}
         confirmText={t('common.delete')}
         cancelText={t('common.cancel')}
+      />
+
+      {/* Bulk Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={bulkDeleteModal.isOpen}
+        onClose={bulkDeleteModal.close}
+        onConfirm={confirmBulkDelete}
+        type="delete"
+        title={t('admin.deleteUser')}
+        message={t('admin.confirmBulkDeleteUsers', { count: selectedIds.size })}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+        isLoading={bulkDeleting}
       />
 
     </div>

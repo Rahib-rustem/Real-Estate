@@ -242,6 +242,21 @@ export async function resetPassword(mobileNumber: string, code: string, newPassw
   return response.data;
 }
 
+// Entity media (agency/residential logos) - import from URL or upload file
+export async function importImageFromUrl(url: string): Promise<{ url: string; mediaId: string }> {
+  const response = await api.post<{ url: string; mediaId: string }>('/media/entity/import-from-url', { url });
+  return response.data;
+}
+
+export async function uploadEntityImage(file: File): Promise<{ url: string; mediaId: string }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await api.post<{ url: string; mediaId: string }>('/media/entity/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+}
+
 export async function changePassword(currentPassword: string, newPassword: string): Promise<{ message: string }> {
   const response = await api.post('/auth/admin/change-password', {
     currentPassword,

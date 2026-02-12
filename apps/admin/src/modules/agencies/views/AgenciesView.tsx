@@ -36,6 +36,8 @@ export function AgenciesView() {
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
   const [viewingAgency, setViewingAgency] = useState<Agency | null>(null);
   const deleteModal = useConfirmModal();
+  const removeMemberModal = useConfirmModal();
+  const [pendingRemove, setPendingRemove] = useState<{ agencyId: string; customerId: string } | null>(null);
 
   useEffect(() => {
     loadAgencies();
@@ -149,16 +151,20 @@ export function AgenciesView() {
     }
   }
 
-  async function handleRemoveMember(agencyId: string, customerId: string) {
-    if (!confirm(t('common.confirm'))) {
-      return;
-    }
+  function requestRemoveMember(agencyId: string, customerId: string) {
+    setPendingRemove({ agencyId, customerId });
+    removeMemberModal.open();
+  }
 
+  async function confirmRemoveMember() {
+    if (!pendingRemove) return;
     try {
-      await removeAgencyMember(agencyId, customerId);
+      await removeAgencyMember(pendingRemove.agencyId, pendingRemove.customerId);
       showToast(t('success.deleted'), 'success');
-      await loadAgencyMembers(agencyId);
+      await loadAgencyMembers(pendingRemove.agencyId);
       await loadAvailableAgents();
+      removeMemberModal.close();
+      setPendingRemove(null);
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
@@ -237,6 +243,21 @@ export function AgenciesView() {
         cancelText={t('common.cancel')}
       />
 
+      {/* Remove Member Confirmation Modal */}
+      <ConfirmModal
+        isOpen={removeMemberModal.isOpen}
+        onClose={() => {
+          removeMemberModal.close();
+          setPendingRemove(null);
+        }}
+        onConfirm={confirmRemoveMember}
+        type="warning"
+        title={t('agencies.removeMember')}
+        message={t('agencies.confirmRemoveMember')}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+      />
+
       {/* Agency Detail Modal */}
       {viewingAgency && (
         <AgencyDetailModal
@@ -285,7 +306,7 @@ export function AgenciesView() {
             await loadPendingRequests(selectedAgency.id);
           }}
           onAddMember={handleAddMember}
-          onRemoveMember={handleRemoveMember}
+          onRemoveMember={(agencyId, customerId) => { requestRemoveMember(agencyId, customerId); return Promise.resolve(); }}
           onRefresh={async () => {
             await loadAgencyMembers(selectedAgency.id);
             await loadPendingRequests(selectedAgency.id);

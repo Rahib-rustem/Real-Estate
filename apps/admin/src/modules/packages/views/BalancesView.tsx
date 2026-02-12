@@ -360,7 +360,10 @@ export function BalancesView() {
             <DataTable
               columns={serviceColumns}
               data={Array.isArray(serviceBalances) ? serviceBalances : []}
-              emptyTitle="Heç bir xidmət balansı tapılmadı"
+              loading={loading}
+              error={error}
+              onRetry={loadData}
+              emptyTitle={t('admin.noServiceBalances')}
             />
           </CardContent>
         </Card>
@@ -372,7 +375,10 @@ export function BalancesView() {
             <DataTable
               columns={listingColumns}
               data={Array.isArray(listingBalances) ? listingBalances : []}
-              emptyTitle="Heç bir elan limiti tapılmadı"
+              loading={loading}
+              error={error}
+              onRetry={loadData}
+              emptyTitle={t('admin.noListingQuotas')}
             />
           </CardContent>
         </Card>
@@ -384,7 +390,10 @@ export function BalancesView() {
             <DataTable
               columns={adjustmentColumns}
               data={Array.isArray(adjustments) ? adjustments : []}
-              emptyTitle="Heç bir düzəliş tapılmadı"
+              loading={loading}
+              error={error}
+              onRetry={loadData}
+              emptyTitle={t('admin.noAdjustments')}
             />
           </CardContent>
         </Card>
@@ -438,7 +447,7 @@ export function BalancesView() {
             type="number"
             value={adjustForm.amount}
             onChange={(e) => setAdjustForm({ ...adjustForm, amount: parseFloat(e.target.value) || 0 })}
-            placeholder="Müsbət = əlavə, Mənfi = çıxar"
+            placeholder={t('admin.adjustmentPlaceholder')}
           />
 
           <div>
@@ -450,7 +459,7 @@ export function BalancesView() {
               rows={3}
               value={adjustForm.reason}
               onChange={(e) => setAdjustForm({ ...adjustForm, reason: e.target.value })}
-              placeholder="Düzəlişin səbəbini yazın (minimum 3 simvol)"
+              placeholder={t('admin.adjustmentReasonPlaceholder')}
             />
           </div>
 

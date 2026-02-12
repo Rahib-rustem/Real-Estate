@@ -14,12 +14,14 @@ import {
   Alert,
   Skeleton,
   Tabs,
+  ConfirmModal,
   type Column,
   EditIcon,
   DeleteIcon,
   RefreshIcon,
   SaveIcon,
 } from '../../../shared/components';
+import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import * as api from '../../../lib/api';
 
@@ -63,6 +65,10 @@ export function PackagesView() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingPackage, setEditingPackage] = useState<Package | null>(null);
   const [saving, setSaving] = useState(false);
+  const deactivateModal = useConfirmModal();
+  const initializeModal = useConfirmModal();
+  const [packageToDeactivate, setPackageToDeactivate] = useState<Package | null>(null);
+  const [initializing, setInitializing] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState<api.CreatePackageDto>({
@@ -166,12 +172,18 @@ export function PackagesView() {
     }
   };
 
-  const handleDeactivate = async (pkg: Package) => {
-    if (!confirm(`"${pkg.name}" paketini deaktiv etmək istəyirsiniz?`)) return;
+  const requestDeactivate = (pkg: Package) => {
+    setPackageToDeactivate(pkg);
+    deactivateModal.open();
+  };
 
+  const confirmDeactivate = async () => {
+    if (!packageToDeactivate) return;
     try {
-      await api.deactivatePackage(pkg.id);
+      await api.deactivatePackage(packageToDeactivate.id);
       showToast('Paket deaktiv edildi', 'success');
+      deactivateModal.close();
+      setPackageToDeactivate(null);
       loadData();
     } catch (err: any) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
@@ -188,15 +200,21 @@ export function PackagesView() {
     }
   };
 
-  const handleInitialize = async () => {
-    if (!confirm('Standart paketləri yenidən yaratmaq istəyirsiniz? Bu mövcud paketləri yeniləyəcək.')) return;
+  const requestInitialize = () => {
+    initializeModal.open();
+  };
 
+  const confirmInitialize = async () => {
     try {
+      setInitializing(true);
       await api.initializePackages();
       showToast('Paketlər yeniləndi', 'success');
+      initializeModal.close();
       loadData();
     } catch (err: any) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
+    } finally {
+      setInitializing(false);
     }
   };
 
@@ -298,7 +316,7 @@ export function PackagesView() {
                 variant="danger"
                 size="sm"
                 icon={<DeleteIcon className="w-4 h-4" />}
-                onClick={() => handleDeactivate(pkg)}
+                onClick={() => requestDeactivate(pkg)}
               >
                 Deaktiv
               </Button>
@@ -423,7 +441,7 @@ export function PackagesView() {
         >
           Yenilə
         </Button>
-        <Button variant="secondary" onClick={handleInitialize}>
+        <Button variant="secondary" onClick={requestInitialize}>
           Standartları yüklə
         </Button>
       </div>
@@ -459,7 +477,14 @@ export function PackagesView() {
             <DataTable
               columns={packageColumns}
               data={filteredPackages}
-              emptyTitle="Heç bir paket tapılmadı"
+              loading={loading}
+              error={error}
+              onRetry={loadData}
+              emptyTitle={t('admin.noPackagesFound')}
+              filterable
+              searchable
+              enableSavedViews
+              viewStorageKey="admin-packages"
             />
           </CardContent>
         </Card>
@@ -471,7 +496,14 @@ export function PackagesView() {
             <DataTable
               columns={userPackageColumns}
               data={userPackages}
-              emptyTitle="Heç bir abunəlik tapılmadı"
+              loading={loading}
+              error={error}
+              onRetry={loadData}
+              emptyTitle={t('admin.noSubscriptionsFound')}
+              filterable
+              searchable
+              enableSavedViews
+              viewStorageKey="admin-subscriptions"
             />
           </CardContent>
         </Card>
@@ -513,13 +545,13 @@ export function PackagesView() {
               label="Ad (EN)"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="Basic Package"
+              placeholder={t('admin.basicPackagePlaceholder')}
             />
             <Input
               label="Ad (AZ)"
               value={formData.nameAz}
               onChange={(e) => setFormData({ ...formData, nameAz: e.target.value })}
-              placeholder="Əsas Paket"
+              placeholder={t('admin.basicPackagePlaceholderAz')}
             />
           </div>
 
@@ -634,6 +666,32 @@ export function PackagesView() {
           </div>
         </div>
       </Modal>
+
+      <ConfirmModal
+        isOpen={deactivateModal.isOpen}
+        onClose={() => {
+          deactivateModal.close();
+          setPackageToDeactivate(null);
+        }}
+        onConfirm={confirmDeactivate}
+        type="delete"
+        title={t('admin.deactivatePackage')}
+        message={t('admin.confirmDeactivatePackage', { name: packageToDeactivate?.name || '' })}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+      />
+
+      <ConfirmModal
+        isOpen={initializeModal.isOpen}
+        onClose={initializeModal.close}
+        onConfirm={confirmInitialize}
+        type="delete"
+        title={t('admin.reinitializePackages')}
+        message={t('admin.confirmReinitializePackages')}
+        confirmText={t('common.confirm')}
+        cancelText={t('common.cancel')}
+        isLoading={initializing}
+      />
     </div>
   );
 }

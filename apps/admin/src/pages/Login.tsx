@@ -6,6 +6,7 @@ import { useI18n } from '../shared/contexts/I18nContext';
 import * as api from '../lib/api';
 import { Alert, Button, Card, Input, Skeleton } from '../shared/components';
 import { getApiErrorMessage } from '../shared/utils/apiError';
+import { isValidMobile } from '../shared/utils/validation';
 
 export function Login() {
   const { t } = useI18n();
@@ -53,6 +54,12 @@ export function Login() {
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!isValidMobile(mobileNumber)) {
+      setError(t('errors.invalidMobile'));
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -68,6 +75,12 @@ export function Login() {
   const handleForgotPassword = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!isValidMobile(mobileNumber)) {
+      setError(t('errors.invalidMobile'));
+      return;
+    }
+
     setForgotPasswordLoading(true);
 
     try {

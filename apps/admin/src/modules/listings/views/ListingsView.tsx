@@ -35,6 +35,7 @@ export function ListingsView() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const deleteModal = useConfirmModal();
+  const bulkDeleteModal = useConfirmModal();
   const [deletingListing, setDeletingListing] = useState<ListingResponse | null>(null);
   const [editingListing, setEditingListing] = useState<ListingResponse | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>('all');
@@ -211,21 +212,22 @@ export function ListingsView() {
     setSelectedIds(newSelected);
   }
 
-  async function handleBulkDelete() {
+  function requestBulkDelete() {
     if (selectedIds.size === 0) {
       showToast(t('listings.noListingsSelected'), 'warning');
       return;
     }
+    bulkDeleteModal.open();
+  }
 
-    if (!confirm(t('listings.confirmBulkDelete', { count: selectedIds.size }))) {
-      return;
-    }
-
+  async function confirmBulkDelete() {
+    if (selectedIds.size === 0) return;
     try {
       setBulkDeleting(true);
       await bulkDeleteListings(Array.from(selectedIds));
       showToast(t('listings.listingsDeleted', { count: selectedIds.size }), 'success');
       setSelectedIds(new Set());
+      bulkDeleteModal.close();
       await loadListings();
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
@@ -814,7 +816,7 @@ export function ListingsView() {
                       variant="ghost"
                       size="sm"
                       icon={<DeleteIcon className="w-4 h-4" />}
-                      onClick={handleBulkDelete}
+                      onClick={requestBulkDelete}
                       disabled={bulkApproving || bulkRejecting || bulkStatusChanging || bulkCategoryChanging || bulkDeleting}
                       disabledReason={t('common.processing')}
                       isLoading={bulkDeleting}
@@ -1087,6 +1089,19 @@ export function ListingsView() {
         message={deletingListing ? t('listings.confirmDelete', { title: deletingListing.title }) : ''}
         confirmText={t('common.delete')}
         cancelText={t('common.cancel')}
+      />
+
+      {/* Bulk Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={bulkDeleteModal.isOpen}
+        onClose={bulkDeleteModal.close}
+        onConfirm={confirmBulkDelete}
+        type="delete"
+        title={t('listings.deleteListing')}
+        message={t('listings.confirmBulkDelete', { count: selectedIds.size })}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+        isLoading={bulkDeleting}
       />
 
       {/* Bulk Status Change Modal */}

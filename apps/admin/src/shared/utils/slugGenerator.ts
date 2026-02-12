@@ -113,35 +113,39 @@ export function generateSlug(
  * @param slug - The slug to validate
  * @returns Object with isValid flag and error message if invalid
  */
-export function validateSlug(slug: string): { isValid: boolean; error?: string } {
+/** Error keys for translation - use t(errorKey) when displaying */
+export const SLUG_ERROR_KEYS = {
+  required: 'admin.slugRequired',
+  empty: 'admin.slugEmpty',
+  maxLength: 'admin.slugMaxLength',
+  invalidChars: 'admin.slugInvalidChars',
+  consecutiveHyphens: 'admin.slugConsecutiveHyphens',
+  leadingTrailingHyphens: 'admin.slugLeadingTrailingHyphens',
+} as const;
+
+export function validateSlug(slug: string): { isValid: boolean; errorKey?: string } {
   if (!slug || typeof slug !== 'string') {
-    return { isValid: false, error: 'Slug is required' };
+    return { isValid: false, errorKey: SLUG_ERROR_KEYS.required };
   }
 
   if (slug.length === 0) {
-    return { isValid: false, error: 'Slug cannot be empty' };
+    return { isValid: false, errorKey: SLUG_ERROR_KEYS.empty };
   }
 
   if (slug.length > 100) {
-    return { isValid: false, error: 'Slug must be 100 characters or less' };
+    return { isValid: false, errorKey: SLUG_ERROR_KEYS.maxLength };
   }
 
-  // Check for valid characters (lowercase letters, numbers, hyphens)
   if (!/^[a-z0-9-]+$/.test(slug)) {
-    return {
-      isValid: false,
-      error: 'Slug can only contain lowercase letters, numbers, and hyphens',
-    };
+    return { isValid: false, errorKey: SLUG_ERROR_KEYS.invalidChars };
   }
 
-  // Check for consecutive hyphens
   if (slug.includes('--')) {
-    return { isValid: false, error: 'Slug cannot contain consecutive hyphens' };
+    return { isValid: false, errorKey: SLUG_ERROR_KEYS.consecutiveHyphens };
   }
 
-  // Check for leading/trailing hyphens
   if (slug.startsWith('-') || slug.endsWith('-')) {
-    return { isValid: false, error: 'Slug cannot start or end with a hyphen' };
+    return { isValid: false, errorKey: SLUG_ERROR_KEYS.leadingTrailingHyphens };
   }
 
   return { isValid: true };

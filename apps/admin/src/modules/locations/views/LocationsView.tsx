@@ -875,7 +875,7 @@ export function LocationsView() {
               step="any"
               value={cityForm.latitude}
               onChange={(e) => setCityForm({ ...cityForm, latitude: e.target.value })}
-              placeholder="40.4093"
+              placeholder={t('admin.latitudePlaceholder')}
             />
             <Input
               label={t('admin.longitude')}
@@ -883,7 +883,7 @@ export function LocationsView() {
               step="any"
               value={cityForm.longitude}
               onChange={(e) => setCityForm({ ...cityForm, longitude: e.target.value })}
-              placeholder="49.8671"
+              placeholder={t('admin.longitudePlaceholder')}
             />
           </div>
         </div>
@@ -960,7 +960,7 @@ export function LocationsView() {
               step="any"
               value={districtForm.latitude}
               onChange={(e) => setDistrictForm({ ...districtForm, latitude: e.target.value })}
-              placeholder="40.4093"
+              placeholder={t('admin.latitudePlaceholder')}
             />
             <Input
               label={t('admin.longitude')}
@@ -968,7 +968,7 @@ export function LocationsView() {
               step="any"
               value={districtForm.longitude}
               onChange={(e) => setDistrictForm({ ...districtForm, longitude: e.target.value })}
-              placeholder="49.8671"
+              placeholder={t('admin.longitudePlaceholder')}
             />
           </div>
         </div>
@@ -1065,7 +1065,7 @@ export function LocationsView() {
               step="any"
               value={townshipForm.latitude}
               onChange={(e) => setTownshipForm({ ...townshipForm, latitude: e.target.value })}
-              placeholder="40.4093"
+              placeholder={t('admin.latitudePlaceholder')}
             />
             <Input
               label={t('admin.longitude')}
@@ -1073,7 +1073,7 @@ export function LocationsView() {
               step="any"
               value={townshipForm.longitude}
               onChange={(e) => setTownshipForm({ ...townshipForm, longitude: e.target.value })}
-              placeholder="49.8671"
+              placeholder={t('admin.longitudePlaceholder')}
             />
           </div>
         </div>

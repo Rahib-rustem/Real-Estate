@@ -428,7 +428,7 @@ export function ActivePromotions() {
               rows={3}
               value={refundForm.reason}
               onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })}
-              placeholder="Geri qaytarma səbəbini yazın (minimum 3 simvol)"
+              placeholder={t('admin.refundReasonPlaceholder')}
             />
           </div>
 

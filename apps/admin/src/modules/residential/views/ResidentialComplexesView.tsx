@@ -105,11 +105,11 @@ export function ResidentialComplexesView() {
   }
 
   const ENTITY_STATUS_LABELS: Record<string, string> = {
-    draft: 'Hazırlanır',
-    pending_review: 'İstifadəçi gözləyir',
-    active: 'Aktiv',
-    inactive: 'Deaktiv',
-    suspended: 'Dayandırılıb',
+    draft: t('admin.entityStatusDraft'),
+    pending_review: t('admin.entityStatusPendingReview'),
+    active: t('admin.entityStatusActive'),
+    inactive: t('admin.entityStatusInactive'),
+    suspended: t('admin.entityStatusSuspended'),
   };
 
   const ENTITY_STATUS_COLORS: Record<string, 'gray' | 'info' | 'success' | 'warning' | 'error'> = {
@@ -179,7 +179,7 @@ export function ResidentialComplexesView() {
     },
     {
       key: 'entityStatus',
-      label: 'Biznes Status',
+      label: t('admin.businessStatus'),
       render: (_, complex) => {
         const entityStatus = (complex as any).entityStatus || 'active';
         const hasOwner = !!(complex as any).ownerId;
@@ -195,7 +195,7 @@ export function ResidentialComplexesView() {
             </Badge>
             {entityStatus === 'draft' && (
               <span className="text-xs text-gray-500">
-                Saxladıqda avtomatik dəyişəcək
+                {t('admin.entityStatusWillChangeOnSave')}
               </span>
             )}
           </div>
@@ -346,11 +346,11 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     try {
       setLinkingApplication(true);
       await linkApplicationToEntity(selectedApplicationId, complex.id);
-      showToast('Müraciət kompleksə bağlandı. Admin məlumatları tamamladıqdan sonra sahibə göndərə bilər.', 'success');
+      showToast(t('admin.applicationLinkedSuccess'), 'success');
       setSelectedApplicationId('');
       await loadUnlinkedApplications();
     } catch (err: any) {
-      showToast(err.message || 'Müraciət bağlana bilmədi', 'error');
+      showToast(err.message || t('admin.applicationLinkFailed'), 'error');
     } finally {
       setLinkingApplication(false);
     }
@@ -361,10 +361,10 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     try {
       setSendingToOwner(true);
       await setEntityStatus('residential_complex', complex.id, 'pending_review');
-      showToast('Kompleks sahibinə baxış üçün göndərildi', 'success');
+      showToast(t('admin.sentToOwnerSuccess'), 'success');
       onClose();
     } catch (err: any) {
-      showToast(err.message || 'Status yenilənə bilmədi', 'error');
+      showToast(err.message || t('admin.statusUpdateFailed'), 'error');
     } finally {
       setSendingToOwner(false);
     }
@@ -482,7 +482,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                 type="text"
                 value={formData.nameAz}
                 onChange={(e) => setFormData({ ...formData, nameAz: e.target.value })}
-                placeholder="Kompleksin adını daxil edin (Azərbaycan dilində)"
+                placeholder={t('admin.complexNamePlaceholderAz')}
                 required
               />
             )}
@@ -491,7 +491,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                 type="text"
                 value={formData.nameRu}
                 onChange={(e) => setFormData({ ...formData, nameRu: e.target.value })}
-                placeholder="Введите название комплекса (на русском)"
+                placeholder={t('admin.complexNamePlaceholderRu')}
               />
             )}
             {activeLanguage === 'en' && (
@@ -499,7 +499,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Enter complex name (in English)"
+                placeholder={t('admin.complexNamePlaceholderEn')}
               />
             )}
           </div>
@@ -561,9 +561,9 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
               type="textarea"
               rows={4}
               placeholder={{
-                az: 'Məsələn: "Azərbuild" şirkəti 10 ildən artıqdır ki, tikinti sahəsində fəaliyyət göstərir və beynəlxalq standartlara cavab verən premium klass binalar inşa edir. Biz şəhərin memarlığına uyğun, sakinlər üçün tam rahat və təhlükəsiz yaşayış komplekslərini təqdim edirik.',
-                ru: 'Например: Компания "Azərbuild" более 10 лет работает в строительной сфере и строит здания премиум-класса, отвечающие международным стандартам. Мы предлагаем комфортные и безопасные жилые комплексы для жильцов.',
-                en: 'Example: "Azərbuild" company has been operating in the construction industry for more than 10 years and builds premium-class buildings that meet international standards. We offer completely comfortable and safe residential complexes for residents.',
+                az: t('admin.developerDescriptionPlaceholderAz'),
+                ru: t('admin.developerDescriptionPlaceholderRu'),
+                en: t('admin.developerDescriptionPlaceholderEn'),
               }}
             />
             <p className="text-xs text-gray-500 mt-2">{t('admin.developerDescriptionHelp')}</p>
@@ -580,6 +580,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     value={formData.logoUrl ? [formData.logoUrl] : []}
                     onChange={(urls) => setFormData({ ...formData, logoUrl: urls[0] || '' })}
                     multiple={false}
+                    useEntityApi={true}
                   />
                 </div>
                 <p className="text-xs text-gray-500">{t('admin.logoHelp')}</p>
@@ -592,6 +593,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     value={formData.coverImageUrl ? [formData.coverImageUrl] : []}
                     onChange={(urls) => setFormData({ ...formData, coverImageUrl: urls[0] || '' })}
                     multiple={false}
+                    useEntityApi={true}
                   />
                 </div>
                 <p className="text-xs text-gray-500">{t('admin.coverImageHelp')}</p>
@@ -605,6 +607,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     onChange={(urls) => setFormData({ ...formData, images: urls })}
                     multiple={true}
                     maxImages={30}
+                    useEntityApi={true}
                   />
                 </div>
                 <p className="text-xs text-gray-500">{t('admin.galleryMax', { count: 30 })}</p>
@@ -617,8 +620,8 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     // Business Application Linking (only show when editing an existing complex)
     ...(complex?.id ? [{
       id: 'linking',
-      title: 'Biznes müraciəti',
-      subtitle: 'İstifadəçinin biznes müraciətini bu kompleksə bağlayın',
+      title: t('admin.businessApplicationTitle'),
+      subtitle: t('admin.businessApplicationSubtitle'),
       tone: 'orange',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -628,18 +631,17 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
       content: (
         <div className="space-y-4">
           <p className="text-sm text-gray-600">
-            İstifadəçi biznes müraciəti göndərdikdən sonra, admin onu yaratdığı kompleksə bağlayır.
-            Bağlandıqdan sonra istifadəçi kompleks səhifəsini nəzərdən keçirib dərc edə bilər.
+            {t('admin.businessApplicationDescription')}
           </p>
 
           {unlinkedApplications.length > 0 ? (
             <div className="space-y-3">
               <Select
-                label="Bağlanacaq müraciət"
+                label={t('admin.applicationToLink')}
                 value={selectedApplicationId}
                 onChange={(e) => setSelectedApplicationId(e.target.value)}
                 options={[
-                  { value: '', label: 'Müraciət seçin...' },
+                  { value: '', label: t('admin.selectApplication') },
                   ...unlinkedApplications.map(app => ({
                     value: app.id,
                     label: `${app.companyName} - ${app.name} (${app.mobileNumber})`,
@@ -653,14 +655,14 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                   disabled={linkingApplication}
                   isLoading={linkingApplication}
                 >
-                  Müraciəti bağla
+                  {t('admin.linkApplication')}
                 </Button>
               )}
             </div>
           ) : (
             <div className="p-4 bg-gray-50 rounded-lg text-center">
               <p className="text-sm text-gray-500">
-                Bağlanacaq yaşayış kompleksi müraciəti yoxdur.
+                {t('admin.noResidentialApplications')}
               </p>
             </div>
           )}
@@ -710,7 +712,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
               step="any"
               value={formData.lat}
               onChange={(e) => setFormData({ ...formData, lat: parseFloat(e.target.value) || 0 })}
-              placeholder="40.4093"
+              placeholder={t('admin.latitudePlaceholder')}
               helperText={t('admin.coordinatesHelp')}
             />
             <Input
@@ -719,7 +721,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
               step="any"
               value={formData.lng}
               onChange={(e) => setFormData({ ...formData, lng: parseFloat(e.target.value) || 0 })}
-              placeholder="49.8671"
+              placeholder={t('admin.longitudePlaceholder')}
               helperText={t('admin.coordinatesHelp')}
             />
             <div className="md:col-span-2">
@@ -758,9 +760,9 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
               type="textarea"
               rows={4}
               placeholder={{
-                az: 'Məsələn: Premium yaşayış kompleksi Bakının ən prestijli ərazilərindən birində, parklar və yaşıllıq zonası ilə əhatə olunan, inkişaf etmiş infrastruktur sahəsində yerləşir. Ərazidə mağazalar, məktəblər və nəqliyyat dayanacaqları mövcuddur.',
-                ru: 'Например: Премиум жилой комплекс расположен в одном из самых престижных районов Баку, в окружении парков и зеленых зон, в районе с развитой инфраструктурой. В районе есть магазины, школы и транспортные остановки.',
-                en: 'Example: Premium residential complex is located in one of the most prestigious areas of Baku, surrounded by parks and green areas, in an area with developed infrastructure. The area has shops, schools and transport stops.',
+                az: t('admin.locationDescriptionPlaceholderAz'),
+                ru: t('admin.locationDescriptionPlaceholderRu'),
+                en: t('admin.locationDescriptionPlaceholderEn'),
               }}
             />
             <p className="text-xs text-gray-500 mt-2">{t('admin.locationDescriptionHelp')}</p>
@@ -945,7 +947,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                 rows={4}
                 value={formData.descriptionAz}
                 onChange={(e) => setFormData({ ...formData, descriptionAz: e.target.value })}
-                placeholder="Kompleks haqqında ətraflı məlumat (Azərbaycan dilində)"
+                placeholder={t('admin.complexDescriptionPlaceholderAz')}
               />
             )}
             {activeLanguage === 'ru' && (
@@ -954,7 +956,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                 rows={4}
                 value={formData.descriptionRu}
                 onChange={(e) => setFormData({ ...formData, descriptionRu: e.target.value })}
-                placeholder="Подробная информация о комплексе (на русском)"
+                placeholder={t('admin.complexDescriptionPlaceholderRu')}
               />
             )}
             {activeLanguage === 'en' && (
@@ -963,7 +965,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                 rows={4}
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Detailed information about the complex (in English)"
+                placeholder={t('admin.complexDescriptionPlaceholderEn')}
               />
             )}
           </div>
@@ -1085,7 +1087,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
           icon={<PlusIcon className="w-4 h-4" />}
           onClick={handleAddPlan}
         >
-          Plan əlavə et
+          {t('admin.addPlan')}
         </Button>
       ),
       content: (
@@ -1109,13 +1111,13 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     setFormData({ ...formData, apartmentTypes: newPlans });
                   }}
                 >
-                  Sil
+                  {t('common.delete')}
                 </Button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <Input
-                  label="Otaq sayı"
+                  label={t('admin.roomsCount')}
                   type="number"
                   min="1"
                   value={plan.bedrooms}
@@ -1128,7 +1130,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                   required
                 />
                 <Input
-                  label="Min sahə (m²)"
+                  label={t('admin.minAreaM2')}
                   type="number"
                   step="0.01"
                   min="0"
@@ -1141,7 +1143,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                   placeholder="0"
                 />
                 <Input
-                  label="Max sahə (m²)"
+                  label={t('admin.maxAreaM2')}
                   type="number"
                   step="0.01"
                   min="0"
@@ -1154,7 +1156,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                   placeholder="0"
                 />
                 <Input
-                  label="Min qiymət (AZN)"
+                  label={t('admin.minPriceAzn')}
                   type="number"
                   step="1000"
                   min="0"
@@ -1167,7 +1169,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                   placeholder="0"
                 />
                 <Input
-                  label="Max qiymət (AZN)"
+                  label={t('admin.maxPriceAzn')}
                   type="number"
                   step="1000"
                   min="0"
@@ -1180,7 +1182,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                   placeholder="0"
                 />
                 <Input
-                  label="Sanitar qovşaq"
+                  label={t('admin.bathrooms')}
                   type="number"
                   min="0"
                   value={plan.bathrooms || ''}
@@ -1192,7 +1194,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                   placeholder="1"
                 />
                 <Input
-                  label="Eyvan"
+                  label={t('admin.balcony')}
                   type="number"
                   min="0"
                   value={plan.balcony || ''}
@@ -1204,7 +1206,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                   placeholder="0"
                 />
                 <div className="md:col-span-2 lg:col-span-1">
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Plan şəkili</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{t('admin.planImage')}</label>
                   <div className="p-3 bg-white rounded-lg border-2 border-dashed border-gray-300">
                     <ImageUpload
                       label=""
@@ -1215,6 +1217,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                         setFormData({ ...formData, apartmentTypes: newPlans });
                       }}
                       multiple={false}
+                      useEntityApi={true}
                     />
                   </div>
                 </div>
@@ -1229,8 +1232,8 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
                 </svg>
               </div>
-              <p className="text-sm text-gray-500 font-medium">Heç bir plan əlavə edilməyib</p>
-              <p className="text-xs text-gray-400 mt-1">Yuxarıdakı "Plan əlavə et" düyməsini klikləyin</p>
+              <p className="text-sm text-gray-500 font-medium">{t('admin.noPlansAdded')}</p>
+              <p className="text-xs text-gray-400 mt-1">{t('admin.clickAddPlanButton')}</p>
             </div>
           )}
         </div>
@@ -1268,7 +1271,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
       size="xl"
     >
       <div className="space-y-1 mb-4">
-        <p className="text-sm text-gray-600">Bütün lazımi məlumatları daxil edin</p>
+        <p className="text-sm text-gray-600">{t('admin.fillAllRequiredInfo')}</p>
       </div>
       <form onSubmit={handleSubmit} className="flex flex-col">
         <div className="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
@@ -1288,7 +1291,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
               disabled={isSubmitting || sendingToOwner}
               isLoading={sendingToOwner}
             >
-              Sahibə göndər (Baxış üçün)
+              {t('admin.sendToOwnerForReview')}
             </Button>
           )}
           <Button
@@ -1297,7 +1300,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
             onClick={onClose}
             disabled={isSubmitting}
           >
-            Ləğv et
+            {t('common.cancel')}
           </Button>
           <Button
             type="submit"
@@ -1306,7 +1309,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
             isLoading={isSubmitting}
             icon={<SaveIcon className="w-4 h-4" />}
           >
-            Yadda saxla
+            {t('admin.saveButton')}
           </Button>
         </div>
         </form>

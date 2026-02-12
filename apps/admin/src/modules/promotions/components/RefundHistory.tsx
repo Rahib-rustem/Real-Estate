@@ -149,8 +149,8 @@ export function RefundHistory() {
             setPage(1);
           },
         }}
-        emptyTitle="Geri qaytarma tapılmadı"
-        emptyDescription="Hələ heç bir promosiya geri qaytarması həyata keçirilməyib"
+        emptyTitle={t('admin.noRefundsFound')}
+        emptyDescription={t('admin.noRefundsDescription')}
       />
     </div>
   );

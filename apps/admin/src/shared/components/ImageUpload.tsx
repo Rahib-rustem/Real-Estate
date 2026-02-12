@@ -3,6 +3,9 @@ import { Button } from './Button';
 import { Input } from './Input';
 import { SegmentedControl, type SegmentedControlOption } from './SegmentedControl';
 import { useI18n } from '../contexts/I18nContext';
+import { useToast } from '../contexts/ToastContext';
+import * as api from '../../lib/api';
+import { getApiErrorMessage } from '../utils/apiError';
 
 interface ImageUploadProps {
   label: string;
@@ -10,12 +13,17 @@ interface ImageUploadProps {
   onChange: (urls: string[]) => void;
   multiple?: boolean;
   maxImages?: number;
+  /** When true, imports/uploads via API to store on platform (entity logos) */
+  useEntityApi?: boolean;
 }
 
-export function ImageUpload({ label, value = [], onChange, multiple = true, maxImages = 20 }: ImageUploadProps) {
+export function ImageUpload({ label, value = [], onChange, multiple = true, maxImages = 20, useEntityApi = false }: ImageUploadProps) {
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [urlInput, setUrlInput] = useState('');
   const [uploadMode, setUploadMode] = useState<'url' | 'file'>('url');
+  const [importing, setImporting] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadModeOptions: SegmentedControlOption[] = [
     {
@@ -38,55 +46,96 @@ export function ImageUpload({ label, value = [], onChange, multiple = true, maxI
     },
   ];
 
-  const handleAddUrl = () => {
-    if (urlInput.trim() && !value.includes(urlInput.trim())) {
-      if (multiple) {
-        if (value.length >= maxImages) {
-          alert(t('common.imageUpload.maxImages', { count: maxImages }));
-          return;
+  const handleAddUrl = async () => {
+    const url = urlInput.trim();
+    if (!url) return;
+    if (value.includes(url) && !useEntityApi) return;
+    if (multiple && value.length >= maxImages) {
+      showToast(t('common.imageUpload.maxImages', { count: maxImages }), 'warning');
+      return;
+    }
+
+    if (useEntityApi) {
+      try {
+        setImporting(true);
+        const { url: platformUrl } = await api.importImageFromUrl(url);
+        if (multiple) {
+          onChange([...value, platformUrl]);
+        } else {
+          onChange([platformUrl]);
         }
-        onChange([...value, urlInput.trim()]);
+        setUrlInput('');
+        showToast(t('common.imageUpload.importSuccess'), 'success');
+      } catch (err: any) {
+        showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
+      } finally {
+        setImporting(false);
+      }
+    } else {
+      if (multiple) {
+        onChange([...value, url]);
       } else {
-        onChange([urlInput.trim()]);
+        onChange([url]);
       }
       setUrlInput('');
     }
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
     if (!multiple && files.length > 1) {
-      alert(t('common.imageUpload.singleOnly'));
+      showToast(t('common.imageUpload.singleOnly'), 'warning');
       return;
     }
 
     if (value.length + files.length > maxImages) {
-      alert(t('common.imageUpload.maxImages', { count: maxImages }));
+      showToast(t('common.imageUpload.maxImages', { count: maxImages }), 'warning');
       return;
     }
 
-    // Convert files to data URLs for preview
-    files.forEach((file) => {
-      if (!file.type.startsWith('image/')) {
-        alert(t('common.imageUpload.fileNotImage', { name: file.name }));
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const dataUrl = e.target?.result as string;
-        if (multiple) {
-          onChange([...value, dataUrl]);
-        } else {
-          onChange([dataUrl]);
+    if (useEntityApi) {
+      try {
+        setUploading(true);
+        const filesToProcess = multiple ? files : [files[0]];
+        const newUrls: string[] = [];
+        for (const file of filesToProcess) {
+          if (!file.type.startsWith('image/')) {
+            showToast(t('common.imageUpload.fileNotImage', { name: file.name }), 'error');
+            continue;
+          }
+          const { url: platformUrl } = await api.uploadEntityImage(file);
+          newUrls.push(platformUrl);
         }
-      };
-      reader.readAsDataURL(file);
-    });
+        if (newUrls.length > 0) {
+          onChange(multiple ? [...value, ...newUrls] : [newUrls[0]]);
+          showToast(t('common.imageUpload.uploadSuccess'), 'success');
+        }
+      } catch (err: any) {
+        showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
+      } finally {
+        setUploading(false);
+      }
+    } else {
+      files.forEach((file) => {
+        if (!file.type.startsWith('image/')) {
+          showToast(t('common.imageUpload.fileNotImage', { name: file.name }), 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target?.result as string;
+          if (multiple) {
+            onChange([...value, dataUrl]);
+          } else {
+            onChange([dataUrl]);
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
 
-    // Reset input
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -128,7 +177,8 @@ export function ImageUpload({ label, value = [], onChange, multiple = true, maxI
           <Button
             type="button"
             onClick={handleAddUrl}
-            disabled={!urlInput.trim()}
+            disabled={!urlInput.trim() || importing}
+            isLoading={importing}
             variant="primary"
             size="sm"
             className="w-10 h-10 p-0 flex-shrink-0"
@@ -145,6 +195,9 @@ export function ImageUpload({ label, value = [], onChange, multiple = true, maxI
       {/* File Input - Improved Design */}
       {uploadMode === 'file' && (
         <div className="relative">
+          {uploading && (
+            <p className="text-xs text-blue-600 mb-2">{t('common.imageUpload.uploading')}</p>
+          )}
           <Input
             ref={fileInputRef}
             type="file"

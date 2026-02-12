@@ -70,6 +70,8 @@ function PagesManagement() {
   const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [editingPage, setEditingPage] = useState<CMSPage | null>(null);
+  const deleteModal = useConfirmModal();
+  const [pageToDelete, setPageToDelete] = useState<string | null>(null);
 
   useEffect(() => {
     fetchPages();
@@ -88,13 +90,20 @@ function PagesManagement() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-      if (!confirm(t('admin.confirmDeletePage'))) return;
+  const requestDeletePage = (id: string) => {
+    setPageToDelete(id);
+    deleteModal.open();
+  };
+
+  const confirmDeletePage = async () => {
+    if (!pageToDelete) return;
     try {
-      await deleteCMSPage(id);
+      await deleteCMSPage(pageToDelete);
+      deleteModal.close();
+      setPageToDelete(null);
       fetchPages();
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('admin.failedToDeletePage')));
+    } catch (err) {
+      setError(getApiErrorMessage(err, t('admin.failedToDeletePage')));
     }
   };
 
@@ -136,13 +145,13 @@ function PagesManagement() {
           }}>
             {t('common.edit')}
           </Button>
-          <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => handleDelete(page.id)}>
+          <Button variant="ghost" size="sm" icon={<DeleteIcon className="w-4 h-4" />} onClick={() => requestDeletePage(page.id)}>
             {t('common.delete')}
           </Button>
         </div>
       ),
     },
-  ], [t, handleDelete]);
+  ], [t, requestDeletePage]);
 
   return (
     <div className="space-y-4">
@@ -197,6 +206,20 @@ function PagesManagement() {
           }}
         />
       )}
+
+      <ConfirmModal
+        isOpen={deleteModal.isOpen}
+        onClose={() => {
+          deleteModal.close();
+          setPageToDelete(null);
+        }}
+        onConfirm={confirmDeletePage}
+        type="delete"
+        title={t('admin.deletePage')}
+        message={t('admin.confirmDeletePage')}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
+      />
     </div>
   );
 }
@@ -281,7 +304,7 @@ function PageModal({
   const validateSlugField = (slug: string): boolean => {
     const validation = validateSlug(slug);
     if (!validation.isValid) {
-      setSlugError(validation.error || 'Invalid slug');
+      setSlugError(validation.errorKey ? t(validation.errorKey) : 'Invalid slug');
       return false;
     }
 

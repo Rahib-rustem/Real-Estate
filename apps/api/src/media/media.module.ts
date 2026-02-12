@@ -4,6 +4,8 @@ import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule } from '@nestjs/config';
 import { MediaService } from './media.service';
 import { MediaController } from './media.controller';
+import { EntityMediaController } from './entity-media.controller';
+import { EntityMediaService } from './entity-media.service';
 import { TusUploadController } from './tus-upload.controller';
 import { TusUploadService } from './tus-upload.service';
 import { VideoEditingService } from './video-editing.service';
@@ -18,6 +20,7 @@ import { VideoAnalyticsController } from './video-analytics.controller';
 import { Media, Listing } from '@apartments/database';
 import { MediaProcessor } from './media.processor';
 import { ListingsModule } from '../listings/listings.module';
+import { AdminModule } from '../admin/admin.module';
 
 @Module({
   imports: [
@@ -27,10 +30,11 @@ import { ListingsModule } from '../listings/listings.module';
       name: 'media-processing',
     }),
     forwardRef(() => ListingsModule),
+    forwardRef(() => AdminModule),
   ],
-  controllers: [MediaController, TusUploadController, VideoAnalyticsController],
-  providers: [MediaService, MediaProcessor, TusUploadService, VideoEditingService, VideoTranscodingService, HlsGeneratorService, VideoStatusService, CdnService, StorageLifecycleService, UploadRateLimiterService, VideoAnalyticsService],
-  exports: [MediaService, TusUploadService, VideoEditingService, VideoTranscodingService, HlsGeneratorService, VideoStatusService, CdnService, StorageLifecycleService, UploadRateLimiterService, VideoAnalyticsService],
+  controllers: [MediaController, EntityMediaController, TusUploadController, VideoAnalyticsController],
+  providers: [MediaService, EntityMediaService, MediaProcessor, TusUploadService, VideoEditingService, VideoTranscodingService, HlsGeneratorService, VideoStatusService, CdnService, StorageLifecycleService, UploadRateLimiterService, VideoAnalyticsService],
+  exports: [MediaService, EntityMediaService, TusUploadService, VideoEditingService, VideoTranscodingService, HlsGeneratorService, VideoStatusService, CdnService, StorageLifecycleService, UploadRateLimiterService, VideoAnalyticsService],
 })
 export class MediaModule {}
 

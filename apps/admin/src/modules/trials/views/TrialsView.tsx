@@ -30,6 +30,7 @@ export function TrialsView() {
   const [trials, setTrials] = useState<TrialEntity[]>([]);
   const [stats, setStats] = useState<TrialStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState({
     type: '' as '' | 'agency' | 'residential_complex',
     status: '' as '' | 'not_started' | 'active' | 'expired' | 'converted',
@@ -54,6 +55,7 @@ export function TrialsView() {
   const fetchData = async () => {
     try {
       setLoading(true);
+      setError(null);
       const [trialsData, statsData] = await Promise.all([
         getAllTrials({
           type: filters.type || undefined,
@@ -64,8 +66,10 @@ export function TrialsView() {
       ]);
       setTrials(trialsData.data);
       setStats(statsData);
-    } catch (error) {
-      showToast(getApiErrorMessage(error, 'Sınaq məlumatlarını yükləmək alınmadı'), 'error');
+    } catch (err) {
+      const msg = getApiErrorMessage(err, t('trials.loadError'));
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -82,13 +86,13 @@ export function TrialsView() {
         extendForm.additionalDays,
         extendForm.reason,
       );
-      showToast('Sınaq müddəti uzadıldı', 'success');
+      showToast(t('trials.extendedSuccess'), 'success');
       setShowExtendModal(false);
       setExtendingTrial(null);
       setExtendForm({ additionalDays: 7, reason: '' });
       fetchData();
     } catch (error) {
-      showToast(getApiErrorMessage(error, 'Sınaq müddətini uzatmaq alınmadı'), 'error');
+      showToast(getApiErrorMessage(error, t('trials.extendError')), 'error');
     } finally {
       setExtending(false);
     }
@@ -105,13 +109,13 @@ export function TrialsView() {
         quotaForm.additionalQuota,
         quotaForm.reason,
       );
-      showToast('Sınaq kvotası artırıldı', 'success');
+      showToast(t('trials.quotaAddedSuccess'), 'success');
       setShowQuotaModal(false);
       setQuotaTrial(null);
       setQuotaForm({ additionalQuota: 5, reason: '' });
       fetchData();
     } catch (error) {
-      showToast(getApiErrorMessage(error, 'Sınaq kvotasını artırmaq alınmadı'), 'error');
+      showToast(getApiErrorMessage(error, t('trials.quotaError')), 'error');
     } finally {
       setAddingQuota(false);
     }
@@ -330,7 +334,7 @@ export function TrialsView() {
               icon={<RefreshIcon className="w-4 h-4" />}
               onClick={fetchData}
             >
-              Yenilə
+              {t('common.refresh')}
             </Button>
           </div>
         </div>
@@ -339,18 +343,20 @@ export function TrialsView() {
       {/* Trials Table */}
       {trials.length === 0 ? (
         <EmptyState
-          title="Sınaq tapılmadı"
-          description="Seçilmiş filtrlərə uyğun sınaq yoxdur"
+          title={t('trials.noTrialsFound')}
+          description={t('trials.noTrialsFiltered')}
         />
       ) : (
         <DataTable
           columns={columns}
           data={trials}
           loading={loading}
+          error={error}
+          onRetry={fetchData}
           searchable={true}
-          searchPlaceholder="Ad ilə axtar..."
-          emptyTitle="Sınaq tapılmadı"
-          emptyDescription="Seçilmiş filtrlərə uyğun sınaq yoxdur"
+          searchPlaceholder={t('trials.searchByName')}
+          emptyTitle={t('trials.noTrialsFound')}
+          emptyDescription={t('trials.noTrialsFiltered')}
         />
       )}
 
@@ -359,12 +365,12 @@ export function TrialsView() {
         <div className="flex items-start gap-3">
           <div className="text-2xl">💡</div>
           <div>
-            <h4 className="font-semibold text-blue-800">Sınaq Sistemi Haqqında</h4>
+            <h4 className="font-semibold text-blue-800">{t('trials.trialSystemAbout')}</h4>
             <ul className="mt-2 text-sm text-blue-700 space-y-1 list-disc list-inside">
-              <li>Sınaq müddəti agentliklər və yaşayış kompleksləri üçün avtomatik başlayır</li>
-              <li>Standart sınaq müddəti: 10 gün, Agentlik kvotası: 15 elan, Kompleks kvotası: 20 elan</li>
-              <li>Sınaq bitdikdən sonra istifadəçi paket almalıdır</li>
-              <li>Konversiya dərəcəsi = Paketə keçənlər / (Paketə keçənlər + Bitənlər)</li>
+              <li>{t('trials.trialSystemInfo1')}</li>
+              <li>{t('trials.trialSystemInfo2')}</li>
+              <li>{t('trials.trialSystemInfo3')}</li>
+              <li>{t('trials.trialSystemInfo4')}</li>
             </ul>
           </div>
         </div>
@@ -377,47 +383,47 @@ export function TrialsView() {
           setShowExtendModal(false);
           setExtendingTrial(null);
         }}
-        title="Sınaq Müddətini Uzat"
+        title={t('trials.extendTrial')}
         size="md"
       >
         <div className="space-y-4">
           {extendingTrial && (
             <div className="bg-gray-50 rounded-lg p-4">
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <span className="text-gray-500">Ad:</span>
+                <span className="text-gray-500">{t('trials.name')}:</span>
                 <span className="font-medium">{extendingTrial.name}</span>
-                <span className="text-gray-500">Növ:</span>
+                <span className="text-gray-500">{t('trials.type')}:</span>
                 {getTypeBadge(extendingTrial.type)}
-                <span className="text-gray-500">Cari bitmə:</span>
+                <span className="text-gray-500">{t('trials.currentEnd')}:</span>
                 <span>{formatDate(extendingTrial.trialEndAt)}</span>
               </div>
             </div>
           )}
 
           <Select
-            label="Əlavə gün sayı"
+            label={t('trials.additionalDays')}
             value={extendForm.additionalDays.toString()}
             onChange={(e) => setExtendForm({ ...extendForm, additionalDays: parseInt(e.target.value) })}
             options={[
-              { value: '3', label: '3 gün' },
-              { value: '5', label: '5 gün' },
-              { value: '7', label: '7 gün' },
-              { value: '10', label: '10 gün' },
-              { value: '14', label: '14 gün' },
-              { value: '30', label: '30 gün' },
+              { value: '3', label: t('trials.days3') },
+              { value: '5', label: t('trials.days5') },
+              { value: '7', label: t('trials.days7') },
+              { value: '10', label: t('trials.days10') },
+              { value: '14', label: t('trials.days14') },
+              { value: '30', label: t('trials.days30') },
             ]}
           />
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Səbəb *
+              {t('trials.reasonRequired')}
             </label>
             <textarea
               className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
               rows={3}
               value={extendForm.reason}
               onChange={(e) => setExtendForm({ ...extendForm, reason: e.target.value })}
-              placeholder="Uzatma səbəbini yazın (minimum 3 simvol)"
+              placeholder={t('trials.extendReasonPlaceholder')}
             />
           </div>
 
@@ -438,7 +444,7 @@ export function TrialsView() {
               isLoading={extending}
               disabled={!extendForm.reason || extendForm.reason.length < 3}
             >
-              Uzat
+              {t('trials.extend')}
             </Button>
           </div>
         </div>
@@ -451,45 +457,45 @@ export function TrialsView() {
           setShowQuotaModal(false);
           setQuotaTrial(null);
         }}
-        title="Sınaq Kvotası Artır"
+        title={t('trials.addQuota')}
         size="md"
       >
         <div className="space-y-4">
           {quotaTrial && (
             <div className="bg-gray-50 rounded-lg p-4">
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <span className="text-gray-500">Ad:</span>
+                <span className="text-gray-500">{t('trials.name')}:</span>
                 <span className="font-medium">{quotaTrial.name}</span>
-                <span className="text-gray-500">Cari kvota:</span>
+                <span className="text-gray-500">{t('trials.currentQuota')}:</span>
                 <span>{quotaTrial.usedListings} / {quotaTrial.trialListingQuota || 0}</span>
               </div>
             </div>
           )}
 
           <Select
-            label="Əlavə kvota"
+            label={t('trials.additionalQuota')}
             value={quotaForm.additionalQuota.toString()}
             onChange={(e) => setQuotaForm({ ...quotaForm, additionalQuota: parseInt(e.target.value) })}
             options={[
-              { value: '5', label: '5 elan' },
-              { value: '10', label: '10 elan' },
-              { value: '15', label: '15 elan' },
-              { value: '20', label: '20 elan' },
-              { value: '25', label: '25 elan' },
-              { value: '50', label: '50 elan' },
+              { value: '5', label: t('trials.listings5') },
+              { value: '10', label: t('trials.listings10') },
+              { value: '15', label: t('trials.listings15') },
+              { value: '20', label: t('trials.listings20') },
+              { value: '25', label: t('trials.listings25') },
+              { value: '50', label: t('trials.listings50') },
             ]}
           />
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Səbəb *
+              {t('trials.reasonRequired')}
             </label>
             <textarea
               className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
               rows={3}
               value={quotaForm.reason}
               onChange={(e) => setQuotaForm({ ...quotaForm, reason: e.target.value })}
-              placeholder="Kvota artırma səbəbini yazın (minimum 3 simvol)"
+              placeholder={t('trials.quotaReasonPlaceholder')}
             />
           </div>
 
@@ -510,7 +516,7 @@ export function TrialsView() {
               isLoading={addingQuota}
               disabled={!quotaForm.reason || quotaForm.reason.length < 3}
             >
-              Artır
+              {t('trials.add')}
             </Button>
           </div>
         </div>

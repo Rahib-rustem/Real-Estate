@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useToast } from '../../../shared/contexts/ToastContext';
+import { useI18n } from '../../../shared/contexts/I18nContext';
 import {
   PageHeader,
   Button,
@@ -62,6 +63,7 @@ function statusBadgeVariant(v: string): 'warning' | 'success' | 'error' {
 }
 
 export function BusinessApplicationsView() {
+  const { t } = useI18n();
   const { showToast } = useToast();
   const [applications, setApplications] = useState<BusinessApplication[]>([]);
   const [loading, setLoading] = useState(true);
@@ -274,13 +276,13 @@ export function BusinessApplicationsView() {
             icon={<RefreshIcon className="w-4 h-4" />}
             onClick={loadApplications}
           >
-            Yenilə
+            {t('common.refresh')}
           </Button>
         </div>
       </Card>
 
       {error && (
-        <Alert variant="error" title="Xəta" description={error} className="mb-4" />
+        <Alert variant="error" title={t('common.error')} description={error} className="mb-4" />
       )}
 
       <DataTable<BusinessApplication>
@@ -292,14 +294,14 @@ export function BusinessApplicationsView() {
         rowKey={(row) => row.id}
         onRowClick={openDetail}
         searchable
-        searchPlaceholder="Axtar..."
+        searchPlaceholder={t('businessApplications.search')}
         filterable
         columnVisibilityStorageKey="admin-business-applications"
-        emptyTitle="Müraciət tapılmadı"
+        emptyTitle={t('businessApplications.noApplications')}
         emptyDescription={
           statusFilter === 'pending'
-            ? 'Hal-hazırda gözləmədə olan müraciət yoxdur'
-            : 'Bu filtrlərə uyğun müraciət yoxdur'
+            ? t('businessApplications.noPending')
+            : t('businessApplications.noFiltered')
         }
       />
 
@@ -307,12 +309,12 @@ export function BusinessApplicationsView() {
       <Modal
         isOpen={!!selectedApp}
         onClose={closeDetail}
-        title={selectedApp ? `Müraciət: ${selectedApp.companyName}` : ''}
+        title={selectedApp ? `${t('businessApplications.application')}: ${selectedApp.companyName}` : ''}
         size="lg"
         footer={
           <div className="flex justify-end">
             <Button variant="secondary" size="sm" onClick={closeDetail}>
-              Bağla
+              {t('businessApplications.close')}
             </Button>
           </div>
         }
@@ -321,42 +323,42 @@ export function BusinessApplicationsView() {
           <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
-                <span className="text-gray-500 block mb-0.5">Şirkət</span>
+                <span className="text-gray-500 block mb-0.5">{t('businessApplications.company')}</span>
                 <p className="font-medium text-gray-900">{selectedApp.companyName}</p>
               </div>
               <div>
-                <span className="text-gray-500 block mb-0.5">Ad</span>
+                <span className="text-gray-500 block mb-0.5">{t('businessApplications.name')}</span>
                 <p className="font-medium text-gray-900">{selectedApp.name}</p>
               </div>
               <div>
-                <span className="text-gray-500 block mb-0.5">Mobil</span>
+                <span className="text-gray-500 block mb-0.5">{t('businessApplications.mobile')}</span>
                 <p className="font-medium text-gray-900">{selectedApp.mobileNumber}</p>
               </div>
               <div>
-                <span className="text-gray-500 block mb-0.5">E-poçt</span>
+                <span className="text-gray-500 block mb-0.5">{t('businessApplications.email')}</span>
                 <p className="font-medium text-gray-900">{selectedApp.email}</p>
               </div>
               <div>
-                <span className="text-gray-500 block mb-0.5">Xidmət növü</span>
+                <span className="text-gray-500 block mb-0.5">{t('businessApplications.serviceType')}</span>
                 <p className="font-medium text-gray-900">
                   {SERVICE_TYPE_LABELS[selectedApp.serviceType] ?? selectedApp.serviceType}
                 </p>
               </div>
               <div>
-                <span className="text-gray-500 block mb-0.5">Status</span>
+                <span className="text-gray-500 block mb-0.5">{t('businessApplications.status')}</span>
                 <Badge variant={statusBadgeVariant(selectedApp.status)} size="sm">
                   {STATUS_LABELS[selectedApp.status] ?? selectedApp.status}
                 </Badge>
               </div>
               <div>
-                <span className="text-gray-500 block mb-0.5">Tarix</span>
+                <span className="text-gray-500 block mb-0.5">{t('businessApplications.date')}</span>
                 <p className="font-medium text-gray-900">
                   {new Date(selectedApp.createdAt).toLocaleString('az-AZ')}
                 </p>
               </div>
               {selectedApp.adminNotes && (
                 <div className="sm:col-span-2">
-                  <span className="text-gray-500 block mb-1">Rədd səbəbi / Admin qeydi</span>
+                  <span className="text-gray-500 block mb-1">{t('businessApplications.adminNotes')}</span>
                   <Card padding="sm" className="bg-gray-50 border-gray-200">
                     <p className="text-sm font-medium text-gray-900">{selectedApp.adminNotes}</p>
                   </Card>
@@ -365,7 +367,7 @@ export function BusinessApplicationsView() {
               {selectedApp.applicantNote && (
                 <div className="sm:col-span-2">
                   <span className="text-gray-500 block mb-1">
-                    Göndərilən qeyd
+                    {t('businessApplications.applicantNote')}
                     {selectedApp.applicantNoteAt && (
                       <span className="ml-2 text-xs text-gray-400">
                         ({new Date(selectedApp.applicantNoteAt).toLocaleString('az-AZ')})
@@ -385,11 +387,10 @@ export function BusinessApplicationsView() {
                   <div className="border-t border-gray-200 pt-5 space-y-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Qeyd (ixtiyari) — təsdiq və ya rədd etmədən əvvəl müraciətçiyə göndərmək
+                        {t('businessApplications.noteLabel')}
                       </label>
                       <p className="text-xs text-gray-500">
-                        Avtomatik mesaj seçin və ya öz mesajınızı yazın. Təsdiq/rədd-dən asılı
-                        olmayaraq göndərilir.
+                        {t('businessApplications.noteHelp')}
                       </p>
                     </div>
                     <div className="flex flex-col gap-3">
@@ -402,7 +403,7 @@ export function BusinessApplicationsView() {
                             setQeydSource('auto');
                             setQeydCustom('');
                           }}
-                          label="Avtomatik mesaj (birini seçin)"
+                          label={t('businessApplications.autoMessage')}
                         />
                         {qeydSource === 'auto' && (
                           <div className="ml-6 flex flex-col gap-2 pl-1">
@@ -436,7 +437,7 @@ export function BusinessApplicationsView() {
                               type="textarea"
                               value={qeydCustom}
                               onChange={(e) => setQeydCustom(e.target.value)}
-                              placeholder="Qeyd yazın..."
+                              placeholder={t('businessApplications.notePlaceholder')}
                               rows={3}
                               className="w-full"
                             />
@@ -581,7 +582,7 @@ export function BusinessApplicationsView() {
                   label="Rədd səbəbi (mütləq)"
                   value={rejectCustom}
                   onChange={(e) => setRejectCustom(e.target.value)}
-                  placeholder="Öz rədd mesajınızı yazın..."
+                  placeholder={t('businessApplications.rejectPlaceholder')}
                   rows={4}
                   className="w-full"
                 />

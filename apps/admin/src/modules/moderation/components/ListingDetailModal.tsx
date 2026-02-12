@@ -245,7 +245,7 @@ export function ListingDetailModal({
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 rows={3}
-                placeholder="Rədd səbəbini daxil edin..."
+                placeholder={t('admin.rejectReasonPlaceholder')}
                 autoFocus
               />
             )}

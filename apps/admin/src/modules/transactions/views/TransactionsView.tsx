@@ -470,8 +470,9 @@ function PaymentIntentsTab() {
           data={items}
           loading={loading}
           error={error || undefined}
-          emptyTitle="Məlumat tapılmadı"
-          emptyDescription="Ödəniş intentləri siyahısı boşdur."
+          onRetry={fetchData}
+          emptyTitle={t('admin.noDataFound')}
+          emptyDescription={t('admin.noPaymentIntents')}
           pagination={{
             page,
             total,
@@ -690,8 +691,9 @@ function WebhookLogsTab() {
           data={items}
           loading={loading}
           error={error || undefined}
-          emptyTitle="Məlumat tapılmadı"
-          emptyDescription="Webhook logları siyahısı boşdur."
+          onRetry={fetchData}
+          emptyTitle={t('admin.noDataFound')}
+          emptyDescription={t('admin.noWebhookLogs')}
           pagination={{
             page,
             total,
@@ -953,13 +955,13 @@ function TransactionsList() {
           columns={columns}
           data={transactions}
           loading={loading}
-        error={error}
-        onRetry={fetchTransactions}
+          error={error}
+          onRetry={fetchTransactions}
         enableSavedViews={true}
         viewStorageKey="admin-transactions"
         showLastUpdated={true}
-        emptyTitle={t('admin.noTransactionsFound')}
-          emptyDescription={t('admin.noTransactionsFound')}
+          emptyTitle={t('admin.noTransactionsFound')}
+          emptyDescription={t('admin.noTransactionsDescription')}
           pagination={{
             page,
             pageSize,

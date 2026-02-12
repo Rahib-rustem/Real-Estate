@@ -4,7 +4,7 @@ import type { CreateAgencyDto, UpdateAgencyDto, BusinessApplication } from '../.
 import { getUnlinkedApplications, linkApplicationToEntity, setEntityStatus } from '../../../lib/api';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
-import { Modal, Input, Button, Checkbox, SaveIcon, Select } from '../../../shared/components';
+import { Modal, Input, Button, Checkbox, SaveIcon, Select, ImageUpload } from '../../../shared/components';
 
 interface AgencyFormModalProps {
   agency: Agency | null;
@@ -66,6 +66,7 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+
     setLoading(true);
     try {
       await onSubmit(formData);
@@ -118,21 +119,27 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
         />
 
         <div className="grid grid-cols-2 gap-4">
-          <Input
-            label={t('agencies.agencyLogo')}
-            type="url"
-            value={formData.logoUrl}
-            onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
-            placeholder="https://..."
-          />
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">{t('agencies.agencyLogo')}</label>
+            <ImageUpload
+              label=""
+              value={formData.logoUrl ? [formData.logoUrl] : []}
+              onChange={(urls) => setFormData({ ...formData, logoUrl: urls[0] || '' })}
+              multiple={false}
+              useEntityApi={true}
+            />
+          </div>
 
-          <Input
-            label={t('agencies.bannerUrl')}
-            type="url"
-            value={formData.bannerUrl}
-            onChange={(e) => setFormData({ ...formData, bannerUrl: e.target.value })}
-            placeholder="https://..."
-          />
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">{t('agencies.bannerUrl')}</label>
+            <ImageUpload
+              label=""
+              value={formData.bannerUrl ? [formData.bannerUrl] : []}
+              onChange={(urls) => setFormData({ ...formData, bannerUrl: urls[0] || '' })}
+              multiple={false}
+              useEntityApi={true}
+            />
+          </div>
         </div>
 
         <Input

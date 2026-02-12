@@ -4,6 +4,7 @@ import { useAuth } from '../shared/contexts/AuthContext';
 import { useI18n } from '../shared/contexts/I18nContext';
 import * as api from '../lib/api';
 import { getApiErrorMessage } from '../shared/utils/apiError';
+import { isValidMobile, isValidPassword } from '../shared/utils/validation';
 import { Alert, Button, Card, Input, Skeleton } from '../shared/components';
 
 export function Register() {
@@ -46,13 +47,18 @@ export function Register() {
     e.preventDefault();
     setError(null);
 
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
+    if (!isValidMobile(mobileNumber)) {
+      setError(t('errors.invalidMobile'));
       return;
     }
 
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long');
+    if (password !== confirmPassword) {
+      setError(t('errors.passwordsDoNotMatch'));
+      return;
+    }
+
+    if (!isValidPassword(password)) {
+      setError(t('errors.passwordRequirements'));
       return;
     }
 
