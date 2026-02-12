@@ -7,6 +7,7 @@ import {
   getListingPaymentStats,
   type ListingPaymentCheck,
   type ListingPaymentStats,
+  REFRESH_BALANCE_EVENT,
 } from '@/shared/libs/api';
 
 interface ListingPaymentInfoProps {
@@ -21,6 +22,12 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
 
   useEffect(() => {
     loadData();
+  }, []);
+
+  useEffect(() => {
+    const handler = () => loadData();
+    window.addEventListener(REFRESH_BALANCE_EVENT, handler);
+    return () => window.removeEventListener(REFRESH_BALANCE_EVENT, handler);
   }, []);
 
   const loadData = async () => {
@@ -107,6 +114,18 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
             </div>
             <p className="text-sm text-blue-700">
               Agentlik paketinizdən {paymentStatus.agencyListingQuota} elan qalıb.
+            </p>
+          </div>
+        )}
+
+        {paymentStatus.reason === 'individual_agent_package' && (
+          <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-green-600 text-lg">&#128188;</span>
+              <span className="font-medium text-green-800">Fərdi agent paketi aktiv</span>
+            </div>
+            <p className="text-sm text-green-700">
+              Paketinizdən {paymentStatus.individualAgentListingQuota} elan qalıb.
             </p>
           </div>
         )}

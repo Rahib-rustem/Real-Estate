@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, uploadVideoWithTus, isLoggedIn, getCurrentUser, getCurrentUserFromApi, getBusinessDashboard, requestOtp, verifyOtp } from '@/shared/libs/api';
+import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, uploadVideoWithTus, isLoggedIn, getCurrentUser, getCurrentUserFromApi, getBusinessDashboard, requestOtp, verifyOtp, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
 import { MediaType } from '@/lib/apartments-shared';
 import { CreateListingDto, ListingType, PropertyCategory } from '@/lib/apartments-shared';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -659,10 +659,12 @@ export function useCreateListing() {
         setTimeout(() => {
           window.dispatchEvent(new CustomEvent('refreshNotifications'));
         }, 8000); // Second refresh after 8 seconds (for async rejections)
+        // Refresh balance/quota displays (0/20 elan, trial banner, etc.)
+        window.dispatchEvent(new CustomEvent(REFRESH_BALANCE_EVENT));
       }
       
       setTimeout(() => {
-        router.push('/');
+        router.push('/cabinet'); // Redirect to cabinet so user sees updated quota (0/20 → 1/20)
       }, 3000); // Increased delay to allow toast to be seen
     } catch (err: any) {
       console.error('❌ Error creating listing:', err);
@@ -699,9 +701,9 @@ export function useCreateListing() {
           );
         }
         
-        // Still redirect to home after delay
+        // Still redirect to cabinet after delay so user sees updated quota
         setTimeout(() => {
-          router.push('/');
+          router.push('/cabinet');
         }, 3000);
         setLoading(false);
         return;

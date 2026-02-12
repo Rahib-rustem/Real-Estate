@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getServiceBalance, getListingBalance, getListingQuotaStatus, getIndividualAgentListingQuota, ServiceBalance, ListingBalance, ListingQuotaStatus, type IndividualAgentListingQuota } from '@/shared/libs/api';
+import { getServiceBalance, getListingBalance, getListingQuotaStatus, getIndividualAgentListingQuota, ServiceBalance, ListingBalance, ListingQuotaStatus, type IndividualAgentListingQuota, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
 
 export function useServiceBalance(
   entityType: 'residential_complex' | 'agency' | 'individual_agent' | undefined,
@@ -64,6 +64,12 @@ export function useIndividualAgentQuota() {
 
   useEffect(() => {
     loadQuota();
+  }, []);
+
+  useEffect(() => {
+    const handler = () => loadQuota();
+    window.addEventListener(REFRESH_BALANCE_EVENT, handler);
+    return () => window.removeEventListener(REFRESH_BALANCE_EVENT, handler);
   }, []);
 
   return { quota, loading, error, refresh: loadQuota };

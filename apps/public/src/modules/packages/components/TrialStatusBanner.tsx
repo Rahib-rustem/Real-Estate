@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/design-system';
-import { checkListingPaymentStatus, type ListingPaymentCheck } from '@/shared/libs/api';
+import { checkListingPaymentStatus, type ListingPaymentCheck, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
 
 interface TrialStatusBannerProps {
   variant?: 'banner' | 'card' | 'compact';
@@ -24,6 +24,19 @@ export function TrialStatusBanner({
     loadStatus();
   }, []);
 
+  useEffect(() => {
+    const handler = () => loadStatus();
+    window.addEventListener(REFRESH_BALANCE_EVENT, handler);
+    return () => window.removeEventListener(REFRESH_BALANCE_EVENT, handler);
+  }, []);
+
+  // Refetch when user returns to tab (e.g. created listing in another tab)
+  useEffect(() => {
+    const handler = () => { if (document.visibilityState === 'visible') loadStatus(); };
+    document.addEventListener('visibilitychange', handler);
+    return () => document.removeEventListener('visibilitychange', handler);
+  }, []);
+
   const loadStatus = async () => {
     try {
       const data = await checkListingPaymentStatus();
@@ -35,25 +48,28 @@ export function TrialStatusBanner({
     }
   };
 
-  // Don't show if not on trial or loading
-  if (loading || !status || status.reason !== 'trial' || dismissed) {
+  // Show for trial or individual_agent_package
+  const isTrial = status?.reason === 'trial';
+  const isIndividualAgent = status?.reason === 'individual_agent_package';
+  if (loading || !status || (!isTrial && !isIndividualAgent) || dismissed) {
     return null;
   }
 
-  const trialRemaining = status.trialRemaining || 0;
-  const trialQuota = status.trialQuota || 15;
+  const trialRemaining = isIndividualAgent ? (status.individualAgentListingQuota ?? 0) : (status.trialRemaining || 0);
+  const trialQuota = isIndividualAgent ? 20 : (status.trialQuota || 15);
   const usedListings = trialQuota - trialRemaining;
   const usagePercent = Math.round((usedListings / trialQuota) * 100);
 
-  // Calculate days remaining
-  const daysRemaining = status.trialEndsAt
+  // Calculate days remaining (only for trial, not individual agent package)
+  const daysRemaining = isIndividualAgent ? null : (status.trialEndsAt
     ? Math.max(0, Math.ceil((new Date(status.trialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-    : 0;
+    : 0);
 
   // Determine urgency level
   const getUrgencyLevel = () => {
-    if (daysRemaining <= 2 || usagePercent >= 90) return 'critical';
-    if (daysRemaining <= 5 || usagePercent >= 70) return 'warning';
+    if (isIndividualAgent) return usagePercent >= 90 ? 'critical' : usagePercent >= 70 ? 'warning' : 'normal';
+    if ((daysRemaining ?? 0) <= 2 || usagePercent >= 90) return 'critical';
+    if ((daysRemaining ?? 0) <= 5 || usagePercent >= 70) return 'warning';
     return 'normal';
   };
 
@@ -91,21 +107,25 @@ export function TrialStatusBanner({
             {/* Trial Info */}
             <div className="flex items-center gap-4 flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-xl">🎁</span>
+                <span className="text-xl">{isIndividualAgent ? '💼' : '🎁'}</span>
                 <span className="font-semibold whitespace-nowrap">
-                  Pulsuz Sınaq
+                  {isIndividualAgent ? 'Fərdi Agent Paketi' : 'Pulsuz Sınaq'}
                 </span>
               </div>
 
               {/* Days & Usage */}
               <div className="hidden sm:flex items-center gap-4 text-sm">
-                <div className="flex items-center gap-1.5">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span className="font-medium">{daysRemaining} gün qaldı</span>
-                </div>
-                <div className="h-4 w-px bg-white/30" />
+                {daysRemaining != null && (
+                  <>
+                    <div className="flex items-center gap-1.5">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <span className="font-medium">{daysRemaining} gün qaldı</span>
+                    </div>
+                    <div className="h-4 w-px bg-white/30" />
+                  </>
+                )}
                 <div className="flex items-center gap-1.5">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
@@ -162,10 +182,10 @@ export function TrialStatusBanner({
         <div className={`${styles.bg} ${styles.text} px-5 py-4`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-2xl">🎁</span>
+              <span className="text-2xl">{isIndividualAgent ? '💼' : '🎁'}</span>
               <div>
-                <h3 className="font-bold text-lg">Pulsuz Sınaq Planı</h3>
-                <p className="text-sm opacity-90">Sınaq müddətiniz aktivdir</p>
+                <h3 className="font-bold text-lg">{isIndividualAgent ? 'Fərdi Agent Paketi' : 'Pulsuz Sınaq Planı'}</h3>
+                <p className="text-sm opacity-90">{isIndividualAgent ? 'Paketiniz aktivdir' : 'Sınaq müddətiniz aktivdir'}</p>
               </div>
             </div>
             {urgency === 'critical' && (
@@ -179,11 +199,13 @@ export function TrialStatusBanner({
         {/* Content */}
         <div className="p-5">
           {/* Stats Grid */}
-          <div className="grid grid-cols-2 gap-4 mb-5">
-            <div className="text-center p-3 bg-gray-50 rounded-lg">
-              <div className="text-3xl font-bold text-gray-900">{daysRemaining}</div>
-              <div className="text-sm text-gray-500">Gün qaldı</div>
-            </div>
+          <div className={`grid gap-4 mb-5 ${daysRemaining != null ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {daysRemaining != null && (
+              <div className="text-center p-3 bg-gray-50 rounded-lg">
+                <div className="text-3xl font-bold text-gray-900">{daysRemaining}</div>
+                <div className="text-sm text-gray-500">Gün qaldı</div>
+              </div>
+            )}
             <div className="text-center p-3 bg-gray-50 rounded-lg">
               <div className="text-3xl font-bold text-gray-900">{trialRemaining}</div>
               <div className="text-sm text-gray-500">Elan qaldı</div>
@@ -225,7 +247,7 @@ export function TrialStatusBanner({
 
           {/* Features included */}
           <div className="border-t border-gray-100 pt-4 mb-5">
-            <p className="text-sm font-medium text-gray-700 mb-3">Sınaq planına daxildir:</p>
+            <p className="text-sm font-medium text-gray-700 mb-3">{isIndividualAgent ? 'Paketə daxildir:' : 'Sınaq planına daxildir:'}</p>
             <ul className="space-y-2">
               {[
                 `${trialQuota} pulsuz elan yerləşdirmə`,
@@ -261,10 +283,10 @@ export function TrialStatusBanner({
     <div className={`p-4 ${styles.bg} ${styles.text} rounded-lg ${className}`}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <span>🎁</span>
-          <span className="font-medium text-sm">Sınaq Planı</span>
+          <span>{isIndividualAgent ? '💼' : '🎁'}</span>
+          <span className="font-medium text-sm">{isIndividualAgent ? 'Paket' : 'Sınaq Planı'}</span>
         </div>
-        <span className="text-xs opacity-90">{daysRemaining} gün</span>
+        {daysRemaining != null && <span className="text-xs opacity-90">{daysRemaining} gün</span>}
       </div>
 
       {/* Progress */}

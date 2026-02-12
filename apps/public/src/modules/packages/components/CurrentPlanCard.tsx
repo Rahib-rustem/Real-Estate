@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/design-system';
-import { checkListingPaymentStatus, type ListingPaymentCheck } from '@/shared/libs/api';
+import { checkListingPaymentStatus, type ListingPaymentCheck, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
 
 interface CurrentPlanCardProps {
   onUpgrade?: () => void;
@@ -15,6 +15,12 @@ export function CurrentPlanCard({ onUpgrade }: CurrentPlanCardProps) {
 
   useEffect(() => {
     loadStatus();
+  }, []);
+
+  useEffect(() => {
+    const handler = () => loadStatus();
+    window.addEventListener(REFRESH_BALANCE_EVENT, handler);
+    return () => window.removeEventListener(REFRESH_BALANCE_EVENT, handler);
   }, []);
 
   const loadStatus = async () => {
@@ -209,6 +215,38 @@ export function CurrentPlanCard({ onUpgrade }: CurrentPlanCardProps) {
               Hər 30 gündə 1 pulsuz elan
             </li>
           </ul>
+        </div>
+      </div>
+    );
+  }
+
+  // Individual Agent Package
+  if (status.reason === 'individual_agent_package') {
+    const remaining = status.individualAgentListingQuota ?? 0;
+    const quota = 20; // Default individual agent package quota
+    const used = quota - remaining;
+    return (
+      <div className="relative overflow-hidden rounded-xl border-2 border-green-400 bg-green-50">
+        <div className="absolute top-0 right-0 px-3 py-1 text-xs font-bold text-white bg-green-500 rounded-bl-lg">
+          Fərdi Agent Paketi
+        </div>
+
+        <div className="p-6">
+          <div className="flex items-start gap-4 mb-6">
+            <div className="w-14 h-14 rounded-xl bg-green-100 flex items-center justify-center text-2xl">
+              💼
+            </div>
+            <div className="flex-1">
+              <h3 className="text-xl font-bold text-gray-900">Fərdi Agent Paketi</h3>
+              <p className="text-sm text-green-700">Aktiv paket mövcuddur</p>
+            </div>
+          </div>
+
+          <div className="bg-white/80 rounded-lg p-4 text-center mb-4">
+            <div className="text-3xl font-bold text-gray-900">{remaining}</div>
+            <div className="text-sm text-gray-600">Elan qalıb</div>
+            <p className="text-xs text-gray-500 mt-2">{used} / {quota} elan istifadə olunub</p>
+          </div>
         </div>
       </div>
     );

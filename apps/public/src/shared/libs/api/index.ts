@@ -249,11 +249,13 @@ export async function createListing(dto: CreateListingDto): Promise<ListingRespo
 // Listing Payment API functions (bina.az model)
 export interface ListingPaymentCheck {
   requiresPayment: boolean;
-  reason: 'free_listing' | 'agency_package' | 'trial' | 'payment_required' | 'blocked';
+  reason: 'free_listing' | 'agency_package' | 'individual_agent_package' | 'trial' | 'payment_required' | 'blocked';
   price?: number;
   canPayFromBalance?: boolean;
   currentBalance?: number;
   agencyListingQuota?: number;
+  /** Fərdi agent: qalan elan sayı */
+  individualAgentListingQuota?: number;
   freeListingExpiresAt?: string;
   trialEndsAt?: string;
   trialRemaining?: number;
@@ -261,6 +263,9 @@ export interface ListingPaymentCheck {
   blockedReason?: string;
   blockedReasonAz?: string;
 }
+
+/** Event dispatched after listing creation to refresh balance/quota displays */
+export const REFRESH_BALANCE_EVENT = 'refreshBalance';
 
 export interface ListingPaymentResult {
   success: boolean;
@@ -286,7 +291,9 @@ export interface ListingPricing {
 }
 
 export async function checkListingPaymentStatus(): Promise<ListingPaymentCheck> {
-  const response = await api.get<ListingPaymentCheck>('/listings/my/listing-payment-status');
+  const response = await api.get<ListingPaymentCheck>('/listings/my/listing-payment-status', {
+    params: { _t: Date.now() }, // Cache-bust to ensure fresh data after listing creation
+  });
   if (response.status >= 400) {
     throw new Error((response.data as any)?.message || 'Failed to check payment status');
   }
@@ -1592,7 +1599,9 @@ export interface IndividualAgentListingQuota {
   remaining: number;
 }
 export async function getIndividualAgentListingQuota(): Promise<IndividualAgentListingQuota> {
-  const response = await api.get('/packages/balance/listing/individual-agent');
+  const response = await api.get('/packages/balance/listing/individual-agent', {
+    params: { _t: Date.now() }, // Cache-bust to ensure fresh data after listing creation
+  });
   return response.data;
 }
 

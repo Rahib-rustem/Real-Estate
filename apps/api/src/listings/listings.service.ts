@@ -250,7 +250,19 @@ export class ListingsService {
       paymentMethod = 'individual_agent_package';
     }
 
-    // If not using agency or individual agent package, check individual payment options
+    // When creating under residential complex (owner), set paymentMethod to trial if complex trial has quota.
+    // MUST check BEFORE free listing — otherwise free listing consumes first and trial count never updates.
+    if (!paymentMethod && dto.residentialComplexId) {
+      const complex = await this.residentialComplexesService.getById(dto.residentialComplexId);
+      if (complex?.ownerId === userId) {
+        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(dto.residentialComplexId);
+        if (trialInfo?.trialActive && trialInfo.trialListingQuota && (trialInfo.trialListingUsed ?? 0) < trialInfo.trialListingQuota) {
+          paymentMethod = 'trial';
+        }
+      }
+    }
+
+    // If not using agency, individual agent, or complex trial, check individual payment options
     if (!paymentMethod) {
       const customer = await this.customersRepository.findOne({ where: { id: userId } });
       if (customer) {
@@ -265,18 +277,6 @@ export class ListingsService {
           if (Number(account.balance) >= LISTING_PAYMENT_CONFIG.LISTING_PRICE) {
             paymentMethod = 'personal_balance';
           }
-        }
-      }
-    }
-
-    // When creating under residential complex (owner), set paymentMethod to trial if complex trial has quota,
-    // so we skip tier limits below (same as agency).
-    if (!paymentMethod && dto.residentialComplexId) {
-      const complex = await this.residentialComplexesService.getById(dto.residentialComplexId);
-      if (complex?.ownerId === userId) {
-        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(dto.residentialComplexId);
-        if (trialInfo?.trialActive && trialInfo.trialListingQuota && (trialInfo.trialListingUsed ?? 0) < trialInfo.trialListingQuota) {
-          paymentMethod = 'trial';
         }
       }
     }

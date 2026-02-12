@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { checkListingPaymentStatus, type ListingPaymentCheck } from '@/shared/libs/api';
+import { checkListingPaymentStatus, type ListingPaymentCheck, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
 import { Card } from '@/design-system';
 
 const CheckIcon = () => (
@@ -28,6 +28,12 @@ export function FreeTrialCard() {
 
   useEffect(() => {
     loadStatus();
+  }, []);
+
+  useEffect(() => {
+    const handler = () => loadStatus();
+    window.addEventListener(REFRESH_BALANCE_EVENT, handler);
+    return () => window.removeEventListener(REFRESH_BALANCE_EVENT, handler);
   }, []);
 
   const loadStatus = async () => {
@@ -58,19 +64,20 @@ export function FreeTrialCard() {
     );
   }
 
-  // Check if user is on trial
+  // Check if user is on trial or individual agent package
   const isTrial = status?.reason === 'trial';
+  const isIndividualAgent = status?.reason === 'individual_agent_package';
   const isBlocked = status?.reason === 'blocked';
 
-  // Trial data from API
-  const trialRemaining = status?.trialRemaining || 0;
-  const trialQuota = status?.trialQuota || 15; // Default: 15 for agency, 20 for complex
+  // Trial/package data from API
+  const trialRemaining = isIndividualAgent ? (status?.individualAgentListingQuota ?? 0) : (status?.trialRemaining || 0);
+  const trialQuota = isIndividualAgent ? 20 : (status?.trialQuota || 15); // Default: 15 for agency, 20 for individual agent
   const usedListings = trialQuota - trialRemaining;
   const usagePercent = trialQuota > 0 ? Math.round((usedListings / trialQuota) * 100) : 0;
 
-  const daysRemaining = status?.trialEndsAt
+  const daysRemaining = isIndividualAgent ? null : (status?.trialEndsAt
     ? Math.max(0, Math.ceil((new Date(status.trialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-    : 10; // Default trial duration is 10 days
+    : 10); // Default trial duration is 10 days
 
   // Trial features - what's included in the free trial
   const trialFeatures = [
@@ -86,8 +93,8 @@ export function FreeTrialCard() {
 
   return (
     <Card
-      className={`relative border-2 transition-all h-full flex flex-col ${
-        isTrial
+        className={`relative border-2 transition-all h-full flex flex-col ${
+        (isTrial || isIndividualAgent)
           ? 'border-indigo-400 bg-gradient-to-br from-indigo-50 to-purple-50 shadow-md'
           : 'border-gray-300 bg-gray-50'
       }`}
@@ -114,8 +121,8 @@ export function FreeTrialCard() {
           </div>
         </div>
 
-        {/* Trial Progress - only show if on trial */}
-        {isTrial && (
+        {/* Trial/package Progress - show if on trial or individual agent */}
+        {(isTrial || isIndividualAgent) && (
           <div className="mb-3 p-3 bg-white/60 rounded-lg border border-indigo-100">
             <div className="flex items-center justify-between text-xs mb-2">
               <span className="text-gray-700 font-medium">Elan istifadəsi</span>
@@ -135,11 +142,13 @@ export function FreeTrialCard() {
                 <span className="text-gray-600">Qalan elan:</span>
                 <span className="font-semibold text-indigo-600">{trialRemaining} elan</span>
               </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gray-600">Qalan gün:</span>
-                <span className="font-semibold text-indigo-600">{daysRemaining} gün</span>
-              </div>
-              {status?.trialEndsAt && (
+              {daysRemaining != null && (
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-600">Qalan gün:</span>
+                  <span className="font-semibold text-indigo-600">{daysRemaining} gün</span>
+                </div>
+              )}
+              {status?.trialEndsAt && !isIndividualAgent && (
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-gray-600">Bitmə tarixi:</span>
                   <span className="font-medium text-gray-700">
@@ -179,11 +188,11 @@ export function FreeTrialCard() {
 
         {/* Status indicator */}
         <div className={`mt-auto h-10 flex items-center justify-center rounded-lg text-sm font-medium ${
-          isTrial
+          (isTrial || isIndividualAgent)
             ? 'bg-indigo-100 text-indigo-700'
             : 'bg-gray-100 text-gray-500'
         }`}>
-          {isTrial ? 'Aktivdir' : 'Aktiv deyil'}
+          {(isTrial || isIndividualAgent) ? 'Aktivdir' : 'Aktiv deyil'}
         </div>
 
         {!isTrial && (

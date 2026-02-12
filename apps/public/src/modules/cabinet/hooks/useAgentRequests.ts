@@ -17,9 +17,7 @@ export function useAgentRequests({ user, showToast, loadListings }: UseAgentRequ
   const loadJoinRequests = async () => {
     if (!user) return;
     try {
-      console.log('[useAgentRequests] Loading join requests for user:', user?.id, user?.mobileNumber, user?.userType);
       const data = await getMyJoinRequests();
-      console.log('[useAgentRequests] Received join requests:', data);
       setJoinRequests(Array.isArray(data) ? data : []);
     } catch (err: any) {
       console.error('[useAgentRequests] Error loading join requests:', err);
@@ -40,23 +38,15 @@ export function useAgentRequests({ user, showToast, loadListings }: UseAgentRequ
     }
   };
 
-  const loadAgentData = async (freshUserData?: any) => {
+  const loadAgentData = async (_freshUserData?: any) => {
     try {
-      if (freshUserData) {
-        console.log('[useAgentRequests] Loading agency data for:', freshUserData.id, freshUserData.mobileNumber, freshUserData.userType);
-      }
-
       const data = await getMyJoinRequests();
-      console.log('[useAgentRequests] ✅ Join requests response:', data?.length || 0, 'requests');
-
       const requestsArray = Array.isArray(data) ? data : (data ? [data] : []);
       setJoinRequests(requestsArray);
 
       const agency = await getMyAgency();
-      console.log('[useAgentRequests] My agency:', agency?.name || 'none');
       setMyAgency(agency);
     } catch (err: any) {
-      console.error('[useAgentRequests] ❌ Error loading agency data:', err.message);
       setJoinRequests([]);
       setMyAgency(null);
     }
@@ -64,7 +54,6 @@ export function useAgentRequests({ user, showToast, loadListings }: UseAgentRequ
 
   const handleApproveRequest = async (requestId: string) => {
     try {
-      console.log('[useAgentRequests] Approving join request:', requestId);
       await approveJoinRequest(requestId);
 
       // Show success message
@@ -93,7 +82,6 @@ export function useAgentRequests({ user, showToast, loadListings }: UseAgentRequ
       return;
     }
     try {
-      console.log('[useAgentRequests] Rejecting join request:', requestId);
       await rejectJoinRequest(requestId);
       await loadJoinRequests();
       showToast('Sorğu rədd edildi.', 'success');
