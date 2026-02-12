@@ -1,7 +1,7 @@
 export const env = {
   publicBaseUrl: process.env.E2E_PUBLIC_URL || 'http://localhost:9004',
   adminBaseUrl: process.env.E2E_ADMIN_URL || 'http://localhost:9000',
-  apiBaseUrl: process.env.E2E_API_URL || 'http://localhost:9000/api',
+  apiBaseUrl: process.env.E2E_API_URL || 'http://localhost:9000/api/v1',
   adminMobile: process.env.E2E_ADMIN_MOBILE || '',
   adminPassword: process.env.E2E_ADMIN_PASSWORD || '',
   adminToken: process.env.E2E_ADMIN_TOKEN || '',

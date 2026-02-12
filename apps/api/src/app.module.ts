@@ -29,6 +29,7 @@ import { PromotionPricingModule } from './promotion-pricing/promotion-pricing.mo
 import { SearchModule } from './common/search/search.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { PaginationHeadersInterceptor } from './common/interceptors/pagination-headers.interceptor';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -154,6 +155,10 @@ const logger = new Logger('AppModule');
     {
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: PaginationHeadersInterceptor,
     },
     {
       provide: APP_GUARD,

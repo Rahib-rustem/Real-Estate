@@ -132,10 +132,10 @@ const nextConfig = {
     ];
   },
 
-  // Proxy API requests so browser uses same-origin (no CORS). Backend used to work; preflight PATCH was still failing.
+  // Proxy API requests so browser uses same-origin (no CORS).
   async rewrites() {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002/api';
-    const backendOrigin = apiUrl.replace(/\/api\/?$/, ''); // e.g. http://localhost:9002
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002';
+    const backendOrigin = apiUrl.replace(/\/api\/?.*$/, ''); // e.g. http://localhost:9002
     return [
       {
         source: '/api/:path*',

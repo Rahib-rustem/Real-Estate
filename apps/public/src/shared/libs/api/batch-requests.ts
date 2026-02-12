@@ -7,7 +7,7 @@ import axios from 'axios';
 import { requestCache } from './request-cache';
 
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002/api',
+  baseURL: (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002').replace(/\/api\/?.*$/, '') + '/api/v1',
   headers: {
     'Content-Type': 'application/json',
   },

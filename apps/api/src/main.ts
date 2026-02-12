@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import helmet from 'helmet';
@@ -113,6 +113,8 @@ async function bootstrap() {
         'Upload-Defer-Length',
       ],
       exposedHeaders: [
+        'X-Request-ID',
+        'X-Correlation-ID',
         'X-Total-Count',
         'X-Page-Count',
         'Upload-Offset',
@@ -188,8 +190,13 @@ async function bootstrap() {
     }),
   );
 
-  // API prefix
+  // API prefix and versioning (v1 - no business logic change)
   app.setGlobalPrefix('api');
+  app.enableVersioning({
+    type: VersioningType.URI,
+    prefix: 'v',
+    defaultVersion: '1', // Requests without version in URL route to v1
+  });
 
   // Swagger/OpenAPI documentation
   const config = new DocumentBuilder()
@@ -208,7 +215,9 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  SwaggerModule.setup('api/docs', app, document, {
+    swaggerOptions: { persistAuthorization: true },
+  });
 
   // Global exception filter is registered via APP_FILTER in AppModule
   // app.useGlobalFilters(new AllExceptionsFilter()); // Removed - using APP_FILTER instead
@@ -221,6 +230,7 @@ async function bootstrap() {
 
   console.log(`🚀 API server running on ${apiBaseUrl}`);
   console.log(`📚 API docs available at ${apiBaseUrl}/api/docs`);
+  console.log(`📌 API v1 base: ${apiBaseUrl}/api/v1`);
 }
 
 /**

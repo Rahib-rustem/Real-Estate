@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002/api';
+const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002').replace(/\/api\/?.*$/, '') + '/api/v1';
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),

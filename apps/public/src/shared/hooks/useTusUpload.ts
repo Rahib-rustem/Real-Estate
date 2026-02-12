@@ -41,7 +41,7 @@ export interface TusUploadOptions {
 }
 
 const DEFAULT_CHUNK_SIZE = 5 * 1024 * 1024; // 5MB
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002/api';
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002').replace(/\/api\/?.*$/, '') + '/api/v1';
 
 /**
  * TUS Resumable Upload Hook

@@ -34,18 +34,7 @@ export class PublicAgenciesController {
     return this.agenciesService.getTopAgencies(12);
   }
 
-  @Get(':id')
-  @Public()
-  @ApiOperation({ summary: 'Get agency by ID (public)' })
-  async findOne(@Param('id') id: string) {
-    // Validate UUID format - reject non-UUID ids like 'my', 'top', etc.
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(id)) {
-      throw new NotFoundException('Agency not found');
-    }
-    return this.agenciesService.findOne(id);
-  }
-
+  // MUST be before :id to avoid 'listings' matching as id
   @Get('listings/all')
   @Public()
   @Cache(300000) // Cache for 5 minutes
@@ -88,6 +77,18 @@ export class PublicAgenciesController {
       limit: shuffled.length,
       totalPages: 1,
     };
+  }
+
+  @Get(':id')
+  @Public()
+  @ApiOperation({ summary: 'Get agency by ID (public)' })
+  async findOne(@Param('id') id: string) {
+    // Validate UUID format - reject non-UUID ids like 'my', 'top', etc.
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(id)) {
+      throw new NotFoundException('Agency not found');
+    }
+    return this.agenciesService.findOne(id);
   }
 
   @Get(':id/listings')

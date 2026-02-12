@@ -11,12 +11,12 @@ import {
 } from '@/lib/apartments-shared';
 import { requestCache } from './request-cache';
 
-// In browser use relative /api so Next.js rewrites proxy to backend (avoids CORS/preflight).
+// In browser use relative /api/v1 so Next.js rewrites proxy to backend (avoids CORS/preflight).
 const api = axios.create({
   baseURL:
     typeof window !== 'undefined'
-      ? '/api'
-      : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002/api',
+      ? '/api/v1'
+      : (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002').replace(/\/api\/?.*$/, '') + '/api/v1',
   headers: {
     'Content-Type': 'application/json',
   },

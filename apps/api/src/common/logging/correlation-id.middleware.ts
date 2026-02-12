@@ -8,21 +8,26 @@ export class CorrelationIdMiddleware implements NestMiddleware {
   constructor(private readonly logger: LoggerService) {}
 
   use(req: Request, res: Response, next: NextFunction) {
-    // Get or generate correlation ID
-    const correlationId = (req.headers['x-correlation-id'] as string) || randomUUID();
+    // Get or generate: X-Request-ID (industry standard) > X-Correlation-ID > random UUID
+    const requestId =
+      (req.headers['x-request-id'] as string) ||
+      (req.headers['x-correlation-id'] as string) ||
+      randomUUID();
 
     // Set correlation ID in logger
-    this.logger.setCorrelationId(correlationId);
+    this.logger.setCorrelationId(requestId);
 
-    // Add correlation ID to request object
-    (req as any).correlationId = correlationId;
+    // Add to request object for downstream use
+    (req as any).correlationId = requestId;
+    (req as any).requestId = requestId;
 
-    // Add correlation ID to response headers
-    res.setHeader('X-Correlation-ID', correlationId);
+    // Add to response headers for tracing (exposed via CORS exposedHeaders)
+    res.setHeader('X-Request-ID', requestId);
+    res.setHeader('X-Correlation-ID', requestId);
 
     // Log request
     this.logger.log(`${req.method} ${req.path}`, {
-      correlationId,
+      correlationId: requestId,
       method: req.method,
       path: req.path,
       ip: req.ip,
