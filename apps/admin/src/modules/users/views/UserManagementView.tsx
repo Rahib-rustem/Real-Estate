@@ -186,7 +186,7 @@ export function UserManagementView() {
         reasonDetails: suspendFormData.reasonDetails,
         endsAt: suspendFormData.endsAt || undefined,
       });
-      showToast('User suspended successfully', 'success');
+      showToast(t('admin.userSuspendedSuccess'), 'success');
       setShowSuspendModal(false);
       setSuspendFormData({
         suspensionType: SuspensionType.TEMPORARY,
@@ -208,8 +208,8 @@ export function UserManagementView() {
     if (!selectedUser) return;
 
     try {
-      await liftSuspension(suspensionId, 'Manually lifted by admin');
-      showToast('Suspension lifted successfully', 'success');
+      await liftSuspension(suspensionId, t('admin.manuallyLiftedByAdmin'));
+      showToast(t('admin.suspensionLiftedSuccess'), 'success');
       loadSuspensions(selectedUser.id);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLiftSuspension'));
@@ -229,7 +229,7 @@ export function UserManagementView() {
         subject: sendFormData.subject,
         message: sendFormData.message,
       });
-      showToast('Communication sent successfully', 'success');
+      showToast(t('admin.communicationSentSuccess'), 'success');
       setShowSendModal(false);
       setSendFormData({
         type: CommunicationType.EMAIL,

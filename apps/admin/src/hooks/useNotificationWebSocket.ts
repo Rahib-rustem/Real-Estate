@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useRef } from 'react';
 import { useWebSocket, type WebSocketMessage } from './useWebSocket';
-import type { Notification } from '../components/NotificationDropdown';
+import type { Notification } from '../shared/components/NotificationDropdown';
 
 export interface NotificationWebSocketMessage extends WebSocketMessage {
   type: 'notification' | 'notification_read' | 'notification_deleted' | 'ping' | 'pong';

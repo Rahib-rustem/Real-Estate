@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import type { Notification } from '../components/NotificationDropdown';
+import type { Notification } from '../shared/components/NotificationDropdown';
 import * as api from '../lib/api';
 
 export interface UseNotificationSocketIOOptions {

@@ -1748,7 +1748,7 @@ export async function liftSuspension(
   suspensionId: string,
   liftReason?: string,
 ): Promise<UserSuspension> {
-  const response = await api.patch(`/admin/suspensions/${suspensionId}/lift`, { liftReason });
+  const response = await api.patch(`/admin/users/suspensions/${suspensionId}/lift`, { liftReason });
   return response.data;
 }
 

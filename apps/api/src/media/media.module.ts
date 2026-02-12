@@ -17,7 +17,7 @@ import { StorageLifecycleService } from './storage-lifecycle.service';
 import { UploadRateLimiterService } from './upload-rate-limiter.service';
 import { VideoAnalyticsService } from './video-analytics.service';
 import { VideoAnalyticsController } from './video-analytics.controller';
-import { Media, Listing } from '@apartments/database';
+import { Media, Listing, Admin } from '@apartments/database';
 import { MediaProcessor } from './media.processor';
 import { ListingsModule } from '../listings/listings.module';
 import { AdminModule } from '../admin/admin.module';
@@ -25,7 +25,7 @@ import { AdminModule } from '../admin/admin.module';
 @Module({
   imports: [
     ConfigModule,
-    TypeOrmModule.forFeature([Media, Listing]),
+    TypeOrmModule.forFeature([Media, Listing, Admin]),
     BullModule.registerQueue({
       name: 'media-processing',
     }),
