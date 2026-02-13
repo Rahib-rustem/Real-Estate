@@ -1079,6 +1079,16 @@ export async function deactivatePromotion(promotionId: string): Promise<void> {
   await api.delete(`/listings/promotions/${promotionId}`);
 }
 
+/** Record promotion impression (when promoted listing is shown in viewport). Fire-and-forget. */
+export function recordPromotionImpression(promotionId: string): void {
+  api.post(`/listings/promotions/${promotionId}/impression`).catch(() => {});
+}
+
+/** Record promotion click (when user clicks promoted listing). Fire-and-forget. */
+export function recordPromotionClick(promotionId: string): void {
+  api.post(`/listings/promotions/${promotionId}/click`).catch(() => {});
+}
+
 // Get featured/promoted listings for homepage
 export async function getFeaturedListings(limit: number = 12): Promise<ListingResponse[]> {
   return requestCache.getOrCreatePromise(

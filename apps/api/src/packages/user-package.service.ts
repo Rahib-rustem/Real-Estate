@@ -86,11 +86,11 @@ export class UserPackageService {
     // Trial packages are already calibrated for their duration, so skip scaling for them
     const isTrial = pkg.tier === PackageTier.TRIAL;
     const durationMultiplier = isTrial ? 1 : selectedDuration / 30;
-    const scaledServiceBalance = Number(pkg.serviceBalance) * durationMultiplier;
+    const scaledServiceBalance = Math.round(Number(pkg.serviceBalance) * durationMultiplier);
     const scaledListingBalance = pkg.listingBalance
       ? Math.round(pkg.listingBalance * durationMultiplier)
       : undefined;
-    const scaledPrice = Number(pkg.price) * durationMultiplier;
+    const scaledPrice = Math.round(Number(pkg.price) * durationMultiplier * 100) / 100;
 
     // Deduct from personal account (skip if free e.g. trial)
     if (scaledPrice > 0) {

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, In, LessThan, MoreThan } from 'typeorm';
+import { Repository, Between, In, LessThan, MoreThan, DataSource } from 'typeorm';
 import {
   TransactionEntity,
   Refund,
@@ -24,6 +24,7 @@ export class TransactionsAdminService {
     private refundRepository: Repository<Refund>,
     @InjectRepository(TransactionDispute)
     private disputeRepository: Repository<TransactionDispute>,
+    private readonly dataSource: DataSource,
   ) {
     if (process.env.STRIPE_SECRET_KEY) {
       this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
@@ -164,7 +165,7 @@ export class TransactionsAdminService {
     };
   }
 
-  // Process refund
+  // Process refund with pessimistic locking to prevent concurrent over-refunding
   async processRefund(
     transactionId: string,
     adminUserId: string,
@@ -174,99 +175,89 @@ export class TransactionsAdminService {
       notes?: string;
     },
   ) {
-    const transaction = await this.transactionRepository.findOne({
-      where: { id: transactionId },
-      relations: ['user'],
-    });
-
-    if (!transaction) {
-      throw new NotFoundException('Transaction not found');
-    }
-
-    // Allow refund on completed transactions or already partially refunded
-    if (transaction.status !== TransactionStatus.COMPLETED && transaction.status !== TransactionStatus.REFUNDED) {
-      throw new BadRequestException('Can only refund completed transactions');
-    }
-
-    // Calculate total already refunded
-    const existingRefunds = await this.refundRepository.find({
-      where: {
-        transactionId,
-        status: RefundStatus.COMPLETED,
-      },
-    });
-
-    const totalAlreadyRefunded = existingRefunds.reduce((sum, r) => sum + Number(r.amount), 0);
-    const remainingRefundable = Number(transaction.amount) - totalAlreadyRefunded;
-
-    if (refundData.amount > remainingRefundable) {
-      throw new BadRequestException(
-        `Refund amount cannot exceed remaining refundable amount (${remainingRefundable.toFixed(2)} AZN)`,
-      );
-    }
-
-    // Check if there's a pending refund
-    const pendingRefund = await this.refundRepository.findOne({
-      where: {
-        transactionId,
-        status: RefundStatus.PROCESSING,
-      },
-    });
-
-    if (pendingRefund) {
-      throw new BadRequestException('Transaction has a pending refund. Please wait for it to complete.');
-    }
-
-    // Create refund record
-    const refund = this.refundRepository.create({
-      transactionId,
-      amount: refundData.amount,
-      reason: refundData.reason,
-      notes: refundData.notes,
-      status: RefundStatus.PROCESSING,
-      initiatedById: adminUserId,
-    });
-
-    await this.refundRepository.save(refund);
-
-    try {
-      if (!this.stripe) {
-        throw new Error('Stripe is not configured. Please set STRIPE_SECRET_KEY environment variable.');
-      }
-
-      // Process Stripe refund
-      const stripeRefund = await this.stripe.refunds.create({
-        payment_intent: transaction.paymentIntentId,
-        amount: Math.round(refundData.amount * 100), // Convert to cents
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the transaction row to prevent concurrent refund operations
+      const transaction = await manager.findOne(TransactionEntity, {
+        where: { id: transactionId },
+        relations: ['user'],
+        lock: { mode: 'pessimistic_write' },
       });
 
-      // Update refund with Stripe ID
-      refund.stripeRefundId = stripeRefund.id;
-      refund.status = RefundStatus.COMPLETED;
-      refund.processedAt = new Date();
-      await this.refundRepository.save(refund);
-
-      // Update transaction status to REFUNDED
-      const newTotalRefunded = totalAlreadyRefunded + refundData.amount;
-      if (newTotalRefunded >= Number(transaction.amount)) {
-        // Full refund - mark transaction as fully refunded
-        transaction.status = TransactionStatus.REFUNDED;
-        await this.transactionRepository.save(transaction);
-      } else if (transaction.status !== TransactionStatus.REFUNDED) {
-        // Partial refund - also mark as refunded for tracking
-        transaction.status = TransactionStatus.REFUNDED;
-        await this.transactionRepository.save(transaction);
+      if (!transaction) {
+        throw new NotFoundException('Transaction not found');
       }
 
-      return refund;
-    } catch (error: any) {
-      // Update refund status to failed
-      refund.status = RefundStatus.FAILED;
-      refund.failureReason = error.message || 'Unknown error';
-      await this.refundRepository.save(refund);
+      // Allow refund on completed transactions or already partially refunded
+      if (transaction.status !== TransactionStatus.COMPLETED && transaction.status !== TransactionStatus.REFUNDED) {
+        throw new BadRequestException('Can only refund completed transactions');
+      }
 
-      throw new BadRequestException(`Refund failed: ${error.message || 'Unknown error'}`);
-    }
+      // Calculate total already refunded (within the same transaction lock scope)
+      const existingRefunds = await manager.find(Refund, {
+        where: {
+          transactionId,
+          status: In([RefundStatus.COMPLETED, RefundStatus.PROCESSING]),
+        },
+      });
+
+      const totalAlreadyRefunded = existingRefunds.reduce((sum, r) => sum + Number(r.amount), 0);
+      const remainingRefundable = Number(transaction.amount) - totalAlreadyRefunded;
+
+      if (refundData.amount > remainingRefundable) {
+        throw new BadRequestException(
+          `Refund amount cannot exceed remaining refundable amount (${remainingRefundable.toFixed(2)} AZN)`,
+        );
+      }
+
+      // Check if there's a pending refund
+      const pendingRefund = existingRefunds.find((r) => r.status === RefundStatus.PROCESSING);
+      if (pendingRefund) {
+        throw new BadRequestException('Transaction has a pending refund. Please wait for it to complete.');
+      }
+
+      // Create refund record
+      const refund = manager.create(Refund, {
+        transactionId,
+        amount: refundData.amount,
+        reason: refundData.reason,
+        notes: refundData.notes,
+        status: RefundStatus.PROCESSING,
+        initiatedById: adminUserId,
+      });
+
+      await manager.save(refund);
+
+      try {
+        if (!this.stripe) {
+          throw new Error('Stripe is not configured. Please set STRIPE_SECRET_KEY environment variable.');
+        }
+
+        // Process Stripe refund
+        const stripeRefund = await this.stripe.refunds.create({
+          payment_intent: transaction.paymentIntentId,
+          amount: Math.round(refundData.amount * 100), // Convert to cents
+        });
+
+        // Update refund with Stripe ID
+        refund.stripeRefundId = stripeRefund.id;
+        refund.status = RefundStatus.COMPLETED;
+        refund.processedAt = new Date();
+        await manager.save(refund);
+
+        // Update transaction status to REFUNDED
+        transaction.status = TransactionStatus.REFUNDED;
+        await manager.save(transaction);
+
+        return refund;
+      } catch (error: any) {
+        // Update refund status to failed
+        refund.status = RefundStatus.FAILED;
+        refund.failureReason = error.message || 'Unknown error';
+        await manager.save(refund);
+
+        throw new BadRequestException(`Refund failed: ${error.message || 'Unknown error'}`);
+      }
+    });
   }
 
   // Get all refunds
@@ -375,12 +366,18 @@ export class TransactionsAdminService {
     };
   }
 
-  // Assign dispute
+  // Assign dispute (only OPEN disputes can be assigned)
   async assignDispute(disputeId: string, adminUserId: string) {
     const dispute = await this.disputeRepository.findOne({ where: { id: disputeId } });
 
     if (!dispute) {
       throw new NotFoundException('Dispute not found');
+    }
+
+    if (dispute.status !== DisputeStatus.OPEN) {
+      throw new BadRequestException(
+        `Cannot assign dispute in '${dispute.status}' status. Only OPEN disputes can be assigned.`,
+      );
     }
 
     dispute.assignedToId = adminUserId;
@@ -419,6 +416,22 @@ export class TransactionsAdminService {
 
     if (!dispute) {
       throw new NotFoundException('Dispute not found');
+    }
+
+    // Validate state transition: only OPEN or INVESTIGATING can be resolved/rejected
+    if (dispute.status !== DisputeStatus.OPEN && dispute.status !== DisputeStatus.INVESTIGATING) {
+      throw new BadRequestException(
+        `Cannot resolve dispute in '${dispute.status}' status. Only OPEN or INVESTIGATING disputes can be resolved.`,
+      );
+    }
+
+    // Validate refund amount doesn't exceed transaction amount
+    if (resolution.issueRefund && resolution.refundAmount && dispute.transaction) {
+      if (resolution.refundAmount > Number(dispute.transaction.amount)) {
+        throw new BadRequestException(
+          `Refund amount (${resolution.refundAmount}) cannot exceed transaction amount (${dispute.transaction.amount})`,
+        );
+      }
     }
 
     dispute.status = resolution.status;

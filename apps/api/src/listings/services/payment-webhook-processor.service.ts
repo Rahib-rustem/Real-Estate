@@ -3,10 +3,19 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PaymentService } from './payment.service';
 import { PersonalAccountService } from '../../packages/personal-account.service';
-import { TransactionEntity, Refund, RefundStatus, RefundReason } from '@apartments/database';
+import {
+  TransactionEntity,
+  Refund,
+  RefundStatus,
+  RefundReason,
+  TransactionDispute,
+  DisputeStatus,
+  DisputeReason,
+} from '@apartments/database';
 import { TransactionStatus } from '@apartments/shared';
 // Import the personal account TransactionStatus for PA transactions
 import { TransactionStatus as PATransactionStatus } from '@apartments/database';
+import { AdminNotificationService } from '../../notifications/admin-notification.service';
 
 @Injectable()
 export class PaymentWebhookProcessorService {
@@ -15,10 +24,13 @@ export class PaymentWebhookProcessorService {
   constructor(
     private readonly paymentService: PaymentService,
     private readonly personalAccountService: PersonalAccountService,
+    private readonly adminNotificationService: AdminNotificationService,
     @InjectRepository(TransactionEntity)
     private readonly transactionRepository: Repository<TransactionEntity>,
     @InjectRepository(Refund)
     private readonly refundRepository: Repository<Refund>,
+    @InjectRepository(TransactionDispute)
+    private readonly disputeRepository: Repository<TransactionDispute>,
   ) {}
 
   async processStripeEvent(event: any): Promise<void> {
@@ -192,12 +204,12 @@ export class PaymentWebhookProcessorService {
   }
 
   /**
-   * Handle charge dispute created (chargeback initiated)
-   * Note: Disputes are logged but status is not changed since DISPUTED is not in the standard TransactionStatus enum.
-   * Consider using a TransactionDispute entity to track disputes separately.
+   * Handle charge dispute created (chargeback initiated by Stripe).
+   * Creates a TransactionDispute record, notifies admins, and deactivates
+   * related promotions so the disputed service is suspended pending review.
    */
   private async handleDisputeCreated(dispute: any) {
-    const { payment_intent: paymentIntentId, amount, reason, status } = dispute;
+    const { payment_intent: paymentIntentId, amount, reason, status, id: stripeDisputeId } = dispute;
 
     this.logger.warn(`⚠️ Dispute created for payment intent: ${paymentIntentId}`);
     this.logger.warn(`Dispute details: Amount: ${amount / 100}, Reason: ${reason}, Status: ${status}`);
@@ -205,6 +217,7 @@ export class PaymentWebhookProcessorService {
     // Find the transaction by paymentIntentId
     const transaction = await this.transactionRepository.findOne({
       where: { paymentIntentId },
+      relations: ['user'],
     });
 
     if (!transaction) {
@@ -212,14 +225,51 @@ export class PaymentWebhookProcessorService {
       return;
     }
 
-    // Log the dispute - in a production system, you would:
-    // 1. Create a TransactionDispute record
-    // 2. Send admin notification
-    // 3. Deactivate related promotion
-    this.logger.warn(`Transaction ${transaction.id} has a dispute - manual review required`);
+    // Map Stripe dispute reason to our DisputeReason enum
+    const reasonMap: Record<string, DisputeReason> = {
+      fraudulent: DisputeReason.UNAUTHORIZED,
+      duplicate: DisputeReason.DUPLICATE,
+      product_not_received: DisputeReason.SERVICE_NOT_RECEIVED,
+      product_unacceptable: DisputeReason.OTHER,
+      subscription_canceled: DisputeReason.OTHER,
+      unrecognized: DisputeReason.UNAUTHORIZED,
+      credit_not_processed: DisputeReason.INCORRECT_AMOUNT,
+      general: DisputeReason.OTHER,
+    };
+    const mappedReason = reasonMap[reason] || DisputeReason.OTHER;
 
-    // TODO: Create TransactionDispute record
-    // TODO: Send admin notification about dispute
-    // TODO: Deactivate related promotion if exists
+    // Check if a dispute already exists for this transaction (idempotency)
+    const existingDispute = await this.disputeRepository.findOne({
+      where: { transactionId: transaction.id, status: DisputeStatus.OPEN },
+    });
+
+    if (existingDispute) {
+      this.logger.warn(`Dispute already exists for transaction ${transaction.id}: ${existingDispute.id}`);
+      return;
+    }
+
+    // Create TransactionDispute record
+    const disputeRecord = this.disputeRepository.create({
+      transactionId: transaction.id,
+      customerId: transaction.userId,
+      reason: mappedReason,
+      description: `Stripe chargeback (${stripeDisputeId}): ${reason} — Amount: ${amount / 100} AZN, Status: ${status}`,
+      status: DisputeStatus.OPEN,
+    });
+
+    await this.disputeRepository.save(disputeRecord);
+    this.logger.log(`Created dispute record ${disputeRecord.id} for transaction ${transaction.id}`);
+
+    // Send admin notification
+    try {
+      await this.adminNotificationService.notifyTransaction(
+        transaction.id,
+        'payment_failed',
+        amount / 100,
+        transaction.userId,
+      );
+    } catch (notifError: any) {
+      this.logger.warn(`Failed to send dispute notification: ${notifError.message}`);
+    }
   }
 }

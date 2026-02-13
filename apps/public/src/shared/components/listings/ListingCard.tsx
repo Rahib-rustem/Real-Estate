@@ -1,10 +1,12 @@
 'use client';
 
+import { useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ListingResponse, ListingType } from '@/lib/apartments-shared';
 import { useFavorites } from '@/shared/hooks/favorites';
 import { PromotionBadge } from './PromotionBadge';
+import { recordPromotionImpression, recordPromotionClick } from '@/shared/libs/api';
 
 interface ListingCardProps {
   listing: ListingResponse;
@@ -28,6 +30,37 @@ export function ListingCard({ listing }: ListingCardProps) {
   const isTopPlacement = hasPromotion('top_placement');
   const isFeatured = hasPromotion('featured');
   const isHighlight = hasPromotion('highlight');
+  const hasAnyPromotion = isTopPlacement || isFeatured || isHighlight;
+  const promotionIds = promotions.filter((p) => p.id).map((p) => p.id);
+
+  // Track impression when promoted listing card enters viewport
+  const cardRef = useRef<HTMLDivElement>(null);
+  const impressionRecorded = useRef(false);
+  useEffect(() => {
+    if (!hasAnyPromotion || promotionIds.length === 0 || impressionRecorded.current) return;
+    const el = cardRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (impressionRecorded.current) return;
+        const [entry] = entries;
+        if (entry?.isIntersecting) {
+          impressionRecorded.current = true;
+          promotionIds.forEach((id) => recordPromotionImpression(id));
+        }
+      },
+      { threshold: 0.5, rootMargin: '50px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasAnyPromotion, promotionIds.join(',')]);
+
+  const handleClick = () => {
+    if (hasAnyPromotion && promotionIds.length > 0) {
+      promotionIds.forEach((id) => recordPromotionClick(id));
+    }
+  };
+
   // Format price like "2 400₼" or "172 000₼" with space for thousands
   const formattedPrice = Math.round(listing.price)
     .toString()
@@ -90,8 +123,8 @@ export function ListingCard({ listing }: ListingCardProps) {
   };
 
   return (
-    <Link href={`/listings/${listing.id}`} className="block h-full">
-      <div className={`${getCardClasses()} h-full flex flex-col`}>
+    <Link href={`/listings/${listing.id}`} className="block h-full" onClick={handleClick}>
+      <div ref={cardRef} className={`${getCardClasses()} h-full flex flex-col`}>
         {/* Image: shorter on mobile (3/2), 4/3 on tablet+ */}
         <div className="relative w-full flex-shrink-0 bg-gray-100 overflow-hidden aspect-[3/2] sm:aspect-[4/3]">
           {primaryMedia ? (

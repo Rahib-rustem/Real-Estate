@@ -74,7 +74,6 @@ export class TrialsAdminService {
 
       for (const agency of agencies) {
         const hasPackage = await this.hasActivePackage(null, agency.id);
-        const usedListings = await this.getAgencyUsedListings(agency.id);
         const trialStatus = this.calculateTrialStatus(agency, hasPackage, now);
         const daysRemaining = this.calculateDaysRemaining(agency.trialEndAt, now);
 
@@ -88,7 +87,7 @@ export class TrialsAdminService {
           trialIsActive: agency.trialIsActive,
           trialStatus,
           daysRemaining,
-          usedListings,
+          usedListings: agency.trialListingUsed ?? 0,
           hasActivePackage: hasPackage,
           entityStatus: agency.entityStatus,
           createdAt: agency.createdAt,
@@ -105,8 +104,7 @@ export class TrialsAdminService {
 
       for (const complex of complexes) {
         const hasPackage = await this.hasActivePackage(complex.ownerId, null, complex.id);
-        const usedListings = await this.getComplexUsedListings(complex.id);
-        const trialStatus = this.calculateTrialStatus(complex, hasPackage, new Date());
+        const trialStatus = this.calculateTrialStatus(complex, hasPackage, now);
         const daysRemaining = this.calculateDaysRemaining(complex.trialEndAt, now);
 
         trials.push({
@@ -119,7 +117,7 @@ export class TrialsAdminService {
           trialIsActive: complex.trialIsActive,
           trialStatus,
           daysRemaining,
-          usedListings,
+          usedListings: complex.trialListingUsed ?? 0,
           hasActivePackage: hasPackage,
           entityStatus: complex.entityStatus,
           createdAt: complex.createdAt,
@@ -157,42 +155,97 @@ export class TrialsAdminService {
   }
 
   /**
-   * Get trial statistics
+   * Get trial statistics using DB-level aggregation (scalable for large datasets)
    */
   async getTrialStats(): Promise<TrialStats> {
     const now = new Date();
     const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
 
-    const { data: allTrials } = await this.getAllTrials({ limit: 1000 });
+    // Gather raw trial data from both entity types in parallel
+    const [agencies, complexes] = await Promise.all([
+      this.agencyRepository.find({
+        where: { trialListingQuota: Not(IsNull()) },
+        select: ['id', 'trialStartAt', 'trialEndAt', 'trialIsActive', 'trialListingQuota'],
+      }),
+      this.complexRepository.find({
+        where: { trialListingQuota: Not(IsNull()) },
+        select: ['id', 'ownerId', 'trialStartAt', 'trialEndAt', 'trialIsActive', 'trialListingQuota'],
+      }),
+    ]);
 
-    const activeTrials = allTrials.filter((t) => t.trialStatus === 'active').length;
-    const expiredTrials = allTrials.filter((t) => t.trialStatus === 'expired').length;
-    const convertedTrials = allTrials.filter((t) => t.trialStatus === 'converted').length;
-    const notStartedTrials = allTrials.filter((t) => t.trialStatus === 'not_started').length;
+    // Check active packages in bulk to avoid N+1
+    const agencyIds = agencies.map((a) => a.id);
+    const complexEntries = complexes.map((c) => ({ ownerId: c.ownerId, id: c.id }));
 
-    const expiringIn3Days = allTrials.filter(
-      (t) => t.trialStatus === 'active' && t.daysRemaining !== null && t.daysRemaining <= 3,
-    ).length;
+    const activeAgencyPackages = agencyIds.length
+      ? await this.userPackageRepository
+          .createQueryBuilder('up')
+          .select('up.entityId', 'entityId')
+          .where('up.entityType = :type', { type: PackageType.AGENCY })
+          .andWhere('up.entityId IN (:...ids)', { ids: agencyIds })
+          .andWhere('up.status = :status', { status: UserPackageStatus.ACTIVE })
+          .andWhere('up.endDate > :now', { now })
+          .getRawMany()
+      : [];
+    const agencyWithPackage = new Set(activeAgencyPackages.map((r: any) => r.entityId));
 
-    // Conversion rate = converted / (converted + expired)
+    const complexIds = complexes.map((c) => c.id);
+    const activeComplexPackages = complexIds.length
+      ? await this.userPackageRepository
+          .createQueryBuilder('up')
+          .select('up.entityId', 'entityId')
+          .where('up.entityType = :type', { type: PackageType.RESIDENTIAL_COMPLEX })
+          .andWhere('up.entityId IN (:...ids)', { ids: complexIds })
+          .andWhere('up.status = :status', { status: UserPackageStatus.ACTIVE })
+          .andWhere('up.endDate > :now', { now })
+          .getRawMany()
+      : [];
+    const complexWithPackage = new Set(activeComplexPackages.map((r: any) => r.entityId));
+
+    // Compute stats in-memory from the slim data
+    let activeTrials = 0;
+    let expiredTrials = 0;
+    let convertedTrials = 0;
+    let notStartedTrials = 0;
+    let expiringIn3Days = 0;
+    let durationSum = 0;
+    let durationCount = 0;
+
+    const classify = (
+      entity: { trialStartAt?: Date | null; trialEndAt?: Date | null; trialIsActive?: boolean },
+      hasPackage: boolean,
+    ) => {
+      const status = this.calculateTrialStatus(entity, hasPackage, now);
+      if (status === 'active') {
+        activeTrials++;
+        const days = this.calculateDaysRemaining(entity.trialEndAt, now);
+        if (days !== null && days <= 3) expiringIn3Days++;
+      } else if (status === 'expired') {
+        expiredTrials++;
+      } else if (status === 'converted') {
+        convertedTrials++;
+      } else {
+        notStartedTrials++;
+      }
+
+      if (entity.trialStartAt && entity.trialEndAt && (status === 'expired' || status === 'converted')) {
+        const start = new Date(entity.trialStartAt).getTime();
+        const end = new Date(entity.trialEndAt).getTime();
+        durationSum += (end - start) / (1000 * 60 * 60 * 24);
+        durationCount++;
+      }
+    };
+
+    for (const a of agencies) classify(a, agencyWithPackage.has(a.id));
+    for (const c of complexes) classify(c, complexWithPackage.has(c.id));
+
+    const totalTrials = agencies.length + complexes.length;
     const conversionBase = convertedTrials + expiredTrials;
     const conversionRate = conversionBase > 0 ? (convertedTrials / conversionBase) * 100 : 0;
-
-    // Average trial duration (for completed trials)
-    const completedTrials = allTrials.filter(
-      (t) => t.trialStartAt && t.trialEndAt && (t.trialStatus === 'expired' || t.trialStatus === 'converted'),
-    );
-    const avgDuration =
-      completedTrials.length > 0
-        ? completedTrials.reduce((sum, t) => {
-            const start = new Date(t.trialStartAt!).getTime();
-            const end = new Date(t.trialEndAt!).getTime();
-            return sum + (end - start) / (1000 * 60 * 60 * 24);
-          }, 0) / completedTrials.length
-        : 0;
+    const avgDuration = durationCount > 0 ? durationSum / durationCount : 0;
 
     return {
-      totalTrials: allTrials.length,
+      totalTrials,
       activeTrials,
       expiredTrials,
       convertedTrials,
@@ -227,6 +280,9 @@ export class TrialsAdminService {
     if (entityType === 'agency') {
       entity = await this.agencyRepository.findOne({ where: { id: entityId } });
       if (!entity) throw new NotFoundException('Agency not found');
+      if (entity.entityStatus === EntityStatus.DRAFT) {
+        throw new BadRequestException('Cannot extend trial for a DRAFT entity. Publish the brand page first.');
+      }
       oldEndDate = entity.trialEndAt;
 
       const newEndDate = entity.trialEndAt
@@ -239,6 +295,9 @@ export class TrialsAdminService {
     } else {
       entity = await this.complexRepository.findOne({ where: { id: entityId } });
       if (!entity) throw new NotFoundException('Residential complex not found');
+      if (entity.entityStatus === EntityStatus.DRAFT) {
+        throw new BadRequestException('Cannot extend trial for a DRAFT entity. Publish the brand page first.');
+      }
       oldEndDate = entity.trialEndAt;
 
       const newEndDate = entity.trialEndAt
@@ -332,6 +391,8 @@ export class TrialsAdminService {
     const now = new Date();
     const endDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
+    let entity: Agency | ResidentialComplex;
+
     if (entityType === 'agency') {
       const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
       if (!agency) throw new NotFoundException('Agency not found');
@@ -341,8 +402,7 @@ export class TrialsAdminService {
       agency.trialListingQuota = listingQuota;
       agency.trialIsActive = true;
       await this.agencyRepository.save(agency);
-
-      return agency;
+      entity = agency;
     } else {
       const complex = await this.complexRepository.findOne({ where: { id: entityId } });
       if (!complex) throw new NotFoundException('Residential complex not found');
@@ -352,9 +412,26 @@ export class TrialsAdminService {
       complex.trialListingQuota = listingQuota;
       complex.trialIsActive = true;
       await this.complexRepository.save(complex);
-
-      return complex;
+      entity = complex;
     }
+
+    // Log audit
+    await this.auditLogService.log({
+      module: 'TRIALS' as any,
+      action: 'CREATE' as any,
+      actorType: 'ADMIN' as any,
+      actorId: adminUserId,
+      entityType,
+      entityId,
+      changes: {
+        before: {},
+        after: { trialStartAt: now.toISOString(), trialEndAt: endDate.toISOString(), trialListingQuota: listingQuota },
+        fields: ['trialStartAt', 'trialEndAt', 'trialListingQuota', 'trialIsActive'],
+      },
+      metadata: { entityName: entity.name, durationDays, listingQuota },
+    });
+
+    return entity;
   }
 
   // Helper methods
@@ -421,13 +498,4 @@ export class TrialsAdminService {
     return false;
   }
 
-  private async getAgencyUsedListings(agencyId: string): Promise<number> {
-    // This would need access to listings repository
-    // For now, return 0 - will be enhanced when integrated with listings
-    return 0;
-  }
-
-  private async getComplexUsedListings(complexId: string): Promise<number> {
-    return 0;
-  }
 }

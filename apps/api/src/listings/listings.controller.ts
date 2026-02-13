@@ -425,6 +425,24 @@ export class ListingsController {
     return this.autoBoostService.getBoostStats(promotionId);
   }
 
+  @Post('promotions/:id/impression')
+  @Public()
+  @ApiOperation({ summary: 'Record promotion impression (when promoted listing is shown)' })
+  @ApiParam({ name: 'id', type: String, description: 'Promotion ID' })
+  async recordPromotionImpression(@Param('id') promotionId: string) {
+    await this.promotionService.incrementImpressions(promotionId);
+    return { success: true };
+  }
+
+  @Post('promotions/:id/click')
+  @Public()
+  @ApiOperation({ summary: 'Record promotion click (when user clicks promoted listing)' })
+  @ApiParam({ name: 'id', type: String, description: 'Promotion ID' })
+  async recordPromotionClick(@Param('id') promotionId: string) {
+    await this.promotionService.incrementClicks(promotionId);
+    return { success: true };
+  }
+
   @Get('promotions/my/analytics')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

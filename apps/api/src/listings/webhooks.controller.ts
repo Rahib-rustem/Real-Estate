@@ -110,8 +110,13 @@ export class WebhooksController {
       throw new Error(`Webhook Error: ${err.message}`);
     }
 
-    // Record webhook event (idempotent)
-    await this.paymentWebhookService.recordEvent('stripe', event.id, event.type, event);
+    // Record webhook event (idempotent — skips already-processed events)
+    const { alreadyProcessed } = await this.paymentWebhookService.recordEvent('stripe', event.id, event.type, event);
+
+    if (alreadyProcessed) {
+      this.logger.log(`Webhook event ${event.id} already processed — returning 200`);
+      return { received: true, eventId: event.id, duplicate: true };
+    }
 
     // Handle the event
     this.logger.log(`Received Stripe webhook event: ${event.type} (ID: ${event.id})`);

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThan } from 'typeorm';
+import { Repository, LessThanOrEqual, MoreThan } from 'typeorm';
 import { Promotion } from '@apartments/database';
 import {
   PromotionType,
@@ -54,7 +54,8 @@ export class PromotionsService {
     const now = new Date();
     const where: any = {
       status: PromotionStatus.ACTIVE,
-      startAt: MoreThan(now),
+      startAt: LessThanOrEqual(now),
+      endAt: MoreThan(now),
     };
 
     if (listingId) {

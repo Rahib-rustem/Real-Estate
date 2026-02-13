@@ -1,19 +1,36 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PaymentWebhookEvent } from '@apartments/database';
 
+export interface RecordEventResult {
+  event: PaymentWebhookEvent;
+  alreadyProcessed: boolean;
+}
+
 @Injectable()
 export class PaymentWebhookService {
+  private readonly logger = new Logger(PaymentWebhookService.name);
+
   constructor(
     @InjectRepository(PaymentWebhookEvent)
     private readonly webhookRepository: Repository<PaymentWebhookEvent>,
   ) {}
 
-  async recordEvent(provider: string, eventId: string, eventType: string, payload: Record<string, any>) {
+  async recordEvent(
+    provider: string,
+    eventId: string,
+    eventType: string,
+    payload: Record<string, any>,
+  ): Promise<RecordEventResult> {
     const existing = await this.webhookRepository.findOne({ where: { provider, eventId } });
     if (existing) {
-      return existing;
+      if (existing.status === 'processed') {
+        this.logger.log(`Webhook event ${eventId} already processed — skipping`);
+        return { event: existing, alreadyProcessed: true };
+      }
+      // Event exists but failed previously — allow reprocessing
+      return { event: existing, alreadyProcessed: false };
     }
     const entity = this.webhookRepository.create({
       provider,
@@ -22,7 +39,7 @@ export class PaymentWebhookService {
       payload,
       status: 'received',
     });
-    return this.webhookRepository.save(entity);
+    return { event: await this.webhookRepository.save(entity), alreadyProcessed: false };
   }
 
   async markProcessed(provider: string, eventId: string) {
