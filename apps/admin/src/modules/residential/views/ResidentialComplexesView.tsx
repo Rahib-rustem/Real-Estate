@@ -1294,19 +1294,17 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     </div>
 
                     <div className="mt-2 pt-3 border-t border-gray-100">
-                      <label className="block text-xs font-medium text-gray-600 mb-2">{t('admin.planImage')}</label>
-                      <div className="w-full max-w-[280px] rounded-lg border border-gray-200 bg-gray-50 p-3">
-                        <ImageUpload
-                          label=""
-                          value={plan.imageUrl ? [plan.imageUrl] : []}
-                          onChange={(urls) => {
-                            const newPlans = [...formData.apartmentTypes];
-                            newPlans[index] = { ...plan, imageUrl: urls[0] || '' };
-                            setFormData({ ...formData, apartmentTypes: newPlans });
-                          }}
-                          multiple={false}
-                        />
-                      </div>
+                      <ImageUpload
+                        label={t('admin.planImage')}
+                        value={plan.imageUrl ? [plan.imageUrl] : []}
+                        onChange={(urls) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, imageUrl: urls[0] || '' };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        multiple={false}
+                        compact
+                      />
                     </div>
                   </div>
                 )}

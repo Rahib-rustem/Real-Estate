@@ -111,6 +111,7 @@ export const az = {
       url: 'URL',
       file: 'Fayl',
       add: 'Əlavə et',
+      change: 'Dəyiş',
       remove: 'Sil',
       moveUp: 'Yuxarı',
       moveDown: 'Aşağı',

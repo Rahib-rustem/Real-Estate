@@ -107,6 +107,7 @@ export const ru = {
       url: 'URL',
       file: 'Файл',
       add: 'Добавить',
+      change: 'Изменить',
       remove: 'Удалить',
       moveUp: 'Вверх',
       moveDown: 'Вниз',

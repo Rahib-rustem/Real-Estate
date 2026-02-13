@@ -107,6 +107,7 @@ export const en = {
       url: 'URL',
       file: 'File',
       add: 'Add',
+      change: 'Change',
       remove: 'Remove',
       moveUp: 'Move up',
       moveDown: 'Move down',
