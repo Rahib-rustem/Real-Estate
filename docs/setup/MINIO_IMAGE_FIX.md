@@ -81,6 +81,35 @@ curl http://localhost:9010/minio/health/live
    # [MediaService] ✅ Successfully fetched from S3
    ```
 
+## After MinIO Restart
+
+If images stopped loading after restarting MinIO:
+
+1. **Restart the API** – The API may have cached a connection or be using a stale S3 client:
+   ```bash
+   # If using Docker
+   docker-compose restart api
+
+   # If running locally
+   # Stop and restart the API process
+   ```
+
+2. **Check MinIO is ready** – MinIO can take a few seconds to become ready after restart:
+   ```bash
+   curl http://localhost:9010/minio/health/live
+   # Wait for 200 OK before using the API
+   ```
+
+3. **Verify bucket exists** – MinIO data is in a volume; the bucket should persist. If using a fresh MinIO instance, run the configure script:
+   ```bash
+   ./scripts/configure-minio.sh
+   ```
+
+4. **Check API logs** – Look for S3/MinIO connection errors:
+   ```bash
+   docker logs -f apartments-api 2>&1 | grep -E "MediaService|S3|MinIO|ECONNREFUSED"
+   ```
+
 ## Common Issues
 
 ### Issue 1: Port Mismatch
@@ -96,7 +125,7 @@ curl http://localhost:9010/minio/health/live
 **Fix**: Enable anonymous download access in MinIO console
 
 ### Issue 4: Images Load via API Proxy but Not Directly
-**Symptom**: Images work at `/api/media/[id]` but not at direct MinIO URLs
+**Symptom**: Images work at `/api/v1/media/[id]` but not at direct MinIO URLs
 **Fix**: 
 - Check `S3_PUBLIC_URL` is set correctly
 - Verify bucket policy allows public read

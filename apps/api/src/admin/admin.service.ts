@@ -740,7 +740,7 @@ export class AdminService {
                   if (listing.media && listing.media.length > 0) {
                     const firstImage = listing.media[0];
                     enriched.entityImage = firstImage.url || 
-                      (firstImage.id ? `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}` : null);
+                      (firstImage.id ? `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}` : null);
                   }
                   // Determine the actual category display name
                   let categoryDisplay = listing.propertyCategory || '-';

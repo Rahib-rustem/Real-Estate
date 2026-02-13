@@ -2209,10 +2209,10 @@ export class ListingsService {
       },
       media: (listing.media || []).map((mediaItem) => ({
         ...mediaItem,
-        // Replace S3 URLs with API proxy URLs
-        url: `${process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002'}/api/media/${mediaItem.id}`,
+        // Replace S3 URLs with API proxy URLs (use /api/v1/media for versioned API)
+        url: `${process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002'}/api/v1/media/${mediaItem.id}`,
         thumbUrl: mediaItem.thumbUrl
-          ? `${process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002'}/api/media/${mediaItem.id}/thumb`
+          ? `${process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002'}/api/v1/media/${mediaItem.id}/thumb`
           : undefined,
       })),
       // Filter out expired promotions - only return active promotions that haven't expired

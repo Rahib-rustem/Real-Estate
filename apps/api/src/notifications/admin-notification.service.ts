@@ -259,15 +259,15 @@ export class AdminNotificationService {
           if (firstImage) {
             // Always use API proxy URL format for images (same as listings.service.ts)
             if (firstImage.id) {
-              richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+              richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
             } else if (firstImage.thumbUrl) {
               // Use thumbnail if available
               richMetadata.listingImage = firstImage.thumbUrl.startsWith('http')
                 ? firstImage.thumbUrl
-                : `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}/thumb`;
+                : `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}/thumb`;
             } else if (firstImage.url) {
               // Fallback: if URL is already a proxy URL, use it; otherwise try to construct it
-              if (firstImage.url.includes('/api/media/')) {
+              if (firstImage.url.includes('/api/v1/media/') || firstImage.url.includes('/api/media/')) {
                 richMetadata.listingImage = firstImage.url;
               } else {
                 // Try to extract media ID from URL or use the raw URL
@@ -357,7 +357,7 @@ export class AdminNotificationService {
         if (listing.media && listing.media.length > 0) {
           const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
             richMetadata.listingImage = firstImage.url;
           }
@@ -431,7 +431,7 @@ export class AdminNotificationService {
         if (listing.media && listing.media.length > 0) {
           const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
             richMetadata.listingImage = firstImage.url;
           }
@@ -520,7 +520,7 @@ export class AdminNotificationService {
         if (listing.media && listing.media.length > 0) {
           const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
             richMetadata.listingImage = firstImage.url;
           }
@@ -583,7 +583,7 @@ export class AdminNotificationService {
         if (listing.media && listing.media.length > 0) {
           const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
             richMetadata.listingImage = firstImage.url;
           }
@@ -645,7 +645,7 @@ export class AdminNotificationService {
         if (listing.media && listing.media.length > 0) {
           const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/media/${firstImage.id}`;
+            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
             richMetadata.listingImage = firstImage.url;
           }

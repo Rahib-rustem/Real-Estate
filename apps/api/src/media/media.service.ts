@@ -473,7 +473,7 @@ export class MediaService {
     // Check if this is a circular proxy URL (our own API endpoint)
     // This happens when media was created with a proxy URL instead of original URL
     const apiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'localhost:9002';
-    const isProxyUrl = media.url.includes('/api/media/') && media.url.includes(apiUrl);
+    const isProxyUrl = (media.url.includes('/api/media/') || media.url.includes('/api/v1/media/')) && media.url.includes(apiUrl);
     
     // Check if this is an external URL (not from our S3/MinIO)
     const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
@@ -541,7 +541,7 @@ export class MediaService {
     } else if (media.url.startsWith('http://') || media.url.startsWith('https://')) {
       // Extract key from public URL format: http://host/bucket/key
       // Handle different bucket names and URL patterns
-      if (media.url.includes('/api/media/')) {
+      if (media.url.includes('/api/media/') || media.url.includes('/api/v1/media/')) {
         // This is a proxy URL, reconstruct the key from media ID and listing ID
         // Format: listings/{listingId}/{mediaId}.{ext}
         // We need to get the file extension from meta or try common extensions
@@ -608,7 +608,7 @@ export class MediaService {
 
     console.log(`[MediaService] Using S3 key: ${key}`);
     console.log(`[MediaService] Bucket: ${this.bucketName}`);
-    const s3EndpointForLog = process.env.S3_ENDPOINT || `http://${process.env.MINIO_HOST || 'localhost'}:${process.env.MINIO_PORT || '9000'}`;
+    const s3EndpointForLog = process.env.S3_ENDPOINT || `http://${process.env.MINIO_HOST || 'localhost'}:${process.env.MINIO_PORT || process.env.S3_PORT || '9010'}`;
     console.log(`[MediaService] S3 Endpoint: ${s3EndpointForLog}`);
 
     try {

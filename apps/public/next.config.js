@@ -44,7 +44,7 @@ const nextConfig = {
         protocol: 'http',
         hostname: 'localhost',
         port: '9002',
-        pathname: '/api/media/**',
+        pathname: '/api/v1/media/**',
       },
       {
         protocol: 'http',
@@ -137,6 +137,12 @@ const nextConfig = {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002';
     const backendOrigin = apiUrl.replace(/\/api\/?.*$/, ''); // e.g. http://localhost:9002
     return [
+      // Media proxy: /api/media/* -> /api/v1/media/* (API uses versioned routes)
+      {
+        source: '/api/media/:path*',
+        destination: `${backendOrigin}/api/v1/media/:path*`,
+      },
+      // All other API requests
       {
         source: '/api/:path*',
         destination: `${backendOrigin}/api/:path*`,

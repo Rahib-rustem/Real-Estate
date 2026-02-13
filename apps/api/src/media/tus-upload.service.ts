@@ -149,7 +149,7 @@ export class TusUploadService implements OnModuleInit {
 
     this.logger.log(`TUS: Created upload ${uploadId} for ${mediaType}`);
 
-    return { uploadId, uploadUrl: `/api/media/tus/${uploadId}`, mediaId };
+    return { uploadId, uploadUrl: `/api/v1/media/tus/${uploadId}`, mediaId };
   }
 
   async getUploadInfo(uploadId: string): Promise<TusUploadInfo | null> {
