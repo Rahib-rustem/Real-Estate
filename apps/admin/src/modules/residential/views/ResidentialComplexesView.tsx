@@ -325,6 +325,16 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
   const [sendingToOwner, setSendingToOwner] = useState(false);
   const [collapsedPlans, setCollapsedPlans] = useState<Set<number>>(new Set());
 
+  // Keep plan rows collapsed by default when modal opens (edit or create)
+  useEffect(() => {
+    const count = formData.apartmentTypes.length;
+    if (count > 0) {
+      setCollapsedPlans(new Set(Array.from({ length: count }, (_, i) => i)));
+    } else {
+      setCollapsedPlans(new Set());
+    }
+  }, [complex?.id]); // Reset when opening modal with different complex
+
   const togglePlanExpanded = (index: number) => {
     setCollapsedPlans((prev) => {
       const next = new Set(prev);
@@ -1167,20 +1177,21 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                     type="button"
                     variant="danger"
                     size="sm"
-                    icon={<DeleteIcon className="w-3 h-3" />}
-                    className="min-w-0 px-2 py-1 shrink-0"
+                    icon={<DeleteIcon className="w-4 h-4" />}
+                    iconOnly
+                    tooltip={t('common.delete')}
+                    ariaLabel={t('common.delete')}
+                    className="shrink-0"
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeletePlan(index);
                     }}
-                  >
-                    {t('common.delete')}
-                  </Button>
+                  />
                 </button>
 
                 {isExpanded && (
                   <div className="px-3 pb-3 pt-1 border-t border-gray-200 bg-white">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mb-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mb-3">
                       <Input
                         label={t('admin.roomsCount')}
                         type="number"
@@ -1224,6 +1235,35 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                         className="py-1.5 px-3 text-sm"
                       />
                       <Input
+                        label={t('admin.bathrooms')}
+                        type="number"
+                        min="0"
+                        value={plan.bathrooms || ''}
+                        onChange={(e) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, bathrooms: parseInt(e.target.value) || 0 };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        placeholder="1"
+                        className="py-1.5 px-3 text-sm"
+                      />
+                    </div>
+                    {/* Eyvan, Min qiymət, Max qiymət - one row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-3">
+                      <Input
+                        label={t('admin.balcony')}
+                        type="number"
+                        min="0"
+                        value={plan.balcony || ''}
+                        onChange={(e) => {
+                          const newPlans = [...formData.apartmentTypes];
+                          newPlans[index] = { ...plan, balcony: parseInt(e.target.value) || 0 };
+                          setFormData({ ...formData, apartmentTypes: newPlans });
+                        }}
+                        placeholder="0"
+                        className="py-1.5 px-3 text-sm min-w-0"
+                      />
+                      <Input
                         label={t('admin.minPriceAzn')}
                         type="number"
                         step="1000"
@@ -1235,7 +1275,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                           setFormData({ ...formData, apartmentTypes: newPlans });
                         }}
                         placeholder="0"
-                        className="py-1.5 px-3 text-sm"
+                        className="py-1.5 px-3 text-sm min-w-0"
                       />
                       <Input
                         label={t('admin.maxPriceAzn')}
@@ -1249,33 +1289,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
                           setFormData({ ...formData, apartmentTypes: newPlans });
                         }}
                         placeholder="0"
-                        className="py-1.5 px-3 text-sm"
-                      />
-                      <Input
-                        label={t('admin.bathrooms')}
-                        type="number"
-                        min="0"
-                        value={plan.bathrooms || ''}
-                        onChange={(e) => {
-                          const newPlans = [...formData.apartmentTypes];
-                          newPlans[index] = { ...plan, bathrooms: parseInt(e.target.value) || 0 };
-                          setFormData({ ...formData, apartmentTypes: newPlans });
-                        }}
-                        placeholder="1"
-                        className="py-1.5 px-3 text-sm"
-                      />
-                      <Input
-                        label={t('admin.balcony')}
-                        type="number"
-                        min="0"
-                        value={plan.balcony || ''}
-                        onChange={(e) => {
-                          const newPlans = [...formData.apartmentTypes];
-                          newPlans[index] = { ...plan, balcony: parseInt(e.target.value) || 0 };
-                          setFormData({ ...formData, apartmentTypes: newPlans });
-                        }}
-                        placeholder="0"
-                        className="py-1.5 px-3 text-sm"
+                        className="py-1.5 px-3 text-sm min-w-0"
                       />
                     </div>
 

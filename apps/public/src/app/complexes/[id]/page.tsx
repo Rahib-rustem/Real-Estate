@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { getResidentialComplex, getResidentialComplexListings, ResidentialComplex } from '@/shared/libs/api';
 import { ListingCard } from '@/shared/components/listings';
-import { MediaType, ListingResponse } from '@/lib/apartments-shared';
+import { ListingResponse } from '@/lib/apartments-shared';
 import { Select } from '@/design-system';
 
 export default function ComplexDetailPage() {
@@ -164,28 +164,8 @@ export default function ComplexDetailPage() {
     };
   });
 
-  // Convert listings to plan items
-  const plansFromListings: PlanItem[] = listings.map((listing: ListingResponse) => {
-    const area = listing.propertyDetails?.area || 0;
-    const price = typeof listing.price === 'string' ? parseFloat(listing.price) : (listing.price || 0);
-    const numArea = typeof area === 'string' ? parseFloat(String(area)) : area;
-    const pricePerM2 = numArea > 0 && price > 0 ? price / numArea : 0;
-    const floorPlanImage = listing.media?.find((m: any) => m.type === MediaType.FLOORPLAN);
-    const planImage = floorPlanImage || listing.media?.[0];
-    
-    return {
-      id: listing.id,
-      bedrooms: listing.propertyDetails?.roomCount || 0,
-      area,
-      price,
-      pricePerM2,
-      imageUrl: planImage?.url,
-      isFromApartmentType: false,
-    };
-  });
-
-  // Combine plans (apartmentTypes first, then listings)
-  const allPlans = [...plansFromTypes, ...plansFromListings];
+  // Plans section: only apartmentTypes (no listings - listings go in "Kompleksdəki aktiv elanlar" section)
+  const allPlans = plansFromTypes;
 
   // Group plans by room count
   const plansByRooms: Record<string, PlanItem[]> = {
@@ -233,35 +213,20 @@ export default function ComplexDetailPage() {
   const paginatedListings = filteredListings.slice(listingStartIndex, listingEndIndex);
   const listingTotalPages = Math.ceil(filteredListings.length / itemsPerPage);
 
-  // Calculate min prices by room type - prioritize apartmentTypes, fallback to listings
-  const getMinPriceForRooms = (rooms: number) => {
-    // First check if there's a plan defined in apartmentTypes
+  // Min price for Plans section (apartmentTypes only - plans section shows only plans)
+  const getMinPriceForPlanRooms = (rooms: number) => {
     const planType = complex.apartmentTypes?.find((at) => at.bedrooms === rooms);
     if (planType?.priceMin) {
       const price = typeof planType.priceMin === 'string' ? parseFloat(planType.priceMin) : planType.priceMin;
       return isNaN(price) ? null : price;
     }
-    
-    // Fallback to actual listings
-    const roomListings = listings.filter((l) => l.propertyDetails?.roomCount === rooms);
-    if (roomListings.length === 0) return null;
-    const prices = roomListings
-      .map((l) => {
-        const p = typeof l.price === 'string' ? parseFloat(l.price) : (l.price || 0);
-        return isNaN(p) ? 0 : p;
-      })
-      .filter((p) => p > 0);
-    return prices.length > 0 ? Math.min(...prices) : null;
+    return null;
   };
 
-  // Get all available room types from apartmentTypes or listings
-  const getAvailableRoomTypes = () => {
-    const fromPlans = complex.apartmentTypes?.map((at) => at.bedrooms) || [];
-    const fromListings = [...new Set(listings.map((l) => l.propertyDetails?.roomCount).filter((r): r is number => r !== undefined && r > 0))];
-    return [...new Set([...fromPlans, ...fromListings])].sort((a, b) => a - b);
-  };
-
-  const availableRoomTypes = getAvailableRoomTypes();
+  // Room types for Plans section (from apartmentTypes only)
+  const availablePlanRoomTypes = [...new Set(complex.apartmentTypes?.map((at) => at.bedrooms).filter((r) => r !== undefined && r > 0) || [])].sort((a, b) => a - b);
+  // Room types for Listings section (from listings only)
+  const availableListingRoomTypes = [...new Set(listings.map((l) => l.propertyDetails?.roomCount).filter((r): r is number => r !== undefined && r > 0))].sort((a, b) => a - b);
 
   const mapUrl = complex.lat && complex.lng
     ? `https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3000!2d${complex.lng}!3d${complex.lat}!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2z${complex.lat}%C2%B0${Math.floor((complex.lat % 1) * 60)}%27${Math.floor(((complex.lat % 1) * 60 % 1) * 60)}%22N%20${complex.lng}%C2%B0${Math.floor((complex.lng % 1) * 60)}%27${Math.floor(((complex.lng % 1) * 60 % 1) * 60)}%22E!5e0!3m2!1sen!2s!4v1234567890`
@@ -445,16 +410,16 @@ export default function ComplexDetailPage() {
           </div>
             </div>
 
-        {/* Plans Summary Section - Compact View */}
-        {availableRoomTypes.length > 0 && (
+        {/* Plans Summary Section - Compact View (plans only, from apartmentTypes) */}
+        {availablePlanRoomTypes.length > 0 && (
           <div className="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden mb-8">
             <div className="px-6 py-4 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">Planlar</h2>
             </div>
             <div className="p-6">
               <div className="flex flex-wrap gap-4">
-                {availableRoomTypes.map((rooms) => {
-                  const minPrice = getMinPriceForRooms(rooms);
+                {availablePlanRoomTypes.map((rooms) => {
+                  const minPrice = getMinPriceForPlanRooms(rooms);
                   if (!minPrice) return null;
                   
                   return (
@@ -841,8 +806,8 @@ export default function ComplexDetailPage() {
                 >
                   Hamısı
                 </button>
-                {availableRoomTypes.map((rooms) => {
-                  const minPrice = getMinPriceForRooms(rooms);
+                {availablePlanRoomTypes.map((rooms) => {
+                  const minPrice = getMinPriceForPlanRooms(rooms);
                   if (!minPrice) return null;
                   
                   return (
@@ -1050,7 +1015,7 @@ export default function ComplexDetailPage() {
                 >
                   Hamısı
                 </button>
-                {availableRoomTypes.map((rooms) => (
+                {availableListingRoomTypes.map((rooms) => (
                   <button
                     key={rooms}
                     onClick={() => {
