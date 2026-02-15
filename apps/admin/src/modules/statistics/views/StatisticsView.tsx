@@ -1,21 +1,83 @@
-import { useEffect, useRef, useState } from 'react';
-import { PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { BarChart, Bar, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { getStatistics, Statistics as StatisticsData, getAdvancedStatistics, AdvancedStatistics, exportStatistics } from '../../../lib/api';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useAuth } from '../../../shared/contexts/AuthContext';
+import { useToast } from '../../../shared/contexts/ToastContext';
 import { usePermissions } from '../../../shared/hooks/usePermissions';
-import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton, DateRangePicker, Button, DownloadIcon, Tabs } from '../../../shared/components';
+import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton, DateRangePicker, Button, DownloadIcon, Tabs, EmptyState, RefreshIcon } from '../../../shared/components';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
+
+// Shared chart styling for consistency
+const TOOLTIP_STYLE = { borderRadius: 8, border: '1px solid #e5e7eb', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', zIndex: 50 };
+const CHART_MARGIN = { top: 16, right: 24, left: 8, bottom: 24 };
+
+// Map Tailwind color classes to border/text variants (avoids dynamic class purging)
+// Format date for chart axis (e.g. "2025-01-15" -> "15 Jan" or "15.01")
+function formatChartDate(dateStr: string): string {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const day = d.getDate();
+  const month = d.toLocaleDateString('en-US', { month: 'short' });
+  return `${day} ${month}`;
+}
+
+// Centralized status/action label translation for charts (DRY, consistency)
+function translateStatus(value: string | undefined, t: (key: string) => string): string {
+  const v = (value ?? '').toString().toLowerCase();
+  const map: Record<string, string> = {
+    verified: 'admin.verified',
+    unverified: 'admin.unverified',
+    active: 'admin.active',
+    inactive: 'admin.inactive',
+    pending: 'listings.pending',
+    approved: 'listings.approved',
+    published: 'listings.approved',
+    rejected: 'listings.rejected',
+    draft: 'listings.draft',
+    open: 'admin.statisticsPage.open',
+    'in progress': 'admin.statisticsPage.inProgress',
+    resolved: 'admin.statisticsPage.resolved',
+    closed: 'admin.statisticsPage.closed',
+  };
+  const key = map[v];
+  if (key) return t(key);
+  return value ?? '';
+}
+
+const STAT_COLOR_MAP: Record<string, { bg: string; border: string; text: string }> = {
+  'bg-indigo-500': { bg: 'bg-indigo-500', border: 'border-indigo-500/20', text: 'text-indigo-500' },
+  'bg-indigo-600': { bg: 'bg-indigo-600', border: 'border-indigo-600/20', text: 'text-indigo-600' },
+  'bg-yellow-500': { bg: 'bg-yellow-500', border: 'border-yellow-500/20', text: 'text-yellow-500' },
+  'bg-green-500': { bg: 'bg-green-500', border: 'border-green-500/20', text: 'text-green-500' },
+  'bg-red-500': { bg: 'bg-red-500', border: 'border-red-500/20', text: 'text-red-500' },
+  'bg-purple-500': { bg: 'bg-purple-500', border: 'border-purple-500/20', text: 'text-purple-500' },
+  'bg-purple-600': { bg: 'bg-purple-600', border: 'border-purple-600/20', text: 'text-purple-600' },
+  'bg-gray-500': { bg: 'bg-gray-500', border: 'border-gray-500/20', text: 'text-gray-500' },
+  'bg-orange-500': { bg: 'bg-orange-500', border: 'border-orange-500/20', text: 'text-orange-500' },
+  'bg-blue-500': { bg: 'bg-blue-500', border: 'border-blue-500/20', text: 'text-blue-500' },
+};
 
 // Mapping of statistics module IDs to their required permissions
 const MODULE_PERMISSION_MAP: Record<string, string[]> = {
   listings: ['listings.read', 'moderation_queue.read'],
   agencies: ['agencies.read'],
-  agentlik: ['agencies.read', 'agentlik.read'], // Support custom module names
+  agentlik: ['agencies.read', 'agentlik.read'],
   users: ['users.read'],
   adminUsers: ['admin_users.manage'],
   roles: ['roles.manage'],
   auditLogs: ['audit_logs.read'],
+  businessApplications: ['business_applications.read'],
+  residentialComplexes: ['listings.read'],
+  supportTickets: ['support.read'],
+  transactions: ['transactions.read'],
+  newsletterSubscribers: ['newsletter_subscribers.read'],
+  packages: ['listings.read'],
+  promotions: ['promotions.read'],
+  trials: ['listings.read'],
+  locations: ['locations.read'],
 };
 
 type ViewMode = 'overview' | 'trends' | 'comparison' | 'analytics';
@@ -23,6 +85,7 @@ type ViewMode = 'overview' | 'trends' | 'comparison' | 'analytics';
 export function StatisticsView() {
   const { t } = useI18n();
   const { isSuperAdmin } = useAuth();
+  const { showToast } = useToast();
   const { hasAnyPermission, loading: permissionsLoading } = usePermissions();
   const [statistics, setStatistics] = useState<StatisticsData | null>(null);
   const [advancedStats, setAdvancedStats] = useState<AdvancedStatistics | null>(null);
@@ -34,6 +97,8 @@ export function StatisticsView() {
     endDate: new Date().toISOString().split('T')[0],
   });
   const [exporting, setExporting] = useState(false);
+  const [advancedStatsLoading, setAdvancedStatsLoading] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const statsRequestIdRef = useRef(0);
 
   // Check if user has permission for a specific module
@@ -101,17 +166,7 @@ export function StatisticsView() {
     return hasAnyPermission(allModulePermissions);
   };
 
-  useEffect(() => {
-    loadStatistics();
-  }, [dateRange]);
-
-  useEffect(() => {
-    if (viewMode === 'trends' || viewMode === 'comparison' || viewMode === 'analytics') {
-      loadAdvancedStatistics();
-    }
-  }, [viewMode, dateRange]);
-
-  async function loadStatistics() {
+  const loadStatistics = useCallback(async () => {
     const requestId = ++statsRequestIdRef.current;
     try {
       setLoading(true);
@@ -119,6 +174,7 @@ export function StatisticsView() {
       const data = await getStatistics(dateRange.startDate, dateRange.endDate);
       if (requestId !== statsRequestIdRef.current) return;
       setStatistics(data);
+      setLastUpdated(new Date());
     } catch (err: any) {
       console.error('Error loading statistics:', err);
       if (requestId !== statsRequestIdRef.current) return;
@@ -131,17 +187,30 @@ export function StatisticsView() {
         setLoading(false);
       }
     }
-  }
+  }, [dateRange.startDate, dateRange.endDate, t]);
 
-  async function loadAdvancedStatistics() {
+  const loadAdvancedStatistics = useCallback(async () => {
     try {
+      setAdvancedStatsLoading(true);
       const data = await getAdvancedStatistics(dateRange.startDate, dateRange.endDate);
       setAdvancedStats(data);
     } catch (err: any) {
       console.error('Error loading advanced statistics:', err);
       // Advanced stats are optional, don't show error
+    } finally {
+      setAdvancedStatsLoading(false);
     }
-  }
+  }, [dateRange.startDate, dateRange.endDate]);
+
+  useEffect(() => {
+    loadStatistics();
+  }, [loadStatistics]);
+
+  useEffect(() => {
+    if (viewMode === 'trends' || viewMode === 'comparison' || viewMode === 'analytics') {
+      loadAdvancedStatistics();
+    }
+  }, [viewMode, loadAdvancedStatistics]);
 
   async function handleExport(format: 'csv' | 'pdf') {
     try {
@@ -155,9 +224,10 @@ export function StatisticsView() {
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
+      showToast(t('admin.statisticsPage.exportSuccess') || `Statistics exported as ${format.toUpperCase()}`, 'success');
     } catch (err: any) {
       console.error('Error exporting statistics:', err);
-      alert(t('errors.generic'));
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setExporting(false);
     }
@@ -201,12 +271,21 @@ export function StatisticsView() {
 
   return (
     <div className="py-6 pl-4 sm:pl-6 space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader
           title={t('admin.statistics')}
-          description={t('admin.dashboard')}
+          description={t('admin.statisticsDescription') || t('admin.dashboard')}
         />
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<RefreshIcon className="w-4 h-4" />}
+            onClick={() => loadStatistics()}
+            disabled={loading}
+            iconOnly
+            tooltip={t('common.refresh') || 'Refresh'}
+          />
           <DateRangePicker
             startDate={dateRange.startDate}
             endDate={dateRange.endDate}
@@ -218,19 +297,98 @@ export function StatisticsView() {
             icon={<DownloadIcon className="w-4 h-4" />}
             onClick={() => handleExport('csv')}
             disabled={exporting}
-            iconOnly
             tooltip={t('admin.exportCSV') || 'Export as CSV'}
-          />
+          >
+            CSV
+          </Button>
           <Button
             variant="secondary"
             size="sm"
             icon={<DownloadIcon className="w-4 h-4" />}
             onClick={() => handleExport('pdf')}
             disabled={exporting}
-            iconOnly
             tooltip={t('admin.exportPDF') || 'Export as PDF'}
-          />
+          >
+            PDF
+          </Button>
         </div>
+      </div>
+
+      {/* Date range & last updated */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-gray-500">
+        <span>
+          {t('admin.statisticsPage.dataFor') || 'Data for'}: {dateRange.startDate} — {dateRange.endDate}
+        </span>
+        {lastUpdated && (
+          <span>
+            {t('admin.statisticsPage.lastUpdated') || 'Last updated'}: {lastUpdated.toLocaleTimeString()}
+          </span>
+        )}
+      </div>
+
+      {/* KPI Summary Row */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+        {hasModulePermission('listings') && (
+          <Link to="/moderation-queue" className="block">
+            <Card hover className="p-4">
+              <p className="text-sm font-medium text-gray-600">{t('admin.totalListings')}</p>
+              <p className="text-2xl font-bold text-indigo-600 mt-1">{statistics.listings.total.toLocaleString()}</p>
+              <p className="text-xs text-gray-500 mt-1">{t('listings.pending')}: {statistics.listings.pending}</p>
+            </Card>
+          </Link>
+        )}
+        {hasModulePermission('agencies') && (
+          <Link to="/agencies" className="block">
+            <Card hover className="p-4">
+              <p className="text-sm font-medium text-gray-600">{t('agencies.title')}</p>
+              <p className="text-2xl font-bold text-purple-600 mt-1">{statistics.agencies.total.toLocaleString()}</p>
+            </Card>
+          </Link>
+        )}
+        {hasModulePermission('users') && (
+          <Link to="/users" className="block">
+            <Card hover className="p-4">
+              <p className="text-sm font-medium text-gray-600">{t('admin.users')}</p>
+              <p className="text-2xl font-bold text-indigo-600 mt-1">{statistics.users.total.toLocaleString()}</p>
+            </Card>
+          </Link>
+        )}
+        {hasModulePermission('auditLogs') && (
+          <Link to="/audit-logs" className="block">
+            <Card hover className="p-4">
+              <p className="text-sm font-medium text-gray-600">{t('admin.auditLogs')}</p>
+              <p className="text-2xl font-bold text-orange-600 mt-1">{statistics.auditLogs.recent30Days.toLocaleString()}</p>
+              <p className="text-xs text-gray-500 mt-1">{t('admin.last30Days')}</p>
+            </Card>
+          </Link>
+        )}
+        {hasModulePermission('businessApplications') && statistics.businessApplications && (
+          <Link to="/business-applications" className="block">
+            <Card hover className="p-4">
+              <p className="text-sm font-medium text-gray-600">{t('admin.statisticsPage.businessApplications') || 'Biznes müraciətləri'}</p>
+              <p className="text-2xl font-bold text-amber-600 mt-1">{statistics.businessApplications.pending.toLocaleString()}</p>
+              <p className="text-xs text-gray-500 mt-1">{t('listings.pending')}</p>
+            </Card>
+          </Link>
+        )}
+        {hasModulePermission('supportTickets') && statistics.supportTickets && (
+          <Link to="/support-tickets" className="block">
+            <Card hover className="p-4">
+              <p className="text-sm font-medium text-gray-600">{t('admin.supportTickets')}</p>
+              <p className="text-2xl font-bold text-blue-600 mt-1">{(statistics.supportTickets.open + statistics.supportTickets.inProgress).toLocaleString()}</p>
+              <p className="text-xs text-gray-500 mt-1">{t('admin.statisticsPage.open') || 'Açıq'}</p>
+            </Card>
+          </Link>
+        )}
+        {hasModulePermission('transactions') && statistics.transactions && (
+          <Link to="/transactions" className="block">
+            <Card hover className="p-4">
+              <p className="text-sm font-medium text-gray-600">{t('admin.transactions')}</p>
+              <p className="text-2xl font-bold text-emerald-600 mt-1">{Math.round(statistics.transactions.totalRevenue).toLocaleString()} AZN</p>
+              <p className="text-xs text-gray-500 mt-1">{t('admin.statisticsPage.totalRevenue') || 'Ümumi gəlir'}</p>
+            </Card>
+          </Link>
+        )}
       </div>
 
       {/* View Mode Tabs */}
@@ -252,7 +410,7 @@ export function StatisticsView() {
 
       {/* Comparison Tab */}
       {viewMode === 'comparison' && (
-        <ComparisonView statistics={statistics} advancedStats={advancedStats} dateRange={dateRange} t={t} />
+        <ComparisonView statistics={statistics} advancedStats={advancedStats} advancedStatsLoading={advancedStatsLoading} dateRange={dateRange} t={t} />
       )}
 
       {/* Analytics Tab */}
@@ -269,6 +427,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
     {
       id: 'listings',
       title: t('listings.title'),
+      link: '/moderation-queue',
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -281,11 +440,12 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
         { label: t('listings.rejected'), value: statistics.listings.rejected, color: 'bg-red-500' },
       ],
       chartData: statistics.listings.byStatus,
-      chartType: 'pie' as const,
+      chartType: 'bar' as const,
     },
     {
       id: 'agencies',
       title: t('agencies.title'),
+      link: '/agencies',
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
@@ -300,6 +460,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
     {
       id: 'users',
       title: t('admin.users'),
+      link: '/users',
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -311,11 +472,12 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
         { label: t('admin.unverified'), value: statistics.users.unverified, color: 'bg-yellow-500' },
       ],
       chartData: statistics.users.byVerification,
-      chartType: 'pie' as const,
+      chartType: 'bar' as const,
     },
     {
       id: 'adminUsers',
       title: t('admin.adminUsers'),
+      link: '/admin-users',
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -327,11 +489,12 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
         { label: t('admin.inactive'), value: statistics.adminUsers.inactive, color: 'bg-gray-500' },
       ],
       chartData: statistics.adminUsers.byStatus,
-      chartType: 'pie' as const,
+      chartType: 'bar' as const,
     },
     {
       id: 'roles',
       title: `${t('admin.roles')} & ${t('admin.permissions')}`,
+      link: '/roles-permissions',
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -347,6 +510,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
     {
       id: 'auditLogs',
       title: t('admin.auditLogs'),
+      link: '/audit-logs',
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -358,6 +522,184 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
       chartData: statistics.auditLogs.byAction.length > 0 ? statistics.auditLogs.byAction : null,
       chartType: statistics.auditLogs.byAction.length > 0 ? ('bar' as const) : null,
     },
+    ...(statistics.businessApplications
+      ? [
+          {
+            id: 'businessApplications',
+            title: t('admin.statisticsPage.businessApplications') || 'Biznes müraciətləri',
+            link: '/business-applications',
+            icon: (
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            ),
+            stats: [
+              { label: t('admin.statisticsPage.pending'), value: statistics.businessApplications.pending, color: 'bg-yellow-500' },
+              { label: t('listings.approved'), value: statistics.businessApplications.approved, color: 'bg-green-500' },
+              { label: t('listings.rejected'), value: statistics.businessApplications.rejected, color: 'bg-red-500' },
+            ],
+            chartData: statistics.businessApplications.byStatus,
+            chartType: 'bar' as const,
+          },
+        ]
+      : []),
+    ...(statistics.residentialComplexes
+      ? [
+          {
+            id: 'residentialComplexes',
+            title: t('admin.residentialComplexes'),
+            link: '/residential-complexes',
+            icon: (
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+              </svg>
+            ),
+            stats: [{ label: t('admin.totalResidentialComplexes') || 'Cəmi komplekslər', value: statistics.residentialComplexes.total, color: 'bg-indigo-500' }],
+            chartData: null,
+            chartType: null,
+          },
+        ]
+      : []),
+    ...(statistics.supportTickets
+      ? [
+          {
+            id: 'supportTickets',
+            title: t('admin.supportTickets'),
+            link: '/support-tickets',
+            icon: (
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+            ),
+            stats: [
+              { label: t('admin.statisticsPage.open'), value: statistics.supportTickets.open, color: 'bg-blue-500' },
+              { label: t('admin.statisticsPage.inProgress'), value: statistics.supportTickets.inProgress, color: 'bg-yellow-500' },
+              { label: t('admin.statisticsPage.resolved'), value: statistics.supportTickets.resolved, color: 'bg-green-500' },
+              { label: t('admin.statisticsPage.closed'), value: statistics.supportTickets.closed, color: 'bg-gray-500' },
+            ],
+            chartData: statistics.supportTickets.byStatus,
+            chartType: 'bar' as const,
+          },
+        ]
+      : []),
+    ...(statistics.transactions
+      ? [
+          {
+            id: 'transactions',
+            title: t('admin.transactions'),
+            link: '/transactions',
+            icon: (
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+            ),
+            stats: [
+              { label: t('admin.statisticsPage.totalTransactions') || 'Cəmi tranzaksiyalar', value: statistics.transactions.total, color: 'bg-indigo-500' },
+              { label: t('admin.statisticsPage.completed'), value: statistics.transactions.completed, color: 'bg-green-500' },
+              { label: `${t('admin.statisticsPage.totalRevenue') || 'Ümumi gəlir'} (AZN)`, value: Math.round(statistics.transactions.totalRevenue), color: 'bg-purple-500' },
+            ],
+            chartData: null,
+            chartType: null,
+          },
+        ]
+      : []),
+    ...(statistics.newsletterSubscribers
+      ? [
+          {
+            id: 'newsletterSubscribers',
+            title: t('admin.newsletterSubscribers'),
+            link: '/newsletter-subscribers',
+            icon: (
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+            ),
+            stats: [{ label: t('admin.statisticsPage.subscribers') || 'Abunəçilər', value: statistics.newsletterSubscribers.total, color: 'bg-indigo-500' }],
+            chartData: null,
+            chartType: null,
+          },
+        ]
+      : []),
+    ...(statistics.packages
+      ? [
+          {
+            id: 'packages',
+            title: t('admin.packages'),
+            link: '/packages',
+            icon: (
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
+            ),
+            stats: [
+              { label: t('admin.statisticsPage.activeSubscriptions') || 'Aktiv abunəliklər', value: statistics.packages.activeSubscriptions, color: 'bg-green-500' },
+              { label: t('admin.statisticsPage.pendingSubscriptions') || 'Gözləyən abunəliklər', value: statistics.packages.pendingSubscriptions, color: 'bg-yellow-500' },
+            ],
+            chartData: null,
+            chartType: null,
+          },
+        ]
+      : []),
+    ...(statistics.promotions
+      ? [
+          {
+            id: 'promotions',
+            title: t('admin.promotions'),
+            link: '/promotions',
+            icon: (
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+              </svg>
+            ),
+            stats: [{ label: t('admin.statisticsPage.activePromotions') || 'Aktiv promosiyalar', value: statistics.promotions.active, color: 'bg-purple-500' }],
+            chartData: null,
+            chartType: null,
+          },
+        ]
+      : []),
+    ...(statistics.trials
+      ? [
+          {
+            id: 'trials',
+            title: t('admin.statisticsPage.trials') || 'Sınaq İdarəetməsi',
+            link: '/trials',
+            icon: (
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            ),
+            stats: [
+              { label: t('admin.statisticsPage.totalTrials') || 'Cəmi sınaqlar', value: statistics.trials.total, color: 'bg-indigo-500' },
+              { label: t('admin.active'), value: statistics.trials.active, color: 'bg-green-500' },
+              { label: t('admin.statisticsPage.expired') || 'Bitmiş', value: statistics.trials.expired, color: 'bg-gray-500' },
+              { label: t('admin.statisticsPage.converted') || 'Çevrilmiş', value: statistics.trials.converted, color: 'bg-purple-500' },
+            ],
+            chartData: null,
+            chartType: null,
+          },
+        ]
+      : []),
+    ...(statistics.locations
+      ? [
+          {
+            id: 'locations',
+            title: t('admin.locations'),
+            link: '/locations',
+            icon: (
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            ),
+            stats: [
+              { label: t('admin.statisticsPage.cities') || 'Şəhərlər', value: statistics.locations.cities, color: 'bg-indigo-500' },
+              { label: t('admin.statisticsPage.districts') || 'Rayonlar', value: statistics.locations.districts, color: 'bg-purple-500' },
+            ],
+            chartData: null,
+            chartType: null,
+          },
+        ]
+      : []),
   ];
 
   // Filter modules based on user permissions
@@ -365,8 +707,9 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {modules.map((module) => (
-        <Card key={module.id}>
+      {modules.map((module) => {
+        const cardContent = (
+          <Card hover={!!module.link}>
           <CardHeader>
             <div className="flex items-center space-x-3">
               <div className="p-3 bg-gradient-to-br from-indigo-50 to-blue-100 rounded-xl text-indigo-600 shadow-sm ring-1 ring-blue-100">
@@ -376,85 +719,83 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
             </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3 mb-6">
-              {module.stats.map((stat, idx) => (
-                <div
-                  key={idx}
-                  className={`flex items-center justify-between p-4 rounded-xl bg-gradient-to-r ${stat.color} bg-opacity-10 border border-${stat.color.replace('bg-', '')}/20 hover:shadow-md transition-all duration-200`}
-                >
-                  <span className="text-sm font-semibold text-gray-700">{stat.label}</span>
-                  <span className={`text-xl font-bold ${stat.color.replace('bg-', 'text-')}`}>
-                    {stat.value.toLocaleString()}
-                  </span>
-                </div>
-              ))}
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-4">
+              {module.stats.map((stat, idx) => {
+                const colorClasses = STAT_COLOR_MAP[stat.color] || STAT_COLOR_MAP['bg-indigo-500'];
+                return (
+                  <div
+                    key={idx}
+                    className={`flex flex-col justify-center p-3 rounded-lg border ${colorClasses.border} bg-gradient-to-br from-white to-gray-50/50`}
+                  >
+                    <span className="text-xs font-medium text-gray-500 truncate">{stat.label}</span>
+                    <span className={`text-lg font-bold ${colorClasses.text} mt-0.5`}>
+                      {stat.value.toLocaleString()}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
 
-            {module.chartData && module.chartType === 'pie' && (
-              <div className="mt-6 pt-6 border-t border-gray-200/50">
-                <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center">
-                  <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full mr-2"></span>
-                  {t('common.status')}
-                </h3>
-                <ResponsiveContainer width="100%" height={200}>
-                  <PieChart>
-                    <Pie
-                      data={module.chartData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ name, percent }) => {
-                        const nameLower = (name ?? '').toLowerCase();
-                        let translatedName = name ?? '';
-                        if (nameLower === 'verified') translatedName = t('admin.verified');
-                        else if (nameLower === 'unverified') translatedName = t('admin.unverified');
-                        else if (nameLower === 'active') translatedName = t('admin.active');
-                        else if (nameLower === 'inactive') translatedName = t('admin.inactive');
-                        else if (nameLower === 'pending') translatedName = t('listings.pending');
-                        else if (nameLower === 'approved' || nameLower === 'published') translatedName = t('listings.approved');
-                        else if (nameLower === 'rejected') translatedName = t('listings.rejected');
-                        return `${translatedName} ${((percent ?? 0) * 100).toFixed(0)}%`;
-                      }}
-                      outerRadius={80}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {module.chartData.map((entry: any, index: number) => (
-                        <Cell key={`cell-${index}`} fill={entry.color || '#8884d8'} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
             {module.chartData && module.chartType === 'bar' && (
-              <div className="mt-6 pt-6 border-t border-gray-200/50">
-                <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center">
-                  <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full mr-2"></span>
-                  {t('common.actions')}
+              <div className="mt-4 pt-4 border-t border-gray-200/50 flex flex-col items-center w-full">
+                {module.chartData.length === 0 ? (
+                  <EmptyState title={t('common.noData')} size="sm" />
+                ) : (
+                <>
+                <h3 id={`chart-title-${module.id}`} className="text-sm font-semibold text-gray-700 mb-3 w-full flex items-center">
+                  <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full mr-2" aria-hidden />
+                  {module.id === 'auditLogs' ? t('common.actions') : t('common.status')}
                 </h3>
-                <ResponsiveContainer width="100%" height={200}>
-                  <BarChart data={module.chartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="value" fill="#3B82F6" />
-                  </BarChart>
-                </ResponsiveContainer>
+                <div
+                  className="w-full min-w-0 overflow-x-auto overflow-y-hidden"
+                  style={{ minHeight: 240 }}
+                  role="img"
+                  aria-label={`${module.title}: ${module.chartData.map((e: { name: string; value: number }) => `${translateStatus(e.name, t)} ${e.value}`).join(', ')}`}
+                >
+                  <ResponsiveContainer width="100%" height={240} minHeight={200}>
+                    <BarChart data={module.chartData} layout="vertical" margin={CHART_MARGIN}>
+                      <CartesianGrid strokeDasharray="3 3" horizontal vertical={false} stroke="#e5e7eb" />
+                      <XAxis type="number" tick={{ fontSize: 11 }} tickFormatter={(v) => v.toLocaleString()} width={48} />
+                      <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 11 }} interval={0} tickFormatter={(v) => translateStatus(v, t)} />
+                      <Tooltip
+                        cursor={{ fill: 'rgba(59, 130, 246, 0.08)' }}
+                        formatter={(value: number | undefined) => [(value ?? 0).toLocaleString(), '']}
+                        contentStyle={TOOLTIP_STYLE}
+                        labelFormatter={(name) => translateStatus(name, t)}
+                      />
+                      <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={28} isAnimationActive>
+                        {module.chartData.map((entry: any, index: number) => (
+                          <Cell key={`cell-${index}`} fill={(entry as { color?: string }).color || '#3b82f6'} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                </>
+                )}
               </div>
             )}
           </CardContent>
         </Card>
-      ))}
+        );
+        return (
+          <div key={module.id}>
+            {module.link ? (
+              <Link to={module.link} className="block">
+                {cardContent}
+              </Link>
+            ) : (
+              cardContent
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 // Trends View Component
-function TrendsView({ statistics: _statistics, advancedStats, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; t: any }) {
+function TrendsView({ advancedStats, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; t: any }) {
   return (
     <div className="space-y-6">
       {advancedStats ? (
@@ -463,20 +804,22 @@ function TrendsView({ statistics: _statistics, advancedStats, t }: { statistics:
             <CardHeader>
               <CardTitle>{t('admin.statisticsPage.listingsTrend')}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={advancedStats.listings.trends}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="value" stroke="#3B82F6" strokeWidth={2} name={t('admin.statisticsPage.current')} />
+            <CardContent className="flex flex-col items-center">
+              <div className="w-full max-w-full min-w-0" role="img" aria-label={t('admin.statisticsPage.listingsTrend')}>
+                <ResponsiveContainer width="100%" height={300} minHeight={250}>
+                  <LineChart data={advancedStats.listings.trends} margin={CHART_MARGIN}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                  <XAxis dataKey="date" tickFormatter={formatChartDate} tick={{ fontSize: 11 }} />
+                  <YAxis width={48} tickFormatter={(v) => (v != null ? v.toLocaleString() : '')} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(v: number | undefined) => (v != null ? v.toLocaleString() : '')} labelFormatter={formatChartDate} contentStyle={TOOLTIP_STYLE} />
+                  <Legend wrapperStyle={{ paddingTop: 8 }} />
+                  <Line type="monotone" dataKey="value" stroke="#3B82F6" strokeWidth={2} name={t('admin.statisticsPage.current')} dot={{ r: 3 }} />
                   {advancedStats.listings.trends[0]?.previousValue !== undefined && (
-                    <Line type="monotone" dataKey="previousValue" stroke="#94A3B8" strokeWidth={2} strokeDasharray="5 5" name={t('admin.statisticsPage.previous')} />
+                    <Line type="monotone" dataKey="previousValue" stroke="#94A3B8" strokeWidth={2} strokeDasharray="5 5" name={t('admin.statisticsPage.previous')} dot={{ r: 3 }} />
                   )}
                 </LineChart>
-              </ResponsiveContainer>
+                </ResponsiveContainer>
+              </div>
             </CardContent>
           </Card>
 
@@ -484,17 +827,19 @@ function TrendsView({ statistics: _statistics, advancedStats, t }: { statistics:
             <CardHeader>
               <CardTitle>{t('admin.statisticsPage.usersTrend')}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={advancedStats.users.trends}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
+            <CardContent className="flex flex-col items-center">
+              <div className="w-full max-w-full min-w-0" role="img" aria-label={t('admin.statisticsPage.usersTrend')}>
+                <ResponsiveContainer width="100%" height={300} minHeight={250}>
+                  <LineChart data={advancedStats.users.trends} margin={CHART_MARGIN}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                  <XAxis dataKey="date" tickFormatter={formatChartDate} tick={{ fontSize: 11 }} />
+                  <YAxis width={48} tickFormatter={(v) => (v != null ? v.toLocaleString() : '')} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(v: number | undefined) => (v != null ? v.toLocaleString() : '')} labelFormatter={formatChartDate} contentStyle={TOOLTIP_STYLE} />
+                  <Legend wrapperStyle={{ paddingTop: 8 }} />
                   <Line type="monotone" dataKey="value" stroke="#10B981" strokeWidth={2} name={t('admin.statisticsPage.current')} />
                 </LineChart>
-              </ResponsiveContainer>
+                </ResponsiveContainer>
+              </div>
             </CardContent>
           </Card>
 
@@ -502,17 +847,19 @@ function TrendsView({ statistics: _statistics, advancedStats, t }: { statistics:
             <CardHeader>
               <CardTitle>{t('admin.statisticsPage.revenueTrend')}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={advancedStats.financial.revenue}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
+            <CardContent className="flex flex-col items-center">
+              <div className="w-full max-w-full min-w-0" role="img" aria-label={t('admin.statisticsPage.revenueTrend')}>
+                <ResponsiveContainer width="100%" height={300} minHeight={250}>
+                  <LineChart data={advancedStats.financial.revenue} margin={CHART_MARGIN}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                  <XAxis dataKey="date" tickFormatter={formatChartDate} tick={{ fontSize: 11 }} />
+                  <YAxis width={50} tickFormatter={(v) => (v != null ? v.toLocaleString() : '')} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(v: number | undefined) => (v != null ? `${v.toLocaleString()} AZN` : '')} labelFormatter={formatChartDate} contentStyle={TOOLTIP_STYLE} />
+                  <Legend wrapperStyle={{ paddingTop: 8 }} />
                   <Line type="monotone" dataKey="value" stroke="#8B5CF6" strokeWidth={2} name={t('admin.statisticsPage.revenue')} />
                 </LineChart>
-              </ResponsiveContainer>
+                </ResponsiveContainer>
+              </div>
             </CardContent>
           </Card>
         </>
@@ -530,7 +877,7 @@ function TrendsView({ statistics: _statistics, advancedStats, t }: { statistics:
 }
 
 // Comparison View Component
-function ComparisonView({ statistics: _statistics, advancedStats, dateRange, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; dateRange: { startDate: string; endDate: string }; t: any }) {
+function ComparisonView({ advancedStats, advancedStatsLoading, dateRange, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; advancedStatsLoading: boolean; dateRange: { startDate: string; endDate: string }; t: any }) {
   // Calculate previous period dates
   const startDate = new Date(dateRange.startDate);
   const endDate = new Date(dateRange.endDate);
@@ -540,10 +887,42 @@ function ComparisonView({ statistics: _statistics, advancedStats, dateRange, t }
   const previousEndDate = new Date(startDate);
   previousEndDate.setDate(previousEndDate.getDate() - 1);
 
+  if (advancedStatsLoading && !advancedStats) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {[1, 2, 3].map((i) => (
+          <Card key={i}>
+            <CardHeader>
+              <Skeleton variant="text" width="60%" height={24} />
+            </CardHeader>
+            <CardContent>
+              <Skeleton variant="text" width="100%" height={20} className="mb-3" />
+              <Skeleton variant="text" width="100%" height={20} className="mb-3" />
+              <Skeleton variant="text" width="100%" height={20} />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  if (!advancedStats) {
+    return (
+      <Card>
+        <CardContent>
+          <EmptyState
+            title={t('common.noData')}
+            description={t('admin.statisticsPage.noComparisonData')}
+            size="md"
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {advancedStats && (
-        <>
+      <>
           <Card>
             <CardHeader>
               <CardTitle>{t('admin.statisticsPage.listingsComparison')}</CardTitle>
@@ -621,8 +1000,7 @@ function ComparisonView({ statistics: _statistics, advancedStats, dateRange, t }
               </div>
             </CardContent>
           </Card>
-        </>
-      )}
+      </>
     </div>
   );
 }
@@ -649,16 +1027,25 @@ function AnalyticsView({ advancedStats, t }: { advancedStats: AdvancedStatistics
           <CardTitle>{t('admin.statisticsPage.popularListings')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {advancedStats.listings.popularListings.map((listing) => (
-              <div key={listing.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex-1">
-                  <p className="font-medium text-gray-900">{listing.title}</p>
-                  <p className="text-sm text-gray-500">{t('admin.statisticsPage.views')}: {listing.views} | {t('admin.statisticsPage.clicks')}: {listing.clicks}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+          {advancedStats.listings.popularListings.length > 0 ? (
+            <div className="space-y-3">
+              {advancedStats.listings.popularListings.map((listing) => (
+                <Link key={listing.id} to={`/listings/${listing.id}`} className="block">
+                  <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                    <div className="flex-1">
+                      <p className="font-medium text-gray-900">{listing.title}</p>
+                      <p className="text-sm text-gray-500">{t('admin.statisticsPage.views')}: {listing.views.toLocaleString()} | {t('admin.statisticsPage.clicks')}: {listing.clicks.toLocaleString()}</p>
+                    </div>
+                    <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title={t('admin.statisticsPage.noPopularListings')} size="sm" />
+          )}
         </CardContent>
       </Card>
 
@@ -690,18 +1077,24 @@ function AnalyticsView({ advancedStats, t }: { advancedStats: AdvancedStatistics
         <CardHeader>
           <CardTitle>{t('admin.statisticsPage.paymentMethods')}</CardTitle>
         </CardHeader>
-        <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={advancedStats.financial.paymentMethods}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="method" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="count" fill="#3B82F6" name={t('admin.statisticsPage.count')} />
-              <Bar dataKey="amount" fill="#10B981" name={t('admin.statisticsPage.amount')} />
-            </BarChart>
-          </ResponsiveContainer>
+        <CardContent className="flex flex-col items-center">
+          {advancedStats.financial.paymentMethods?.length > 0 ? (
+            <div className="w-full max-w-full min-w-0 overflow-x-auto" role="img" aria-label={t('admin.statisticsPage.paymentMethods')}>
+              <ResponsiveContainer width="100%" height={300} minHeight={250}>
+                <BarChart data={advancedStats.financial.paymentMethods} margin={{ ...CHART_MARGIN, bottom: 60 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                  <XAxis dataKey="method" angle={-25} textAnchor="end" height={60} tick={{ fontSize: 11 }} interval={0} />
+                  <YAxis width={50} tickFormatter={(v) => (v != null ? v.toLocaleString() : '')} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(v: number | undefined, name?: string) => [name === 'amount' && v != null ? `${v.toLocaleString()} AZN` : (v != null ? v.toLocaleString() : ''), name ?? '']} contentStyle={TOOLTIP_STYLE} />
+                  <Legend wrapperStyle={{ paddingTop: 8 }} />
+                  <Bar dataKey="count" fill="#3B82F6" radius={[4, 4, 0, 0]} name={t('admin.statisticsPage.count')} />
+                  <Bar dataKey="amount" fill="#10B981" radius={[4, 4, 0, 0]} name={t('admin.statisticsPage.amount')} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <EmptyState title={t('admin.statisticsPage.noPaymentMethods')} size="sm" />
+          )}
         </CardContent>
       </Card>
     </div>

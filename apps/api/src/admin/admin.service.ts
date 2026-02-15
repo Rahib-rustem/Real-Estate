@@ -16,14 +16,24 @@ import {
   Refund,
   Agency,
   Media,
+  BusinessApplication,
+  NewsletterSubscriber,
+  ResidentialComplex,
+  SupportTicket,
+  City,
+  District,
+  UserPackage,
 } from '@apartments/database';
-import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse, TransactionStatus, ValidationSeverity } from '@apartments/shared';
+import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse, TransactionStatus, ValidationSeverity, PromotionStatus } from '@apartments/shared';
+import { BusinessApplicationStatus, TicketStatus, UserPackageStatus } from '@apartments/database';
 import * as bcrypt from 'bcrypt';
 import { ListingExpirationService } from '../listings/services/listing-expiration.service';
 import { ListingsService } from '../listings/listings.service';
 import { NotificationService } from '../notifications/notification.service';
 import { AdminNotificationService } from '../notifications/admin-notification.service';
 import { NotificationGateway } from '../notifications/notification.gateway';
+import { SupportTicketsAdminService } from './services/support-tickets-admin.service';
+import { TrialsAdminService } from './services/trials-admin.service';
 
 @Injectable()
 export class AdminService {
@@ -58,6 +68,22 @@ export class AdminService {
     private agenciesRepository: Repository<Agency>,
     @InjectRepository(Media)
     private mediaRepository: Repository<Media>,
+    @InjectRepository(BusinessApplication)
+    private businessApplicationRepository: Repository<BusinessApplication>,
+    @InjectRepository(NewsletterSubscriber)
+    private newsletterSubscriberRepository: Repository<NewsletterSubscriber>,
+    @InjectRepository(ResidentialComplex)
+    private residentialComplexRepository: Repository<ResidentialComplex>,
+    @InjectRepository(SupportTicket)
+    private supportTicketRepository: Repository<SupportTicket>,
+    @InjectRepository(City)
+    private cityRepository: Repository<City>,
+    @InjectRepository(District)
+    private districtRepository: Repository<District>,
+    @InjectRepository(UserPackage)
+    private userPackageRepository: Repository<UserPackage>,
+    private readonly supportTicketsAdminService: SupportTicketsAdminService,
+    private readonly trialsAdminService: TrialsAdminService,
     private readonly listingExpirationService: ListingExpirationService,
     private readonly notificationService: NotificationService,
     private readonly adminNotificationService: AdminNotificationService,
@@ -1615,6 +1641,55 @@ export class AdminService {
         value: parseInt(item.count, 10),
       }));
 
+      // Business Applications Statistics
+      const [businessAppsPending, businessAppsApproved, businessAppsRejected] = await Promise.all([
+        this.businessApplicationRepository.count({ where: { status: BusinessApplicationStatus.PENDING } }),
+        this.businessApplicationRepository.count({ where: { status: BusinessApplicationStatus.APPROVED } }),
+        this.businessApplicationRepository.count({ where: { status: BusinessApplicationStatus.REJECTED } }),
+      ]);
+
+      // Residential Complexes Statistics
+      const totalResidentialComplexes = await this.residentialComplexRepository.count();
+
+      // Support Tickets Statistics (via service for consistency)
+      const ticketStats = await this.supportTicketsAdminService.getTicketStatistics();
+
+      // Transactions Statistics
+      const [transactionsTotal, transactionsCompleted, transactionsRevenue] = await Promise.all([
+        this.transactionRepository.count(),
+        this.transactionRepository.count({ where: { status: TransactionStatus.COMPLETED } }),
+        this.transactionRepository
+          .createQueryBuilder('t')
+          .select('COALESCE(SUM(t.amount), 0)', 'total')
+          .where('t.status = :status', { status: TransactionStatus.COMPLETED })
+          .getRawOne(),
+      ]);
+      const totalRevenue = parseFloat(transactionsRevenue?.total ?? '0');
+
+      // Newsletter Subscribers
+      const newsletterSubscribersTotal = await this.newsletterSubscriberRepository.count();
+
+      // User Packages (Subscriptions) Statistics
+      const [userPackagesActive, userPackagesPending] = await Promise.all([
+        this.userPackageRepository.count({ where: { status: UserPackageStatus.ACTIVE } }),
+        this.userPackageRepository.count({ where: { status: UserPackageStatus.PENDING } }),
+      ]);
+
+      // Promotions Statistics
+      const now = new Date();
+      const activePromotions = await this.promotionRepository.count({
+        where: { status: PromotionStatus.ACTIVE },
+      });
+
+      // Trials Statistics (via service)
+      const trialStats = await this.trialsAdminService.getTrialStats();
+
+      // Locations Statistics
+      const [citiesTotal, districtsTotal] = await Promise.all([
+        this.cityRepository.count(),
+        this.districtRepository.count(),
+      ]);
+
       return {
         listings: {
           total: totalListings,
@@ -1647,6 +1722,58 @@ export class AdminService {
         auditLogs: {
           recent30Days: recentAuditLogs,
           byAction: auditLogsByActionChart,
+        },
+        businessApplications: {
+          total: businessAppsPending + businessAppsApproved + businessAppsRejected,
+          pending: businessAppsPending,
+          approved: businessAppsApproved,
+          rejected: businessAppsRejected,
+          byStatus: [
+            { name: 'Pending', value: businessAppsPending, color: '#F59E0B' },
+            { name: 'Approved', value: businessAppsApproved, color: '#10B981' },
+            { name: 'Rejected', value: businessAppsRejected, color: '#EF4444' },
+          ],
+        },
+        residentialComplexes: {
+          total: totalResidentialComplexes,
+        },
+        supportTickets: {
+          total: ticketStats.total,
+          open: ticketStats.open,
+          inProgress: ticketStats.inProgress,
+          resolved: ticketStats.resolved,
+          closed: ticketStats.closed,
+          byStatus: [
+            { name: 'Open', value: ticketStats.open, color: '#3B82F6' },
+            { name: 'In Progress', value: ticketStats.inProgress, color: '#F59E0B' },
+            { name: 'Resolved', value: ticketStats.resolved, color: '#10B981' },
+            { name: 'Closed', value: ticketStats.closed, color: '#6B7280' },
+          ],
+        },
+        transactions: {
+          total: transactionsTotal,
+          completed: transactionsCompleted,
+          totalRevenue: totalRevenue,
+        },
+        newsletterSubscribers: {
+          total: newsletterSubscribersTotal,
+        },
+        packages: {
+          activeSubscriptions: userPackagesActive,
+          pendingSubscriptions: userPackagesPending,
+        },
+        promotions: {
+          active: activePromotions,
+        },
+        trials: {
+          total: trialStats.totalTrials,
+          active: trialStats.activeTrials,
+          expired: trialStats.expiredTrials,
+          converted: trialStats.convertedTrials,
+        },
+        locations: {
+          cities: citiesTotal,
+          districts: districtsTotal,
         },
       };
     } catch (error: any) {

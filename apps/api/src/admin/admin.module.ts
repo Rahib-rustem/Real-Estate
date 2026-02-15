@@ -42,6 +42,10 @@ import {
   TaxonomyItem,
   PersonalAccountTransaction,
   PaymentWebhookEvent,
+  BusinessApplication,
+  NewsletterSubscriber,
+  City,
+  District,
 } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
 import { NotificationModule } from '../notifications/notification.module';
@@ -112,6 +116,10 @@ import { TrialsAdminService } from './services/trials-admin.service';
       PaymentWebhookEvent,
       ResidentialComplex,
       UserPackage,
+      BusinessApplication,
+      NewsletterSubscriber,
+      City,
+      District,
     ]),
     forwardRef(() => ListingsModule),
     NotificationModule,

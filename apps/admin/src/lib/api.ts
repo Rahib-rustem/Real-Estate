@@ -882,6 +882,49 @@ export interface Statistics {
     recent30Days: number;
     byAction: Array<{ name: string; value: number }>;
   };
+  businessApplications?: {
+    total: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+    byStatus: Array<{ name: string; value: number; color: string }>;
+  };
+  residentialComplexes?: {
+    total: number;
+  };
+  supportTickets?: {
+    total: number;
+    open: number;
+    inProgress: number;
+    resolved: number;
+    closed: number;
+    byStatus: Array<{ name: string; value: number; color: string }>;
+  };
+  transactions?: {
+    total: number;
+    completed: number;
+    totalRevenue: number;
+  };
+  newsletterSubscribers?: {
+    total: number;
+  };
+  packages?: {
+    activeSubscriptions: number;
+    pendingSubscriptions: number;
+  };
+  promotions?: {
+    active: number;
+  };
+  trials?: {
+    total: number;
+    active: number;
+    expired: number;
+    converted: number;
+  };
+  locations?: {
+    cities: number;
+    districts: number;
+  };
 }
 
 export async function getStatistics(startDate?: string, endDate?: string): Promise<Statistics> {
