@@ -2033,6 +2033,13 @@ export class AdminService {
     return Buffer.from(csvContent, 'utf-8');
   }
 
+  // Lightweight pending count for sidebar badges
+  async getPendingListingsCount(): Promise<number> {
+    return this.listingsRepository.count({
+      where: { status: ListingStatus.PENDING },
+    });
+  }
+
   // Enhanced Moderation Queue with Validation Results
   async getModerationQueueEnhanced(
     status?: ListingStatus,

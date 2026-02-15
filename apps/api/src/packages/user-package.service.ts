@@ -335,6 +335,15 @@ export class UserPackageService {
   }
 
   /**
+   * Get count of pending user packages (admin) - subscriptions awaiting activation
+   */
+  async getPendingUserPackagesCount(): Promise<number> {
+    return this.userPackageRepository.count({
+      where: { status: UserPackageStatus.PENDING },
+    });
+  }
+
+  /**
    * Get all user packages (admin)
    */
   async findAllUserPackages(

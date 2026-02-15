@@ -56,6 +56,14 @@ export class AdminController {
     return this.adminService.getAdminUserWithRole(user.id);
   }
 
+  @Get('moderation-queue/pending-count')
+  @UseGuards(AdminGuard, PermissionGuard)
+  @RequirePermission('moderation_queue.read')
+  @ApiOperation({ summary: 'Get pending listings count (lightweight)' })
+  async getPendingListingsCount() {
+    return { count: await this.adminService.getPendingListingsCount() };
+  }
+
   @Get('moderation-queue')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('moderation_queue.read')

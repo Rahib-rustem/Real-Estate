@@ -59,6 +59,12 @@ export class AdminPackagesController {
     return { message: 'Packages initialized successfully' };
   }
 
+  @Get('user-packages/pending-count')
+  @ApiOperation({ summary: 'Get pending user packages count (admin)' })
+  async getPendingUserPackagesCount() {
+    return { count: await this.userPackageService.getPendingUserPackagesCount() };
+  }
+
   @Get('user-packages')
   @ApiOperation({ summary: 'Get all user package subscriptions (admin)' })
   async getAllUserPackages(

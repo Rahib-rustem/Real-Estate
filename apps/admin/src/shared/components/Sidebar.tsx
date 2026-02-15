@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { usePendingCount } from '../hooks/usePendingCount';
+import { useSidebarPendingCounts } from '../hooks/useSidebarPendingCounts';
 import { usePermissions } from '../hooks/usePermissions';
 import { useI18n } from '../contexts/I18nContext';
 import { Button } from './Button';
@@ -23,12 +23,27 @@ interface MenuItem {
 export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
   const location = useLocation();
   const { isSuperAdmin } = useAuth();
-  const { count: pendingCount } = usePendingCount();
+  const { counts: pendingCounts } = useSidebarPendingCounts();
   const { hasPermission, permissions, loading: permissionsLoading } = usePermissions();
   const { t } = useI18n();
 
   const isActive = (path: string) => {
     return location.pathname === path;
+  };
+
+  const getPendingCountForPath = (path: string): number => {
+    switch (path) {
+      case '/moderation-queue':
+        return pendingCounts.moderationQueue;
+      case '/business-applications':
+        return pendingCounts.businessApplications;
+      case '/support-tickets':
+        return pendingCounts.supportTickets;
+      case '/packages':
+        return pendingCounts.packageSubscriptions;
+      default:
+        return 0;
+    }
   };
 
   const menuItems: MenuItem[] = [
@@ -646,6 +661,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
             ) : (
               visibleMenuItems.map((item) => {
                 const active = isActive(item.path);
+                const pendingCount = getPendingCountForPath(item.path);
                 return (
                   <Link
                     key={item.path}
@@ -665,7 +681,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
                       {item.icon}
                     </span>
                     <span className="flex-1 font-medium text-sm">{item.label}</span>
-                    {item.path === '/moderation-queue' && pendingCount > 0 && (
+                    {pendingCount > 0 && (
                       <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold rounded-full px-2.5 py-1 min-w-[26px] text-center shadow-lg ring-2 ${
                         active
                           ? 'bg-white/20 text-white ring-white/30'

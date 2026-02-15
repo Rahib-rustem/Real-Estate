@@ -320,8 +320,8 @@ export async function getModerationQueue(
 
 export async function getPendingListingsCount(): Promise<number> {
   try {
-    const response = await getModerationQueue(ListingStatus.PENDING, 1, 1);
-    return response.total || 0;
+    const response = await cachedGet<{ count: number }>('/admin/moderation-queue/pending-count');
+    return response.data?.count ?? 0;
   } catch (error) {
     if (typeof import.meta !== 'undefined' && import.meta.env?.DEV) {
       console.error('Error fetching pending listings count:', error);
@@ -338,6 +338,7 @@ export async function approveListing(
   invalidateCache('/listings');
   invalidateCache('/admin/moderation-queue');
   invalidateCache('/admin/moderation-stats');
+  invalidateCache('/admin/moderation-queue/pending-count');
   return response.data;
 }
 
@@ -349,6 +350,7 @@ export async function rejectListing(
   invalidateCache('/listings');
   invalidateCache('/admin/moderation-queue');
   invalidateCache('/admin/moderation-stats');
+  invalidateCache('/admin/moderation-queue/pending-count');
   return response.data;
 }
 
@@ -637,6 +639,24 @@ export async function getBusinessApplication(id: string): Promise<BusinessApplic
 export async function getBusinessApplicationsPendingCount(): Promise<number> {
   const response = await api.get('/admin/business-applications/pending-count');
   return response.data.count;
+}
+
+export async function getSupportTicketsPendingCount(): Promise<number> {
+  try {
+    const stats = await cachedGet<TicketStatistics>('/admin/support-tickets/statistics');
+    return (stats.data?.open ?? 0) + (stats.data?.inProgress ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+export async function getPendingUserPackagesCount(): Promise<number> {
+  try {
+    const response = await cachedGet<{ count: number }>('/admin/packages/user-packages/pending-count');
+    return response.data?.count ?? 0;
+  } catch {
+    return 0;
+  }
 }
 
 export async function approveBusinessApplication(id: string, adminNotes?: string): Promise<BusinessApplication> {
