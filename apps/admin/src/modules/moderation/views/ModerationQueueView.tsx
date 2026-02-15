@@ -14,7 +14,7 @@ export function ModerationQueueView() {
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>('all');
+  const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>(ListingStatus.PENDING);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const { hasPermission } = usePermissions();
   const { showToast } = useToast();
