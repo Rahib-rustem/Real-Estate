@@ -31,9 +31,17 @@ type UserPackage = api.UserPackage;
 const PACKAGE_TYPES = [
   { value: 'residential_complex', label: 'Yaşayış kompleksi' },
   { value: 'agency', label: 'Agentlik' },
+  { value: 'individual_agent', label: 'Fərdi paket' },
+];
+
+const PACKAGE_TYPE_TABS = [
+  { id: 'residential_complex', label: 'Yaşayış kompleksi' },
+  { id: 'agency', label: 'Agentlik' },
+  { id: 'individual_agent', label: 'Fərdi paket' },
 ];
 
 const PACKAGE_TIERS = [
+  { value: 'trial', label: 'TRIAL (Sınaq)' },
   { value: 'basic', label: 'BASIC' },
   { value: 'silver', label: 'SILVER' },
   { value: 'gold', label: 'GOLD' },
@@ -41,6 +49,7 @@ const PACKAGE_TIERS = [
 ];
 
 const DURATION_OPTIONS = [
+  { value: 10, label: '10 gün' },
   { value: 30, label: '30 gün' },
   { value: 60, label: '60 gün' },
   { value: 90, label: '90 gün' },
@@ -61,7 +70,8 @@ export function PackagesView() {
   const [userPackages, setUserPackages] = useState<UserPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filterType, setFilterType] = useState<'all' | 'residential_complex' | 'agency'>('all');
+  const [packageTypeTab, setPackageTypeTab] = useState<'residential_complex' | 'agency' | 'individual_agent'>('residential_complex');
+  const [subscriptionTypeTab, setSubscriptionTypeTab] = useState<'residential_complex' | 'agency' | 'individual_agent'>('residential_complex');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingPackage, setEditingPackage] = useState<Package | null>(null);
   const [saving, setSaving] = useState(false);
@@ -108,19 +118,23 @@ export function PackagesView() {
   }
 
   const filteredPackages = useMemo(() => {
-    if (filterType === 'all') return packages;
-    return packages.filter((p) => p.type === filterType);
-  }, [packages, filterType]);
+    return packages.filter((p) => p.type === packageTypeTab);
+  }, [packages, packageTypeTab]);
+
+  const filteredUserPackages = useMemo(() => {
+    return userPackages.filter((up) => up.entityType === subscriptionTypeTab);
+  }, [userPackages, subscriptionTypeTab]);
 
   const handleCreate = () => {
+    const isIndividualAgent = packageTypeTab === 'individual_agent';
     setFormData({
-      type: 'agency',
+      type: packageTypeTab,
       tier: 'basic',
       name: '',
       nameAz: '',
       price: 0,
       durationDays: 30,
-      serviceBalance: 0,
+      serviceBalance: isIndividualAgent ? 0 : 0,
       listingBalance: undefined,
       discountPercent: 0,
       features: [],
@@ -223,30 +237,34 @@ export function PackagesView() {
       {
         key: 'type',
         label: 'Növ',
-        render: (_, pkg) => (
-          <Badge variant={pkg.type === 'agency' ? 'primary' : 'info'}>
-            {pkg.type === 'agency' ? 'Agentlik' : 'Yaşayış kompleksi'}
-          </Badge>
-        ),
+        render: (_, pkg) => {
+          const labels: Record<string, string> = {
+            agency: 'Agentlik',
+            residential_complex: 'Yaşayış kompleksi',
+            individual_agent: 'Fərdi paket',
+          };
+          return <span className="text-sm text-gray-700">{labels[pkg.type] || pkg.type}</span>;
+        },
       },
       {
         key: 'tier',
         label: 'Səviyyə',
         render: (_, pkg) => {
           const colors: Record<string, 'gray' | 'info' | 'warning' | 'success'> = {
+            trial: 'info',
             basic: 'gray',
             silver: 'info',
             gold: 'warning',
             platinum: 'success',
           };
-          return <Badge variant={colors[pkg.tier]}>{pkg.tier.toUpperCase()}</Badge>;
+          return <Badge variant={colors[pkg.tier] || 'gray'}>{pkg.tier.toUpperCase()}</Badge>;
         },
       },
       {
         key: 'name',
         label: 'Ad',
         render: (_, pkg) => (
-          <div>
+          <div className="text-gray-900">
             <div className="font-medium">{pkg.nameAz}</div>
             <div className="text-sm text-gray-500">{pkg.name}</div>
           </div>
@@ -333,23 +351,33 @@ export function PackagesView() {
       {
         key: 'user',
         label: 'İstifadəçi',
-        render: (_, up) => up.user?.profileData?.firstName || up.userId,
+        render: (_, up) => {
+          const u = up.user as { profileData?: { firstName?: string; lastName?: string }; mobileNumber?: string } | undefined;
+          if (!u) return up.userId;
+          const name = [u.profileData?.firstName, u.profileData?.lastName].filter(Boolean).join(' ');
+          return name || u.mobileNumber || up.userId;
+        },
       },
       {
         key: 'entityType',
         label: 'Növ',
-        render: (_, up) => (
-          <Badge variant={up.entityType === 'agency' ? 'primary' : 'info'}>
-            {up.entityType === 'agency' ? 'Agentlik' : 'Yaşayış kompleksi'}
-          </Badge>
-        ),
+        render: (_, up) => {
+          const labels: Record<string, string> = {
+            agency: 'Agentlik',
+            residential_complex: 'Yaşayış kompleksi',
+            individual_agent: 'Fərdi paket',
+          };
+          return <span className="text-sm text-gray-700">{labels[up.entityType] || up.entityType}</span>;
+        },
       },
       {
         key: 'package',
         label: 'Paket',
         render: (_, up) =>
           up.package ? (
-            <Badge variant="info">{up.package.tier.toUpperCase()}</Badge>
+            <span className="text-sm text-gray-700">
+              {up.package.nameAz || up.package.name || up.package.tier?.toUpperCase() || '-'}
+            </span>
           ) : (
             '-'
           ),
@@ -425,7 +453,7 @@ export function PackagesView() {
     <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title="Paketlər"
-        description="Agentlik və yaşayış kompleksi paketlərini idarə edin"
+        description="Yaşayış kompleksi, Agentlik və Fərdi paketləri idarə edin"
         action={{
           label: 'Yeni paket',
           onClick: handleCreate,
@@ -459,15 +487,11 @@ export function PackagesView() {
 
       {activeTab === 'packages' && (
         <Card padding="none">
-          <div className="p-4 border-b flex gap-4 items-center">
-            <Select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value as any)}
-              options={[
-                { value: 'all', label: 'Hamısı' },
-                ...PACKAGE_TYPES,
-              ]}
-              className="w-48"
+          <div className="p-4 border-b space-y-4">
+            <Tabs
+              activeTab={packageTypeTab}
+              onChange={(id) => setPackageTypeTab(id as typeof packageTypeTab)}
+              tabs={PACKAGE_TYPE_TABS}
             />
             <div className="text-sm text-gray-500">
               Cəmi: {filteredPackages.length} paket
@@ -484,7 +508,7 @@ export function PackagesView() {
               filterable
               searchable
               enableSavedViews
-              viewStorageKey="admin-packages"
+              viewStorageKey={`admin-packages-${packageTypeTab}`}
             />
           </CardContent>
         </Card>
@@ -492,10 +516,20 @@ export function PackagesView() {
 
       {activeTab === 'subscriptions' && (
         <Card padding="none">
+          <div className="p-4 border-b space-y-4">
+            <Tabs
+              activeTab={subscriptionTypeTab}
+              onChange={(id) => setSubscriptionTypeTab(id as typeof subscriptionTypeTab)}
+              tabs={PACKAGE_TYPE_TABS}
+            />
+            <div className="text-sm text-gray-500">
+              Cəmi: {filteredUserPackages.length} abunəlik
+            </div>
+          </div>
           <CardContent>
             <DataTable
               columns={userPackageColumns}
-              data={userPackages}
+              data={filteredUserPackages}
               loading={loading}
               error={error}
               onRetry={loadData}
@@ -503,7 +537,7 @@ export function PackagesView() {
               filterable
               searchable
               enableSavedViews
-              viewStorageKey="admin-subscriptions"
+              viewStorageKey={`admin-subscriptions-${subscriptionTypeTab}`}
             />
           </CardContent>
         </Card>
@@ -523,9 +557,14 @@ export function PackagesView() {
             <Select
               label="Növ"
               value={formData.type}
-              onChange={(e) =>
-                setFormData({ ...formData, type: e.target.value as any })
-              }
+              onChange={(e) => {
+                const newType = e.target.value as api.CreatePackageDto['type'];
+                setFormData({
+                  ...formData,
+                  type: newType,
+                  serviceBalance: newType === 'individual_agent' ? 0 : formData.serviceBalance,
+                });
+              }}
               options={PACKAGE_TYPES}
               disabled={!!editingPackage}
             />
@@ -535,7 +574,11 @@ export function PackagesView() {
               onChange={(e) =>
                 setFormData({ ...formData, tier: e.target.value as any })
               }
-              options={PACKAGE_TIERS}
+              options={
+                formData.type === 'individual_agent'
+                  ? PACKAGE_TIERS
+                  : PACKAGE_TIERS.filter((t) => t.value !== 'trial')
+              }
               disabled={!!editingPackage}
             />
           </div>
@@ -592,18 +635,20 @@ export function PackagesView() {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <Input
-              label="Xidmət balansı (AZN)"
-              type="number"
-              value={formData.serviceBalance}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  serviceBalance: parseFloat(e.target.value) || 0,
-                })
-              }
-            />
-            {formData.type === 'agency' && (
+            {formData.type !== 'individual_agent' && (
+              <Input
+                label="Xidmət balansı (AZN)"
+                type="number"
+                value={formData.serviceBalance}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    serviceBalance: parseFloat(e.target.value) || 0,
+                  })
+                }
+              />
+            )}
+            {(formData.type === 'agency' || formData.type === 'individual_agent') && (
               <Input
                 label="Elan limiti"
                 type="number"

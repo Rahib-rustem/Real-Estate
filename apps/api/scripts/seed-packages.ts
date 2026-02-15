@@ -15,7 +15,7 @@ const PACKAGE_DEFINITIONS = {
     {
       tier: PackageTier.BASIC,
       name: 'Basic Package',
-      nameAz: 'Əsas Paket',
+      nameAz: 'Sadə paket',
       price: 600,
       durationDays: 30,
       serviceBalance: 300,
@@ -28,7 +28,7 @@ const PACKAGE_DEFINITIONS = {
         'Personal support service',
       ],
       description: 'Basic package for residential complexes',
-      descriptionAz: 'Yaşayış kompleksləri üçün əsas paket',
+      descriptionAz: 'Yaşayış kompleksləri üçün sadə paket',
     },
     {
       tier: PackageTier.SILVER,
@@ -92,7 +92,7 @@ const PACKAGE_DEFINITIONS = {
     {
       tier: PackageTier.BASIC,
       name: 'Basic Package',
-      nameAz: 'Əsas Paket',
+      nameAz: 'Sadə paket',
       price: 300,
       durationDays: 30,
       serviceBalance: 150,
@@ -104,7 +104,7 @@ const PACKAGE_DEFINITIONS = {
         'Personal support service',
       ],
       description: 'Basic package for agencies',
-      descriptionAz: 'Agentliklər üçün əsas paket',
+      descriptionAz: 'Agentliklər üçün sadə paket',
     },
     {
       tier: PackageTier.SILVER,
@@ -178,7 +178,7 @@ const PACKAGE_DEFINITIONS = {
     {
       tier: PackageTier.BASIC,
       name: 'Basic Package',
-      nameAz: 'Əsas Paket',
+      nameAz: 'Sadə paket',
       price: 30,
       durationDays: 30,
       serviceBalance: 0,
@@ -186,7 +186,7 @@ const PACKAGE_DEFINITIONS = {
       discountPercent: 0,
       features: ['Elan kvotası', 'Vasitəçi (agent) kimi elan yerləşdirmə'],
       description: 'Basic package for individual agents',
-      descriptionAz: 'Fərdi agentlər üçün əsas paket',
+      descriptionAz: 'Fərdi agentlər üçün sadə paket',
     },
     {
       tier: PackageTier.SILVER,

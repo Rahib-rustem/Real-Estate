@@ -2605,8 +2605,8 @@ export async function approveNewsletterSubscriber(id: string): Promise<Newslette
 
 export interface Package {
   id: string;
-  type: 'residential_complex' | 'agency';
-  tier: 'basic' | 'silver' | 'gold' | 'platinum';
+  type: 'residential_complex' | 'agency' | 'individual_agent';
+  tier: 'trial' | 'basic' | 'silver' | 'gold' | 'platinum';
   name: string;
   nameAz: string;
   price: number;
@@ -2626,7 +2626,7 @@ export interface UserPackage {
   id: string;
   userId: string;
   packageId: string;
-  entityType: 'residential_complex' | 'agency';
+  entityType: 'residential_complex' | 'agency' | 'individual_agent';
   entityId: string;
   startDate: string;
   endDate: string;
@@ -2639,8 +2639,8 @@ export interface UserPackage {
 }
 
 export interface CreatePackageDto {
-  type: 'residential_complex' | 'agency';
-  tier: 'basic' | 'silver' | 'gold' | 'platinum';
+  type: 'residential_complex' | 'agency' | 'individual_agent';
+  tier: 'trial' | 'basic' | 'silver' | 'gold' | 'platinum';
   name: string;
   nameAz: string;
   price: number;
@@ -2657,7 +2657,7 @@ export interface UpdatePackageDto extends Partial<CreatePackageDto> {
   isActive?: boolean;
 }
 
-export async function getPackages(type?: 'residential_complex' | 'agency'): Promise<Package[]> {
+export async function getPackages(type?: 'residential_complex' | 'agency' | 'individual_agent'): Promise<Package[]> {
   const params = type ? { type } : {};
   const response = await cachedGet<Package[]>('/admin/packages', { params });
   return response.data;
@@ -2688,7 +2688,7 @@ export async function initializePackages(): Promise<{ message: string }> {
 
 export async function getUserPackages(filters?: {
   userId?: string;
-  entityType?: 'residential_complex' | 'agency';
+  entityType?: 'residential_complex' | 'agency' | 'individual_agent';
   entityId?: string;
 }): Promise<UserPackage[]> {
   const params: Record<string, string> = {};

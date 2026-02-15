@@ -9,7 +9,7 @@ const PACKAGE_DEFINITIONS = {
     {
       tier: PackageTier.BASIC,
       name: 'Basic Package',
-      nameAz: 'Əsas Paket',
+      nameAz: 'Sadə paket',
       price: 600,
       durationDays: 30,
       serviceBalance: 300,
@@ -22,7 +22,7 @@ const PACKAGE_DEFINITIONS = {
         'Personal support service',
       ],
       description: 'Basic package for residential complexes',
-      descriptionAz: 'Yaşayış kompleksləri üçün əsas paket',
+      descriptionAz: 'Yaşayış kompleksləri üçün sadə paket',
     },
     {
       tier: PackageTier.SILVER,
@@ -86,7 +86,7 @@ const PACKAGE_DEFINITIONS = {
     {
       tier: PackageTier.BASIC,
       name: 'Basic Package',
-      nameAz: 'Əsas Paket',
+      nameAz: 'Sadə paket',
       price: 300,
       durationDays: 30,
       serviceBalance: 150,
@@ -98,7 +98,7 @@ const PACKAGE_DEFINITIONS = {
         'Personal support service',
       ],
       description: 'Basic package for agencies',
-      descriptionAz: 'Agentliklər üçün əsas paket',
+      descriptionAz: 'Agentliklər üçün sadə paket',
     },
     {
       tier: PackageTier.SILVER,
@@ -172,7 +172,7 @@ const PACKAGE_DEFINITIONS = {
     {
       tier: PackageTier.BASIC,
       name: 'Basic Package',
-      nameAz: 'Əsas Paket',
+      nameAz: 'Sadə paket',
       price: 30,
       durationDays: 30,
       serviceBalance: 0,
@@ -180,7 +180,7 @@ const PACKAGE_DEFINITIONS = {
       discountPercent: 0,
       features: ['Elan kvotası', 'Vasitəçi (agent) kimi elan yerləşdirmə'],
       description: 'Basic package for individual agents',
-      descriptionAz: 'Fərdi agentlər üçün əsas paket',
+      descriptionAz: 'Fərdi agentlər üçün sadə paket',
     },
     {
       tier: PackageTier.SILVER,
@@ -325,6 +325,11 @@ export class PackagesService {
       throw new BadRequestException('Discount must be 0, 10, 15, or 20 percent');
     }
 
+    // Individual agent packages have no service balance
+    if (data.type === PackageType.INDIVIDUAL_AGENT) {
+      data.serviceBalance = 0;
+    }
+
     const pkg = this.packageRepository.create(data);
     return this.packageRepository.save(pkg);
   }
@@ -343,6 +348,12 @@ export class PackagesService {
     // Validate discount if provided
     if (data.discountPercent !== undefined && ![0, 10, 15, 20].includes(data.discountPercent)) {
       throw new BadRequestException('Discount must be 0, 10, 15, or 20 percent');
+    }
+
+    // Individual agent packages have no service balance
+    const targetType = data.type ?? pkg.type;
+    if (targetType === PackageType.INDIVIDUAL_AGENT) {
+      data.serviceBalance = 0;
     }
 
     Object.assign(pkg, data);

@@ -924,7 +924,7 @@ export const az = {
     noPackagesFound: 'Heç bir paket tapılmadı',
     noSubscriptionsFound: 'Heç bir abunəlik tapılmadı',
     basicPackagePlaceholder: 'Basic Package',
-    basicPackagePlaceholderAz: 'Əsas Paket',
+    basicPackagePlaceholderAz: 'Sadə paket',
     deactivatePackage: 'Paketi deaktiv et',
     confirmDeactivatePackage: '{{name}} paketini deaktiv etmək istəyirsiniz?',
     reinitializePackages: 'Standartları yüklə',

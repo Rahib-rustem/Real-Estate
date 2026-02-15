@@ -347,7 +347,7 @@ export class UserPackageService {
 
     return this.userPackageRepository.find({
       where,
-      relations: ['package'],
+      relations: ['package', 'user'],
       order: { createdAt: 'DESC' },
     });
   }
