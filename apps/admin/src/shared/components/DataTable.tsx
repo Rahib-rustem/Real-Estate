@@ -88,7 +88,7 @@ export function DataTable<T extends Record<string, any>>({
   showLastUpdated = false,
   lastUpdatedKey = 'updatedAt',
   lastUpdatedLabel,
-  maxWidth = '1120px',
+  maxWidth = null,
   maxHeight = null,
   virtualize = false,
   virtualizeRowHeight = 56,
@@ -412,7 +412,7 @@ export function DataTable<T extends Record<string, any>>({
             </div>
           </div>
         )}
-        <div className="max-w-full overflow-x-auto">
+        <div className="min-w-0 w-full overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200" style={{ width: '100%', minWidth: 'max-content' }}>
             <thead className="bg-gray-50">
               <tr>
@@ -633,11 +633,10 @@ export function DataTable<T extends Record<string, any>>({
         </div>
       )}
 
-      {/* Table Container with Auto Scroll */}
+      {/* Table Container - min-w-0 allows shrink so overflow scroll works in flex layouts; only table scrolls on small screens */}
       <div
-        className="max-w-full overflow-x-auto"
+        className="min-w-0 w-full overflow-x-auto"
         style={{
-          width: '100%',
           maxWidth: resolvedMaxWidth,
           maxHeight: resolvedContainerHeight,
           overflowY: resolvedContainerHeight ? 'auto' : undefined,

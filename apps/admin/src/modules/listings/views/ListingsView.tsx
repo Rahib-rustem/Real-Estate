@@ -648,7 +648,7 @@ export function ListingsView() {
 
   if (loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="py-6 pl-4 sm:pl-6 space-y-6">
         <Skeleton variant="text" width="40%" height={24} className="mb-4" />
         <Card padding="md">
           <div className="space-y-3">
@@ -669,7 +669,7 @@ export function ListingsView() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title={t('listings.title')}
         description={t('admin.manageListings')}

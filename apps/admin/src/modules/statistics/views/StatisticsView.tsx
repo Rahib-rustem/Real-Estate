@@ -165,7 +165,7 @@ export function StatisticsView() {
 
   if ((loading && !statistics) || permissionsLoading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="py-6 pl-4 sm:pl-6 space-y-6">
         <PageHeader title={t('admin.statistics')} description={t('admin.dashboard')} />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -182,7 +182,7 @@ export function StatisticsView() {
 
   if (error || !statistics) {
     return (
-      <div className="p-6">
+      <div className="py-6 pl-4 sm:pl-6">
         <PageHeader title={t('admin.statistics')} description={t('admin.dashboard')} />
         <Card>
           <div className="text-center py-12">
@@ -200,7 +200,7 @@ export function StatisticsView() {
   }));
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <div className="flex items-center justify-between">
         <PageHeader
           title={t('admin.statistics')}

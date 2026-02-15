@@ -464,7 +464,7 @@ export function AuditLogsView() {
 
   if (loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="py-6 pl-4 sm:pl-6 space-y-6">
         <PageHeader title={t('admin.auditLogs')} description={t('admin.auditLogDescription')} />
         <Skeleton variant="rectangular" />
       </div>
@@ -472,7 +472,7 @@ export function AuditLogsView() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title={t('admin.auditLogs')}
         description={t('admin.auditLogDescription')}

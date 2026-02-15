@@ -229,7 +229,7 @@ export function ResidentialComplexesView() {
   ], [t, handleStatusChange, handleDelete, ENTITY_STATUS_LABELS, ENTITY_STATUS_COLORS]);
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title={t('admin.residentialComplexes')}
         description={t('admin.manageResidentialComplexes')}

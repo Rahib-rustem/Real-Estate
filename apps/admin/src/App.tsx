@@ -90,8 +90,8 @@ function AppContent() {
       {/* Sidebar */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={handleLogout} />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col lg:ml-64">
+      {/* Main Content Area - min-w-0 allows table overflow scroll to work on small screens */}
+      <div className="flex-1 flex flex-col min-w-0 lg:ml-64">
       {/* Header */}
         <header className="bg-white/80 backdrop-blur-lg shadow-sm border-b border-gray-200/50 sticky top-0 z-30">
           <div className="px-4 sm:px-6 lg:px-8 py-4">
@@ -219,8 +219,8 @@ function AppContent() {
         </div>
       </header>
 
-      {/* Main Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 bg-gradient-to-br from-gray-50/50 to-white">
+      {/* Main Content - min-w-0 for table overflow containment on small screens */}
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 bg-gradient-to-br from-gray-50/50 to-white">
         <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route

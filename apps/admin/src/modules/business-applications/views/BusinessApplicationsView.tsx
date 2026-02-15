@@ -253,7 +253,7 @@ export function BusinessApplicationsView() {
   );
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title="Biznes müraciətləri"
         description="İstifadəçilərin biznes səhifəsi yaratmaq üçün müraciətləri"

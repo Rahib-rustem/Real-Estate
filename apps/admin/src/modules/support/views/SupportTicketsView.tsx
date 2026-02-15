@@ -198,7 +198,7 @@ export function SupportTicketsView() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title={t('admin.supportTicketsTitle')}
         description={t('admin.supportTicketsDescription')}

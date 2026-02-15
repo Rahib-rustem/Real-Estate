@@ -465,7 +465,7 @@ export function AdminUsersView() {
 
   if (loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="py-6 pl-4 sm:pl-6 space-y-6">
         <Skeleton variant="text" width="40%" height={24} className="mb-4" />
         <div className="space-y-3">
           {[0, 1, 2, 3, 4].map((i) => (
@@ -477,7 +477,7 @@ export function AdminUsersView() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title={t('admin.adminUsers')}
         description={t('admin.manageAdminUsers')}

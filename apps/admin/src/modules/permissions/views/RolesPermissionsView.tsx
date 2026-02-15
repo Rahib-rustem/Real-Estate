@@ -371,7 +371,7 @@ export function RolesPermissionsView() {
 
   if (loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="py-6 pl-4 sm:pl-6 space-y-6">
         <PageHeader title={`${t('admin.roles')} & ${t('admin.permissions')}`} description={t('admin.manageRolesPermissions')} />
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
@@ -383,7 +383,7 @@ export function RolesPermissionsView() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title={`${t('admin.roles')} & ${t('admin.permissions')}`}
         description={t('admin.manageRolesPermissions')}

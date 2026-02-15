@@ -572,7 +572,7 @@ export function LocationsView() {
   ], [t, cities, districts, hasPermission, openEditTownship, handleDeleteTownship]);
 
   return (
-    <div className="p-6">
+    <div className="py-6 pl-4 sm:pl-6">
       <PageHeader
         title={t('admin.locations')}
         description={t('admin.manageLocations')}
