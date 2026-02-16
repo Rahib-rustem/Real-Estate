@@ -109,7 +109,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/business-applications',
-      label: 'Biznes müraciətləri',
+      label: t('admin.businessApplications'),
       permission: 'business_applications.read',
       icon: (
         <svg
@@ -337,7 +337,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/trials',
-      label: 'Sınaq İdarəetməsi',
+      label: t('admin.trials'),
       permission: 'listings.read',
       icon: (
         <svg

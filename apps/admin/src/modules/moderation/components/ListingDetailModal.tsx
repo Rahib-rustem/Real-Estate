@@ -180,14 +180,14 @@ export function ListingDetailModal({
 
   const getStatusLabel = (status: ListingStatus): string => {
     const labels: Record<ListingStatus, string> = {
-      [ListingStatus.DRAFT]: 'Qaralama',
-      [ListingStatus.PENDING]: 'Gözləmədə',
-      [ListingStatus.PAYMENT_PENDING]: 'Ödəniş gözləyir',
-      [ListingStatus.APPROVED]: 'Təsdiqlənib',
-      [ListingStatus.REJECTED]: 'Rədd edilib',
-      [ListingStatus.PUBLISHED]: 'Dərc edilib',
-      [ListingStatus.EXPIRED]: 'Müddəti bitib',
-      [ListingStatus.ARCHIVED]: 'Arxivləşdirilib',
+      [ListingStatus.DRAFT]: t('listings.draft'),
+      [ListingStatus.PENDING]: t('listings.pending'),
+      [ListingStatus.PAYMENT_PENDING]: t('listings.paymentPending'),
+      [ListingStatus.APPROVED]: t('listings.approved'),
+      [ListingStatus.REJECTED]: t('listings.rejected'),
+      [ListingStatus.PUBLISHED]: t('listings.published'),
+      [ListingStatus.EXPIRED]: t('listings.expired'),
+      [ListingStatus.ARCHIVED]: t('listings.archived'),
     };
     return labels[status] || status;
   };
