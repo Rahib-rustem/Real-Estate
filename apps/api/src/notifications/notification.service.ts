@@ -10,6 +10,18 @@ export interface EmailNotification {
   html?: string;
 }
 
+/**
+ * Escape HTML special characters to prevent XSS in email templates
+ */
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 @Injectable()
 export class NotificationService {
   private readonly logger = new Logger(NotificationService.name);
@@ -553,6 +565,77 @@ Təşəkkürlər!`,
   }
 
   /**
+   * Send notification when business trial is expiring
+   */
+  async sendTrialExpiringNotification(
+    email: string,
+    entityName: string,
+    entityType: 'agency' | 'residential_complex',
+    daysRemaining: number,
+    expiryDate: Date,
+    quotaUsed: number,
+    quotaTotal: number,
+  ): Promise<void> {
+    try {
+      const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const formattedDate = expiryDate.toLocaleDateString('az-AZ', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+
+      const urgencyColor = daysRemaining === 1 ? '#dc2626' : '#f59e0b';
+      const urgencyBg = daysRemaining === 1 ? '#fee2e2' : '#fef3c7';
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Sınaq müddətiniz bitir - ${daysRemaining} gün qalıb`,
+        body: `Hörmətli istifadəçi,
+
+"${entityName}" (${entityTypeName}) üçün sınaq müddətiniz ${daysRemaining} gün sonra (${formattedDate}) bitir.
+
+Elan limiti: ${quotaUsed}/${quotaTotal} istifadə olunub.
+
+Sınaq bitdikdən sonra:
+- Yeni elan yerləşdirə bilməyəcəksiniz
+- ${entityTypeName} səhifəniz deaktiv olacaq
+
+Xidmətdən istifadəni davam etdirmək üçün paket alın: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: ${urgencyColor};">Sınaq müddətiniz bitir ⏰</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>"<strong>${entityName}</strong>" (${entityTypeName}) üçün sınaq müddətiniz <strong>${daysRemaining} gün</strong> sonra bitir.</p>
+            <div style="background: ${urgencyBg}; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid ${urgencyColor};">
+              <p><strong>Bitmə tarixi:</strong> ${formattedDate}</p>
+              <p><strong>Qalan gün:</strong> ${daysRemaining}</p>
+              <p><strong>Elan limiti:</strong> ${quotaUsed}/${quotaTotal} istifadə olunub</p>
+            </div>
+            <p><strong>Sınaq bitdikdən sonra:</strong></p>
+            <ul style="margin: 10px 0; padding-left: 20px; color: #6b7280;">
+              <li>Yeni elan yerləşdirə bilməyəcəksiniz</li>
+              <li>${entityTypeName} səhifəniz deaktiv olacaq</li>
+            </ul>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: ${urgencyColor}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Paket al
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Trial expiring notification sent to ${email} (${daysRemaining} days remaining)`);
+    } catch (error: any) {
+      this.logger.error(`Error sending trial expiring notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
    * Send notification when promotion expires
    */
   async sendPromotionExpiredNotification(listingId: string, promotionType: string): Promise<void> {
@@ -603,6 +686,553 @@ Təşəkkürlər!`,
       await this.sendEmail(notification);
     } catch (error: any) {
       this.logger.error(`Error sending promotion expired notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send welcome email to newly registered user
+   */
+  async sendWelcomeEmail(email: string, name: string, mobileNumber: string): Promise<void> {
+    try {
+      const safeName = escapeHtml(name);
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: 'Apartments.az-a xoş gəlmisiniz!',
+        body: `Hörmətli ${name},
+
+Apartments.az platformasına qeydiyyatınız uğurla tamamlandı!
+
+Telefon nömrəniz: ${mobileNumber}
+
+İndi siz:
+- Əmlak elanları yerləşdirə bilərsiniz
+- Elanları axtarıb seçə bilərsiniz
+- Biznes müraciəti göndərə bilərsiniz
+
+Kabinetə daxil olmaq üçün: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #2563eb;">Apartments.az-a xoş gəlmisiniz! 🎉</h2>
+            <p>Hörmətli <strong>${safeName}</strong>,</p>
+            <p>Apartments.az platformasına qeydiyyatınız uğurla tamamlandı!</p>
+            <div style="background: #dbeafe; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #2563eb;">
+              <p><strong>İndi siz:</strong></p>
+              <ul style="margin: 10px 0; padding-left: 20px;">
+                <li>Əmlak elanları yerləşdirə bilərsiniz</li>
+                <li>Elanları axtarıb seçə bilərsiniz</li>
+                <li>Biznes müraciəti göndərə bilərsiniz</li>
+              </ul>
+            </div>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Kabinetə daxil ol
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Welcome email sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending welcome email: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when listing has expired
+   */
+  async sendListingExpiredNotification(email: string, listingTitle: string, listingId: string): Promise<void> {
+    try {
+      const safeTitle = escapeHtml(listingTitle);
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: 'Elanınızın müddəti bitdi',
+        body: `Hörmətli istifadəçi,
+
+Elanınız "${listingTitle}" müddəti bitdi və artıq saytda görünmür.
+
+Elan nömrəsi: ${listingId}
+
+Elanınızı yeniləmək üçün kabinetə daxil olun: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #f59e0b;">Elanınızın müddəti bitdi ⏰</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>Elanınız "<strong>${safeTitle}</strong>" müddəti bitdi və artıq saytda görünmür.</p>
+            <div style="background: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #f59e0b;">
+              <p><strong>Elan nömrəsi:</strong> ${listingId}</p>
+            </div>
+            <p>Elanınızı yenidən dərc etmək üçün kabinetdən yeniləyin.</p>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: #f59e0b; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Elanı yenilə
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Listing expired notification sent to ${email} for listing ${listingId}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending listing expired notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when package is purchased
+   */
+  async sendPackagePurchasedNotification(
+    email: string,
+    packageName: string,
+    entityName: string,
+    entityType: 'agency' | 'residential_complex' | 'individual_agent',
+    price: number,
+    durationDays: number,
+    startDate: Date,
+    endDate: Date,
+  ): Promise<void> {
+    try {
+      const safeEntityName = escapeHtml(entityName);
+      const safePackageName = escapeHtml(packageName);
+      const entityTypeName =
+        entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const formattedStart = startDate.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+      const formattedEnd = endDate.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Paket alındı - ${packageName}`,
+        body: `Hörmətli istifadəçi,
+
+"${entityName}" (${entityTypeName}) üçün "${packageName}" paketi uğurla alındı.
+
+Məbləğ: ${price} AZN
+Müddət: ${durationDays} gün
+Başlanğıc: ${formattedStart}
+Bitmə: ${formattedEnd}
+
+Kabinetə daxil olmaq üçün: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #16a34a;">Paket uğurla alındı ✅</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>"<strong>${safeEntityName}</strong>" (${entityTypeName}) üçün "<strong>${safePackageName}</strong>" paketi uğurla alındı.</p>
+            <div style="background: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #16a34a;">
+              <p><strong>Məbləğ:</strong> ${price} AZN</p>
+              <p><strong>Müddət:</strong> ${durationDays} gün</p>
+              <p><strong>Başlanğıc:</strong> ${formattedStart}</p>
+              <p><strong>Bitmə:</strong> ${formattedEnd}</p>
+            </div>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Paketi idarə et
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Package purchased notification sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending package purchased notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when package is activated
+   */
+  async sendPackageActivatedNotification(
+    email: string,
+    packageName: string,
+    entityName: string,
+    entityType: 'agency' | 'residential_complex' | 'individual_agent',
+    serviceBalance: number,
+    listingBalance?: number,
+  ): Promise<void> {
+    try {
+      const safeEntityName = escapeHtml(entityName);
+      const safePackageName = escapeHtml(packageName);
+      const entityTypeName =
+        entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+
+      const balanceItems = entityType !== 'individual_agent'
+        ? `<p><strong>Xidmət balansı:</strong> ${serviceBalance} AZN</p>${listingBalance ? `<p><strong>Elan limiti:</strong> ${listingBalance}</p>` : ''}`
+        : listingBalance ? `<p><strong>Elan limiti:</strong> ${listingBalance}</p>` : '';
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Paketiniz aktivləşdirildi - ${packageName}`,
+        body: `Hörmətli istifadəçi,
+
+"${entityName}" (${entityTypeName}) üçün "${packageName}" paketi aktivləşdirildi.
+
+${entityType !== 'individual_agent' ? `Xidmət balansı: ${serviceBalance} AZN\n` : ''}${listingBalance ? `Elan limiti: ${listingBalance}\n` : ''}
+
+Kabinetə daxil olmaq üçün: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #16a34a;">Paketiniz aktivləşdirildi ✅</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>"<strong>${safeEntityName}</strong>" (${entityTypeName}) üçün "<strong>${safePackageName}</strong>" paketi aktivləşdirildi.</p>
+            <div style="background: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #16a34a;">
+              ${balanceItems}
+            </div>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Kabinetə daxil ol
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Package activated notification sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending package activated notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when promotion is purchased
+   */
+  async sendPromotionPurchasedNotification(
+    email: string,
+    listingTitle: string,
+    promotionTypeName: string,
+    price: number,
+    startAt: Date,
+    endAt: Date,
+  ): Promise<void> {
+    try {
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+      const formattedStart = startAt.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+      const formattedEnd = endAt.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Premium xidmət alındı - ${promotionTypeName}`,
+        body: `Hörmətli istifadəçi,
+
+Elanınız "${listingTitle}" üçün "${promotionTypeName}" premium xidməti uğurla aktivləşdirildi.
+
+Məbləğ: ${price} AZN
+Başlanğıc: ${formattedStart}
+Bitmə: ${formattedEnd}
+
+Kabinetə daxil olmaq üçün: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #16a34a;">Premium xidmət aktivləşdirildi ✅</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>Elanınız "<strong>${escapeHtml(listingTitle)}</strong>" üçün "<strong>${escapeHtml(promotionTypeName)}</strong>" premium xidməti uğurla aktivləşdirildi.</p>
+            <div style="background: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #16a34a;">
+              <p><strong>Məbləğ:</strong> ${price} AZN</p>
+              <p><strong>Başlanğıc:</strong> ${formattedStart}</p>
+              <p><strong>Bitmə:</strong> ${formattedEnd}</p>
+            </div>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Kabinetə daxil ol
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Promotion purchased notification sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending promotion purchased notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send confirmation when balance is topped up
+   */
+  async sendBalanceTopUpConfirmation(
+    email: string,
+    amount: number,
+    newBalance: number,
+    transactionId: string,
+  ): Promise<void> {
+    try {
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Balans artırıldı - ${amount} AZN`,
+        body: `Hörmətli istifadəçi,
+
+Şəxsi hesabınıza ${amount} AZN uğurla əlavə edildi.
+
+Yeni balans: ${newBalance.toFixed(2)} AZN
+Əməliyyat ID: ${transactionId}
+
+Kabinetə daxil olmaq üçün: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #16a34a;">Balans uğurla artırıldı ✅</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>Şəxsi hesabınıza <strong>${amount} AZN</strong> uğurla əlavə edildi.</p>
+            <div style="background: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #16a34a;">
+              <p><strong>Əlavə edilən məbləğ:</strong> ${amount} AZN</p>
+              <p><strong>Yeni balans:</strong> ${newBalance.toFixed(2)} AZN</p>
+              <p><strong>Əməliyyat ID:</strong> ${transactionId}</p>
+            </div>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Kabinetə daxil ol
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Balance top-up confirmation sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending balance top-up confirmation: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when trial period starts
+   */
+  async sendTrialStartedNotification(
+    email: string,
+    entityName: string,
+    entityType: 'agency' | 'residential_complex',
+    trialEndAt: Date,
+    listingQuota: number,
+  ): Promise<void> {
+    try {
+      const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const formattedEnd = trialEndAt.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Sınaq müddəti başladı - ${entityName}`,
+        body: `Hörmətli istifadəçi,
+
+"${entityName}" (${entityTypeName}) üçün sınaq müddəti başladı!
+
+Sınaq müddəti: ${formattedEnd} tarixinə qədər
+Elan limiti: ${listingQuota}
+
+Sınaq müddəti bitdikdən sonra xidmətdən istifadəni davam etdirmək üçün paket alın.
+
+Kabinetə daxil olmaq üçün: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #2563eb;">Sınaq müddəti başladı 🚀</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>"<strong>${escapeHtml(entityName)}</strong>" (${entityTypeName}) üçün sınaq müddəti başladı!</p>
+            <div style="background: #dbeafe; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #2563eb;">
+              <p><strong>Sınaq müddəti:</strong> ${formattedEnd} tarixinə qədər</p>
+              <p><strong>Elan limiti:</strong> ${listingQuota}</p>
+            </div>
+            <p>Sınaq müddəti bitdikdən sonra xidmətdən istifadəni davam etdirmək üçün paket alın.</p>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Paketlərə bax
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Trial started notification sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending trial started notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when trial expired and grace period started
+   */
+  async sendTrialExpiredNotification(
+    email: string,
+    entityName: string,
+    entityType: 'agency' | 'residential_complex',
+    gracePeriodEndAt: Date,
+  ): Promise<void> {
+    try {
+      const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const formattedGraceEnd = gracePeriodEndAt.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Sınaq müddəti bitdi - ${entityName}`,
+        body: `Hörmətli istifadəçi,
+
+"${entityName}" (${entityTypeName}) üçün sınaq müddəti bitdi.
+
+Güzəşt müddəti: ${formattedGraceEnd} tarixinə qədər
+
+Güzəşt müddəti ərzində:
+- Yeni elan yerləşdirə bilməyəcəksiniz
+- ${entityTypeName} səhifəniz hələ görünür
+
+Güzəşt müddəti bitdikdən sonra ${entityTypeName.toLowerCase()} səhifəniz deaktiv olacaq.
+
+Xidmətdən istifadəni davam etdirmək üçün paket alın: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #dc2626;">Sınaq müddəti bitdi ⚠️</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>"<strong>${escapeHtml(entityName)}</strong>" (${entityTypeName}) üçün sınaq müddəti bitdi.</p>
+            <div style="background: #fee2e2; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626;">
+              <p><strong>Güzəşt müddəti:</strong> ${formattedGraceEnd} tarixinə qədər</p>
+            </div>
+            <p><strong>Güzəşt müddəti ərzində:</strong></p>
+            <ul style="margin: 10px 0; padding-left: 20px; color: #6b7280;">
+              <li>Yeni elan yerləşdirə bilməyəcəksiniz</li>
+              <li>${entityTypeName} səhifəniz hələ görünür</li>
+            </ul>
+            <p>Güzəşt müddəti bitdikdən sonra ${entityTypeName.toLowerCase()} səhifəniz deaktiv olacaq.</p>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Paket al
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Trial expired notification sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending trial expired notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when agency join request is received (to agency owner)
+   */
+  async sendAgencyJoinRequestNotification(
+    email: string,
+    agencyName: string,
+    requesterName: string,
+    message?: string,
+  ): Promise<void> {
+    try {
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=business`;
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Yeni üzvlük müraciəti - ${agencyName}`,
+        body: `Hörmətli istifadəçi,
+
+"${agencyName}" agentliyinə yeni üzvlük müraciəti daxil oldu.
+
+Müraciət edən: ${requesterName}
+${message ? `Mesaj: ${message}\n` : ''}
+
+Müraciətə baxmaq üçün: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #2563eb;">Yeni üzvlük müraciəti 📋</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>"<strong>${escapeHtml(agencyName)}</strong>" agentliyinə yeni üzvlük müraciəti daxil oldu.</p>
+            <div style="background: #dbeafe; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #2563eb;">
+              <p><strong>Müraciət edən:</strong> ${escapeHtml(requesterName)}</p>
+              ${message ? `<p><strong>Mesaj:</strong> ${escapeHtml(message)}</p>` : ''}
+            </div>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Müraciətə bax
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Agency join request notification sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending agency join request notification: ${error.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Send notification when agency join request is approved or rejected (to requester)
+   */
+  async sendAgencyJoinResultNotification(
+    email: string,
+    agencyName: string,
+    approved: boolean,
+  ): Promise<void> {
+    try {
+      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+      const statusText = approved ? 'təsdiqləndi' : 'rədd edildi';
+      const statusColor = approved ? '#16a34a' : '#dc2626';
+      const statusBg = approved ? '#dcfce7' : '#fee2e2';
+      const statusIcon = approved ? '✅' : '❌';
+
+      const notification: EmailNotification = {
+        to: email,
+        subject: `Üzvlük müraciətiniz ${statusText} - ${agencyName}`,
+        body: `Hörmətli istifadəçi,
+
+"${agencyName}" agentliyinə üzvlük müraciətiniz ${statusText}.
+
+${approved ? 'İndi siz agentliyin üzvü kimi elanlar yerləşdirə bilərsiniz.' : 'Əlavə məlumat üçün agentlik ilə əlaqə saxlaya bilərsiniz.'}
+
+Kabinetə daxil olmaq üçün: ${cabinetUrl}
+
+Təşəkkürlər!`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: ${statusColor};">Üzvlük müraciətiniz ${statusText} ${statusIcon}</h2>
+            <p>Hörmətli istifadəçi,</p>
+            <p>"<strong>${escapeHtml(agencyName)}</strong>" agentliyinə üzvlük müraciətiniz ${statusText}.</p>
+            <div style="background: ${statusBg}; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid ${statusColor};">
+              <p>${approved ? 'İndi siz agentliyin üzvü kimi elanlar yerləşdirə bilərsiniz.' : 'Əlavə məlumat üçün agentlik ilə əlaqə saxlaya bilərsiniz.'}</p>
+            </div>
+            <a href="${cabinetUrl}"
+               style="display: inline-block; background: ${statusColor}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
+              Kabinetə daxil ol
+            </a>
+            <p style="margin-top: 30px; color: #6b7280;">Təşəkkürlər!</p>
+          </div>
+        `,
+      };
+
+      await this.sendEmail(notification);
+      this.logger.log(`Agency join result (${approved ? 'approved' : 'rejected'}) notification sent to ${email}`);
+    } catch (error: any) {
+      this.logger.error(`Error sending agency join result notification: ${error.message || 'Unknown error'}`);
     }
   }
 

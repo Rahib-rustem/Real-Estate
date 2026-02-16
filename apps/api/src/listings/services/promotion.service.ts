@@ -104,6 +104,25 @@ export class PromotionService {
       },
     });
 
+    // Send promotion purchased email notification
+    if (this.notificationService) {
+      try {
+        const owner = await this.customerRepository.findOne({ where: { id: userId } });
+        if (owner?.profileData?.email) {
+          await this.notificationService.sendPromotionPurchasedNotification(
+            owner.profileData.email,
+            listing.title || 'Elan',
+            pricing.nameAz || type,
+            finalPrice,
+            startAt,
+            endAt,
+          );
+        }
+      } catch (error: any) {
+        this.logger.warn(`Failed to send promotion purchased email: ${error.message}`);
+      }
+    }
+
     return promotion;
   }
 

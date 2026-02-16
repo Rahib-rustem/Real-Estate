@@ -661,8 +661,78 @@ export class BalanceService {
       throw new BadRequestException('Maximum top-up amount is 10,000 AZN');
     }
 
-    // Add to service balance
+    // Add to service balance (personal account deduction handled atomically in controller)
     return this.addServiceBalance(userId, entityType, entityId, amount);
+  }
+
+  /**
+   * Atomically deduct from personal account and credit service balance in a single transaction.
+   * Prevents money loss if one operation fails.
+   */
+  async topUpServiceBalanceAtomic(
+    userId: string,
+    entityType: PackageType,
+    entityId: string,
+    amount: number,
+    personalAccountDeduct: (manager: EntityManager, userId: string, amount: number, description: string, relatedEntityType?: string, relatedEntityId?: string) => Promise<any>,
+  ): Promise<ServiceBalance> {
+    if (amount <= 0) {
+      throw new BadRequestException('Amount must be greater than 0');
+    }
+
+    if (amount > 10000) {
+      throw new BadRequestException('Maximum top-up amount is 10,000 AZN');
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      // Step 1: Deduct from personal account (with pessimistic lock inside)
+      await personalAccountDeduct(
+        manager,
+        userId,
+        amount,
+        `Xidmət balansının artırılması - ${amount} AZN`,
+        entityType,
+        entityId,
+      );
+
+      // Step 2: Credit service balance (within same transaction)
+      let balance = await manager.findOne(ServiceBalance, {
+        where: { userId, entityType, entityId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      const balanceBefore = balance ? Number(balance.balance) : 0;
+
+      if (!balance) {
+        balance = manager.create(ServiceBalance, {
+          userId,
+          entityType,
+          entityId,
+          balance: amount,
+          lastUpdated: new Date(),
+        });
+      } else {
+        balance.balance = Number(balance.balance) + amount;
+        balance.lastUpdated = new Date();
+      }
+
+      await manager.save(balance);
+
+      // Create audit trail
+      await this.createAdjustmentRecord(manager, {
+        userId,
+        entityType,
+        entityId,
+        balanceType: BalanceType.SERVICE,
+        adjustmentType: AdjustmentType.CREDIT,
+        amount,
+        balanceBefore,
+        balanceAfter: Number(balance.balance),
+        reason: 'Service balance top-up from personal account',
+      });
+
+      return balance;
+    });
   }
 
   /**

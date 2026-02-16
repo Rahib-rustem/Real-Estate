@@ -19,6 +19,7 @@ import { AdminRegisterDto } from './dto/admin-register.dto';
 import { AdminLoginDto } from './dto/admin-login.dto';
 import { AdminNotificationService } from '../notifications/admin-notification.service';
 import { NotificationGateway } from '../notifications/notification.gateway';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class AuthService {
@@ -34,6 +35,7 @@ export class AuthService {
     private rolesRepository: Repository<Role>,
     private readonly adminNotificationService: AdminNotificationService,
     private readonly notificationGateway: NotificationGateway,
+    private readonly emailNotificationService: NotificationService,
   ) {}
 
   async requestOtp(dto: OtpRequestDto): Promise<{ message: string; otp?: string }> {
@@ -119,6 +121,16 @@ export class AuthService {
         userType: dto.userType || 'owner',
         profileData: Object.keys(profileData).length > 0 ? profileData : undefined,
       });
+
+      // Send welcome email to new user
+      if (profileData.email) {
+        try {
+          const welcomeName = profileData.firstName || profileData.lastName || normalizedMobile;
+          await this.emailNotificationService.sendWelcomeEmail(profileData.email, welcomeName, normalizedMobile);
+        } catch (error: any) {
+          console.error('Error sending welcome email:', error);
+        }
+      }
 
       // Create admin notification for new user
       try {

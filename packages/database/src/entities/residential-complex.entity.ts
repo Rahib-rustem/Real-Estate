@@ -159,6 +159,9 @@ export class ResidentialComplex {
   @Column({ name: 'trial_is_active', type: 'boolean', default: false })
   trialIsActive: boolean;
 
+  @Column({ name: 'trial_grace_period_end_at', type: 'timestamp', nullable: true })
+  trialGracePeriodEndAt?: Date;
+
   @Column({ name: 'amenities', type: 'jsonb', nullable: true })
   amenities?: string[]; // Amenities (e.g., ["Gym", "Pool", "Parking", "Security"])
 

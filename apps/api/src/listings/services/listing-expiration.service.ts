@@ -2,11 +2,12 @@ import { Injectable, Logger, BadRequestException, ForbiddenException } from '@ne
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThan } from 'typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { Listing } from '@apartments/database';
+import { Listing, Customer } from '@apartments/database';
 import { ListingStatus } from '@apartments/shared';
 import { UserTierService } from './user-tier.service';
 import { AdminNotificationService } from '../../notifications/admin-notification.service';
 import { NotificationGateway } from '../../notifications/notification.gateway';
+import { NotificationService } from '../../notifications/notification.service';
 
 @Injectable()
 export class ListingExpirationService {
@@ -15,9 +16,12 @@ export class ListingExpirationService {
   constructor(
     @InjectRepository(Listing)
     private readonly listingRepository: Repository<Listing>,
+    @InjectRepository(Customer)
+    private readonly customerRepository: Repository<Customer>,
     private readonly userTierService: UserTierService,
     private readonly adminNotificationService: AdminNotificationService,
     private readonly notificationGateway: NotificationGateway,
+    private readonly notificationService: NotificationService,
   ) {}
 
   /**
@@ -47,6 +51,23 @@ export class ListingExpirationService {
         });
 
         this.logger.log(`Expired listing ${listing.id} for user ${listing.ownerId}`);
+
+        // Send email notification to listing owner
+        try {
+          if (listing.ownerId) {
+            const customer = await this.customerRepository.findOne({ where: { id: listing.ownerId } });
+            const email = customer?.profileData?.email;
+            if (email) {
+              await this.notificationService.sendListingExpiredNotification(
+                email,
+                listing.title || 'Başlıqsız elan',
+                listing.id,
+              );
+            }
+          }
+        } catch (error: any) {
+          this.logger.error(`Error sending listing expired email for ${listing.id}: ${error.message}`);
+        }
 
         // Create admin notification for expired listing
         try {

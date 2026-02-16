@@ -194,21 +194,14 @@ export class PackagesController {
       await this.userPackageService.verifyComplexOwnership(user.id, dto.entityId);
     }
 
-    // Deduct from personal account first
-    await this.personalAccountService.deduct(
-      user.id,
-      dto.amount,
-      `Xidmət balansının artırılması - ${dto.amount} AZN`,
-      dto.entityType,
-      dto.entityId,
-    );
-
-    // Then add to service balance
-    return this.balanceService.topUpServiceBalance(
+    // Atomically deduct from personal account and credit service balance in a single transaction
+    return this.balanceService.topUpServiceBalanceAtomic(
       user.id,
       dto.entityType,
       dto.entityId,
       dto.amount,
+      (manager, userId, amount, description, relatedEntityType, relatedEntityId) =>
+        this.personalAccountService.deductWithManager(manager, userId, amount, description, relatedEntityType, relatedEntityId),
     );
   }
 

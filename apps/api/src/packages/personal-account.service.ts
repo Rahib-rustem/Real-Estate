@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger, Inject, forwardRef, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import {
@@ -9,6 +9,7 @@ import {
   TransactionStatus,
   Customer,
 } from '@apartments/database';
+import { NotificationService } from '../notifications/notification.service';
 
 export interface ReceiptData {
   receiptNumber: string;
@@ -43,6 +44,9 @@ export class PersonalAccountService {
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
     private readonly dataSource: DataSource,
+    @Optional()
+    @Inject(forwardRef(() => NotificationService))
+    private readonly notificationService?: NotificationService,
   ) {
     this.paymentProvider = process.env.PAYMENT_PROVIDER || 'mock';
     if (this.paymentProvider === 'stripe') {
@@ -265,6 +269,26 @@ export class PersonalAccountService {
       account.lastUpdated = new Date();
       await manager.save(account);
 
+      // Send balance top-up email notification (outside transaction for safety)
+      if (transaction.type === TransactionType.TOP_UP && this.notificationService) {
+        try {
+          const customer = await this.customerRepository.findOne({ where: { id: transaction.userId } });
+          if (customer?.profileData?.email) {
+            // Use setImmediate to avoid blocking the transaction
+            const email = customer.profileData.email;
+            const amount = Number(transaction.amount);
+            const newBalance = Number(account.balance);
+            const txId = transaction.id;
+            setImmediate(() => {
+              this.notificationService?.sendBalanceTopUpConfirmation(email, amount, newBalance, txId)
+                .catch((err: any) => this.logger.warn(`Failed to send top-up email: ${err.message}`));
+            });
+          }
+        } catch (error: any) {
+          this.logger.warn(`Failed to fetch customer for top-up email: ${error.message}`);
+        }
+      }
+
       return transaction;
     });
   }
@@ -344,6 +368,56 @@ export class PersonalAccountService {
 
       return savedTransaction;
     });
+  }
+
+  /**
+   * Deduct from personal account using an external EntityManager (for atomic cross-service transactions).
+   * The caller is responsible for wrapping this in a transaction.
+   */
+  async deductWithManager(
+    manager: import('typeorm').EntityManager,
+    userId: string,
+    amount: number,
+    description: string,
+    relatedEntityType?: string,
+    relatedEntityId?: string,
+  ): Promise<PersonalAccountTransaction> {
+    const account = await manager.findOne(PersonalAccount, {
+      where: { userId },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!account) {
+      throw new NotFoundException(`Account for user ${userId} not found`);
+    }
+
+    if (Number(account.balance) < amount) {
+      const available = Number(account.balance).toFixed(2);
+      const required = Number(amount).toFixed(2);
+      throw new BadRequestException({
+        message: `Insufficient balance. Available: ${available} AZN, Required: ${required} AZN`,
+        messageAz: `Balans kifayət deyil. Mövcud: ${available} AZN, Tələb olunan: ${required} AZN`,
+        messageRu: `Недостаточно средств. Доступно: ${available} AZN, Требуется: ${required} AZN`,
+      });
+    }
+
+    const transaction = manager.create(PersonalAccountTransaction, {
+      userId,
+      type: TransactionType.PURCHASE,
+      amount,
+      status: TransactionStatus.COMPLETED,
+      description,
+      relatedEntityType,
+      relatedEntityId,
+      completedAt: new Date(),
+    });
+    const savedTransaction = await manager.save(transaction);
+
+    account.balance = Number(account.balance) - amount;
+    account.lastUpdated = new Date();
+    await manager.save(account);
+
+    return savedTransaction;
   }
 
   /**

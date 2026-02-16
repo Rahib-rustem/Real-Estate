@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan, IsNull } from 'typeorm';
+import { Repository, LessThan, Between, IsNull } from 'typeorm';
 import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, ValidateIf } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import {
@@ -198,6 +198,24 @@ export class BusinessApplicationsService {
         trialIsActive: true,
       });
 
+      // Send trial started email
+      try {
+        if (agency.ownerId) {
+          const customer = await this.customerRepository.findOne({ where: { id: agency.ownerId } });
+          if (customer?.profileData?.email) {
+            await this.notificationService.sendTrialStartedNotification(
+              customer.profileData.email,
+              agency.name || 'Agentlik',
+              'agency',
+              endAt,
+              config.agencyListingQuota,
+            );
+          }
+        }
+      } catch (error: any) {
+        this.logger.warn(`Failed to send trial started email for agency ${entityId}: ${error.message}`);
+      }
+
       return {
         trialEnabled: true,
         trialActive: true,
@@ -233,6 +251,24 @@ export class BusinessApplicationsService {
       trialListingQuota: config.complexListingQuota,
       trialIsActive: true,
     });
+
+    // Send trial started email
+    try {
+      if (complex.ownerId) {
+        const customer = await this.customerRepository.findOne({ where: { id: complex.ownerId } });
+        if (customer?.profileData?.email) {
+          await this.notificationService.sendTrialStartedNotification(
+            customer.profileData.email,
+            complex.name || 'Yaşayış Kompleksi',
+            'residential_complex',
+            endAt,
+            config.complexListingQuota,
+          );
+        }
+      }
+    } catch (error: any) {
+      this.logger.warn(`Failed to send trial started email for complex ${entityId}: ${error.message}`);
+    }
 
     return {
       trialEnabled: true,
@@ -780,13 +816,17 @@ export class BusinessApplicationsService {
   }
 
   /**
-   * Cron job - expire business trials and unpublish brand pages if no active package
+   * Cron job - expire business trials with 3-day grace period before unpublishing.
+   * Phase 1: When trial ends → deactivate trial, set grace period (3 days). New listings blocked but page stays visible.
+   * Phase 2: After grace period → unpublish brand page if no active package.
    */
   @Cron('0 * * * *') // hourly
   async expireBusinessTrials(): Promise<void> {
     const now = new Date();
+    const graceDays = 3;
 
-    const agencies = await this.agencyRepository.find({
+    // --- Phase 1: Expire trials and start grace period ---
+    const agenciesExpiring = await this.agencyRepository.find({
       where: {
         trialIsActive: true,
         trialEndAt: LessThan(now),
@@ -794,7 +834,80 @@ export class BusinessApplicationsService {
       },
     });
 
-    for (const agency of agencies) {
+    for (const agency of agenciesExpiring) {
+      const gracePeriodEnd = new Date(now);
+      gracePeriodEnd.setDate(gracePeriodEnd.getDate() + graceDays);
+
+      await this.agencyRepository.update(agency.id, {
+        trialIsActive: false,
+        trialGracePeriodEndAt: gracePeriodEnd,
+      });
+      this.logger.log(`Agency ${agency.id} trial expired, grace period until ${gracePeriodEnd.toISOString()}`);
+
+      // Send trial expired email
+      try {
+        if (agency.ownerId) {
+          const customer = await this.customerRepository.findOne({ where: { id: agency.ownerId } });
+          if (customer?.profileData?.email) {
+            await this.notificationService.sendTrialExpiredNotification(
+              customer.profileData.email,
+              agency.name || 'Agentlik',
+              'agency',
+              gracePeriodEnd,
+            );
+          }
+        }
+      } catch (error: any) {
+        this.logger.warn(`Failed to send trial expired email for agency ${agency.id}: ${error.message}`);
+      }
+    }
+
+    const complexesExpiring = await this.residentialComplexRepository.find({
+      where: {
+        trialIsActive: true,
+        trialEndAt: LessThan(now),
+        entityStatus: EntityStatus.ACTIVE,
+      },
+    });
+
+    for (const complex of complexesExpiring) {
+      const gracePeriodEnd = new Date(now);
+      gracePeriodEnd.setDate(gracePeriodEnd.getDate() + graceDays);
+
+      await this.residentialComplexRepository.update(complex.id, {
+        trialIsActive: false,
+        trialGracePeriodEndAt: gracePeriodEnd,
+      });
+      this.logger.log(`ResidentialComplex ${complex.id} trial expired, grace period until ${gracePeriodEnd.toISOString()}`);
+
+      // Send trial expired email
+      try {
+        if (complex.ownerId) {
+          const customer = await this.customerRepository.findOne({ where: { id: complex.ownerId } });
+          if (customer?.profileData?.email) {
+            await this.notificationService.sendTrialExpiredNotification(
+              customer.profileData.email,
+              complex.name || 'Yaşayış Kompleksi',
+              'residential_complex',
+              gracePeriodEnd,
+            );
+          }
+        }
+      } catch (error: any) {
+        this.logger.warn(`Failed to send trial expired email for complex ${complex.id}: ${error.message}`);
+      }
+    }
+
+    // --- Phase 2: Unpublish after grace period ends ---
+    const agenciesGraceEnded = await this.agencyRepository.find({
+      where: {
+        trialIsActive: false,
+        trialGracePeriodEndAt: LessThan(now),
+        entityStatus: EntityStatus.ACTIVE,
+      },
+    });
+
+    for (const agency of agenciesGraceEnded) {
       let hasActivePackage = false;
       if (agency.ownerId) {
         const pkg = await this.userPackageService.getActivePackage(
@@ -805,28 +918,30 @@ export class BusinessApplicationsService {
         hasActivePackage = !!pkg;
       }
 
-      await this.agencyRepository.update(agency.id, {
-        trialIsActive: false,
-      });
-
       if (!hasActivePackage) {
         await this.agencyRepository.update(agency.id, {
           entityStatus: EntityStatus.INACTIVE,
           isActive: false,
+          trialGracePeriodEndAt: undefined,
         });
-        this.logger.log(`Agency ${agency.id} unpublished after trial expiry`);
+        this.logger.log(`Agency ${agency.id} unpublished after trial grace period ended`);
+      } else {
+        // Has package now, clear grace period
+        await this.agencyRepository.update(agency.id, {
+          trialGracePeriodEndAt: undefined,
+        });
       }
     }
 
-    const complexes = await this.residentialComplexRepository.find({
+    const complexesGraceEnded = await this.residentialComplexRepository.find({
       where: {
-        trialIsActive: true,
-        trialEndAt: LessThan(now),
+        trialIsActive: false,
+        trialGracePeriodEndAt: LessThan(now),
         entityStatus: EntityStatus.ACTIVE,
       },
     });
 
-    for (const complex of complexes) {
+    for (const complex of complexesGraceEnded) {
       let hasActivePackage = false;
       if (complex.ownerId) {
         const pkg = await this.userPackageService.getActivePackage(
@@ -837,15 +952,96 @@ export class BusinessApplicationsService {
         hasActivePackage = !!pkg;
       }
 
-      await this.residentialComplexRepository.update(complex.id, {
-        trialIsActive: false,
-      });
-
       if (!hasActivePackage) {
         await this.residentialComplexRepository.update(complex.id, {
           entityStatus: EntityStatus.INACTIVE,
+          trialGracePeriodEndAt: undefined,
         });
-        this.logger.log(`ResidentialComplex ${complex.id} unpublished after trial expiry`);
+        this.logger.log(`ResidentialComplex ${complex.id} unpublished after trial grace period ended`);
+      } else {
+        await this.residentialComplexRepository.update(complex.id, {
+          trialGracePeriodEndAt: undefined,
+        });
+      }
+    }
+  }
+
+  /**
+   * Cron job - send trial expiry notifications 3 days and 1 day before expiry
+   */
+  @Cron('0 9 * * *') // Every day at 9 AM
+  async sendTrialExpiryNotifications(): Promise<void> {
+    const now = new Date();
+    const notificationDays = [3, 1];
+
+    for (const daysRemaining of notificationDays) {
+      const targetDate = new Date(now);
+      targetDate.setDate(targetDate.getDate() + daysRemaining);
+      const startOfDay = new Date(targetDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(targetDate);
+      endOfDay.setHours(23, 59, 59, 999);
+
+      // Agencies expiring on target date
+      const agencies = await this.agencyRepository.find({
+        where: {
+          trialIsActive: true,
+          trialEndAt: Between(startOfDay, endOfDay),
+          entityStatus: EntityStatus.ACTIVE,
+        },
+      });
+
+      for (const agency of agencies) {
+        try {
+          if (!agency.ownerId) continue;
+          const customer = await this.customerRepository.findOne({ where: { id: agency.ownerId } });
+          const email = customer?.profileData?.email;
+          if (!email) continue;
+
+          await this.notificationService.sendTrialExpiringNotification(
+            email,
+            agency.name || 'Agentlik',
+            'agency',
+            daysRemaining,
+            agency.trialEndAt!,
+            agency.trialListingUsed ?? 0,
+            agency.trialListingQuota ?? 0,
+          );
+          this.logger.log(`Sent trial expiry notification for agency ${agency.id} (${daysRemaining} days remaining)`);
+        } catch (error: any) {
+          this.logger.error(`Error sending trial expiry notification for agency ${agency.id}: ${error.message}`);
+        }
+      }
+
+      // Residential complexes expiring on target date
+      const complexes = await this.residentialComplexRepository.find({
+        where: {
+          trialIsActive: true,
+          trialEndAt: Between(startOfDay, endOfDay),
+          entityStatus: EntityStatus.ACTIVE,
+        },
+      });
+
+      for (const complex of complexes) {
+        try {
+          if (!complex.ownerId) continue;
+          const customer = await this.customerRepository.findOne({ where: { id: complex.ownerId } });
+          const email = customer?.profileData?.email;
+          if (!email) continue;
+
+          await this.notificationService.sendTrialExpiringNotification(
+            email,
+            complex.name || 'Yaşayış Kompleksi',
+            'residential_complex',
+            daysRemaining,
+            complex.trialEndAt!,
+            complex.trialListingUsed ?? 0,
+            complex.trialListingQuota ?? 0,
+          );
+          this.logger.log(`Sent trial expiry notification for complex ${complex.id} (${daysRemaining} days remaining)`);
+        } catch (error: any) {
+          this.logger.error(`Error sending trial expiry notification for complex ${complex.id}: ${error.message}`);
+        }
       }
     }
   }

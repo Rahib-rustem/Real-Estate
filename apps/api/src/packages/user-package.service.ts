@@ -135,6 +135,38 @@ export class UserPackageService {
 
     const saved = await this.userPackageRepository.save(userPackage);
 
+    // Send package purchased email notification
+    if (this.notificationService) {
+      try {
+        const customer = await this.customerRepository.findOne({ where: { id: userId } });
+        if (customer?.profileData?.email) {
+          let entityName = '';
+          if (entityType === PackageType.AGENCY) {
+            const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
+            entityName = agency?.name || 'Agentlik';
+          } else if (entityType === PackageType.RESIDENTIAL_COMPLEX) {
+            const complex = await this.residentialComplexRepository.findOne({ where: { id: entityId } });
+            entityName = complex?.name || 'Yaşayış Kompleksi';
+          } else {
+            entityName = 'Fərdi agent';
+          }
+
+          await this.notificationService.sendPackagePurchasedNotification(
+            customer.profileData.email,
+            pkg.nameAz || pkg.name,
+            entityName,
+            entityType,
+            scaledPrice,
+            selectedDuration,
+            startDate,
+            endDate,
+          );
+        }
+      } catch (error: any) {
+        this.logger.warn(`Failed to send package purchased email: ${error.message}`);
+      }
+    }
+
     // Payment is already complete (we deducted from personal account above). Activate immediately
     // so service balance and listing balance are created — required for promotions and listings.
     // Previously we only activated when paymentRef was set, which broke "trial → buy paid → promote".
@@ -253,6 +285,36 @@ export class UserPackageService {
     }
 
     await this.userPackageRepository.save(userPackage);
+
+    // Send package activated email notification
+    if (this.notificationService) {
+      try {
+        const customer = await this.customerRepository.findOne({ where: { id: userPackage.userId } });
+        if (customer?.profileData?.email) {
+          let entityName = '';
+          if (userPackage.entityType === PackageType.AGENCY) {
+            const agency = await this.agencyRepository.findOne({ where: { id: userPackage.entityId } });
+            entityName = agency?.name || 'Agentlik';
+          } else if (userPackage.entityType === PackageType.RESIDENTIAL_COMPLEX) {
+            const complex = await this.residentialComplexRepository.findOne({ where: { id: userPackage.entityId } });
+            entityName = complex?.name || 'Yaşayış Kompleksi';
+          } else {
+            entityName = 'Fərdi agent';
+          }
+
+          await this.notificationService.sendPackageActivatedNotification(
+            customer.profileData.email,
+            userPackage.package?.nameAz || userPackage.package?.name || 'Paket',
+            entityName,
+            userPackage.entityType,
+            Number(userPackage.serviceBalanceInitial),
+            userPackage.listingBalanceInitial || undefined,
+          );
+        }
+      } catch (error: any) {
+        this.logger.warn(`Failed to send package activated email: ${error.message}`);
+      }
+    }
 
     this.logger.log(`Package ${userPackageId} activated successfully`);
 

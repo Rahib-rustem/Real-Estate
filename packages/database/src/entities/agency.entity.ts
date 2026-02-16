@@ -77,6 +77,9 @@ export class Agency {
   @Column({ name: 'trial_is_active', type: 'boolean', default: false })
   trialIsActive: boolean;
 
+  @Column({ name: 'trial_grace_period_end_at', type: 'timestamp', nullable: true })
+  trialGracePeriodEndAt?: Date;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

@@ -16,6 +16,7 @@ import {
 import { ListingStatus } from '@apartments/shared';
 import { AuditLogService } from '../audit/audit-log.service';
 import { CustomerNotificationService } from '../notifications/customer-notification.service';
+import { NotificationService } from '../notifications/notification.service';
 import { Request } from 'express';
 
 export interface CreateAgencyDto {
@@ -50,6 +51,7 @@ export class AgenciesService {
     private joinRequestsRepository: Repository<AgencyJoinRequest>,
     private readonly auditLogService: AuditLogService,
     private readonly notificationService: CustomerNotificationService,
+    private readonly emailNotificationService: NotificationService,
   ) {}
 
   async create(dto: CreateAgencyDto, adminUserId?: string, request?: Request): Promise<Agency> {
@@ -550,7 +552,24 @@ export class AgenciesService {
 
     console.log(`[AgenciesService] Join request (invitation) sent to user ${customer.mobileNumber} (userType: ${customer.userType}) for agency ${agency.name}`);
 
-    return this.joinRequestsRepository.save(request);
+    const savedRequest = await this.joinRequestsRepository.save(request);
+
+    // Send email notification about join request to the invited user
+    try {
+      const email = customer.profileData?.email;
+      if (email) {
+        await this.emailNotificationService.sendAgencyJoinRequestNotification(
+          email,
+          agency?.name || 'Agentlik',
+          'Agentlik administratoru',
+          message,
+        );
+      }
+    } catch (error: any) {
+      console.error('[AgenciesService] Error sending join request email:', error.message);
+    }
+
+    return savedRequest;
   }
 
   // Get invitations sent to an agent (INVITATION type only)
@@ -1021,12 +1040,21 @@ export class AgenciesService {
 
     const savedMember = await this.agencyMembersRepository.save(member);
 
-    // Notify the user that their request was approved
+    // Notify the user that their request was approved (in-app)
     try {
       await this.notificationService.notifyAgencyJoinRequestApproved(
         request.customerId,
         agency?.name || 'Agentlik',
       );
+
+      // Send email to the approved user
+      if (customer?.profileData?.email) {
+        await this.emailNotificationService.sendAgencyJoinResultNotification(
+          customer.profileData.email,
+          agency?.name || 'Agentlik',
+          true,
+        );
+      }
     } catch (error) {
       console.error('[AgenciesService] Error sending join request approved notification:', error);
     }
@@ -1054,13 +1082,23 @@ export class AgenciesService {
     request.status = JoinRequestStatus.REJECTED;
     await this.joinRequestsRepository.save(request);
 
-    // Notify the user that their request was rejected
+    // Notify the user that their request was rejected (in-app + email)
     try {
       const agency = await this.findOne(agencyId);
       await this.notificationService.notifyAgencyJoinRequestRejected(
         request.customerId,
         agency?.name || 'Agentlik',
       );
+
+      // Send email to the rejected user
+      const customer = await this.customersRepository.findOne({ where: { id: request.customerId } });
+      if (customer?.profileData?.email) {
+        await this.emailNotificationService.sendAgencyJoinResultNotification(
+          customer.profileData.email,
+          agency?.name || 'Agentlik',
+          false,
+        );
+      }
     } catch (error) {
       console.error('[AgenciesService] Error sending join request rejected notification:', error);
     }
@@ -1179,7 +1217,7 @@ export class AgenciesService {
     const customer = await this.customersRepository.findOne({ where: { id: userId } });
     console.log(`[AgenciesService] User ${customer?.mobileNumber} requested to join agency ${agency.name}`);
 
-    // Notify the agency owner about the join request
+    // Notify the agency owner about the join request (in-app)
     try {
       if (agency.ownerId) {
         const userName = (customer?.profileData?.firstName ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim() : '') || '';
@@ -1190,6 +1228,17 @@ export class AgenciesService {
           customer?.mobileNumber || '',
           message,
         );
+
+        // Send email to agency owner
+        const owner = await this.customersRepository.findOne({ where: { id: agency.ownerId } });
+        if (owner?.profileData?.email) {
+          await this.emailNotificationService.sendAgencyJoinRequestNotification(
+            owner.profileData.email,
+            agency.name,
+            userName || customer?.mobileNumber || 'İstifadəçi',
+            message,
+          );
+        }
       }
     } catch (error) {
       console.error('[AgenciesService] Error sending join request notification to owner:', error);
