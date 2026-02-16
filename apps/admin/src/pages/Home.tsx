@@ -7,7 +7,38 @@ import { usePermissions } from '../shared/hooks/usePermissions';
 import { getStatistics, Statistics } from '../lib/api';
 import { getModerationQueue } from '../lib/api';
 import { ListingResponse } from '@apartments/shared';
-import { Card, Button, Skeleton } from '../shared/components';
+import { Button, Skeleton } from '../shared/components';
+
+const KPI_CONFIG = [
+  {
+    path: '/moderation-queue',
+    icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2',
+    gradient: 'from-violet-500 to-purple-600',
+    ring: 'ring-violet-500/20',
+    bg: 'bg-gradient-to-br from-violet-50 to-purple-50',
+  },
+  {
+    path: '/business-applications',
+    icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+    gradient: 'from-amber-500 to-orange-600',
+    ring: 'ring-amber-500/20',
+    bg: 'bg-gradient-to-br from-amber-50 to-orange-50',
+  },
+  {
+    path: '/support-tickets',
+    icon: 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z',
+    gradient: 'from-sky-500 to-blue-600',
+    ring: 'ring-sky-500/20',
+    bg: 'bg-gradient-to-br from-sky-50 to-blue-50',
+  },
+  {
+    path: '/packages',
+    icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
+    gradient: 'from-emerald-500 to-teal-600',
+    ring: 'ring-emerald-500/20',
+    bg: 'bg-gradient-to-br from-emerald-50 to-teal-50',
+  },
+];
 
 export function Home() {
   const { t } = useI18n();
@@ -55,12 +86,20 @@ export function Home() {
 
   const displayName = user?.profileData?.firstName || user?.profileData?.lastName || user?.profileData?.email || user?.mobileNumber || t('admin.dashboard');
 
-  const featureIcons = [
-    <path key="chart" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />,
-    <path key="listings" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />,
-    <path key="agencies" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />,
-    <path key="users" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />,
+  const quickActions = [
+    { ...KPI_CONFIG[0], label: t('listings.moderationQueue'), count: pendingCounts.moderationQueue },
+    { ...KPI_CONFIG[1], label: t('admin.statisticsPage.businessApplications') || 'Business Applications', count: pendingCounts.businessApplications },
+    { ...KPI_CONFIG[2], label: t('admin.supportTickets'), count: pendingCounts.supportTickets },
+    { ...KPI_CONFIG[3], label: t('admin.packages'), count: pendingCounts.packageSubscriptions },
   ];
+
+  const statItems = [
+    { label: t('admin.totalListings'), value: stats?.listings?.total },
+    { label: t('admin.activeUsers'), value: stats?.users?.total },
+    { label: t('admin.totalAgencies') || t('agencies.title'), value: stats?.agencies?.total },
+    { label: t('admin.totalResidentialComplexes'), value: stats?.residentialComplexes?.total },
+  ];
+
   const features = [
     { path: '/statistics', title: t('admin.statistics'), description: t('admin.statisticsDescription'), permission: 'statistics.read' },
     { path: '/moderation-queue', title: t('listings.moderationQueue'), description: t('admin.moderationDescription'), permission: 'moderation_queue.read' },
@@ -68,221 +107,203 @@ export function Home() {
     { path: '/users', title: t('admin.users'), description: t('admin.usersDescription'), permission: 'users.read' },
   ];
 
-  const quickActions = [
-    { path: '/moderation-queue', label: t('listings.moderationQueue'), count: pendingCounts.moderationQueue, borderClass: 'border-l-indigo-500', textClass: 'text-indigo-600' },
-    { path: '/business-applications', label: t('admin.statisticsPage.businessApplications') || 'Business Applications', count: pendingCounts.businessApplications, borderClass: 'border-l-amber-500', textClass: 'text-amber-600' },
-    { path: '/support-tickets', label: t('admin.supportTickets'), count: pendingCounts.supportTickets, borderClass: 'border-l-blue-500', textClass: 'text-blue-600' },
-    { path: '/packages', label: t('admin.packages'), count: pendingCounts.packageSubscriptions, borderClass: 'border-l-purple-500', textClass: 'text-purple-600' },
-  ];
-
-  const statItems = [
-    { label: t('admin.totalListings'), value: stats?.listings?.total, loading: statsLoading },
-    { label: t('admin.activeUsers'), value: stats?.users?.total, loading: statsLoading },
-    { label: t('admin.totalAgencies') || t('agencies.title'), value: stats?.agencies?.total, loading: statsLoading },
-    { label: t('admin.totalResidentialComplexes'), value: stats?.residentialComplexes?.total, loading: statsLoading },
-  ];
-
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 via-white to-gray-50">
-      {/* Hero Section */}
-      <section className="relative bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800 text-white overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute inset-0" style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-          }}></div>
+    <div className="min-h-screen bg-slate-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
+        {/* Welcome header */}
+        <div className="mb-10">
+          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
+            {t('admin.welcomeBack', { name: displayName })}
+          </h1>
+          <p className="mt-2 text-slate-600 text-lg max-w-2xl">
+            {t('admin.platformDescription')}
+          </p>
         </div>
-        <div className="absolute inset-0">
-          <div className="absolute top-20 left-10 w-72 h-72 bg-blue-400/20 rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute bottom-20 right-10 w-96 h-96 bg-purple-400/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
-        </div>
-        <div className="absolute right-0 top-0 bottom-0 w-1/2 hidden lg:block opacity-20">
-          <svg viewBox="0 0 600 800" className="w-full h-full" preserveAspectRatio="xMidYMid meet">
-            <rect x="100" y="200" width="400" height="500" fill="white" opacity="0.3" rx="20"/>
-            <rect x="120" y="250" width="80" height="100" fill="white" opacity="0.5" rx="5"/>
-            <rect x="220" y="250" width="80" height="100" fill="white" opacity="0.5" rx="5"/>
-            <rect x="320" y="250" width="80" height="100" fill="white" opacity="0.5" rx="5"/>
-            <rect x="420" y="250" width="80" height="100" fill="white" opacity="0.5" rx="5"/>
-            <polygon points="50,200 300,100 550,200" fill="white" opacity="0.4"/>
-          </svg>
-        </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24 lg:py-32">
-          <div className="max-w-3xl">
-            <p className="text-blue-100 text-lg mb-2">{t('admin.welcomeBack', { name: displayName })}</p>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-6 leading-tight">
-              {t('admin.title')}
-            </h1>
-            <p className="text-xl sm:text-2xl text-blue-100 mb-10 leading-relaxed">
-              {t('admin.dashboard')}
-            </p>
-            <div className="flex flex-wrap gap-4">
-              <Button
-                onClick={() => navigate('/statistics')}
-                variant="primary"
-                size="lg"
-                noDefaultVariant
-                className="bg-white text-blue-600 hover:bg-blue-50 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 flex items-center gap-2 px-6 py-3"
-              >
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                <span>{t('admin.viewStatistics')}</span>
-              </Button>
-              <Button
-                onClick={() => navigate('/moderation-queue')}
-                variant="ghost"
-                size="lg"
-                className="border-2 border-white text-white hover:bg-white/10 backdrop-blur-sm flex items-center gap-2 px-6 py-3"
-              >
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                </svg>
-                <span>{t('admin.browseListings')}</span>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
 
-      {/* Quick Action KPI Cards */}
-      <section className="py-8 -mt-8 relative z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">{t('admin.pendingItems')}</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {/* Pending items - primary KPI cards */}
+        <section className="mb-12">
+          <h2 className="text-base font-semibold text-slate-800 mb-5">{t('admin.pendingItems')}</h2>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-5">
             {quickActions.map((action) => (
-              <Link key={action.path} to={action.path} className="block">
-                <Card
-                  hover
-                  className={`p-4 border-l-4 ${action.borderClass} hover:shadow-lg transition-all duration-200`}
+              <Link key={action.path} to={action.path}>
+                <div
+                  className={`group relative overflow-hidden rounded-2xl ${action.bg} border border-slate-200/80 p-6 shadow-sm hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300 hover:-translate-y-0.5`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-600 truncate">{action.label}</span>
-                    <span className={`text-2xl font-bold ${action.textClass}`}>{action.count}</span>
+                  <div className="flex items-start justify-between">
+                    <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${action.gradient} flex items-center justify-center shadow-lg ring-4 ${action.ring}`}>
+                      <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={action.icon} />
+                      </svg>
+                    </div>
+                    <span className="text-3xl font-bold text-slate-800 tabular-nums group-hover:scale-105 transition-transform">
+                      {action.count}
+                    </span>
                   </div>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section - Clickable Cards */}
-      <section className="py-16 sm:py-20 lg:py-24 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-4">
-              {t('admin.platformFeatures')}
-            </h2>
-            <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-              {t('admin.platformDescription')}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-            {features.map((feature, index) => {
-              const canAccess = !feature.permission || hasPermission(feature.permission);
-              const content = (
-                <Card
-                  key={index}
-                  className={`p-6 lg:p-8 transition-all duration-300 border border-gray-100 bg-white ${canAccess ? 'hover:shadow-2xl hover:-translate-y-2 cursor-pointer' : 'opacity-60'}`}
-                >
-                  <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center text-white mb-6 shadow-lg">
-                    <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      {featureIcons[index]}
+                  <p className="mt-4 text-sm font-medium text-slate-600 line-clamp-2">{action.label}</p>
+                  <div className="mt-3 flex items-center text-sm font-medium text-slate-500 group-hover:text-slate-700">
+                    <span>{t('admin.viewAll')}</span>
+                    <svg className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
                   </div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-3 leading-tight">{feature.title}</h3>
-                  <p className="text-gray-600 leading-relaxed">{feature.description}</p>
-                </Card>
-              );
-              return canAccess ? (
-                <Link key={index} to={feature.path} className="block">
-                  {content}
-                </Link>
-              ) : (
-                <div key={index}>{content}</div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Stats Section - Real Data */}
-      <section className="py-16 sm:py-20 bg-gradient-to-r from-blue-600 to-indigo-700 text-white relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute inset-0" style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.4'%3E%3Cpath d='M20 20.5V18H0v-2h20v-2H0v-2h20v-2H0V8h20V6H0V4h20V2H0V0h22v20H0v-2h2z'/%3E%3C/g%3E%3C/svg%3E")`,
-          }}></div>
-        </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
-            {statItems.map((stat, index) => (
-              <div key={index} className="text-center">
-                <div className="flex justify-center mb-4 opacity-90">
-                  <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
                 </div>
-                {stat.loading ? (
-                  <Skeleton variant="text" width={80} height={48} className="mx-auto mb-3 bg-white/30" />
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Platform overview stats */}
+        <section className="mb-12">
+          <h2 className="text-base font-semibold text-slate-800 mb-5">{t('admin.statistics')}</h2>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+            {statItems.map((stat, index) => (
+              <div
+                key={index}
+                className="rounded-2xl bg-white border border-slate-200/80 p-5 shadow-sm"
+              >
+                {statsLoading ? (
+                  <Skeleton variant="text" width={72} height={36} className="mb-2" />
                 ) : (
-                  <div className="text-4xl sm:text-5xl font-bold mb-3">{stat.value?.toLocaleString() ?? '—'}</div>
+                  <p className="text-2xl font-bold text-slate-900 tabular-nums">
+                    {stat.value?.toLocaleString() ?? '—'}
+                  </p>
                 )}
-                <div className="text-blue-100 text-base sm:text-lg font-medium">{stat.label}</div>
+                <p className="text-sm text-slate-500 mt-1">{stat.label}</p>
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Recent Activity */}
-      {canViewRecentListings && (
-        <section className="py-16 sm:py-20 bg-gray-50">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-2xl font-bold text-gray-900">{t('admin.recentActivity')}</h2>
-              <Link
-                to="/moderation-queue"
-                className="text-indigo-600 hover:text-indigo-700 font-medium text-sm flex items-center gap-1"
-              >
-                {t('admin.viewAll')}
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-            </div>
-            <Card className="overflow-hidden">
-              <div className="p-4 border-b border-gray-200">
-                <h3 className="font-semibold text-gray-900">{t('admin.recentListings')}</h3>
-              </div>
-              <div className="divide-y divide-gray-100">
-                {listingsLoading ? (
-                  [1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="p-4 flex items-center gap-4">
-                      <Skeleton variant="text" width="100%" height={24} />
-                      <Skeleton variant="text" width={60} height={20} />
+        {/* Quick access + Recent activity */}
+        <div className="grid xl:grid-cols-3 gap-8">
+          {/* Quick access */}
+          <section className={canViewRecentListings ? 'xl:col-span-1' : 'xl:col-span-3'}>
+            <h2 className="text-base font-semibold text-slate-800 mb-5">{t('admin.platformFeatures')}</h2>
+            <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm overflow-hidden">
+              {features.map((feature, index) => {
+                const canAccess = !feature.permission || hasPermission(feature.permission);
+                return (
+                  <div
+                    key={index}
+                    onClick={canAccess ? () => navigate(feature.path) : undefined}
+                    onKeyDown={canAccess ? (e) => e.key === 'Enter' && navigate(feature.path) : undefined}
+                    role={canAccess ? 'button' : undefined}
+                    tabIndex={canAccess ? 0 : undefined}
+                    className={`flex items-center gap-4 px-5 py-4 border-b border-slate-100 last:border-0 ${canAccess ? 'hover:bg-slate-50 cursor-pointer transition-colors' : 'opacity-50'}`}
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center flex-shrink-0">
+                      <svg className="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
                     </div>
-                  ))
-                ) : recentListings.length === 0 ? (
-                  <div className="p-8 text-center text-gray-500">{t('common.noData')}</div>
-                ) : (
-                  recentListings.map((listing) => (
-                    <Link
-                      key={listing.id}
-                      to={`/listings/${listing.id}`}
-                      className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
-                    >
-                      <p className="font-medium text-gray-900 truncate flex-1">{listing.title || listing.id}</p>
-                      <span className="text-sm text-gray-500 ml-2">{listing.status}</span>
-                      <svg className="w-5 h-5 text-gray-400 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-slate-900">{feature.title}</p>
+                      <p className="text-sm text-slate-500 truncate">{feature.description}</p>
+                    </div>
+                    {canAccess && (
+                      <svg className="w-5 h-5 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                       </svg>
-                    </Link>
-                  ))
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Recent activity */}
+          {canViewRecentListings && (
+            <section className="xl:col-span-2">
+              <div className="flex items-center justify-between mb-5">
+                <h2 className="text-base font-semibold text-slate-800">{t('admin.recentActivity')}</h2>
+                <Link
+                  to="/moderation-queue"
+                  className="text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors"
+                >
+                  {t('admin.viewAll')} →
+                </Link>
+              </div>
+              <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm overflow-hidden">
+                {listingsLoading ? (
+                  <div className="divide-y divide-slate-100">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <div key={i} className="p-5 flex items-center gap-4">
+                        <Skeleton variant="text" width="70%" height={20} />
+                        <Skeleton variant="text" width={56} height={20} className="ml-auto rounded-full" />
+                      </div>
+                    ))}
+                  </div>
+                ) : recentListings.length === 0 ? (
+                  <div className="p-12 text-center">
+                    <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3">
+                      <svg className="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                      </svg>
+                    </div>
+                    <p className="text-slate-500 text-sm">{t('common.noData')}</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {recentListings.map((listing) => (
+                      <Link
+                        key={listing.id}
+                        to={`/listings/${listing.id}`}
+                        className="flex items-center gap-4 p-5 hover:bg-slate-50/80 transition-colors group"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center flex-shrink-0 group-hover:bg-indigo-50 transition-colors">
+                          <svg className="w-5 h-5 text-slate-500 group-hover:text-indigo-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                          </svg>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-slate-900 truncate group-hover:text-indigo-600 transition-colors">
+                            {listing.title || listing.id}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-0.5">{listing.status}</p>
+                        </div>
+                        <span className="flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                          {listing.status}
+                        </span>
+                        <svg className="w-5 h-5 text-slate-400 flex-shrink-0 group-hover:text-indigo-500 group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </Link>
+                    ))}
+                  </div>
                 )}
               </div>
-            </Card>
-          </div>
-        </section>
-      )}
+            </section>
+          )}
+        </div>
+
+        {/* Primary actions */}
+        <div className="mt-12 flex flex-wrap gap-4">
+          <Button
+            onClick={() => navigate('/statistics')}
+            variant="primary"
+            size="lg"
+            icon={
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+            }
+          >
+            {t('admin.viewStatistics')}
+          </Button>
+          <Button
+            onClick={() => navigate('/moderation-queue')}
+            variant="secondary"
+            size="lg"
+            icon={
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+            }
+          >
+            {t('admin.browseListings')}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
