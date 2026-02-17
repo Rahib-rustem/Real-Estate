@@ -449,6 +449,23 @@ export class BalanceService {
   }
 
   /**
+   * Release one listing quota (undo useListingQuota) when a listing is rejected after payment
+   */
+  async releaseListingQuota(agencyId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const balance = await manager.findOne(ListingBalance, {
+        where: { agencyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (balance && balance.used > 0) {
+        balance.used = balance.used - 1;
+        balance.lastUpdated = new Date();
+        await manager.save(balance);
+      }
+    });
+  }
+
+  /**
    * Check if agency has available listing quota.
    * Returns true only if package quota is available.
    */
@@ -622,6 +639,23 @@ export class BalanceService {
       balance.used = balance.used + 1;
       balance.lastUpdated = new Date();
       return manager.save(balance);
+    });
+  }
+
+  /**
+   * Release one individual agent listing quota when a listing is rejected after payment
+   */
+  async releaseIndividualAgentListingQuota(userId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const balance = await manager.findOne(IndividualAgentListingBalance, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (balance && balance.used > 0) {
+        balance.used = balance.used - 1;
+        balance.lastUpdated = new Date();
+        await manager.save(balance);
+      }
     });
   }
 

@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, Between } from 'typeorm';
 import {
@@ -24,7 +30,15 @@ import {
   District,
   UserPackage,
 } from '@apartments/database';
-import { ListingStatus, PermissionKey, ProfileData, PaginatedResponse, TransactionStatus, ValidationSeverity, PromotionStatus } from '@apartments/shared';
+import {
+  ListingStatus,
+  PermissionKey,
+  ProfileData,
+  PaginatedResponse,
+  TransactionStatus,
+  ValidationSeverity,
+  PromotionStatus,
+} from '@apartments/shared';
 import { BusinessApplicationStatus, TicketStatus, UserPackageStatus } from '@apartments/database';
 import * as bcrypt from 'bcrypt';
 import { ListingExpirationService } from '../listings/services/listing-expiration.service';
@@ -133,7 +147,10 @@ export class AdminService {
       }
     } catch (auditError: any) {
       // Log the error but don't fail the approval
-      console.error('❌ Failed to log approval to audit log (approval still succeeded):', auditError?.message);
+      console.error(
+        '❌ Failed to log approval to audit log (approval still succeeded):',
+        auditError?.message,
+      );
       console.error('❌ Audit error stack:', auditError?.stack);
     }
 
@@ -143,7 +160,7 @@ export class AdminService {
         listingId,
         updated.title || 'Başlıqsız elan',
       );
-      
+
       // Broadcast notification via WebSocket
       try {
         await this.notificationGateway.broadcastNotification(notification);
@@ -178,17 +195,22 @@ export class AdminService {
         validationType: 'rule_based',
         isValid: false,
         severity: ValidationSeverity.CRITICAL,
-        errors: [{
-          field: 'manual_review',
-          severity: ValidationSeverity.CRITICAL,
-          message: reason,
-          messageAz: reason,
-        }],
+        errors: [
+          {
+            field: 'manual_review',
+            severity: ValidationSeverity.CRITICAL,
+            message: reason,
+            messageAz: reason,
+          },
+        ],
         warnings: [],
       });
       console.log(`✅ Validation history saved for rejected listing: ${listingId}`);
     } catch (validationError: any) {
-      console.error('❌ Failed to save validation history for rejection:', validationError?.message);
+      console.error(
+        '❌ Failed to save validation history for rejection:',
+        validationError?.message,
+      );
     }
 
     // Log audit with full details - don't let audit logging errors prevent rejection
@@ -203,7 +225,10 @@ export class AdminService {
       });
     } catch (auditError: any) {
       // Log the error but don't fail the rejection
-      console.error('❌ Failed to log rejection to audit log (rejection still succeeded):', auditError?.message);
+      console.error(
+        '❌ Failed to log rejection to audit log (rejection still succeeded):',
+        auditError?.message,
+      );
     }
 
     // Send notification to user (customer notification)
@@ -220,7 +245,7 @@ export class AdminService {
         updated.title || 'Başlıqsız elan',
         reason,
       );
-      
+
       // Broadcast notification via WebSocket
       try {
         await this.notificationGateway.broadcastNotification(notification);
@@ -259,7 +284,10 @@ export class AdminService {
           status: listing.status,
         });
       } catch (auditError: any) {
-        console.error('❌ Failed to log bulk delete to audit log (deletion still succeeded):', auditError?.message);
+        console.error(
+          '❌ Failed to log bulk delete to audit log (deletion still succeeded):',
+          auditError?.message,
+        );
       }
     }
 
@@ -374,7 +402,7 @@ export class AdminService {
         entityId,
         hasPayload: !!payload,
       });
-      
+
       // Check if new columns exist (migration has been run)
       const columnCheck = await this.auditLogsRepository.query(`
         SELECT column_name 
@@ -382,38 +410,38 @@ export class AdminService {
         WHERE table_name = 'audit_logs' 
         AND column_name = 'module'
       `);
-      
+
       const hasNewColumns = columnCheck.length > 0;
       console.log(`[logAction] hasNewColumns: ${hasNewColumns}`);
-      
+
       // Map action string to enum value (with fallback)
       // Keep the original action string for old schema compatibility
       const actionEnumMap: Record<string, string> = {
-        'approved': 'approved',
-        'rejected': 'rejected',
-        'created': 'created',
-        'updated': 'updated',
-        'deleted': 'deleted',
+        approved: 'approved',
+        rejected: 'rejected',
+        created: 'created',
+        updated: 'updated',
+        deleted: 'deleted',
       };
-      
+
       // Extract base action from "listing.approved" format
       const baseAction = action.includes('.') ? action.split('.').pop() || action : action;
       const actionEnum = actionEnumMap[baseAction.toLowerCase()] || baseAction;
-      
+
       // Map entityType to module
       const moduleMap: Record<string, string> = {
-        'listing': 'listings',
-        'user': 'users',
-        'customer': 'users',
-        'agency': 'agencies',
-        'admin': 'admin_users',
-        'admin_user': 'admin_users',
-        'role': 'roles',
-        'permission': 'permissions',
+        listing: 'listings',
+        user: 'users',
+        customer: 'users',
+        agency: 'agencies',
+        admin: 'admin_users',
+        admin_user: 'admin_users',
+        role: 'roles',
+        permission: 'permissions',
       };
-      
+
       const module = moduleMap[entityType.toLowerCase()] || 'other';
-      
+
       if (hasNewColumns) {
         // Check if metadata column exists
         let hasMetadataColumn = false;
@@ -429,7 +457,10 @@ export class AdminService {
         } catch (checkError) {
           // If check fails, assume column doesn't exist
           hasMetadataColumn = false;
-          console.warn('Could not check for metadata column, assuming it does not exist:', checkError);
+          console.warn(
+            'Could not check for metadata column, assuming it does not exist:',
+            checkError,
+          );
         }
 
         // Use new schema with enum types
@@ -463,16 +494,16 @@ export class AdminService {
           // If save fails and error mentions metadata column, retry without it
           const errorMessage = saveError?.message || '';
           const errorCode = saveError?.code || '';
-          
+
           if (
             errorMessage.includes('metadata') ||
-            errorMessage.includes('column') && errorMessage.includes('does not exist') ||
+            (errorMessage.includes('column') && errorMessage.includes('does not exist')) ||
             errorCode === '42703' // PostgreSQL undefined column error
           ) {
             console.warn(
               `Save failed due to metadata column issue (${errorMessage}), retrying without metadata field`,
             );
-            
+
             // Create new log data without metadata
             const logDataWithoutMetadata: any = {
               module: module as any,
@@ -482,19 +513,21 @@ export class AdminService {
               entityType,
               entityId,
             };
-            
+
             if (payload) {
               logDataWithoutMetadata.payload = payload;
             }
-            
+
             // Explicitly do NOT include metadata
-            const logWithoutMetadata = this.auditLogsRepository.create(logDataWithoutMetadata as any);
-            
+            const logWithoutMetadata = this.auditLogsRepository.create(
+              logDataWithoutMetadata as any,
+            );
+
             // Double-check: remove metadata if it somehow got added
             if ((logWithoutMetadata as any).metadata !== undefined) {
               delete (logWithoutMetadata as any).metadata;
             }
-            
+
             const saveResult = await this.auditLogsRepository.save(logWithoutMetadata);
             saved = Array.isArray(saveResult) ? saveResult[0] : saveResult;
           } else {
@@ -514,11 +547,11 @@ export class AdminService {
           WHERE table_name = 'audit_logs' 
           AND (column_name = 'created_at' OR column_name = 'timestamp')
         `);
-        
-        const timestampColumn = timestampCheck.find((c: any) => c.column_name === 'created_at') 
-          ? 'created_at' 
+
+        const timestampColumn = timestampCheck.find((c: any) => c.column_name === 'created_at')
+          ? 'created_at'
           : 'timestamp';
-        
+
         console.log(`[logAction] Using timestamp column: ${timestampColumn}`);
         console.log(`[logAction] Executing INSERT with params:`, {
           actorId,
@@ -527,19 +560,24 @@ export class AdminService {
           entityId,
           payload: payload ? JSON.stringify(payload) : null,
         });
-        
-        const result = await this.auditLogsRepository.query(`
+
+        const result = await this.auditLogsRepository.query(
+          `
           INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, payload, ${timestampColumn})
           VALUES ($1, $2, $3, $4, $5, NOW())
           RETURNING *
-        `, [actorId, action, entityType, entityId, payload ? JSON.stringify(payload) : null]);
-        
+        `,
+          [actorId, action, entityType, entityId, payload ? JSON.stringify(payload) : null],
+        );
+
         if (!result || result.length === 0) {
           console.error('❌ Audit log INSERT returned no rows');
           return null;
         }
-        
-        console.log(`✅ Audit log saved (old schema): ${action} on ${entityType} ${entityId} by ${actorId}, ID: ${result[0].id}`);
+
+        console.log(
+          `✅ Audit log saved (old schema): ${action} on ${entityType} ${entityId} by ${actorId}, ID: ${result[0].id}`,
+        );
         return result[0] as AuditLog;
       }
     } catch (error) {
@@ -564,40 +602,44 @@ export class AdminService {
     offset = 0,
   ): Promise<{ data: AuditLog[]; total: number; page: number; limit: number; totalPages: number }> {
     try {
-      // Check if new columns exist (migration has been run)
-      const columnCheck = await this.auditLogsRepository.query(`
+      // Get all existing columns to build a robust query (handles different migration states)
+      const allColumnsResult = await this.auditLogsRepository.query(`
         SELECT column_name 
         FROM information_schema.columns 
-        WHERE table_name = 'audit_logs' 
-        AND column_name = 'module'
+        WHERE table_name = 'audit_logs'
+        ORDER BY ordinal_position
       `);
-      
-      const hasNewColumns = columnCheck.length > 0;
-      
+      const existingColumns = new Set(allColumnsResult.map((c: any) => c.column_name));
+
+      const hasNewColumns = existingColumns.has('module');
+
       // Determine timestamp column name
-      const timestampCheck = await this.auditLogsRepository.query(`
-        SELECT column_name 
-        FROM information_schema.columns 
-        WHERE table_name = 'audit_logs' 
-        AND (column_name = 'created_at' OR column_name = 'timestamp')
-      `);
-      
-      const timestampColumn = timestampCheck.find((c: any) => c.column_name === 'created_at') 
-        ? 'created_at' 
-        : 'timestamp';
-      
-      // Use raw SQL query to avoid TypeORM entity metadata issues
-      // Build SELECT clause based on which columns exist
-      const selectColumns = [
-        'id',
-        'actor_id as "actorId"',
-        'action',
-        'entity_type as "entityType"',
-        'entity_id as "entityId"',
-        'payload',
-        `${timestampColumn} as "createdAt"`,
-      ];
-      
+      const timestampColumn = existingColumns.has('created_at') ? 'created_at' : 'timestamp';
+      if (!existingColumns.has(timestampColumn)) {
+        throw new BadRequestException(
+          'Audit logs table is missing timestamp column (created_at or timestamp). Please run database migrations.',
+        );
+      }
+
+      // Ensure required columns exist
+      const required = ['id', 'actor_id', 'action', 'entity_type', 'entity_id'];
+      const missing = required.filter((col) => !existingColumns.has(col));
+      if (missing.length > 0) {
+        throw new BadRequestException(
+          `Audit logs table is missing required columns: ${missing.join(', ')}. Please run database migrations.`,
+        );
+      }
+
+      // Build SELECT clause - only include columns that exist (payload may be absent in new schema)
+      const selectColumns: string[] = [];
+      if (existingColumns.has('id')) selectColumns.push('id');
+      if (existingColumns.has('actor_id')) selectColumns.push('actor_id as "actorId"');
+      if (existingColumns.has('action')) selectColumns.push('action');
+      if (existingColumns.has('entity_type')) selectColumns.push('entity_type as "entityType"');
+      if (existingColumns.has('entity_id')) selectColumns.push('entity_id as "entityId"');
+      if (existingColumns.has('payload')) selectColumns.push('payload');
+      selectColumns.push(`${timestampColumn} as "createdAt"`);
+
       // Add new columns if they exist (check each one individually)
       if (hasNewColumns) {
         // Check which new columns actually exist
@@ -609,9 +651,9 @@ export class AdminService {
                               'entity_name', 'changes', 'ip_address', 'user_agent', 'request_id', 
                               'session_id', 'metadata', 'success', 'error_message')
         `);
-        
+
         const existingNewColumns = newColumnsCheck.map((c: any) => c.column_name);
-        
+
         if (existingNewColumns.includes('module')) {
           selectColumns.push('module');
         }
@@ -655,39 +697,42 @@ export class AdminService {
           selectColumns.push('error_message as "errorMessage"');
         }
       }
-      
+
       let query = `SELECT ${selectColumns.join(', ')}`;
-      
+
       query += `
         FROM audit_logs
         WHERE 1=1
       `;
-      
+
       const params: any[] = [];
       let paramIndex = 1;
-      
+
       if (entityType) {
         query += ` AND entity_type = $${paramIndex}`;
         params.push(entityType);
         paramIndex++;
       }
-      
+
       if (entityId) {
         query += ` AND entity_id = $${paramIndex}`;
         params.push(entityId);
         paramIndex++;
       }
-      
+
       // Get total count for pagination
       const countQuery = query.replace(/SELECT .* FROM/, 'SELECT COUNT(*) as total FROM');
-      const countResult = await this.auditLogsRepository.query(countQuery, params.slice(0, params.length));
+      const countResult = await this.auditLogsRepository.query(
+        countQuery,
+        params.slice(0, params.length),
+      );
       const total = parseInt(countResult[0]?.total || '0', 10);
-      
+
       // Add pagination and ordering
       query += ` ORDER BY ${timestampColumn} DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
       params.push(limit);
       params.push(offset);
-      
+
       const auditLogs = await this.auditLogsRepository.query(query, params);
 
       console.log(
@@ -701,7 +746,8 @@ export class AdminService {
           // Handle both old payload and new metadata fields
           if (log.payload) {
             try {
-              enriched.payload = typeof log.payload === 'string' ? JSON.parse(log.payload) : log.payload;
+              enriched.payload =
+                typeof log.payload === 'string' ? JSON.parse(log.payload) : log.payload;
             } catch (e) {
               console.error('Error parsing audit log payload:', e);
               enriched.payload = log.payload;
@@ -717,7 +763,7 @@ export class AdminService {
             try {
               // Check actor_type to determine which repository to use
               const actorType = enriched.actorType || 'admin'; // Default to admin for old logs
-              
+
               if (actorType === 'admin' || actorType === 'admin_user') {
                 const adminUser = await this.adminUsersRepository.findOne({
                   where: { id: enriched.actorId },
@@ -754,7 +800,7 @@ export class AdminService {
           if (enriched.entityId && !enriched.entityImage) {
             try {
               const entityType = enriched.entityType?.toLowerCase();
-              
+
               if (entityType === 'listing' || entityType === 'listings') {
                 const listing = await this.listingsRepository.findOne({
                   where: { id: enriched.entityId },
@@ -765,12 +811,15 @@ export class AdminService {
                   // Get first image if available
                   if (listing.media && listing.media.length > 0) {
                     const firstImage = listing.media[0];
-                    enriched.entityImage = firstImage.url || 
-                      (firstImage.id ? `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}` : null);
+                    enriched.entityImage =
+                      firstImage.url ||
+                      (firstImage.id
+                        ? `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`
+                        : null);
                   }
                   // Determine the actual category display name
                   let categoryDisplay = listing.propertyCategory || '-';
-                  
+
                   // Check for commercial sub-types (Qaraj, Ofis, Obyekt)
                   if (listing.propertyCategory === 'commercial' && listing.propertyDetails) {
                     const commercialType = (listing.propertyDetails as any).commercialType;
@@ -782,7 +831,7 @@ export class AdminService {
                       categoryDisplay = 'object'; // Will be translated to "Obyekt" in frontend
                     }
                   }
-                  
+
                   // Check for building type (Yeni tikili, Köhnə tikili)
                   if (listing.propertyCategory === 'apartments' && listing.propertyDetails) {
                     const buildingType = (listing.propertyDetails as any).buildingType;
@@ -792,16 +841,18 @@ export class AdminService {
                       categoryDisplay = 'old_construction'; // Köhnə tikili
                     }
                   }
-                  
+
                   // Check for houses (Həyət evi/Bağ evi)
                   if (listing.propertyCategory === 'houses') {
                     categoryDisplay = 'houses'; // Həyət evi/Bağ evi
                   }
-                  
+
                   // Add detailed info for Mövzu column
                   enriched.entityDetails = {
                     category: categoryDisplay,
-                    area: listing.propertyDetails?.area ? `${listing.propertyDetails.area} m²` : '-',
+                    area: listing.propertyDetails?.area
+                      ? `${listing.propertyDetails.area} m²`
+                      : '-',
                     rooms: listing.propertyDetails?.roomCount || '-',
                     city: listing.address?.city || '-',
                     district: listing.address?.district || '-',
@@ -826,19 +877,30 @@ export class AdminService {
                     description: agency.description || '-',
                   };
                 }
-              } else if (entityType === 'user' || entityType === 'customer' || entityType === 'users' || entityType === 'customers') {
+              } else if (
+                entityType === 'user' ||
+                entityType === 'customer' ||
+                entityType === 'users' ||
+                entityType === 'customers'
+              ) {
                 const customer = await this.customersRepository.findOne({
                   where: { id: enriched.entityId },
                 });
                 if (customer) {
                   const firstName = customer.profileData?.firstName;
                   const lastName = customer.profileData?.lastName;
-                  enriched.entityName = enriched.entityName || 
-                    (firstName && lastName ? `${firstName} ${lastName}` : firstName || customer.mobileNumber);
+                  enriched.entityName =
+                    enriched.entityName ||
+                    (firstName && lastName
+                      ? `${firstName} ${lastName}`
+                      : firstName || customer.mobileNumber);
                   enriched.entityImage = customer.profileData?.avatarUrl || null;
                   // Add detailed info for Mövzu column
                   enriched.entityDetails = {
-                    name: firstName && lastName ? `${firstName} ${lastName}` : firstName || customer.mobileNumber,
+                    name:
+                      firstName && lastName
+                        ? `${firstName} ${lastName}`
+                        : firstName || customer.mobileNumber,
                     email: customer.profileData?.email || '-',
                     phone: customer.mobileNumber,
                     userType: customer.userType === 'agent' ? 'Vasitəçi' : 'Mülkiyyətçi',
@@ -846,19 +908,29 @@ export class AdminService {
                     tier: customer.tier || '-',
                   };
                 }
-              } else if (entityType === 'admin' || entityType === 'admin_user' || entityType === 'admin_users') {
+              } else if (
+                entityType === 'admin' ||
+                entityType === 'admin_user' ||
+                entityType === 'admin_users'
+              ) {
                 const adminUser = await this.adminUsersRepository.findOne({
                   where: { id: enriched.entityId },
                 });
                 if (adminUser) {
                   const firstName = adminUser.profileData?.firstName;
                   const lastName = adminUser.profileData?.lastName;
-                  enriched.entityName = enriched.entityName || 
-                    (firstName && lastName ? `${firstName} ${lastName}` : firstName || adminUser.mobileNumber);
+                  enriched.entityName =
+                    enriched.entityName ||
+                    (firstName && lastName
+                      ? `${firstName} ${lastName}`
+                      : firstName || adminUser.mobileNumber);
                   enriched.entityImage = adminUser.profileData?.avatarUrl || null;
                   // Add detailed info for Mövzu column
                   enriched.entityDetails = {
-                    name: firstName && lastName ? `${firstName} ${lastName}` : firstName || adminUser.mobileNumber,
+                    name:
+                      firstName && lastName
+                        ? `${firstName} ${lastName}`
+                        : firstName || adminUser.mobileNumber,
                     email: adminUser.profileData?.email || '-',
                     phone: adminUser.mobileNumber,
                   };
@@ -890,8 +962,8 @@ export class AdminService {
                   where: { id: enriched.entityId },
                 });
                 if (transaction) {
-                  enriched.entityName = enriched.entityName || 
-                    `Transaction ${transaction.id.substring(0, 8)}...`;
+                  enriched.entityName =
+                    enriched.entityName || `Transaction ${transaction.id.substring(0, 8)}...`;
                   enriched.entityDetails = {
                     amount: `${transaction.amount} AZN`,
                     status: transaction.status || '-',
@@ -905,19 +977,29 @@ export class AdminService {
                   relations: ['listing'],
                 });
                 if (promotion) {
-                  enriched.entityName = enriched.entityName || 
-                    (promotion.listing?.title ? `${promotion.type} - ${promotion.listing.title}` : promotion.type);
+                  enriched.entityName =
+                    enriched.entityName ||
+                    (promotion.listing?.title
+                      ? `${promotion.type} - ${promotion.listing.title}`
+                      : promotion.type);
                   enriched.entityDetails = {
                     type: promotion.type,
                     listingTitle: promotion.listing?.title || '-',
                     status: promotion.status || '-',
-                    startAt: promotion.startAt ? new Date(promotion.startAt).toLocaleDateString('az-AZ') : '-',
-                    endAt: promotion.endAt ? new Date(promotion.endAt).toLocaleDateString('az-AZ') : '-',
+                    startAt: promotion.startAt
+                      ? new Date(promotion.startAt).toLocaleDateString('az-AZ')
+                      : '-',
+                    endAt: promotion.endAt
+                      ? new Date(promotion.endAt).toLocaleDateString('az-AZ')
+                      : '-',
                   };
                 }
               }
             } catch (error) {
-              console.error(`Failed to enrich entity details for ${enriched.entityType} ${enriched.entityId}:`, error);
+              console.error(
+                `Failed to enrich entity details for ${enriched.entityType} ${enriched.entityId}:`,
+                error,
+              );
             }
           }
 
@@ -943,14 +1025,14 @@ export class AdminService {
         code: error.code,
         detail: error.detail,
       });
-      
+
       // If error is about missing columns, provide helpful message
       if (error.message?.includes('does not exist')) {
         throw new BadRequestException(
           `Database migration required: Please run 'npm run db:migrate' to add new audit log columns. Error: ${error.message}`,
         );
       }
-      
+
       throw new BadRequestException(
         `Failed to fetch audit logs: ${error.message || 'Unknown error'}`,
       );
@@ -965,24 +1047,28 @@ export class AdminService {
     });
   }
 
-  async getAllPublicUsers(page: number = 1, limit: number = 20, search?: string): Promise<PaginatedResponse<Customer>> {
+  async getAllPublicUsers(
+    page: number = 1,
+    limit: number = 20,
+    search?: string,
+  ): Promise<PaginatedResponse<Customer>> {
     const skip = (page - 1) * limit;
-    
+
     const queryBuilder = this.customersRepository.createQueryBuilder('customer');
-    
+
     if (search) {
       queryBuilder.where(
         '(customer.mobileNumber ILIKE :search OR customer.profileData::text ILIKE :search)',
-        { search: `%${search}%` }
+        { search: `%${search}%` },
       );
     }
-    
+
     const [data, total] = await queryBuilder
       .orderBy('customer.createdAt', 'DESC')
       .skip(skip)
       .take(limit)
       .getManyAndCount();
-    
+
     return {
       data,
       total,
@@ -1023,19 +1109,23 @@ export class AdminService {
     if (!wasVerified && updatedCustomer.isVerified) {
       try {
         const profileData = updatedCustomer.profileData || {};
-        const userName = profileData.firstName && profileData.lastName
-          ? `${profileData.firstName} ${profileData.lastName}`
-          : profileData.firstName || profileData.lastName || updatedCustomer.mobileNumber;
+        const userName =
+          profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || updatedCustomer.mobileNumber;
         const notification = await this.adminNotificationService.notifyUserVerified(
           updatedCustomer.id,
           userName,
         );
-        
+
         // Broadcast notification via WebSocket
         try {
           await this.notificationGateway.broadcastNotification(notification);
         } catch (wsError: any) {
-          console.warn(`⚠️ WebSocket broadcast failed for user verification notification:`, wsError.message);
+          console.warn(
+            `⚠️ WebSocket broadcast failed for user verification notification:`,
+            wsError.message,
+          );
         }
       } catch (error: any) {
         console.error('❌ Error creating user verification notification:', error);
@@ -1057,31 +1147,33 @@ export class AdminService {
       // This will cascade delete listings, agency memberships, and join requests
       // due to ON DELETE CASCADE constraints in the database
       const result = await this.customersRepository.delete(userId);
-      
+
       // Verify deletion was successful
       if (result.affected === 0) {
         throw new BadRequestException('Failed to delete user. No rows were affected.');
       }
-      
+
       // Double-check: verify the user no longer exists
       const deletedCustomer = await this.customersRepository.findOne({ where: { id: userId } });
       if (deletedCustomer) {
         console.error('User still exists after deletion attempt:', userId);
-        throw new BadRequestException('Failed to delete user. User still exists after deletion attempt.');
+        throw new BadRequestException(
+          'Failed to delete user. User still exists after deletion attempt.',
+        );
       }
-      
+
       console.log(`Successfully deleted user: ${userId} (${customer.mobileNumber})`);
     } catch (error: any) {
       // If it's already a known exception, re-throw it
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
-      
+
       // Log the error for debugging
       console.error('Error deleting public user:', error);
       console.error('User ID:', userId);
       console.error('Error details:', error.message, error.stack);
-      
+
       // Re-throw with a more user-friendly message
       throw new BadRequestException(
         `Failed to delete user: ${error.message || 'Unknown error occurred'}`,
@@ -1245,7 +1337,9 @@ export class AdminService {
 
     // Prevent assigning super_admin role
     if (role.name === 'super_admin') {
-      throw new BadRequestException('Cannot assign super_admin role. Super admin can only be the first registered user.');
+      throw new BadRequestException(
+        'Cannot assign super_admin role. Super admin can only be the first registered user.',
+      );
     }
 
     if (existingAdmin) {
@@ -1289,7 +1383,7 @@ export class AdminService {
 
     // If sortFirstByName is provided, move that role to the beginning
     if (sortFirstByName) {
-      const priorityIndex = roles.findIndex(role => role.name === sortFirstByName);
+      const priorityIndex = roles.findIndex((role) => role.name === sortFirstByName);
       if (priorityIndex > 0) {
         const [priorityRole] = roles.splice(priorityIndex, 1);
         roles.unshift(priorityRole);
@@ -1328,7 +1422,7 @@ export class AdminService {
   // Create or get permission by key
   async createOrGetPermission(key: string, description?: string): Promise<Permission> {
     let permission = await this.permissionsRepository.findOne({ where: { key } });
-    
+
     if (!permission) {
       permission = this.permissionsRepository.create({
         key,
@@ -1336,19 +1430,19 @@ export class AdminService {
       });
       permission = await this.permissionsRepository.save(permission);
     }
-    
+
     return permission;
   }
 
   // Create multiple permissions by keys
   async createOrGetPermissions(permissionKeys: string[]): Promise<Permission[]> {
     const permissions: Permission[] = [];
-    
+
     for (const key of permissionKeys) {
       const permission = await this.createOrGetPermission(key);
       permissions.push(permission);
     }
-    
+
     return permissions;
   }
 
@@ -1435,7 +1529,7 @@ export class AdminService {
 
     if (adminsWithRole.length > 0) {
       throw new BadRequestException(
-        `Cannot delete role "${role.name}" because it is assigned to ${adminsWithRole.length} admin user(s). Please reassign or remove these users first.`
+        `Cannot delete role "${role.name}" because it is assigned to ${adminsWithRole.length} admin user(s). Please reassign or remove these users first.`,
       );
     }
 
@@ -1528,9 +1622,7 @@ export class AdminService {
   async getStatistics(startDate?: Date, endDate?: Date): Promise<any> {
     try {
       // Build date filter if provided
-      const dateWhere = startDate && endDate
-        ? { createdAt: Between(startDate, endDate) }
-        : {};
+      const dateWhere = startDate && endDate ? { createdAt: Between(startDate, endDate) } : {};
 
       // Listings Statistics
       const totalListings = await this.listingsRepository.count({
@@ -1607,11 +1699,13 @@ export class AdminService {
         .getCount();
 
       // Audit Logs Statistics
-      const defaultStartDate = startDate || (() => {
-        const date = new Date();
-        date.setDate(date.getDate() - 30);
-        return date;
-      })();
+      const defaultStartDate =
+        startDate ||
+        (() => {
+          const date = new Date();
+          date.setDate(date.getDate() - 30);
+          return date;
+        })();
       const defaultEndDate = endDate || new Date();
 
       const recentAuditLogs = await this.auditLogsRepository
@@ -1643,9 +1737,15 @@ export class AdminService {
 
       // Business Applications Statistics
       const [businessAppsPending, businessAppsApproved, businessAppsRejected] = await Promise.all([
-        this.businessApplicationRepository.count({ where: { status: BusinessApplicationStatus.PENDING } }),
-        this.businessApplicationRepository.count({ where: { status: BusinessApplicationStatus.APPROVED } }),
-        this.businessApplicationRepository.count({ where: { status: BusinessApplicationStatus.REJECTED } }),
+        this.businessApplicationRepository.count({
+          where: { status: BusinessApplicationStatus.PENDING },
+        }),
+        this.businessApplicationRepository.count({
+          where: { status: BusinessApplicationStatus.APPROVED },
+        }),
+        this.businessApplicationRepository.count({
+          where: { status: BusinessApplicationStatus.REJECTED },
+        }),
       ]);
 
       // Residential Complexes Statistics
@@ -1778,7 +1878,9 @@ export class AdminService {
       };
     } catch (error: any) {
       console.error('Error fetching statistics:', error);
-      throw new BadRequestException(`Failed to fetch statistics: ${error.message || 'Unknown error'}`);
+      throw new BadRequestException(
+        `Failed to fetch statistics: ${error.message || 'Unknown error'}`,
+      );
     }
   }
 
@@ -1786,7 +1888,9 @@ export class AdminService {
   async getAdvancedStatistics(startDate: Date, endDate: Date): Promise<any> {
     try {
       // Calculate previous period for comparison
-      const periodDays = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+      const periodDays = Math.ceil(
+        (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24),
+      );
       const previousStartDate = new Date(startDate);
       previousStartDate.setDate(previousStartDate.getDate() - periodDays - 1);
       const previousEndDate = new Date(startDate);
@@ -1798,9 +1902,10 @@ export class AdminService {
         'createdAt',
         startDate,
         endDate,
-        (qb) => qb.andWhere('listing.status IN (:...statuses)', {
-          statuses: [ListingStatus.PUBLISHED, ListingStatus.APPROVED],
-        }),
+        (qb) =>
+          qb.andWhere('listing.status IN (:...statuses)', {
+            statuses: [ListingStatus.PUBLISHED, ListingStatus.APPROVED],
+          }),
       );
 
       // Generate daily trend data for users
@@ -1822,9 +1927,10 @@ export class AdminService {
         endDate,
         previousStartDate,
         previousEndDate,
-        (qb) => qb.andWhere('listing.status IN (:...statuses)', {
-          statuses: [ListingStatus.PUBLISHED, ListingStatus.APPROVED],
-        }),
+        (qb) =>
+          qb.andWhere('listing.status IN (:...statuses)', {
+            statuses: [ListingStatus.PUBLISHED, ListingStatus.APPROVED],
+          }),
       );
 
       const usersComparison = await this.calculateComparison(
@@ -1922,7 +2028,8 @@ export class AdminService {
             'createdAt',
             startDate,
             endDate,
-            (qb) => qb.andWhere('transaction.status = :status', { status: TransactionStatus.COMPLETED }),
+            (qb) =>
+              qb.andWhere('transaction.status = :status', { status: TransactionStatus.COMPLETED }),
           ),
           comparison: financialComparison,
           paymentMethods: paymentMethods.map((pm) => ({
@@ -1934,7 +2041,9 @@ export class AdminService {
       };
     } catch (error: any) {
       console.error('Error fetching advanced statistics:', error);
-      throw new BadRequestException(`Failed to fetch advanced statistics: ${error.message || 'Unknown error'}`);
+      throw new BadRequestException(
+        `Failed to fetch advanced statistics: ${error.message || 'Unknown error'}`,
+      );
     }
   }
 
@@ -1969,9 +2078,10 @@ export class AdminService {
     while (currentDate <= end) {
       const dateStr = currentDate.toISOString().split('T')[0];
       const result = results.find((r) => {
-        const resultDate = r.date instanceof Date 
-          ? r.date.toISOString().split('T')[0]
-          : r.date?.split('T')[0] || r.date;
+        const resultDate =
+          r.date instanceof Date
+            ? r.date.toISOString().split('T')[0]
+            : r.date?.split('T')[0] || r.date;
         return resultDate === dateStr;
       });
       trends.push({
@@ -2008,9 +2118,10 @@ export class AdminService {
     while (currentDate <= end) {
       const dateStr = currentDate.toISOString().split('T')[0];
       const result = results.find((r) => {
-        const resultDate = r.date instanceof Date 
-          ? r.date.toISOString().split('T')[0]
-          : r.date?.split('T')[0] || r.date;
+        const resultDate =
+          r.date instanceof Date
+            ? r.date.toISOString().split('T')[0]
+            : r.date?.split('T')[0] || r.date;
         return resultDate === dateStr;
       });
       trends.push({
@@ -2054,7 +2165,7 @@ export class AdminService {
     ]);
 
     const change = current - previous;
-    const changePercent = previous > 0 ? (change / previous) * 100 : (current > 0 ? 100 : 0);
+    const changePercent = previous > 0 ? (change / previous) * 100 : current > 0 ? 100 : 0;
 
     return {
       current,
@@ -2091,7 +2202,7 @@ export class AdminService {
     const current = parseFloat(currentResult?.total || '0');
     const previous = parseFloat(previousResult?.total || '0');
     const change = current - previous;
-    const changePercent = previous > 0 ? (change / previous) * 100 : (current > 0 ? 100 : 0);
+    const changePercent = previous > 0 ? (change / previous) * 100 : current > 0 ? 100 : 0;
 
     return {
       current,
@@ -2117,17 +2228,19 @@ export class AdminService {
       throw new BadRequestException('Unsupported export format');
     } catch (error: any) {
       console.error('Error exporting statistics:', error);
-      throw new BadRequestException(`Failed to export statistics: ${error.message || 'Unknown error'}`);
+      throw new BadRequestException(
+        `Failed to export statistics: ${error.message || 'Unknown error'}`,
+      );
     }
   }
 
   // Helper: Export to CSV
   private exportToCSV(statistics: any): Buffer {
     const rows: string[] = [];
-    
+
     // Header
     rows.push('Category,Subcategory,Value');
-    
+
     // Listings
     rows.push(`Listings,Total,${statistics.listings.total}`);
     rows.push(`Listings,Pending,${statistics.listings.pending}`);
@@ -2135,24 +2248,24 @@ export class AdminService {
     rows.push(`Listings,Published,${statistics.listings.published}`);
     rows.push(`Listings,Rejected,${statistics.listings.rejected}`);
     rows.push(`Listings,Draft,${statistics.listings.draft}`);
-    
+
     // Agencies
     rows.push(`Agencies,Total,${statistics.agencies.total}`);
-    
+
     // Users
     rows.push(`Users,Total,${statistics.users.total}`);
     rows.push(`Users,Verified,${statistics.users.verified}`);
     rows.push(`Users,Unverified,${statistics.users.unverified}`);
-    
+
     // Admin Users
     rows.push(`Admin Users,Total,${statistics.adminUsers.total}`);
     rows.push(`Admin Users,Active,${statistics.adminUsers.active}`);
     rows.push(`Admin Users,Inactive,${statistics.adminUsers.inactive}`);
-    
+
     // Roles
     rows.push(`Roles,Total,${statistics.roles.total}`);
     rows.push(`Roles,With Permissions,${statistics.roles.withPermissions}`);
-    
+
     // Audit Logs
     rows.push(`Audit Logs,Last 30 Days,${statistics.auditLogs.recent30Days}`);
 
@@ -2357,7 +2470,10 @@ export class AdminService {
         .andWhere('transaction.status = :status', { status: 'completed' })
         .getMany();
 
-      const totalRevenue = transactions.reduce((sum, t) => sum + parseFloat(t.amount.toString()), 0);
+      const totalRevenue = transactions.reduce(
+        (sum, t) => sum + parseFloat(t.amount.toString()),
+        0,
+      );
 
       // Group by promotion type
       const byType = transactions.reduce((acc: any, t) => {
@@ -2423,16 +2539,10 @@ export class AdminService {
       await this.customersRepository.save(customer);
 
       // Log the action
-      await this.logAction(
-        adminId,
-        'user.tier_upgraded',
-        'user',
-        userId,
-        {
-          newTier,
-          previousTier: customer.tier,
-        },
-      );
+      await this.logAction(adminId, 'user.tier_upgraded', 'user', userId, {
+        newTier,
+        previousTier: customer.tier,
+      });
 
       return {
         success: true,
@@ -2440,9 +2550,7 @@ export class AdminService {
       };
     } catch (error: any) {
       console.error('Error upgrading user tier:', error);
-      throw new BadRequestException(
-        error.message || 'Failed to upgrade user tier',
-      );
+      throw new BadRequestException(error.message || 'Failed to upgrade user tier');
     }
   }
 
@@ -2482,20 +2590,16 @@ export class AdminService {
     await this.customersRepository.save(customer);
 
     // Log the action
-    await this.logAction(
-      adminId,
-      isTrusted ? 'user.trusted' : 'user.untrusted',
-      'user',
-      userId,
-      {
-        isTrusted,
-        previousTrustStatus,
-        userMobile: customer.mobileNumber,
-        userType: customer.userType,
-      },
-    );
+    await this.logAction(adminId, isTrusted ? 'user.trusted' : 'user.untrusted', 'user', userId, {
+      isTrusted,
+      previousTrustStatus,
+      userMobile: customer.mobileNumber,
+      userType: customer.userType,
+    });
 
-    console.log(`✅ [AdminService] User ${userId} trust status changed: ${previousTrustStatus} → ${isTrusted} by admin ${adminId}`);
+    console.log(
+      `✅ [AdminService] User ${userId} trust status changed: ${previousTrustStatus} → ${isTrusted} by admin ${adminId}`,
+    );
 
     const message = isTrusted
       ? 'İstifadəçi etibarlı olaraq təyin edildi. Elanları avtomatik təsdiqlənəcək.'

@@ -216,6 +216,8 @@ export class ListingsService {
 
       if (hasPackageQuota) {
         paymentMethod = 'agency_package';
+        // Ensure listing is marked as agent listing so agency info is displayed
+        dto.ownerType = 'agent';
       } else {
         const trialInfo = await this.agenciesService.getAgencyTrialInfo(userAgency.id);
         if (trialInfo?.trialExpired && !hasActivePackage) {
@@ -241,6 +243,8 @@ export class ListingsService {
             });
           }
           paymentMethod = 'trial';
+          // Ensure listing is marked as agent listing so agency info is displayed
+          dto.ownerType = 'agent';
         }
       }
     }
@@ -248,6 +252,8 @@ export class ListingsService {
     // If not using agency package, check Fərdi agent (individual agent) package quota
     if (!paymentMethod && (await this.balanceService.hasIndividualAgentListingQuota(userId))) {
       paymentMethod = 'individual_agent_package';
+      // Ensure listing is marked as agent listing
+      dto.ownerType = 'agent';
     }
 
     // When creating under residential complex (owner), set paymentMethod to trial if complex trial has quota.
@@ -554,7 +560,7 @@ export class ListingsService {
       price: dto.price,
       listingType: dto.listingType,
       propertyCategory: dto.propertyCategory,
-      ownerType: dto.ownerType,
+      ownerType: dto.ownerType || 'owner',
       addressId: savedAddress.id,
       status: listingStatus,
       expiresAt,
@@ -576,8 +582,8 @@ export class ListingsService {
     const savedListingResult = await this.listingsRepository.save(listing);
     const savedListing = Array.isArray(savedListingResult) ? savedListingResult[0] : savedListingResult;
 
-    // Consume trial slot as soon as listing is created (never give it back on delete)
-    if (paymentMethod === 'trial') {
+    // Consume trial slot only for non-rejected listings (don't waste quota on bad content)
+    if (paymentMethod === 'trial' && listingStatus !== ListingStatus.REJECTED) {
       if (userAgency) {
         await this.agenciesService.incrementTrialListingUsed(userAgency.id);
       } else if (resolvedComplexId) {
@@ -677,6 +683,43 @@ export class ListingsService {
                 'Bu şəkillər artıq başqa elanda istifadə olunub. Zəhmət olmasa mövcud elanınızı redaktə edin və ya yeni şəkillər yükləyin.';
               await this.listingsRepository.save(listingWithMedia);
               await this.userTierService.incrementRejectedCount(userId);
+
+              // Refund payment if listing was already paid for (PUBLISHED → REJECTED)
+              if (paymentMethod === 'personal_balance') {
+                try {
+                  await this.personalAccountService.refund(
+                    userId,
+                    LISTING_PAYMENT_CONFIG.LISTING_PRICE,
+                    `Elan rədd edildi - geri qaytarma (${savedListing.id.substring(0, 8)}...)`,
+                    'listing',
+                    savedListing.id,
+                  );
+                  console.log(`💰 Refunded ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN for rejected listing ${savedListing.id}`);
+                } catch (refundError) {
+                  console.error(`❌ Failed to refund for rejected listing ${savedListing.id}:`, refundError);
+                }
+              } else if (paymentMethod === 'agency_package' && userAgency) {
+                try {
+                  await this.balanceService.releaseListingQuota(userAgency.id);
+                  console.log(`💰 Released agency listing quota for rejected listing ${savedListing.id}`);
+                } catch (refundError) {
+                  console.error(`❌ Failed to release agency quota for rejected listing ${savedListing.id}:`, refundError);
+                }
+              } else if (paymentMethod === 'individual_agent_package') {
+                try {
+                  await this.balanceService.releaseIndividualAgentListingQuota(userId);
+                  console.log(`💰 Released individual agent listing quota for rejected listing ${savedListing.id}`);
+                } catch (refundError) {
+                  console.error(`❌ Failed to release individual agent quota for rejected listing ${savedListing.id}:`, refundError);
+                }
+              } else if (paymentMethod === 'free') {
+                try {
+                  await this.customersRepository.update(userId, { lastFreeListingAt: null as any });
+                  console.log(`💰 Restored free listing for rejected listing ${savedListing.id}`);
+                } catch (refundError) {
+                  console.error(`❌ Failed to restore free listing for rejected listing ${savedListing.id}:`, refundError);
+                }
+              }
 
               // Update status variables for notification/logging
               listingStatus = ListingStatus.REJECTED;

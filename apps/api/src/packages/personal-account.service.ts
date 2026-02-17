@@ -1,4 +1,12 @@
-import { Injectable, NotFoundException, BadRequestException, Logger, Inject, forwardRef, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+  Inject,
+  forwardRef,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import {
@@ -57,7 +65,9 @@ export class PersonalAccountService {
   private async initializeStripe() {
     const apiKey = process.env.STRIPE_SECRET_KEY;
     if (!apiKey) {
-      this.logger.error('STRIPE_SECRET_KEY not configured. Personal account payments will use mock mode.');
+      this.logger.error(
+        'STRIPE_SECRET_KEY not configured. Personal account payments will use mock mode.',
+      );
       return;
     }
 
@@ -68,7 +78,9 @@ export class PersonalAccountService {
       });
       this.logger.log('Stripe initialized for personal account payments');
     } catch (error) {
-      this.logger.error(`Failed to initialize Stripe: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(
+        `Failed to initialize Stripe: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -93,16 +105,18 @@ export class PersonalAccountService {
       return account;
     } catch (err: any) {
       this.logger.error(`Error in getOrCreateAccount: ${err?.message}`, err?.stack);
-      
+
       // Check if it's a table not found error
       if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
         const tableName = err?.message?.match(/relation "([^"]+)"/)?.[1] || 'unknown';
-        this.logger.error(`Table '${tableName}' does not exist. Database may need migrations or API server restart.`);
+        this.logger.error(
+          `Table '${tableName}' does not exist. Database may need migrations or API server restart.`,
+        );
         throw new BadRequestException(
-          `Personal account tables do not exist (missing: ${tableName}). Please run database migrations: npm run db:migrate. If migrations already ran, restart the API server.`
+          `Personal account tables do not exist (missing: ${tableName}). Please run database migrations: npm run db:migrate. If migrations already ran, restart the API server.`,
         );
       }
-      
+
       throw err;
     }
   }
@@ -210,7 +224,9 @@ export class PersonalAccountService {
           paymentProvider: this.paymentProvider,
         };
       } catch (error) {
-        this.logger.error(`Stripe payment intent creation failed: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.error(
+          `Stripe payment intent creation failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
         throw new BadRequestException('Failed to create payment intent');
       }
     }
@@ -272,7 +288,9 @@ export class PersonalAccountService {
       // Send balance top-up email notification (outside transaction for safety)
       if (transaction.type === TransactionType.TOP_UP && this.notificationService) {
         try {
-          const customer = await this.customerRepository.findOne({ where: { id: transaction.userId } });
+          const customer = await this.customerRepository.findOne({
+            where: { id: transaction.userId },
+          });
           if (customer?.profileData?.email) {
             // Use setImmediate to avoid blocking the transaction
             const email = customer.profileData.email;
@@ -280,8 +298,11 @@ export class PersonalAccountService {
             const newBalance = Number(account.balance);
             const txId = transaction.id;
             setImmediate(() => {
-              this.notificationService?.sendBalanceTopUpConfirmation(email, amount, newBalance, txId)
-                .catch((err: any) => this.logger.warn(`Failed to send top-up email: ${err.message}`));
+              this.notificationService
+                ?.sendBalanceTopUpConfirmation(email, amount, newBalance, txId)
+                .catch((err: any) =>
+                  this.logger.warn(`Failed to send top-up email: ${err.message}`),
+                );
             });
           }
         } catch (error: any) {
@@ -296,7 +317,10 @@ export class PersonalAccountService {
   /**
    * Mark a transaction as failed/cancelled (idempotent).
    */
-  async failTransaction(transactionId: string, status: TransactionStatus = TransactionStatus.FAILED): Promise<void> {
+  async failTransaction(
+    transactionId: string,
+    status: TransactionStatus = TransactionStatus.FAILED,
+  ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const transaction = await manager.findOne(PersonalAccountTransaction, {
         where: { id: transactionId },
@@ -363,6 +387,46 @@ export class PersonalAccountService {
 
       // Update account balance atomically
       account.balance = Number(account.balance) - amount;
+      account.lastUpdated = new Date();
+      await manager.save(account);
+
+      return savedTransaction;
+    });
+  }
+
+  /**
+   * Refund to personal account (e.g., when a paid listing is later rejected)
+   */
+  async refund(
+    userId: string,
+    amount: number,
+    description: string,
+    relatedEntityType?: string,
+    relatedEntityId?: string,
+  ): Promise<PersonalAccountTransaction> {
+    return this.dataSource.transaction(async (manager) => {
+      const account = await manager.findOne(PersonalAccount, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!account) {
+        throw new NotFoundException(`Account for user ${userId} not found`);
+      }
+
+      const transaction = manager.create(PersonalAccountTransaction, {
+        userId,
+        type: TransactionType.REFUND,
+        amount,
+        status: TransactionStatus.COMPLETED,
+        description,
+        relatedEntityType,
+        relatedEntityId,
+        completedAt: new Date(),
+      });
+      const savedTransaction = await manager.save(transaction);
+
+      account.balance = Number(account.balance) + amount;
       account.lastUpdated = new Date();
       await manager.save(account);
 
@@ -445,14 +509,14 @@ export class PersonalAccountService {
       return { transactions, total };
     } catch (err: any) {
       this.logger.error(`Error in getTransactions: ${err?.message}`, err?.stack);
-      
+
       // Check if it's a table not found error
       if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
         throw new BadRequestException(
-          'Personal account transactions table does not exist. Please run database migrations: npm run db:migrate'
+          'Personal account transactions table does not exist. Please run database migrations: npm run db:migrate',
         );
       }
-      
+
       throw err;
     }
   }
@@ -512,7 +576,9 @@ export class PersonalAccountService {
     // Complete immediately (add to balance)
     await this.completeTransaction(savedTransaction.id);
 
-    this.logger.log(`Refund of ${amount} AZN issued to user ${userId} by admin ${adminUserId || 'system'}`);
+    this.logger.log(
+      `Refund of ${amount} AZN issued to user ${userId} by admin ${adminUserId || 'system'}`,
+    );
 
     return savedTransaction;
   }
@@ -656,11 +722,14 @@ export class PersonalAccountService {
       status: transaction.status,
       statusAz: statusAzMap[transaction.status] || transaction.status,
       paymentMethod: transaction.paymentMethod,
-      paymentMethodAz: transaction.paymentMethod ? paymentMethodAzMap[transaction.paymentMethod] : undefined,
+      paymentMethodAz: transaction.paymentMethod
+        ? paymentMethodAzMap[transaction.paymentMethod]
+        : undefined,
       description: transaction.description,
       userName:
-        [customer?.profileData?.firstName, customer?.profileData?.lastName].filter(Boolean).join(' ') ||
-        customer?.mobileNumber,
+        [customer?.profileData?.firstName, customer?.profileData?.lastName]
+          .filter(Boolean)
+          .join(' ') || customer?.mobileNumber,
       userPhone: customer?.mobileNumber,
       userEmail: customer?.profileData?.email,
     };
@@ -675,7 +744,8 @@ export class PersonalAccountService {
    * Generate printable HTML receipt
    */
   private generateReceiptHtml(data: ReceiptData): string {
-    const signClass = data.type === TransactionType.PURCHASE ? 'color: #dc2626;' : 'color: #16a34a;';
+    const signClass =
+      data.type === TransactionType.PURCHASE ? 'color: #dc2626;' : 'color: #16a34a;';
     const signPrefix = data.type === TransactionType.PURCHASE ? '-' : '+';
 
     return `
@@ -739,30 +809,42 @@ export class PersonalAccountService {
           <span class="detail-label">Tarix</span>
           <span class="detail-value">${data.date}, ${data.time}</span>
         </div>
-        ${data.paymentMethodAz ? `
+        ${
+          data.paymentMethodAz
+            ? `
         <div class="detail-row">
           <span class="detail-label">Ödəniş üsulu</span>
           <span class="detail-value">${data.paymentMethodAz}</span>
         </div>
-        ` : ''}
+        `
+            : ''
+        }
         <div class="detail-row">
           <span class="detail-label">Status</span>
           <span class="detail-value">
             <span class="status ${data.status}">${data.statusAz}</span>
           </span>
         </div>
-        ${data.description ? `
+        ${
+          data.description
+            ? `
         <div class="detail-row">
           <span class="detail-label">Təsvir</span>
           <span class="detail-value">${data.description}</span>
         </div>
-        ` : ''}
-        ${data.userName ? `
+        `
+            : ''
+        }
+        ${
+          data.userName
+            ? `
         <div class="detail-row">
           <span class="detail-label">Müştəri</span>
           <span class="detail-value">${data.userName}</span>
         </div>
-        ` : ''}
+        `
+            : ''
+        }
       </div>
     </div>
     <div class="footer">
