@@ -18,6 +18,7 @@ import {
   Customer,
 } from '@apartments/database';
 import { NotificationService } from '../notifications/notification.service';
+import { PAYMENT_PROVIDER, PaymentProvider } from '../payments/payment-provider.interface';
 
 export interface ReceiptData {
   receiptNumber: string;
@@ -41,8 +42,6 @@ export interface ReceiptData {
 @Injectable()
 export class PersonalAccountService {
   private readonly logger = new Logger(PersonalAccountService.name);
-  private stripe: any = null;
-  private readonly paymentProvider: string;
 
   constructor(
     @InjectRepository(PersonalAccount)
@@ -52,37 +51,12 @@ export class PersonalAccountService {
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
     private readonly dataSource: DataSource,
+    @Inject(PAYMENT_PROVIDER)
+    private readonly paymentGateway: PaymentProvider,
     @Optional()
     @Inject(forwardRef(() => NotificationService))
     private readonly notificationService?: NotificationService,
-  ) {
-    this.paymentProvider = process.env.PAYMENT_PROVIDER || 'mock';
-    if (this.paymentProvider === 'stripe') {
-      this.initializeStripe();
-    }
-  }
-
-  private async initializeStripe() {
-    const apiKey = process.env.STRIPE_SECRET_KEY;
-    if (!apiKey) {
-      this.logger.error(
-        'STRIPE_SECRET_KEY not configured. Personal account payments will use mock mode.',
-      );
-      return;
-    }
-
-    try {
-      const Stripe = (await import('stripe')).default;
-      this.stripe = new Stripe(apiKey, {
-        apiVersion: '2025-12-15.clover',
-      });
-      this.logger.log('Stripe initialized for personal account payments');
-    } catch (error) {
-      this.logger.error(
-        `Failed to initialize Stripe: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
+  ) {}
 
   /**
    * Get or create personal account for user
@@ -177,7 +151,9 @@ export class PersonalAccountService {
     paymentMethod: PaymentMethod,
   ): Promise<{
     transaction: PersonalAccountTransaction;
-    clientSecret?: string;
+    paymentUrl: string;
+    orderId: string;
+    orderSecret: string;
     paymentProvider: string;
   }> {
     if (amount <= 0) {
@@ -199,43 +175,79 @@ export class PersonalAccountService {
 
     const savedTransaction = await this.transactionRepository.save(transaction);
 
-    if (this.paymentProvider === 'stripe' && this.stripe) {
-      try {
-        const paymentIntent = await this.stripe.paymentIntents.create({
-          amount: Math.round(amount * 100),
-          currency: 'azn',
-          metadata: {
-            personalAccountTransactionId: savedTransaction.id,
-            userId,
-            purpose: 'personal_account_topup',
-          },
-          automatic_payment_methods: {
-            enabled: true,
-          },
-        });
+    try {
+      const callbackUrl = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/personal-account/payment-callback`;
+      const order = await this.paymentGateway.createOrder({
+        amount,
+        description: `Apartments.az balans artırma - ${amount} AZN`,
+        redirectUrl: callbackUrl,
+        referenceId: savedTransaction.id,
+        language: 'AZ',
+        metadata: { userId, transactionId: savedTransaction.id },
+      });
 
-        await this.transactionRepository.update(savedTransaction.id, {
-          paymentRef: paymentIntent.id,
-        });
+      await this.transactionRepository.update(savedTransaction.id, {
+        paymentRef: order.orderId,
+      });
 
-        return {
-          transaction: await this.transactionRepository.findOneBy({ id: savedTransaction.id }),
-          clientSecret: paymentIntent.client_secret || undefined,
-          paymentProvider: this.paymentProvider,
-        };
-      } catch (error) {
-        this.logger.error(
-          `Stripe payment intent creation failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        throw new BadRequestException('Failed to create payment intent');
-      }
+      return {
+        transaction: await this.transactionRepository.findOneBy({ id: savedTransaction.id }),
+        paymentUrl: order.paymentUrl,
+        orderId: order.orderId,
+        orderSecret: order.orderSecret,
+        paymentProvider: this.paymentGateway.name,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Payment order creation failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      // Mark transaction as failed
+      await this.transactionRepository.update(savedTransaction.id, {
+        status: TransactionStatus.FAILED,
+      });
+      throw new BadRequestException('Ödəniş yaradılarkən xəta baş verdi');
+    }
+  }
+
+  /**
+   * Verify payment status with the gateway and complete transaction if paid.
+   * Called after the user is redirected back from the payment page.
+   */
+  async verifyAndCompletePayment(
+    orderId: string,
+    orderSecret: string,
+  ): Promise<PersonalAccountTransaction> {
+    // Find transaction by payment reference
+    const transaction = await this.transactionRepository.findOne({
+      where: { paymentRef: orderId },
+    });
+
+    if (!transaction) {
+      throw new NotFoundException(`No transaction found for order ${orderId}`);
     }
 
-    return {
-      transaction: savedTransaction,
-      clientSecret: `mock_client_secret_${savedTransaction.id}`,
-      paymentProvider: this.paymentProvider,
-    };
+    if (transaction.status === TransactionStatus.COMPLETED) {
+      return transaction; // Already completed (idempotent)
+    }
+
+    // Verify with the payment gateway
+    const orderStatus = await this.paymentGateway.getOrderStatus(orderId, orderSecret);
+
+    if (orderStatus.isPaid) {
+      return this.completeTransaction(transaction.id);
+    }
+
+    if (orderStatus.isFailed) {
+      await this.transactionRepository.update(transaction.id, {
+        status: TransactionStatus.FAILED,
+      });
+      throw new BadRequestException(
+        `Ödəniş uğursuz oldu: ${orderStatus.status}`,
+      );
+    }
+
+    // Still pending
+    throw new BadRequestException('Ödəniş hələ tamamlanmayıb');
   }
 
   /**

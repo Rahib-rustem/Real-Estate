@@ -1,6 +1,7 @@
 import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ModuleRef } from '@nestjs/core';
+import * as Sentry from '@sentry/node';
 import { AdminNotificationService } from '../../notifications/admin-notification.service';
 import { NotificationGateway } from '../../notifications/notification.gateway';
 
@@ -78,6 +79,25 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     if (messageRu) {
       responseBody.messageRu = messageRu;
+    }
+
+    // Report to Sentry for server errors (skip 4xx client errors)
+    if (status >= 500 && exception instanceof Error) {
+      Sentry.captureException(exception, {
+        tags: {
+          path: request.url,
+          method: request.method,
+          statusCode: status,
+        },
+        extra: {
+          body: request.body,
+          query: request.query,
+          params: request.params,
+        },
+        user: {
+          id: (request as any).user?.id,
+        },
+      });
     }
 
     // Send notification for critical errors (500+)

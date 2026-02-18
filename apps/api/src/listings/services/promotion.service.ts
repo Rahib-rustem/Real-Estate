@@ -1,7 +1,15 @@
-import { Injectable, BadRequestException, ForbiddenException, Logger, Inject, forwardRef, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  Logger,
+  Inject,
+  forwardRef,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
-import { Repository, MoreThan, LessThan, Between } from 'typeorm';
+import { Repository, MoreThan, LessThan, Between, IsNull, DataSource } from 'typeorm';
 import { Promotion, Listing, PackageType, AgencyMember, Customer } from '@apartments/database';
 import { PromotionType, PromotionStatus } from '@apartments/shared';
 import { NotificationService } from '../../notifications/notification.service';
@@ -23,6 +31,7 @@ export class PromotionService {
     private readonly agencyMemberRepository: Repository<AgencyMember>,
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
+    private readonly dataSource: DataSource,
     private readonly promotionPricingService: PromotionPricingService,
     @Inject(forwardRef(() => NotificationService))
     @Optional()
@@ -84,7 +93,11 @@ export class PromotionService {
     endAt.setDate(endAt.getDate() + pricing.durationDays);
 
     // Deduct from service balance only if NOT paid externally
-    const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(userId, listingId, type);
+    const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(
+      userId,
+      listingId,
+      type,
+    );
     if (!paymentRef && entityType && entityId && this.balanceService) {
       await this.balanceService.deductServiceBalance(userId, entityType, entityId, finalPrice);
     }
@@ -179,7 +192,11 @@ export class PromotionService {
     listingId: string,
     type: PromotionType,
   ): Promise<Promotion | null> {
-    const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(userId, listingId, type);
+    const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(
+      userId,
+      listingId,
+      type,
+    );
 
     if (!entityType || !entityId || !this.balanceService) {
       return null; // No package context, can't use service balance
@@ -347,50 +364,61 @@ export class PromotionService {
     const endAt = new Date(scheduledStartDate);
     endAt.setDate(endAt.getDate() + pricing.durationDays);
 
-    // Resolve payment details and deduct immediately (payment upfront)
-    const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(userId, listingId, type);
-    let paymentRef: string | undefined;
-
-    if (paymentMethod === 'personal_balance') {
-      if (!this.personalAccountService) {
-        throw new BadRequestException('Personal account service not available');
-      }
-      const transaction = await this.personalAccountService.deduct(
-        userId,
-        finalPrice,
-        `Promosiya planlaşdırıldı: ${pricing.nameAz}`,
-        'listing',
-        listingId,
-      );
-      paymentRef = transaction.id;
-    } else {
-      // Default to service balance if available
-      if (!entityType || !entityId || !this.balanceService) {
-        throw new BadRequestException({
-          message: 'Service balance not available. Use personal balance.',
-          messageAz: 'Xidmət balansı mövcud deyil. Şəxsi hesabdan istifadə edin.',
-        });
-      }
-      await this.balanceService.deductServiceBalance(userId, entityType, entityId, finalPrice);
-    }
-
-    // Create scheduled promotion
-    const promotion = await this.promotionRepository.save({
+    // Resolve payment details and deduct + create promotion atomically
+    const { finalPrice, entityType, entityId } = await this.resolvePromotionPayment(
+      userId,
       listingId,
       type,
-      startAt: scheduledStartDate,
-      endAt,
-      status: PromotionStatus.SCHEDULED,
-      paymentRef,
-      meta: {
-        budget: finalPrice,
-        impressions: 0,
-        clicks: 0,
-        scheduledAt: now.toISOString(),
-      },
+    );
+
+    // Wrap payment deduction + promotion creation in a single transaction
+    // to prevent money loss if promotion save fails after deduction
+    const promotion = await this.dataSource.transaction(async (manager) => {
+      let paymentRef: string | undefined;
+
+      if (paymentMethod === 'personal_balance') {
+        if (!this.personalAccountService) {
+          throw new BadRequestException('Personal account service not available');
+        }
+        const transaction = await this.personalAccountService.deduct(
+          userId,
+          finalPrice,
+          `Promosiya planlaşdırıldı: ${pricing.nameAz}`,
+          'listing',
+          listingId,
+        );
+        paymentRef = transaction.id;
+      } else {
+        // Default to service balance if available
+        if (!entityType || !entityId || !this.balanceService) {
+          throw new BadRequestException({
+            message: 'Service balance not available. Use personal balance.',
+            messageAz: 'Xidmət balansı mövcud deyil. Şəxsi hesabdan istifadə edin.',
+          });
+        }
+        await this.balanceService.deductServiceBalance(userId, entityType, entityId, finalPrice);
+      }
+
+      // Create scheduled promotion within same transaction
+      return manager.save(Promotion, {
+        listingId,
+        type,
+        startAt: scheduledStartDate,
+        endAt,
+        status: PromotionStatus.SCHEDULED,
+        paymentRef,
+        meta: {
+          budget: finalPrice,
+          impressions: 0,
+          clicks: 0,
+          scheduledAt: now.toISOString(),
+        },
+      } as any);
     });
 
-    logger.log(`Scheduled promotion ${promotion.id} for listing ${listingId} to start at ${scheduledStartDate}`);
+    logger.log(
+      `Scheduled promotion ${promotion.id} for listing ${listingId} to start at ${scheduledStartDate}`,
+    );
 
     return promotion;
   }
@@ -474,7 +502,9 @@ export class PromotionService {
       },
     });
 
-    logger.log(`Scheduled promotion ${promotion.id} (paid) for listing ${listingId} to start at ${scheduledStartDate}`);
+    logger.log(
+      `Scheduled promotion ${promotion.id} (paid) for listing ${listingId} to start at ${scheduledStartDate}`,
+    );
     return promotion;
   }
 
@@ -534,8 +564,15 @@ export class PromotionService {
         promotion.type,
       );
       if (entityType && entityId) {
-        await this.balanceService.addServiceBalance(userId, entityType, entityId, promotion.meta.budget);
-        logger.log(`Refunded ${promotion.meta.budget} AZN for cancelled scheduled promotion ${promotionId}`);
+        await this.balanceService.addServiceBalance(
+          userId,
+          entityType,
+          entityId,
+          promotion.meta.budget,
+        );
+        logger.log(
+          `Refunded ${promotion.meta.budget} AZN for cancelled scheduled promotion ${promotionId}`,
+        );
       }
     }
 
@@ -582,7 +619,9 @@ export class PromotionService {
             },
           });
 
-          logger.log(`Activated scheduled promotion ${promotion.id} for listing ${promotion.listingId}`);
+          logger.log(
+            `Activated scheduled promotion ${promotion.id} for listing ${promotion.listingId}`,
+          );
         }
 
         logger.log(`Successfully activated ${duePromotions.length} scheduled promotions`);
@@ -622,13 +661,18 @@ export class PromotionService {
           // Send expiry notification if listing and owner exist
           if (promotion.listing && promotion.listing.owner && this.notificationService) {
             try {
-              const pricingConfig = await this.promotionPricingService.getPricing(promotion.type as PromotionType);
+              const pricingConfig = await this.promotionPricingService.getPricing(
+                promotion.type as PromotionType,
+              );
               await this.notificationService.sendPromotionExpiredNotification(
                 promotion.listingId,
                 pricingConfig.nameAz || promotion.type,
               );
             } catch (notifError) {
-              logger.warn(`Failed to send expiry notification for promotion ${promotion.id}:`, notifError);
+              logger.warn(
+                `Failed to send expiry notification for promotion ${promotion.id}:`,
+                notifError,
+              );
             }
           }
         }
@@ -664,7 +708,9 @@ export class PromotionService {
       });
 
       if (expiringPromotions.length > 0) {
-        logger.log(`Found ${expiringPromotions.length} promotions expiring in 2 days, sending notifications...`);
+        logger.log(
+          `Found ${expiringPromotions.length} promotions expiring in 2 days, sending notifications...`,
+        );
 
         for (const promotion of expiringPromotions) {
           if (promotion.listing && promotion.listing.owner) {
@@ -677,13 +723,15 @@ export class PromotionService {
               // Only send if not sent today
               if (lastNotificationSent !== today) {
                 const daysRemaining = Math.ceil(
-                  (promotion.endAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+                  (promotion.endAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
                 );
 
                 // Send email notification
                 const email = promotion.listing.owner.profileData?.email;
                 if (email && this.notificationService) {
-                  const pricingNameAz = (await this.promotionPricingService.getPricing(promotion.type as PromotionType)).nameAz;
+                  const pricingNameAz = (
+                    await this.promotionPricingService.getPricing(promotion.type as PromotionType)
+                  ).nameAz;
                   await this.notificationService.sendEmail({
                     to: email,
                     subject: `Premium xidmətin müddəti bitir - ${daysRemaining} gün qalıb`,
@@ -735,7 +783,10 @@ Təşəkkürlər!`,
                 logger.log(`Sent expiry notification for promotion ${promotion.id}`);
               }
             } catch (notifError) {
-              logger.warn(`Failed to send expiry notification for promotion ${promotion.id}:`, notifError);
+              logger.warn(
+                `Failed to send expiry notification for promotion ${promotion.id}:`,
+                notifError,
+              );
             }
           }
         }
@@ -771,7 +822,9 @@ Təşəkkürlər!`,
     }
 
     if (promotion.status !== PromotionStatus.ACTIVE) {
-      throw new BadRequestException('Yalnız aktiv promosiyalar üçün avtomatik yeniləmə tənzimlənə bilər');
+      throw new BadRequestException(
+        'Yalnız aktiv promosiyalar üçün avtomatik yeniləmə tənzimlənə bilər',
+      );
     }
 
     promotion.autoRenew = autoRenew;
@@ -781,7 +834,9 @@ Təşəkkürlər!`,
 
     await this.promotionRepository.save(promotion);
 
-    this.logger.log(`Auto-renewal ${autoRenew ? 'enabled' : 'disabled'} for promotion ${promotionId}`);
+    this.logger.log(
+      `Auto-renewal ${autoRenew ? 'enabled' : 'disabled'} for promotion ${promotionId}`,
+    );
 
     return promotion;
   }
@@ -793,15 +848,17 @@ Təşəkkürlər!`,
   @Cron('*/5 * * * *') // Every 5 minutes
   async autoRenewPromotions(): Promise<void> {
     const now = new Date();
-    const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
+    // Use 1-hour window instead of 5 minutes to catch promotions missed due to cron delays
+    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
 
     try {
-      // Find promotions that just expired with auto-renew enabled
+      // Find promotions that expired with auto-renew enabled and haven't already failed
       const expiredPromotions = await this.promotionRepository.find({
         where: {
           status: PromotionStatus.EXPIRED,
           autoRenew: true,
-          endAt: Between(fiveMinutesAgo, now),
+          endAt: Between(oneHourAgo, now),
+          autoRenewFailedAt: IsNull(), // Only try promotions that haven't already failed
         },
         relations: ['listing', 'listing.owner'],
       });
@@ -840,7 +897,9 @@ Təşəkkürlər!`,
               );
             } catch (error: any) {
               // Personal balance also insufficient
-              this.logger.warn(`Auto-renewal failed for promotion ${promotion.id}: ${error.message}`);
+              this.logger.warn(
+                `Auto-renewal failed for promotion ${promotion.id}: ${error.message}`,
+              );
             }
           }
 
@@ -860,7 +919,9 @@ Təşəkkürlər!`,
             if (this.notificationService) {
               const email = promotion.listing.owner.profileData?.email;
               if (email) {
-                const pricingNameAz = (await this.promotionPricingService.getPricing(promotion.type as PromotionType)).nameAz;
+                const pricingNameAz = (
+                  await this.promotionPricingService.getPricing(promotion.type as PromotionType)
+                ).nameAz;
                 await this.notificationService.sendEmail({
                   to: email,
                   subject: 'Premium xidmətiniz avtomatik yeniləndi',
@@ -903,7 +964,9 @@ Təşəkkürlər!`,
           if (this.notificationService) {
             const email = promotion.listing.owner.profileData?.email;
             if (email) {
-              const pricingNameAz = (await this.promotionPricingService.getPricing(promotion.type as PromotionType)).nameAz;
+              const pricingNameAz = (
+                await this.promotionPricingService.getPricing(promotion.type as PromotionType)
+              ).nameAz;
               await this.notificationService.sendEmail({
                 to: email,
                 subject: 'Premium xidmət avtomatik yenilənə bilmədi',
@@ -996,11 +1059,7 @@ Təşəkkürlər!`,
     if (entityType && entityId) {
       try {
         if (this.userPackageService) {
-          discount = await this.userPackageService.getPackageDiscount(
-            userId,
-            entityType,
-            entityId,
-          );
+          discount = await this.userPackageService.getPackageDiscount(userId, entityType, entityId);
         }
       } catch (error) {
         // Service not available or no active package, use base price
@@ -1146,11 +1205,7 @@ Təşəkkürlər!`,
   /**
    * Renew a promotion (create a new one of the same type for the same listing)
    */
-  async renewPromotion(
-    userId: string,
-    listingId: string,
-    type: PromotionType,
-  ): Promise<Promotion> {
+  async renewPromotion(userId: string, listingId: string, type: PromotionType): Promise<Promotion> {
     return this.createPromotion(userId, listingId, type);
   }
 
@@ -1162,7 +1217,10 @@ Təşəkkürlər!`,
     userId: string,
     items: Array<{ listingId: string; type: PromotionType }>,
     paymentSource: 'service_balance' | 'personal_balance',
-  ): Promise<{ successful: Promotion[]; failed: Array<{ listingId: string; type: PromotionType; error: string }> }> {
+  ): Promise<{
+    successful: Promotion[];
+    failed: Array<{ listingId: string; type: PromotionType; error: string }>;
+  }> {
     const logger = new Logger('PromotionService');
     const successful: Promotion[] = [];
     const failed: Array<{ listingId: string; type: PromotionType; error: string }> = [];
@@ -1274,7 +1332,10 @@ Təşəkkürlər!`,
     let activeCount = 0;
     let expiredCount = 0;
 
-    const byType: Record<string, { count: number; impressions: number; clicks: number; spent: number }> = {};
+    const byType: Record<
+      string,
+      { count: number; impressions: number; clicks: number; spent: number }
+    > = {};
 
     for (const promo of promotions) {
       const impressions = promo.meta?.impressions || 0;
@@ -1335,12 +1396,24 @@ Təşəkkürlər!`,
     userId: string,
     items: Array<{ listingId: string; type: PromotionType }>,
   ): Promise<{
-    items: Array<{ listingId: string; type: PromotionType; basePrice: number; discount: number; finalPrice: number }>;
+    items: Array<{
+      listingId: string;
+      type: PromotionType;
+      basePrice: number;
+      discount: number;
+      finalPrice: number;
+    }>;
     totalBasePrice: number;
     totalDiscount: number;
     totalFinalPrice: number;
   }> {
-    const results: Array<{ listingId: string; type: PromotionType; basePrice: number; discount: number; finalPrice: number }> = [];
+    const results: Array<{
+      listingId: string;
+      type: PromotionType;
+      basePrice: number;
+      discount: number;
+      finalPrice: number;
+    }> = [];
 
     for (const item of items) {
       const { basePrice, discount, finalPrice } = await this.calculatePromotionPrice(

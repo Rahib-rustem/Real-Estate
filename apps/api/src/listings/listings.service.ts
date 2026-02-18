@@ -1254,9 +1254,29 @@ export class ListingsService {
       }
 
       if (filters.search) {
+        // Use PostgreSQL full-text search with tsvector (GIN-indexed, much faster than ILIKE)
+        // plainto_tsquery handles user input safely (no special syntax needed)
         queryBuilder.andWhere(
-          '(listing.title ILIKE :search OR listing.description ILIKE :search OR address.city ILIKE :search OR address.district ILIKE :search)',
-          { search: `%${filters.search}%` },
+          `listing.search_vector @@ plainto_tsquery('simple', :search)`,
+          { search: filters.search },
+        );
+      }
+
+      // Bounding box geo filter for map search
+      if (
+        filters.swLat !== undefined &&
+        filters.swLng !== undefined &&
+        filters.neLat !== undefined &&
+        filters.neLng !== undefined
+      ) {
+        queryBuilder.andWhere(
+          'address.lat BETWEEN :swLat AND :neLat AND address.lng BETWEEN :swLng AND :neLng',
+          {
+            swLat: filters.swLat,
+            neLat: filters.neLat,
+            swLng: filters.swLng,
+            neLng: filters.neLng,
+          },
         );
       }
 

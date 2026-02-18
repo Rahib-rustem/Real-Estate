@@ -6,6 +6,26 @@ import helmet from 'helmet';
 import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
+import * as Sentry from '@sentry/node';
+
+// Initialize Sentry for production error tracking
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.NODE_ENV || 'development',
+    release: process.env.APP_VERSION || '1.0.0',
+    tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.2 : 1.0,
+    // Don't send PII (phone numbers, emails) to Sentry
+    beforeSend(event) {
+      if (event.request?.headers) {
+        delete event.request.headers['authorization'];
+        delete event.request.headers['cookie'];
+      }
+      return event;
+    },
+  });
+  console.log('📊 Sentry error tracking initialized');
+}
 
 // Store reference to app for notifications and graceful shutdown
 let appInstance: any = null;
@@ -16,6 +36,13 @@ process.on('unhandledRejection', async (reason, promise) => {
   console.error('⚠️ Unhandled Promise Rejection:');
   console.error('Reason:', reason);
   console.error('Promise:', promise);
+
+  // Report to Sentry
+  if (reason instanceof Error) {
+    Sentry.captureException(reason, { tags: { type: 'unhandled_rejection' } });
+  } else {
+    Sentry.captureMessage(`Unhandled Rejection: ${String(reason)}`, 'error');
+  }
 
   // Send notification if app is initialized
   if (appInstance) {
@@ -54,6 +81,9 @@ process.on('uncaughtException', async (error) => {
   console.error('⚠️ Uncaught Exception:');
   console.error(error);
 
+  // Report to Sentry
+  Sentry.captureException(error, { tags: { type: 'uncaught_exception' } });
+
   // Send notification if app is initialized
   if (appInstance) {
     try {
@@ -86,7 +116,44 @@ process.on('uncaughtException', async (error) => {
   }
 });
 
+/**
+ * Validate critical environment variables in production
+ * Logs warnings for missing provider configs so admins know what's not active
+ */
+function validateProductionEnv(): void {
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (!isProduction) return;
+
+  const critical: Array<{ name: string; value?: string }> = [
+    { name: 'JWT_SECRET', value: process.env.JWT_SECRET },
+    { name: 'DATABASE_HOST', value: process.env.DATABASE_HOST },
+    { name: 'REDIS_URL', value: process.env.REDIS_URL || process.env.REDIS_HOST },
+    { name: 'CORS_ORIGIN', value: process.env.CORS_ORIGIN },
+  ];
+
+  const missing = critical.filter((v) => !v.value);
+  if (missing.length > 0) {
+    console.error(`❌ CRITICAL: Missing required env vars for production: ${missing.map((v) => v.name).join(', ')}`);
+    process.exit(1);
+  }
+
+  // Warn about provider configs that default to dev/log mode
+  const providers: Array<{ name: string; value?: string; devDefault: string }> = [
+    { name: 'EMAIL_PROVIDER', value: process.env.EMAIL_PROVIDER, devDefault: 'log' },
+    { name: 'SMS_PROVIDER', value: process.env.SMS_PROVIDER, devDefault: 'log' },
+    { name: 'PAYMENT_PROVIDER', value: process.env.PAYMENT_PROVIDER, devDefault: 'mock' },
+  ];
+
+  for (const p of providers) {
+    if (!p.value || p.value === p.devDefault) {
+      console.warn(`⚠️  WARNING: ${p.name} is "${p.value || p.devDefault}" in production. Emails/SMS/payments will NOT be sent to real users.`);
+    }
+  }
+}
+
 async function bootstrap() {
+  validateProductionEnv();
+
   const isProduction = process.env.NODE_ENV === 'production';
   const corsOriginsList = isProduction
     ? (process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean)

@@ -401,6 +401,11 @@ export interface ListingFilters {
   onlyRecentlyPromoted?: boolean;
   /** Days threshold for "recently promoted" filter (default: 30 days) */
   recentlyPromotedDays?: number;
+  /** Bounding box for map search (south-west and north-east corners) */
+  swLat?: number;
+  swLng?: number;
+  neLat?: number;
+  neLng?: number;
 }
 
 // Auth types

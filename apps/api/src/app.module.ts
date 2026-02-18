@@ -27,6 +27,7 @@ import { CacheModule } from './common/caching/cache.module';
 import { RedisModule } from './common/redis/redis.module';
 import { PromotionPricingModule } from './promotion-pricing/promotion-pricing.module';
 import { SearchModule } from './common/search/search.module';
+import { PaymentsModule } from './payments/payments.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { PaginationHeadersInterceptor } from './common/interceptors/pagination-headers.interceptor';
@@ -130,6 +131,7 @@ const logger = new Logger('AppModule');
     RedisModule,
     PromotionPricingModule,
     SearchModule,
+    PaymentsModule,
     ScheduleModule.forRoot(),
     // Throttler with Redis storage for distributed rate limiting
     ThrottlerModule.forRootAsync({

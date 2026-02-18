@@ -10,7 +10,17 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
 import { Repository, LessThan, MoreThan, Between } from 'typeorm';
-import { UserPackage, Package, PackageType, PackageTier, UserPackageStatus, Agency, AgencyMember, ResidentialComplex, Customer } from '@apartments/database';
+import {
+  UserPackage,
+  Package,
+  PackageType,
+  PackageTier,
+  UserPackageStatus,
+  Agency,
+  AgencyMember,
+  ResidentialComplex,
+  Customer,
+} from '@apartments/database';
 import { BalanceService } from './balance.service';
 import { PackagesService } from './packages.service';
 import { PersonalAccountService } from './personal-account.service';
@@ -66,7 +76,9 @@ export class UserPackageService {
     if (entityType === PackageType.AGENCY) {
       await this.verifyAgencyMembership(userId, entityId);
     } else if (entityType === PackageType.RESIDENTIAL_COMPLEX) {
-      const complex = await this.residentialComplexRepository.findOne({ where: { id: entityId, ownerId: userId } });
+      const complex = await this.residentialComplexRepository.findOne({
+        where: { id: entityId, ownerId: userId },
+      });
       if (!complex) {
         throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
       }
@@ -145,7 +157,9 @@ export class UserPackageService {
             const agency = await this.agencyRepository.findOne({ where: { id: entityId } });
             entityName = agency?.name || 'Agentlik';
           } else if (entityType === PackageType.RESIDENTIAL_COMPLEX) {
-            const complex = await this.residentialComplexRepository.findOne({ where: { id: entityId } });
+            const complex = await this.residentialComplexRepository.findOne({
+              where: { id: entityId },
+            });
             entityName = complex?.name || 'Yaşayış Kompleksi';
           } else {
             entityName = 'Fərdi agent';
@@ -248,11 +262,12 @@ export class UserPackageService {
 
     // Check if the entity page is published (unless skipped by admin)
     if (!skipPageCheck) {
-      const pagePublished = await this.isPagePublished(userPackage.entityType, userPackage.entityId);
+      const pagePublished = await this.isPagePublished(
+        userPackage.entityType,
+        userPackage.entityId,
+      );
       if (!pagePublished) {
-        this.logger.log(
-          `Package ${userPackageId} not activated: entity page not published yet`,
-        );
+        this.logger.log(`Package ${userPackageId} not activated: entity page not published yet`);
         return userPackage;
       }
     }
@@ -277,7 +292,10 @@ export class UserPackageService {
         userPackage.entityId,
         userPackage.listingBalanceInitial,
       );
-    } else if (userPackage.entityType === PackageType.INDIVIDUAL_AGENT && userPackage.listingBalanceInitial) {
+    } else if (
+      userPackage.entityType === PackageType.INDIVIDUAL_AGENT &&
+      userPackage.listingBalanceInitial
+    ) {
       await this.balanceService.initializeIndividualAgentListingBalance(
         userPackage.userId,
         userPackage.listingBalanceInitial,
@@ -289,14 +307,20 @@ export class UserPackageService {
     // Send package activated email notification
     if (this.notificationService) {
       try {
-        const customer = await this.customerRepository.findOne({ where: { id: userPackage.userId } });
+        const customer = await this.customerRepository.findOne({
+          where: { id: userPackage.userId },
+        });
         if (customer?.profileData?.email) {
           let entityName = '';
           if (userPackage.entityType === PackageType.AGENCY) {
-            const agency = await this.agencyRepository.findOne({ where: { id: userPackage.entityId } });
+            const agency = await this.agencyRepository.findOne({
+              where: { id: userPackage.entityId },
+            });
             entityName = agency?.name || 'Agentlik';
           } else if (userPackage.entityType === PackageType.RESIDENTIAL_COMPLEX) {
-            const complex = await this.residentialComplexRepository.findOne({ where: { id: userPackage.entityId } });
+            const complex = await this.residentialComplexRepository.findOne({
+              where: { id: userPackage.entityId },
+            });
             entityName = complex?.name || 'Yaşayış Kompleksi';
           } else {
             entityName = 'Fərdi agent';
@@ -408,9 +432,7 @@ export class UserPackageService {
   /**
    * Get all user packages (admin)
    */
-  async findAllUserPackages(
-    entityType?: PackageType,
-  ): Promise<UserPackage[]> {
+  async findAllUserPackages(entityType?: PackageType): Promise<UserPackage[]> {
     const where: any = {};
     if (entityType) {
       where.entityType = entityType;
@@ -440,7 +462,9 @@ export class UserPackageService {
     }
 
     if (pendingPackages.length > 0) {
-      this.logger.log(`Activated ${pendingPackages.length} pending packages for ${entityType}/${entityId}`);
+      this.logger.log(
+        `Activated ${pendingPackages.length} pending packages for ${entityType}/${entityId}`,
+      );
     }
   }
 
@@ -481,7 +505,10 @@ export class UserPackageService {
     const totalDays = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
 
     // Remaining days
-    const daysRemaining = Math.max(0, Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+    const daysRemaining = Math.max(
+      0,
+      Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)),
+    );
 
     // Percentage remaining
     const percentRemaining = totalDays > 0 ? (daysRemaining / totalDays) * 100 : 0;
@@ -495,10 +522,13 @@ export class UserPackageService {
     const creditAmount = (percentRemaining / 100) * originalPrice;
 
     // Pro-rated service balance credit
-    const serviceBalanceCredit = (percentRemaining / 100) * Number(userPackage.serviceBalanceInitial || 0);
+    const serviceBalanceCredit =
+      (percentRemaining / 100) * Number(userPackage.serviceBalanceInitial || 0);
 
     // Pro-rated listing balance credit (rounded down)
-    const listingBalanceCredit = Math.floor((percentRemaining / 100) * (userPackage.listingBalanceInitial || 0));
+    const listingBalanceCredit = Math.floor(
+      (percentRemaining / 100) * (userPackage.listingBalanceInitial || 0),
+    );
 
     return {
       daysRemaining,
@@ -557,8 +587,8 @@ export class UserPackageService {
 
     const currentPrice = Number(userPackage.package.price);
     const upgradeOptions = allPackages
-      .filter(pkg => Number(pkg.price) > currentPrice) // Only higher tier packages
-      .map(pkg => {
+      .filter((pkg) => Number(pkg.price) > currentPrice) // Only higher tier packages
+      .map((pkg) => {
         const originalPrice = Number(pkg.price);
         const upgradePrice = Math.max(0, originalPrice - proRatedCredit.creditAmount);
         return {
@@ -711,7 +741,10 @@ export class UserPackageService {
       throw new NotFoundException(`User package ${userPackageId} not found`);
     }
 
-    if (userPackage.status !== UserPackageStatus.ACTIVE && userPackage.status !== UserPackageStatus.PENDING) {
+    if (
+      userPackage.status !== UserPackageStatus.ACTIVE &&
+      userPackage.status !== UserPackageStatus.PENDING
+    ) {
       throw new BadRequestException('Can only set auto-renewal for active or pending packages');
     }
 
@@ -724,7 +757,9 @@ export class UserPackageService {
 
     await this.userPackageRepository.save(userPackage);
 
-    this.logger.log(`Auto-renewal ${autoRenew ? 'enabled' : 'disabled'} for package ${userPackageId}`);
+    this.logger.log(
+      `Auto-renewal ${autoRenew ? 'enabled' : 'disabled'} for package ${userPackageId}`,
+    );
 
     return userPackage;
   }
@@ -772,7 +807,9 @@ export class UserPackageService {
 
             // Send auto-renewal success notification
             if (this.notificationService) {
-              const customer = await this.customerRepository.findOne({ where: { id: userPackage.userId } });
+              const customer = await this.customerRepository.findOne({
+                where: { id: userPackage.userId },
+              });
               if (customer?.profileData?.email) {
                 await this.notificationService.sendEmail({
                   to: customer.profileData.email,
@@ -793,7 +830,9 @@ export class UserPackageService {
 
             // Send auto-renewal failure notification
             if (this.notificationService) {
-              const customer = await this.customerRepository.findOne({ where: { id: userPackage.userId } });
+              const customer = await this.customerRepository.findOne({
+                where: { id: userPackage.userId },
+              });
               if (customer?.profileData?.email) {
                 await this.notificationService.sendEmail({
                   to: customer.profileData.email,
@@ -819,6 +858,8 @@ export class UserPackageService {
 
         if (userPackage.entityType === PackageType.AGENCY) {
           await this.balanceService.resetListingBalance(userPackage.entityId);
+        } else if (userPackage.entityType === PackageType.INDIVIDUAL_AGENT) {
+          await this.balanceService.resetIndividualAgentListingBalance(userPackage.userId);
         }
 
         await this.userPackageRepository.save(userPackage);
@@ -890,7 +931,9 @@ export class UserPackageService {
       });
 
       if (expiringPackages.length > 0) {
-        this.logger.log(`Found ${expiringPackages.length} packages expiring in ${daysRemaining} day(s)`);
+        this.logger.log(
+          `Found ${expiringPackages.length} packages expiring in ${daysRemaining} day(s)`,
+        );
 
         for (const userPackage of expiringPackages) {
           try {
@@ -907,10 +950,14 @@ export class UserPackageService {
             // Get entity name for the notification
             let entityName = '';
             if (userPackage.entityType === PackageType.AGENCY) {
-              const agency = await this.agencyRepository.findOne({ where: { id: userPackage.entityId } });
+              const agency = await this.agencyRepository.findOne({
+                where: { id: userPackage.entityId },
+              });
               entityName = agency?.name || 'Agentlik';
             } else if (userPackage.entityType === PackageType.RESIDENTIAL_COMPLEX) {
-              const complex = await this.residentialComplexRepository.findOne({ where: { id: userPackage.entityId } });
+              const complex = await this.residentialComplexRepository.findOne({
+                where: { id: userPackage.entityId },
+              });
               entityName = complex?.name || 'Yaşayış Kompleksi';
             } else if (userPackage.entityType === PackageType.INDIVIDUAL_AGENT) {
               entityName = 'Fərdi agent';
@@ -925,9 +972,13 @@ export class UserPackageService {
               userPackage.endDate,
             );
 
-            this.logger.log(`Sent expiry notification for package ${userPackage.id} (${daysRemaining} days remaining)`);
+            this.logger.log(
+              `Sent expiry notification for package ${userPackage.id} (${daysRemaining} days remaining)`,
+            );
           } catch (error: any) {
-            this.logger.error(`Error sending expiry notification for package ${userPackage.id}: ${error.message}`);
+            this.logger.error(
+              `Error sending expiry notification for package ${userPackage.id}: ${error.message}`,
+            );
           }
         }
       }

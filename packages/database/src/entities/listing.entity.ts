@@ -150,6 +150,10 @@ export class Listing {
   @Index()
   deletedAt?: Date;
 
+  /** PostgreSQL tsvector for full-text search (auto-populated by DB trigger) */
+  @Column({ name: 'search_vector', type: 'tsvector', nullable: true, select: false })
+  searchVector?: any;
+
   @OneToMany(() => Media, (media) => media.listing)
   media: Media[];
 

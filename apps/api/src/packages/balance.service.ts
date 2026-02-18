@@ -107,6 +107,7 @@ export class BalanceService {
 
   /**
    * Initialize service balance for a user/entity
+   * Uses pessimistic locking to prevent race conditions during concurrent package activations
    */
   async initializeServiceBalance(
     userId: string,
@@ -114,28 +115,60 @@ export class BalanceService {
     entityId: string,
     initialBalance: number,
   ): Promise<ServiceBalance> {
-    // Check if balance already exists
-    const existing = await this.serviceBalanceRepository.findOne({
-      where: { userId, entityType, entityId },
+    return this.dataSource.transaction(async (manager) => {
+      // Lock existing row if present to prevent concurrent initialization
+      const existing = await manager.findOne(ServiceBalance, {
+        where: { userId, entityType, entityId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (existing) {
+        // Add to existing balance
+        const balanceBefore = Number(existing.balance);
+        existing.balance = balanceBefore + initialBalance;
+        existing.lastUpdated = new Date();
+        await manager.save(existing);
+
+        await this.createAdjustmentRecord(manager, {
+          userId,
+          entityType,
+          entityId,
+          balanceType: BalanceType.SERVICE,
+          adjustmentType: AdjustmentType.PACKAGE_GRANT,
+          amount: initialBalance,
+          balanceBefore,
+          balanceAfter: Number(existing.balance),
+          reason: 'Package activation - service balance initialized',
+        });
+
+        return existing;
+      }
+
+      // Create new balance
+      const balance = manager.create(ServiceBalance, {
+        userId,
+        entityType,
+        entityId,
+        balance: initialBalance,
+        lastUpdated: new Date(),
+      });
+
+      const saved = await manager.save(balance);
+
+      await this.createAdjustmentRecord(manager, {
+        userId,
+        entityType,
+        entityId,
+        balanceType: BalanceType.SERVICE,
+        adjustmentType: AdjustmentType.PACKAGE_GRANT,
+        amount: initialBalance,
+        balanceBefore: 0,
+        balanceAfter: initialBalance,
+        reason: 'Package activation - service balance initialized',
+      });
+
+      return saved;
     });
-
-    if (existing) {
-      // Add to existing balance
-      existing.balance = Number(existing.balance) + initialBalance;
-      existing.lastUpdated = new Date();
-      return this.serviceBalanceRepository.save(existing);
-    }
-
-    // Create new balance
-    const balance = this.serviceBalanceRepository.create({
-      userId,
-      entityType,
-      entityId,
-      balance: initialBalance,
-      lastUpdated: new Date(),
-    });
-
-    return this.serviceBalanceRepository.save(balance);
   }
 
   /**
@@ -304,32 +337,30 @@ export class BalanceService {
 
   /**
    * Initialize listing balance for an agency
+   * Uses pessimistic locking to prevent race conditions during concurrent package activations
    */
-  async initializeListingBalance(
-    agencyId: string,
-    initialQuota: number,
-  ): Promise<ListingBalance> {
-    // Check if balance already exists
-    const existing = await this.listingBalanceRepository.findOne({
-      where: { agencyId },
+  async initializeListingBalance(agencyId: string, initialQuota: number): Promise<ListingBalance> {
+    return this.dataSource.transaction(async (manager) => {
+      const existing = await manager.findOne(ListingBalance, {
+        where: { agencyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (existing) {
+        existing.quota = existing.quota + initialQuota;
+        existing.lastUpdated = new Date();
+        return manager.save(existing);
+      }
+
+      const balance = manager.create(ListingBalance, {
+        agencyId,
+        quota: initialQuota,
+        used: 0,
+        lastUpdated: new Date(),
+      });
+
+      return manager.save(balance);
     });
-
-    if (existing) {
-      // Add to existing quota
-      existing.quota = existing.quota + initialQuota;
-      existing.lastUpdated = new Date();
-      return this.listingBalanceRepository.save(existing);
-    }
-
-    // Create new balance
-    const balance = this.listingBalanceRepository.create({
-      agencyId,
-      quota: initialQuota,
-      used: 0,
-      lastUpdated: new Date(),
-    });
-
-    return this.listingBalanceRepository.save(balance);
   }
 
   /**
@@ -451,16 +482,34 @@ export class BalanceService {
   /**
    * Release one listing quota (undo useListingQuota) when a listing is rejected after payment
    */
-  async releaseListingQuota(agencyId: string): Promise<void> {
+  async releaseListingQuota(
+    agencyId: string,
+    options?: { userId?: string; reason?: string; referenceId?: string },
+  ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const balance = await manager.findOne(ListingBalance, {
         where: { agencyId },
         lock: { mode: 'pessimistic_write' },
       });
       if (balance && balance.used > 0) {
+        const usedBefore = balance.used;
         balance.used = balance.used - 1;
         balance.lastUpdated = new Date();
         await manager.save(balance);
+
+        await this.createAdjustmentRecord(manager, {
+          userId: options?.userId || 'system',
+          entityType: 'agency',
+          entityId: agencyId,
+          balanceType: BalanceType.LISTING,
+          adjustmentType: AdjustmentType.REFUND,
+          amount: 1,
+          balanceBefore: balance.quota - usedBefore,
+          balanceAfter: balance.quota - balance.used,
+          reason: options?.reason || 'Listing rejected - quota released',
+          referenceType: 'listing',
+          referenceId: options?.referenceId,
+        });
       }
     });
   }
@@ -546,7 +595,8 @@ export class BalanceService {
 
     if (percentUsed >= 100) {
       warningLevel = 'exhausted';
-      message = 'Your listing quota is exhausted. Please upgrade your package or purchase a top-up.';
+      message =
+        'Your listing quota is exhausted. Please upgrade your package or purchase a top-up.';
       messageAz = 'Elan limitiniz bitdi. Paketinizi yeniləyin və ya əlavə limit alın.';
     } else if (percentUsed >= 90) {
       warningLevel = 'critical';
@@ -572,7 +622,9 @@ export class BalanceService {
   /**
    * Get individual agent (Fərdi agent) listing balance for a user
    */
-  async getIndividualAgentListingBalance(userId: string): Promise<IndividualAgentListingBalance | null> {
+  async getIndividualAgentListingBalance(
+    userId: string,
+  ): Promise<IndividualAgentListingBalance | null> {
     return this.individualAgentListingBalanceRepository.findOne({
       where: { userId },
     });
@@ -581,7 +633,9 @@ export class BalanceService {
   /**
    * Get or create individual agent listing balance (returns 0 quota if doesn't exist)
    */
-  async getOrCreateIndividualAgentListingBalance(userId: string): Promise<IndividualAgentListingBalance> {
+  async getOrCreateIndividualAgentListingBalance(
+    userId: string,
+  ): Promise<IndividualAgentListingBalance> {
     let balance = await this.getIndividualAgentListingBalance(userId);
     if (!balance) {
       balance = this.individualAgentListingBalanceRepository.create({
@@ -597,21 +651,33 @@ export class BalanceService {
 
   /**
    * Initialize individual agent listing balance (add quota; used when package activates)
+   * Uses pessimistic locking to prevent race conditions during concurrent package activations
    */
-  async initializeIndividualAgentListingBalance(userId: string, quota: number): Promise<IndividualAgentListingBalance> {
-    let balance = await this.getIndividualAgentListingBalance(userId);
-    if (!balance) {
-      balance = this.individualAgentListingBalanceRepository.create({
+  async initializeIndividualAgentListingBalance(
+    userId: string,
+    quota: number,
+  ): Promise<IndividualAgentListingBalance> {
+    return this.dataSource.transaction(async (manager) => {
+      const existing = await manager.findOne(IndividualAgentListingBalance, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (existing) {
+        existing.quota = existing.quota + quota;
+        existing.lastUpdated = new Date();
+        return manager.save(existing);
+      }
+
+      const balance = manager.create(IndividualAgentListingBalance, {
         userId,
         quota,
         used: 0,
         lastUpdated: new Date(),
       });
-    } else {
-      balance.quota = balance.quota + quota;
-      balance.lastUpdated = new Date();
-    }
-    return this.individualAgentListingBalanceRepository.save(balance);
+
+      return manager.save(balance);
+    });
   }
 
   /**
@@ -645,16 +711,32 @@ export class BalanceService {
   /**
    * Release one individual agent listing quota when a listing is rejected after payment
    */
-  async releaseIndividualAgentListingQuota(userId: string): Promise<void> {
+  async releaseIndividualAgentListingQuota(
+    userId: string,
+    options?: { reason?: string; referenceId?: string },
+  ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const balance = await manager.findOne(IndividualAgentListingBalance, {
         where: { userId },
         lock: { mode: 'pessimistic_write' },
       });
       if (balance && balance.used > 0) {
+        const usedBefore = balance.used;
         balance.used = balance.used - 1;
         balance.lastUpdated = new Date();
         await manager.save(balance);
+
+        await this.createAdjustmentRecord(manager, {
+          userId,
+          balanceType: BalanceType.LISTING,
+          adjustmentType: AdjustmentType.REFUND,
+          amount: 1,
+          balanceBefore: balance.quota - usedBefore,
+          balanceAfter: balance.quota - balance.used,
+          reason: options?.reason || 'Listing rejected - individual agent quota released',
+          referenceType: 'listing',
+          referenceId: options?.referenceId,
+        });
       }
     });
   }
@@ -708,7 +790,14 @@ export class BalanceService {
     entityType: PackageType,
     entityId: string,
     amount: number,
-    personalAccountDeduct: (manager: EntityManager, userId: string, amount: number, description: string, relatedEntityType?: string, relatedEntityId?: string) => Promise<any>,
+    personalAccountDeduct: (
+      manager: EntityManager,
+      userId: string,
+      amount: number,
+      description: string,
+      relatedEntityType?: string,
+      relatedEntityId?: string,
+    ) => Promise<any>,
   ): Promise<ServiceBalance> {
     if (amount <= 0) {
       throw new BadRequestException('Amount must be greater than 0');
@@ -771,30 +860,101 @@ export class BalanceService {
 
   /**
    * Reset service balance (when package expires)
+   * Uses pessimistic locking to prevent race conditions with concurrent deductions
    */
   async resetServiceBalance(
     userId: string,
     entityType: PackageType,
     entityId: string,
   ): Promise<void> {
-    const balance = await this.getServiceBalance(userId, entityType, entityId);
-    if (balance) {
-      balance.balance = 0;
-      balance.lastUpdated = new Date();
-      await this.serviceBalanceRepository.save(balance);
-    }
+    await this.dataSource.transaction(async (manager) => {
+      const balance = await manager.findOne(ServiceBalance, {
+        where: { userId, entityType, entityId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (balance && Number(balance.balance) > 0) {
+        const balanceBefore = Number(balance.balance);
+        balance.balance = 0;
+        balance.lastUpdated = new Date();
+        await manager.save(balance);
+
+        await this.createAdjustmentRecord(manager, {
+          userId,
+          entityType,
+          entityId,
+          balanceType: BalanceType.SERVICE,
+          adjustmentType: AdjustmentType.EXPIRY,
+          amount: balanceBefore,
+          balanceBefore,
+          balanceAfter: 0,
+          reason: 'Package expired - service balance reset',
+        });
+      }
+    });
   }
 
   /**
    * Reset listing balance (when package expires)
+   * Uses pessimistic locking to prevent race conditions with concurrent quota usage
    */
   async resetListingBalance(agencyId: string): Promise<void> {
-    const balance = await this.getListingBalance(agencyId);
-    if (balance) {
-      balance.quota = 0;
-      balance.used = 0;
-      balance.lastUpdated = new Date();
-      await this.listingBalanceRepository.save(balance);
-    }
+    await this.dataSource.transaction(async (manager) => {
+      const balance = await manager.findOne(ListingBalance, {
+        where: { agencyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (balance && (balance.quota > 0 || balance.used > 0)) {
+        const quotaBefore = balance.quota;
+        balance.quota = 0;
+        balance.used = 0;
+        balance.lastUpdated = new Date();
+        await manager.save(balance);
+
+        await this.createAdjustmentRecord(manager, {
+          userId: 'system',
+          entityType: 'agency',
+          entityId: agencyId,
+          balanceType: BalanceType.LISTING,
+          adjustmentType: AdjustmentType.EXPIRY,
+          amount: quotaBefore,
+          balanceBefore: quotaBefore,
+          balanceAfter: 0,
+          reason: 'Package expired - listing balance reset',
+        });
+      }
+    });
+  }
+
+  /**
+   * Reset individual agent listing balance (when package expires)
+   * Uses pessimistic locking to prevent race conditions
+   */
+  async resetIndividualAgentListingBalance(userId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const balance = await manager.findOne(IndividualAgentListingBalance, {
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (balance && (balance.quota > 0 || balance.used > 0)) {
+        const quotaBefore = balance.quota;
+        balance.quota = 0;
+        balance.used = 0;
+        balance.lastUpdated = new Date();
+        await manager.save(balance);
+
+        await this.createAdjustmentRecord(manager, {
+          userId,
+          balanceType: BalanceType.LISTING,
+          adjustmentType: AdjustmentType.EXPIRY,
+          amount: quotaBefore,
+          balanceBefore: quotaBefore,
+          balanceAfter: 0,
+          reason: 'Package expired - individual agent listing balance reset',
+        });
+      }
+    });
   }
 }

@@ -8,11 +8,14 @@ import {
   UseGuards,
   BadRequestException,
   Logger,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { PersonalAccountService } from './personal-account.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { Customer } from '@apartments/database';
 import { PaymentMethod, TransactionType } from '@apartments/database';
 
@@ -168,5 +171,41 @@ export class PersonalAccountController {
       throw new BadRequestException('User ID is required');
     }
     return this.personalAccountService.generateReceipt(id, userId);
+  }
+
+  /**
+   * Payment callback - user is redirected here after completing payment on the gateway.
+   * Verifies the payment with the gateway and completes the transaction if paid.
+   * Then redirects the user back to their cabinet.
+   */
+  @Get('payment-callback')
+  @Public()
+  @ApiOperation({ summary: 'Payment gateway callback (redirect after payment)' })
+  async paymentCallback(
+    @Query('orderId') orderId: string,
+    @Query('id') id: string, // Kapital Bank uses 'id' param
+    @Query('password') password: string,
+    @Query('status') status: string,
+    @Res() res: Response,
+  ) {
+    const effectiveOrderId = orderId || id;
+    const cabinetUrl = process.env.PUBLIC_URL || 'http://localhost:9000';
+
+    if (!effectiveOrderId) {
+      return res.redirect(`${cabinetUrl}/cabinet/balance?error=missing_order`);
+    }
+
+    try {
+      await this.personalAccountService.verifyAndCompletePayment(
+        effectiveOrderId,
+        password || '',
+      );
+      return res.redirect(`${cabinetUrl}/cabinet/balance?success=true`);
+    } catch (error: any) {
+      this.logger.error(`Payment callback error: ${error.message}`);
+      return res.redirect(
+        `${cabinetUrl}/cabinet/balance?error=${encodeURIComponent(error.message || 'payment_failed')}`,
+      );
+    }
   }
 }

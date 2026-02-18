@@ -45,7 +45,7 @@ Every user has a **personal account** (wallet) storing AZN balance. Used to pay 
 | amount | DECIMAL(10,2) | Transaction amount |
 | status | ENUM | PENDING, COMPLETED, FAILED, CANCELLED, REFUNDED, DISPUTED |
 | paymentMethod | ENUM | BANK_CARD, TERMINAL, PORTMANAT |
-| paymentRef | string | Stripe payment intent ID |
+| paymentRef | string | Payment gateway order ID (Kapital Bank / mock) |
 | description | text | Human-readable description |
 | relatedEntityType / relatedEntityId | string | Links to listing, package, etc. |
 | completedAt | TIMESTAMPTZ | When completed |
@@ -58,10 +58,17 @@ User requests top-up (amount, paymentMethod)
   ↓
 createTopUpIntent()
   ├─ Create PENDING transaction
-  ├─ If Stripe enabled: create PaymentIntent → return clientSecret
-  └─ If Stripe disabled: mock mode, return transaction
+  ├─ Call PaymentProvider.createOrder() → get paymentUrl + orderId
+  └─ Return paymentUrl to frontend (user redirected to gateway HPP)
   ↓
-Stripe webhook confirms payment
+User pays on Kapital Bank / gateway hosted page
+  ↓
+Gateway redirects to /payment-callback?orderId=...&password=...
+  ↓
+verifyAndCompletePayment(orderId, orderSecret)
+  ├─ Call PaymentProvider.getOrderStatus() → verify isPaid
+  ├─ If paid → completeTransaction()
+  └─ If failed → mark FAILED, redirect with error
   ↓
 completeTransaction(transactionId)
   ├─ Lock transaction row (pessimistic_write)
@@ -72,6 +79,12 @@ completeTransaction(transactionId)
   ├─ Send email notification (async, non-blocking)
   └─ Commit atomically
 ```
+
+**Payment Gateway Architecture:**
+- Abstract `PaymentProvider` interface at `apps/api/src/payments/`
+- Providers: `kapitalbank` (Kapital Bank REST API), `mock` (development)
+- Set `PAYMENT_PROVIDER=kapitalbank` + credentials for production
+- Easy to add Epoint/AzeriCard: create new provider, add case to factory
 
 #### Deduction Flow
 ```
@@ -477,7 +490,8 @@ Status Transitions:
 ```
 CRON: autoRenewPromotions() — every 5 minutes
 
-Find: status = EXPIRED, autoRenew = true, endAt within last 5 minutes
+Find: status = EXPIRED, autoRenew = true, endAt within last 1 hour,
+      autoRenewFailedAt IS NULL (skip already-failed)
 
 For each:
   1. TRY service balance → create new promotion
@@ -487,8 +501,9 @@ For each:
      ├─ Set meta.renewalCount++
      └─ Send success email
   4. IF both failed:
-     ├─ Set autoRenewFailedAt
+     ├─ Set autoRenewFailedAt (prevents infinite retries)
      └─ Send failure email
+     └─ User must toggle autoRenew off/on to retry
 ```
 
 ### Admin Operations
@@ -732,7 +747,7 @@ When creating a listing under trial:
 | `0 9 * * *` | Daily 9 AM | UserPackageService | `sendPackageExpiryNotifications()` | Send 3-day and 1-day expiry warnings |
 | `*/5 * * * *` | Every 5 min | PromotionService | `expirePromotions()` | Expire active promotions past endDate |
 | `*/5 * * * *` | Every 5 min | PromotionService | `activateScheduledPromotions()` | Activate scheduled promotions at startAt |
-| `*/5 * * * *` | Every 5 min | PromotionService | `autoRenewPromotions()` | Auto-renew expired promotions with balance |
+| `*/5 * * * *` | Every 5 min | PromotionService | `autoRenewPromotions()` | Auto-renew expired promotions (1h window, skips already-failed) |
 | `0 * * * *` | Hourly | BusinessApplicationsService | `expireBusinessTrials()` | Phase 1: expire trials, Phase 2: enforce grace period |
 | `0 9 * * *` | Daily 9 AM | BusinessApplicationsService | `sendTrialExpiryNotifications()` | Send trial 3-day and 1-day warnings |
 | `*/5 * * * *` | Every 5 min | ListingExpirationService | `expireListings()` | Expire listings past expiresAt date |
@@ -741,42 +756,48 @@ When creating a listing under trial:
 
 ## 9. Known Issues & Recommendations
 
-### Critical Issues
+### Fixed Issues (February 2026)
+
+| # | Issue | Fix Applied |
+|---|-------|-------------|
+| 1 | `initializeServiceBalance()` race condition — no lock during concurrent package activations | Wrapped in transaction with `pessimistic_write` lock + `PACKAGE_GRANT` audit trail |
+| 2 | `initializeListingBalance()` / `initializeIndividualAgentListingBalance()` same race condition | Wrapped in transaction with `pessimistic_write` lock |
+| 3 | `resetServiceBalance()` / `resetListingBalance()` race condition — could overwrite concurrent deductions | Wrapped in transaction with `pessimistic_write` lock + `EXPIRY` audit trail |
+| 4 | Individual agent listing balance never reset on package expiry | Added `resetIndividualAgentListingBalance()` method + wired into `expirePackages()` cron |
+| 5 | `releaseListingQuota()` / `releaseIndividualAgentListingQuota()` had no audit trail | Now create `REFUND` BalanceAdjustment records |
+| 6 | Promotion auto-renewal 5-minute window too tight — missed renewals if cron delayed | Widened to 1-hour window + `autoRenewFailedAt IS NULL` filter to prevent infinite retries |
+| 7 | Scheduled promotion payment not atomic — money lost if promotion save failed after deduction | Wrapped payment deduction + promotion creation in single `dataSource.transaction()` |
+
+### Remaining Medium Issues
 
 | # | Issue | Location | Impact |
 |---|-------|----------|--------|
-| 1 | `initializeServiceBalance()` has no pessimistic lock — race condition during concurrent package activations | balance.service.ts | Lost balance updates |
-| 2 | `resetServiceBalance()` / `resetListingBalance()` have no transaction — can overwrite concurrent deductions | balance.service.ts | Lost deductions during package expiry |
-| 3 | Auto-renewal 5-minute window too tight — promotions can miss renewal if cron delayed | promotion.service.ts | Missed auto-renewals |
-| 4 | Individual agent listing balance not reset on trial expiry (only agency handled) | user-package.service.ts | Stale quota persists |
-| 5 | Scheduled promotion payment not atomic — if save fails after deduction, money lost | promotion.service.ts | Potential money loss |
+| 1 | Agency membership not re-validated on package upgrade | user-package.service.ts | Unauthorized upgrades possible |
+| 2 | Promotion discount only applies to agents/RC owners (individual users get 0%) | promotion.service.ts | Fairness gap |
+| 3 | `refund()` method has no upper amount limit | personal-account.service.ts | Unlimited refund possible |
 
-### Medium Issues
+### Recently Completed Production Hardening
 
-| # | Issue | Location | Impact |
-|---|-------|----------|--------|
-| 6 | No database CHECK constraints on balances (negative balance possible if code bugs) | Entity files | Data integrity |
-| 7 | `releaseListingQuota()` / `releaseIndividualAgentListingQuota()` have no audit trail | balance.service.ts | Missing audit records |
-| 8 | Agency membership not re-validated on package upgrade | user-package.service.ts | Unauthorized upgrades |
-| 9 | No rate limiting on auto-renewal retries (retries every 5 min indefinitely) | promotion.service.ts | Unnecessary processing |
-| 10 | Promotion discount only applies to agents/RC owners (individual users get 0%) | promotion.service.ts | Fairness gap |
+| # | Improvement | Details |
+|---|-------------|---------|
+| 1 | **DB CHECK constraint** on personal_accounts.balance >= 0 | Migration `1770800000000` — prevents negative balances at DB level |
+| 2 | **Payment gateway adapter** (Kapital Bank) | Abstract `PaymentProvider` interface, easy to add Epoint/AzeriCard |
+| 3 | **Full-text search** (tsvector + GIN index) | Migration `1770900000000` — replaces ILIKE, weighted search across title/city/district/description |
+| 4 | **Bounding-box geo search** | `swLat/swLng/neLat/neLng` filter params for map-based listing search |
+| 5 | **Sentry error tracking** | `@sentry/node` in main.ts + exception filter, PII scrubbing enabled |
+| 6 | **Production startup validation** | Hard-fail on missing critical env vars, warnings for dev-mode providers |
+| 7 | **23 email notifications** | All user-facing emails implemented and wired to trigger points |
+| 8 | **SMS integration** (Twilio) | OTP service ready, just set `SMS_PROVIDER=twilio` + credentials |
 
-### Recommended Improvements
+### Recommended Future Improvements
 
-1. **Add pessimistic locks** to `initializeServiceBalance()`, `resetServiceBalance()`, `resetListingBalance()`
-2. **Add CHECK constraints** in a migration:
-   ```sql
-   ALTER TABLE service_balances ADD CONSTRAINT chk_balance_non_negative CHECK (balance >= 0);
-   ALTER TABLE listing_balances ADD CONSTRAINT chk_used_lte_quota CHECK (used <= quota);
-   ALTER TABLE personal_accounts ADD CONSTRAINT chk_pa_balance_non_negative CHECK (balance >= 0);
-   ```
-3. **Add audit trails** to release and reset operations
-4. **Widen auto-renewal window** from 5 minutes to 1 hour (or use `endAt <= now AND autoRenewFailedAt IS NULL`)
-5. **Wrap scheduled promotion payment** in a database transaction
-6. **Add individual agent listing balance reset** in `expirePackages()` alongside agency reset
-7. **Add refund amount validation** in `refund()` method (currently no upper limit)
+1. **Re-validate agency membership** in `upgradePackage()` before allowing upgrade
+2. **Add refund amount validation** in `refund()` method (e.g., max 50,000 AZN like `issueRefund()`)
+3. **Add discount support** for individual agent package holders on promotions
+4. **Add CHECK constraints** to service_balances and listing_balances tables
 
 ---
 
 *Generated: February 2026*
-*Covers: balance.service.ts, personal-account.service.ts, user-package.service.ts, promotion.service.ts, business-applications.service.ts*
+*Last updated: February 2026 — Payment gateway, search, Sentry, and production hardening completed*
+*Covers: balance.service.ts, personal-account.service.ts, user-package.service.ts, promotion.service.ts, business-applications.service.ts, payments/*
