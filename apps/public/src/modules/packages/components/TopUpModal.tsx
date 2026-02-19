@@ -1,8 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { Elements, CardElement, useElements, useStripe } from '@stripe/react-stripe-js';
-import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js';
+import { useState } from 'react';
 import {
   Modal,
   ModalHeader,
@@ -16,10 +14,7 @@ import {
   type SelectOption,
 } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
-import {
-  createPersonalAccountTopUpIntent,
-  completePersonalAccountTransaction,
-} from '@/shared/libs/api';
+import { createPersonalAccountTopUpIntent } from '@/shared/libs/api';
 
 interface TopUpModalProps {
   isOpen: boolean;
@@ -35,36 +30,22 @@ const PAYMENT_METHODS: SelectOption[] = [
   { value: 'portmanat', label: 'Portmanat' },
 ];
 
-const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
-const stripePromise = stripeKey ? loadStripe(stripeKey) : null;
-
-interface TopUpFormProps extends TopUpModalProps {
-  stripe: Stripe | null;
-  elements: StripeElements | null;
-  stripeUnavailable: boolean;
-}
-
-function TopUpForm({
+export function TopUpModal({
   isOpen,
   onClose,
   currentBalance,
   onTopUp,
   onSuccess,
-  stripe,
-  elements,
-  stripeUnavailable,
-}: TopUpFormProps) {
+}: TopUpModalProps) {
   const { showToast } = useToast();
   const [amount, setAmount] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<string>('bank_card');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [cardError, setCardError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setCardError(null);
 
     const amountNum = parseFloat(amount);
 
@@ -85,54 +66,25 @@ function TopUpForm({
 
     try {
       setLoading(true);
-      if (paymentMethod === 'bank_card') {
-        if (stripeUnavailable || !stripe || !elements) {
-          setError('Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.');
-          return;
-        }
 
-        const intent = await createPersonalAccountTopUpIntent({
+      if (paymentMethod === 'bank_card') {
+        // Create payment order on the server, then redirect to bank's HPP
+        const result = await createPersonalAccountTopUpIntent({
           amount: amountNum,
           paymentMethod: 'bank_card',
         });
 
-        if (intent.paymentProvider !== 'stripe' || !intent.clientSecret) {
-          await completePersonalAccountTransaction(intent.transaction.id);
-          showToast('Balans uğurla artırıldı!', 'success');
-          onSuccess?.();
-          setAmount('');
-          setPaymentMethod('bank_card');
-          onClose();
+        if (result.paymentUrl) {
+          // Redirect user to the bank's hosted payment page
+          // After payment, the bank redirects back to our /payment-callback
+          // which verifies and redirects to /cabinet/balance?success=true
+          showToast('Ödəniş səhifəsinə yönləndirilirsiniz...', 'info');
+          window.location.href = result.paymentUrl;
           return;
         }
 
-        const cardElement = elements.getElement(CardElement);
-        if (!cardElement) {
-          setCardError('Kart məlumatları boşdur');
-          return;
-        }
-
-        const result = await stripe.confirmCardPayment(intent.clientSecret, {
-          payment_method: {
-            card: cardElement,
-          },
-        });
-
-        if (result.error) {
-          setCardError(result.error.message || 'Ödəniş alınmadı');
-          return;
-        }
-
-        if (result.paymentIntent?.status === 'succeeded') {
-          showToast('Ödəniş uğurla tamamlandı. Balans yenilənir...', 'success');
-          onSuccess?.();
-          setAmount('');
-          setPaymentMethod('bank_card');
-          onClose();
-          return;
-        }
-
-        showToast('Ödəniş emal olunur. Balans qısa müddətdə yenilənəcək.', 'info');
+        // Mock provider — no redirect needed, payment auto-completes
+        showToast('Balans uğurla artırıldı!', 'success');
         onSuccess?.();
         setAmount('');
         setPaymentMethod('bank_card');
@@ -140,7 +92,7 @@ function TopUpForm({
         return;
       }
 
-      // Non-card methods: keep mock flow until provider is available
+      // Non-card methods (terminal, portmanat)
       await onTopUp(amountNum, paymentMethod);
       showToast('Balans uğurla artırıldı!', 'success');
       onSuccess?.();
@@ -206,33 +158,10 @@ function TopUpForm({
             containerClassName="w-full"
           />
 
-          {paymentMethod === 'bank_card' && !stripeUnavailable && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Kart məlumatları</label>
-              <div className="rounded-md border border-gray-200 bg-white px-3 py-2">
-                <CardElement
-                  options={{
-                    hidePostalCode: true,
-                    style: {
-                      base: {
-                        fontSize: '14px',
-                        color: '#111827',
-                        '::placeholder': { color: '#9CA3AF' },
-                      },
-                    },
-                  }}
-                />
-              </div>
-              {(cardError || stripeUnavailable) && (
-                <p className="text-xs text-red-600">
-                  {cardError || 'Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.'}
-                </p>
-              )}
-            </div>
-          )}
-          {paymentMethod === 'bank_card' && stripeUnavailable && (
-            <Alert variant="error" className="text-sm">
-              Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.
+          {paymentMethod === 'bank_card' && (
+            <Alert variant="info" className="text-sm">
+              «Balansı artır» düyməsini sıxdıqdan sonra siz bankın təhlükəsiz ödəniş
+              səhifəsinə yönləndiriləcəksiniz.
             </Alert>
           )}
 
@@ -263,41 +192,4 @@ function TopUpForm({
       </ModalFooter>
     </Modal>
   );
-}
-
-function TopUpFormWithStripe(props: TopUpModalProps) {
-  const stripe = useStripe();
-  const elements = useElements();
-  return (
-    <TopUpForm
-      {...props}
-      stripe={stripe}
-      elements={elements}
-      stripeUnavailable={!stripeKey}
-    />
-  );
-}
-
-function TopUpFormNoStripe(props: TopUpModalProps) {
-  return (
-    <TopUpForm
-      {...props}
-      stripe={null}
-      elements={null}
-      stripeUnavailable={true}
-    />
-  );
-}
-
-export function TopUpModal(props: TopUpModalProps) {
-  const shouldUseStripe = useMemo(() => !!stripePromise, []);
-  if (shouldUseStripe && stripePromise) {
-    return (
-      <Elements stripe={stripePromise}>
-        <TopUpFormWithStripe {...props} />
-      </Elements>
-    );
-  }
-
-  return <TopUpFormNoStripe {...props} />;
 }

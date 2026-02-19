@@ -1,11 +1,25 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js';
 import { createPromotionPayment } from '@/shared/libs/api';
 import { usePersonalAccount } from '@/modules/packages/hooks/usePersonalAccount';
 import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
+
+interface PromotionPlan {
+  id: string;
+  label: string;
+  price: number;
+  oldPrice?: number;
+  note?: string;
+}
+
+interface PromotionCatalogEntry {
+  title: string;
+  description: string;
+  accent: string;
+  highlight?: { before: string; now: string; bonus: string };
+  plans: PromotionPlan[];
+}
 
 interface PromotionModalProps {
   listingId: string;
@@ -15,34 +29,21 @@ interface PromotionModalProps {
   defaultSelectedType?: string;
 }
 
-const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
-const stripePromise = stripeKey ? loadStripe(stripeKey) : null;
-
-interface PromotionModalInnerProps extends PromotionModalProps {
-  stripe: Stripe | null;
-  elements: StripeElements | null;
-  stripeUnavailable: boolean;
-}
-
 function PromotionModalInner({
   listingId,
   isOpen,
   onClose,
   onSuccess,
   defaultSelectedType,
-  stripe,
-  elements,
-  stripeUnavailable,
-}: PromotionModalInnerProps) {
+}: PromotionModalProps) {
   const [selectedType, setSelectedType] = useState<string>(defaultSelectedType || '');
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<'bank_card' | 'portmanat' | 'personal_balance'>('bank_card');
+  const [paymentMethod, setPaymentMethod] = useState<'personal_balance' | 'portmanat'>('personal_balance');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>('');
-  const [cardError, setCardError] = useState<string>('');
   const { account, loading: accountLoading } = usePersonalAccount();
 
-  const promotionCatalog = useMemo(
+  const promotionCatalog = useMemo<Record<string, PromotionCatalogEntry>>(
     () => ({
       HIGHLIGHT: {
         title: 'Elanı irəli çək',
@@ -119,7 +120,6 @@ function PromotionModalInner({
 
     setIsLoading(true);
     setError('');
-    setCardError('');
 
     try {
       const plan = promotionCatalog[selectedType as keyof typeof promotionCatalog]?.plans.find(
@@ -134,7 +134,7 @@ function PromotionModalInner({
       if (paymentMethod === 'personal_balance') {
         const balance = account?.balance ?? 0;
         if (plan && balance < plan.price) {
-          setError('Şəxsi hesab balansı kifayət etmir');
+          setError('Şəxsi hesab balansı kifayət etmir. Əvvəlcə balansınızı artırın.');
           setIsLoading(false);
           return;
         }
@@ -144,32 +144,7 @@ function PromotionModalInner({
         paymentMethod,
       });
 
-      if ((paymentIntent as any).paidWithServiceBalance || (paymentIntent as any).promotion) {
-        if (onSuccess) onSuccess();
-        onClose();
-        return;
-      }
-
-      if (paymentIntent.clientSecret && paymentMethod === 'bank_card') {
-        if (stripeUnavailable || !stripe || !elements) {
-          setCardError('Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.');
-          setIsLoading(false);
-          return;
-        }
-        const cardElement = elements.getElement(CardElement);
-        if (!cardElement) {
-          setCardError('Kart məlumatları boşdur');
-          setIsLoading(false);
-          return;
-        }
-        const confirmation = await stripe.confirmCardPayment(paymentIntent.clientSecret, {
-          payment_method: { card: cardElement },
-        });
-        if (confirmation.error) {
-          setCardError(confirmation.error.message || 'Ödəniş uğursuz oldu');
-          setIsLoading(false);
-          return;
-        }
+      if ((paymentIntent as any).paidWithServiceBalance || (paymentIntent as any).paidWithPersonalBalance || (paymentIntent as any).promotion) {
         if (onSuccess) onSuccess();
         onClose();
         return;
@@ -339,19 +314,13 @@ function PromotionModalInner({
                   <div className="text-xs font-semibold text-gray-500 tracking-wide uppercase mb-3">
                     Ödəniş üsulunu seçin
                   </div>
-                  {paymentMethod === 'bank_card' && stripeUnavailable && (
-                    <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
-                      Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.
-                    </div>
-                  )}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {[
-                      { id: 'bank_card', label: 'Bank kartı' },
-                      { id: 'portmanat', label: 'Portmanat' },
                       {
                         id: 'personal_balance',
                         label: `Şəxsi hesab (${accountLoading ? '...' : `${formatPrice(account?.balance ?? 0)} AZN`})`,
                       },
+                      { id: 'portmanat', label: 'Portmanat' },
                     ].map(method => (
                       <button
                         key={method.id}
@@ -366,32 +335,13 @@ function PromotionModalInner({
                       </button>
                     ))}
                   </div>
-                  {paymentMethod === 'bank_card' && !stripeUnavailable && (
-                    <div className="mt-3">
-                      <label className="text-sm font-medium text-gray-700">Kart məlumatları</label>
-                      <div className="mt-2 rounded-md border border-gray-200 bg-white px-3 py-2">
-                        <CardElement
-                          options={{
-                            hidePostalCode: true,
-                            style: {
-                              base: {
-                                fontSize: '14px',
-                                color: '#111827',
-                                '::placeholder': { color: '#9CA3AF' },
-                              },
-                            },
-                          }}
-                        />
-                      </div>
-                      {cardError && (
-                        <p className="mt-1 text-xs text-red-600">{cardError}</p>
-                      )}
-                    </div>
-                  )}
+                  <p className="text-xs text-gray-500 mt-2">
+                    Bank kartı ilə ödəmək üçün əvvəlcə şəxsi hesabınızın balansını artırın.
+                  </p>
                 </div>
 
                 <p className="text-xs text-gray-500">
-                  «Ödə» düyməsini sıxmaqla siz bina.az-ın İstifadəçi razılaşmasını və Ofertanı qəbul etdiyinizi təsdiqləmiş olursunuz.
+                  «Ödə» düyməsini sıxmaqla siz apartments.az-ın İstifadəçi razılaşmasını və Ofertanı qəbul etdiyinizi təsdiqləmiş olursunuz.
                 </p>
               </div>
             )}
@@ -420,38 +370,6 @@ function PromotionModalInner({
   );
 }
 
-function PromotionModalWithStripe(props: PromotionModalProps) {
-  const stripe = useStripe();
-  const elements = useElements();
-  return (
-    <PromotionModalInner
-      {...props}
-      stripe={stripe}
-      elements={elements}
-      stripeUnavailable={!stripeKey}
-    />
-  );
-}
-
-function PromotionModalNoStripe(props: PromotionModalProps) {
-  return (
-    <PromotionModalInner
-      {...props}
-      stripe={null}
-      elements={null}
-      stripeUnavailable={true}
-    />
-  );
-}
-
 export function PromotionModal(props: PromotionModalProps) {
-  const shouldUseStripe = useMemo(() => !!stripePromise, []);
-  if (shouldUseStripe && stripePromise) {
-    return (
-      <Elements stripe={stripePromise}>
-        <PromotionModalWithStripe {...props} />
-      </Elements>
-    );
-  }
-  return <PromotionModalNoStripe {...props} />;
+  return <PromotionModalInner {...props} />;
 }

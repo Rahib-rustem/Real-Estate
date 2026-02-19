@@ -1,9 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js';
 import {
   Modal,
   ModalHeader,
@@ -20,9 +18,9 @@ import {
   getPromotionPricingForListing,
   createPromotionPayment,
   schedulePromotion,
-  type ListingResponse,
   type PromotionPricingWithDiscount,
 } from '@/shared/libs/api';
+import type { ListingResponse } from '@/lib/apartments-shared';
 import { useServiceBalance } from '../hooks';
 import { usePersonalAccount } from '../hooks/usePersonalAccount';
 import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
@@ -61,69 +59,23 @@ interface PromotionPurchaseModalProps {
   onSuccess?: () => void;
 }
 
-function PromotionPurchaseModalWithStripe(props: PromotionPurchaseModalProps) {
-  const stripe = useStripe();
-  const elements = useElements();
-  return (
-    <PromotionPurchaseModalInner
-      {...props}
-      stripe={stripe}
-      elements={elements}
-      stripeUnavailable={!stripeKey}
-    />
-  );
-}
-
-function PromotionPurchaseModalNoStripe(props: PromotionPurchaseModalProps) {
-  return (
-    <PromotionPurchaseModalInner
-      {...props}
-      stripe={null}
-      elements={null}
-      stripeUnavailable={true}
-    />
-  );
-}
-
-export function PromotionPurchaseModal(props: PromotionPurchaseModalProps) {
-  const shouldUseStripe = useMemo(() => !!stripePromise, []);
-  if (shouldUseStripe && stripePromise) {
-    return (
-      <Elements stripe={stripePromise}>
-        <PromotionPurchaseModalWithStripe {...props} />
-      </Elements>
-    );
-  }
-  return <PromotionPurchaseModalNoStripe {...props} />;
-}
-
-const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
-const stripePromise = stripeKey ? loadStripe(stripeKey) : null;
-
-interface PromotionPurchaseModalInnerProps extends PromotionPurchaseModalProps {
-  stripe: Stripe | null;
-  elements: StripeElements | null;
-  stripeUnavailable: boolean;
-}
-
-function PromotionPurchaseModalInner({
+export function PromotionPurchaseModal({
   isOpen,
   onClose,
   listing,
   entityType,
   entityId,
   onSuccess,
-  stripe,
-  elements,
-  stripeUnavailable,
-}: PromotionPurchaseModalInnerProps) {
+}: PromotionPurchaseModalProps) {
   const { showToast } = useToast();
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [pricing, setPricing] = useState<PromotionPricingWithDiscount[]>([]);
   const [loadingPricing, setLoadingPricing] = useState(true);
   const [purchasing, setPurchasing] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'service_balance' | 'personal_balance' | 'bank_card'>('service_balance');
-  const [cardError, setCardError] = useState<string | null>(null);
+  const hasServiceBalance = !!(entityType && entityId);
+  const [paymentMethod, setPaymentMethod] = useState<'service_balance' | 'personal_balance' | 'portmanat'>(
+    hasServiceBalance ? 'service_balance' : 'personal_balance'
+  );
 
   // Scheduling state
   const [startOption, setStartOption] = useState<'now' | 'scheduled'>('now');
@@ -135,6 +87,17 @@ function PromotionPurchaseModalInner({
 
   const serviceBalanceAmount = serviceBalance ? Number(serviceBalance.balance) : 0;
   const personalBalanceAmount = personalAccount ? Number(personalAccount.balance) : 0;
+
+  // Reset payment method when modal opens based on available options
+  useEffect(() => {
+    if (isOpen) {
+      if (hasServiceBalance && serviceBalanceAmount > 0) {
+        setPaymentMethod('service_balance');
+      } else {
+        setPaymentMethod('personal_balance');
+      }
+    }
+  }, [isOpen, hasServiceBalance, serviceBalanceAmount]);
 
   // Set default scheduled date to tomorrow
   useEffect(() => {
@@ -184,11 +147,9 @@ function PromotionPurchaseModalInner({
     if (!selectedType || !selectedPricing) return;
 
     try {
-      setCardError(null);
       setPurchasing(true);
 
       if (startOption === 'scheduled') {
-        // Schedule the promotion
         const scheduledDateTime = getScheduledDateTime();
         if (!scheduledDateTime) {
           showToast('Tarix və vaxt seçin', 'error');
@@ -196,31 +157,12 @@ function PromotionPurchaseModalInner({
         }
 
         const promotionType = selectedType.toLowerCase() as 'highlight' | 'featured' | 'top_placement';
-        const scheduleResult = await schedulePromotion(
+        await schedulePromotion(
           listing.id,
           promotionType,
           scheduledDateTime,
           paymentMethod as 'service_balance' | 'personal_balance' | 'bank_card',
         );
-
-        if (paymentMethod === 'bank_card' && (scheduleResult as any).clientSecret) {
-          if (stripeUnavailable || !stripe || !elements) {
-            setCardError('Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.');
-            return;
-          }
-          const cardElement = elements.getElement(CardElement);
-          if (!cardElement) {
-            setCardError('Kart məlumatları boşdur');
-            return;
-          }
-          const confirmation = await stripe.confirmCardPayment((scheduleResult as any).clientSecret, {
-            payment_method: { card: cardElement },
-          });
-          if (confirmation.error) {
-            setCardError(confirmation.error.message || 'Ödəniş uğursuz oldu');
-            return;
-          }
-        }
 
         showToast(
           `Promosiya ${scheduledDateTime.toLocaleDateString('az-AZ')} tarixinə planlaşdırıldı!`,
@@ -229,37 +171,11 @@ function PromotionPurchaseModalInner({
         onSuccess?.();
         onClose();
       } else {
-        // Immediate promotion
         const result = await createPromotionPayment(listing.id, selectedType, {
-          paymentMethod:
-            paymentMethod === 'personal_balance'
-              ? 'personal_balance'
-              : paymentMethod === 'bank_card'
-                ? 'bank_card'
-                : undefined,
+          paymentMethod: paymentMethod === 'service_balance' ? undefined : paymentMethod,
         });
 
-        if (result.promotion || result.paidWithServiceBalance) {
-          showToast('Promosiya uğurla aktivləşdirildi!', 'success');
-          onSuccess?.();
-          onClose();
-        } else if (paymentMethod === 'bank_card' && result.clientSecret) {
-          if (stripeUnavailable || !stripe || !elements) {
-            setCardError('Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.');
-            return;
-          }
-          const cardElement = elements.getElement(CardElement);
-          if (!cardElement) {
-            setCardError('Kart məlumatları boşdur');
-            return;
-          }
-          const confirmation = await stripe.confirmCardPayment(result.clientSecret, {
-            payment_method: { card: cardElement },
-          });
-          if (confirmation.error) {
-            setCardError(confirmation.error.message || 'Ödəniş uğursuz oldu');
-            return;
-          }
+        if (result.promotion || result.paidWithServiceBalance || result.paidWithPersonalBalance) {
           showToast('Promosiya uğurla aktivləşdirildi!', 'success');
           onSuccess?.();
           onClose();
@@ -286,10 +202,6 @@ function PromotionPurchaseModalInner({
     value: 'personal_balance',
     label: `Şəxsi hesab (${personalBalanceAmount.toFixed(2)} ₼)`,
   });
-  paymentOptions.push({
-    value: 'bank_card',
-    label: 'Bank kartı',
-  });
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="lg" showCloseButton>
@@ -299,9 +211,9 @@ function PromotionPurchaseModalInner({
           {/* Listing Info */}
           <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
             <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-gray-200 flex-shrink-0">
-              {listing.images?.[0] ? (
+              {listing.media?.[0]?.url ? (
                 <Image
-                  src={listing.images[0]}
+                  src={listing.media[0].url}
                   alt={listing.title}
                   fill
                   className="object-cover"
@@ -319,7 +231,7 @@ function PromotionPurchaseModalInner({
               <h4 className="font-medium text-gray-900 truncate">{listing.title}</h4>
               <p className="text-sm text-gray-500">
                 {listing.price?.toLocaleString()} ₼
-                {listing.location && ` • ${[listing.location.city, listing.location.district].filter(Boolean).join(', ')}`}
+                {listing.address && ` • ${[listing.address.city, listing.address.district].filter(Boolean).join(', ')}`}
               </p>
             </div>
           </div>
@@ -390,7 +302,7 @@ function PromotionPurchaseModalInner({
               <Select
                 label="Ödəniş üsulu"
                 value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as 'service_balance' | 'personal_balance' | 'bank_card')}
+                onChange={(e) => setPaymentMethod(e.target.value as 'service_balance' | 'personal_balance')}
                 options={paymentOptions}
               />
 
@@ -402,37 +314,8 @@ function PromotionPurchaseModalInner({
 
               {paymentMethod === 'personal_balance' && !canPayWithPersonalBalance && (
                 <Alert variant="warning" className="mt-2">
-                  Şəxsi hesab balansı kifayət deyil. Balansı artırın.
+                  Şəxsi hesab balansı kifayət deyil. Əvvəlcə balansınızı artırın.
                 </Alert>
-              )}
-
-              {paymentMethod === 'bank_card' && stripeUnavailable && (
-                <Alert variant="error" className="mt-2">
-                  Stripe konfiqurasiyası yoxdur. Zəhmət olmasa daha sonra yenidən cəhd edin.
-                </Alert>
-              )}
-
-              {paymentMethod === 'bank_card' && !stripeUnavailable && (
-                <div className="mt-3">
-                  <label className="text-sm font-medium text-gray-700">Kart məlumatları</label>
-                  <div className="mt-2 rounded-md border border-gray-200 bg-white px-3 py-2">
-                    <CardElement
-                      options={{
-                        hidePostalCode: true,
-                        style: {
-                          base: {
-                            fontSize: '14px',
-                            color: '#111827',
-                            '::placeholder': { color: '#9CA3AF' },
-                          },
-                        },
-                      }}
-                    />
-                  </div>
-                  {cardError && (
-                    <p className="mt-1 text-xs text-red-600">{cardError}</p>
-                  )}
-                </div>
               )}
             </div>
           )}
@@ -551,7 +434,6 @@ function PromotionPurchaseModalInner({
             purchasing ||
             (paymentMethod === 'service_balance' && !canPayWithServiceBalance) ||
             (paymentMethod === 'personal_balance' && !canPayWithPersonalBalance) ||
-            (paymentMethod === 'bank_card' && stripeUnavailable) ||
             (startOption === 'scheduled' && !scheduledDate)
           }
         >

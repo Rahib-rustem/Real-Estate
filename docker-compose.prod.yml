@@ -1,0 +1,161 @@
+# =============================================================================
+# Production docker-compose: infrastructure + application services
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # NestJS API
+  # ---------------------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    container_name: apartments-api
+    restart: unless-stopped
+    ports:
+      - "9002:9002"
+    environment:
+      NODE_ENV: production
+      PORT: 9002
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-apartments}
+      DB_PASSWORD: ${DB_PASSWORD:-apartments_dev}
+      DB_DATABASE: ${DB_DATABASE:-apartments_db}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET:-apartments}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      JWT_SECRET: ${JWT_SECRET}
+      KAPITAL_BANK_MERCHANT_ID: ${KAPITAL_BANK_MERCHANT_ID:-}
+      KAPITAL_BANK_APPROVE_URL: ${KAPITAL_BANK_APPROVE_URL:-}
+      KAPITAL_BANK_CANCEL_URL: ${KAPITAL_BANK_CANCEL_URL:-}
+      KAPITAL_BANK_DECLINE_URL: ${KAPITAL_BANK_DECLINE_URL:-}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-log}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-log}
+      FRONTEND_URL: ${FRONTEND_URL:-https://apartments.az}
+      ADMIN_URL: ${ADMIN_URL:-https://admin.apartments.az}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9002/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  # ---------------------------------------------------------------------------
+  # Next.js Public Frontend
+  # ---------------------------------------------------------------------------
+  public:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: public
+    container_name: apartments-public
+    restart: unless-stopped
+    ports:
+      - "9005:9005"
+    environment:
+      NODE_ENV: production
+      PORT: 9005
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://api:9002}
+      NEXT_PUBLIC_SITE_URL: ${FRONTEND_URL:-https://apartments.az}
+      NEXT_PUBLIC_GOOGLE_MAPS_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_KEY:-}
+      NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9005/"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+  # ---------------------------------------------------------------------------
+  # Admin Panel (Vite SPA via Nginx)
+  # ---------------------------------------------------------------------------
+  admin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: admin
+    container_name: apartments-admin
+    restart: unless-stopped
+    ports:
+      - "9001:9001"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9001/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---------------------------------------------------------------------------
+  # Nginx Reverse Proxy (SSL termination + routing)
+  # ---------------------------------------------------------------------------
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: apartments-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      api:
+        condition: service_healthy
+      public:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+volumes:
+  nginx_logs:

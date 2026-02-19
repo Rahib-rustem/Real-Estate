@@ -192,7 +192,7 @@ export class PersonalAccountController {
     const cabinetUrl = process.env.PUBLIC_URL || 'http://localhost:9000';
 
     if (!effectiveOrderId) {
-      return res.redirect(`${cabinetUrl}/cabinet/balance?error=missing_order`);
+      return res.redirect(`${cabinetUrl}/cabinet?tab=cabinet&payment=error&reason=missing_order`);
     }
 
     try {
@@ -200,11 +200,11 @@ export class PersonalAccountController {
         effectiveOrderId,
         password || '',
       );
-      return res.redirect(`${cabinetUrl}/cabinet/balance?success=true`);
+      return res.redirect(`${cabinetUrl}/cabinet?tab=cabinet&payment=success`);
     } catch (error: any) {
       this.logger.error(`Payment callback error: ${error.message}`);
       return res.redirect(
-        `${cabinetUrl}/cabinet/balance?error=${encodeURIComponent(error.message || 'payment_failed')}`,
+        `${cabinetUrl}/cabinet?tab=cabinet&payment=error&reason=${encodeURIComponent(error.message || 'payment_failed')}`,
       );
     }
   }

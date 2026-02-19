@@ -1042,7 +1042,7 @@ export async function createPromotionPayment(
   options?: {
     paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance';
   },
-): Promise<PaymentIntentResponse & { paidWithServiceBalance?: boolean; promotion?: any }> {
+): Promise<PaymentIntentResponse & { paidWithServiceBalance?: boolean; paidWithPersonalBalance?: boolean; promotion?: any }> {
   const normalizedType =
     promotionType === 'HIGHLIGHT'
       ? 'highlight'
@@ -1665,13 +1665,16 @@ export async function topUpPersonalAccount(data: {
   return response.data;
 }
 
-// Create payment intent for personal account top-up (authenticated)
+// Create payment order for personal account top-up (authenticated)
+// Returns a paymentUrl to redirect the user to the bank's hosted payment page
 export async function createPersonalAccountTopUpIntent(data: {
   amount: number;
   paymentMethod: 'bank_card' | 'terminal' | 'portmanat';
 }): Promise<{
   transaction: PersonalAccountTransaction;
-  clientSecret?: string;
+  paymentUrl: string;
+  orderId: string;
+  orderSecret: string;
   paymentProvider: string;
 }> {
   const response = await api.post('/personal-account/top-up/intent', data);

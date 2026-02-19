@@ -14,6 +14,7 @@ export function useHomeUI() {
   const [showCategory, setShowCategory] = useState(false);
   const [locationTab, setLocationTab] = useState<'rayon' | 'metro' | 'nisangah'>('rayon');
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   
   return {
     showFilters,
@@ -34,6 +35,8 @@ export function useHomeUI() {
     setLocationTab,
     selectedLocations,
     setSelectedLocations,
+    viewMode,
+    setViewMode,
   };
 }
 

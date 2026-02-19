@@ -16,6 +16,7 @@ import { VIPSectionProvider } from '../contexts/VIPSectionContext';
 const PremiumListings = lazy(() => import('@/modules/homepage/components').then(mod => ({ default: mod.PremiumListings })));
 const FilteredVIPSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredVIPSection })));
 const FilteredRegularSection = lazy(() => import('../components').then(mod => ({ default: mod.FilteredRegularSection })));
+const MapSearchView = lazy(() => import('../components/map/MapSearchView'));
 
 export default function HomeView() {
   const pathname = usePathname();
@@ -52,7 +53,9 @@ export default function HomeView() {
     isInitialFilterSetRef,
     uiState.showFilters, // Pass showFilters state to prevent URL updates when modal is open
     metroStations,
-    landmarks
+    landmarks,
+    uiState.viewMode,
+    uiState.setViewMode
   );
   
   // Location state (synced from useLocations hook)
@@ -124,6 +127,8 @@ export default function HomeView() {
         updateUrl={updateUrl}
         onLocationClick={handleLocationClick}
         onFiltersClick={() => uiState.setShowFilters(true)}
+        viewMode={uiState.viewMode}
+        onViewModeChange={uiState.setViewMode}
         filterCount={(() => {
           if (!filterState.hasFilters) return 0;
           let count = 0;
@@ -145,59 +150,76 @@ export default function HomeView() {
         })()}
       />
 
-      {/* Quick Category Buttons */}
-      <QuickCategoryButtons
-        currentCategory={filterState.filter.propertyCategory}
-        currentBuildingType={filterState.filter.buildingType}
-        currentCommercialType={filterState.filter.commercialType}
-        currentCity={filterState.filter.cities && filterState.filter.cities.length > 0 ? filterState.filter.cities[0] : undefined}
-      />
-
-      {/* Filter Chips */}
-      <FilterChips
-        filter={filterState.filter}
-        setFilter={filterState.setFilter}
-        selectedCities={selectedCities}
-        setSelectedCities={setSelectedCities}
-        showLocation={uiState.showLocation}
-        setShowLocation={uiState.setShowLocation}
-        setSelectedLocations={uiState.setSelectedLocations}
-        listingsLoadedRef={listingsState.listingsLoadedRef}
-        loadListings={listingsState.loadListings}
-        updateUrl={updateUrl}
-        listingTypeFilter={filterState.listingTypeFilter}
-        metroStations={metroStations}
-        landmarks={landmarks}
-      />
-
-      {/* Homepage Sections - Show only on home page (/) when no filters are active */}
-      {/* bina.az style: Homepage shows ONLY Premium/FEATURED listings (not VIP, not Featured, not regular) */}
-      {pathname === '/' && !filterState.hasFilters && (
+      {uiState.viewMode === 'map' ? (
+        <Suspense fallback={
+          <div className="flex h-[calc(100vh-120px)] items-center justify-center bg-gray-100">
+            <div className="text-sm text-gray-400">Xəritə yüklənir...</div>
+          </div>
+        }>
+          <MapSearchView
+            filter={filterState.filter}
+            setFilter={filterState.setFilter}
+            listingTypeFilter={filterState.listingTypeFilter}
+            updateUrl={updateUrl}
+          />
+        </Suspense>
+      ) : (
         <>
-          <ResidentialComplexes />
-          <AgencyListings />
-          <Suspense fallback={null}>
-            <PremiumListings />
-          </Suspense>
-        </>
-      )}
+          {/* Quick Category Buttons */}
+          <QuickCategoryButtons
+            currentCategory={filterState.filter.propertyCategory}
+            currentBuildingType={filterState.filter.buildingType}
+            currentCommercialType={filterState.filter.commercialType}
+            currentCity={filterState.filter.cities && filterState.filter.cities.length > 0 ? filterState.filter.cities[0] : undefined}
+          />
 
-      {/* Filtered Sections - Show when filters are active (category, price, etc.) */}
-      {/* bina.az style: One "VIP Elanlar" section with VIP+Premium mixed, then "Elanlar" section */}
-      {filterState.hasFilters && (
-        <>
-          <Suspense fallback={null}>
-            <FilteredVIPSection
-              filter={filterState.filter}
-              listingTypeFilter={filterState.listingTypeFilter}
-            />
-          </Suspense>
-          <Suspense fallback={null}>
-            <FilteredRegularSection
-              filter={filterState.filter}
-              listingTypeFilter={filterState.listingTypeFilter}
-            />
-          </Suspense>
+          {/* Filter Chips */}
+          <FilterChips
+            filter={filterState.filter}
+            setFilter={filterState.setFilter}
+            selectedCities={selectedCities}
+            setSelectedCities={setSelectedCities}
+            showLocation={uiState.showLocation}
+            setShowLocation={uiState.setShowLocation}
+            setSelectedLocations={uiState.setSelectedLocations}
+            listingsLoadedRef={listingsState.listingsLoadedRef}
+            loadListings={listingsState.loadListings}
+            updateUrl={updateUrl}
+            listingTypeFilter={filterState.listingTypeFilter}
+            metroStations={metroStations}
+            landmarks={landmarks}
+          />
+
+          {/* Homepage Sections - Show only on home page (/) when no filters are active */}
+          {/* bina.az style: Homepage shows ONLY Premium/FEATURED listings (not VIP, not Featured, not regular) */}
+          {pathname === '/' && !filterState.hasFilters && (
+            <>
+              <ResidentialComplexes />
+              <AgencyListings />
+              <Suspense fallback={null}>
+                <PremiumListings />
+              </Suspense>
+            </>
+          )}
+
+          {/* Filtered Sections - Show when filters are active (category, price, etc.) */}
+          {/* bina.az style: One "VIP Elanlar" section with VIP+Premium mixed, then "Elanlar" section */}
+          {filterState.hasFilters && (
+            <>
+              <Suspense fallback={null}>
+                <FilteredVIPSection
+                  filter={filterState.filter}
+                  listingTypeFilter={filterState.listingTypeFilter}
+                />
+              </Suspense>
+              <Suspense fallback={null}>
+                <FilteredRegularSection
+                  filter={filterState.filter}
+                  listingTypeFilter={filterState.listingTypeFilter}
+                />
+              </Suspense>
+            </>
+          )}
         </>
       )}
 

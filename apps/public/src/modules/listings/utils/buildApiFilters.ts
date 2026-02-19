@@ -58,6 +58,10 @@ export const buildApiFilters = (
     promotionType: promotionType || undefined, // Filter by specific promotion type (VIP, Premium, Highlight)
     metroStationIds: filter.metroStationIds && filter.metroStationIds.length > 0 ? filter.metroStationIds : undefined,
     landmarkIds: filter.landmarkIds && filter.landmarkIds.length > 0 ? filter.landmarkIds : undefined,
+    swLat: filter.swLat,
+    swLng: filter.swLng,
+    neLat: filter.neLat,
+    neLng: filter.neLng,
   };
 
   // Remove undefined values

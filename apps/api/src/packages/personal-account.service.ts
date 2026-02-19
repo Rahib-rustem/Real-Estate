@@ -416,6 +416,13 @@ export class PersonalAccountService {
     relatedEntityType?: string,
     relatedEntityId?: string,
   ): Promise<PersonalAccountTransaction> {
+    if (amount <= 0) {
+      throw new BadRequestException('Refund amount must be greater than 0');
+    }
+    if (amount > 50000) {
+      throw new BadRequestException('Maximum refund amount is 50,000 AZN');
+    }
+
     return this.dataSource.transaction(async (manager) => {
       const account = await manager.findOne(PersonalAccount, {
         where: { userId },

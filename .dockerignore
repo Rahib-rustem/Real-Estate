@@ -1,0 +1,79 @@
+# Version control
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+*.md
+docs/
+ARCHITECTURE_REVIEW.md
+SETUP.md
+README.md
+my-report.md
+
+# Node modules (will be installed in container)
+node_modules/
+**/node_modules/
+
+# Build artifacts (will be built in container)
+dist/
+**/dist/
+.next/
+**/.next/
+dist-cjs/
+**/dist-cjs/
+
+# TypeScript build info
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# Environment files (inject via Docker secrets / env at runtime)
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# Test files
+tests/
+test-results/
+playwright.config.ts
+**/*.test.ts
+**/*.spec.ts
+**/*.test.tsx
+**/*.spec.tsx
+jest.config.*
+**/jest.config.*
+
+# Scripts (dev/scraping utilities, not needed in prod)
+scripts/
+apps/api/scripts/
+RUN_MODERATION_TESTS.sh
+
+# SQL files (one-off migration scripts)
+*.sql
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE configs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary files
+tmp/
+temp/
+
+# Playwright test output
+test-results/
+
+# PM2 logs (bind mount at runtime)
+/logs/

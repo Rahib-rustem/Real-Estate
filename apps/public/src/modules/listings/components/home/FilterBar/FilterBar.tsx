@@ -23,6 +23,8 @@ interface FilterBarProps {
   onLocationClick: () => void;
   onFiltersClick: () => void;
   filterCount?: number;
+  viewMode?: 'list' | 'map';
+  onViewModeChange?: (mode: 'list' | 'map') => void;
 }
 
 export function FilterBar({
@@ -42,6 +44,8 @@ export function FilterBar({
   onLocationClick,
   onFiltersClick,
   filterCount = 0,
+  viewMode = 'list',
+  onViewModeChange,
 }: FilterBarProps) {
   return (
     <div className="bg-white border-b border-gray-200">
@@ -134,6 +138,33 @@ export function FilterBar({
             )}
           </button>
           
+          {onViewModeChange && (
+            <button
+              onClick={() => onViewModeChange(viewMode === 'list' ? 'map' : 'list')}
+              className={`px-4 py-3 rounded-xl font-semibold flex items-center gap-2 transition-all duration-200 ${
+                viewMode === 'map'
+                  ? 'bg-primary-900 text-white'
+                  : 'border-2 border-gray-200 bg-white text-gray-700 hover:border-primary-400 hover:bg-primary-50'
+              }`}
+            >
+              {viewMode === 'map' ? (
+                <>
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                  </svg>
+                  <span className="hidden sm:inline">Siyahı</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                  </svg>
+                  <span className="hidden sm:inline">Xəritədə</span>
+                </>
+              )}
+            </button>
+          )}
+
           <button className="px-6 py-3 rounded-xl bg-primary-900 text-white font-semibold">
             Axtar
           </button>

@@ -640,6 +640,18 @@ export class UserPackageService {
       throw new BadRequestException('Cannot upgrade to a package of different type');
     }
 
+    // Re-validate entity ownership (user may have left agency since original purchase)
+    if (userPackage.entityType === PackageType.AGENCY) {
+      await this.verifyAgencyMembership(userId, userPackage.entityId);
+    } else if (userPackage.entityType === PackageType.RESIDENTIAL_COMPLEX) {
+      const complex = await this.residentialComplexRepository.findOne({
+        where: { id: userPackage.entityId, ownerId: userId },
+      });
+      if (!complex) {
+        throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
+      }
+    }
+
     // Calculate pro-rated credit
     const proRatedCredit = this.calculateProRatedCredit(userPackage);
 

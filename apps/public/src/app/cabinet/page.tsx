@@ -50,6 +50,27 @@ export default function CabinetPage() {
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const currentBalance = account != null ? Number(account.balance) : 0;
 
+  // Handle payment gateway redirect (user returns from bank payment page)
+  useEffect(() => {
+    const payment = searchParams.get('payment');
+    if (payment === 'success') {
+      showToast('Ödəniş uğurla tamamlandı! Balansınız yeniləndi.', 'success');
+      refresh();
+      // Clean up URL params
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('payment');
+      params.delete('reason');
+      router.replace(`/cabinet?${params.toString()}`, { scroll: false });
+    } else if (payment === 'error') {
+      const reason = searchParams.get('reason') || 'Ödəniş zamanı xəta baş verdi';
+      showToast(decodeURIComponent(reason), 'error');
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('payment');
+      params.delete('reason');
+      router.replace(`/cabinet?${params.toString()}`, { scroll: false });
+    }
+  }, [searchParams]);
+
   const handleTopUpFromPage = async (amount: number, paymentMethod: string) => {
     await topUp(amount, paymentMethod as 'bank_card' | 'terminal' | 'portmanat');
     loadListings();

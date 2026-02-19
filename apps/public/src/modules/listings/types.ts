@@ -31,6 +31,10 @@ export type FilterState = {
   onlyTopFloor?: boolean;
   onlyDevelopers?: boolean;
   listingId?: string;
+  swLat?: number;
+  swLng?: number;
+  neLat?: number;
+  neLng?: number;
 };
 
 // Create Listing Types

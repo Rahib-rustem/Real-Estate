@@ -12,7 +12,9 @@ export const useUrlSync = (
   isInitialFilterSetRef: React.MutableRefObject<boolean>,
   isFilterModalOpen?: boolean,
   metroStations?: Array<{ id: string; name: string }>,
-  landmarks?: Array<{ id: string; name: string }>
+  landmarks?: Array<{ id: string; name: string }>,
+  viewMode?: 'list' | 'map',
+  setViewMode?: (mode: 'list' | 'map') => void
 ) => {
   const router = useRouter();
   const pathname = usePathname();
@@ -20,6 +22,29 @@ export const useUrlSync = (
   const [urlParsed, setUrlParsed] = useState(false);
   const isUpdatingFromFilterRef = useRef(false);
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Read ?view=map on mount
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('view') === 'map' && setViewMode) {
+      setViewMode('map');
+    }
+  }, []);
+
+  // Sync ?view=map to URL when viewMode changes
+  useEffect(() => {
+    if (typeof window === 'undefined' || !viewMode) return;
+    const url = new URL(window.location.href);
+    if (viewMode === 'map') {
+      url.searchParams.set('view', 'map');
+    } else {
+      url.searchParams.delete('view');
+    }
+    if (url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, '', url.href);
+    }
+  }, [viewMode]);
 
   // Parse URL on mount and when pathname changes
   useEffect(() => {

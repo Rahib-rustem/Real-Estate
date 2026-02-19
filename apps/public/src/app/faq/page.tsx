@@ -42,7 +42,7 @@ const faqs: FAQItem[] = [
   {
     question: 'Ödəniş üsulları hansılardır?',
     answer:
-      'Hal-hazırda Stripe vasitəsilə bank kartları (Visa, Mastercard) qəbul edirik. Tezliklə digər ödəniş üsulları əlavə ediləcək.',
+      'Bank kartları (Visa, Mastercard) ilə Kapital Bank vasitəsilə təhlükəsiz ödəniş edə bilərsiniz. Həmçinin şəxsi hesab balansından və Portmanat ilə ödəniş mümkündür.',
   },
   {
     question: 'Agentlik hesabı necə yaradılır?',

@@ -9,7 +9,10 @@ import {
   Param,
   Query,
   UseGuards,
+  Inject,
 } from '@nestjs/common';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache as CacheStore } from 'cache-manager';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
 import { Cache } from '../common/caching/cache.decorator';
 import { ListingsService } from './listings.service';
@@ -44,7 +47,22 @@ export class ListingsController {
     private readonly expirationService: ListingExpirationService,
     private readonly autoBoostService: AutoBoostService,
     private readonly listingPaymentService: ListingPaymentService,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: CacheStore,
   ) {}
+
+  /** Clear homepage promotion caches so changes appear immediately */
+  private async invalidatePromotionCaches(): Promise<void> {
+    try {
+      const keys = [
+        'cache:GET:/listings/featured:{}:{}:',
+        'cache:GET:/listings/vip:{}:{}:',
+        'cache:GET:/listings/premium:{}:{}:',
+      ];
+      await Promise.all(keys.map(k => this.cacheManager.del(k)));
+    } catch (err) {
+      // Non-critical — cache will expire naturally in 5 min
+    }
+  }
 
   @Get()
   @Public()
@@ -327,6 +345,7 @@ export class ListingsController {
         normalizedType,
       );
       if (promotion) {
+        await this.invalidatePromotionCaches();
         return { promotion, paidWithPersonalBalance: true };
       }
     }
@@ -334,6 +353,7 @@ export class ListingsController {
     // Try to pay from service balance first
     const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, normalizedType);
     if (promotion) {
+      await this.invalidatePromotionCaches();
       return { promotion, paidWithServiceBalance: true };
     }
 
@@ -401,18 +421,43 @@ export class ListingsController {
   @Post(':id/promotions/renew')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Renew a promotion (uses service balance if available)' })
+  @ApiOperation({ summary: 'Renew a promotion (uses service balance if available, then personal balance)' })
   async renewPromotion(
     @Param('id') id: string,
     @CurrentUser() user: Customer | AdminUser,
-    @Body() body: { type: PromotionType },
+    @Body() body: { type: PromotionType; paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance' },
   ) {
-    // Same logic as promote — tries service balance first
-    const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, body.type);
+    const normalizedType =
+      (PromotionType as any)[body.type as any] || (body.type as unknown as PromotionType);
+
+    if (body.paymentMethod === 'personal_balance') {
+      const promotion = await this.promotionService.tryPromoteWithPersonalBalance(
+        user.id,
+        id,
+        normalizedType,
+      );
+      if (promotion) {
+        await this.invalidatePromotionCaches();
+        return { promotion, paidWithPersonalBalance: true };
+      }
+    }
+
+    // Try service balance first
+    const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, normalizedType);
     if (promotion) {
+      await this.invalidatePromotionCaches();
       return { promotion, paidWithServiceBalance: true };
     }
-    return this.paymentService.createPromotionPaymentIntent(user.id, id, body.type);
+
+    // Try personal balance as fallback
+    const personalPromotion = await this.promotionService.tryPromoteWithPersonalBalance(user.id, id, normalizedType);
+    if (personalPromotion) {
+      await this.invalidatePromotionCaches();
+      return { promotion: personalPromotion, paidWithPersonalBalance: true };
+    }
+
+    // Fall back to external payment
+    return this.paymentService.createPromotionPaymentIntent(user.id, id, normalizedType);
   }
 
   @Get(':id/promotions/:promotionId/boost-stats')

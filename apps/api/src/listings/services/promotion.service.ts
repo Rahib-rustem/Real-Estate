@@ -11,7 +11,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
 import { Repository, MoreThan, LessThan, Between, IsNull, DataSource } from 'typeorm';
 import { Promotion, Listing, PackageType, AgencyMember, Customer } from '@apartments/database';
-import { PromotionType, PromotionStatus } from '@apartments/shared';
+import { PromotionType, PromotionStatus, ListingStatus } from '@apartments/shared';
 import { NotificationService } from '../../notifications/notification.service';
 import { UserPackageService } from '../../packages/user-package.service';
 import { BalanceService } from '../../packages/balance.service';
@@ -67,6 +67,23 @@ export class PromotionService {
 
     if (listing.ownerId !== userId) {
       throw new ForbiddenException('You can only promote your own listings');
+    }
+
+    // Auto-republish expired listings when promoting
+    if (listing.status === ListingStatus.EXPIRED) {
+      const newExpiresAt = new Date();
+      newExpiresAt.setDate(newExpiresAt.getDate() + 30); // 30-day default
+      await this.listingRepository.update(listingId, {
+        status: ListingStatus.PUBLISHED,
+        publishedAt: new Date(),
+        expiresAt: newExpiresAt,
+      });
+      this.logger.log(`Auto-republished expired listing ${listingId} during promotion`);
+    } else if (listing.status !== ListingStatus.PUBLISHED) {
+      throw new BadRequestException({
+        message: 'Only published or expired listings can be promoted',
+        messageAz: 'Yalnız dərc edilmiş və ya müddəti bitmiş elanlar promosiya edilə bilər',
+      });
     }
 
     // Check if there's already an active promotion of this type
