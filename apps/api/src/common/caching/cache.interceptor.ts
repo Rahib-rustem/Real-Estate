@@ -61,11 +61,11 @@ export class CacheInterceptor implements NestInterceptor {
   }
 
   private generateCacheKey(request: any): string {
-    const { method, url, query, params, body } = request;
+    const { method, path, query, params, body } = request;
     const queryString = JSON.stringify(query || {});
     const paramsString = JSON.stringify(params || {});
     const bodyString = method === 'GET' ? '' : JSON.stringify(body || {});
-    
-    return `cache:${method}:${url}:${queryString}:${paramsString}:${bodyString}`;
+
+    return `cache:${method}:${path}:${queryString}:${paramsString}:${bodyString}`;
   }
 }

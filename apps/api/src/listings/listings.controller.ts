@@ -53,12 +53,30 @@ export class ListingsController {
   /** Clear homepage promotion caches so changes appear immediately */
   private async invalidatePromotionCaches(): Promise<void> {
     try {
-      const keys = [
-        'cache:GET:/listings/featured:{}:{}:',
-        'cache:GET:/listings/vip:{}:{}:',
-        'cache:GET:/listings/premium:{}:{}:',
-      ];
-      await Promise.all(keys.map(k => this.cacheManager.del(k)));
+      // Access Redis client for pattern-based key deletion
+      const store = (this.cacheManager as any).store;
+      if (store?.client) {
+        const patterns = [
+          'cache:GET:*/listings/featured*',
+          'cache:GET:*/listings/vip*',
+          'cache:GET:*/listings/premium*',
+        ];
+        for (const pattern of patterns) {
+          const keys: string[] = await store.client.keys(pattern);
+          if (keys.length > 0) {
+            await store.client.del(keys);
+          }
+        }
+      } else {
+        // In-memory fallback: delete known key combinations
+        const prefixes = ['/api/listings/featured', '/api/listings/vip', '/api/listings/premium'];
+        const queryVariants = ['{}', '{"limit":"12"}'];
+        for (const prefix of prefixes) {
+          for (const q of queryVariants) {
+            await this.cacheManager.del(`cache:GET:${prefix}:${q}:{}:`);
+          }
+        }
+      }
     } catch (err) {
       // Non-critical — cache will expire naturally in 5 min
     }

@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   ForbiddenException,
   BadRequestException,
@@ -51,6 +52,8 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class ListingsService {
+  private readonly logger = new Logger(ListingsService.name);
+
   constructor(
     @InjectRepository(Listing)
     private listingsRepository: Repository<Listing>,
@@ -2317,6 +2320,52 @@ export class ListingsService {
    * Get featured/promoted listings for homepage
    * Returns listings with active promotions (FEATURED, TOP_PLACEMENT, HIGHLIGHT)
    */
+  /**
+   * Fetch promoted listings by IDs, auto-republishing any expired ones that have active promotions.
+   * This repairs data where a listing was promoted while expired (before auto-republish fix).
+   */
+  private async fetchPromotedListings(promotedIds: string[], limit: number): Promise<Listing[]> {
+    if (promotedIds.length === 0) return [];
+
+    // Fetch listings including EXPIRED (they may need auto-republish)
+    const listings = await this.listingsRepository
+      .createQueryBuilder('listing')
+      .leftJoinAndSelect('listing.address', 'address')
+      .leftJoinAndSelect('listing.media', 'media')
+      .leftJoinAndSelect('listing.owner', 'owner')
+      .leftJoinAndSelect('listing.promotions', 'promotions')
+      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect('agencyMembership.agency', 'agency')
+      .where('listing.id IN (:...ids)', { ids: promotedIds })
+      .andWhere('listing.status IN (:...statuses)', {
+        statuses: [ListingStatus.PUBLISHED, ListingStatus.EXPIRED],
+      })
+      .take(limit)
+      .getMany();
+
+    // Auto-republish expired listings that have active promotions
+    const expiredListings = listings.filter(l => l.status === ListingStatus.EXPIRED);
+    if (expiredListings.length > 0) {
+      const now = new Date();
+      const newExpiresAt = new Date();
+      newExpiresAt.setDate(newExpiresAt.getDate() + 30);
+
+      for (const listing of expiredListings) {
+        await this.listingsRepository.update(listing.id, {
+          status: ListingStatus.PUBLISHED,
+          publishedAt: now,
+          expiresAt: newExpiresAt,
+        });
+        listing.status = ListingStatus.PUBLISHED;
+        listing.publishedAt = now;
+        listing.expiresAt = newExpiresAt;
+        this.logger.log(`Auto-republished expired listing ${listing.id} (has active promotion)`);
+      }
+    }
+
+    return listings;
+  }
+
   async getFeaturedListings(limit: number = 12): Promise<ListingResponse[]> {
     // Get promoted listing IDs from all promotion types
     const [featuredIds, topIds, highlightIds] = await Promise.all([
@@ -2342,19 +2391,7 @@ export class ListingsService {
       return response.data;
     }
 
-    // Fetch full listing data
-    const listings = await this.listingsRepository
-      .createQueryBuilder('listing')
-      .leftJoinAndSelect('listing.address', 'address')
-      .leftJoinAndSelect('listing.media', 'media')
-      .leftJoinAndSelect('listing.owner', 'owner')
-      .leftJoinAndSelect('listing.promotions', 'promotions')
-      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
-      .leftJoinAndSelect('agencyMembership.agency', 'agency')
-      .where('listing.id IN (:...ids)', { ids: allPromotedIds })
-      .andWhere('listing.status = :status', { status: ListingStatus.PUBLISHED })
-      .take(limit)
-      .getMany();
+    const listings = await this.fetchPromotedListings(allPromotedIds, limit);
 
     // Sort listings to maintain priority order (FEATURED first, then TOP_PLACEMENT, then HIGHLIGHT)
     const sortedListings = allPromotedIds
@@ -2378,19 +2415,7 @@ export class ListingsService {
       return [];
     }
 
-    // Fetch full listing data
-    const listings = await this.listingsRepository
-      .createQueryBuilder('listing')
-      .leftJoinAndSelect('listing.address', 'address')
-      .leftJoinAndSelect('listing.media', 'media')
-      .leftJoinAndSelect('listing.owner', 'owner')
-      .leftJoinAndSelect('listing.promotions', 'promotions')
-      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
-      .leftJoinAndSelect('agencyMembership.agency', 'agency')
-      .where('listing.id IN (:...ids)', { ids: vipIds })
-      .andWhere('listing.status = :status', { status: ListingStatus.PUBLISHED })
-      .take(limit)
-      .getMany();
+    const listings = await this.fetchPromotedListings(vipIds, limit);
 
     // Maintain order from promotion service
     const sortedListings = vipIds
@@ -2414,19 +2439,7 @@ export class ListingsService {
       return [];
     }
 
-    // Fetch full listing data
-    const listings = await this.listingsRepository
-      .createQueryBuilder('listing')
-      .leftJoinAndSelect('listing.address', 'address')
-      .leftJoinAndSelect('listing.media', 'media')
-      .leftJoinAndSelect('listing.owner', 'owner')
-      .leftJoinAndSelect('listing.promotions', 'promotions')
-      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
-      .leftJoinAndSelect('agencyMembership.agency', 'agency')
-      .where('listing.id IN (:...ids)', { ids: premiumIds })
-      .andWhere('listing.status = :status', { status: ListingStatus.PUBLISHED })
-      .take(limit)
-      .getMany();
+    const listings = await this.fetchPromotedListings(premiumIds, limit);
 
     // Maintain order from promotion service
     const sortedListings = premiumIds
