@@ -1,4 +1,6 @@
 import { Metadata } from 'next';
+import { generateFAQSchema } from '@/shared/utils/structured-data';
+import { faqs } from './faqs-data';
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
 
@@ -16,5 +18,16 @@ export const metadata: Metadata = {
 };
 
 export default function FAQLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  const faqSchema = generateFAQSchema(faqs);
+
+  return (
+    <>
+      {/* FAQ schema - server-rendered for crawlers */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
+      {children}
+    </>
+  );
 }

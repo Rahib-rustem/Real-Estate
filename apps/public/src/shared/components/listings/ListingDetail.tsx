@@ -238,7 +238,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     alt={title}
                     fill
                     className="object-cover"
-                    priority={currentImageIndex === 0}
+                    priority
                     unoptimized
                   />
                   {images.length > 1 && (

@@ -5,9 +5,17 @@ import { useAgency } from '../hooks/useAgency';
 import { AgencyPageClient } from '../components/AgencyPageClient';
 import { AgencySkeleton } from '../components/AgencySkeleton';
 
-export default function AgencyView() {
+interface AgencyViewProps {
+  initialAgency?: any | null;
+  initialListings?: any[];
+}
+
+export default function AgencyView({ initialAgency, initialListings = [] }: AgencyViewProps) {
   const router = useRouter();
-  const { agency, listings, loading, error, errorMessage, agencyId } = useAgency();
+  const { agency, listings, loading, error, errorMessage, agencyId } = useAgency({
+    initialAgency,
+    initialListings,
+  });
 
   if (loading) {
     return <AgencySkeleton />;

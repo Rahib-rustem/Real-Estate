@@ -1,14 +1,12 @@
 import { getListing } from '@/shared/libs/api';
-import { ListingDetail } from '@/shared/components/listings';
-import { ListingResponse } from '@/lib/apartments-shared';
 import type { Metadata } from 'next';
 import {
-  generateListingSchema,
-  generateBreadcrumbSchema,
   generateListingMetaDescription,
   generateListingTitle,
 } from '@/shared/utils/structured-data';
-import { ListingNotFound } from './ListingNotFound';
+import { Suspense } from 'react';
+import { ListingContent } from './ListingContent';
+import ListingDetailLoading from './loading';
 
 // Disable caching to ensure view count increments on every visit
 export const dynamic = 'force-dynamic';
@@ -22,56 +20,11 @@ export default async function ListingPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  let listing: ListingResponse | null = null;
-
-  try {
-    listing = await getListing(id);
-  } catch {
-    return (
-      <div className="p-8">
-        <div className="max-w-6xl mx-auto">
-          <ListingNotFound />
-        </div>
-      </div>
-    );
-  }
-
-  if (!listing?.id) {
-    return (
-      <div className="p-8">
-        <div className="max-w-6xl mx-auto">
-          <ListingNotFound />
-        </div>
-      </div>
-    );
-  }
-
-  // Generate structured data schemas (only when listing exists)
-  const listingSchema = generateListingSchema(listing);
-  const breadcrumbItems = [
-    { name: 'Ana səhifə', url: '/' },
-    { name: 'Elanlar', url: '/listings' },
-    ...(listing.address?.city ? [{ name: listing.address.city, url: `/listings?city=${listing.address.city}` }] : []),
-    { name: listing.title || 'Elan', url: `/listings/${listing.id}` },
-  ];
-  const breadcrumbSchema = generateBreadcrumbSchema(breadcrumbItems);
 
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(listingSchema) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
-      />
-      <div className="p-8">
-        <div className="max-w-6xl mx-auto">
-          <ListingDetail listing={listing} />
-        </div>
-      </div>
-    </>
+    <Suspense fallback={<ListingDetailLoading />}>
+      <ListingContent id={id} />
+    </Suspense>
   );
 }
 

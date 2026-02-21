@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { getAgency } from '@/shared/libs/api';
+import { getAgency, getAgencyListings } from '@/shared/libs/api';
 import { generateAgencySchema, generateBreadcrumbSchema } from '@/shared/utils/structured-data';
 import { AgencyView } from '@/modules/agencies';
 
@@ -54,9 +54,18 @@ export default async function AgencyPage({
 }) {
   const { agencyId } = await params;
 
+  let agency = null;
+  let listings: any[] = [];
   let structuredData = null;
+
   try {
-    const agency = await getAgency(agencyId);
+    const [agencyData, listingsResponse] = await Promise.all([
+      getAgency(agencyId),
+      getAgencyListings(agencyId),
+    ]);
+    agency = agencyData;
+    listings = listingsResponse?.data || [];
+
     structuredData = {
       agency: generateAgencySchema({
         id: agencyId,
@@ -92,7 +101,7 @@ export default async function AgencyPage({
           />
         </>
       )}
-      <AgencyView />
+      <AgencyView initialAgency={agency} initialListings={listings} />
     </>
   );
 }

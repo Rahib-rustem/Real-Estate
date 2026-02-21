@@ -5,16 +5,26 @@ import { useParams } from 'next/navigation';
 import { getAgency, getAgencyListings } from '@/shared/libs/api';
 import { ListingResponse } from '@/lib/apartments-shared';
 
-export function useAgency() {
+interface UseAgencyOptions {
+  initialAgency?: any | null;
+  initialListings?: ListingResponse[];
+}
+
+export function useAgency(options: UseAgencyOptions = {}) {
+  const { initialAgency, initialListings = [] } = options;
   const params = useParams();
   const agencyId = params.agencyId as string;
-  const [agency, setAgency] = useState<any>(null);
-  const [listings, setListings] = useState<ListingResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [agency, setAgency] = useState<any>(initialAgency ?? null);
+  const [listings, setListings] = useState<ListingResponse[]>(initialListings);
+  const [loading, setLoading] = useState(!initialAgency);
   const [error, setError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
 
   useEffect(() => {
+    if (initialAgency) {
+      return; // Use server-provided data, skip client fetch
+    }
+
     if (!agencyId) {
       setError(true);
       setErrorMessage('Agentlik ID tapılmadı');
@@ -56,7 +66,7 @@ export function useAgency() {
     }
 
     loadAgencyData();
-  }, [agencyId]);
+  }, [agencyId, initialAgency]);
 
   return {
     agency,
