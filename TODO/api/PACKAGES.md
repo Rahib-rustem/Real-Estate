@@ -14,11 +14,13 @@
 | 8 | Personal account top-up via payment gateway | DONE | Kapital Bank |
 | 9 | DB CHECK constraint: `balance >= 0` | DONE | Migration `1770800000000` |
 
+| 10 | Re-validate agency membership on package upgrade | DONE | Already in `upgradePackage()` lines 643-653 |
+| 11 | Add refund amount limit to `refund()` method | DONE | Already in `refund()` lines 419-424 (50,000 AZN) |
+| 12 | CHECK constraints on service_balances and listing_balances | DONE | Migration `1771000000000` |
+| 13 | CHECK constraints on individual_agent_listing_balances | DONE | Migration `1771100000000` |
+
 ## TODO
 
 | # | Task | Priority | Location | Description |
 |---|------|:--------:|----------|-------------|
-| 1 | Re-validate agency membership on package upgrade | P0 | `user-package.service.ts:upgradePackage()` | Currently doesn't re-check if user still has access to agency. Could allow unauthorized upgrades |
-| 2 | Add refund amount limit to `refund()` method | P0 | `personal-account.service.ts:refund()` | No upper limit on refund amount. `issueRefund()` has 50,000 AZN limit but `refund()` doesn't |
-| 3 | Add CHECK constraints to service_balances and listing_balances | P1 | New migration | Similar to personal_accounts `balance >= 0` |
-| 4 | Invoice generation for package purchases | P2 | `packages/invoice.service.ts` | Service exists but may not be complete. Verify PDF generation and email attachment |
+| 1 | Invoice generation for package purchases | P2 | `packages/invoice.service.ts` | Service exists but may not be complete. Verify PDF generation and email attachment |

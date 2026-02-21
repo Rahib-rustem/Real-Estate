@@ -120,8 +120,8 @@ export class ListingsController {
   @Public()
   @Cache(300000) // Cache for 5 minutes
   @ApiOperation({ 
-    summary: 'Get VIP listings (TOP_PLACEMENT promotions) for homepage (public)',
-    description: 'Retrieves VIP listings with TOP_PLACEMENT promotions. Results are cached for 5 minutes.'
+    summary: 'Get VIP listings (FEATURED promotions) for homepage (public)',
+    description: 'Retrieves VIP listings with FEATURED promotions. Results are cached for 5 minutes.'
   })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12, max: 50)' })
   @ApiResponse({ status: 200, description: 'VIP listings retrieved successfully' })
@@ -134,8 +134,8 @@ export class ListingsController {
   @Public()
   @Cache(300000) // Cache for 5 minutes
   @ApiOperation({ 
-    summary: 'Get Premium listings (FEATURED promotions) for homepage (public)',
-    description: 'Retrieves Premium listings with FEATURED promotions. Results are cached for 5 minutes.'
+    summary: 'Get Premium listings (TOP_PLACEMENT promotions) for homepage (public)',
+    description: 'Retrieves Premium listings with TOP_PLACEMENT promotions. Results are cached for 5 minutes.'
   })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12, max: 50)' })
   @ApiResponse({ status: 200, description: 'Premium listings retrieved successfully' })
@@ -357,6 +357,7 @@ export class ListingsController {
       (PromotionType as any)[body.type as any] || (body.type as unknown as PromotionType);
 
     if (body.paymentMethod === 'personal_balance') {
+      // User explicitly chose personal balance — pay from it (throws if insufficient)
       const promotion = await this.promotionService.tryPromoteWithPersonalBalance(
         user.id,
         id,
@@ -368,14 +369,27 @@ export class ListingsController {
       }
     }
 
-    // Try to pay from service balance first
-    const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, normalizedType);
-    if (promotion) {
-      await this.invalidatePromotionCaches();
-      return { promotion, paidWithServiceBalance: true };
+    // No explicit payment method (or service_balance selected) — try service balance first
+    if (!body.paymentMethod || body.paymentMethod !== 'personal_balance') {
+      const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, normalizedType);
+      if (promotion) {
+        await this.invalidatePromotionCaches();
+        return { promotion, paidWithServiceBalance: true };
+      }
+
+      // If service balance selected but insufficient, try personal balance as fallback
+      const personalPromotion = await this.promotionService.tryPromoteWithPersonalBalance(
+        user.id,
+        id,
+        normalizedType,
+      );
+      if (personalPromotion) {
+        await this.invalidatePromotionCaches();
+        return { promotion: personalPromotion, paidWithPersonalBalance: true };
+      }
     }
 
-    // Fall back to external payment
+    // All balance methods exhausted — fall back to external payment gateway
     return this.paymentService.createPromotionPaymentIntent(user.id, id, normalizedType);
   }
 

@@ -15,10 +15,11 @@
 | 9 | Pricing config (admin-configurable, cached) | DONE | 5-min cache |
 | 10 | Re-promotion of expired listings | DONE | Feb 2026 — auto-republish + cache invalidation |
 
+| 11 | Individual agent discount in promotion pricing | DONE | Feb 2026 — resolvePromotionPayment + calculatePromotionPrice |
+| 12 | Fix promotion refund entity resolution | DONE | Feb 2026 — correct entity from listing relations, personal account for individuals |
+
 ## TODO
 
 | # | Task | Priority | Location | Description |
 |---|------|:--------:|----------|-------------|
-| 1 | Add discount support for individual agent packages | P1 | `promotion.service.ts` | Currently individual users get 0% discount even with package. Should apply same discount logic |
-| 2 | Fix promotion refund entity resolution | P2 | `promotions-admin.service.ts` | Refund credits service balance with `entityId = owner.id` instead of actual entity (agencyId/complexId). Should credit the listing's entity |
-| 3 | Promotion analytics (impressions, clicks, CTR) | P2 | `promotion.service.ts` | Currently `meta.impressions/clicks` fields exist but are never updated. Need to track actual views and clicks |
+| 1 | Promotion analytics (impressions, clicks, CTR) | P2 | `promotion.service.ts` | Currently `meta.impressions/clicks` fields exist but are never updated. Need to track actual views and clicks |

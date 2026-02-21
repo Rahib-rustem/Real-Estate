@@ -9,6 +9,7 @@ import {
   PromotionPricing,
   PromotionRefund,
   ServiceBalance,
+  PersonalAccount,
   BalanceAdjustment,
   BalanceType,
   AdjustmentType,
@@ -730,7 +731,7 @@ export class PromotionsAdminService {
 
     const promotion = await this.promotionRepository.findOne({
       where: { id: promotionId },
-      relations: ['listing', 'listing.owner'],
+      relations: ['listing', 'listing.owner', 'listing.owner.agencyMemberships', 'listing.residentialComplex'],
     });
 
     if (!promotion) {
@@ -813,51 +814,106 @@ export class PromotionsAdminService {
       };
       await manager.save(promotion);
 
-      // 3. Credit service balance (create/update user's personal service balance)
-      // For promotions, we'll credit to a generic 'personal' entity type
+      // 3. Credit service balance back to the correct entity
+      // Resolve entity from listing relations (same logic as promotion payment)
       {
-        const entityType = PackageType.AGENCY; // Using agency type for service balance tracking
-        const entityId = owner.id; // Use owner's ID as entity ID for personal balance
+        let entityType: PackageType;
+        let entityId: string;
 
-        // Get or create service balance
-        let serviceBalance = await manager.findOne(ServiceBalance, {
-          where: { userId: owner.id, entityType, entityId },
-          lock: { mode: 'pessimistic_write' },
-        });
+        const listing = promotion.listing;
+        if (listing?.residentialComplex) {
+          entityType = PackageType.RESIDENTIAL_COMPLEX;
+          entityId = listing.residentialComplex.id;
+        } else if (listing?.ownerType === 'agent') {
+          const activeMembership = owner.agencyMemberships?.find((m: any) => m.isActive);
+          if (activeMembership) {
+            entityType = PackageType.AGENCY;
+            entityId = activeMembership.agencyId;
+          } else {
+            // Individual agent — no service balance, refund to personal account instead
+            entityType = PackageType.INDIVIDUAL_AGENT;
+            entityId = owner.id;
+          }
+        } else {
+          // Fallback: owner-type listing — refund to personal account
+          entityType = PackageType.INDIVIDUAL_AGENT;
+          entityId = owner.id;
+        }
 
-        const balanceBefore = serviceBalance ? Number(serviceBalance.balance) : 0;
+        // For individual agents and owners: refund to personal account (no service balance)
+        // For agency/complex: refund to the correct service balance
+        if (entityType === PackageType.INDIVIDUAL_AGENT) {
+          // Credit personal account directly
+          const personalAccount = await manager.findOne(PersonalAccount, {
+            where: { userId: owner.id },
+            lock: { mode: 'pessimistic_write' },
+          });
 
-        if (!serviceBalance) {
-          serviceBalance = manager.create(ServiceBalance, {
+          const balanceBefore = personalAccount ? Number(personalAccount.balance) : 0;
+
+          if (personalAccount) {
+            personalAccount.balance = Number(personalAccount.balance) + refundAmount;
+            personalAccount.lastUpdated = new Date();
+            await manager.save(personalAccount);
+          }
+
+          // Create balance adjustment record
+          const adjustment = manager.create(BalanceAdjustment, {
             userId: owner.id,
             entityType,
             entityId,
-            balance: refundAmount,
-            lastUpdated: new Date(),
+            balanceType: BalanceType.SERVICE,
+            adjustmentType: AdjustmentType.REFUND,
+            amount: refundAmount,
+            balanceBefore,
+            balanceAfter: personalAccount ? Number(personalAccount.balance) : refundAmount,
+            reason: `Promotion refund: ${reason}`,
+            referenceType: 'promotion_refund',
+            referenceId: promotionRefund.id,
+            adminId: adminUserId,
           });
+          await manager.save(adjustment);
         } else {
-          serviceBalance.balance = Number(serviceBalance.balance) + refundAmount;
-          serviceBalance.lastUpdated = new Date();
+          // Credit service balance for agency/complex
+          let serviceBalance = await manager.findOne(ServiceBalance, {
+            where: { userId: owner.id, entityType, entityId },
+            lock: { mode: 'pessimistic_write' },
+          });
+
+          const balanceBefore = serviceBalance ? Number(serviceBalance.balance) : 0;
+
+          if (!serviceBalance) {
+            serviceBalance = manager.create(ServiceBalance, {
+              userId: owner.id,
+              entityType,
+              entityId,
+              balance: refundAmount,
+              lastUpdated: new Date(),
+            });
+          } else {
+            serviceBalance.balance = Number(serviceBalance.balance) + refundAmount;
+            serviceBalance.lastUpdated = new Date();
+          }
+
+          await manager.save(serviceBalance);
+
+          // Create balance adjustment record
+          const adjustment = manager.create(BalanceAdjustment, {
+            userId: owner.id,
+            entityType,
+            entityId,
+            balanceType: BalanceType.SERVICE,
+            adjustmentType: AdjustmentType.REFUND,
+            amount: refundAmount,
+            balanceBefore,
+            balanceAfter: Number(serviceBalance.balance),
+            reason: `Promotion refund: ${reason}`,
+            referenceType: 'promotion_refund',
+            referenceId: promotionRefund.id,
+            adminId: adminUserId,
+          });
+          await manager.save(adjustment);
         }
-
-        await manager.save(serviceBalance);
-
-        // 4. Create balance adjustment record
-        const adjustment = manager.create(BalanceAdjustment, {
-          userId: owner.id,
-          entityType,
-          entityId,
-          balanceType: BalanceType.SERVICE,
-          adjustmentType: AdjustmentType.REFUND,
-          amount: refundAmount,
-          balanceBefore,
-          balanceAfter: Number(serviceBalance.balance),
-          reason: `Promotion refund: ${reason}`,
-          referenceType: 'promotion_refund',
-          referenceId: promotionRefund.id,
-          adminId: adminUserId,
-        });
-        await manager.save(adjustment);
       }
 
       // 5. Log audit trail

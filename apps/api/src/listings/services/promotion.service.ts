@@ -185,6 +185,10 @@ export class PromotionService {
       if (member) {
         entityType = PackageType.AGENCY;
         entityId = member.agencyId;
+      } else {
+        // Individual agent (fərdi agent) — not part of any agency
+        entityType = PackageType.INDIVIDUAL_AGENT;
+        entityId = userId;
       }
     }
 
@@ -1068,6 +1072,10 @@ Təşəkkürlər!`,
       if (member) {
         entityType = PackageType.AGENCY;
         entityId = member.agencyId;
+      } else {
+        // Individual agent (fərdi agent) — not part of any agency
+        entityType = PackageType.INDIVIDUAL_AGENT;
+        entityId = userId;
       }
     }
 

@@ -2402,12 +2402,13 @@ export class ListingsService {
   }
 
   /**
-   * Get VIP listings (TOP_PLACEMENT promotions)
-   * Returns listings with active TOP_PLACEMENT promotions for homepage VIP section
+   * Get VIP listings (FEATURED promotions)
+   * Returns listings with active FEATURED promotions for homepage VIP section
+   * Frontend: "VIP Elan" button → PromotionType.FEATURED
    */
   async getVIPListings(limit: number = 12): Promise<ListingResponse[]> {
     const vipIds = await this.promotionService.getPromotedListings(
-      PromotionType.TOP_PLACEMENT,
+      PromotionType.FEATURED,
       limit,
     );
 
@@ -2426,12 +2427,13 @@ export class ListingsService {
   }
 
   /**
-   * Get Premium listings (FEATURED promotions)
-   * Returns listings with active FEATURED promotions for homepage Premium section
+   * Get Premium listings (TOP_PLACEMENT promotions)
+   * Returns listings with active TOP_PLACEMENT promotions for homepage Premium section
+   * Frontend: "Premium Elan" button → PromotionType.TOP_PLACEMENT
    */
   async getPremiumListings(limit: number = 12): Promise<ListingResponse[]> {
     const premiumIds = await this.promotionService.getPromotedListings(
-      PromotionType.FEATURED,
+      PromotionType.TOP_PLACEMENT,
       limit,
     );
 
