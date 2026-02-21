@@ -33,9 +33,10 @@ const BINA_CATEGORY_ID_TO_FILTER: Record<string, { propertyCategory: PropertyCat
   '9': { propertyCategory: PropertyCategory.COMMERCIAL, commercialType: 'object' },
 };
 
-type SortOption = { label: string; sortBy: 'publishedAt' | 'area' | 'price'; sortOrder: 'asc' | 'desc' };
+type SortOption = { label: string; sortBy: 'publishedAt' | 'updatedAt' | 'area' | 'price'; sortOrder: 'asc' | 'desc' };
 const SORT_OPTIONS: SortOption[] = [
   { label: 'Tarix üzrə', sortBy: 'publishedAt', sortOrder: 'desc' },
+  { label: 'Yenilənən üzrə', sortBy: 'updatedAt', sortOrder: 'desc' },
   { label: 'Artan sahə üzrə', sortBy: 'area', sortOrder: 'asc' },
   { label: 'Azalan sahə üzrə', sortBy: 'area', sortOrder: 'desc' },
   { label: 'Artan qiymət üzrə', sortBy: 'price', sortOrder: 'asc' },

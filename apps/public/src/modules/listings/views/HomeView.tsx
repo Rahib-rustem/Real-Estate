@@ -136,6 +136,8 @@ export default function HomeView() {
           if (filterState.filter.cities && filterState.filter.cities.length > 0 && 
               filterState.filter.cities.some(c => !uuidPattern.test(c))) count++;
           if (filterState.filter.district) count++;
+          if (filterState.filter.metroStationIds?.length) count++;
+          if (filterState.filter.landmarkIds?.length) count++;
           if (filterState.filter.minPrice !== undefined || filterState.filter.maxPrice !== undefined) count++;
           if (filterState.filter.rooms && filterState.filter.rooms.length > 0) count++;
         

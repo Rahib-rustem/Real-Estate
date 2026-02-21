@@ -71,41 +71,6 @@ export const buildApiFilters = (
     }
   });
 
-  // Debug logging for price filters
-  if (apiFilters.minPrice !== undefined || apiFilters.maxPrice !== undefined) {
-    console.log('[buildApiFilters] Price filters:', {
-      minPrice: apiFilters.minPrice,
-      maxPrice: apiFilters.maxPrice,
-      filterState: { minPrice: filter.minPrice, maxPrice: filter.maxPrice }
-    });
-  }
-
-  // Debug logging for room filters
-  if (apiFilters.roomCount !== undefined || apiFilters.roomCounts !== undefined) {
-    console.log('[buildApiFilters] Room filters:', {
-      roomCount: apiFilters.roomCount,
-      roomCounts: apiFilters.roomCounts,
-      filterStateRooms: filter.rooms
-    });
-  }
-
-  // Debug logging for renovation filter
-  if (apiFilters.renovationStatus !== undefined) {
-    console.log('[buildApiFilters] Renovation filter:', {
-      renovationStatus: apiFilters.renovationStatus,
-      filterStateRenovation: filter.renovation
-    });
-  }
-
-  // Debug logging for commercial type filter
-  if (apiFilters.commercialType !== undefined) {
-    console.log('[buildApiFilters] Commercial type filter:', {
-      commercialType: apiFilters.commercialType,
-      propertyCategory: apiFilters.propertyCategory,
-      filterState: { commercialType: filter.commercialType, propertyCategory: filter.propertyCategory }
-    });
-  }
-
   return apiFilters;
 };
 

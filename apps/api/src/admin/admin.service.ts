@@ -43,6 +43,7 @@ import { BusinessApplicationStatus, TicketStatus, UserPackageStatus } from '@apa
 import * as bcrypt from 'bcrypt';
 import { ListingExpirationService } from '../listings/services/listing-expiration.service';
 import { ListingsService } from '../listings/listings.service';
+import { ListingsCacheService } from '../listings/services/listings-cache.service';
 import { NotificationService } from '../notifications/notification.service';
 import { AdminNotificationService } from '../notifications/admin-notification.service';
 import { NotificationGateway } from '../notifications/notification.gateway';
@@ -98,6 +99,7 @@ export class AdminService {
     private userPackageRepository: Repository<UserPackage>,
     private readonly supportTicketsAdminService: SupportTicketsAdminService,
     private readonly trialsAdminService: TrialsAdminService,
+    private readonly listingsCacheService: ListingsCacheService,
     private readonly listingExpirationService: ListingExpirationService,
     private readonly notificationService: NotificationService,
     private readonly adminNotificationService: AdminNotificationService,
@@ -275,6 +277,9 @@ export class AdminService {
 
     // Delete listings
     await this.listingsRepository.delete({ id: In(listingIds) });
+
+    // Invalidate public API cache so deleted listings disappear immediately
+    await this.listingsCacheService.invalidate();
 
     // Log audit for each deleted listing - don't let audit errors prevent deletion
     for (const listing of listings) {

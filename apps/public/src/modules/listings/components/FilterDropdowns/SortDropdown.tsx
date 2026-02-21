@@ -17,17 +17,17 @@ interface SortDropdownProps {
 
 type SortOption = {
   label: string;
-  sortBy: 'createdAt' | 'price' | 'area' | 'pricePerSquareMeter';
+  sortBy: 'publishedAt' | 'updatedAt' | 'price' | 'area';
   sortOrder: 'asc' | 'desc';
 };
 
 const SORT_OPTIONS: SortOption[] = [
-  { label: 'Ən yenilər', sortBy: 'createdAt', sortOrder: 'desc' },
+  { label: 'Ən yenilər', sortBy: 'publishedAt', sortOrder: 'desc' },
+  { label: 'Yenilənən üzrə', sortBy: 'updatedAt', sortOrder: 'desc' },
   { label: 'Sahə (azdan çoxa)', sortBy: 'area', sortOrder: 'asc' },
+  { label: 'Sahə (çoxdan aza)', sortBy: 'area', sortOrder: 'desc' },
   { label: 'Qiymət (azdan çoxa)', sortBy: 'price', sortOrder: 'asc' },
   { label: 'Qiymət (çoxdan aza)', sortBy: 'price', sortOrder: 'desc' },
-  { label: 'Qiymət/m² (azdan çoxa)', sortBy: 'pricePerSquareMeter', sortOrder: 'asc' },
-  { label: 'Qiymət/m² (çoxdan aza)', sortBy: 'pricePerSquareMeter', sortOrder: 'desc' },
 ];
 
 export const SortDropdown = ({
@@ -44,7 +44,7 @@ export const SortDropdown = ({
 }: SortDropdownProps) => {
   const getCurrentSortLabel = () => {
     const currentSort = SORT_OPTIONS.find(
-      (opt) => opt.sortBy === filter.sortBy && opt.sortOrder === filter.sortOrder
+      (opt) => opt.sortBy === (filter.sortBy || 'publishedAt') && opt.sortOrder === (filter.sortOrder || 'desc')
     );
     return currentSort?.label || 'Ən yenilər';
   };

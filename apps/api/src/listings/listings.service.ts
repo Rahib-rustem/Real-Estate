@@ -10,7 +10,16 @@ import {
 import { SanitizeService } from '../common/sanitization/sanitize.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { Listing, Address, Media, Customer, AdminUser, MetroStation, Landmark, PackageType } from '@apartments/database';
+import {
+  Listing,
+  Address,
+  Media,
+  Customer,
+  AdminUser,
+  MetroStation,
+  Landmark,
+  PackageType,
+} from '@apartments/database';
 import { AgenciesService } from '../agencies/agencies.service';
 import { AdminService } from '../admin/admin.service';
 import {
@@ -127,7 +136,7 @@ export class ListingsService {
    */
   private async isFirstListing(userId: string): Promise<boolean> {
     const count = await this.listingsRepository.count({
-      where: { ownerId: userId }
+      where: { ownerId: userId },
     });
     return count === 0;
   }
@@ -192,7 +201,7 @@ export class ListingsService {
       dto.contactEmail = this.sanitizeService.sanitizeText(dto.contactEmail);
     }
     if (dto.address && typeof dto.address === 'object') {
-      Object.keys(dto.address).forEach(key => {
+      Object.keys(dto.address).forEach((key) => {
         if (typeof dto.address[key] === 'string') {
           dto.address[key] = this.sanitizeService.sanitizeAddress(dto.address[key]);
         }
@@ -210,11 +219,18 @@ export class ListingsService {
     // STEP 1.5: Check listing payment (bina.az model)
     // Priority: 1. Agency package quota, 2. Fərdi agent package quota, 3. Free listing, 4. Personal account balance
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
-    let paymentMethod: 'agency_package' | 'individual_agent_package' | 'trial' | 'free' | 'personal_balance' | null = null;
+    let paymentMethod:
+      | 'agency_package'
+      | 'individual_agent_package'
+      | 'trial'
+      | 'free'
+      | 'personal_balance'
+      | null = null;
 
     if (userAgency) {
       const listingBalance = await this.balanceService.getListingBalance(userAgency.id);
-      const hasPackageQuota = !!listingBalance && listingBalance.quota > 0 && listingBalance.used < listingBalance.quota;
+      const hasPackageQuota =
+        !!listingBalance && listingBalance.quota > 0 && listingBalance.used < listingBalance.quota;
       const hasActivePackage = !!listingBalance && listingBalance.quota > 0;
 
       if (hasPackageQuota) {
@@ -233,7 +249,8 @@ export class ListingsService {
         if (trialInfo?.trialStarted === false && !hasActivePackage) {
           throw new ForbiddenException({
             message: 'Agency trial has not started. Publish your agency page to begin the trial.',
-            messageAz: 'Agentlik sınaq müddəti başlamayıb. Sınağı başlatmaq üçün agentlik səhifəsini dərc edin.',
+            messageAz:
+              'Agentlik sınaq müddəti başlamayıb. Sınağı başlatmaq üçün agentlik səhifəsini dərc edin.',
           });
         }
 
@@ -264,8 +281,14 @@ export class ListingsService {
     if (!paymentMethod && dto.residentialComplexId) {
       const complex = await this.residentialComplexesService.getById(dto.residentialComplexId);
       if (complex?.ownerId === userId) {
-        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(dto.residentialComplexId);
-        if (trialInfo?.trialActive && trialInfo.trialListingQuota && (trialInfo.trialListingUsed ?? 0) < trialInfo.trialListingQuota) {
+        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(
+          dto.residentialComplexId,
+        );
+        if (
+          trialInfo?.trialActive &&
+          trialInfo.trialListingQuota &&
+          (trialInfo.trialListingUsed ?? 0) < trialInfo.trialListingQuota
+        ) {
           paymentMethod = 'trial';
         }
       }
@@ -292,11 +315,17 @@ export class ListingsService {
 
     // bina.az-style: allow creating listing without payment. Payment is required after approval.
     // If no payment method now, listing will go to PAYMENT_PENDING after approval and user will be notified.
-    console.log(`📦 Listing payment method: ${paymentMethod ?? 'deferred (after approval)'} for user ${userId}`);
+    console.log(
+      `📦 Listing payment method: ${paymentMethod ?? 'deferred (after approval)'} for user ${userId}`,
+    );
 
     // STEP 1b: Check user tier limits (weekly/active) only when creating as individual.
     // When creating via agency package, individual agent package, or trial, package/trial quota is the limit — skip tier limits.
-    if (paymentMethod !== 'agency_package' && paymentMethod !== 'individual_agent_package' && paymentMethod !== 'trial') {
+    if (
+      paymentMethod !== 'agency_package' &&
+      paymentMethod !== 'individual_agent_package' &&
+      paymentMethod !== 'trial'
+    ) {
       await this.userTierService.enforceLimits(userId);
     }
 
@@ -328,18 +357,24 @@ export class ListingsService {
         throw error;
       }
       // If moderation service fails, log error but continue (fail-open design)
-      console.error('⚠️ AI moderation service error (allowing listing):', error instanceof Error ? error.message : String(error));
+      console.error(
+        '⚠️ AI moderation service error (allowing listing):',
+        error instanceof Error ? error.message : String(error),
+      );
     }
 
     // STEP 3: Check for duplicates (industry standard: one listing per property per phone)
     // Returns rejection reason if duplicate found, null otherwise
     console.log(`🔍 Checking for duplicates for user ${userId}, phone: ${dto.contactPhone}`);
-    const duplicateRejectionReason = await this.duplicateDetectionService.checkDuplicates(userId, dto);
+    const duplicateRejectionReason = await this.duplicateDetectionService.checkDuplicates(
+      userId,
+      dto,
+    );
     console.log(`🔍 Duplicate check result: ${duplicateRejectionReason || 'No duplicates found'}`);
 
     // STEP 3: Run validation
     const validationResult = await this.validationService.validateListing(dto);
-    
+
     // Log validation results for debugging
     console.log(`🔍 [ListingsService] Validation results:`, {
       isValid: validationResult.isValid,
@@ -347,29 +382,36 @@ export class ListingsService {
       errorCount: validationResult.errors.length,
       warningCount: validationResult.warnings.length,
       score: validationResult.score,
-      errors: validationResult.errors.map(e => `${e.field}: ${e.messageAz}`),
+      errors: validationResult.errors.map((e) => `${e.field}: ${e.messageAz}`),
     });
 
     // STEP 4: Determine listing status based on validation and duplicate check
     let listingStatus = ListingStatus.PENDING;
     let rejectionReason: string | null = null;
 
-    console.log(`📊 Status determination: duplicateRejectionReason=${duplicateRejectionReason || 'null'}, validationResult.isValid=${validationResult.isValid}, severity=${validationResult.severity}`);
+    console.log(
+      `📊 Status determination: duplicateRejectionReason=${duplicateRejectionReason || 'null'}, validationResult.isValid=${validationResult.isValid}, severity=${validationResult.severity}`,
+    );
 
     // If duplicate found, auto-reject immediately
     if (duplicateRejectionReason) {
       listingStatus = ListingStatus.REJECTED;
       rejectionReason = duplicateRejectionReason;
-      console.log(`🔴 DUPLICATE DETECTED! Setting status to REJECTED with reason: ${rejectionReason}`);
+      console.log(
+        `🔴 DUPLICATE DETECTED! Setting status to REJECTED with reason: ${rejectionReason}`,
+      );
       // Increment user's rejected count
       await this.userTierService.incrementRejectedCount(userId);
-    } else if (!validationResult.isValid && validationResult.severity === ValidationSeverity.CRITICAL) {
+    } else if (
+      !validationResult.isValid &&
+      validationResult.severity === ValidationSeverity.CRITICAL
+    ) {
       // Auto-reject if critical errors found
       listingStatus = ListingStatus.REJECTED;
-      rejectionReason = validationResult.errors
-        .map(e => `${e.field}: ${e.messageAz}`)
-        .join('; ');
-      console.log(`🔴 VALIDATION FAILED! Setting status to REJECTED with reason: ${rejectionReason}`);
+      rejectionReason = validationResult.errors.map((e) => `${e.field}: ${e.messageAz}`).join('; ');
+      console.log(
+        `🔴 VALIDATION FAILED! Setting status to REJECTED with reason: ${rejectionReason}`,
+      );
       // Increment user's rejected count
       await this.userTierService.incrementRejectedCount(userId);
     } else {
@@ -402,17 +444,23 @@ export class ListingsService {
           console.log(`⏳ AUTO-APPROVED but no payment: Setting status to PAYMENT_PENDING`);
         }
       } else {
-        console.log(`⏳ PENDING: Setting status to PENDING (requiresManualApproval=${requiresManualApproval}, isValid=${validationResult.isValid})`);
+        console.log(
+          `⏳ PENDING: Setting status to PENDING (requiresManualApproval=${requiresManualApproval}, isValid=${validationResult.isValid})`,
+        );
       }
     }
 
     // bina.az: auto-approved but no payment method → wait for payment (user gets notification)
     if (listingStatus === ListingStatus.PUBLISHED && !paymentMethod) {
       listingStatus = ListingStatus.PAYMENT_PENDING;
-      console.log(`⏳ Auto-approved but no payment: setting PAYMENT_PENDING (user will be notified to pay)`);
+      console.log(
+        `⏳ Auto-approved but no payment: setting PAYMENT_PENDING (user will be notified to pay)`,
+      );
     }
 
-    console.log(`📊 Final listing status: ${listingStatus}, rejectionReason: ${rejectionReason || 'N/A'}`);
+    console.log(
+      `📊 Final listing status: ${listingStatus}, rejectionReason: ${rejectionReason || 'N/A'}`,
+    );
 
     // STEP 5: Calculate expiration date
     const expiresAt = await this.expirationService.setExpirationDate(userId);
@@ -421,7 +469,7 @@ export class ListingsService {
     if (userId && dto.contactPhone) {
       // Normalize mobile numbers (remove all non-digits)
       const normalizedProvidedPhone = dto.contactPhone.replace(/\D/g, '');
-      
+
       // Try to find user as Customer first
       let userMobileNumber: string | null = null;
       const customer = await this.customersRepository.findOne({ where: { id: userId } });
@@ -453,10 +501,13 @@ export class ListingsService {
     if (dto.renovationStatus !== undefined) propertyDetails.renovationStatus = dto.renovationStatus;
     if (dto.hasTitleDeed !== undefined) propertyDetails.hasTitleDeed = dto.hasTitleDeed;
     if (dto.hasMortgage !== undefined) propertyDetails.hasMortgage = dto.hasMortgage;
-    if (dto.rentalType !== undefined && dto.rentalType !== null) propertyDetails.rentalType = dto.rentalType;
+    if (dto.rentalType !== undefined && dto.rentalType !== null)
+      propertyDetails.rentalType = dto.rentalType;
     if (dto.officeType !== undefined) propertyDetails.officeType = dto.officeType;
-    if ((dto as any).commercialType !== undefined) propertyDetails.commercialType = (dto as any).commercialType;
-    if ((dto as any).buildingType !== undefined) propertyDetails.buildingType = (dto as any).buildingType;
+    if ((dto as any).commercialType !== undefined)
+      propertyDetails.commercialType = (dto as any).commercialType;
+    if ((dto as any).buildingType !== undefined)
+      propertyDetails.buildingType = (dto as any).buildingType;
     if (dto.contactName !== undefined) propertyDetails.contactName = dto.contactName;
     if (dto.contactEmail !== undefined) propertyDetails.contactEmail = dto.contactEmail;
     if (dto.contactPhone !== undefined) propertyDetails.contactPhone = dto.contactPhone;
@@ -474,10 +525,12 @@ export class ListingsService {
     }
     if (dto.address?.lat) addressData.lat = dto.address.lat;
     if (dto.address?.lng) addressData.lng = dto.address.lng;
-    
+
     const address = this.addressesRepository.create(addressData);
     const savedAddressResult = await this.addressesRepository.save(address);
-    const savedAddress = Array.isArray(savedAddressResult) ? savedAddressResult[0] : savedAddressResult;
+    const savedAddress = Array.isArray(savedAddressResult)
+      ? savedAddressResult[0]
+      : savedAddressResult;
 
     // STEP 5.4: Auto-generate title if not provided
     let listingTitle = dto.title?.trim() || '';
@@ -485,12 +538,13 @@ export class ListingsService {
       listingTitle = this.generateListingTitle(dto, savedAddress);
     }
 
-    // STEP 5.5: Auto-detect kompleks association (industry standard)
-    // Only auto-detect if not explicitly provided AND user is not creating as agency.
-    // When user has an agency, do not auto-link to a kompleks — otherwise the listing
-    // would show under Kompleks instead of Agentlik (agency section excludes residentialComplexId IS NOT NULL).
+    // STEP 5.5: Auto-detect kompleks association — ONLY for approved residential complex owners
+    // We no longer auto-link regular users' listings to kompleks by location/description.
+    // A listing is linked to kompleks ONLY when the user is an approved residential complex owner
+    // (userComplex from business application). This prevents regular users' listings from
+    // incorrectly showing as "Whitestone Estate Yaşayış kompleksi" etc.
     let detectedKompleksId: string | null = null;
-    if (!dto.residentialComplexId && !userAgency) {
+    if (!dto.residentialComplexId && !userAgency && userComplex) {
       try {
         const matchingKompleks = await this.residentialComplexesService.findMatchingKompleks(
           {
@@ -502,8 +556,8 @@ export class ListingsService {
           savedAddress.lat && savedAddress.lng
             ? { lat: savedAddress.lat, lng: savedAddress.lng }
             : dto.address?.lat && dto.address?.lng
-            ? { lat: dto.address.lat, lng: dto.address.lng }
-            : undefined,
+              ? { lat: dto.address.lat, lng: dto.address.lng }
+              : undefined,
         );
 
         if (matchingKompleks) {
@@ -521,7 +575,8 @@ export class ListingsService {
     if (resolvedComplexId) {
       const complex = await this.residentialComplexesService.getById(resolvedComplexId);
       if (complex?.ownerId === userId) {
-        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(resolvedComplexId);
+        const trialInfo =
+          await this.residentialComplexesService.getComplexTrialInfo(resolvedComplexId);
         const activePackage = await this.userPackageService.getActivePackage(
           userId,
           PackageType.RESIDENTIAL_COMPLEX,
@@ -530,15 +585,18 @@ export class ListingsService {
 
         if (trialInfo?.trialExpired && !activePackage) {
           throw new ForbiddenException({
-            message: 'Residential complex trial expired. Please purchase a package to create new listings.',
+            message:
+              'Residential complex trial expired. Please purchase a package to create new listings.',
             messageAz: 'Kompleks sınaq müddəti bitib. Yeni elan yaratmaq üçün paket alın.',
           });
         }
 
         if (trialInfo?.trialStarted === false && !activePackage) {
           throw new ForbiddenException({
-            message: 'Residential complex trial has not started. Publish your brand page to begin the trial.',
-            messageAz: 'Kompleks sınaq müddəti başlamayıb. Sınağı başlatmaq üçün səhifəni dərc edin.',
+            message:
+              'Residential complex trial has not started. Publish your brand page to begin the trial.',
+            messageAz:
+              'Kompleks sınaq müddəti başlamayıb. Sınağı başlatmaq üçün səhifəni dərc edin.',
           });
         }
 
@@ -546,7 +604,8 @@ export class ListingsService {
           const used = trialInfo.trialListingUsed ?? 0;
           if (used >= trialInfo.trialListingQuota) {
             throw new ForbiddenException({
-              message: 'Residential complex trial listing limit reached. Please purchase a package to continue.',
+              message:
+                'Residential complex trial listing limit reached. Please purchase a package to continue.',
               messageAz: 'Kompleks sınaq elan limiti bitib. Davam etmək üçün paket alın.',
             });
           }
@@ -583,7 +642,9 @@ export class ListingsService {
 
     const listing = this.listingsRepository.create(listingData);
     const savedListingResult = await this.listingsRepository.save(listing);
-    const savedListing = Array.isArray(savedListingResult) ? savedListingResult[0] : savedListingResult;
+    const savedListing = Array.isArray(savedListingResult)
+      ? savedListingResult[0]
+      : savedListingResult;
 
     // Consume trial slot only for non-rejected listings (don't waste quota on bad content)
     if (paymentMethod === 'trial' && listingStatus !== ListingStatus.REJECTED) {
@@ -633,7 +694,9 @@ export class ListingsService {
             savedListing.id,
           );
           await this.customersRepository.increment({ id: userId }, 'paidListingsCount', 1);
-          console.log(`✅ Charged ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN from balance for listing ${savedListing.id}`);
+          console.log(
+            `✅ Charged ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN from balance for listing ${savedListing.id}`,
+          );
         }
       } catch (paymentError) {
         console.error(`❌ Payment processing error for listing ${savedListing.id}:`, paymentError);
@@ -669,15 +732,13 @@ export class ListingsService {
 
             // Filter out the current listing from duplicates (it will have the same images)
             // Note: This is now redundant since checkDuplicateImages excludes it, but keeping for safety
-            const otherDuplicateListings = duplicateCheck.duplicateListings?.filter(
-              (dupListing) => dupListing.id !== listingWithMedia.id,
-            ) || [];
+            const otherDuplicateListings =
+              duplicateCheck.duplicateListings?.filter(
+                (dupListing) => dupListing.id !== listingWithMedia.id,
+              ) || [];
 
             // If duplicate images found with same phone number in OTHER listings, reject
-            if (
-              duplicateCheck.hasDuplicates &&
-              otherDuplicateListings.length > 0
-            ) {
+            if (duplicateCheck.hasDuplicates && otherDuplicateListings.length > 0) {
               console.log(
                 `🔴 IMAGE DUPLICATE DETECTED in create! Rejecting listing ${savedListing.id}`,
               );
@@ -697,30 +758,48 @@ export class ListingsService {
                     'listing',
                     savedListing.id,
                   );
-                  console.log(`💰 Refunded ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN for rejected listing ${savedListing.id}`);
+                  console.log(
+                    `💰 Refunded ${LISTING_PAYMENT_CONFIG.LISTING_PRICE} AZN for rejected listing ${savedListing.id}`,
+                  );
                 } catch (refundError) {
-                  console.error(`❌ Failed to refund for rejected listing ${savedListing.id}:`, refundError);
+                  console.error(
+                    `❌ Failed to refund for rejected listing ${savedListing.id}:`,
+                    refundError,
+                  );
                 }
               } else if (paymentMethod === 'agency_package' && userAgency) {
                 try {
                   await this.balanceService.releaseListingQuota(userAgency.id);
-                  console.log(`💰 Released agency listing quota for rejected listing ${savedListing.id}`);
+                  console.log(
+                    `💰 Released agency listing quota for rejected listing ${savedListing.id}`,
+                  );
                 } catch (refundError) {
-                  console.error(`❌ Failed to release agency quota for rejected listing ${savedListing.id}:`, refundError);
+                  console.error(
+                    `❌ Failed to release agency quota for rejected listing ${savedListing.id}:`,
+                    refundError,
+                  );
                 }
               } else if (paymentMethod === 'individual_agent_package') {
                 try {
                   await this.balanceService.releaseIndividualAgentListingQuota(userId);
-                  console.log(`💰 Released individual agent listing quota for rejected listing ${savedListing.id}`);
+                  console.log(
+                    `💰 Released individual agent listing quota for rejected listing ${savedListing.id}`,
+                  );
                 } catch (refundError) {
-                  console.error(`❌ Failed to release individual agent quota for rejected listing ${savedListing.id}:`, refundError);
+                  console.error(
+                    `❌ Failed to release individual agent quota for rejected listing ${savedListing.id}:`,
+                    refundError,
+                  );
                 }
               } else if (paymentMethod === 'free') {
                 try {
                   await this.customersRepository.update(userId, { lastFreeListingAt: null as any });
                   console.log(`💰 Restored free listing for rejected listing ${savedListing.id}`);
                 } catch (refundError) {
-                  console.error(`❌ Failed to restore free listing for rejected listing ${savedListing.id}:`, refundError);
+                  console.error(
+                    `❌ Failed to restore free listing for rejected listing ${savedListing.id}:`,
+                    refundError,
+                  );
                 }
               }
 
@@ -923,7 +1002,10 @@ export class ListingsService {
             },
           },
         );
-        console.log(`✅ Audit log created for pending listing ${savedListing.id}:`, auditLog?.id || 'created');
+        console.log(
+          `✅ Audit log created for pending listing ${savedListing.id}:`,
+          auditLog?.id || 'created',
+        );
       } catch (error: any) {
         console.error('❌ Error logging listing creation to audit log:', error);
         console.error('Error details:', error?.message, error?.stack);
@@ -940,7 +1022,9 @@ export class ListingsService {
             success: false,
             errorMessage: `Failed to create full audit log: ${error?.message || 'Unknown error'}`,
           });
-          console.log(`⚠️ Minimal audit log created for listing ${savedListing.id} (full log failed)`);
+          console.log(
+            `⚠️ Minimal audit log created for listing ${savedListing.id} (full log failed)`,
+          );
         } catch (minimalError) {
           console.error('❌ Failed to create even minimal audit log:', minimalError);
         }
@@ -954,15 +1038,20 @@ export class ListingsService {
           savedListing.title || 'Başlıqsız elan',
           userId,
         );
-        
-        console.log(`✅ Admin notification created: ${notification.id} for listing ${savedListing.id}`);
-        
+
+        console.log(
+          `✅ Admin notification created: ${notification.id} for listing ${savedListing.id}`,
+        );
+
         // Broadcast notification via WebSocket to all connected admins
         try {
           await this.notificationGateway.broadcastNotification(notification);
           console.log(`📡 Notification broadcasted via WebSocket for listing ${savedListing.id}`);
         } catch (wsError: any) {
-          console.warn(`⚠️ WebSocket broadcast failed (notification still saved):`, wsError.message);
+          console.warn(
+            `⚠️ WebSocket broadcast failed (notification still saved):`,
+            wsError.message,
+          );
           // Don't fail - notification is saved in DB, admins will see it on refresh
         }
       } catch (error: any) {
@@ -1005,11 +1094,18 @@ export class ListingsService {
 
     const userId = listing.ownerId;
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
-    let paymentMethod: 'agency_package' | 'individual_agent_package' | 'trial' | 'free' | 'personal_balance' | null = null;
+    let paymentMethod:
+      | 'agency_package'
+      | 'individual_agent_package'
+      | 'trial'
+      | 'free'
+      | 'personal_balance'
+      | null = null;
 
     if (userAgency) {
       const listingBalance = await this.balanceService.getListingBalance(userAgency.id);
-      const hasPackageQuota = !!listingBalance && listingBalance.quota > 0 && listingBalance.used < listingBalance.quota;
+      const hasPackageQuota =
+        !!listingBalance && listingBalance.quota > 0 && listingBalance.used < listingBalance.quota;
       const hasActivePackage = !!listingBalance && listingBalance.quota > 0;
       if (hasPackageQuota) {
         paymentMethod = 'agency_package';
@@ -1026,7 +1122,9 @@ export class ListingsService {
     if (!paymentMethod && listing.residentialComplexId) {
       const complex = await this.residentialComplexesService.getById(listing.residentialComplexId);
       if (complex?.ownerId === userId) {
-        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(listing.residentialComplexId);
+        const trialInfo = await this.residentialComplexesService.getComplexTrialInfo(
+          listing.residentialComplexId,
+        );
         const activePackage = await this.userPackageService.getActivePackage(
           userId,
           PackageType.RESIDENTIAL_COMPLEX,
@@ -1052,7 +1150,8 @@ export class ListingsService {
         if (hasFree) paymentMethod = 'free';
         else {
           const account = await this.personalAccountService.getOrCreateAccount(userId);
-          if (Number(account.balance) >= LISTING_PAYMENT_CONFIG.LISTING_PRICE) paymentMethod = 'personal_balance';
+          if (Number(account.balance) >= LISTING_PAYMENT_CONFIG.LISTING_PRICE)
+            paymentMethod = 'personal_balance';
         }
       }
     }
@@ -1146,7 +1245,8 @@ export class ListingsService {
       const skip = (page - 1) * limit;
       // Parse vippedOnly boolean (can come as string from query params)
       // Type assertion needed until shared package types are fully synced
-      const vippedOnly = ((filters as any).vippedOnly === true || (filters as any).vippedOnly === 'true');
+      const vippedOnly =
+        (filters as any).vippedOnly === true || (filters as any).vippedOnly === 'true';
 
       const queryBuilder = this.listingsRepository
         .createQueryBuilder('listing')
@@ -1155,7 +1255,12 @@ export class ListingsService {
         .leftJoinAndSelect('listing.owner', 'owner')
         .leftJoinAndSelect('listing.promotions', 'promotions')
         .leftJoinAndSelect('listing.residentialComplex', 'residentialComplex')
-        .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+        .leftJoinAndSelect(
+          'owner.agencyMemberships',
+          'agencyMembership',
+          'agencyMembership.isActive = :isActive',
+          { isActive: true },
+        )
         .leftJoinAndSelect('agencyMembership.agency', 'agency');
 
       // Apply filters
@@ -1165,7 +1270,9 @@ export class ListingsService {
 
       // Filter by listing type
       if (filters.listingType) {
-        queryBuilder.andWhere('listing.listingType = :listingType', { listingType: filters.listingType });
+        queryBuilder.andWhere('listing.listingType = :listingType', {
+          listingType: filters.listingType,
+        });
       }
 
       // Filter by property category (bina.az style)
@@ -1194,13 +1301,11 @@ export class ListingsService {
           // This ensures "Ofis", "Qaraj", and "Obyekt" show correct listings
           // Ofis = commercialType='office', Qaraj = commercialType='garage', Obyekt = commercialType='object'
           if (filters.commercialType) {
-            console.log('[ListingsService] Filtering COMMERCIAL by commercialType:', filters.commercialType);
             queryBuilder.andWhere("listing.property_details->>'commercialType' = :commercialType", {
               commercialType: filters.commercialType,
             });
           } else {
             // COMMERCIAL category requires commercialType - if not provided, return empty results
-            console.warn('[ListingsService] COMMERCIAL category selected but no commercialType filter - this is invalid, returning empty results');
             queryBuilder.andWhere('1 = 0'); // Return no results for invalid filter state
           }
         } else {
@@ -1251,18 +1356,27 @@ export class ListingsService {
         );
       }
 
-      // Filter by district
+      // Filter by district (support multiple comma-separated: "Əhmədli, Nəsimi" → OR match)
       if (filters.district) {
-        queryBuilder.andWhere('address.district ILIKE :district', { district: `%${filters.district}%` });
+        const districts = filters.district
+          .split(',')
+          .map((d) => d.trim())
+          .filter(Boolean);
+        if (districts.length > 0) {
+          const conditions = districts
+            .map((_, i) => `address.district ILIKE :district${i}`)
+            .join(' OR ');
+          const params = Object.fromEntries(districts.map((d, i) => [`district${i}`, `%${d}%`]));
+          queryBuilder.andWhere(`(${conditions})`, params);
+        }
       }
 
       if (filters.search) {
         // Use PostgreSQL full-text search with tsvector (GIN-indexed, much faster than ILIKE)
         // plainto_tsquery handles user input safely (no special syntax needed)
-        queryBuilder.andWhere(
-          `listing.search_vector @@ plainto_tsquery('simple', :search)`,
-          { search: filters.search },
-        );
+        queryBuilder.andWhere(`listing.search_vector @@ plainto_tsquery('simple', :search)`, {
+          search: filters.search,
+        });
       }
 
       // Bounding box geo filter for map search
@@ -1291,7 +1405,7 @@ export class ListingsService {
       // Handle room count filtering - single or multiple
       const hasMinRoomCount = (filters as any).minRoomCount !== undefined;
       const hasRoomCounts = filters.roomCounts && filters.roomCounts.length > 0;
-      
+
       if (filters.roomCount !== undefined && !hasMinRoomCount) {
         // Single room count (and no "5+")
         queryBuilder.andWhere("listing.property_details->>'roomCount' = :roomCount", {
@@ -1301,17 +1415,19 @@ export class ListingsService {
         // Multiple room counts or "5+" - build OR condition
         const conditions: string[] = [];
         const params: any = {};
-        
+
         if (hasRoomCounts) {
           conditions.push("listing.property_details->>'roomCount' IN (:...roomCounts)");
           params.roomCounts = filters.roomCounts!.map((rc) => rc.toString());
         }
-        
+
         if (hasMinRoomCount) {
-          conditions.push("CAST(listing.property_details->>'roomCount' AS INTEGER) >= :minRoomCount");
+          conditions.push(
+            "CAST(listing.property_details->>'roomCount' AS INTEGER) >= :minRoomCount",
+          );
           params.minRoomCount = (filters as any).minRoomCount;
         }
-        
+
         // Combine with OR
         if (conditions.length > 0) {
           queryBuilder.andWhere(`(${conditions.join(' OR ')})`, params);
@@ -1331,15 +1447,21 @@ export class ListingsService {
       }
 
       if (filters.minLandAreaSot !== undefined) {
-        queryBuilder.andWhere("CAST(listing.property_details->>'landAreaSot' AS DECIMAL) >= :minLandAreaSot", {
-          minLandAreaSot: filters.minLandAreaSot,
-        });
+        queryBuilder.andWhere(
+          "CAST(listing.property_details->>'landAreaSot' AS DECIMAL) >= :minLandAreaSot",
+          {
+            minLandAreaSot: filters.minLandAreaSot,
+          },
+        );
       }
 
       if (filters.maxLandAreaSot !== undefined) {
-        queryBuilder.andWhere("CAST(listing.property_details->>'landAreaSot' AS DECIMAL) <= :maxLandAreaSot", {
-          maxLandAreaSot: filters.maxLandAreaSot,
-        });
+        queryBuilder.andWhere(
+          "CAST(listing.property_details->>'landAreaSot' AS DECIMAL) <= :maxLandAreaSot",
+          {
+            maxLandAreaSot: filters.maxLandAreaSot,
+          },
+        );
       }
 
       if (filters.minFloor !== undefined) {
@@ -1355,7 +1477,6 @@ export class ListingsService {
       }
 
       if (filters.renovationStatus) {
-        console.log('[ListingsService] Filtering by renovationStatus:', filters.renovationStatus);
         // Handle both explicit 'renovated' and NULL/undefined cases
         // If filtering for 'renovated', also include listings where renovationStatus is NULL (defaults to renovated)
         if (filters.renovationStatus === 'renovated') {
@@ -1363,13 +1484,16 @@ export class ListingsService {
             "(listing.property_details->>'renovationStatus' = :renovationStatus OR listing.property_details->>'renovationStatus' IS NULL)",
             {
               renovationStatus: filters.renovationStatus,
-            }
+            },
           );
         } else {
           // For 'not_renovated', only match explicit values
-          queryBuilder.andWhere("listing.property_details->>'renovationStatus' = :renovationStatus", {
-            renovationStatus: filters.renovationStatus,
-          });
+          queryBuilder.andWhere(
+            "listing.property_details->>'renovationStatus' = :renovationStatus",
+            {
+              renovationStatus: filters.renovationStatus,
+            },
+          );
         }
       }
 
@@ -1396,11 +1520,13 @@ export class ListingsService {
       if (filters.officeType) {
         // Only filter by officeType if we're filtering for Ofis (COMMERCIAL + commercialType='office')
         const commercialType = (filters as any).commercialType || filters.commercialType;
-        if (filters.propertyCategory === PropertyCategory.COMMERCIAL && commercialType === 'office') {
+        if (
+          filters.propertyCategory === PropertyCategory.COMMERCIAL &&
+          commercialType === 'office'
+        ) {
           queryBuilder.andWhere("listing.property_details->>'officeType' = :officeType", {
             officeType: filters.officeType,
           });
-          console.log('[ListingsService] Filtering Ofis by officeType:', filters.officeType);
         }
       }
 
@@ -1420,27 +1546,36 @@ export class ListingsService {
         );
       }
 
+      // Yalnız tikinti şirkətləri = Only construction companies = listings from residential complexes (kompleks)
       if (filters.onlyDevelopers) {
-        queryBuilder.andWhere('owner.agencyId IS NOT NULL');
+        queryBuilder.andWhere('listing.residentialComplexId IS NOT NULL');
       }
 
       if (filters.listingId) {
-        queryBuilder.andWhere('listing.id ILIKE :listingId', { listingId: `%${filters.listingId}%` });
+        queryBuilder.andWhere('listing.id ILIKE :listingId', {
+          listingId: `%${filters.listingId}%`,
+        });
       }
 
       // Exclude specific listing IDs (e.g., to prevent duplicates with VIP Elanlar section)
       // bina.az behavior: VIP Elanlar shows first ~8 VIP + Premium, Elanlar section excludes those IDs
       const excludeListingIds = (filters as any).excludeListingIds as string[] | undefined;
       if (excludeListingIds && excludeListingIds.length > 0) {
-        queryBuilder.andWhere('listing.id NOT IN (:...excludeIds)', { excludeIds: excludeListingIds });
+        queryBuilder.andWhere('listing.id NOT IN (:...excludeIds)', {
+          excludeIds: excludeListingIds,
+        });
       }
 
       // bina.az Elanlar section: Only show promoted listings that were recently promoted
       // This explains why SOME promoted listings appear (not all) - only recently promoted ones
       // Logic: If listing has promotion, only include if promotion started within last N days
-      const onlyRecentlyPromoted = (filters as any).onlyRecentlyPromoted === true || (filters as any).onlyRecentlyPromoted === 'true';
-      const recentlyPromotedDays = (filters as any).recentlyPromotedDays ? parseInt((filters as any).recentlyPromotedDays, 10) : 30;
-      
+      const onlyRecentlyPromoted =
+        (filters as any).onlyRecentlyPromoted === true ||
+        (filters as any).onlyRecentlyPromoted === 'true';
+      const recentlyPromotedDays = (filters as any).recentlyPromotedDays
+        ? parseInt((filters as any).recentlyPromotedDays, 10)
+        : 30;
+
       if (onlyRecentlyPromoted) {
         // For listings WITH promotions: Only include if promotion started recently (within last N days)
         // For listings WITHOUT promotions: Include all (regular listings)
@@ -1477,9 +1612,7 @@ export class ListingsService {
           publishedStatus: ListingStatus.PUBLISHED,
         });
         // Exclude listings that have expired (expiresAt < NOW)
-        queryBuilder.andWhere(
-          '(listing.expiresAt IS NULL OR listing.expiresAt > NOW())',
-        );
+        queryBuilder.andWhere('(listing.expiresAt IS NULL OR listing.expiresAt > NOW())');
       }
 
       // Filter by residential complex (kompleks)
@@ -1568,10 +1701,7 @@ export class ListingsService {
 
         // Apply all proximity conditions with OR (listing must be near ANY selected location)
         if (allProximityConditions.length > 0) {
-          queryBuilder.andWhere(
-            `(${allProximityConditions.join(' OR ')})`,
-            allProximityParams,
-          );
+          queryBuilder.andWhere(`(${allProximityConditions.join(' OR ')})`, allProximityParams);
         }
       }
 
@@ -1615,7 +1745,9 @@ export class ListingsService {
       // bina.az Elanlar section: Exclude VIP + Premium (already shown in VIP Elanlar section)
       // But keep Highlight and Regular listings
       // This prevents duplicates between VIP Elanlar and Elanlar sections
-      const excludeVIPAndPremium = (filters as any).excludeVIPAndPremium === true || (filters as any).excludeVIPAndPremium === 'true';
+      const excludeVIPAndPremium =
+        (filters as any).excludeVIPAndPremium === true ||
+        (filters as any).excludeVIPAndPremium === 'true';
       if (excludeVIPAndPremium) {
         queryBuilder.andWhere(
           `NOT EXISTS (
@@ -1668,7 +1800,7 @@ export class ListingsService {
       // This ensures promoted listings appear first in search results
       // Note: Using database NOW() for consistent timezone handling
       queryBuilder.addSelect(
-          `CASE 
+        `CASE 
             WHEN EXISTS (
               SELECT 1 FROM promotions 
               WHERE promotions.listing_id = listing.id 
@@ -1695,15 +1827,18 @@ export class ListingsService {
             ) THEN 3
             ELSE 4
           END`,
-          'promotion_priority',
-        );
+        'promotion_priority',
+      );
 
       // Sorting - First by promotion priority, then by user-selected sort
       // bina.az behavior: Promoted listings at top, then regular listings by selected sort
       // BUT: Elanlar section skips promotion priority and mixes all types together
-      const sortBy: 'price' | 'createdAt' | 'publishedAt' | 'updatedAt' | 'area' = filters.sortBy || 'publishedAt'; // Default: most recently published first
+      const sortBy: 'price' | 'createdAt' | 'publishedAt' | 'updatedAt' | 'area' =
+        filters.sortBy || 'publishedAt'; // Default: most recently published first
       const sortOrder = filters.sortOrder || 'desc';
-      const skipPromotionPriority = (filters as any).skipPromotionPriority === true || (filters as any).skipPromotionPriority === 'true';
+      const skipPromotionPriority =
+        (filters as any).skipPromotionPriority === true ||
+        (filters as any).skipPromotionPriority === 'true';
 
       // bina.az Elanlar section: Skip promotion priority, mix all types together
       // Order by user-selected sort only (most recent published first by default)
@@ -1733,14 +1868,17 @@ export class ListingsService {
       // This double-checks the SQL filter and removes any regular/Highlight listings that slip through
       let filteredListings = listings;
       if (vippedOnly) {
-        filteredListings = listings.filter(listing => {
+        filteredListings = listings.filter((listing) => {
           // Must have at least one active VIP (top_placement) or Premium (featured) promotion
-          return listing.promotions?.some(p => 
-            p.status === 'active' && 
-            new Date(p.startAt) < new Date() && 
-            new Date(p.endAt) > new Date() &&
-            (p.type === 'top_placement' || p.type === 'featured')
-          ) ?? false;
+          return (
+            listing.promotions?.some(
+              (p) =>
+                p.status === 'active' &&
+                new Date(p.startAt) < new Date() &&
+                new Date(p.endAt) > new Date() &&
+                (p.type === 'top_placement' || p.type === 'featured'),
+            ) ?? false
+          );
         });
       }
 
@@ -1768,7 +1906,12 @@ export class ListingsService {
       .leftJoinAndSelect('listing.owner', 'owner')
       .leftJoinAndSelect('listing.promotions', 'promotions')
       .leftJoinAndSelect('listing.residentialComplex', 'residentialComplex')
-      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect(
+        'owner.agencyMemberships',
+        'agencyMembership',
+        'agencyMembership.isActive = :isActive',
+        { isActive: true },
+      )
       .leftJoinAndSelect('agencyMembership.agency', 'agency')
       .where('listing.id = :id', { id })
       .getOne();
@@ -1796,7 +1939,7 @@ export class ListingsService {
       dto.description = this.sanitizeService.sanitizeListingContent(dto.description);
     }
     if (dto.address && typeof dto.address === 'object') {
-      Object.keys(dto.address).forEach(key => {
+      Object.keys(dto.address).forEach((key) => {
         if (typeof dto.address[key] === 'string') {
           dto.address[key] = this.sanitizeService.sanitizeAddress(dto.address[key]);
         }
@@ -1819,7 +1962,7 @@ export class ListingsService {
 
     // Check if user is super admin - super admins can update any listing
     const isSuperAdmin = await this.adminService.isUserSuperAdmin(userId);
-    
+
     // Check ownership (unless super admin)
     if (!isSuperAdmin && listing.ownerId !== userId) {
       throw new ForbiddenException('You can only update your own listings');
@@ -1836,9 +1979,9 @@ export class ListingsService {
     if (dto.residentialComplexId !== undefined) {
       const oldComplexId = listing.residentialComplexId;
       const newComplexId = dto.residentialComplexId;
-      
+
       listing.residentialComplexId = newComplexId || null;
-      
+
       // Update listing counts for both old and new kompleks
       try {
         if (oldComplexId && oldComplexId !== newComplexId) {
@@ -1860,17 +2003,23 @@ export class ListingsService {
     }
 
     const updated = await this.listingsRepository.save(listing);
-    
+
     // Check if listing was published and now needs re-moderation after edit
     // Only notify if listing was published and significant changes were made
-    if (listing.status === ListingStatus.PUBLISHED && (dto.title || dto.price || dto.description || dto.propertyCategory)) {
+    if (
+      listing.status === ListingStatus.PUBLISHED &&
+      (dto.title || dto.price || dto.description || dto.propertyCategory)
+    ) {
       try {
         // Check if user requires manual approval for edits
         const requiresApproval = await this.userTierService.requiresManualApproval(userId);
 
         if (requiresApproval) {
           // Run validation on updated listing
-          const validationResult = await this.validationService.validateListing(dto as any, updated.id);
+          const validationResult = await this.validationService.validateListing(
+            dto as any,
+            updated.id,
+          );
 
           // Change status to pending for re-moderation
           updated.status = ListingStatus.PENDING;
@@ -1882,7 +2031,9 @@ export class ListingsService {
             'rule_based',
             validationResult,
           );
-          console.log(`✅ Validation history saved for listing edit (re-moderation): ${updated.id}`);
+          console.log(
+            `✅ Validation history saved for listing edit (re-moderation): ${updated.id}`,
+          );
 
           // Create admin notification for listing edit requiring re-moderation
           const notification = await this.adminNotificationService.notifyListingEdited(
@@ -1903,7 +2054,7 @@ export class ListingsService {
         // Don't fail update if notification fails
       }
     }
-    
+
     return this.findOne(updated.id);
   }
 
@@ -1925,7 +2076,7 @@ export class ListingsService {
 
     // Check if user is super admin - super admins can submit any listing
     const isSuperAdmin = await this.adminService.isUserSuperAdmin(userId);
-    
+
     // Check ownership (unless super admin)
     if (!isSuperAdmin && listing.ownerId !== userId) {
       throw new ForbiddenException('You can only submit your own listings');
@@ -2081,7 +2232,7 @@ export class ListingsService {
 
     // Check if user is super admin - super admins can delete any listing
     const isSuperAdmin = await this.adminService.isUserSuperAdmin(userId);
-    
+
     // Check ownership (unless super admin)
     if (!isSuperAdmin && listing.ownerId !== userId) {
       throw new ForbiddenException('You can only delete your own listings');
@@ -2092,7 +2243,7 @@ export class ListingsService {
       // Determine actor type
       const isAdmin = await this.adminService.isUserSuperAdmin(userId);
       const actorType = isAdmin ? 'admin' : 'customer';
-      
+
       await this.auditLogService.logDelete(
         AuditModuleEnum.LISTINGS,
         actorType as any,
@@ -2134,7 +2285,7 @@ export class ListingsService {
     for (const id of ids) {
       try {
         const listing = await this.listingsRepository.findOne({ where: { id } });
-        
+
         if (!listing) {
           errors.push(`Listing ${id} not found`);
           continue;
@@ -2192,7 +2343,12 @@ export class ListingsService {
       .leftJoinAndSelect('listing.media', 'media')
       .leftJoinAndSelect('listing.owner', 'owner')
       .leftJoinAndSelect('listing.promotions', 'promotions')
-      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect(
+        'owner.agencyMemberships',
+        'agencyMembership',
+        'agencyMembership.isActive = :isActive',
+        { isActive: true },
+      )
       .leftJoinAndSelect('agencyMembership.agency', 'agency')
       .where('listing.ownerId = :ownerId', { ownerId });
 
@@ -2224,16 +2380,21 @@ export class ListingsService {
 
     // Get agency from loaded relation (no N+1 query issue)
     let agency = null;
-    if (listing.ownerType === 'agent' && owner && owner.userType === 'agent' && owner.agencyMemberships) {
+    if (
+      listing.ownerType === 'agent' &&
+      owner &&
+      owner.userType === 'agent' &&
+      owner.agencyMemberships
+    ) {
       // Find active agency membership
       const activeMembership = owner.agencyMemberships?.find(
-        (m: any) => m.isActive === true && m.agency && m.agency.isActive === true
+        (m: any) => m.isActive === true && m.agency && m.agency.isActive === true,
       );
       if (activeMembership && activeMembership.agency) {
         agency = activeMembership.agency;
       }
     }
-    
+
     // Get current view count from Redis (pending flush) and add to database value
     // This ensures accurate view count display even before cron job flushes
     let viewCount = listing.viewCount || 0;
@@ -2249,7 +2410,7 @@ export class ListingsService {
       // If Redis fails, just use database value (graceful degradation)
       console.warn(`Failed to get Redis view count for listing ${listing.id}:`, error);
     }
-    
+
     return {
       id: listing.id,
       ownerId: listing.ownerId,
@@ -2288,31 +2449,35 @@ export class ListingsService {
       }),
       // Include rejection reason so users can see why their listing was rejected
       rejectionReason: listing.rejectionReason || null,
-      owner: owner ? {
-        id: owner.id,
-        mobileNumber: owner.mobileNumber,
-        isVerified: owner.isVerified,
-        profileData: owner.profileData,
-        userType: (owner.userType || 'owner') as 'owner' | 'agent',
-        // Include agency info if agent belongs to an agency, otherwise individual agent info
-        agencyName: agency ? agency.name : undefined,
-        agencyDescription: agency ? agency.description : undefined,
-        agencyLogoUrl: agency ? agency.logoUrl : undefined,
-        agencyBannerUrl: agency ? agency.bannerUrl : undefined,
-        agencyAddress: agency ? agency.address : undefined,
-        agencyWorkingHours: agency ? agency.workingHours : undefined,
-        agencyId: agency ? agency.id : undefined, // Add agencyId for linking
-        createdAt: owner.createdAt,
-        updatedAt: owner.updatedAt,
-      } : undefined,
-      residentialComplex: listing.residentialComplex ? {
-        id: listing.residentialComplex.id,
-        name: listing.residentialComplex.name,
-        nameAz: listing.residentialComplex.nameAz,
-        nameRu: listing.residentialComplex.nameRu,
-        logoUrl: listing.residentialComplex.logoUrl,
-        coverImageUrl: listing.residentialComplex.coverImageUrl,
-      } : undefined,
+      owner: owner
+        ? {
+            id: owner.id,
+            mobileNumber: owner.mobileNumber,
+            isVerified: owner.isVerified,
+            profileData: owner.profileData,
+            userType: (owner.userType || 'owner') as 'owner' | 'agent',
+            // Include agency info if agent belongs to an agency, otherwise individual agent info
+            agencyName: agency ? agency.name : undefined,
+            agencyDescription: agency ? agency.description : undefined,
+            agencyLogoUrl: agency ? agency.logoUrl : undefined,
+            agencyBannerUrl: agency ? agency.bannerUrl : undefined,
+            agencyAddress: agency ? agency.address : undefined,
+            agencyWorkingHours: agency ? agency.workingHours : undefined,
+            agencyId: agency ? agency.id : undefined, // Add agencyId for linking
+            createdAt: owner.createdAt,
+            updatedAt: owner.updatedAt,
+          }
+        : undefined,
+      residentialComplex: listing.residentialComplex
+        ? {
+            id: listing.residentialComplex.id,
+            name: listing.residentialComplex.name,
+            nameAz: listing.residentialComplex.nameAz,
+            nameRu: listing.residentialComplex.nameRu,
+            logoUrl: listing.residentialComplex.logoUrl,
+            coverImageUrl: listing.residentialComplex.coverImageUrl,
+          }
+        : undefined,
     } as ListingResponse;
   }
 
@@ -2334,7 +2499,12 @@ export class ListingsService {
       .leftJoinAndSelect('listing.media', 'media')
       .leftJoinAndSelect('listing.owner', 'owner')
       .leftJoinAndSelect('listing.promotions', 'promotions')
-      .leftJoinAndSelect('owner.agencyMemberships', 'agencyMembership', 'agencyMembership.isActive = :isActive', { isActive: true })
+      .leftJoinAndSelect(
+        'owner.agencyMemberships',
+        'agencyMembership',
+        'agencyMembership.isActive = :isActive',
+        { isActive: true },
+      )
       .leftJoinAndSelect('agencyMembership.agency', 'agency')
       .where('listing.id IN (:...ids)', { ids: promotedIds })
       .andWhere('listing.status IN (:...statuses)', {
@@ -2344,7 +2514,7 @@ export class ListingsService {
       .getMany();
 
     // Auto-republish expired listings that have active promotions
-    const expiredListings = listings.filter(l => l.status === ListingStatus.EXPIRED);
+    const expiredListings = listings.filter((l) => l.status === ListingStatus.EXPIRED);
     if (expiredListings.length > 0) {
       const now = new Date();
       const newExpiresAt = new Date();
@@ -2375,9 +2545,10 @@ export class ListingsService {
     ]);
 
     // Combine and deduplicate listing IDs (prioritize FEATURED > TOP_PLACEMENT > HIGHLIGHT)
-    const allPromotedIds = [
-      ...new Set([...featuredIds, ...topIds, ...highlightIds]),
-    ].slice(0, limit);
+    const allPromotedIds = [...new Set([...featuredIds, ...topIds, ...highlightIds])].slice(
+      0,
+      limit,
+    );
 
     if (allPromotedIds.length === 0) {
       // If no promoted listings, return recent published listings
@@ -2395,10 +2566,10 @@ export class ListingsService {
 
     // Sort listings to maintain priority order (FEATURED first, then TOP_PLACEMENT, then HIGHLIGHT)
     const sortedListings = allPromotedIds
-      .map(id => listings.find(l => l.id === id))
+      .map((id) => listings.find((l) => l.id === id))
       .filter(Boolean);
 
-    return Promise.all(sortedListings.map(listing => this.toResponse(listing)));
+    return Promise.all(sortedListings.map((listing) => this.toResponse(listing)));
   }
 
   /**
@@ -2407,10 +2578,7 @@ export class ListingsService {
    * Frontend: "VIP Elan" button → PromotionType.FEATURED
    */
   async getVIPListings(limit: number = 12): Promise<ListingResponse[]> {
-    const vipIds = await this.promotionService.getPromotedListings(
-      PromotionType.FEATURED,
-      limit,
-    );
+    const vipIds = await this.promotionService.getPromotedListings(PromotionType.FEATURED, limit);
 
     if (vipIds.length === 0) {
       return [];
@@ -2419,11 +2587,9 @@ export class ListingsService {
     const listings = await this.fetchPromotedListings(vipIds, limit);
 
     // Maintain order from promotion service
-    const sortedListings = vipIds
-      .map(id => listings.find(l => l.id === id))
-      .filter(Boolean);
+    const sortedListings = vipIds.map((id) => listings.find((l) => l.id === id)).filter(Boolean);
 
-    return Promise.all(sortedListings.map(listing => this.toResponse(listing)));
+    return Promise.all(sortedListings.map((listing) => this.toResponse(listing)));
   }
 
   /**
@@ -2445,10 +2611,10 @@ export class ListingsService {
 
     // Maintain order from promotion service
     const sortedListings = premiumIds
-      .map(id => listings.find(l => l.id === id))
+      .map((id) => listings.find((l) => l.id === id))
       .filter(Boolean);
 
-    return Promise.all(sortedListings.map(listing => this.toResponse(listing)));
+    return Promise.all(sortedListings.map((listing) => this.toResponse(listing)));
   }
 
   /**
@@ -2509,19 +2675,19 @@ export class ListingsService {
     try {
       const redis = this.redisService.getClient();
       const keys = await redis.keys('listing:views:*');
-      
+
       if (keys.length === 0) {
         return;
       }
 
       // Batch update view counts
       const updates: Array<{ id: string; count: number }> = [];
-      
+
       for (const key of keys) {
         const listingId = key.replace('listing:views:', '');
         const countStr = await redis.get(key);
         const count = parseInt(countStr || '0', 10);
-        
+
         if (count > 0) {
           updates.push({ id: listingId, count });
           // Delete the key after reading (atomic operation)

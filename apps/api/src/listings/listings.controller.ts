@@ -13,7 +13,15 @@ import {
 } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache as CacheStore } from 'cache-manager';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+  ApiResponse,
+  ApiParam,
+  ApiBody,
+} from '@nestjs/swagger';
 import { Cache } from '../common/caching/cache.decorator';
 import { ListingsService } from './listings.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -35,6 +43,7 @@ import { UserTierService } from './services/user-tier.service';
 import { ListingPaymentService, LISTING_PAYMENT_CONFIG } from './services/listing-payment.service';
 import { ListingExpirationService } from './services/listing-expiration.service';
 import { AutoBoostService } from './services/auto-boost.service';
+import { ListingsCacheService } from './services/listings-cache.service';
 
 @ApiTags('listings')
 @Controller('listings')
@@ -47,6 +56,7 @@ export class ListingsController {
     private readonly expirationService: ListingExpirationService,
     private readonly autoBoostService: AutoBoostService,
     private readonly listingPaymentService: ListingPaymentService,
+    private readonly listingsCacheService: ListingsCacheService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: CacheStore,
   ) {}
 
@@ -85,17 +95,49 @@ export class ListingsController {
   @Get()
   @Public()
   @Cache(300000) // Cache for 5 minutes
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get all listings (public)',
-    description: 'Retrieves a paginated list of published listings with optional filters. Results are cached for 5 minutes.'
+    description:
+      'Retrieves a paginated list of published listings with optional filters. Results are cached for 5 minutes.',
   })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 20, max: 100)' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term for title or description' })
-  @ApiQuery({ name: 'propertyCategory', required: false, type: String, description: 'Filter by property category: all, apartments, houses, new_construction, commercial, land' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number (default: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page (default: 20, max: 100)',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term for title or description',
+  })
+  @ApiQuery({
+    name: 'propertyCategory',
+    required: false,
+    type: String,
+    description:
+      'Filter by property category: all, apartments, houses, new_construction, commercial, land',
+  })
   @ApiQuery({ name: 'city', required: false, type: String, description: 'Filter by city name' })
-  @ApiQuery({ name: 'minPrice', required: false, type: Number, description: 'Minimum price filter' })
-  @ApiQuery({ name: 'maxPrice', required: false, type: Number, description: 'Maximum price filter' })
+  @ApiQuery({
+    name: 'minPrice',
+    required: false,
+    type: Number,
+    description: 'Minimum price filter',
+  })
+  @ApiQuery({
+    name: 'maxPrice',
+    required: false,
+    type: Number,
+    description: 'Maximum price filter',
+  })
   @ApiResponse({ status: 200, description: 'List of listings retrieved successfully' })
   @ApiResponse({ status: 400, description: 'Invalid query parameters' })
   async findAll(@Query() filters: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
@@ -105,11 +147,17 @@ export class ListingsController {
   @Get('featured')
   @Public()
   @Cache(300000) // Cache for 5 minutes
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get featured/promoted listings for homepage (public)',
-    description: 'Retrieves featured listings with active promotions. Results are cached for 5 minutes.'
+    description:
+      'Retrieves featured listings with active promotions. Results are cached for 5 minutes.',
   })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12, max: 50)' })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Maximum number of listings to return (default: 12, max: 50)',
+  })
   @ApiResponse({ status: 200, description: 'Featured listings retrieved successfully' })
   async getFeaturedListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
     const maxLimit = limit ? parseInt(limit, 10) : 12;
@@ -119,11 +167,17 @@ export class ListingsController {
   @Get('vip')
   @Public()
   @Cache(300000) // Cache for 5 minutes
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get VIP listings (FEATURED promotions) for homepage (public)',
-    description: 'Retrieves VIP listings with FEATURED promotions. Results are cached for 5 minutes.'
+    description:
+      'Retrieves VIP listings with FEATURED promotions. Results are cached for 5 minutes.',
   })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12, max: 50)' })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Maximum number of listings to return (default: 12, max: 50)',
+  })
   @ApiResponse({ status: 200, description: 'VIP listings retrieved successfully' })
   async getVIPListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
     const maxLimit = limit ? parseInt(limit, 10) : 12;
@@ -133,11 +187,17 @@ export class ListingsController {
   @Get('premium')
   @Public()
   @Cache(300000) // Cache for 5 minutes
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get Premium listings (TOP_PLACEMENT promotions) for homepage (public)',
-    description: 'Retrieves Premium listings with TOP_PLACEMENT promotions. Results are cached for 5 minutes.'
+    description:
+      'Retrieves Premium listings with TOP_PLACEMENT promotions. Results are cached for 5 minutes.',
   })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of listings to return (default: 12, max: 50)' })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Maximum number of listings to return (default: 12, max: 50)',
+  })
   @ApiResponse({ status: 200, description: 'Premium listings retrieved successfully' })
   async getPremiumListings(@Query('limit') limit?: string): Promise<ListingResponse[]> {
     const maxLimit = limit ? parseInt(limit, 10) : 12;
@@ -153,14 +213,16 @@ export class ListingsController {
   @Public()
   @ApiOperation({
     summary: 'Get listing pricing information (public)',
-    description: 'Returns current listing prices: 1 free per 30 days, then 3 AZN per listing'
+    description: 'Returns current listing prices: 1 free per 30 days, then 3 AZN per listing',
   })
   async getListingPricing() {
     return {
       freeListingPeriodDays: LISTING_PAYMENT_CONFIG.FREE_LISTING_PERIOD_DAYS,
       listingPrice: LISTING_PAYMENT_CONFIG.LISTING_PRICE,
-      description: 'İstifadəçilər hər 30 gündə 1 pulsuz elan yerləşdirə bilər. Əlavə elanlar üçün 3 AZN ödəniş tələb olunur.',
-      descriptionEn: 'Users can post 1 free listing every 30 days. Additional listings cost 3 AZN each.',
+      description:
+        'İstifadəçilər hər 30 gündə 1 pulsuz elan yerləşdirə bilər. Əlavə elanlar üçün 3 AZN ödəniş tələb olunur.',
+      descriptionEn:
+        'Users can post 1 free listing every 30 days. Additional listings cost 3 AZN each.',
     };
   }
 
@@ -176,7 +238,8 @@ export class ListingsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Check if user needs to pay for next listing',
-    description: 'Returns payment status: free listing available (1 per 30 days), agency package quota, or payment required (3 AZN)'
+    description:
+      'Returns payment status: free listing available (1 per 30 days), agency package quota, or payment required (3 AZN)',
   })
   @ApiResponse({ status: 200, description: 'Payment status retrieved successfully' })
   async checkListingPaymentStatus(@CurrentUser() user: Customer | AdminUser) {
@@ -188,7 +251,8 @@ export class ListingsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get user listing payment statistics',
-    description: 'Returns total listings, paid listings count, last free listing date, next free listing availability'
+    description:
+      'Returns total listings, paid listings count, last free listing date, next free listing availability',
   })
   async getListingPaymentStats(@CurrentUser() user: Customer | AdminUser) {
     return this.listingPaymentService.getUserListingPaymentStats(user.id);
@@ -199,7 +263,8 @@ export class ListingsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Process payment for listing creation',
-    description: 'Process payment before creating a listing. Supports: free (if available), personal_balance, agency_package'
+    description:
+      'Process payment before creating a listing. Supports: free (if available), personal_balance, agency_package',
   })
   @ApiBody({
     schema: {
@@ -208,15 +273,18 @@ export class ListingsController {
         paymentMethod: {
           type: 'string',
           enum: ['free', 'personal_balance', 'agency_package'],
-          description: 'Payment method to use'
-        }
+          description: 'Payment method to use',
+        },
       },
-      required: ['paymentMethod']
-    }
+      required: ['paymentMethod'],
+    },
   })
   async processListingPayment(
     @CurrentUser() user: Customer | AdminUser,
-    @Body() body: { paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'individual_agent_package' },
+    @Body()
+    body: {
+      paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'individual_agent_package';
+    },
   ) {
     return this.listingPaymentService.processListingPayment(user.id, body.paymentMethod);
   }
@@ -224,12 +292,17 @@ export class ListingsController {
   @Get(':id')
   @Public()
   @Cache(180000) // Cache for 3 minutes
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get listing by ID (public)',
-    description: 'Retrieves a single listing by its ID. Results are cached for 3 minutes.'
+    description: 'Retrieves a single listing by its ID. Results are cached for 3 minutes.',
   })
   @ApiParam({ name: 'id', type: String, description: 'Listing unique identifier (UUID)' })
-  @ApiQuery({ name: 'skipViewCount', required: false, type: Boolean, description: 'Skip view count increment (for metadata generation)' })
+  @ApiQuery({
+    name: 'skipViewCount',
+    required: false,
+    type: Boolean,
+    description: 'Skip view count increment (for metadata generation)',
+  })
   @ApiResponse({ status: 200, description: 'Listing retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Listing not found' })
   async findOne(
@@ -254,9 +327,10 @@ export class ListingsController {
   @Put(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Update a listing',
-    description: 'Updates an existing listing. Only the listing owner or super admin can update a listing. Content is automatically sanitized and moderated.'
+    description:
+      'Updates an existing listing. Only the listing owner or super admin can update a listing. Content is automatically sanitized and moderated.',
   })
   @ApiParam({ name: 'id', type: String, description: 'Listing unique identifier (UUID)' })
   @ApiBody({ type: UpdateListingDtoClass, description: 'Updated listing data' })
@@ -287,7 +361,8 @@ export class ListingsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a listing' })
   async delete(@Param('id') id: string, @CurrentUser() user: Customer | AdminUser): Promise<void> {
-    return this.listingsService.delete(id, user.id);
+    await this.listingsService.delete(id, user.id);
+    await this.listingsCacheService.invalidate();
   }
 
   @Get('my/listings')
@@ -347,11 +422,14 @@ export class ListingsController {
   @Post(':id/promote')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Promote a listing (uses service balance if available, otherwise external payment)' })
+  @ApiOperation({
+    summary: 'Promote a listing (uses service balance if available, otherwise external payment)',
+  })
   async createPromotionPayment(
     @Param('id') id: string,
     @CurrentUser() user: Customer | AdminUser,
-    @Body() body: { type: PromotionType; paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance' },
+    @Body()
+    body: { type: PromotionType; paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance' },
   ) {
     const normalizedType =
       (PromotionType as any)[body.type as any] || (body.type as unknown as PromotionType);
@@ -371,7 +449,11 @@ export class ListingsController {
 
     // No explicit payment method (or service_balance selected) — try service balance first
     if (!body.paymentMethod || body.paymentMethod !== 'personal_balance') {
-      const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, normalizedType);
+      const promotion = await this.promotionService.tryPromoteWithServiceBalance(
+        user.id,
+        id,
+        normalizedType,
+      );
       if (promotion) {
         await this.invalidatePromotionCaches();
         return { promotion, paidWithServiceBalance: true };
@@ -396,11 +478,10 @@ export class ListingsController {
   @Get(':id/promotions/pricing')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get personalized promotion pricing with package discount for a listing' })
-  async getMyPromotionPricing(
-    @Param('id') id: string,
-    @CurrentUser() user: Customer | AdminUser,
-  ) {
+  @ApiOperation({
+    summary: 'Get personalized promotion pricing with package discount for a listing',
+  })
+  async getMyPromotionPricing(@Param('id') id: string, @CurrentUser() user: Customer | AdminUser) {
     const types = [PromotionType.HIGHLIGHT, PromotionType.FEATURED, PromotionType.TOP_PLACEMENT];
     const pricing = await Promise.all(
       types.map(async (type) => {
@@ -453,11 +534,14 @@ export class ListingsController {
   @Post(':id/promotions/renew')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Renew a promotion (uses service balance if available, then personal balance)' })
+  @ApiOperation({
+    summary: 'Renew a promotion (uses service balance if available, then personal balance)',
+  })
   async renewPromotion(
     @Param('id') id: string,
     @CurrentUser() user: Customer | AdminUser,
-    @Body() body: { type: PromotionType; paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance' },
+    @Body()
+    body: { type: PromotionType; paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance' },
   ) {
     const normalizedType =
       (PromotionType as any)[body.type as any] || (body.type as unknown as PromotionType);
@@ -475,14 +559,22 @@ export class ListingsController {
     }
 
     // Try service balance first
-    const promotion = await this.promotionService.tryPromoteWithServiceBalance(user.id, id, normalizedType);
+    const promotion = await this.promotionService.tryPromoteWithServiceBalance(
+      user.id,
+      id,
+      normalizedType,
+    );
     if (promotion) {
       await this.invalidatePromotionCaches();
       return { promotion, paidWithServiceBalance: true };
     }
 
     // Try personal balance as fallback
-    const personalPromotion = await this.promotionService.tryPromoteWithPersonalBalance(user.id, id, normalizedType);
+    const personalPromotion = await this.promotionService.tryPromoteWithPersonalBalance(
+      user.id,
+      id,
+      normalizedType,
+    );
     if (personalPromotion) {
       await this.invalidatePromotionCaches();
       return { promotion: personalPromotion, paidWithPersonalBalance: true };
@@ -496,9 +588,7 @@ export class ListingsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get boost statistics for a promotion' })
-  async getPromotionBoostStats(
-    @Param('promotionId') promotionId: string,
-  ) {
+  async getPromotionBoostStats(@Param('promotionId') promotionId: string) {
     return this.autoBoostService.getBoostStats(promotionId);
   }
 
@@ -545,16 +635,13 @@ export class ListingsController {
   @ApiOperation({ summary: 'Purchase promotions for multiple listings at once' })
   async bulkPurchasePromotions(
     @CurrentUser() user: Customer | AdminUser,
-    @Body() body: {
+    @Body()
+    body: {
       items: Array<{ listingId: string; type: PromotionType }>;
       paymentSource: 'service_balance' | 'personal_balance';
     },
   ) {
-    return this.promotionService.bulkPurchasePromotions(
-      user.id,
-      body.items,
-      body.paymentSource,
-    );
+    return this.promotionService.bulkPurchasePromotions(user.id, body.items, body.paymentSource);
   }
 
   @Post('promotions/schedule')
@@ -563,7 +650,8 @@ export class ListingsController {
   @ApiOperation({ summary: 'Schedule a promotion to start at a future date' })
   async schedulePromotion(
     @CurrentUser() user: Customer | AdminUser,
-    @Body() body: {
+    @Body()
+    body: {
       listingId: string;
       type: PromotionType;
       scheduledStartDate: string; // ISO date string

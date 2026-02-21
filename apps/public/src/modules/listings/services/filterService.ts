@@ -16,6 +16,8 @@ export function hasActiveFilters(filter: FilterState): boolean {
   return !!(
     hasActiveCityFilter ||
     filter.district ||
+    (filter.metroStationIds && filter.metroStationIds.length > 0) ||
+    (filter.landmarkIds && filter.landmarkIds.length > 0) ||
     filter.minPrice !== undefined ||
     filter.maxPrice !== undefined ||
     (filter.rooms && filter.rooms.length > 0) ||

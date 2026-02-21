@@ -15,12 +15,13 @@ interface FilteredRegularSectionProps {
 
 type SortOption = {
   label: string;
-  sortBy: 'publishedAt' | 'area' | 'price';
+  sortBy: 'publishedAt' | 'updatedAt' | 'area' | 'price';
   sortOrder: 'asc' | 'desc';
 };
 
 const SORT_OPTIONS: SortOption[] = [
   { label: 'Tarix üzrə', sortBy: 'publishedAt', sortOrder: 'desc' },
+  { label: 'Yenilənən üzrə', sortBy: 'updatedAt', sortOrder: 'desc' },
   { label: 'Artan sahə üzrə', sortBy: 'area', sortOrder: 'asc' },
   { label: 'Azalan sahə üzrə', sortBy: 'area', sortOrder: 'desc' },
   { label: 'Artan qiymət üzrə', sortBy: 'price', sortOrder: 'asc' },
@@ -90,10 +91,11 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
       };
       const response = await getListings(apiFilters);
 
+      const data = response?.data ?? [];
       if (append) {
-        setListings(prev => [...prev, ...response.data]);
+        setListings(prev => [...(prev ?? []), ...data]);
       } else {
-        setListings(response.data);
+        setListings(data);
       }
       setTotalPages(response.totalPages || 1);
       setTotalCount(response.total || 0);
@@ -141,7 +143,7 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
     loadedRef.current = true;
   };
 
-  if (loading && listings.length === 0) {
+  if (loading && (!listings || listings.length === 0)) {
     return (
       <section className="py-2 sm:py-3 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -165,7 +167,7 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
     );
   }
 
-  if (listings.length === 0 && !loading) {
+  if ((!listings || listings.length === 0) && !loading) {
     return (
       <section className="py-2 sm:py-3 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

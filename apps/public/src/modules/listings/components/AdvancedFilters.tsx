@@ -770,6 +770,8 @@ export const AdvancedFilters = ({
                 sortBy: 'createdAt',
                 sortOrder: 'desc',
                 district: undefined,
+                metroStationIds: undefined,
+                landmarkIds: undefined,
                 hasTitleDeed: false,
                 hasMortgage: false,
                 renovation: 'any',

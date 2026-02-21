@@ -140,18 +140,14 @@ export const buildPathname = (
   if (currentCategory === PropertyCategory.NEW_CONSTRUCTION) {
     // Yeni tikili should be: /baki/alqi-satqi/menziller/yeni-tikili
     categoryPath = 'menziller/yeni-tikili';
-    console.log('[buildPathname] NEW_CONSTRUCTION selected, categoryPath:', categoryPath);
   } else if (currentCategory === PropertyCategory.APARTMENTS) {
     // Köhnə tikili should be: /baki/alqi-satqi/menziller/kohne-tikili
     categoryPath = 'menziller/kohne-tikili';
-    console.log('[buildPathname] APARTMENTS selected, categoryPath:', categoryPath);
   } else if (!currentCategory) {
     // Default (Mənzil = both) → menziller
     categoryPath = 'menziller';
-    console.log('[buildPathname] Default (null) selected, categoryPath:', categoryPath);
   } else {
     categoryPath = getCategoryPath(currentCategory, filter.commercialType);
-    console.log('[buildPathname] Other category selected:', currentCategory, 'categoryPath:', categoryPath);
   }
   
   // Handle metro/landmark: single selection goes in pathname, multiple in query params
@@ -184,7 +180,6 @@ export const buildPathname = (
   }
   
   pathname += `/${listingTypePath}/${categoryPath}`;
-  console.log('[buildPathname] Final pathname:', pathname, 'categoryPath:', categoryPath, 'currentCategory:', currentCategory);
   const queryParams: string[] = [];
   
   // bina.az style: No buildingType needed - category path already includes it
