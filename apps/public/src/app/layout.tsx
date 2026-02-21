@@ -84,9 +84,10 @@ export const metadata: Metadata = {
   },
 
   // Verification codes for search engines
+  // Replace with real codes from Google Search Console and Yandex Webmaster
   verification: {
-    google: 'your-google-verification-code', // TODO: Add real verification code
-    // yandex: 'your-yandex-verification-code', // Important for Azerbaijan
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || '',
+    yandex: process.env.NEXT_PUBLIC_YANDEX_VERIFICATION || '',
   },
 
   // Robots

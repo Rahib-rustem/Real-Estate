@@ -184,7 +184,7 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
 
   if (loading) {
     return (
-      <Card className="p-8">
+      <Card className="p-4 md:p-8">
         <div className="space-y-4">
           <Skeleton className="h-6 w-1/3" />
           <Skeleton className="h-4 w-2/3" />
@@ -207,7 +207,7 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
 
     return (
       <div className="space-y-6">
-        <div className="bg-white rounded-lg shadow-sm p-8">
+        <div className="bg-white rounded-lg shadow-sm p-4 md:p-8">
           <div className="flex items-start justify-between mb-6">
             <div className="flex items-center gap-3">
               <div className={`p-3 rounded-lg ${entityStatus === 'active' ? 'bg-green-100' : entityStatus === 'pending_review' ? 'bg-blue-100' : 'bg-gray-100'}`}>
@@ -534,7 +534,7 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
   // User has a pending application
   if (pendingApplication) {
     return (
-      <div className="bg-white rounded-lg shadow-sm p-8">
+      <div className="bg-white rounded-lg shadow-sm p-4 md:p-8">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-3 bg-yellow-100 rounded-lg">
             <svg className="w-6 h-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -583,7 +583,7 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
 
   // No application - show info and apply button
   return (
-    <div className="bg-white rounded-lg shadow-sm p-8">
+    <div className="bg-white rounded-lg shadow-sm p-4 md:p-8">
       <h2 className="text-2xl font-bold text-gray-900 mb-4">
         Biznes səhifəsi yaradın
       </h2>

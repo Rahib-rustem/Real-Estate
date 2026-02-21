@@ -3,13 +3,19 @@
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@/lib/apartments-shared';
-import { getListings, getListing, getCurrentUser } from '@/shared/libs/api';
+import { getListings, getCurrentUser } from '@/shared/libs/api';
 import { PromoteButton } from './PromoteButton';
-import { PromotionModal } from '../modals/PromotionModal';
-import { MapModal } from '../modals/MapModal';
 import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
+
+const PromotionModal = dynamic(() => import('../modals/PromotionModal').then(mod => mod.PromotionModal), {
+  ssr: false,
+});
+
+const MapModal = dynamic(() => import('../modals/MapModal').then(mod => mod.MapModal), {
+  ssr: false,
+});
 
 interface ListingDetailProps {
   listing: ListingResponse;
@@ -71,9 +77,7 @@ const formatDate = (date: Date | string): string => {
 };
 
 export function ListingDetail({ listing }: ListingDetailProps) {
-  const router = useRouter();
   const [ownerListingCount, setOwnerListingCount] = useState<number | null>(null);
-  const [agencyListingCount, setAgencyListingCount] = useState<number | null>(null);
   const [showPhone, setShowPhone] = useState(false);
   const [loadingCounts, setLoadingCounts] = useState(true);
   const [currentListing] = useState<ListingResponse>(listing);
@@ -135,11 +139,6 @@ export function ListingDetail({ listing }: ListingDetailProps) {
         });
         setOwnerListingCount(response.data.length);
 
-        // For agency listing count, we can fetch from agency endpoint
-        // But for now, we'll just show the link if agency exists
-        if (hasAgency && agencyId) {
-          setAgencyListingCount(1); // Show link if agency exists
-        }
       } catch (error) {
         console.error('Error fetching listing counts:', error);
         countsFetchedRef.current = null; // Reset on error so it can retry
@@ -179,7 +178,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     ? `${propertyDetails.roomCount || ''} otaqlı köhnə tikili`.trim()
     : `${propertyDetails.roomCount || ''} otaqlı ${getCategoryName(
         currentListing.propertyCategory,
-        propertyDetails.commercialType,
+        (propertyDetails as any).commercialType,
       )}`.trim();
 
   // Build title (safe: address may be null for removed/invalid listings)
@@ -189,7 +188,6 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
   // Get contact phone
   const contactPhone = propertyDetails.contactPhone || currentListing.owner?.mobileNumber || '';
-  const maskedPhone = contactPhone ? contactPhone.slice(0, -2) + '..' : '';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -228,9 +226,9 @@ export function ListingDetail({ listing }: ListingDetailProps) {
         </div>
       </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
           {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="md:col-span-2 space-y-6">
             {/* Image Gallery */}
             <div className="bg-white rounded-lg overflow-hidden shadow-sm">
               {currentImage ? (
@@ -276,7 +274,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
               )}
 
               {images.length > 1 && (
-                <div className="grid grid-cols-10 gap-2 p-4 bg-gray-50">
+                <div className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 p-4 bg-gray-50">
                   {images.slice(0, 9).map((media, index) => (
                     <button
                       key={media.id}
@@ -317,7 +315,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   <tr>
                     <td className="px-6 py-4 text-sm font-medium text-gray-900 w-1/3">Kateqoriya</td>
                     <td className="px-6 py-4 text-sm text-gray-700">
-                      {getCategoryName(currentListing.propertyCategory, propertyDetails.commercialType)}
+                      {getCategoryName(currentListing.propertyCategory, (propertyDetails as any).commercialType)}
                     </td>
                   </tr>
                   {currentListing.propertyCategory === PropertyCategory.HOUSES && propertyDetails.landAreaSot && (
@@ -838,9 +836,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
           defaultSelectedType={promotionModalType}
           onSuccess={() => {
             setPromotionModalType(null);
-            // Refresh listing data without hard reload
-            // TODO: Implement React Query or state refresh
-            // For now, just close the modal - the promotion will show on next page visit
+            window.location.reload();
           }}
         />
       )}

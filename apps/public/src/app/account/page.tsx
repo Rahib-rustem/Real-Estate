@@ -146,7 +146,7 @@ export default function AccountPage() {
         )}
 
         {/* Agency/Owner Information Section */}
-        <div className="bg-yellow-50 rounded-2xl shadow-lg p-6 mb-6">
+        <div className="bg-yellow-50 rounded-2xl shadow-lg p-4 md:p-6 mb-6">
           <div className="flex flex-col md:flex-row gap-6">
             {/* Left Side - Logo and Stats */}
             <div className="flex-shrink-0">
@@ -219,7 +219,7 @@ export default function AccountPage() {
         </div>
 
         {/* Category Navigation */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+        <div className="bg-white rounded-2xl shadow-lg p-4 md:p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-2xl font-bold text-primary-900">
               {listingTypeFilter === 'rent' ? 'Kirayə' : listingTypeFilter === 'sale' ? 'Satış' : 'Mənim elanlarım'}
@@ -372,7 +372,7 @@ export default function AccountPage() {
         </div>
 
         {/* Listings Section */}
-        <div className="bg-white rounded-2xl shadow-lg p-6">
+        <div className="bg-white rounded-2xl shadow-lg p-4 md:p-6">
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
