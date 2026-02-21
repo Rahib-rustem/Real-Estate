@@ -77,3 +77,12 @@ test-results/
 
 # PM2 logs (bind mount at runtime)
 /logs/
+
+# TODO docs (not needed in image)
+TODO/
+
+# SSL certs (mount at runtime, never bake into image)
+nginx/ssl/
+
+# Backup files
+backups/

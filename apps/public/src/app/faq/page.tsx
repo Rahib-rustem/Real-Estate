@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { generateFAQSchema } from '@/shared/utils/structured-data';
 
 interface FAQItem {
   question: string;
@@ -100,8 +101,14 @@ function FAQAccordion({ faq, isOpen, onToggle }: { faq: FAQItem; isOpen: boolean
 export default function FAQPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
+  const faqSchema = generateFAQSchema(faqs);
+
   return (
     <div className="min-h-screen bg-gray-50 py-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="text-center mb-12">

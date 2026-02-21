@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { getAllAgencies, TopAgency } from '@/shared/libs/api';
 
 export default function AgenciesPage() {
@@ -54,9 +55,11 @@ export default function AgenciesPage() {
               {/* Agency Logo */}
               <div className="flex items-center justify-center mb-4">
                 {agency.logoUrl ? (
-                  <img
+                  <Image
                     src={agency.logoUrl}
                     alt={agency.name}
+                    width={80}
+                    height={80}
                     className="h-20 w-20 object-contain rounded-lg"
                   />
                 ) : (

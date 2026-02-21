@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next';
-import { getListings, getAllPublishedCMSPages } from '@/shared/libs/api';
+import { getListings, getAllPublishedCMSPages, getAllAgencies, getResidentialComplexes } from '@/shared/libs/api';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
@@ -28,10 +28,52 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 1,
       },
       {
+        url: `${baseUrl}/agencies`,
+        lastModified: new Date(),
+        changeFrequency: 'weekly' as const,
+        priority: 0.8,
+      },
+      {
+        url: `${baseUrl}/complexes`,
+        lastModified: new Date(),
+        changeFrequency: 'weekly' as const,
+        priority: 0.8,
+      },
+      {
         url: `${baseUrl}/create`,
         lastModified: new Date(),
         changeFrequency: 'monthly' as const,
         priority: 0.7,
+      },
+      {
+        url: `${baseUrl}/faq`,
+        lastModified: new Date(),
+        changeFrequency: 'monthly' as const,
+        priority: 0.6,
+      },
+      {
+        url: `${baseUrl}/about`,
+        lastModified: new Date(),
+        changeFrequency: 'monthly' as const,
+        priority: 0.5,
+      },
+      {
+        url: `${baseUrl}/contact`,
+        lastModified: new Date(),
+        changeFrequency: 'monthly' as const,
+        priority: 0.5,
+      },
+      {
+        url: `${baseUrl}/terms`,
+        lastModified: new Date(),
+        changeFrequency: 'monthly' as const,
+        priority: 0.3,
+      },
+      {
+        url: `${baseUrl}/privacy`,
+        lastModified: new Date(),
+        changeFrequency: 'monthly' as const,
+        priority: 0.3,
       },
       {
         url: `${baseUrl}/login`,
@@ -45,14 +87,35 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: 'monthly' as const,
         priority: 0.5,
       },
-      // TODO: Add category landing pages when created
-      // {
-      //   url: `${baseUrl}/menzil-satisi`,
-      //   lastModified: new Date(),
-      //   changeFrequency: 'daily' as const,
-      //   priority: 0.9,
-      // },
     ];
+
+    // Fetch agencies
+    let agencyUrls: MetadataRoute.Sitemap = [];
+    try {
+      const agencies = await getAllAgencies();
+      agencyUrls = agencies.map((agency) => ({
+        url: `${baseUrl}/agencies/${agency.id}`,
+        lastModified: new Date(),
+        changeFrequency: 'weekly' as const,
+        priority: 0.7,
+      }));
+    } catch (error) {
+      console.error('Error fetching agencies for sitemap:', error);
+    }
+
+    // Fetch complexes
+    let complexUrls: MetadataRoute.Sitemap = [];
+    try {
+      const complexes = await getResidentialComplexes();
+      complexUrls = complexes.map((complex) => ({
+        url: `${baseUrl}/complexes/${complex.id}`,
+        lastModified: new Date(),
+        changeFrequency: 'weekly' as const,
+        priority: 0.7,
+      }));
+    } catch (error) {
+      console.error('Error fetching complexes for sitemap:', error);
+    }
 
     // Fetch published CMS pages
     let cmsPages: MetadataRoute.Sitemap = [];
@@ -63,13 +126,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: page.updatedAt ? new Date(page.updatedAt) : new Date(),
         changeFrequency: 'weekly' as const,
         priority: page.isFeatured ? 0.9 : 0.7,
-        images: page.featuredImage ? [{ url: page.featuredImage }] : [],
+        images: page.featuredImage ? [page.featuredImage] : [],
       }));
     } catch (error) {
       console.error('Error fetching CMS pages for sitemap:', error);
     }
 
-    return [...staticPages, ...listingUrls, ...cmsPages];
+    return [...staticPages, ...listingUrls, ...agencyUrls, ...complexUrls, ...cmsPages];
   } catch (error) {
     console.error('Error generating sitemap:', error);
     // Return minimal sitemap on error
@@ -83,4 +146,3 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
   }
 }
-

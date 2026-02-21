@@ -1,0 +1,8 @@
+# apartments.az Database Backup Cron
+# Install: crontab -e and add the line below
+#
+# Daily backup at 3:00 AM (Docker mode)
+0 3 * * * cd /opt/apartments && ./scripts/backup-db.sh --docker >> /var/log/apartments-backup.log 2>&1
+
+# Weekly full backup on Sundays at 2:00 AM (optional, longer retention)
+# 0 2 * * 0 RETENTION_DAYS=90 cd /opt/apartments && ./scripts/backup-db.sh --docker >> /var/log/apartments-backup.log 2>&1

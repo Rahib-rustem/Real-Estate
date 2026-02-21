@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { getResidentialComplexes, ResidentialComplex } from '@/shared/libs/api';
 import { Input, Button, Select } from '@/design-system';
 import { cn } from '@/design-system/utils';
@@ -118,7 +119,7 @@ export default function ComplexesPage() {
               {/* Filters Row */}
               <div className="flex flex-col sm:flex-row gap-3 sm:gap-3 sm:items-center">
                 {/* Price Sort Toggle Group */}
-                <div className="sm:flex-shrink-0">
+                <div className="sm:flex-shrink-0 overflow-x-auto">
                   <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-0.5 gap-0.5 w-full sm:w-auto h-11">
                     <Button
                       type="button"
@@ -206,10 +207,12 @@ export default function ComplexesPage() {
                 {/* Cover Image */}
                 <div className="relative w-full bg-gray-100" style={{ aspectRatio: '460/345' }}>
                   {complex.coverImageUrl ? (
-                    <img
+                    <Image
                       src={complex.coverImageUrl}
                       alt={complex.name}
-                      className="w-full h-full object-cover"
+                      fill
+                      className="object-cover"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     />
                   ) : (
                     <div className="flex items-center justify-center h-full bg-gradient-to-br from-blue-500 to-blue-600">

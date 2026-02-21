@@ -70,9 +70,11 @@ export const useLocations = (
               return prev;
             });
           }
-          const districtsData = await getDistrictsByCity(baku.id);
+          const [districtsData, townshipsData] = await Promise.all([
+            getDistrictsByCity(baku.id),
+            getTownshipsByCity(baku.id),
+          ]);
           setDistricts(districtsData);
-          const townshipsData = await getTownshipsByCity(baku.id);
           setTownships(townshipsData);
         }
       } catch (err) {

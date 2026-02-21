@@ -52,12 +52,12 @@ const nextConfig = {
         port: '9000',
         pathname: '/**',
       },
-      // TODO: Add production S3/CDN patterns
-      // {
-      //   protocol: 'https',
-      //   hostname: 'your-bucket.s3.amazonaws.com',
-      //   pathname: '/**',
-      // },
+      // Production media hostname (set MEDIA_HOSTNAME env var)
+      ...(process.env.MEDIA_HOSTNAME ? [{
+        protocol: 'https',
+        hostname: process.env.MEDIA_HOSTNAME,
+        pathname: '/**',
+      }] : []),
     ],
   },
 

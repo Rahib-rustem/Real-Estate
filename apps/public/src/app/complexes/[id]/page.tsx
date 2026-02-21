@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { getResidentialComplex, getResidentialComplexListings, ResidentialComplex } from '@/shared/libs/api';
 import { ListingCard } from '@/shared/components/listings';
 import { ListingResponse } from '@/lib/apartments-shared';
@@ -299,11 +300,14 @@ export default function ComplexDetailPage() {
               <div className="relative w-full h-[500px] bg-gray-100 rounded-lg overflow-hidden">
                 {allImages[selectedImageIndex] ? (
                   <>
-                    <img
+                    <Image
                       src={allImages[selectedImageIndex]}
                       alt={`${complex.nameAz || complex.name} ${selectedImageIndex + 1}`}
-                className="w-full h-full object-cover"
-              />
+                      fill
+                      className="object-cover"
+                      sizes="(max-width: 1024px) 100vw, 66vw"
+                      priority={selectedImageIndex === 0}
+                    />
                     {/* Image Navigation */}
                     {allImages.length > 1 && (
                       <>
@@ -394,10 +398,12 @@ export default function ComplexDetailPage() {
                     selectedImageIndex === index ? 'ring-2 ring-blue-500' : ''
                   }`}
                 >
-                  <img
+                  <Image
                     src={image}
                     alt={`${complex.name} ${index + 1}`}
-                    className="w-full h-full object-cover"
+                    fill
+                    className="object-cover"
+                    sizes="33vw"
                   />
                   {index === 1 && allImages.length > 2 && (
                     <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -681,10 +687,12 @@ export default function ComplexDetailPage() {
             <div className="bg-white rounded-lg shadow-sm p-6 sticky top-8">
               {complex.logoUrl && (
                 <div className="mb-4">
-                  <img
+                  <Image
                     src={complex.logoUrl}
                     alt={complex.name}
-                    className="h-16 object-contain"
+                    width={160}
+                    height={64}
+                    className="h-16 w-auto object-contain"
                   />
         </div>
               )}
@@ -867,14 +875,13 @@ export default function ComplexDetailPage() {
                               <td className="py-5 px-6">
                                 <div className="flex items-center gap-4">
                                   {plan.imageUrl ? (
-                                    <div className="relative overflow-hidden rounded-lg border-2 border-gray-200 group-hover:border-blue-300 transition-colors">
-                                      <img
+                                    <div className="relative overflow-hidden rounded-lg border-2 border-gray-200 group-hover:border-blue-300 transition-colors w-20 h-20">
+                                      <Image
                                         src={plan.imageUrl}
                                         alt={`${complex.nameAz || complex.name}, mənzilin planı - ${plan.bedrooms} otaqlı, ${areaDisplay} m²`}
-                                        className="w-20 h-20 object-cover"
-                                        onError={(e) => {
-                                          (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="80" height="80"%3E%3Crect fill="%23f3f4f6" width="80" height="80"/%3E%3Ctext fill="%23999" font-family="sans-serif" font-size="10" dy="40" font-weight="bold" x="50%25" y="50%25" text-anchor="middle"%3EPlan%3C/text%3E%3C/svg%3E';
-                                        }}
+                                        fill
+                                        className="object-cover"
+                                        sizes="80px"
                                       />
                                     </div>
                                   ) : (
@@ -1107,20 +1114,15 @@ export default function ComplexDetailPage() {
               <div>
                 {selectedPlan.imageUrl ? (
                   <div className="relative">
-                    <img
-                      src={selectedPlan.imageUrl}
-                      alt={`${complex.nameAz || complex.name}, mənzilin planı - ${selectedPlan.bedrooms} otaqlı`}
-                      className="w-full h-auto rounded-lg border border-gray-200"
-                    />
-                    {selectedPlan.imageUrl && (
-                      <div className="mt-4">
-                        <img
-                          src={selectedPlan.imageUrl}
-                          alt="Thumbnail"
-                          className="w-24 h-24 object-cover rounded border border-gray-200"
-                        />
-                      </div>
-                    )}
+                    <div className="relative w-full" style={{ aspectRatio: '1/1' }}>
+                      <Image
+                        src={selectedPlan.imageUrl}
+                        alt={`${complex.nameAz || complex.name}, mənzilin planı - ${selectedPlan.bedrooms} otaqlı`}
+                        fill
+                        className="object-contain rounded-lg border border-gray-200"
+                        sizes="(max-width: 1024px) 100vw, 50vw"
+                      />
+                    </div>
                   </div>
                 ) : (
                   <div className="w-full h-96 bg-gray-100 rounded-lg border border-gray-200 flex items-center justify-center">

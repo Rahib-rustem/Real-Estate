@@ -367,18 +367,36 @@ export async function getAllCities(): Promise<City[]> {
 }
 
 export async function getDistrictsByCity(cityId: string): Promise<District[]> {
-  const response = await api.get(`/locations/cities/${cityId}/districts`);
-  return response.data;
+  return requestCache.getOrCreatePromise(
+    `/locations/cities/${cityId}/districts`,
+    {},
+    async () => {
+      const response = await api.get(`/locations/cities/${cityId}/districts`);
+      return response.data;
+    }
+  );
 }
 
 export async function getTownshipsByDistrict(districtId: string): Promise<Township[]> {
-  const response = await api.get(`/locations/districts/${districtId}/townships`);
-  return response.data;
+  return requestCache.getOrCreatePromise(
+    `/locations/districts/${districtId}/townships`,
+    {},
+    async () => {
+      const response = await api.get(`/locations/districts/${districtId}/townships`);
+      return response.data;
+    }
+  );
 }
 
 export async function getTownshipsByCity(cityId: string): Promise<Township[]> {
-  const response = await api.get(`/locations/cities/${cityId}/townships`);
-  return response.data;
+  return requestCache.getOrCreatePromise(
+    `/locations/cities/${cityId}/townships`,
+    {},
+    async () => {
+      const response = await api.get(`/locations/cities/${cityId}/townships`);
+      return response.data;
+    }
+  );
 }
 
 export interface MetroStation {
