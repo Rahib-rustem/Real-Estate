@@ -344,7 +344,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
 
                 {myListings.length > 6 && (
                   <p className="text-sm text-gray-500 mt-3">
-                    Daha çox elan görmək üçün "Mənim elanlarım" bölməsini ziyarət edin.
+                    Daha çox elan görmək üçün &ldquo;Mənim elanlarım&rdquo; bölməsini ziyarət edin.
                   </p>
                 )}
               </div>

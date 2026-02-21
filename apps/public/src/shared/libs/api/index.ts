@@ -1372,6 +1372,13 @@ export interface CMSPage {
   publishedAt?: string;
   createdAt: string;
   updatedAt: string;
+  author?: {
+    mobileNumber?: string;
+    profileData?: {
+      firstName?: string;
+      lastName?: string;
+    };
+  };
 }
 
 export async function getCMSPageBySlug(slug: string): Promise<CMSPage> {

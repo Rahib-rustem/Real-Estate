@@ -245,6 +245,105 @@ export function generatePersonSchema(person: {
 }
 
 /**
+ * ResidentialComplex Schema - For complex detail pages
+ */
+export function generateResidentialComplexSchema(complex: {
+  id: string;
+  name: string;
+  nameAz?: string;
+  descriptionAz?: string;
+  description?: string;
+  coverImageUrl?: string;
+  images?: string[];
+  city?: string;
+  district?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  developerName?: string;
+  priceRangeMin?: number;
+  priceRangeMax?: number;
+  totalApartments?: number;
+  completionYear?: number;
+  contactPhone?: string;
+}) {
+  const name = complex.nameAz || complex.name;
+  const allImages = complex.coverImageUrl
+    ? [complex.coverImageUrl, ...(complex.images || [])]
+    : complex.images || [];
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Residence',
+    name,
+    ...(complex.descriptionAz && { description: complex.descriptionAz }),
+    ...((complex.description && !complex.descriptionAz) && { description: complex.description }),
+    url: `${BASE_URL}/complexes/${complex.id}`,
+    ...(allImages.length > 0 && { image: allImages }),
+    ...(complex.address && {
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: complex.address,
+        ...(complex.city && { addressLocality: complex.city }),
+        ...(complex.district && { addressRegion: complex.district }),
+        addressCountry: 'AZ',
+      },
+    }),
+    ...(complex.lat && complex.lng && {
+      geo: {
+        '@type': 'GeoCoordinates',
+        latitude: complex.lat,
+        longitude: complex.lng,
+      },
+    }),
+    ...(complex.developerName && {
+      developer: {
+        '@type': 'Organization',
+        name: complex.developerName,
+      },
+    }),
+    ...(complex.contactPhone && { telephone: complex.contactPhone }),
+    ...(complex.totalApartments && {
+      numberOfRooms: complex.totalApartments,
+    }),
+    ...(complex.completionYear && {
+      yearBuilt: complex.completionYear,
+    }),
+    ...(complex.priceRangeMin && {
+      offers: {
+        '@type': 'AggregateOffer',
+        priceCurrency: 'AZN',
+        lowPrice: complex.priceRangeMin,
+        ...(complex.priceRangeMax && { highPrice: complex.priceRangeMax }),
+      },
+    }),
+  };
+}
+
+/**
+ * ContactPage Schema - For contact pages
+ */
+export function generateContactPageSchema() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ContactPage',
+    name: 'Bizimlə əlaqə - Apartments.az',
+    url: `${BASE_URL}/contact`,
+    mainEntity: {
+      '@type': 'Organization',
+      name: 'Apartments.az',
+      url: BASE_URL,
+      email: 'support@apartments.az',
+      contactPoint: {
+        '@type': 'ContactPoint',
+        contactType: 'customer support',
+        availableLanguage: ['Azerbaijani', 'English', 'Russian'],
+      },
+    },
+  };
+}
+
+/**
  * BreadcrumbList Schema - For breadcrumb navigation
  */
 export function generateBreadcrumbSchema(items: Array<{ name: string; url: string }>) {

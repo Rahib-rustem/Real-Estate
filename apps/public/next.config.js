@@ -58,6 +58,12 @@ const nextConfig = {
         hostname: process.env.MEDIA_HOSTNAME,
         pathname: '/**',
       }] : []),
+      // bina.azstatic.com - residential complex logos (imported/migrated data)
+      {
+        protocol: 'https',
+        hostname: 'bina.azstatic.com',
+        pathname: '/**',
+      },
     ],
   },
 

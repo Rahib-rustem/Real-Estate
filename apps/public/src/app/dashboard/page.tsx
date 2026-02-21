@@ -22,6 +22,7 @@ import {
   Skeleton,
 } from '@/design-system';
 import { Container, Stack, Grid } from '@/design-system/layouts';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 type TabKey = 'dashboard' | 'listings' | 'profile';
 
@@ -124,6 +125,7 @@ const StatusFilterButton = ({
 export default function DashboardPage() {
   const router = useRouter();
   const { showToast } = useToast();
+  const { t } = useI18n();
   const [user, setUser] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [allListings, setAllListings] = useState<ListingResponse[]>([]);
@@ -153,7 +155,7 @@ export default function DashboardPage() {
       const response = await getMyListings({ page: 1, limit: 1000 });
       setAllListings(response.data);
     } catch (err: any) {
-      setError('Elanlar yüklənərkən xəta baş verdi');
+      setError(t('dashboard.loadListingsError'));
       console.error(err);
     } finally {
       setLoading(false);
@@ -211,9 +213,9 @@ export default function DashboardPage() {
             variant="underline"
           >
             <TabList>
-              <Tab value="dashboard">Şəxsi kabinet</Tab>
-              <Tab value="listings">Mənim Elanlarım</Tab>
-              <Tab value="profile">Profil</Tab>
+              <Tab value="dashboard">{t('dashboard.personalCabinet')}</Tab>
+              <Tab value="listings">{t('dashboard.myListings')}</Tab>
+              <Tab value="profile">{t('common.profile')}</Tab>
             </TabList>
 
             {/* Dashboard Tab */}
@@ -221,35 +223,35 @@ export default function DashboardPage() {
               <Stack gap={6} className="mt-6">
                 <Card>
                   <CardBody className="p-6">
-                    <h2 className="text-xl font-bold text-gray-900 mb-6">Statistika</h2>
+                    <h2 className="text-xl font-bold text-gray-900 mb-6">{t('dashboard.statistics')}</h2>
 
                     {/* Personal Account Balance */}
                     <div className="mb-6 pb-6 border-b border-gray-200">
-                      <h3 className="text-lg font-semibold text-gray-700 mb-4">Şəxsi hesab</h3>
+                      <h3 className="text-lg font-semibold text-gray-700 mb-4">{t('dashboard.personalAccount')}</h3>
                       <p className="text-3xl font-bold text-primary-600">₼0,00</p>
                     </div>
 
                     {/* Listing Statistics */}
                     <div className="mb-6">
-                      <h3 className="text-lg font-semibold text-gray-700 mb-4">Elan statistikası</h3>
+                      <h3 className="text-lg font-semibold text-gray-700 mb-4">{t('dashboard.listingStats')}</h3>
                       <Grid cols={3} gap={4}>
-                        <StatCard label="Hazırda saytda" value={publishedCount} variant="primary" />
-                        <StatCard label="Qəbul olunmayan" value={rejectedCount} variant="error" />
-                        <StatCard label="Vaxtı bitmiş" value={expiredCount} variant="default" />
+                        <StatCard label={t('dashboard.onSite')} value={publishedCount} variant="primary" />
+                        <StatCard label={t('dashboard.rejected')} value={rejectedCount} variant="error" />
+                        <StatCard label={t('dashboard.expired')} value={expiredCount} variant="default" />
                       </Grid>
                     </div>
 
                     {/* Transaction History */}
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-700 mb-4">Əməliyyat tarixçəsi</h3>
+                      <h3 className="text-lg font-semibold text-gray-700 mb-4">{t('dashboard.transactionHistory')}</h3>
                       <div className="flex flex-wrap gap-2 mb-4">
-                        <Button variant="primary" size="sm">Bütün əməliyyatlar</Button>
-                        <Button variant="outline" size="sm">Şəxsi hesab</Button>
-                        <Button variant="outline" size="sm">Paketlər və yerləşdirmələr</Button>
+                        <Button variant="primary" size="sm">{t('dashboard.allTransactions')}</Button>
+                        <Button variant="outline" size="sm">{t('dashboard.personalAccount')}</Button>
+                        <Button variant="outline" size="sm">{t('dashboard.packagesAndPlacements')}</Button>
                       </div>
                       <EmptyState
-                        title="Əməliyyat yoxdur"
-                        description="Hal hazırda sizin əməliyyatınız yoxdur. Burada sizin ödəniş tarixçəniz göstəriləcək."
+                        title={t('dashboard.noTransactions')}
+                        description={t('dashboard.noTransactionsDescription')}
                         icon="document"
                       />
                     </div>
@@ -263,36 +265,36 @@ export default function DashboardPage() {
               <Stack gap={6} className="mt-6">
                 <Card>
                   <CardBody className="p-6">
-                    <h2 className="text-xl font-bold text-gray-900 mb-6">Mənim Elanlarım</h2>
+                    <h2 className="text-xl font-bold text-gray-900 mb-6">{t('dashboard.myListings')}</h2>
 
                     {/* Status Filters */}
                     <div className="flex flex-wrap gap-2 mb-6">
                       <StatusFilterButton
-                        label="Bütün elanlar"
+                        label={t('dashboard.allListings')}
                         count={allListings.length}
                         isActive={statusFilter === 'all'}
                         onClick={() => setStatusFilter('all')}
                       />
                       <StatusFilterButton
-                        label="Ödəniş gözləyir"
+                        label={t('dashboard.paymentPending')}
                         count={pendingCount}
                         isActive={statusFilter === 'pending'}
                         onClick={() => setStatusFilter('pending')}
                       />
                       <StatusFilterButton
-                        label="Hazırda saytda"
+                        label={t('dashboard.onSite')}
                         count={publishedCount}
                         isActive={statusFilter === 'published'}
                         onClick={() => setStatusFilter('published')}
                       />
                       <StatusFilterButton
-                        label="Vaxtı bitmiş"
+                        label={t('dashboard.expired')}
                         count={expiredCount}
                         isActive={statusFilter === 'expired'}
                         onClick={() => setStatusFilter('expired')}
                       />
                       <StatusFilterButton
-                        label="Qəbul olunmayan"
+                        label={t('dashboard.rejected')}
                         count={rejectedCount}
                         isActive={statusFilter === 'rejected'}
                         onClick={() => setStatusFilter('rejected')}
@@ -317,12 +319,12 @@ export default function DashboardPage() {
                       <Alert variant="error">{error}</Alert>
                     ) : filteredListings.length === 0 ? (
                       <EmptyState
-                        title="Elan tapılmadı"
-                        description="Bu bölmədə elan yoxdur"
+                        title={t('dashboard.noListings')}
+                        description={t('dashboard.noListingsDescription')}
                         icon="search"
                         action={
                           <Link href="/create">
-                            <Button variant="primary">Yeni elan yarat</Button>
+                            <Button variant="primary">{t('dashboard.createListing')}</Button>
                           </Link>
                         }
                       />
@@ -359,6 +361,7 @@ export default function DashboardPage() {
 // Profile Tab Component
 function ProfileTab({ user, onUpdate }: { user: any; onUpdate: () => void }) {
   const { showToast } = useToast();
+  const { t } = useI18n();
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     firstName: user?.profileData?.firstName || '',
@@ -371,7 +374,7 @@ function ProfileTab({ user, onUpdate }: { user: any; onUpdate: () => void }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    showToast('Profil yenilənəcək (funksionallıq əlavə ediləcək)', 'info');
+    showToast(t('dashboard.profileUpdateComing'), 'info');
     setIsEditing(false);
   };
 
@@ -379,29 +382,29 @@ function ProfileTab({ user, onUpdate }: { user: any; onUpdate: () => void }) {
     <Stack gap={6} className="mt-6">
       <Card>
         <CardBody className="p-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-6">Şəxsi məlumatlar</h2>
+          <h2 className="text-xl font-bold text-gray-900 mb-6">{t('dashboard.personalInfo')}</h2>
 
           {!isEditing ? (
             <Stack gap={4}>
               <div>
-                <label className="block text-sm font-medium text-gray-500 mb-1">Adınız:</label>
-                <p className="text-gray-900 font-medium">{formData.firstName || 'Daxil edilməyib'}</p>
+                <label className="block text-sm font-medium text-gray-500 mb-1">{t('auth.firstName')}:</label>
+                <p className="text-gray-900 font-medium">{formData.firstName || t('dashboard.notEntered')}</p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-500 mb-1">E-poçt ünvanı:</label>
-                <p className="text-gray-900 font-medium">{formData.email || 'Daxil edilməyib'}</p>
+                <label className="block text-sm font-medium text-gray-500 mb-1">{t('common.email')}:</label>
+                <p className="text-gray-900 font-medium">{formData.email || t('dashboard.notEntered')}</p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-500 mb-1">Telefon:</label>
-                <p className="text-gray-900 font-medium">{formData.phone || 'Daxil edilməyib'}</p>
+                <label className="block text-sm font-medium text-gray-500 mb-1">{t('common.phone')}:</label>
+                <p className="text-gray-900 font-medium">{formData.phone || t('dashboard.notEntered')}</p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-500 mb-1">Şifrə:</label>
+                <label className="block text-sm font-medium text-gray-500 mb-1">{t('auth.password')}:</label>
                 <p className="text-gray-900">**************</p>
               </div>
               <div className="pt-4">
                 <Button variant="primary" onClick={() => setIsEditing(true)}>
-                  Düzəliş et
+                  {t('common.edit')}
                 </Button>
               </div>
             </Stack>
@@ -409,57 +412,57 @@ function ProfileTab({ user, onUpdate }: { user: any; onUpdate: () => void }) {
             <form onSubmit={handleSubmit}>
               <Stack gap={6}>
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">Profilə düzəliş et</h3>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('dashboard.editProfile')}</h3>
                   <p className="text-sm text-gray-600">
-                    Düzəliş etmək istədiyiniz xanaları doldurun. Dəyişmək istəmədiyiniz xanaları boş saxlayın.
+                    {t('dashboard.editProfileHint')}
                   </p>
                 </div>
 
                 <Input
-                  label="Adınız"
+                  label={t('auth.firstName')}
                   value={formData.firstName}
                   onChange={(e) => setFormData((prev) => ({ ...prev, firstName: e.target.value }))}
-                  placeholder="Adınızı daxil edin"
+                  placeholder={t('common.firstNamePlaceholder')}
                 />
 
                 <Input
-                  label="E-poçt ünvanı"
+                  label={t('common.email')}
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-                  placeholder="email@example.com"
+                  placeholder={t('common.emailPlaceholder')}
                 />
 
                 <Input
-                  label="Hazırkı şifrə"
+                  label={t('dashboard.currentPassword')}
                   type="password"
                   value={formData.currentPassword}
                   onChange={(e) => setFormData((prev) => ({ ...prev, currentPassword: e.target.value }))}
-                  placeholder="Hazırkı şifrənizi daxil edin"
+                  placeholder={t('dashboard.currentPasswordPlaceholder')}
                 />
 
                 <Input
-                  label="Yeni şifrə"
+                  label={t('dashboard.newPassword')}
                   type="password"
                   value={formData.newPassword}
                   onChange={(e) => setFormData((prev) => ({ ...prev, newPassword: e.target.value }))}
-                  placeholder="Yeni şifrənizi daxil edin"
+                  placeholder={t('dashboard.newPasswordPlaceholder')}
                 />
 
                 <Input
-                  label="Yeni şifrə təkrarən"
+                  label={t('dashboard.newPasswordRepeat')}
                   type="password"
                   value={formData.confirmPassword}
                   onChange={(e) => setFormData((prev) => ({ ...prev, confirmPassword: e.target.value }))}
-                  placeholder="Yeni şifrənizi təkrarlayın"
+                  placeholder={t('dashboard.newPasswordRepeatPlaceholder')}
                 />
 
                 <div className="flex gap-3 pt-4">
                   <Button type="button" variant="outline" onClick={() => setIsEditing(false)}>
-                    Ləğv et
+                    {t('common.cancel')}
                   </Button>
                   <Button type="submit" variant="primary">
-                    Dəyiş
+                    {t('common.update')}
                   </Button>
                 </div>
               </Stack>

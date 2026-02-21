@@ -1,0 +1,30 @@
+import { Container, Stack } from '@/design-system/layouts';
+import { Skeleton } from '@/design-system/components/Loading';
+import { Card } from '@/design-system/components/Card';
+
+export default function AgenciesLoading() {
+  return (
+    <div className="min-h-screen bg-gray-50 py-8">
+      <Container size="lg" padding="default">
+        <Skeleton className="h-10 w-48 mb-8" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Card key={i} className="p-6">
+              <Stack direction="horizontal" gap={4} align="center">
+                <Skeleton className="w-16 h-16 rounded-lg" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-5 w-32" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+              </Stack>
+              <Stack gap={4} className="mt-4">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-2/3" />
+              </Stack>
+            </Card>
+          ))}
+        </div>
+      </Container>
+    </div>
+  );
+}

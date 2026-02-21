@@ -7,6 +7,7 @@ import { getMyListings, getCurrentUser, isLoggedIn } from '@/shared/libs/api';
 import { ListingResponse, ListingStatus, PropertyCategory } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
 import { Skeleton } from '@/design-system';
+import { Container } from '@/design-system/layouts';
 
 export default function AccountPage() {
   const router = useRouter();
@@ -88,7 +89,7 @@ export default function AccountPage() {
   };
 
   const getStatusLabel = (status: ListingStatus) => {
-    const labels: Record<ListingStatus, string> = {
+    const labels: Partial<Record<ListingStatus, string>> = {
       draft: 'Qaralama',
       pending: 'Gözləyir',
       approved: 'Təsdiqləndi',
@@ -96,6 +97,7 @@ export default function AccountPage() {
       published: 'Yayımlanıb',
       expired: 'Vaxtı bitib',
       archived: 'Arxivləndi',
+      payment_pending: 'Ödəniş gözləyir',
     };
     return labels[status] || status;
   };
@@ -122,20 +124,20 @@ export default function AccountPage() {
 
   return (
     <div className="min-h-screen bg-warm">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Container size="lg" padding="default" className="py-8">
         {/* Agency Banner (if agent) */}
         {user.userType === 'agent' && user.agencyBannerUrl && (
           <div className="mb-6 relative h-64 rounded-2xl overflow-hidden shadow-lg">
             <img
               src={user.agencyBannerUrl}
-              alt={user.agencyName || 'Agency Banner'}
+              alt={user.agencyName || 'Agentlik bannerı'}
               className="w-full h-full object-cover"
             />
             {user.agencyLogoUrl && (
               <div className="absolute top-4 right-4 bg-white/90 p-3 rounded-lg shadow-lg">
                 <img
                   src={user.agencyLogoUrl}
-                  alt={user.agencyName || 'Agency Logo'}
+                  alt={user.agencyName || 'Agentlik loqosu'}
                   className="h-16 w-16 object-contain"
                 />
               </div>
@@ -232,16 +234,16 @@ export default function AccountPage() {
 
           {/* Category Filter Buttons */}
           <div className="flex gap-2 flex-wrap mb-4">
-            <button
-              onClick={() => setCategoryFilter('all')}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                categoryFilter === 'all'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-              }`}
-            >
-              Bütün bölmələr
-            </button>
+              <button
+                onClick={() => setCategoryFilter('all')}
+                className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  categoryFilter === 'all'
+                    ? 'bg-primary-600 text-white'
+                    : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                }`}
+              >
+                Bütün bölmələr
+              </button>
             <button
               onClick={() => setListingTypeFilter(listingTypeFilter === 'rent' ? 'all' : 'rent')}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
@@ -427,7 +429,7 @@ export default function AccountPage() {
             </>
           )}
         </div>
-      </main>
+      </Container>
     </div>
   );
 }

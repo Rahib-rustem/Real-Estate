@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { Button, Card, Alert, Skeleton } from '@/design-system';
 import {
   getMyBusinessApplications,
   getBusinessDashboard,
@@ -183,13 +184,13 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-lg shadow-sm p-8">
-        <div className="animate-pulse space-y-4">
-          <div className="h-6 bg-gray-200 rounded w-1/3"></div>
-          <div className="h-4 bg-gray-200 rounded w-2/3"></div>
-          <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+      <Card className="p-8">
+        <div className="space-y-4">
+          <Skeleton className="h-6 w-1/3" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
         </div>
-      </div>
+      </Card>
     );
   }
 
@@ -229,72 +230,52 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
           </div>
 
           {entityStatus === 'pending_review' && (
-            <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              <div className="flex items-start gap-3">
-                <svg className="w-5 h-5 text-blue-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <div className="flex-1">
-                  <p className="font-medium text-blue-800">Səhifəniz hazırdır!</p>
-                  <p className="text-sm text-blue-700 mt-1">
-                    Admin tərəfindən yaradılmış səhifənizi nəzərdən keçirin. Hər şey qaydasındadırsa, "Dərc et" düyməsinə basın.
-                  </p>
-                  <Link
-                    href={entity.type === 'agency' ? `/agencies/${entity.id}` : `/complexes/${entity.id}`}
-                    target="_blank"
-                    className="inline-flex items-center gap-1 mt-2 text-sm text-blue-700 hover:text-blue-900 font-medium"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                    Səhifəni önizlə
-                  </Link>
-                </div>
-              </div>
-            </div>
+            <Alert variant="info" className="mb-6">
+              <p className="font-medium mb-1">Səhifəniz hazırdır!</p>
+              <p className="text-sm mb-2">
+                Admin tərəfindən yaradılmış səhifənizi nəzərdən keçirin. Hər şey qaydasındadırsa, &ldquo;Dərc et&rdquo; düyməsinə basın.
+              </p>
+              <Link
+                href={entity.type === 'agency' ? `/agencies/${entity.id}` : `/complexes/${entity.id}`}
+                target="_blank"
+                className="inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-800 font-medium"
+              >
+                Səhifəni önizlə
+              </Link>
+            </Alert>
           )}
 
           {isSuspended && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-              <div className="flex items-start gap-3">
-                <svg className="w-5 h-5 text-red-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-                <div>
-                  <p className="font-medium text-red-800">Səhifəniz dayandırılıb</p>
-                  <p className="text-sm text-red-700 mt-1">
-                    Səhifəniz admin tərəfindən dayandırılıb. Əlavə məlumat üçün dəstək xidməti ilə əlaqə saxlayın.
-                  </p>
-                </div>
-              </div>
-            </div>
+            <Alert variant="error" className="mb-6">
+              <p className="font-medium mb-1">Səhifəniz dayandırılıb</p>
+              <p className="text-sm">
+                Səhifəniz admin tərəfindən dayandırılıb. Əlavə məlumat üçün dəstək xidməti ilə əlaqə saxlayın.
+              </p>
+            </Alert>
           )}
 
           <div className="flex flex-wrap gap-3">
             {canPublish && (
-              <button
+              <Button
+                variant="success"
+                size="md"
                 onClick={handlePublish}
                 disabled={publishing}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                isLoading={publishing}
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
                 {publishing ? 'Gözləyin...' : 'Dərc et'}
-              </button>
+              </Button>
             )}
             {canUnpublish && (
-              <button
+              <Button
+                variant="secondary"
+                size="md"
                 onClick={handleUnpublish}
                 disabled={publishing}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                isLoading={publishing}
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                </svg>
                 {publishing ? 'Gözləyin...' : 'Deaktiv et'}
-              </button>
+              </Button>
             )}
             <Link
               href="/packages"
@@ -524,9 +505,9 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
             <p className="text-gray-600 text-sm">
               Səhifəniz aktiv vəziyyətdədir və saytda görünür.
               {entity.type === 'agency' ? (
-                <> Elanlarınızda "Agentlik" nişanı görünəcək.</>
+                <> Elanlarınızda &ldquo;Agentlik&rdquo; nişanı görünəcək.</>
               ) : (
-                <> Komplekslə əlaqəli elanlarda "Kompleks" nişanı görünəcək.</>
+                <> Komplekslə əlaqəli elanlarda &ldquo;Kompleks&rdquo; nişanı görünəcək.</>
               )}
             </p>
             <Link
@@ -621,7 +602,7 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
           </div>
           <ul className="text-sm text-gray-600 space-y-1">
             <li>• Brendləşdirilmiş səhifə</li>
-            <li>• "Kompleks" nişanı elanlarda</li>
+            <li>• &ldquo;Kompleks&rdquo; nişanı elanlarda</li>
             <li>• Paketlər və xidmətlər</li>
           </ul>
         </div>
@@ -635,7 +616,7 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
           </div>
           <ul className="text-sm text-gray-600 space-y-1">
             <li>• Brendləşdirilmiş səhifə</li>
-            <li>• "Agentlik" nişanı elanlarda</li>
+            <li>• &ldquo;Agentlik&rdquo; nişanı elanlarda</li>
             <li>• Elan balansı və kvotası</li>
           </ul>
         </div>

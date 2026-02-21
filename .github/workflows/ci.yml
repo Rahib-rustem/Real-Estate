@@ -6,13 +6,40 @@ on:
   pull_request:
     branches: [main, develop]
 
+env:
+  NODE_VERSION: '18'
+
 jobs:
-  lint-and-test:
+  # ---------------------------------------------------------------------------
+  # Lint & Type Check
+  # ---------------------------------------------------------------------------
+  lint:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+  # ---------------------------------------------------------------------------
+  # Build API
+  # ---------------------------------------------------------------------------
+  build-api:
+    runs-on: ubuntu-latest
+    needs: lint
 
     services:
       postgres:
-        image: postgres:15-alpine
+        image: postgres:16-alpine
         env:
           POSTGRES_USER: apartments
           POSTGRES_PASSWORD: apartments_test
@@ -41,17 +68,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Build
-        run: npm run build
+      - name: Build API
+        run: npm run build --workspace=apps/api
         env:
           DB_HOST: localhost
           DB_PORT: 5432
@@ -63,8 +87,8 @@ jobs:
           REDIS_HOST: localhost
           REDIS_PORT: 6379
 
-      - name: Run tests
-        run: npm run test
+      - name: Run API tests
+        run: npm run test --workspace=apps/api
         env:
           DB_HOST: localhost
           DB_PORT: 5432
@@ -76,3 +100,105 @@ jobs:
           REDIS_HOST: localhost
           REDIS_PORT: 6379
 
+  # ---------------------------------------------------------------------------
+  # Build Public Frontend
+  # ---------------------------------------------------------------------------
+  build-public:
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Public Frontend
+        run: npm run build --workspace=apps/public
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:9002
+          NEXT_PUBLIC_BASE_URL: https://apartments.az
+
+  # ---------------------------------------------------------------------------
+  # Build Admin Frontend
+  # ---------------------------------------------------------------------------
+  build-admin:
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Admin Frontend
+        run: npm run build --workspace=apps/admin
+        env:
+          VITE_API_URL: http://localhost:9002
+
+  # ---------------------------------------------------------------------------
+  # Docker Build (only on main branch push)
+  # ---------------------------------------------------------------------------
+  docker:
+    runs-on: ubuntu-latest
+    needs: [build-api, build-public, build-admin]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Registry
+        uses: docker/login-action@v3
+        if: env.DOCKER_REGISTRY != ''
+        with:
+          registry: ${{ secrets.DOCKER_REGISTRY }}
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+        env:
+          DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY }}
+
+      - name: Build Docker images
+        run: docker compose -f docker-compose.prod.yml build
+        env:
+          JWT_SECRET: build-placeholder
+
+      - name: Push Docker images
+        if: env.DOCKER_REGISTRY != ''
+        run: docker compose -f docker-compose.prod.yml push
+        env:
+          DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY }}
+
+  # ---------------------------------------------------------------------------
+  # Security Audit
+  # ---------------------------------------------------------------------------
+  security:
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high || true
+        continue-on-error: true

@@ -164,7 +164,7 @@ export default function BusinessApplyPage() {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>"Kompleks" nişanı elanlarda</span>
+                    <span>&ldquo;Kompleks&rdquo; nişanı elanlarda</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
@@ -193,7 +193,7 @@ export default function BusinessApplyPage() {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>"Agentlik" nişanı elanlarda</span>
+                    <span>&ldquo;Agentlik&rdquo; nişanı elanlarda</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
@@ -263,7 +263,7 @@ export default function BusinessApplyPage() {
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="example@email.com"
+                placeholder="misal@email.com"
                 required
                 className="w-full"
               />

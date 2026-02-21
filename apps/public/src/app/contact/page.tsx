@@ -4,8 +4,10 @@ import { useState, useEffect } from 'react';
 import { submitContactForm, isLoggedIn, getCurrentUser } from '@/shared/libs/api';
 import { Input, Select, TextArea, Button, Alert } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 export default function ContactPage() {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -41,7 +43,7 @@ export default function ContactPage() {
     
     // Validate form
     if (!formData.name || !formData.email || !formData.subject || !formData.message) {
-      setError('Zəhmət olmasa bütün sahələri doldurun.');
+      setError(t('contact.fillAllFields'));
       return;
     }
 
@@ -64,7 +66,7 @@ export default function ContactPage() {
     } catch (err: any) {
       const errorMessage = err.response?.data?.message 
         || err.message 
-        || 'Mesaj göndərilərkən xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.';
+        || t('contact.sendError');
       setError(errorMessage);
       setSubmitted(false);
     } finally {
@@ -83,22 +85,22 @@ export default function ContactPage() {
     <div className="min-h-screen bg-gray-50 py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">Bizimlə əlaqə</h1>
+          <h1 className="text-4xl font-bold text-gray-900 mb-4">{t('contact.title')}</h1>
           <p className="text-lg text-gray-600">
-            Sualınız və ya təklifiniz varsa, bizimlə əlaqə saxlayın
+            {t('contact.subtitle')}
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           {/* Contact Form */}
           <div className="bg-white rounded-lg shadow-sm p-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">Mesaj göndərin</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">{t('contact.sendMessage')}</h2>
 
             {submitted && (
               <Alert variant="success" className="mb-6">
                 <div>
-                  <p className="font-semibold">Mesajınız uğurla göndərildi!</p>
-                  <p className="text-sm mt-1">Tezliklə sizinlə əlaqə saxlayacağıq.</p>
+                  <p className="font-semibold">{t('contact.messageSentSuccess')}</p>
+                  <p className="text-sm mt-1">{t('contact.contactSoon')}</p>
                 </div>
               </Alert>
             )}
@@ -114,53 +116,53 @@ export default function ContactPage() {
                 <Input
                   id="name"
                   name="name"
-                  label="Ad Soyad"
+                  label={t('contact.nameLabel')}
                   type="text"
                   value={formData.name}
                   onChange={handleChange}
                   required
-                  placeholder="Adınızı daxil edin"
+                  placeholder={t('contact.namePlaceholder')}
                 />
 
                 <Input
                   id="email"
                   name="email"
-                  label="Email"
+                  label={t('common.email')}
                   type="email"
                   value={formData.email}
                   onChange={handleChange}
                   required
-                  placeholder="email@example.com"
+                  placeholder={t('common.emailPlaceholder')}
                 />
 
                 <Select
                   id="subject"
                   name="subject"
-                  label="Mövzu"
+                  label={t('common.subject')}
                   value={formData.subject}
                   onChange={handleChange}
                   required
-                  placeholder="Mövzu seçin"
+                  placeholder={t('contact.subjectPlaceholder')}
                   options={[
-                    { value: '', label: 'Mövzu seçin' },
-                    { value: 'general', label: 'Ümumi sual' },
-                    { value: 'listing', label: 'Elan haqqında' },
-                    { value: 'payment', label: 'Ödəniş problemi' },
-                    { value: 'technical', label: 'Texniki problem' },
-                    { value: 'partnership', label: 'Əməkdaşlıq' },
-                    { value: 'other', label: 'Digər' },
+                    { value: '', label: t('contact.subjectPlaceholder') },
+                    { value: 'general', label: t('contact.subjectOptions.general') },
+                    { value: 'listing', label: t('contact.subjectOptions.listing') },
+                    { value: 'payment', label: t('contact.subjectOptions.payment') },
+                    { value: 'technical', label: t('contact.subjectOptions.technical') },
+                    { value: 'partnership', label: t('contact.subjectOptions.partnership') },
+                    { value: 'other', label: t('contact.subjectOptions.other') },
                   ]}
                 />
 
                 <TextArea
                   id="message"
                   name="message"
-                  label="Mesaj"
+                  label={t('common.message')}
                   value={formData.message}
                   onChange={handleChange}
                   required
                   rows={6}
-                  placeholder="Mesajınızı yazın..."
+                  placeholder={t('contact.messagePlaceholder')}
                 />
 
                 <Button
@@ -171,7 +173,7 @@ export default function ContactPage() {
                   disabled={submitting}
                   isLoading={submitting}
                 >
-                  {submitting ? 'Göndərilir...' : 'Göndər'}
+                  {submitting ? t('contact.sending') : t('common.submit')}
                 </Button>
               </Stack>
             </form>
@@ -180,7 +182,7 @@ export default function ContactPage() {
           {/* Contact Information */}
           <div className="space-y-8">
             <div className="bg-white rounded-lg shadow-sm p-8">
-              <h2 className="text-2xl font-bold text-gray-900 mb-6">Əlaqə məlumatları</h2>
+              <h2 className="text-2xl font-bold text-gray-900 mb-6">{t('contact.contactInfo')}</h2>
 
               <div className="space-y-6">
                 <div className="flex items-start gap-4">
@@ -195,7 +197,7 @@ export default function ContactPage() {
                     </svg>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900 mb-1">Email</h3>
+                    <h3 className="font-semibold text-gray-900 mb-1">{t('common.email')}</h3>
                     <a href="mailto:support@apartments.az" className="text-blue-600 hover:underline">
                       support@apartments.az
                     </a>
@@ -214,9 +216,9 @@ export default function ContactPage() {
                     </svg>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900 mb-1">Telefon</h3>
+                    <h3 className="font-semibold text-gray-900 mb-1">{t('common.phone')}</h3>
                     <p className="text-gray-700">+994 XX XXX XX XX</p>
-                    <p className="text-sm text-gray-500">B.e - C. 09:00 - 18:00</p>
+                    <p className="text-sm text-gray-500">{t('contact.phoneHours')}</p>
                   </div>
                 </div>
 
@@ -238,19 +240,19 @@ export default function ContactPage() {
                     </svg>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900 mb-1">Ünvan</h3>
-                    <p className="text-gray-700">Bakı, Azərbaycan</p>
+                    <h3 className="font-semibold text-gray-900 mb-1">{t('common.address')}</h3>
+                    <p className="text-gray-700">{t('contact.addressValue')}</p>
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-              <h3 className="font-semibold text-gray-900 mb-2">İş saatları</h3>
+              <h3 className="font-semibold text-gray-900 mb-2">{t('contact.workingHours')}</h3>
               <div className="space-y-1 text-gray-700">
-                <p>Bazar ertəsi - Cümə: 09:00 - 18:00</p>
-                <p>Şənbə: 10:00 - 16:00</p>
-                <p>Bazar: Bağlı</p>
+                <p>{t('contact.workingHoursWeek')}</p>
+                <p>{t('contact.workingHoursSat')}</p>
+                <p>{t('contact.workingHoursSun')}</p>
               </div>
             </div>
           </div>

@@ -289,7 +289,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       }`}
                     >
                       {media.url ? (
-                        <img src={media.url} alt={`Image ${index + 1}`} className="w-full h-full object-cover" />
+                        <Image src={media.url} alt={`Şəkil ${index + 1}`} fill className="object-cover" sizes="80px" />
                       ) : (
                         <div className="absolute inset-0 bg-gray-200" />
                       )}
@@ -636,10 +636,12 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       {/* Agency Logo and Name */}
                       <div className="flex items-center gap-3 mb-3">
                         {currentListing.owner?.agencyLogoUrl && (
-                          <img 
-                            src={currentListing.owner.agencyLogoUrl} 
-                            alt={currentListing.owner.agencyName || 'Agency'} 
-                            className="w-12 h-12 rounded-lg object-cover"
+                          <Image
+                            src={currentListing.owner.agencyLogoUrl}
+                            alt={currentListing.owner.agencyName || 'Agentlik'}
+                            width={48}
+                            height={48}
+                            className="rounded-lg object-cover"
                           />
                         )}
                         <div>

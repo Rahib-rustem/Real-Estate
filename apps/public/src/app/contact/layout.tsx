@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
+import { generateContactPageSchema, generateBreadcrumbSchema } from '@/shared/utils/structured-data';
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://apartments.az';
 
 export const metadata: Metadata = {
   title: 'Əlaqə',
@@ -16,5 +17,23 @@ export const metadata: Metadata = {
 };
 
 export default function ContactLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  const contactSchema = generateContactPageSchema();
+  const breadcrumbSchema = generateBreadcrumbSchema([
+    { name: 'Ana səhifə', url: '/' },
+    { name: 'Əlaqə', url: '/contact' },
+  ]);
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(contactSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
+      {children}
+    </>
+  );
 }
