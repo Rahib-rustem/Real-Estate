@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Modal, ModalHeader, Button, Alert, Loading } from '@/design-system';
 import { usePackageUpgrade } from '../hooks/usePackages';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import type { UpgradeOption, UserPackage } from '@/shared/libs/api';
 
 interface PackageUpgradeModalProps {
@@ -18,6 +19,7 @@ export function PackageUpgradeModal({
   currentPackageId,
   onSuccess,
 }: PackageUpgradeModalProps) {
+  const { t } = useI18n();
   const { upgradeOptions, loading, error, upgrading, performUpgrade } = usePackageUpgrade(
     isOpen ? currentPackageId : undefined
   );
@@ -45,7 +47,7 @@ export function PackageUpgradeModal({
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} size="lg">
-      <ModalHeader>Paketi Yüksəlt</ModalHeader>
+      <ModalHeader>{t('packages.upgradePackage')}</ModalHeader>
       <div className="space-y-6">
         {loading ? (
           <Loading />
@@ -53,7 +55,7 @@ export function PackageUpgradeModal({
           <Alert variant="error">{error}</Alert>
         ) : !upgradeOptions || upgradeOptions.upgradeOptions.length === 0 ? (
           <Alert variant="info">
-            Artıq ən yüksək səviyyəli paketdəsiniz. Yüksəltmə seçimi yoxdur.
+            {t('packages.alreadyHighest')}
           </Alert>
         ) : (
           <>

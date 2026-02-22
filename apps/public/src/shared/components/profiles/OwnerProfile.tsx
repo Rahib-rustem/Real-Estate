@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { ListingResponse, PropertyCategory, ListingType, ListingStatus } from '@/lib/apartments-shared';
+import { OptimizedImage } from '@/shared/components/OptimizedImage';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { ListingCard } from '@/shared/components/listings';
 
 interface OwnerProfileProps {
@@ -41,6 +42,7 @@ const getCategoryName = (category?: PropertyCategory): string => {
 };
 
 export function OwnerProfile({ owner, listings, displayName }: OwnerProfileProps) {
+  const { t } = useI18n();
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [listingTypeFilter, setListingTypeFilter] = useState<string>('all');
 
@@ -99,9 +101,9 @@ export function OwnerProfile({ owner, listings, displayName }: OwnerProfileProps
       {/* Banner */}
       {(isAgent && owner.agencyBannerUrl) && (
         <div className="relative h-64 md:h-80 bg-gradient-to-r from-blue-600 to-blue-800 overflow-hidden">
-          <Image
+          <OptimizedImage
             src={owner.agencyBannerUrl}
-            alt={displayName || 'Profile Banner'}
+            alt={displayName || t('cabinet.agencyBanner')}
             fill
             className="object-cover"
             unoptimized
@@ -117,10 +119,13 @@ export function OwnerProfile({ owner, listings, displayName }: OwnerProfileProps
             {/* Profile Photo/Logo */}
             <div className="flex-shrink-0 text-center md:text-left">
               {profilePhoto ? (
-                <img
+                <OptimizedImage
                   src={profilePhoto}
                   alt={displayName}
+                  width={isAgent ? 96 : 128}
+                  height={isAgent ? 96 : 128}
                   className={`${isAgent ? 'w-24 h-24' : 'w-32 h-32'} rounded-full object-cover border-4 border-white shadow-md mx-auto md:mx-0`}
+                  unoptimized
                 />
               ) : (
                 <div className={`${isAgent ? 'w-24 h-24' : 'w-32 h-32'} bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center ${isAgent ? 'text-3xl' : 'text-4xl'} font-bold text-white border-4 border-white shadow-md mx-auto md:mx-0`}>
@@ -129,12 +134,12 @@ export function OwnerProfile({ owner, listings, displayName }: OwnerProfileProps
               )}
               <h1 className="text-3xl font-bold text-gray-900 mt-4">{displayName}</h1>
               <p className="text-md text-gray-600">
-                {isAgent ? 'Daşınmaz əmlak agentliyi' : 'Mülkiyyətçi'}
+                {isAgent ? t('cabinet.realEstateAgency') : t('listingDetail.ownerDefault')}
               </p>
               {totalListings > 0 && (
                 <div className="mt-2">
                   <span className="inline-block px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold">
-                    {totalListings} {totalListings === 1 ? 'təklif' : 'təklif'}
+                    {t('agencies.listingsCount').replace('{{count}}', String(totalListings))}
                   </span>
                 </div>
               )}

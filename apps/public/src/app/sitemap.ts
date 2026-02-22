@@ -43,7 +43,7 @@ async function getStaticPages(): Promise<MetadataRoute.Sitemap> {
 async function getListingUrls(): Promise<MetadataRoute.Sitemap> {
   try {
     const response = await getListings({ limit: 10000 });
-    const listings = response.data;
+    const listings = Array.isArray(response?.data) ? response.data : [];
     return listings.map((listing) => ({
       url: `${baseUrl}/listings/${listing.id}`,
       lastModified: listing.updatedAt ? new Date(listing.updatedAt) : new Date(),

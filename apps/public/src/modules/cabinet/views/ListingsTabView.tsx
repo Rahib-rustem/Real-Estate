@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/design-system';
 import { cn } from '@/design-system/utils';
 import { ListingCard } from '@/shared/components/listings';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import type { ListingResponse } from '@/lib/apartments-shared';
 import { ListingStatus } from '@/lib/apartments-shared';
 import { ListingsSkeleton } from '../components/ListingsSkeleton';
@@ -46,6 +47,7 @@ export function ListingsTabView({
   entityType,
   entityId,
 }: ListingsTabViewProps) {
+  const { t } = useI18n();
   const [payingId, setPayingId] = useState<string | null>(null);
   const [showPromotionModal, setShowPromotionModal] = useState(false);
   const [selectedListingForPromotion, setSelectedListingForPromotion] = useState<ListingResponse | null>(null);
@@ -87,7 +89,7 @@ export function ListingsTabView({
                 : 'text-gray-700 hover:bg-white hover:text-gray-900'
             )}
           >
-            Bütün elanlar ({totalCount})
+            {t('cabinet.allListingsCount').replace('{{count}}', String(totalCount))}
           </Button>
           <Button
             type="button"
@@ -100,7 +102,7 @@ export function ListingsTabView({
                 : 'text-gray-700 hover:bg-white hover:text-gray-900'
             )}
           >
-            Ödəniş gözləyir ({paymentPendingCount})
+            {t('cabinet.paymentPendingCount').replace('{{count}}', String(paymentPendingCount))}
           </Button>
           <Button
             type="button"
@@ -113,7 +115,7 @@ export function ListingsTabView({
                 : 'text-gray-700 hover:bg-white hover:text-gray-900'
             )}
           >
-            Hazırda saytda ({publishedCount})
+            {t('cabinet.publishedOnSiteCount').replace('{{count}}', String(publishedCount))}
           </Button>
           <Button
             type="button"
@@ -126,7 +128,7 @@ export function ListingsTabView({
                 : 'text-gray-700 hover:bg-white hover:text-gray-900'
             )}
           >
-            Vaxtı bitmiş ({expiredCount})
+            {t('cabinet.expiredCount').replace('{{count}}', String(expiredCount))}
           </Button>
           <Button
             type="button"
@@ -139,7 +141,7 @@ export function ListingsTabView({
                 : 'text-gray-700 hover:bg-white hover:text-gray-900'
             )}
           >
-            Yoxlanışda ({pendingCount})
+            {t('cabinet.pendingReviewCount').replace('{{count}}', String(pendingCount))}
           </Button>
           <Button
             type="button"
@@ -152,7 +154,7 @@ export function ListingsTabView({
                 : 'text-gray-700 hover:bg-white hover:text-gray-900'
             )}
           >
-            Qəbul olunmayan ({rejectedCount})
+            {t('cabinet.rejectedCount').replace('{{count}}', String(rejectedCount))}
           </Button>
         </div>
       </div>
@@ -164,8 +166,8 @@ export function ListingsTabView({
           <div className="text-center py-12">
             <p className="text-gray-600">
               {statusFilter === 'all'
-                ? 'Hələ heç bir elan yoxdur'
-                : 'Bu bölmədə elan yoxdur'}
+                ? t('cabinet.noListingsYet')
+                : t('cabinet.noListingsInSection')}
             </p>
           </div>
         ) : (

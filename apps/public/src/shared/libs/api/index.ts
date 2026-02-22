@@ -14,6 +14,19 @@ import {
 export type { ListingResponse };
 import { requestCache } from './request-cache';
 
+// Safe JSON parse - prevents "Unexpected end of JSON input" during build when API returns empty body
+function safeParseJson(data: unknown): unknown {
+  if (data == null || data === '') return {};
+  if (typeof data !== 'string') return data;
+  const trimmed = String(data).trim();
+  if (trimmed === '') return {};
+  try {
+    return JSON.parse(data as string);
+  } catch {
+    return {};
+  }
+}
+
 // In browser use relative /api/v1 so Next.js rewrites proxy to backend (avoids CORS/preflight).
 const api = axios.create({
   baseURL:
@@ -27,6 +40,7 @@ const api = axios.create({
   // Enable HTTP keep-alive for connection reuse
   maxRedirects: 5,
   validateStatus: (status) => status < 500, // Don't throw on 4xx errors
+  transformResponse: [(data) => safeParseJson(data)],
 });
 
 // Add auth token to requests
@@ -191,7 +205,10 @@ export async function getListings(
     filters,
     async () => {
       const response = await api.get('/listings', { params: filters });
-      return response.data;
+      const data = response.data as PaginatedResponse<ListingResponse> | Record<string, unknown>;
+      return Array.isArray(data?.data)
+        ? (data as PaginatedResponse<ListingResponse>)
+        : { data: [], total: 0, page: 1, limit: 0, totalPages: 0 };
     }
   );
 }
@@ -1167,7 +1184,7 @@ export async function getTopAgencies(limit: number = 12): Promise<TopAgency[]> {
 // Get all active agencies
 export async function getAllAgencies(): Promise<TopAgency[]> {
   const response = await api.get('/agencies');
-  return response.data;
+  return Array.isArray(response.data) ? response.data : [];
 }
 
 // Get all listings from all agency members
@@ -1249,7 +1266,7 @@ export interface ResidentialComplex {
 // Get all residential complexes
 export async function getResidentialComplexes(): Promise<ResidentialComplex[]> {
   const response = await api.get('/residential-complexes');
-  return response.data;
+  return Array.isArray(response.data) ? response.data : [];
 }
 
 // Get featured residential complexes (dynamic count, random order; optional cap)

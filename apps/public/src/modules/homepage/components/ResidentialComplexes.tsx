@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { getFeaturedResidentialComplexes, ResidentialComplex } from '@/shared/libs/api';
+import { OptimizedImage } from '@/shared/components/OptimizedImage';
 import { shuffle } from '@/shared/utils';
 import { useBreakpointCount } from '@/shared/hooks';
 
@@ -23,10 +24,12 @@ function ComplexCard({ complex }: { complex: ResidentialComplex }) {
         {/* Image: shorter on mobile (3/2), 4/3 on tablet+ */}
         <div className="relative w-full flex-shrink-0 bg-gray-100 overflow-hidden aspect-[3/2] sm:aspect-[4/3]">
           {complex.coverImageUrl ? (
-            <img
+            <OptimizedImage
               src={complex.coverImageUrl}
               alt={complex.nameAz || complex.name}
-              className="absolute inset-0 w-full h-full object-cover"
+              fill
+              className="object-cover"
+              unoptimized
             />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-gray-400 to-gray-500">

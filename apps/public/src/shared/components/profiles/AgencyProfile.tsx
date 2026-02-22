@@ -4,6 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { ListingResponse, PropertyCategory } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
+import { OptimizedImage } from '@/shared/components/OptimizedImage';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface AgencyProfileProps {
   owner: {
@@ -27,6 +29,7 @@ interface AgencyProfileProps {
 }
 
 export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
+  const { t } = useI18n();
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [listingTypeFilter, setListingTypeFilter] = useState<string>('all');
 
@@ -48,10 +51,11 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
       {/* Agency Banner */}
       {owner.agencyBannerUrl && (
         <div className="relative h-64 md:h-80 bg-gradient-to-r from-blue-600 to-blue-800 overflow-hidden">
-          <img
+          <OptimizedImage
             src={owner.agencyBannerUrl}
-            alt={owner.agencyName || 'Agency Banner'}
-            className="w-full h-full object-cover"
+            alt={owner.agencyName || t('cabinet.agencyBanner')}
+            fill
+            className="object-cover"
           />
           <div className="absolute inset-0 bg-black/20" />
         </div>
@@ -63,12 +67,13 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
           <div className="flex flex-col md:flex-row gap-6">
             {/* Left Side - Logo and Stats */}
             <div className="flex-shrink-0">
-              <div className="w-24 h-24 bg-black rounded-lg flex items-center justify-center mb-4 shadow-md">
+              <div className="relative w-24 h-24 bg-black rounded-lg flex items-center justify-center mb-4 shadow-md overflow-hidden">
                 {owner.agencyLogoUrl ? (
-                  <img
+                  <OptimizedImage
                     src={owner.agencyLogoUrl}
-                    alt={owner.agencyName || 'Agency Logo'}
-                    className="w-full h-full object-contain p-2"
+                    alt={owner.agencyName || t('cabinet.agencyLogo')}
+                    fill
+                    className="object-contain p-2"
                   />
                 ) : (
                   <span className="text-white text-2xl font-bold">
@@ -81,7 +86,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                   href={`/agency/${owner.id}`}
                   className="block w-full px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-semibold"
                 >
-                  {totalListings} təklif
+                  {t('agencies.listingsCount').replace('{{count}}', String(totalListings))}
                 </Link>
               </div>
             </div>
@@ -89,9 +94,9 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
             {/* Center - Agency Info */}
             <div className="flex-1">
               <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                {owner.agencyName || 'Daşınmaz əmlak agentliyi'}
+                {owner.agencyName || t('cabinet.realEstateAgency')}
               </h1>
-              <p className="text-sm text-gray-600 mb-4">Daşınmaz əmlak agentliyi</p>
+              <p className="text-sm text-gray-600 mb-4">{t('cabinet.realEstateAgency')}</p>
               
               {owner.agencyDescription && (
                 <p className="text-gray-700 mb-4 leading-relaxed">{owner.agencyDescription}</p>

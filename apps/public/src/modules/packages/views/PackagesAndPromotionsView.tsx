@@ -9,6 +9,7 @@ import { ActivePromotionCard } from '../components/ActivePromotionCard';
 import { PromotionPurchaseModal } from '../components/PromotionPurchaseModal';
 import { Button, Alert, Loading, Modal, ModalHeader, ModalBody, ModalFooter, EmptyState, EmptyStateIcons } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
+import { OptimizedImage } from '@/shared/components/OptimizedImage';
 
 interface PackagesAndPromotionsViewProps {
   entityType: 'residential_complex' | 'agency' | 'individual_agent';
@@ -313,12 +314,14 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                         onClick={() => handleOpenPromotionModal(listing)}
                         className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-all text-left"
                       >
-                        <div className="w-12 h-12 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
+                        <div className="relative w-12 h-12 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
                           {listing.media?.[0]?.url ? (
-                            <img
+                            <OptimizedImage
                               src={listing.media[0].url}
                               alt={listing.title}
-                              className="w-full h-full object-cover"
+                              fill
+                              className="object-cover"
+                              unoptimized
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-gray-400">
