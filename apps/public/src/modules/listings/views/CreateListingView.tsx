@@ -40,6 +40,7 @@ export default function CreateListingView() {
     setOtp,
     receivedOtp,
     otpRequested,
+    setOtpRequested,
     otpSentTime,
     setOtpSentTime,
     listingType,

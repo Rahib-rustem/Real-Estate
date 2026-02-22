@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { FilterState } from '../types';
 import { District, Township, MetroStation, Landmark, City, getTownshipsByDistrict } from '@/shared/libs/api';
 import { Input, Button, Checkbox } from '@/design-system';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface LocationModalProps {
   showLocation: boolean;
@@ -50,6 +51,7 @@ export const LocationModal = ({
   getTownshipsByCity,
   getTownshipsByDistrict,
 }: LocationModalProps) => {
+  const { t } = useI18n();
   const [locationTab, setLocationTab] = useState<'rayon' | 'metro' | 'nisangah'>('rayon');
   const [locationSearch, setLocationSearch] = useState('');
   const [loadedTownshipsByDistrict, setLoadedTownshipsByDistrict] = useState<Map<string, Township[]>>(new Map());
@@ -142,7 +144,7 @@ export const LocationModal = ({
         {/* Header - Fixed */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
           <h2 className="text-xl font-bold text-primary-900">
-            {isBaku ? 'Rayon, metro, nişangah' : 'Rayon'}
+            {isBaku ? t('location.districtMetroLandmark') : t('location.district')}
           </h2>
           <button
             onClick={() => {
@@ -161,7 +163,7 @@ export const LocationModal = ({
           {selectedLocations.length > 0 && (
           <div className="mb-4 p-4 bg-gray-50 rounded-lg">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-semibold text-primary-800 mr-2">Seçilmiş:</span>
+              <span className="text-sm font-semibold text-primary-800 mr-2">{t('location.selected')}:</span>
               {selectedLocations.map((location) => (
                 <div
                   key={location}
@@ -204,7 +206,7 @@ export const LocationModal = ({
             }}
             className="px-4 py-2 rounded-lg border border-gray-300 bg-gray-50 font-semibold flex items-center gap-2 hover:bg-gray-100"
           >
-            Şəhər: {selectedCities.length > 0 ? (selectedCities.length === 1 ? selectedCities[0].name : `${selectedCities.length} şəhər`) : 'İstənilən şəhər'}
+            {t('location.cityLabel')}: {selectedCities.length > 0 ? (selectedCities.length === 1 ? selectedCities[0].name : t('location.citiesCount').replace('{{count}}', String(selectedCities.length))) : t('filter.anyCity')}
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
@@ -241,7 +243,7 @@ export const LocationModal = ({
                         : (isBaku ? 'bg-white text-primary-800 border-gray-300' : 'bg-transparent text-primary-800 border-gray-300')
                     }`}
                   >
-                    Rayon{rayonCount > 0 ? ` (${rayonCount})` : ''}
+                    {t('location.district')}{rayonCount > 0 ? ` (${rayonCount})` : ''}
                   </button>
                   {/* Only show Metro and Nişangah tabs for Bakı */}
                   {isBaku && (
@@ -252,7 +254,7 @@ export const LocationModal = ({
                           locationTab === 'metro' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                         }`}
                       >
-                        Metro{metroCount > 0 ? ` (${metroCount})` : ''}
+                        {t('location.metro')}{metroCount > 0 ? ` (${metroCount})` : ''}
                       </button>
                       <button
                         onClick={() => setLocationTab('nisangah')}
@@ -260,7 +262,7 @@ export const LocationModal = ({
                           locationTab === 'nisangah' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                         }`}
                       >
-                        Nişangah{nisangahCount > 0 ? ` (${nisangahCount})` : ''}
+                        {t('location.landmark')}{nisangahCount > 0 ? ` (${nisangahCount})` : ''}
                       </button>
                     </>
                   )}
@@ -273,7 +275,7 @@ export const LocationModal = ({
             placeholder={(() => {
               const hasAnySelection = selectedLocations.length > 0 || selectedMetroIds.length > 0 || selectedLandmarkIds.length > 0;
               if (!hasAnySelection) {
-                return isBaku ? 'Rayon, metro, nişangah' : 'Rayon';
+                return isBaku ? t('location.districtMetroLandmark') : t('location.district');
               }
               
               // Get selected districts and townships
@@ -308,7 +310,7 @@ export const LocationModal = ({
                 parts.push(selectedLandmarkNames.join(', '));
               }
               
-              return parts.length > 0 ? parts.join(', ') : (isBaku ? 'Rayon, metro, nişangah' : 'Rayon');
+              return parts.length > 0 ? parts.join(', ') : (isBaku ? t('location.districtMetroLandmark') : t('location.district'));
             })()}
             value={locationSearch}
             onChange={(e) => setLocationSearch(e.target.value)}
@@ -441,7 +443,7 @@ export const LocationModal = ({
                                     setSelectedLocations(newLocations);
                                   }
                                 }}
-                                className={`w-full text-left font-semibold text-blue-600 py-2 border-b border-gray-200 mb-2 flex items-center gap-2 hover:bg-gray-50 px-2 rounded ${
+                                className={`w-full text-left font-semibold text-primary-600 py-2 border-b border-gray-200 mb-2 flex items-center gap-2 hover:bg-gray-50 px-2 rounded ${
                                   allTownshipsSelected || districtIsSelected ? 'bg-primary-50' : ''
                                 }`}
                               >
@@ -650,7 +652,7 @@ export const LocationModal = ({
             }}
             className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg"
           >
-            Axtarışa əlavə et
+            {t('location.addToSearch')}
           </button>
         </div>
       </div>

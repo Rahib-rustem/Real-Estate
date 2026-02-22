@@ -65,7 +65,7 @@ export function ListingQuotaWarning({ status, className, onUpgradeClick }: Listi
             {status.messageAz}
           </p>
 
-          {onUpgradeClick && status.warningLevel !== 'normal' && (
+          {onUpgradeClick && (
             <button
               onClick={onUpgradeClick}
               className={cn(

@@ -2,6 +2,7 @@
 
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { ListingResponse } from '@/lib/apartments-shared';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { MapListingCard } from './MapListingCard';
 
 type SnapState = 'collapsed' | 'peek' | 'expanded';
@@ -31,6 +32,7 @@ export function MapSearchMobileSheet({
   onCardHover,
   onCardClick,
 }: MapSearchMobileSheetProps) {
+  const { t } = useI18n();
   const [snap, setSnap] = useState<SnapState>('peek');
   const sheetRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ y: number; time: number } | null>(null);
@@ -91,7 +93,7 @@ export function MapSearchMobileSheet({
   return (
     <div
       ref={sheetRef}
-      className="lg:hidden fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-[0_-4px_20px_rgba(0,0,0,0.15)] z-50 flex flex-col"
+      className="lg:hidden fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-sheet z-50 flex flex-col"
       style={{ height: SNAP_HEIGHTS[snap], transition: 'height 0.3s ease' }}
     >
       {/* Drag handle */}
@@ -103,7 +105,7 @@ export function MapSearchMobileSheet({
       >
         <div className="w-10 h-1 bg-gray-300 rounded-full" />
         <div className="text-xs text-gray-500 font-medium mt-1">
-          {loading ? 'Axtarılır...' : `${totalCount} elan tapıldı`}
+          {loading ? t('map.searching') : t('map.listingsFound').replace('{{count}}', String(totalCount))}
         </div>
       </div>
 

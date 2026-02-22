@@ -1,8 +1,20 @@
 import { Metadata } from 'next';
 import { generateFAQSchema } from '@/shared/utils/structured-data';
-import { faqs } from './faqs-data';
+import { getTranslation } from '@/lib/apartments-shared';
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+
+const FAQ_COUNT = 12;
+
+function getFAQsForSchema() {
+  const translations = getTranslation('az');
+  const faqItems = (translations as any).faqItems;
+  if (!faqItems) return [];
+  return Array.from({ length: FAQ_COUNT }, (_, i) => ({
+    question: faqItems[i]?.question || '',
+    answer: faqItems[i]?.answer || '',
+  })).filter((faq) => faq.question && faq.answer);
+}
 
 export const metadata: Metadata = {
   title: 'Tez-tez Verilən Suallar',
@@ -18,6 +30,7 @@ export const metadata: Metadata = {
 };
 
 export default function FAQLayout({ children }: { children: React.ReactNode }) {
+  const faqs = getFAQsForSchema();
   const faqSchema = generateFAQSchema(faqs);
 
   return (

@@ -6,10 +6,12 @@ import Image from 'next/image';
 import { getResidentialComplexes, ResidentialComplex } from '@/shared/libs/api';
 import { Input, Button, Select } from '@/design-system';
 import { cn } from '@/design-system/utils';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 type SortOption = 'pricePerM2' | 'totalPrice' | 'date';
 
 export default function ComplexesPage() {
+  const { t } = useI18n();
   const [complexes, setComplexes] = useState<ResidentialComplex[]>([]);
   const [filteredComplexes, setFilteredComplexes] = useState<ResidentialComplex[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,7 +96,7 @@ export default function ComplexesPage() {
         {/* Header Section */}
         <div className="mb-6 sm:mb-8">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-4 sm:mb-6">
-            Yaşayış kompleksləri
+            {t('complexes.title')}
           </h1>
 
           {/* Search and Filters Container */}
@@ -106,7 +108,7 @@ export default function ComplexesPage() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Yaşayış kompleksini qeyd edin"
+                  placeholder={t('complexes.placeholder')}
                   size="md"
                   leftElement={
                     <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -132,7 +134,7 @@ export default function ComplexesPage() {
                           : "text-gray-700 hover:bg-white hover:text-gray-900"
                       )}
                     >
-                      1 m² qiyməti
+                      {t('complexes.pricePerM2')}
                     </Button>
                     <Button
                       type="button"
@@ -145,7 +147,7 @@ export default function ComplexesPage() {
                           : "text-gray-700 hover:bg-white hover:text-gray-900"
                       )}
                     >
-                      Ümumi qiymət
+                      {t('complexes.totalPrice')}
                     </Button>
                   </div>
                 </div>
@@ -162,11 +164,11 @@ export default function ComplexesPage() {
                     }}
                     size="md"
                     options={[
-                      { value: 'pricePerM2', label: '1 m² qiyməti' },
-                      { value: 'totalPrice', label: 'Ümumi qiymət' },
-                      { value: 'date', label: 'Tarix üzrə' },
+                      { value: 'pricePerM2', label: t('complexes.pricePerM2') },
+                      { value: 'totalPrice', label: t('complexes.totalPrice') },
+                      { value: 'date', label: t('complexes.date') },
                     ]}
-                    placeholder="Sıralama"
+                    placeholder={t('complexes.sortBy')}
                   />
                 </div>
 
@@ -181,8 +183,8 @@ export default function ComplexesPage() {
                       <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                       </svg>
-                      <span className="hidden sm:inline">Xəritədə baxmaq</span>
-                      <span className="sm:hidden">Xəritə</span>
+                      <span className="hidden sm:inline">{t('complexes.viewOnMap')}</span>
+                      <span className="sm:hidden">{t('complexes.map')}</span>
                     </span>
                   </Button>
                 </div>
@@ -196,7 +198,7 @@ export default function ComplexesPage() {
           {filteredComplexes.map((complex) => {
             const priceText = complex.priceRangeMin
               ? `${formatPrice(complex.priceRangeMin)}m-dən`
-              : 'Qiymət müəyyən edilməyib';
+              : t('complexes.priceNotSet');
 
             return (
               <Link
@@ -282,7 +284,7 @@ export default function ComplexesPage() {
 
         {filteredComplexes.length === 0 && !loading && (
           <div className="text-center py-12 bg-white rounded-lg">
-            <p className="text-gray-500">Heç bir yaşayış kompleksi tapılmadı</p>
+            <p className="text-gray-500">{t('complexes.noComplexesFound')}</p>
           </div>
         )}
       </div>

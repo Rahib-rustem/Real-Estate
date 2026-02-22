@@ -2,6 +2,7 @@
 
 import { forwardRef } from 'react';
 import { ListingResponse } from '@/lib/apartments-shared';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { MapListingCard } from './MapListingCard';
 
 interface MapSearchSidebarProps {
@@ -19,12 +20,13 @@ export const MapSearchSidebar = forwardRef<HTMLDivElement, MapSearchSidebarProps
     { listings, loading, totalCount, hoveredListingId, selectedListingId, onCardHover, onCardClick },
     ref
   ) {
+    const { t } = useI18n();
     return (
       <div className="w-[380px] flex-shrink-0 border-r border-gray-200 bg-white flex flex-col h-full hidden lg:flex">
         {/* Header */}
         <div className="px-4 py-3 border-b border-gray-100 flex-shrink-0">
           <span className="text-sm font-semibold text-gray-900">
-            {loading ? 'Axtarılır...' : `${totalCount} elan tapıldı`}
+            {loading ? t('map.searching') : t('map.listingsFound').replace('{{count}}', String(totalCount))}
           </span>
         </div>
 
@@ -49,8 +51,8 @@ export const MapSearchSidebar = forwardRef<HTMLDivElement, MapSearchSidebarProps
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
-              <p className="text-sm text-gray-500 font-medium">Bu ərazidə elan tapılmadı</p>
-              <p className="text-xs text-gray-400 mt-1">Xəritəni hərəkət etdirin və ya filtrlərə düzəliş edin</p>
+              <p className="text-sm text-gray-500 font-medium">{t('map.noListingsInArea')}</p>
+              <p className="text-xs text-gray-400 mt-1">{t('map.moveMapOrFilters')}</p>
             </div>
           ) : (
             <div className="p-2 space-y-1">

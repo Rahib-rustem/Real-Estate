@@ -5,7 +5,7 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
-import { validateFiles, type ValidationResult } from '../validation/fileValidation';
+import { validateFiles, type FileValidationResult } from '../validation/fileValidation';
 import { uploadFile as uploadFileMethod, type UploadResult } from '../methods/uploadMethods';
 import type { FileValidationOptions } from '../validation/fileValidation';
 
@@ -352,7 +352,7 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
    * Validates minimum files requirement (for form submission)
    * This should be called on form submit to check if minimum files are selected
    */
-  const validateMinFiles = useCallback((): ValidationResult => {
+  const validateMinFiles = useCallback((): FileValidationResult => {
     if (files.length < minFiles) {
       return {
         valid: false,

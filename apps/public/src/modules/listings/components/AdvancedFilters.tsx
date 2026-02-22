@@ -281,7 +281,7 @@ export const AdvancedFilters = ({
                   });
                   
                   if (bakuCities.length > 0) {
-                    return <span className="text-blue-600 font-medium ml-auto">{bakuCities[0]}</span>;
+                    return <span className="text-primary-600 font-medium ml-auto">{bakuCities[0]}</span>;
                   }
                   if (nonBakuCities.length > 0) {
                     return <span className="text-gray-700 ml-auto">{nonBakuCities.join(', ')}</span>;
@@ -419,7 +419,7 @@ export const AdvancedFilters = ({
                   className={cn(
                     "px-4 py-2 rounded-md transition-all",
                     filter.hasTitleDeed
-                      ? "bg-blue-600 text-white shadow-sm" 
+                      ? "bg-primary-600 text-white shadow-sm" 
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
@@ -432,7 +432,7 @@ export const AdvancedFilters = ({
                   className={cn(
                     "px-4 py-2 rounded-md transition-all",
                     filter.hasMortgage
-                      ? "bg-blue-600 text-white shadow-sm" 
+                      ? "bg-primary-600 text-white shadow-sm" 
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
@@ -535,7 +535,7 @@ export const AdvancedFilters = ({
                   className={cn(
                     "px-4 py-2 rounded-md transition-all",
                     filter.rentalType === 'daily'
-                      ? "bg-blue-600 text-white shadow-sm" 
+                      ? "bg-primary-600 text-white shadow-sm" 
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
@@ -548,7 +548,7 @@ export const AdvancedFilters = ({
                   className={cn(
                     "px-4 py-2 rounded-md transition-all",
                     filter.rentalType === 'long_term'
-                      ? "bg-blue-600 text-white shadow-sm" 
+                      ? "bg-primary-600 text-white shadow-sm" 
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
@@ -662,7 +662,7 @@ export const AdvancedFilters = ({
                   className={cn(
                     "px-4 py-2 rounded-md transition-all",
                     filter.excludeFirstFloor
-                      ? "bg-blue-600 text-white shadow-sm" 
+                      ? "bg-primary-600 text-white shadow-sm" 
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
@@ -682,7 +682,7 @@ export const AdvancedFilters = ({
                   className={cn(
                     "px-4 py-2 rounded-md transition-all",
                     filter.excludeTopFloor
-                      ? "bg-blue-600 text-white shadow-sm" 
+                      ? "bg-primary-600 text-white shadow-sm" 
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
@@ -706,7 +706,7 @@ export const AdvancedFilters = ({
                   className={cn(
                     "px-4 py-2 rounded-md transition-all",
                     filter.onlyTopFloor
-                      ? "bg-blue-600 text-white shadow-sm" 
+                      ? "bg-primary-600 text-white shadow-sm" 
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
@@ -728,7 +728,7 @@ export const AdvancedFilters = ({
                   className={cn(
                     "px-4 py-2 rounded-md transition-all",
                     filter.onlyDevelopers
-                      ? "bg-blue-600 text-white shadow-sm" 
+                      ? "bg-primary-600 text-white shadow-sm" 
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >

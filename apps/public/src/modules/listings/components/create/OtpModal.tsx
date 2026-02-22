@@ -181,7 +181,7 @@ export function OtpModal({
         </ModalHeader>
 
         <ModalBody className="flex-1">
-          <Stack gap={5}>
+          <Stack gap={6}>
             {/* User Type Info */}
             {(ownerType || formData.ownerType) && (
               <Alert variant="info" className="py-3">

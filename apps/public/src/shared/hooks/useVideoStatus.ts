@@ -237,7 +237,9 @@ export function useVideoStatus(
     isProcessing,
     startPolling,
     stopPolling,
-    refetch: fetchStatus,
+    refetch: async () => {
+      await fetchStatus();
+    },
   };
 }
 
@@ -320,6 +322,7 @@ export function useListingVideoStatuses(
 
     pollIntervalRef.current = setInterval(async () => {
       const data = await fetchStatuses();
+      if (!data) return;
 
       const allDone = data.every(
         (s) =>
@@ -362,7 +365,9 @@ export function useListingVideoStatuses(
     allCompleted,
     anyFailed,
     anyProcessing,
-    refetch: fetchStatuses,
+    refetch: async () => {
+      await fetchStatuses();
+    },
   };
 }
 

@@ -57,9 +57,12 @@ import { Button } from '@/design-system';
 **Props:**
 - `variant`: 'primary' | 'secondary' | 'outline' | 'ghost' | 'link' | 'danger' | 'success'
 - `size`: 'sm' | 'md' | 'lg' | 'xl'
+- `href`: string - When provided, renders as Next.js Link (for navigation). Use instead of styled `<Link>`.
 - `isLoading`: boolean
 - `fullWidth`: boolean
 - `leftIcon`, `rightIcon`: ReactNode
+
+**Rule:** Use Button for ALL clickable actions. Never use raw `<button>` or styled `<Link>`.
 
 ---
 

@@ -314,9 +314,9 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                         className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-all text-left"
                       >
                         <div className="w-12 h-12 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
-                          {listing.images?.[0] ? (
+                          {listing.media?.[0]?.url ? (
                             <img
-                              src={listing.images[0]}
+                              src={listing.media[0].url}
                               alt={listing.title}
                               className="w-full h-full object-cover"
                             />

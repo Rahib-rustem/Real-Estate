@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { Button } from '@/design-system';
 import { getListingNotifications, getUnreadNotificationsCount, markNotificationsAsViewed, ListingNotification } from '@/shared/libs/api';
 import { useI18n } from '@/shared/contexts/I18nContext';
 
@@ -92,14 +93,14 @@ export function NotificationBell() {
   function getStatusColor(status: string): string {
     switch (status) {
       case 'payment_pending':
-        return 'text-amber-700 bg-amber-50';
+        return 'text-warning-700 bg-warning-50';
       case 'approved':
       case 'published':
-        return 'text-green-600 bg-green-50';
+        return 'text-success-600 bg-success-50';
       case 'rejected':
-        return 'text-red-600 bg-red-50';
+        return 'text-error-600 bg-error-50';
       case 'pending':
-        return 'text-yellow-600 bg-yellow-50';
+        return 'text-warning-600 bg-warning-50';
       default:
         return 'text-gray-600 bg-gray-50';
     }
@@ -162,18 +163,18 @@ export function NotificationBell() {
   return (
     <div className="relative" ref={dropdownRef}>
       {/* Bell Icon with Badge */}
-      <button
+      <Button
+        variant="ghost"
+        size="md"
         onClick={handleBellClick}
-        className="p-2.5 hover:bg-gray-100 rounded-lg transition-colors relative"
         aria-label={t('notifications.title') || 'Bildirişlər'}
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        className="relative"
       >
-        <svg className="w-6 h-6" fill="none" stroke="#4B5563" viewBox="0 0 24 24" style={{ display: 'block' }}>
+        <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeWidth={2}
-            stroke="#4B5563"
             d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
           />
         </svg>
@@ -181,13 +182,12 @@ export function NotificationBell() {
         {/* Unread Badge */}
         {unreadCount > 0 && (
           <span
-            className="absolute top-1 right-1 flex items-center justify-center w-5 h-5 text-xs font-bold text-white rounded-full"
-            style={{ backgroundColor: '#ef4444', fontSize: '10px' }}
+            className="absolute top-1 right-1 flex items-center justify-center w-5 h-5 text-label-xs font-bold text-white rounded-full bg-error-500"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
-      </button>
+      </Button>
 
       {/* Dropdown */}
       {showDropdown && (
@@ -251,8 +251,8 @@ export function NotificationBell() {
 
                     {/* Success Message for Published/Approved */}
                     {(notification.status === 'approved' || notification.status === 'published') && (
-                      <div className="mt-2 p-2 bg-green-50 border border-green-100 rounded text-xs">
-                        <p className="text-green-800 font-medium">
+                      <div className="mt-2 p-2 bg-success-50 border border-success-100 rounded text-body-xs">
+                        <p className="text-success-800 font-medium">
                           ✅ Elanınız uğurla dərc edildi
                         </p>
                       </div>
@@ -260,11 +260,11 @@ export function NotificationBell() {
 
                     {/* Payment required - link opens cabinet Ödəniş gözləyir */}
                     {notification.status === 'payment_pending' && (
-                      <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded text-xs">
-                        <p className="text-amber-800 font-medium">
+                      <div className="mt-2 p-2 bg-warning-50 border border-warning-200 rounded text-body-xs">
+                        <p className="text-warning-800 font-medium">
                           Elanınız təsdiqləndi. Dərc üçün 3 AZN ödəyin.
                         </p>
-                        <p className="text-amber-700 mt-1">
+                        <p className="text-warning-700 mt-1">
                           Mənim elanlarım → Ödəniş gözləyir
                         </p>
                       </div>
@@ -272,14 +272,14 @@ export function NotificationBell() {
 
                     {/* Rejection Reason and Fix Recommendation */}
                     {notification.status === 'rejected' && notification.rejectionReason && (
-                      <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs">
-                        <p className="font-medium text-red-800 mb-1">
+                      <div className="mt-2 p-2 bg-error-50 border border-error-100 rounded text-body-xs">
+                        <p className="font-medium text-error-800 mb-1">
                           {t('notifications.rejectionReason') || 'Rədd səbəbi:'}
                         </p>
-                        <p className="text-red-700 mb-2">
+                        <p className="text-error-700 mb-2">
                           {notification.rejectionReason}
                         </p>
-                        <p className="text-red-600 font-medium border-t border-red-200 pt-2">
+                        <p className="text-error-600 font-medium border-t border-error-200 pt-2">
                           {getFixRecommendation(notification.rejectionReason)}
                         </p>
                       </div>
@@ -296,7 +296,7 @@ export function NotificationBell() {
               <Link
                 href="/cabinet"
                 onClick={() => setShowDropdown(false)}
-                className="text-sm text-blue-600 hover:text-blue-700 font-medium block text-center"
+                className="text-body-sm text-primary-600 hover:text-primary-700 font-medium block text-center"
               >
                 {t('notifications.viewAll') || 'Bütün elanları gör'}
               </Link>

@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { approveJoinRequest, rejectJoinRequest, getMyJoinRequests, getMyAgency } from '@/shared/libs/api';
+import type { NotificationType } from '@/shared/components/modals';
 
 interface UseAgentRequestsParams {
   user: any;
-  showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
+  showToast: (message: string, type: NotificationType, title?: string) => void;
   loadListings: () => Promise<void>;
 }
 

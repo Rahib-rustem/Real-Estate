@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Modal, Button, Alert, Loading } from '@/design-system';
+import { Modal, ModalHeader, Button, Alert, Loading } from '@/design-system';
 import { usePackageUpgrade } from '../hooks/usePackages';
 import type { UpgradeOption, UserPackage } from '@/shared/libs/api';
 
@@ -44,7 +44,8 @@ export function PackageUpgradeModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Paketi Yüksəlt" size="lg">
+    <Modal isOpen={isOpen} onClose={handleClose} size="lg">
+      <ModalHeader>Paketi Yüksəlt</ModalHeader>
       <div className="space-y-6">
         {loading ? (
           <Loading />

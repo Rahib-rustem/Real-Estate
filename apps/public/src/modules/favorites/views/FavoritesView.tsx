@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useFavorites } from '@/shared/hooks/favorites';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { ListingCard } from '@/shared/components/listings';
 import {
   Button,
@@ -13,6 +14,7 @@ import {
 import { Container, Stack, Grid } from '@/design-system/layouts';
 
 export default function FavoritesView() {
+  const { t } = useI18n();
   const { favorites } = useFavorites();
 
   return (
@@ -24,7 +26,7 @@ export default function FavoritesView() {
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-                  Seçilmiş elanlar
+                  {t('favorites.emptyListings')}
                 </h1>
                 {favorites.length > 0 && (
                   <Badge variant="primary" size="lg">
@@ -32,11 +34,11 @@ export default function FavoritesView() {
                   </Badge>
                 )}
               </div>
-              <p className="text-gray-600 mt-1">Seçdikləriniz burada saxlanılır</p>
+              <p className="text-gray-600 mt-1">{t('favorites.subtitle')}</p>
             </div>
             <Link href="/">
               <Button variant="primary">
-                Ana səhifəyə qayıt
+                {t('favorites.goHome')}
               </Button>
             </Link>
           </div>
@@ -46,13 +48,13 @@ export default function FavoritesView() {
             <Card>
               <CardBody className="py-16">
                 <EmptyState
-                  title="Hələ seçilmiş elan yoxdur"
-                  description="Bəyəndiyiniz elanları ürək ikonuna klikləyin"
+                  title={t('favorites.emptyTitle')}
+                  description={t('favorites.emptyDescription')}
                   icon="heart"
                   action={
                     <Link href="/">
                       <Button variant="primary" size="lg">
-                        Elanlara bax
+                        {t('favorites.viewListings')}
                       </Button>
                     </Link>
                   }

@@ -100,7 +100,7 @@ export const CategoryDropdown = ({
                     setFilter(() => newFilter);
                     setShowCategory(false);
                     // Update URL immediately when category is selected
-                    updateUrl(newFilter, listingTypeFilter, false);
+                    updateUrl(newFilter, listingTypeFilter);
                   }}
                   className={`w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 flex items-center gap-2 ${
                     isSelected ? 'text-primary-900 font-semibold' : 'text-primary-800'

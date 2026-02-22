@@ -55,6 +55,8 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
 
   const handleTopUp = async () => {
     if (!entityType || !entityId) return;
+    // Service balance top-up only applies to agency and residential_complex
+    if (entityType === 'individual_agent') return;
 
     try {
       setIsTopUpLoading(true);

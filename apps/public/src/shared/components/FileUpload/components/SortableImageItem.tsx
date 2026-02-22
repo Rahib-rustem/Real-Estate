@@ -77,7 +77,7 @@ export function SortableImageItem({
       transition: isDragging ? 'none' : (transition || DEFAULT_TRANSITION),
       opacity: isDragging ? 0 : 1,
       willChange: isDragging ? ('transform, opacity' as const) : ('auto' as const),
-      pointerEvents: (isDragging ? 'none' : 'auto') as const,
+      pointerEvents: isDragging ? 'none' : 'auto',
       backfaceVisibility: 'hidden' as const,
       WebkitBackfaceVisibility: 'hidden' as const,
     } satisfies CSSProperties;

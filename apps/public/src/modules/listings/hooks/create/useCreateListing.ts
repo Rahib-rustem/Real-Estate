@@ -950,6 +950,7 @@ export function useCreateListing() {
     otpStep,
     pendingListingData,
     otpRequested,
+    setOtpRequested,
     otpSentTime,
     setOtpSentTime,
     listingType,

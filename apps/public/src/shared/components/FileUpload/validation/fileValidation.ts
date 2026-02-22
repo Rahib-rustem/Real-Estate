@@ -4,7 +4,7 @@
  * Validates image files for upload with comprehensive checks
  */
 
-export interface ValidationResult {
+export interface FileValidationResult {
   valid: boolean;
   error?: string;
 }
@@ -39,7 +39,7 @@ const DEFAULT_OPTIONS: Required<FileValidationOptions> = {
 export async function validateFile(
   file: File,
   options: FileValidationOptions = {}
-): Promise<ValidationResult> {
+): Promise<FileValidationResult> {
   const opts = { ...DEFAULT_OPTIONS, ...options };
 
   // Check file type
@@ -124,7 +124,7 @@ export async function validateFiles(
   files: File[],
   options: FileValidationOptions = {},
   skipMinFilesCheck: boolean = false
-): Promise<ValidationResult> {
+): Promise<FileValidationResult> {
   const opts = { ...DEFAULT_OPTIONS, ...options };
 
   // Check file count

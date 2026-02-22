@@ -38,6 +38,7 @@ export const typography = {
     'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.01em', fontWeight: '500' }],
     'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
     'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+    'label-xs': ['10px', { lineHeight: '14px', letterSpacing: '0.02em', fontWeight: '500' }],
   },
 
   fontWeight: {

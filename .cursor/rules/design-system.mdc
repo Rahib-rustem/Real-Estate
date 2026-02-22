@@ -1,0 +1,31 @@
+---
+description: Design system usage - use only design system components, no raw HTML
+globs: ["**/*.tsx", "**/*.jsx"]
+---
+
+# Design System Rules
+
+**Always use design system components. Never use duplicate or raw HTML for UI.**
+
+## Buttons
+- **Use `Button` from `@/design-system`** for ALL clickable actions
+- Never use raw `<button>` or styled `<Link>` for button-like UI
+- For navigation: `Button href="/path" variant="primary"` (renders as Link)
+- Variants: `primary` | `secondary` | `outline` | `ghost` | `link` | `danger` | `success`
+- Icon buttons: `Button variant="ghost" aria-label="..."><Icon /></Button>`
+
+## Typography
+- Use design tokens: `text-h1`, `text-h2`, `text-body-md`, `text-body-sm`, `text-label-lg`
+- Never use raw Tailwind: `text-sm`, `text-lg`, `text-xl` (use `text-body-sm`, `text-body-lg`, etc.)
+
+## Colors
+- Use semantic tokens: `primary-*`, `success-*`, `error-*`, `warning-*`, `gray-*`
+- Never use raw Tailwind: `blue-*`, `green-*`, `red-*`, `yellow-*`
+
+## Shadows & Borders
+- Use design tokens: `shadow-card`, `shadow-sheet`, `rounded-md`, `rounded-lg`
+- Never use arbitrary values: `shadow-[...]`, `rounded-[...]`
+
+## Check docs
+- See `apps/public/src/design-system/README.md` for full component API
+- Import: `import { Button, Input, Card } from '@/design-system';`

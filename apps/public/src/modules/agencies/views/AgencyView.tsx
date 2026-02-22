@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useAgency } from '../hooks/useAgency';
 import { AgencyPageClient } from '../components/AgencyPageClient';
 import { AgencySkeleton } from '../components/AgencySkeleton';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface AgencyViewProps {
   initialAgency?: any | null;
@@ -12,6 +13,7 @@ interface AgencyViewProps {
 
 export default function AgencyView({ initialAgency, initialListings = [] }: AgencyViewProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const { agency, listings, loading, error, errorMessage, agencyId } = useAgency({
     initialAgency,
     initialListings,
@@ -25,8 +27,8 @@ export default function AgencyView({ initialAgency, initialListings = [] }: Agen
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Səhifə tapılmadı</h1>
-          <p className="text-gray-600 mb-4">{errorMessage || 'Agentlik tapılmadı'}</p>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('errors.pageNotFound')}</h1>
+          <p className="text-gray-600 mb-4">{errorMessage || t('agencies.notFound')}</p>
           {agencyId && (
             <p className="text-sm text-gray-500 mb-4">ID: {agencyId}</p>
           )}
@@ -34,7 +36,7 @@ export default function AgencyView({ initialAgency, initialListings = [] }: Agen
             onClick={() => router.push('/')}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
           >
-            Ana səhifəyə qayıt
+            {t('favorites.goHome')}
           </button>
         </div>
       </div>

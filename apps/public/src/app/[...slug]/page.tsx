@@ -1,6 +1,7 @@
 // Catch-all route to handle:
 // 1. Single-segment CMS pages (e.g., /special-offers)
 // 2. Multi-segment pathname-based filtering (e.g., /baki/alqi-satqi/menziller)
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getCMSPageBySlug, CMSPage } from '@/shared/libs/api';
 import type { Metadata } from 'next';
@@ -172,7 +173,7 @@ export default async function CatchAllRoute({
                 <nav className="mb-6 text-sm text-gray-600">
                   <ol className="flex items-center space-x-2">
                     <li>
-                      <a href="/" className="hover:text-gray-900">Ana səhifə</a>
+                      <Link href="/" className="hover:text-gray-900">Ana səhifə</Link>
                     </li>
                     <li>/</li>
                     <li className="text-gray-900">{page.title}</li>

@@ -171,6 +171,7 @@ export default function DashboardPage() {
     const labels: Record<ListingStatus, string> = {
       draft: 'Qaralama',
       pending: 'Gözləyir',
+      payment_pending: 'Ödəniş gözləyir',
       approved: 'Təsdiqləndi',
       rejected: 'Rədd edildi',
       published: 'Yayımlanıb',
@@ -184,6 +185,7 @@ export default function DashboardPage() {
     const variants: Record<ListingStatus, 'success' | 'warning' | 'error' | 'info' | 'default'> = {
       draft: 'default',
       pending: 'warning',
+      payment_pending: 'warning',
       approved: 'success',
       rejected: 'error',
       published: 'success',

@@ -63,7 +63,7 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
   if (error) {
     return (
       <div className="bg-white rounded-lg shadow-sm p-6">
-        <div className="text-red-600 text-sm">{error}</div>
+        <div className="text-error-600 text-sm">{error}</div>
         <Button variant="ghost" size="sm" onClick={loadData} className="mt-2">
           Yenidən yüklə
         </Button>
@@ -89,12 +89,12 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
       {/* Payment Status */}
       <div className="mb-6">
         {paymentStatus.reason === 'free_listing' && (
-          <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+          <div className="p-4 bg-success-50 border border-success-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 text-lg">&#10003;</span>
-              <span className="font-medium text-green-800">Pulsuz elan hüququ mövcuddur</span>
+              <span className="text-success-600 text-body-lg">&#10003;</span>
+              <span className="font-medium text-success-800">Pulsuz elan hüququ mövcuddur</span>
             </div>
-            <p className="text-sm text-green-700">
+            <p className="text-sm text-success-700">
               Növbəti elanınızı pulsuz yerləşdirə bilərsiniz.
               {paymentStatus.freeListingExpiresAt && (
                 <span className="block mt-1">
@@ -107,36 +107,36 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
         )}
 
         {paymentStatus.reason === 'agency_package' && (
-          <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+          <div className="p-4 bg-primary-50 border border-primary-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-blue-600 text-lg">&#128188;</span>
-              <span className="font-medium text-blue-800">Agentlik paketi aktiv</span>
+              <span className="text-primary-600 text-body-lg">&#128188;</span>
+              <span className="font-medium text-primary-800">Agentlik paketi aktiv</span>
             </div>
-            <p className="text-sm text-blue-700">
+            <p className="text-sm text-primary-700">
               Agentlik paketinizdən {paymentStatus.agencyListingQuota} elan qalıb.
             </p>
           </div>
         )}
 
         {paymentStatus.reason === 'individual_agent_package' && (
-          <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+          <div className="p-4 bg-success-50 border border-success-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 text-lg">&#128188;</span>
-              <span className="font-medium text-green-800">Fərdi agent paketi aktiv</span>
+              <span className="text-success-600 text-body-lg">&#128188;</span>
+              <span className="font-medium text-success-800">Fərdi agent paketi aktiv</span>
             </div>
-            <p className="text-sm text-green-700">
+            <p className="text-sm text-success-700">
               Paketinizdən {paymentStatus.individualAgentListingQuota} elan qalıb.
             </p>
           </div>
         )}
 
         {paymentStatus.reason === 'trial' && (
-          <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+          <div className="p-4 bg-primary-50 border border-primary-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-indigo-600 text-lg">&#9203;</span>
-              <span className="font-medium text-indigo-800">Trial aktivdir</span>
+              <span className="text-primary-600 text-body-lg">&#9203;</span>
+              <span className="font-medium text-primary-800">Trial aktivdir</span>
             </div>
-            <p className="text-sm text-indigo-700">
+            <p className="text-sm text-primary-700">
               Trial ilə {paymentStatus.trialRemaining} elan qalıb.
               {paymentStatus.trialEndsAt && (
                 <span className="block mt-1">
@@ -148,24 +148,24 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
         )}
 
         {paymentStatus.reason === 'blocked' && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+          <div className="p-4 bg-error-50 border border-error-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-red-600 text-lg">&#9940;</span>
-              <span className="font-medium text-red-800">Yeni elan yaradılması bloklanıb</span>
+              <span className="text-error-600 text-body-lg">&#9940;</span>
+              <span className="font-medium text-error-800">Yeni elan yaradılması bloklanıb</span>
             </div>
-            <p className="text-sm text-red-700">
+            <p className="text-sm text-error-700">
               {paymentStatus.blockedReasonAz || paymentStatus.blockedReason || 'Paket tələb olunur.'}
             </p>
           </div>
         )}
 
         {paymentStatus.reason === 'payment_required' && (
-          <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+          <div className="p-4 bg-warning-50 border border-warning-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-yellow-600 text-lg">&#128176;</span>
-              <span className="font-medium text-yellow-800">Elan üçün ödəniş tələb olunur</span>
+              <span className="text-warning-600 text-body-lg">&#128176;</span>
+              <span className="font-medium text-warning-800">Elan üçün ödəniş tələb olunur</span>
             </div>
-            <p className="text-sm text-yellow-700">
+            <p className="text-sm text-warning-700">
               Növbəti elan üçün {paymentStatus.price} AZN ödəniş tələb olunur.
               {paymentStatus.canPayFromBalance ? (
                 <span className="block mt-1">
@@ -173,7 +173,7 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
                   Elan yaratdıqda balansınızdan avtomatik ödəniləcək.
                 </span>
               ) : (
-                <span className="block mt-1 text-red-600">
+                <span className="block mt-1 text-error-600">
                   Balansınızda kifayət qədər vəsait yoxdur ({paymentStatus.currentBalance?.toFixed(2)} AZN).
                   Zəhmət olmasa balansınızı artırın.
                 </span>
@@ -217,7 +217,7 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
             {stats.nextFreeListingAt && !stats.canUseFreeNow && (
               <div className="col-span-2">
                 <span className="text-gray-500">Növbəti pulsuz elan:</span>
-                <span className="font-medium text-green-600 ml-2">
+                <span className="font-medium text-success-600 ml-2">
                   {formatDate(stats.nextFreeListingAt)}
                 </span>
               </div>

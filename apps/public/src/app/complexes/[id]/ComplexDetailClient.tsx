@@ -8,6 +8,7 @@ import { getResidentialComplex, getResidentialComplexListings, ResidentialComple
 import { ListingCard } from '@/shared/components/listings';
 import { ListingResponse } from '@/lib/apartments-shared';
 import { Select } from '@/design-system';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface ComplexDetailClientProps {
   initialComplex?: ResidentialComplex | null;
@@ -17,6 +18,7 @@ interface ComplexDetailClientProps {
 export function ComplexDetailClient({ initialComplex, initialListings = [] }: ComplexDetailClientProps) {
   const params = useParams();
   const id = params.id as string;
+  const { t } = useI18n();
 
   const [complex, setComplex] = useState<ResidentialComplex | null>(initialComplex ?? null);
   const [listings, setListings] = useState<ListingResponse[]>(initialListings);
@@ -81,23 +83,22 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
     
     // For plan items from apartmentTypes, use complex finishType
     if (planItem?.isFromApartmentType) {
-      if (finishType === 'qara_suvaq') return 'Qara suvaq';
-      if (finishType === 'fully_finished') return 'Tam təmirli';
-      if (finishType === 'raw') return 'Xam';
-      // Default for White Garden type complexes
-      return 'Ağ suvaq';
+      if (finishType === 'qara_suvaq') return t('complexDetail.finishBlackPlaster');
+      if (finishType === 'fully_finished') return t('complexDetail.finishFullyFinished');
+      if (finishType === 'raw') return t('complexDetail.finishRaw');
+      return t('complexDetail.finishWhitePlaster');
     }
     
     // For listings
-    if (renovationStatus === 'renovated') return 'Təmirli';
+    if (renovationStatus === 'renovated') return t('complexDetail.renovated');
     if (renovationStatus === 'not_renovated') {
-      if (finishType === 'qara_suvaq') return 'Qara suvaq';
-      return 'Ağ suvaq';
+      if (finishType === 'qara_suvaq') return t('complexDetail.finishBlackPlaster');
+      return t('complexDetail.finishWhitePlaster');
     }
     
-    if (finishType === 'rough' || finishType === 'qara_suvaq') return 'Qara suvaq';
-    if (finishType === 'fully_finished') return 'Tam təmirli';
-    return 'Ağ suvaq';
+    if (finishType === 'rough' || finishType === 'qara_suvaq') return t('complexDetail.finishBlackPlaster');
+    if (finishType === 'fully_finished') return t('complexDetail.finishFullyFinished');
+    return t('complexDetail.finishWhitePlaster');
   };
 
   const maskPhoneNumber = (phone: string) => {
@@ -124,7 +125,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
       <div className="min-h-screen bg-gray-50 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-900">Kompleks tapılmadı</h1>
+            <h1 className="text-2xl font-bold text-gray-900">{t('complexDetail.notFound')}</h1>
           </div>
         </div>
       </div>
@@ -260,7 +261,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
     <div className="min-h-screen bg-gray-50">
       {/* Preview Banner */}
       {isPreviewMode && (
-        <div className="bg-yellow-500 text-white">
+        <div className="bg-warning-500 text-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
             <div className="flex items-center justify-center gap-3">
               <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -268,7 +269,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
               <span className="font-medium">
-                Önizləmə rejimi - Bu səhifə hələ dərc olunmayıb və yalnız sizə görünür
+                {t('complexDetail.previewMode')}
               </span>
             </div>
           </div>
@@ -279,8 +280,8 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
         {/* Breadcrumb Navigation */}
         <nav className="mb-6">
           <div className="flex items-center gap-2 text-sm text-gray-600">
-            <Link href="/complexes" className="hover:text-blue-600">
-              Yaşayış kompleksləri
+            <Link href="/complexes" className="hover:text-primary-600">
+              {t('complexDetail.complexes')}
             </Link>
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -345,7 +346,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                     </div>
                   </>
                 ) : (
-                  <div className="flex items-center justify-center h-full bg-gradient-to-br from-blue-500 to-blue-600">
+                  <div className="flex items-center justify-center h-full bg-gradient-to-br from-primary-500 to-primary-600">
                     <svg className="w-16 h-16 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
@@ -366,7 +367,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                     </span>
                   </div>
                   <div className="flex items-center gap-4 text-white text-sm mb-4">
-                    <span>Elan sayı: {complex.listingCount || listings.length}</span>
+                    <span>{t('complexDetail.listingCount')}: {complex.listingCount || listings.length}</span>
                   </div>
                   <div className="flex gap-3">
                     <button
@@ -379,18 +380,18 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                           }
                         }
                       }}
-                      className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium"
+                      className="px-6 py-2 bg-success-600 text-white rounded-lg hover:bg-success-700 transition-colors font-medium"
                     >
-                      Əlaqə
+                      {t('complexDetail.contact')}
                     </button>
                     <button
                       onClick={() => {
                         const listingsSection = document.getElementById('listings-section');
                         listingsSection?.scrollIntoView({ behavior: 'smooth' });
                       }}
-                      className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                      className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
                     >
-                      Elanları göstər
+                      {t('complexDetail.showListings')}
                     </button>
                   </div>
                 </div>
@@ -404,7 +405,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                   key={index}
                   onClick={() => setSelectedImageIndex(index)}
                   className={`relative w-full h-[240px] bg-gray-100 rounded-lg overflow-hidden ${
-                    selectedImageIndex === index ? 'ring-2 ring-blue-500' : ''
+                    selectedImageIndex === index ? 'ring-2 ring-primary-500' : ''
                   }`}
                 >
                   <Image
@@ -468,9 +469,9 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                     {complex.totalApartments && <span>Mənzil sayı: {complex.totalApartments}</span>}
                   </div>
                   {complex.financing?.available && (
-                    <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                    <div className="mt-4 p-4 bg-primary-50 rounded-lg">
                       <div className="flex items-center gap-2 mb-2">
-                        <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                         </svg>
                         <p className="font-semibold text-gray-900">Daxili kredit</p>
@@ -495,43 +496,43 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                 <div className="p-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {complex.completionYear && (
-                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-blue-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
-                      <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Təhvil tarixi</div>
+                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-primary-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
+                      <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">{t('complexDetail.completionDate')}</div>
                       <div className="text-2xl font-bold text-gray-900">{complex.completionYear}</div>
                   </div>
                 )}
                 {complex.totalBuildings && (
-                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-blue-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
+                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-primary-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
                       <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Korpus sayı</div>
                       <div className="text-2xl font-bold text-gray-900">{complex.totalBuildings}</div>
                   </div>
                 )}
                 {complex.totalApartments && (
-                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-blue-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
+                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-primary-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
                       <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Mənzil sayı</div>
                       <div className="text-2xl font-bold text-gray-900">{complex.totalApartments}</div>
                   </div>
                 )}
                 {complex.elevatorsPerBlock && (
-                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-blue-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
+                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-primary-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
                       <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Hər blokda lift sayı</div>
                       <div className="text-2xl font-bold text-gray-900">{complex.elevatorsPerBlock}</div>
                   </div>
                 )}
                 {complex.totalFloors && (
-                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-blue-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
+                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-primary-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
                       <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Binada mərtəbələr</div>
                       <div className="text-2xl font-bold text-gray-900">{complex.totalFloors}</div>
                   </div>
                 )}
                 {complex.apartmentsPerFloor && (
-                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-blue-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
+                    <div className="p-5 border-2 border-gray-200 rounded-xl hover:border-primary-300 hover:shadow-md transition-all bg-gradient-to-br from-white to-gray-50">
                       <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Hər mərtəbədə mənzil sayı</div>
                       <div className="text-2xl font-bold text-gray-900">{complex.apartmentsPerFloor}</div>
                     </div>
                   )}
                 </div>
-                <button className="mt-6 text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-2 group">
+                <button className="mt-6 text-primary-600 hover:text-primary-700 font-semibold flex items-center gap-2 group">
                   Bütün parametrlər
                   <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -554,7 +555,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                           {complex.descriptionAz.length > 300 && (
                             <button
                               onClick={() => setShowFullDescription(true)}
-                              className="mt-2 text-blue-600 hover:text-blue-700 font-medium inline-flex items-center gap-1"
+                              className="mt-2 text-primary-600 hover:text-primary-700 font-medium inline-flex items-center gap-1"
                             >
                               Davamını oxu
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -626,7 +627,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                           {/* Collapse Button */}
                           <button
                             onClick={() => setShowFullDescription(false)}
-                            className="mt-4 text-blue-600 hover:text-blue-700 font-medium inline-flex items-center gap-1"
+                            className="mt-4 text-primary-600 hover:text-primary-700 font-medium inline-flex items-center gap-1"
                           >
                             Daha az göstər
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -643,7 +644,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
 
             {/* Location Map Section */}
             <div className="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
-              <div className="bg-gradient-to-r from-cyan-50 to-blue-50 px-6 py-5 border-b border-gray-200">
+              <div className="bg-gradient-to-r from-primary-50 to-primary-100 px-6 py-5 border-b border-gray-200">
                 <h2 className="text-2xl font-bold text-gray-900">Yerləşmə</h2>
                 <p className="text-sm text-gray-600 mt-1">Kompleksin yerləşdiyi ərazi</p>
               </div>
@@ -653,7 +654,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                   onClick={() => setMapView('map')}
                   className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all ${
                     mapView === 'map'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30'
+                      ? 'bg-primary-600 text-white shadow-md shadow-primary-500/30'
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
                 >
@@ -663,7 +664,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                   onClick={() => setMapView('satellite')}
                   className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all ${
                     mapView === 'satellite'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30'
+                      ? 'bg-primary-600 text-white shadow-md shadow-primary-500/30'
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
                 >
@@ -731,14 +732,14 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                 {complex.priceRangeMin && (
                   <div>
                     <div className="text-sm text-gray-600 mb-1">Qiymət</div>
-                    <div className="text-lg font-semibold text-blue-600">
+                    <div className="text-lg font-semibold text-primary-600">
                       {formatPrice(complex.priceRangeMin)} AZN-dən
                     </div>
                   </div>
                 )}
                 {complex.completionYear && (
         <div>
-                    <div className="text-sm text-gray-600 mb-1">Təhvil tarixi</div>
+                    <div className="text-sm text-gray-600 mb-1">{t('complexDetail.completionDate')}</div>
                     <div className="text-lg font-semibold text-gray-900">{complex.completionYear}</div>
                   </div>
                 )}
@@ -785,12 +786,12 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                       window.location.href = `tel:${complex.contactPhone}`;
                     }
                   }}
-                  className="w-full px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium flex items-center justify-center gap-2"
+                  className="w-full px-4 py-3 bg-success-600 text-white rounded-lg hover:bg-success-700 transition-colors font-medium flex items-center justify-center gap-2"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                   </svg>
-                  {showPhone ? complex.contactPhone : `Nömrəni göstər ${maskPhoneNumber(complex.contactPhone)}`}
+                  {showPhone ? complex.contactPhone : `${t('complexDetail.showPhoneMasked')} ${maskPhoneNumber(complex.contactPhone)}`}
                 </button>
               )}
             </div>
@@ -802,7 +803,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
             {/* Plans Table Section */}
             <div id="plans-section" className="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
-              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 px-6 py-5 border-b border-gray-200">
+              <div className="bg-gradient-to-r from-primary-50 to-primary-100 px-6 py-5 border-b border-gray-200">
                 <h2 className="text-2xl font-bold text-gray-900">Planlar</h2>
                 <p className="text-sm text-gray-600 mt-1">Mənzil planları və qiymətləri</p>
               </div>
@@ -817,7 +818,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                   }}
                   className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
                     planFilter === 'all'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30'
+                      ? 'bg-primary-600 text-white shadow-md shadow-primary-500/30'
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-sm'
                   }`}
                 >
@@ -836,7 +837,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                       }}
                       className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
                         planFilter === rooms.toString()
-                          ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30'
+                          ? 'bg-primary-600 text-white shadow-md shadow-primary-500/30'
                           : 'bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-sm'
                       }`}
                     >
@@ -878,13 +879,13 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                           return (
                             <tr 
                               key={plan.id} 
-                              className="hover:bg-blue-50/50 cursor-pointer transition-colors duration-150 group"
+                              className="hover:bg-primary-50/50 cursor-pointer transition-colors duration-150 group"
                               onClick={() => setSelectedPlan(plan)}
                             >
                               <td className="py-5 px-6">
                                 <div className="flex items-center gap-4">
                                   {plan.imageUrl ? (
-                                    <div className="relative overflow-hidden rounded-lg border-2 border-gray-200 group-hover:border-blue-300 transition-colors w-20 h-20">
+                                    <div className="relative overflow-hidden rounded-lg border-2 border-gray-200 group-hover:border-primary-300 transition-colors w-20 h-20">
                                       <Image
                                         src={plan.imageUrl}
                                         alt={`${complex.nameAz || complex.name}, mənzilin planı - ${plan.bedrooms} otaqlı, ${areaDisplay} m²`}
@@ -894,7 +895,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                                       />
                                     </div>
                                   ) : (
-                                    <div className="w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg border-2 border-gray-200 flex items-center justify-center group-hover:border-blue-300 transition-colors">
+                                    <div className="w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg border-2 border-gray-200 flex items-center justify-center group-hover:border-primary-300 transition-colors">
                                       <svg className="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                       </svg>
@@ -957,7 +958,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                           onClick={() => setPlanPage(page)}
                           className={`px-4 py-2 min-w-[40px] border rounded-lg font-medium transition-all ${
                             planPage === page
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/30'
+                              ? 'bg-primary-600 text-white border-primary-600 shadow-md shadow-primary-500/30'
                               : 'border-gray-300 hover:bg-gray-50 hover:border-gray-400'
                           }`}
                         >
@@ -994,7 +995,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                   <h2 className="text-2xl font-bold text-primary-900">
                     {complex.nameAz || complex.name} YK üzrə elanlar
                   </h2>
-                  <p className="text-sm text-gray-600 mt-1">Kompleksdəki aktiv elanlar</p>
+                  <p className="text-sm text-gray-600 mt-1">{t('complexDetail.activeListings')}</p>
                 </div>
                 <div className="flex items-center gap-4">
                   <span className="text-sm font-semibold text-gray-700 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
@@ -1007,8 +1008,8 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                       setListingPage(1);
                     }}
                     options={[
-                      { value: 'date', label: 'tarix üzrə' },
-                      { value: 'area_asc', label: 'sahə üzrə' },
+                      { value: 'date', label: t('complexDetail.sortByDate') },
+                      { value: 'area_asc', label: t('complexDetail.sortByArea') },
                       { value: 'price_asc', label: 'qiymət üzrə (ucuzdan bahaya)' },
                       { value: 'price_desc', label: 'qiymət üzrə (bahadan ucuza)' },
                     ]}
@@ -1025,7 +1026,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                   }}
                   className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
                     listingFilter === 'all'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30'
+                      ? 'bg-primary-600 text-white shadow-md shadow-primary-500/30'
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-sm'
                   }`}
                 >
@@ -1040,7 +1041,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                     }}
                     className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
                       listingFilter === rooms.toString()
-                        ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30'
+                        ? 'bg-primary-600 text-white shadow-md shadow-primary-500/30'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-sm'
                     }`}
                   >
@@ -1075,7 +1076,7 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                           onClick={() => setListingPage(page)}
                           className={`px-3 py-2 border rounded-lg ${
                             listingPage === page
-                              ? 'bg-blue-600 text-white border-blue-600'
+                              ? 'bg-primary-600 text-white border-primary-600'
                               : 'border-gray-300 hover:bg-gray-50'
                           }`}
                         >
@@ -1205,12 +1206,12 @@ export function ComplexDetailClient({ initialComplex, initialListings = [] }: Co
                         window.location.href = `tel:${complex.contactPhone}`;
                       }
                     }}
-                    className="w-full px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium flex items-center justify-center gap-2"
+                    className="w-full px-6 py-3 bg-success-600 text-white rounded-lg hover:bg-success-700 transition-colors font-medium flex items-center justify-center gap-2"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                     </svg>
-                    {showPhone ? complex.contactPhone : `Nömrəni göstər ${maskPhoneNumber(complex.contactPhone)}`}
+                    {showPhone ? complex.contactPhone : `${t('complexDetail.showPhoneMasked')} ${maskPhoneNumber(complex.contactPhone)}`}
                   </button>
                 )}
               </div>

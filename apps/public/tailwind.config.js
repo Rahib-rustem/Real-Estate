@@ -42,6 +42,7 @@ module.exports = {
         'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.01em', fontWeight: '500' }],
         'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
         'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+        'label-xs': ['10px', { lineHeight: '14px', letterSpacing: '0.02em', fontWeight: '500' }],
       },
 
       // Color system
@@ -230,6 +231,8 @@ module.exports = {
         'premium-hover': '0 12px 32px rgba(74, 144, 226, 0.35), 0 6px 12px rgba(74, 144, 226, 0.25)',
         'marked': '0 8px 24px rgba(155, 89, 182, 0.25), 0 4px 8px rgba(155, 89, 182, 0.15)',
         'marked-hover': '0 12px 32px rgba(155, 89, 182, 0.35), 0 6px 12px rgba(155, 89, 182, 0.25)',
+        // Sheet/modal bottom drawer
+        'sheet': '0 -4px 20px rgba(0, 0, 0, 0.15)',
         // Focus rings (accessibility)
         'focus': '0 0 0 3px rgba(59, 130, 246, 0.3)',
         'focus-error': '0 0 0 3px rgba(239, 68, 68, 0.3)',

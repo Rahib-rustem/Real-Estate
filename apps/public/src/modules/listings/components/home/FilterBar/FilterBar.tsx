@@ -5,6 +5,8 @@ import {
   PriceDropdown,
 } from '../../index';
 import type { FilterState } from '../../../types';
+import { Button } from '@/design-system';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface FilterBarProps {
   filter: FilterState;
@@ -47,6 +49,7 @@ export function FilterBar({
   viewMode = 'list',
   onViewModeChange,
 }: FilterBarProps) {
+  const { t } = useI18n();
   return (
     <div className="bg-white border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
@@ -97,9 +100,11 @@ export function FilterBar({
           />
           
           <div className="flex-1 min-w-[220px] flex flex-wrap gap-2 items-center">
-            <button
+            <Button
+              variant="outline"
+              size="lg"
               onClick={onLocationClick}
-              className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold text-left flex items-center justify-between w-full min-w-[220px]"
+              className="rounded-xl justify-between w-full min-w-[220px] text-left"
             >
               {/* Left side: Selected locations */}
               <div className="flex items-center flex-wrap gap-2 flex-1">
@@ -108,66 +113,66 @@ export function FilterBar({
                     {filter.district.split(', ').filter(Boolean).join(', ')}
                   </span>
                 ) : (
-                  <span className="text-sm text-gray-400">Rayon, metro, nişangah</span>
+                  <span className="text-sm text-gray-400">{t('filter.districtPlaceholder')}</span>
                 )}
               </div>
               
               {/* Right side: Selected city */}
               {filter.cities && filter.cities.length > 0 ? (
-                <span className="text-sm font-medium ml-auto" style={{ color: '#2563eb' }}>
+                <span className="text-body-sm font-medium ml-auto text-primary-600">
                   {filter.cities[0]}
                 </span>
-              ) : (
-                <span className="text-sm text-gray-400 ml-auto">İstənilən şəhər</span>
+                ) : (
+                  <span className="text-body-sm text-gray-400 ml-auto">{t('filter.anyCity')}</span>
               )}
-            </button>
+            </Button>
           </div>
           
-          <button
+          <Button
+            variant="outline"
+            size="lg"
             onClick={onFiltersClick}
-            className="group px-4 py-3 rounded-xl border-2 border-gray-200 bg-white font-semibold flex items-center gap-2 relative hover:border-primary-400 hover:bg-primary-50 transition-all duration-200 shadow-sm hover:shadow-md"
+            className="group rounded-xl border-2 hover:border-primary-400 hover:bg-primary-50 relative"
           >
             <svg className="w-5 h-5 text-primary-900 group-hover:text-primary-800 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
             </svg>
-            <span className="text-primary-900">Filtrlər</span>
+            <span className="text-primary-900">{t('filter.filters')}</span>
             {filterCount > 0 && (
-              <span className="absolute -top-2 -right-2 bg-gradient-to-br from-red-500 to-red-600 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow-lg ring-2 ring-white animate-pulse">
+              <span className="absolute -top-2 -right-2 bg-gradient-to-br from-error-500 to-error-600 text-white text-body-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow-lg ring-2 ring-white animate-pulse">
                 {filterCount}
               </span>
             )}
-          </button>
+          </Button>
           
           {onViewModeChange && (
-            <button
+            <Button
+              variant={viewMode === 'map' ? 'primary' : 'outline'}
+              size="lg"
               onClick={() => onViewModeChange(viewMode === 'list' ? 'map' : 'list')}
-              className={`px-4 py-3 rounded-xl font-semibold flex items-center gap-2 transition-all duration-200 ${
-                viewMode === 'map'
-                  ? 'bg-primary-900 text-white'
-                  : 'border-2 border-gray-200 bg-white text-gray-700 hover:border-primary-400 hover:bg-primary-50'
-              }`}
+              className={`rounded-xl ${viewMode === 'map' ? 'bg-primary-900 hover:bg-primary-800' : ''}`}
             >
               {viewMode === 'map' ? (
                 <>
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
                   </svg>
-                  <span className="hidden sm:inline">Siyahı</span>
+                  <span className="hidden sm:inline">{t('filter.listView')}</span>
                 </>
               ) : (
                 <>
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                   </svg>
-                  <span className="hidden sm:inline">Xəritədə</span>
+                  <span className="hidden sm:inline">{t('filter.mapView')}</span>
                 </>
               )}
-            </button>
+            </Button>
           )}
 
-          <button className="px-6 py-3 rounded-xl bg-primary-900 text-white font-semibold">
-            Axtar
-          </button>
+          <Button variant="primary" size="lg" className="rounded-xl bg-primary-900 hover:bg-primary-800">
+            {t('filter.search')}
+          </Button>
         </div>
       </div>
     </div>

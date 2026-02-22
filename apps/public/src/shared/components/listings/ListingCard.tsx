@@ -3,7 +3,9 @@
 import { useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { Button } from '@/design-system';
 import { ListingResponse, ListingType } from '@/lib/apartments-shared';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { useFavorites } from '@/shared/hooks/favorites';
 import { PromotionBadge } from './PromotionBadge';
 import { recordPromotionImpression, recordPromotionClick } from '@/shared/libs/api';
@@ -13,6 +15,7 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing }: ListingCardProps) {
+  const { t } = useI18n();
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorite = isFavorite(listing.id);
   const primaryMedia = listing.media?.find((m) => m.isPrimary) || listing.media?.[0];
@@ -70,8 +73,8 @@ export function ListingCard({ listing }: ListingCardProps) {
   const rentalPeriod =
     listing.listingType === ListingType.RENT && listing.propertyDetails?.rentalType
       ? listing.propertyDetails.rentalType === 'daily'
-        ? 'Günlük'
-        : 'Ay'
+        ? t('listings.daily')
+        : t('listings.rentalMonth')
       : null;
 
   // Check if this listing is from an agent who belongs to an agency
@@ -138,28 +141,29 @@ export function ListingCard({ listing }: ListingCardProps) {
           ) : (
             <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
               <svg
-                className="w-16 h-16"
+                className="w-16 h-16 text-gray-300"
                 fill="none"
-                stroke="#D1D5DB"
+                stroke="currentColor"
                 viewBox="0 0 24 24"
               >
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeWidth={1.5}
-                  stroke="#D1D5DB"
                   d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
                 />
               </svg>
             </div>
           )}
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={(e) => {
               e.preventDefault();
               toggleFavorite(listing);
             }}
-            className={`absolute top-2 left-2 p-1.5 sm:p-2 rounded-full bg-white/90 hover:bg-white shadow z-10 ${favorite ? 'text-red-400 sm:text-red-600' : 'text-gray-400 sm:text-gray-700'}`}
-            aria-label="Favoritə əlavə et"
+            aria-label={t('listingCard.addToFavorites')}
+            className={`absolute top-2 left-2 p-1.5 sm:p-2 rounded-full bg-white/90 hover:bg-white shadow z-10 min-w-0 h-auto ${favorite ? 'text-error-400 sm:text-error-600' : 'text-gray-400 sm:text-gray-700'}`}
           >
             <svg
               className="w-4 h-4 sm:w-5 sm:h-5"
@@ -174,7 +178,7 @@ export function ListingCard({ listing }: ListingCardProps) {
                 d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 21.682 4.318 12.682a4.5 4.5 0 010-6.364z"
               />
             </svg>
-          </button>
+          </Button>
           {/* Promotion Badges */}
           {isTopPlacement && <PromotionBadge type="top_placement" position="top-right" />}
           {isFeatured && !isTopPlacement && <PromotionBadge type="featured" position="top-right" />}
@@ -183,13 +187,13 @@ export function ListingCard({ listing }: ListingCardProps) {
           {/* Other Badges (Kompleks, Agentlik) - stacked below promotion badge if present; smaller on mobile */}
           <div className={`absolute ${(isTopPlacement || isFeatured || isHighlight) ? 'top-14' : 'top-2'} right-2 flex flex-col gap-0.5 sm:gap-1 z-10`}>
             {isFromComplex && (
-              <div className="bg-green-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded text-[10px] sm:text-xs font-medium">
-                Kompleks
+              <div className="bg-success-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-sm text-label-xs sm:text-body-xs font-medium">
+                {t('listingCard.complex')}
               </div>
             )}
             {isAgencyListing && !isFromComplex && (
-              <div className="bg-blue-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded text-[10px] sm:text-xs font-medium">
-                Agentlik
+              <div className="bg-primary-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-sm text-label-xs sm:text-body-xs font-medium">
+                {t('listingCard.agency')}
               </div>
             )}
           </div>
@@ -199,37 +203,37 @@ export function ListingCard({ listing }: ListingCardProps) {
         <div className="flex-1 flex flex-col min-h-0 p-3 sm:p-4">
           {/* Price - slightly reduced (mobile 14px → tablet 16px → desktop 18px) */}
           <div className="mb-1 sm:mb-1.5 flex-shrink-0">
-            <span className="text-sm sm:text-base md:text-lg font-bold text-gray-900">{formattedPrice}</span>
+            <span className="text-body-sm sm:text-body-md md:text-body-lg font-bold text-gray-900">{formattedPrice}</span>
             {rentalPeriod && (
-              <span className="text-[11px] sm:text-xs text-gray-600 ml-1">/{rentalPeriod}</span>
+              <span className="text-label-sm sm:text-body-xs text-gray-600 ml-1">/{rentalPeriod}</span>
             )}
           </div>
 
           {/* Address - mobile: single line + ... */}
-          <div className="text-[11px] sm:text-xs text-gray-900 mb-1 sm:mb-1.5 min-w-0 line-clamp-1 sm:line-clamp-none">
+          <div className="text-label-sm sm:text-body-xs text-gray-900 mb-1 sm:mb-1.5 min-w-0 line-clamp-1 sm:line-clamp-none">
             {listing.address?.city}
             {listing.address?.district && `, ${listing.address.district}`}
           </div>
 
           {/* Features - mobile: single line + ... */}
           {features.length > 0 && (
-            <div className="text-[11px] sm:text-xs text-gray-700 mb-1.5 sm:mb-2 min-w-0 line-clamp-1 sm:line-clamp-none">
+            <div className="text-label-sm sm:text-body-xs text-gray-700 mb-1.5 sm:mb-2 min-w-0 line-clamp-1 sm:line-clamp-none">
               {features.join(' • ')}
             </div>
           )}
 
           {/* Bottom Time: "Bakı, bugün 11:40" - push to bottom for equal height */}
           <div className="mt-auto pt-1.5 sm:pt-2 border-t border-gray-100 flex-shrink-0">
-            <span className="text-[10px] sm:text-[11px] text-gray-500">
+            <span className="text-label-xs sm:text-label-sm text-gray-500">
               {listing.address?.city}, {formatDate(new Date(listing.createdAt))}
             </span>
           </div>
 
           {/* Rejection Reason - Show if listing is rejected */}
           {listing.status === 'rejected' && listing.rejectionReason && (
-            <div className="mt-3 p-2 bg-red-50 border border-red-200 rounded text-xs">
-              <p className="font-medium text-red-800 mb-1">❌ Rədd edildi</p>
-              <p className="text-red-700">{listing.rejectionReason}</p>
+            <div className="mt-3 p-2 bg-error-50 border border-error-200 rounded-sm text-body-xs">
+              <p className="font-medium text-error-800 mb-1">❌ {t('listingCard.rejected')}</p>
+              <p className="text-error-700">{listing.rejectionReason}</p>
             </div>
           )}
         </div>

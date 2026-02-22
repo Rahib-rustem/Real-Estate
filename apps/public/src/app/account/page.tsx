@@ -106,6 +106,7 @@ export default function AccountPage() {
     const colors: Record<ListingStatus, string> = {
       draft: 'bg-gray-500',
       pending: 'bg-yellow-500',
+      payment_pending: 'bg-yellow-500',
       approved: 'bg-green-500',
       rejected: 'bg-red-500',
       published: 'bg-blue-500',

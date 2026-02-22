@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Select, Card, Alert, type SelectOption } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -325,8 +326,8 @@ export default function BusinessApplyPage() {
             </div>
 
             <p className="text-xs text-gray-500 text-center">
-              Müraciət göndərməklə siz <a href="/terms" className="text-blue-600 hover:underline">İstifadəçi razılaşması</a> və 
-              <a href="/privacy" className="text-blue-600 hover:underline"> Məxfilik siyasəti</a> ilə razılaşırsınız.
+              Müraciət göndərməklə siz <Link href="/terms" className="text-blue-600 hover:underline">İstifadəçi razılaşması</Link> və{' '}
+              <Link href="/privacy" className="text-blue-600 hover:underline">Məxfilik siyasəti</Link> ilə razılaşırsınız.
             </p>
           </form>
         </Card>

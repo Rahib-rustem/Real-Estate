@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { Button } from '@/design-system';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@/lib/apartments-shared';
 import { getListings, getCurrentUser } from '@/shared/libs/api';
 import { PromoteButton } from './PromoteButton';
@@ -77,6 +79,7 @@ const formatDate = (date: Date | string): string => {
 };
 
 export function ListingDetail({ listing }: ListingDetailProps) {
+  const { t } = useI18n();
   const [ownerListingCount, setOwnerListingCount] = useState<number | null>(null);
   const [showPhone, setShowPhone] = useState(false);
   const [loadingCounts, setLoadingCounts] = useState(true);
@@ -193,7 +196,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Breadcrumbs */}
-        <div className="text-sm text-gray-600 mb-4">
+        <div className="text-body-sm text-gray-600 mb-4">
           <span>{listingTypeText}</span>
           {categoryText && (
             <>
@@ -205,24 +208,24 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
         {/* Title and Actions */}
         <div className="flex items-start justify-between mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 flex-1">{title}</h1>
+          <h1 className="text-h2 font-bold text-gray-900 flex-1">{title}</h1>
           <div className="flex items-center gap-4 ml-4">
             {/* Show Promote Button if user owns this listing */}
             {isMyListing && currentListing.status === ListingStatus.PUBLISHED && (
               <PromoteButton listingId={currentListing.id} size="md" />
             )}
-            <button className="flex items-center gap-2 text-gray-600 hover:text-primary-600">
+            <Button variant="link" className="text-gray-600 hover:text-primary-600">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
               </svg>
-              <span className="text-sm">Seçilmişlərdə saxla</span>
-            </button>
-            <button className="flex items-center gap-2 text-gray-600 hover:text-primary-600">
+              <span className="text-body-sm">{t('listingDetail.saveToFavorites')}</span>
+            </Button>
+            <Button variant="link" className="text-gray-600 hover:text-primary-600">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
-            </svg>
-              <span className="text-sm">Şikayət et</span>
-          </button>
+              </svg>
+              <span className="text-body-sm">{t('listingDetail.report')}</span>
+            </Button>
         </div>
       </div>
 
@@ -282,12 +285,12 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       type="button"
                       className={`relative w-full aspect-square rounded-lg overflow-hidden border-2 ${
                         currentImageIndex === index
-                          ? 'border-blue-600 opacity-100'
+                          ? 'border-primary-600 opacity-100'
                           : 'border-transparent hover:opacity-75 opacity-70'
                       }`}
                     >
                       {media.url ? (
-                        <Image src={media.url} alt={`Şəkil ${index + 1}`} fill className="object-cover" sizes="80px" />
+                        <Image src={media.url} alt={`${t('listingDetail.imageAlt')} ${index + 1}`} fill className="object-cover" sizes="80px" />
                       ) : (
                         <div className="absolute inset-0 bg-gray-200" />
                       )}
@@ -295,7 +298,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   ))}
                   {images.length > 9 && (
                     <div className="relative w-full aspect-square rounded-lg overflow-hidden border-2 border-transparent bg-gray-200 flex items-center justify-center text-sm text-gray-600">
-                      +{images.length - 9} şəkil
+                      +{images.length - 9} {t('listingDetail.morePhotos')}
                     </div>
                   )}
                 </div>
@@ -304,8 +307,8 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
             {/* Stats */}
             <div className="bg-white rounded-lg shadow-sm p-4 flex items-center justify-between text-sm text-gray-600">
-              <span>Baxışların sayı: {currentListing.viewCount?.toLocaleString('az-AZ') || '0'}</span>
-              <span>Yeniləndi: {formatDate(currentListing.updatedAt)}</span>
+              <span>{t('listingDetail.viewCount')}: {currentListing.viewCount?.toLocaleString('az-AZ') || '0'}</span>
+              <span>{t('listingDetail.updated')}: {formatDate(currentListing.updatedAt)}</span>
             </div>
 
             {/* Property Details Table */}
@@ -313,14 +316,14 @@ export function ListingDetail({ listing }: ListingDetailProps) {
               <table className="w-full">
                 <tbody className="divide-y divide-gray-200">
                   <tr>
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900 w-1/3">Kateqoriya</td>
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900 w-1/3">{t('listingDetail.category')}</td>
                     <td className="px-6 py-4 text-sm text-gray-700">
                       {getCategoryName(currentListing.propertyCategory, (propertyDetails as any).commercialType)}
                     </td>
                   </tr>
                   {currentListing.propertyCategory === PropertyCategory.HOUSES && propertyDetails.landAreaSot && (
                     <tr>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Torpaq sahəsi</td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{t('listingDetail.landArea')}</td>
                       <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.landAreaSot} sot</td>
                     </tr>
                   )}
@@ -328,7 +331,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     currentListing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) && 
                     propertyDetails.floor && propertyDetails.totalFloors && (
                     <tr>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Mərtəbə</td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{t('listingDetail.floor')}</td>
                       <td className="px-6 py-4 text-sm text-gray-700">
                         {propertyDetails.floor} / {propertyDetails.totalFloors}
                       </td>
@@ -336,33 +339,33 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   )}
                   {propertyDetails.hasTitleDeed !== undefined && (
                     <tr>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Çıxarış</td>
-                      <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.hasTitleDeed ? 'var' : 'yoxdur'}</td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{t('listingDetail.titleDeed')}</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.hasTitleDeed ? t('listingDetail.hasYes') : t('listingDetail.hasNo')}</td>
                     </tr>
                   )}
                   {propertyDetails.area && (
                     <tr>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Sahə</td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{t('listingDetail.area')}</td>
                       <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.area} m²</td>
                     </tr>
                   )}
                   {propertyDetails.roomCount && (
                     <tr>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Otaq sayı</td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{t('listingDetail.roomCount')}</td>
                       <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.roomCount}</td>
                     </tr>
                   )}
                   {currentListing.listingType === ListingType.SALE && propertyDetails.hasMortgage !== undefined && (
                     <tr>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">İpoteka</td>
-                      <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.hasMortgage ? 'var' : 'yoxdur'}</td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{t('listingDetail.mortgage')}</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">{propertyDetails.hasMortgage ? t('listingDetail.hasYes') : t('listingDetail.hasNo')}</td>
                     </tr>
                   )}
                   {propertyDetails.renovationStatus && (
                     <tr>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">Təmir</td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{t('listingDetail.renovation')}</td>
                       <td className="px-6 py-4 text-sm text-gray-700">
-                        {propertyDetails.renovationStatus === 'renovated' ? 'var' : 'yoxdur'}
+                        {propertyDetails.renovationStatus === 'renovated' ? t('listingDetail.hasYes') : t('listingDetail.hasNo')}
                       </td>
                     </tr>
                   )}
@@ -373,7 +376,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
             {/* Description */}
             {currentListing.description && (
               <div className="bg-white rounded-lg shadow-sm p-6 md:p-8">
-                <h2 className="text-xl font-bold text-gray-900 mb-4">Təsvir</h2>
+                <h2 className="text-xl font-bold text-gray-900 mb-4">{t('listingDetail.description')}</h2>
               <div className="prose max-w-none text-gray-700 leading-relaxed">
                   <p className="whitespace-pre-wrap">{currentListing.description || propertyDetails.additionalInfo}</p>
                 </div>
@@ -412,13 +415,13 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                 {currentListing.address?.lat && currentListing.address?.lng ? (
                   <button
                     onClick={() => setShowMapModal(true)}
-                    className="text-sm text-blue-600 hover:text-blue-700 font-medium whitespace-nowrap ml-4 flex items-center gap-1"
+                    className="text-body-sm text-primary-600 hover:text-primary-700 font-medium whitespace-nowrap ml-4 flex items-center gap-1"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
-                    Xəritədə bax
+                    {t('map.viewOnMap')}
                   </button>
                 ) : (
                   <button
@@ -428,20 +431,20 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                         window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressStr)}`, '_blank');
                       }
                     }}
-                    className="text-sm text-blue-600 hover:text-blue-700 font-medium whitespace-nowrap ml-4"
+                    className="text-body-sm text-primary-600 hover:text-primary-700 font-medium whitespace-nowrap ml-4"
                   >
-                    Xəritədə bax
+                    {t('map.viewOnMap')}
                   </button>
                 )}
               </div>
               <div className="mt-3 flex gap-2 flex-wrap">
                 {currentListing.address?.city && (
-                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
+                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-body-xs rounded-full">
                     {currentListing.address.city}
                   </span>
                 )}
                 {currentListing.address?.district && currentListing.address.district !== currentListing.address?.city && (
-                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
+                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-body-xs rounded-full">
                     {currentListing.address.district}
                   </span>
                 )}
@@ -450,7 +453,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
             {/* Listing Number */}
             <div className="text-sm text-gray-500">
-              Elanın nömrəsi: {currentListing.id.slice(0, 7)}
+              {t('listingDetail.listingNumber')}: {currentListing.id.slice(0, 7)}
             </div>
           </div>
 
@@ -463,7 +466,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   <div className="text-3xl font-bold text-gray-900 mb-2">{formattedPrice}</div>
                   {currentListing.listingType === ListingType.RENT && propertyDetails.rentalType && (
                     <div className="text-sm text-gray-600">
-                      {propertyDetails.rentalType === 'daily' ? 'Günlük' : 'Aylıq'}
+                      {propertyDetails.rentalType === 'daily' ? t('listingDetail.daily') : t('listingDetail.monthly')}
                     </div>
                   )}
                   {currentListing.listingType === ListingType.SALE && propertyDetails.area && (
@@ -476,35 +479,35 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                 {/* Status Indicators */}
                 <div className="flex flex-wrap gap-2 mb-4">
                   {propertyDetails.hasTitleDeed && (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-50 text-green-700 text-sm rounded-full">
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-success-50 text-success-700 text-body-sm rounded-full">
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                       </svg>
-                      Çıxarış var
+                      {t('listingDetail.hasTitleDeed')}
                     </span>
                   )}
                   {currentListing.listingType === ListingType.SALE && propertyDetails.hasMortgage && (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 text-blue-700 text-sm rounded-full">
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-primary-50 text-primary-700 text-body-sm rounded-full">
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                       </svg>
-                      İpoteka var
+                      {t('listingDetail.hasMortgage')}
                     </span>
                   )}
                   {propertyDetails.renovationStatus === 'renovated' && (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-red-50 text-red-700 text-sm rounded-full">
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-success-50 text-success-700 text-body-sm rounded-full">
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" />
                   </svg>
-                      Təmirli
+                      {t('listingDetail.renovated')}
                     </span>
                   )}
                 </div>
 
                 {currentListing.listingType === ListingType.SALE && (
-                  <button className="w-full bg-red-600 text-white py-3 rounded-lg font-semibold hover:bg-red-700 transition-colors mb-3">
-                    İPOTEKA İLƏ AL
-                  </button>
+                  <Button variant="danger" fullWidth className="mb-3">
+                    {t('listingDetail.mortgageButton')}
+                  </Button>
                 )}
 
                 {/* Owner/Agent/Agency/Complex Info */}
@@ -529,17 +532,18 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       </div>
                       <div>
                         <div className="font-medium text-gray-900">
-                          {currentListing.residentialComplex?.nameAz || currentListing.residentialComplex?.name || 'Yaşayış kompleksi'}
+                          {currentListing.residentialComplex?.nameAz || currentListing.residentialComplex?.name || t('listingDetail.residentialComplex')}
                         </div>
-                        <div className="text-sm text-gray-600">Yaşayış kompleksi</div>
+                        <div className="text-sm text-gray-600">{t('listingDetail.residentialComplex')}</div>
                       </div>
                     </div>
-                    <Link
+                    <Button
                       href={`/complexes/${currentListing.residentialComplex?.id}`}
-                      className="inline-flex items-center justify-center w-full bg-blue-600 text-white py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                      variant="primary"
+                      fullWidth
                     >
-                      Yaşayış kompleksinə keç
-                    </Link>
+                      {t('listingDetail.goToComplex')}
+                    </Button>
                   </div>
                 ) : isOwnerListing ? (
                   // Owner Listing
@@ -555,17 +559,18 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                           {propertyDetails.contactName || 
                            (currentListing.owner?.profileData?.firstName 
                              ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
-                             : currentListing.owner?.mobileNumber || 'Sahib')}
+                             : currentListing.owner?.mobileNumber || t('listingDetail.ownerDefault'))}
                         </div>
-                        <div className="text-sm text-gray-600">Mülkiyyətçi</div>
+                        <div className="text-sm text-gray-600">{t('listingDetail.owner')}</div>
                       </div>
                     </div>
-                    <button
+                    <Button
+                      variant="success"
+                      fullWidth
                       onClick={() => setShowPhone(!showPhone)}
-                      className="w-full bg-green-600 text-white py-2 rounded-lg font-medium hover:bg-green-700 transition-colors"
                     >
-                      Nömrəni göstər
-                    </button>
+                      {t('listingDetail.showPhone')}
+                    </Button>
                     {showPhone && contactPhone && (
                       <div className="mt-2 text-center text-lg font-medium text-gray-900">
                         {contactPhone}
@@ -586,14 +591,14 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                             {propertyDetails.contactName || 
                              (currentListing.owner?.profileData?.firstName 
                                ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
-                               : currentListing.owner?.mobileNumber || 'Mülkiyyətçi')}
+                               : currentListing.owner?.mobileNumber || t('listingDetail.owner'))}
                           </div>
                         </div>
                         <Link
                           href={`/profile/${currentListing.ownerId}`}
-                          className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
+                          className="inline-block text-body-sm text-primary-600 hover:text-primary-700 underline"
                         >
-                          Mülkiyyətçinin digər elanlarını gör
+                          {t('listingDetail.seeOwnerListings')}
                         </Link>
                       </div>
                     )}
@@ -612,17 +617,18 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                           {propertyDetails.contactName || 
                            (currentListing.owner?.profileData?.firstName 
                              ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
-                             : 'Vasitəçi')}
+                             : t('listingDetail.agentDefault'))}
                         </div>
-                        <div className="text-sm text-gray-600">Vasitəçi (agent)</div>
+                        <div className="text-sm text-gray-600">{t('listingDetail.agent')}</div>
                       </div>
                     </div>
-                    <button
+                    <Button
+                      variant="success"
+                      fullWidth
                       onClick={() => setShowPhone(!showPhone)}
-                      className="w-full bg-green-600 text-white py-2 rounded-lg font-medium hover:bg-green-700 transition-colors"
                     >
-                      Nömrəni göstər
-                    </button>
+                      {t('listingDetail.showPhone')}
+                    </Button>
                     {showPhone && contactPhone && (
                       <div className="mt-2 text-center text-lg font-medium text-gray-900">
                         {contactPhone}
@@ -636,7 +642,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                         {currentListing.owner?.agencyLogoUrl && (
                           <Image
                             src={currentListing.owner.agencyLogoUrl}
-                            alt={currentListing.owner.agencyName || 'Agentlik'}
+                            alt={currentListing.owner.agencyName || t('listingDetail.agency')}
                             width={48}
                             height={48}
                             className="rounded-lg object-cover"
@@ -644,7 +650,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                         )}
                         <div>
                           <div className="font-bold text-gray-900 text-base">
-                            {currentListing.owner?.agencyName || 'Agentlik'}
+                            {currentListing.owner?.agencyName || t('listingDetail.agency')}
                           </div>
                 </div>
               </div>
@@ -679,16 +685,20 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
                       {/* Agency Link - Show link to agency page */}
                       {currentListing.owner?.agencyId && (
-                        <Link
+                        <Button
                           href={`/agencies/${currentListing.owner.agencyId}`}
-                          className="inline-flex items-center gap-2 mt-3 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                          variant="primary"
+                          size="sm"
+                          leftIcon={
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                          }
+                          className="mt-3"
                         >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                          </svg>
-                          Agentliyin digər elanlarını gör
-                        </Link>
+                          {t('listingDetail.seeAgencyListings')}
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -706,17 +716,18 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                           {propertyDetails.contactName || 
                            (currentListing.owner?.profileData?.firstName 
                              ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
-                             : 'Vasitəçi')}
+                             : t('listingDetail.agentDefault'))}
                         </div>
-                        <div className="text-sm text-gray-600">Vasitəçi (agent)</div>
+                        <div className="text-sm text-gray-600">{t('listingDetail.agent')}</div>
                       </div>
                     </div>
-                    <button
+                    <Button
+                      variant="success"
+                      fullWidth
                       onClick={() => setShowPhone(!showPhone)}
-                      className="w-full bg-green-600 text-white py-2 rounded-lg font-medium hover:bg-green-700 transition-colors"
                     >
-                      Nömrəni göstər
-                    </button>
+                      {t('listingDetail.showPhone')}
+                    </Button>
                     {showPhone && contactPhone && (
                       <div className="mt-2 text-center text-lg font-medium text-gray-900">
                         {contactPhone}
@@ -737,14 +748,14 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                             {propertyDetails.contactName || 
                              (currentListing.owner?.profileData?.firstName 
                                ? `${currentListing.owner.profileData.firstName} ${currentListing.owner?.profileData?.lastName || ''}`.trim()
-                               : currentListing.owner?.mobileNumber || 'Vasitəçi')}
+                               : currentListing.owner?.mobileNumber || t('listingDetail.agentDefault'))}
                           </div>
                         </div>
                         <Link
                           href={`/profile/${currentListing.ownerId}`}
-                          className="inline-block text-sm text-blue-600 hover:text-blue-700 underline"
+                          className="inline-block text-body-sm text-primary-600 hover:text-primary-700 underline"
                         >
-                          Vasitəçinin digər elanlarını gör
+                          {t('listingDetail.seeAgentListings')}
                         </Link>
                       </div>
                     )}
@@ -764,7 +775,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                         disabled={!isMyListing || currentListing.status !== ListingStatus.PUBLISHED}
                         className={`w-full flex items-center justify-between px-4 py-2 border rounded-lg transition-all ${
                           isMyListing && currentListing.status === ListingStatus.PUBLISHED
-                            ? 'border-yellow-300 bg-yellow-50 hover:bg-yellow-100 hover:border-yellow-400 cursor-pointer'
+                            ? 'border-warning-300 bg-warning-50 hover:bg-warning-100 hover:border-warning-400 cursor-pointer'
                             : 'border-gray-300 bg-gray-50 opacity-75 cursor-not-allowed'
                         }`}
                       >
@@ -808,7 +819,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                         disabled={!isMyListing || currentListing.status !== ListingStatus.PUBLISHED}
                         className={`w-full flex items-center justify-between px-4 py-2 border rounded-lg transition-all ${
                           isMyListing && currentListing.status === ListingStatus.PUBLISHED
-                            ? 'border-blue-300 bg-blue-50 hover:bg-blue-100 hover:border-blue-400 cursor-pointer'
+                            ? 'border-primary-300 bg-primary-50 hover:bg-primary-100 hover:border-primary-400 cursor-pointer'
                             : 'border-gray-300 bg-gray-50 opacity-75 cursor-not-allowed'
                         }`}
                       >

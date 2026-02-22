@@ -9,6 +9,9 @@ import {
   MediaUploadResponse,
   CompleteMediaUploadDto,
 } from '@/lib/apartments-shared';
+
+// Re-export types used by consumers
+export type { ListingResponse };
 import { requestCache } from './request-cache';
 
 // In browser use relative /api/v1 so Next.js rewrites proxy to backend (avoids CORS/preflight).
@@ -1982,8 +1985,8 @@ export async function bulkPurchasePromotions(
   return response.data;
 }
 
-// Scheduled promotion types
-export interface ScheduledPromotion extends Promotion {
+// Scheduled promotion types (extends Promotion with optional meta override)
+export interface ScheduledPromotion extends Omit<Promotion, 'meta'> {
   meta?: {
     budget?: number;
     impressions?: number;

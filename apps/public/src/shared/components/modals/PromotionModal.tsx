@@ -49,7 +49,7 @@ function PromotionModalInner({
         title: 'Elanı irəli çək',
         description:
           'Elan bütün və Yeni tikili almaq elanlarının axtarış nəticələrinin içində birinci yerə qalxacaq.',
-        accent: 'bg-yellow-50 border-yellow-200',
+        accent: 'bg-warning-50 border-warning-200',
         plans: [
           { id: 'highlight-1', label: '1 dəfə', price: 3 },
           { id: 'highlight-3', label: '3 dəfə (24 saatdan bir)', price: 6, oldPrice: 9 },
@@ -78,7 +78,7 @@ function PromotionModalInner({
         title: 'Premium Elan',
         description:
           'Elan əsas səhifədə göstəriləcək və xidmətin aktivlik müddətinin sonunadək orada qalacaq.',
-        accent: 'bg-blue-50 border-blue-200',
+        accent: 'bg-primary-50 border-primary-200',
         highlight: {
           before: '1 DƏFƏ İRƏLİ ÇƏK + VIP',
           now: 'HƏR GÜN İRƏLİ ÇƏK + VIP',
@@ -208,7 +208,7 @@ function PromotionModalInner({
           {/* Content */}
           <div className="px-6 py-4">
             {error && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+              <div className="mb-4 p-3 bg-error-50 border border-error-200 rounded-lg">
                 <p className="text-red-800 text-sm">{error}</p>
               </div>
             )}

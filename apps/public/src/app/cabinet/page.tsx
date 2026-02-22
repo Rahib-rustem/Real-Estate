@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type SetStateAction } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, getMyIndividualAgent, payForListing, getBusinessDashboard } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -183,7 +183,8 @@ export default function CabinetPage() {
   }, [searchParams]);
 
   // When user changes tab or filter, update URL so link is shareable and refresh keeps state
-  const setActiveTabWithUrl = (tab: CabinetTab) => {
+  const setActiveTabWithUrl = (value: SetStateAction<CabinetTab>) => {
+    const tab = typeof value === 'function' ? value(activeTab) : value;
     setActiveTab(tab);
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', tab);

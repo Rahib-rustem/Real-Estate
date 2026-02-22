@@ -185,7 +185,7 @@ export function ListingsTabView({
                   {listing.status === ListingStatus.PAYMENT_PENDING && onPayForListing && (
                     <Button
                       type="button"
-                      variant="default"
+                      variant="secondary"
                       onClick={() => handlePay(listing.id)}
                       disabled={!!payingId}
                       className="w-full"

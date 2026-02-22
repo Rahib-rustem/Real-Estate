@@ -1,4 +1,5 @@
 import { forwardRef, ButtonHTMLAttributes } from 'react';
+import Link from 'next/link';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/design-system/utils';
 
@@ -7,21 +8,28 @@ import { cn } from '@/design-system/utils';
  *
  * A fully accessible, responsive button component with multiple variants and sizes.
  * Supports loading states, icons, and follows WCAG 2.1 AA guidelines.
+ * Use Button for ALL clickable actions - never use raw <button> or styled <Link>.
  *
  * @example
  * // Primary button
  * <Button variant="primary" size="md">Submit</Button>
  *
  * @example
+ * // Button as link (navigation)
+ * <Button href="/create" variant="success" leftIcon={<PlusIcon />}>Yeni elan</Button>
+ *
+ * @example
  * // Button with loading state
  * <Button variant="primary" isLoading>Saving...</Button>
  *
  * @example
- * // Button with icon
- * <Button variant="secondary" leftIcon={<SearchIcon />}>Search</Button>
+ * // Icon-only button (ghost)
+ * <Button variant="ghost" size="md" aria-label="Favorites">
+ *   <HeartIcon />
+ * </Button>
  */
 
-const buttonVariants = cva(
+export const buttonVariants = cva(
   // Base styles applied to all buttons
   [
     'inline-flex items-center justify-center',
@@ -95,8 +103,13 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>,
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'href'>,
     VariantProps<typeof buttonVariants> {
+  /**
+   * When provided, renders as Next.js Link instead of button (for navigation).
+   */
+  href?: string;
+
   /**
    * Shows loading spinner and disables the button
    */
@@ -146,7 +159,7 @@ const LoadingSpinner = ({ className }: { className?: string }) => (
   </svg>
 );
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
+export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(
   (
     {
       className,
@@ -159,17 +172,36 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       children,
       disabled,
       type = 'button',
+      href,
       ...props
     },
     ref
   ) => {
     const isDisabled = disabled || isLoading;
+    const classes = cn(buttonVariants({ variant, size, fullWidth }), className);
+
+    // Render as Link when href is provided (navigation)
+    if (href && !isLoading) {
+      return (
+        <Link
+          href={href}
+          className={cn(classes, isDisabled && 'pointer-events-none opacity-50')}
+          aria-disabled={isDisabled}
+          ref={ref as React.Ref<HTMLAnchorElement>}
+          {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
+        >
+          {leftIcon && <span className="inline-flex shrink-0">{leftIcon}</span>}
+          {children && <span>{children}</span>}
+          {rightIcon && <span className="inline-flex shrink-0">{rightIcon}</span>}
+        </Link>
+      );
+    }
 
     return (
       <button
-        ref={ref}
+        ref={ref as React.Ref<HTMLButtonElement>}
         type={type}
-        className={cn(buttonVariants({ variant, size, fullWidth }), className)}
+        className={classes}
         disabled={isDisabled}
         aria-busy={isLoading}
         {...props}

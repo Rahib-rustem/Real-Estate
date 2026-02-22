@@ -16,5 +16,5 @@ export type { UploadFile, UseFileUploadOptions } from './hooks/useFileUpload';
 export type { FileUploadViewProps } from './views/FileUploadView';
 export type { SortableImageItemProps } from './components/SortableImageItem';
 export type { DropZoneProps } from './components/DropZone';
-export type { ValidationResult, FileValidationOptions } from './validation/fileValidation';
+export type { FileValidationResult, FileValidationOptions } from './validation/fileValidation';
 export type { UploadResult, UploadProgress } from './methods/uploadMethods';

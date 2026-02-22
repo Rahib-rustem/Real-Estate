@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { getAllAgencies, TopAgency } from '@/shared/libs/api';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 export default function AgenciesPage() {
+  const { t } = useI18n();
   const [agencies, setAgencies] = useState<TopAgency[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -43,7 +45,7 @@ export default function AgenciesPage() {
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-6">Agentliklər</h1>
+        <h1 className="text-3xl font-bold text-gray-900 mb-6">{t('agencies.title')}</h1>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {agencies.map((agency) => (
@@ -96,7 +98,7 @@ export default function AgenciesPage() {
                     d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
                   />
                 </svg>
-                <span>{agency.listingCount} təklif</span>
+                <span>{t('agencies.listingsCount').replace('{{count}}', String(agency.listingCount))}</span>
               </div>
 
               {/* Description (if available) */}
@@ -109,7 +111,7 @@ export default function AgenciesPage() {
               {/* View Button */}
               <div className="mt-4">
                 <div className="w-full py-2 px-4 bg-blue-50 text-blue-600 rounded-lg text-center text-sm font-semibold hover:bg-blue-100 transition-colors">
-                  Agentliyi gör
+                  {t('agencies.viewAgency')}
                 </div>
               </div>
             </Link>
@@ -118,7 +120,7 @@ export default function AgenciesPage() {
 
         {agencies.length === 0 && !loading && (
           <div className="text-center py-12">
-            <p className="text-gray-500">Heç bir agentlik tapılmadı</p>
+            <p className="text-gray-500">{t('agencies.noAgenciesFound')}</p>
           </div>
         )}
       </div>

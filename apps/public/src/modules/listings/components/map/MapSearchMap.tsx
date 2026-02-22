@@ -5,6 +5,15 @@ import { ListingResponse } from '@/lib/apartments-shared';
 import { loadGoogleMaps } from '@/shared/utils/googleMapsLoader';
 import { MapBounds } from '../../hooks/map';
 
+// Design system colors for map overlays (inline styles required by Google Maps API)
+const MAP_COLORS = {
+  primary: '#3B82F6',   // primary-500
+  primaryLink: '#2563EB', // primary-600
+  gray900: '#111827',
+  gray600: '#4B5563',
+  error: '#EF4444',     // error-500
+} as const;
+
 interface MapSearchMapProps {
   listings: ListingResponse[];
   hoveredListingId: string | null;
@@ -158,14 +167,14 @@ class PriceMarkerOverlay {
       const size = Math.min(24 + this.clusterCount * 2, 48);
       this.div.innerHTML = `<div style="
         width: ${size}px; height: ${size}px;
-        background: #3b82f6; color: white;
+        background: ${MAP_COLORS.primary}; color: white;
         border-radius: 50%; display: flex; align-items: center; justify-content: center;
         font-size: 12px; font-weight: 700;
         box-shadow: 0 2px 6px rgba(0,0,0,0.3);
         border: 2px solid white;
       ">${this.clusterCount}</div>`;
     } else {
-      const bg = this.isHighlighted ? '#e53e3e' : '#1a1a2e';
+      const bg = this.isHighlighted ? MAP_COLORS.error : MAP_COLORS.gray900;
       const scale = this.isHighlighted ? 'scale(1.15)' : 'scale(1)';
       const zIndex = this.isHighlighted ? '1000' : '100';
       this.div.style.zIndex = zIndex;
@@ -335,11 +344,11 @@ export function MapSearchMap({
     iw.setContent(`
       <div style="min-width:180px;font-family:system-ui,sans-serif;">
         ${imgHtml}
-        <div style="font-weight:700;font-size:14px;color:#1a1a2e;">${price}₼</div>
-        <div style="font-size:12px;color:#666;margin-top:2px;">
+        <div style="font-weight:700;font-size:14px;color:${MAP_COLORS.gray900};">${price}₼</div>
+        <div style="font-size:12px;color:${MAP_COLORS.gray600};margin-top:2px;">
           ${listing.address?.city || ''}${listing.address?.district ? `, ${listing.address.district}` : ''}
         </div>
-        <a href="/listings/${listing.id}" style="font-size:12px;color:#2563eb;text-decoration:none;margin-top:4px;display:inline-block;">
+        <a href="/listings/${listing.id}" style="font-size:12px;color:${MAP_COLORS.primaryLink};text-decoration:none;margin-top:4px;display:inline-block;">
           Ətraflı bax →
         </a>
       </div>
