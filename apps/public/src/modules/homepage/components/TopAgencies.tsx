@@ -23,7 +23,6 @@ function AgencyCard({ agency }: { agency: TopAgency }) {
             width={80}
             height={80}
             className="object-contain rounded-lg"
-            unoptimized
           />
         ) : (
           <div className="h-20 w-20 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">

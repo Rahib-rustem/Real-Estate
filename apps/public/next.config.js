@@ -64,6 +64,18 @@ const nextConfig = {
         hostname: 'bina.azstatic.com',
         pathname: '/**',
       },
+      // Google Cloud Storage - building/listing images (bd-az-01 bucket)
+      {
+        protocol: 'https',
+        hostname: 'storage.googleapis.com',
+        pathname: '/**',
+      },
+      // Mayak Residence - residential complex/product images
+      {
+        protocol: 'https',
+        hostname: 'admin.mayakresidence.az',
+        pathname: '/**',
+      },
     ],
   },
 

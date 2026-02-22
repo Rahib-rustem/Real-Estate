@@ -5,7 +5,7 @@ import { cn } from '@/design-system/utils';
 
 /**
  * OptimizedImage - Uses Next.js Image for LCP optimization and SEO
- * Supports external URLs via unoptimized when needed.
+ * Use unoptimized only for URLs from domains not in next.config images.remotePatterns.
  * Always provide meaningful alt text for accessibility and SEO.
  */
 interface OptimizedImageProps {
@@ -17,9 +17,10 @@ interface OptimizedImageProps {
   className?: string;
   sizes?: string;
   priority?: boolean;
-  /** Use unoptimized for external/dynamic URLs not in next.config remotePatterns */
+  /** Only set true for URLs from domains not in next.config images.remotePatterns */
   unoptimized?: boolean;
   objectFit?: 'cover' | 'contain' | 'fill' | 'none';
+  onError?: () => void;
 }
 
 export function OptimizedImage({
@@ -31,8 +32,9 @@ export function OptimizedImage({
   className,
   sizes,
   priority = false,
-  unoptimized = true,
+  unoptimized = false,
   objectFit = 'cover',
+  onError,
 }: OptimizedImageProps) {
   const imgClassName = cn(
     objectFit === 'cover' && 'object-cover',
@@ -52,6 +54,7 @@ export function OptimizedImage({
         sizes={sizes ?? '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw'}
         priority={priority}
         unoptimized={unoptimized}
+        onError={onError}
       />
     );
   }
@@ -66,6 +69,7 @@ export function OptimizedImage({
       sizes={sizes}
       priority={priority}
       unoptimized={unoptimized}
+      onError={onError}
     />
   );
 }

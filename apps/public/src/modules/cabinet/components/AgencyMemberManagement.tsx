@@ -14,6 +14,7 @@ import {
   type AgencyJoinRequest,
 } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
+import { OptimizedImage } from '@/shared/components/OptimizedImage';
 
 interface AgencyMemberManagementProps {
   agencyId: string;
@@ -234,12 +235,13 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
                   className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
+                    <div className="relative w-10 h-10 bg-gray-200 rounded-full overflow-hidden flex items-center justify-center">
                       {member.customer?.profileData?.avatarUrl ? (
-                        <img
+                        <OptimizedImage
                           src={member.customer.profileData.avatarUrl}
                           alt=""
-                          className="w-10 h-10 rounded-full object-cover"
+                          fill
+                          className="rounded-full object-cover"
                         />
                       ) : (
                         <svg className="w-5 h-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">

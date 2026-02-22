@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getCMSPageBySlug, CMSPage } from '@/shared/libs/api';
+import { OptimizedImage } from '@/shared/components/OptimizedImage';
 import type { Metadata } from 'next';
 import sanitizeHtml from 'sanitize-html';
 
@@ -183,11 +184,12 @@ export default async function CatchAllRoute({
                 <article className="bg-white rounded-lg shadow-sm p-8">
                   {/* Featured Image */}
                   {page.featuredImage && (
-                    <div className="mb-6">
-                      <img
+                    <div className="mb-6 relative w-full aspect-video">
+                      <OptimizedImage
                         src={page.featuredImage}
                         alt={page.title}
-                        className="w-full h-auto rounded-lg"
+                        fill
+                        className="rounded-lg object-cover"
                       />
                     </div>
                   )}

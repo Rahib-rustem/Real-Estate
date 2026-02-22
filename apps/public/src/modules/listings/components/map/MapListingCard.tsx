@@ -70,7 +70,6 @@ export function MapListingCard({
             fill
             className="object-cover"
             sizes="120px"
-            unoptimized
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">

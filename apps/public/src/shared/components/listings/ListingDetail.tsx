@@ -242,7 +242,6 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                     fill
                     className="object-cover"
                     priority
-                    unoptimized
                   />
                   {images.length > 1 && (
                     <>

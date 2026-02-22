@@ -37,7 +37,6 @@ export function ActivePromotionCard({ promotion, onRenew }: ActivePromotionCardP
               alt={promotion.listing.title || 'Elan'}
               fill
               className="object-cover"
-              unoptimized
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-gray-400">

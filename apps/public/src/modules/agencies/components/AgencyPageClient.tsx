@@ -39,7 +39,6 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
             fill
             className="object-cover"
             priority
-            unoptimized
           />
           {/* Logo overlay on banner */}
           {agency.logoUrl && (
@@ -75,7 +74,6 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
                         width={80}
                         height={80}
                         className="w-full h-full object-contain p-2"
-                        unoptimized
                       />
                     </div>
                   ) : (

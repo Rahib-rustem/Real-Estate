@@ -1,6 +1,7 @@
 import { forwardRef, HTMLAttributes, useState } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/design-system/utils';
+import { OptimizedImage } from '@/shared/components/OptimizedImage';
 
 /**
  * Avatar Component
@@ -27,8 +28,7 @@ import { cn } from '@/design-system/utils';
 
 const avatarVariants = cva(
   [
-    'relative inline-flex items-center justify-center',
-    'overflow-hidden rounded-full',
+    'relative inline-flex items-center justify-center overflow-hidden rounded-full',
     'bg-gray-200 text-gray-600',
     'font-medium select-none',
     'ring-2 ring-white',
@@ -122,11 +122,12 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
         className={cn(avatarVariants({ size, variant }), className)}
         {...props}
       >
-        {!showFallback ? (
-          <img
+        {!showFallback && src ? (
+          <OptimizedImage
             src={src}
             alt={alt || 'Avatar'}
-            className="w-full h-full object-cover"
+            fill
+            className="object-cover"
             onError={() => setImageError(true)}
           />
         ) : fallback ? (

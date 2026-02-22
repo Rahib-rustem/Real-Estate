@@ -106,7 +106,6 @@ export function OwnerProfile({ owner, listings, displayName }: OwnerProfileProps
             alt={displayName || t('cabinet.agencyBanner')}
             fill
             className="object-cover"
-            unoptimized
           />
           <div className="absolute inset-0 bg-black opacity-30" />
         </div>
@@ -125,7 +124,6 @@ export function OwnerProfile({ owner, listings, displayName }: OwnerProfileProps
                   width={isAgent ? 96 : 128}
                   height={isAgent ? 96 : 128}
                   className={`${isAgent ? 'w-24 h-24' : 'w-32 h-32'} rounded-full object-cover border-4 border-white shadow-md mx-auto md:mx-0`}
-                  unoptimized
                 />
               ) : (
                 <div className={`${isAgent ? 'w-24 h-24' : 'w-32 h-32'} bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center ${isAgent ? 'text-3xl' : 'text-4xl'} font-bold text-white border-4 border-white shadow-md mx-auto md:mx-0`}>

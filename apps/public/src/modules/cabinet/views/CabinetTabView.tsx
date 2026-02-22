@@ -141,7 +141,6 @@ export function CabinetTabView({
                               width={40}
                               height={40}
                               className="rounded-lg object-cover"
-                              unoptimized
                             />
                           )}
                           <div className="font-bold text-gray-900 text-lg">{request.agency?.name}</div>
@@ -213,7 +212,6 @@ export function CabinetTabView({
                         width={48}
                         height={48}
                         className="rounded-lg object-cover"
-                        unoptimized
                       />
                     )}
                     <div>

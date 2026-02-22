@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { getMyListings, getCurrentUser, isLoggedIn } from '@/shared/libs/api';
 import { ListingResponse, ListingStatus, PropertyCategory } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
+import { OptimizedImage } from '@/shared/components/OptimizedImage';
 import { Skeleton } from '@/design-system';
 import { Container } from '@/design-system/layouts';
 
@@ -129,17 +130,19 @@ export default function AccountPage() {
         {/* Agency Banner (if agent) */}
         {user.userType === 'agent' && user.agencyBannerUrl && (
           <div className="mb-6 relative h-64 rounded-2xl overflow-hidden shadow-lg">
-            <img
+            <OptimizedImage
               src={user.agencyBannerUrl}
               alt={user.agencyName || 'Agentlik bannerı'}
-              className="w-full h-full object-cover"
+              fill
+              className="object-cover"
             />
             {user.agencyLogoUrl && (
-              <div className="absolute top-4 right-4 bg-white/90 p-3 rounded-lg shadow-lg">
-                <img
+              <div className="absolute top-4 right-4 bg-white/90 p-3 rounded-lg shadow-lg w-16 h-16">
+                <OptimizedImage
                   src={user.agencyLogoUrl}
                   alt={user.agencyName || 'Agentlik loqosu'}
-                  className="h-16 w-16 object-contain"
+                  fill
+                  objectFit="contain"
                 />
               </div>
             )}
@@ -151,12 +154,14 @@ export default function AccountPage() {
           <div className="flex flex-col md:flex-row gap-6">
             {/* Left Side - Logo and Stats */}
             <div className="flex-shrink-0">
-              <div className="w-24 h-24 bg-black rounded-lg flex items-center justify-center mb-4 shadow-md">
+              <div className="relative w-24 h-24 bg-black rounded-lg flex items-center justify-center mb-4 shadow-md overflow-hidden">
                 {user.agencyLogoUrl || user.profileData?.avatarUrl ? (
-                  <img
+                  <OptimizedImage
                     src={user.agencyLogoUrl || user.profileData?.avatarUrl}
                     alt={user.agencyName || user.mobileNumber}
-                    className="w-full h-full object-contain p-2"
+                    fill
+                    objectFit="contain"
+                    className="p-2"
                   />
                 ) : (
                   <span className="text-white text-2xl font-bold">

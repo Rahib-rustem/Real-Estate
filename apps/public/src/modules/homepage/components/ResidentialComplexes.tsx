@@ -29,7 +29,6 @@ function ComplexCard({ complex }: { complex: ResidentialComplex }) {
               alt={complex.nameAz || complex.name}
               fill
               className="object-cover"
-              unoptimized
             />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-gray-400 to-gray-500">

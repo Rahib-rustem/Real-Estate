@@ -321,7 +321,6 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                               alt={listing.title}
                               fill
                               className="object-cover"
-                              unoptimized
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-gray-400">
