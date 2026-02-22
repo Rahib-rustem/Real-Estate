@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { FilterState } from '../../types';
+import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
+import { filterDropdownTrigger, filterDropdownPanel } from './filterDesignTokens';
 
 interface PriceDropdownProps {
   filter: FilterState;
@@ -72,10 +74,12 @@ export const PriceDropdown = ({
           setShowPrice(!showPrice);
           setShowRooms(false);
         }}
-        className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold flex items-center gap-2"
+        className={filterDropdownTrigger}
       >
-        Qiymət, ₼
-        <span className="text-gray-500">⌄</span>
+        <span className="truncate">Qiymət, ₼</span>
+        <span className={`ml-2 flex-shrink-0 text-gray-500 transition-transform duration-200 ${showPrice ? 'rotate-180' : ''}`}>
+          <ChevronDownIcon />
+        </span>
       </button>
       {showPrice && (
         <>
@@ -84,7 +88,7 @@ export const PriceDropdown = ({
             onClick={handleClose}
           />
           <div 
-            className="absolute mt-2 bg-white shadow-lg rounded-2xl border border-gray-100 p-3 z-[120]"
+            className={`${filterDropdownPanel} p-3 left-0 w-[200px]`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex gap-2">

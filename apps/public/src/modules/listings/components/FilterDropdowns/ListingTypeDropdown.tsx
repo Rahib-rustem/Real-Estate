@@ -1,6 +1,8 @@
 'use client';
 
 import { FilterState } from '../../types';
+import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
+import { filterDropdownTrigger, filterDropdownPanel } from './filterDesignTokens';
 
 interface ListingTypeDropdownProps {
   filter: FilterState;
@@ -36,10 +38,12 @@ export const ListingTypeDropdown = ({
           setShowRooms(false);
           setShowPrice(false);
         }}
-        className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold flex items-center gap-2"
+        className={filterDropdownTrigger}
       >
-        {filter.listingType === 'sale' ? 'Alış' : 'Kirayə'}
-        <span className={`text-gray-500 transition-transform ${showListingType ? 'rotate-180' : ''}`}>⌄</span>
+        <span className="truncate">{filter.listingType === 'sale' ? 'Alış' : 'Kirayə'}</span>
+        <span className={`ml-2 flex-shrink-0 text-gray-500 transition-transform duration-200 ${showListingType ? 'rotate-180' : ''}`}>
+          <ChevronDownIcon />
+        </span>
       </button>
       {showListingType && (
         <>
@@ -47,9 +51,9 @@ export const ListingTypeDropdown = ({
             className="fixed inset-0 z-[115]"
             onClick={() => setShowListingType(false)}
           />
-          <div className="absolute mt-2 bg-white shadow-lg rounded-xl border border-gray-100 w-40 z-[120]">
+          <div className={`${filterDropdownPanel} w-[140px]`}>
             <button
-              className={`w-full text-left px-4 py-3 hover:bg-gray-50 ${filter.listingType === 'sale' ? 'text-primary-900 font-semibold' : ''}`}
+              className={`w-full text-left px-4 py-2.5 text-body-sm transition-colors ${filter.listingType === 'sale' ? 'text-primary-600 font-semibold bg-primary-50' : 'text-gray-700 hover:bg-gray-50'}`}
               onClick={() => {
                 const newFilter = { ...filter, listingType: 'sale' as const };
                 setFilter(() => newFilter);
@@ -61,7 +65,7 @@ export const ListingTypeDropdown = ({
               Alış
             </button>
             <button
-              className={`w-full text-left px-4 py-3 hover:bg-gray-50 ${filter.listingType === 'rent' ? 'text-primary-900 font-semibold' : ''}`}
+              className={`w-full text-left px-4 py-2.5 text-body-sm transition-colors ${filter.listingType === 'rent' ? 'text-primary-600 font-semibold bg-primary-50' : 'text-gray-700 hover:bg-gray-50'}`}
               onClick={() => {
                 const newFilter = { ...filter, listingType: 'rent' as const };
                 setFilter(() => newFilter);

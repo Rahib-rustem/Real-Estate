@@ -249,17 +249,17 @@ export const AdvancedFilters = ({
                   }
                 }}
               >
-                <div className="flex items-center flex-wrap gap-2 flex-1">
+                <div className="flex items-center gap-2 flex-1 min-w-0 flex-nowrap overflow-hidden">
                   {(() => {
                     const locationNames = filter.district ? filter.district.split(', ').filter(Boolean) : [];
                     
                     // If no locations selected, show default text
                     if (locationNames.length === 0) {
-                      return <span className="text-gray-400">Rayon, metro, nişangah</span>;
+                      return <span className="text-gray-400 truncate min-w-0">Rayon, metro, nişangah</span>;
                     }
                     
                     // Show selected locations (districts, townships, metro, landmarks)
-                    return <span className="text-gray-700">{locationNames.join(', ')}</span>;
+                    return <span className="text-gray-700 truncate min-w-0">{locationNames.join(', ')}</span>;
                   })()}
                 </div>
                 {(() => {
@@ -267,7 +267,7 @@ export const AdvancedFilters = ({
                   
                   // If no city selected, show "İstənilən şəhər" on right
                   if (cityNames.length === 0) {
-                    return <span className="text-gray-400 ml-auto">İstənilən şəhər</span>;
+                    return <span className="text-gray-400 ml-auto shrink-0 truncate max-w-[100px]">İstənilən şəhər</span>;
                   }
                   
                   // Show selected city name on right (not clickable - entire div is clickable)
@@ -281,12 +281,12 @@ export const AdvancedFilters = ({
                   });
                   
                   if (bakuCities.length > 0) {
-                    return <span className="text-primary-600 font-medium ml-auto">{bakuCities[0]}</span>;
+                    return <span className="text-primary-600 font-medium ml-auto shrink-0 truncate max-w-[120px]">{bakuCities[0]}</span>;
                   }
                   if (nonBakuCities.length > 0) {
-                    return <span className="text-gray-700 ml-auto">{nonBakuCities.join(', ')}</span>;
+                    return <span className="text-gray-700 ml-auto shrink-0 truncate max-w-[120px]">{nonBakuCities.join(', ')}</span>;
                   }
-                  return <span className="text-gray-400 ml-auto">İstənilən şəhər</span>;
+                  return <span className="text-gray-400 ml-auto shrink-0 truncate max-w-[100px]">İstənilən şəhər</span>;
                 })()}
               </div>
             </div>

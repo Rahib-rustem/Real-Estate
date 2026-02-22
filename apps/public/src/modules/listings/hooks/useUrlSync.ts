@@ -23,14 +23,14 @@ export const useUrlSync = (
   const isUpdatingFromFilterRef = useRef(false);
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Read ?view=map on mount
+  // Sync viewMode from URL. Use window.location.search to avoid race with replaceState (Next.js searchParams may lag)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('view') === 'map' && setViewMode) {
-      setViewMode('map');
-    }
-  }, []);
+    if (!setViewMode) return;
+    const view = typeof window !== 'undefined' 
+      ? new URLSearchParams(window.location.search).get('view')
+      : (searchParams?.get('view') ?? null);
+    setViewMode(view === 'map' ? 'map' : 'list');
+  }, [searchParams?.toString(), setViewMode]);
 
   // Sync ?view=map to URL when viewMode changes
   useEffect(() => {
@@ -118,7 +118,12 @@ export const useUrlSync = (
   // Function to update URL immediately when filters change
   const updateUrl = useCallback((newFilter: FilterState, newListingTypeFilter: 'sale' | 'rent' | null, skipNavigation = false) => {
     const { pathname: newPathname, query } = buildPathname(newFilter, newListingTypeFilter, metroStations, landmarks);
-    const newPath = query ? `${newPathname}${query}` : newPathname;
+    let newPath = query ? `${newPathname}${query}` : newPathname;
+    // Preserve view=map when in map mode
+    if (viewMode === 'map') {
+      const sep = newPath.includes('?') ? '&' : '?';
+      newPath = `${newPath}${sep}view=map`;
+    }
     const currentPath = pathname + (typeof window !== 'undefined' ? window.location.search : '');
 
     // Only update URL if pathname actually changed
@@ -137,7 +142,7 @@ export const useUrlSync = (
         router.push(newPath);
       }
     }
-  }, [router, pathname, metroStations, landmarks]);
+  }, [router, pathname, metroStations, landmarks, viewMode]);
 
   // Track if we're just closing the modal (to use replaceState instead of push)
   const isClosingModalRef = useRef(false);

@@ -14,7 +14,7 @@ export function LanguageSwitcher() {
   };
 
   return (
-    <div className="relative inline-block">
+    <div className="relative">
       <Select
         value={language}
         onChange={(e) => setLanguage(e.target.value as Language)}
@@ -23,7 +23,9 @@ export function LanguageSwitcher() {
           label: languageNames[lang],
         }))}
         aria-label={t('language.selectLanguage')}
-        containerClassName="min-w-[80px]"
+        containerClassName="min-w-[72px]"
+        size="sm"
+        className="h-9 px-3 text-body-sm font-medium border-gray-200 bg-gray-50/50 hover:bg-gray-50 focus:ring-2 focus:ring-primary-500/20"
       />
     </div>
   );

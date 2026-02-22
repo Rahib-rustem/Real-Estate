@@ -1,7 +1,9 @@
 'use client';
 
 import { PropertyCategory } from '@/lib/apartments-shared';
+import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
 import { FilterState } from '../../types';
+import { filterDropdownTrigger, filterDropdownPanel } from './filterDesignTokens';
 import { PROPERTY_CATEGORY_OPTIONS } from '../../constants';
 
 interface CategoryDropdownProps {
@@ -51,10 +53,12 @@ export const CategoryDropdown = ({
           setShowRooms(false);
           setShowPrice(false);
         }}
-        className="px-4 py-3 rounded-xl border border-gray-200 bg-white font-semibold flex items-center gap-2"
+        className={filterDropdownTrigger}
       >
-        {getCategoryLabel()}
-        <span className={`text-gray-500 transition-transform ${showCategory ? 'rotate-180' : ''}`}>⌄</span>
+        <span className="truncate">{getCategoryLabel()}</span>
+        <span className={`ml-2 flex-shrink-0 text-gray-500 transition-transform duration-200 ${showCategory ? 'rotate-180' : ''}`}>
+          <ChevronDownIcon />
+        </span>
       </button>
       {showCategory && (
         <>
@@ -62,7 +66,7 @@ export const CategoryDropdown = ({
             className="fixed inset-0 z-[115]"
             onClick={() => setShowCategory(false)}
           />
-          <div className="absolute mt-2 bg-white shadow-lg rounded-2xl border border-gray-100 w-64 z-[120] p-3">
+          <div className={`${filterDropdownPanel} w-64 left-0 p-3`}>
             {PROPERTY_CATEGORY_OPTIONS.map((item) => {
               // Check if this option is selected
               // bina.az style: Mənzil is main, Yeni tikili and Köhnə tikili are sub-items

@@ -2,35 +2,42 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { isLoggedIn, getCurrentUser, logout } from '@/shared/libs/api';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button } from '@/design-system';
+import {
+  Dropdown,
+  DropdownTrigger,
+  DropdownMenu,
+  DropdownItem,
+  DropdownLinkItem,
+  DropdownDivider,
+} from '@/design-system';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { NotificationBell } from './NotificationBell';
+import {
+  PlusIcon,
+  HeartIcon,
+  UserIcon,
+  BuildingIcon,
+  MenuIcon,
+  CloseIcon,
+} from './HeaderIcons';
 
-const PlusIcon = () => (
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-  </svg>
-);
-const HeartIcon = () => (
-  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 21.682 4.318 12.682a4.5 4.5 0 010-6.364z" />
-  </svg>
-);
-const UserIcon = () => (
-  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-  </svg>
-);
+const navLinks = [
+  { href: '/', labelKey: 'nav.sale' },
+  { href: '/baki/kiraye/menziller', labelKey: 'nav.rent' },
+  { href: '/complexes', labelKey: 'nav.newConstruction' },
+] as const;
 
 export function Header() {
   const router = useRouter();
+  const pathname = usePathname();
   const { t } = useI18n();
   const [loggedIn, setLoggedIn] = useState(false);
   const [user, setUser] = useState<any>(null);
-  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const checkAuthStatus = () => {
     setLoggedIn(isLoggedIn());
@@ -38,67 +45,84 @@ export function Header() {
   };
 
   useEffect(() => {
-    // Check login status on mount
     checkAuthStatus();
-
-    // Listen for storage changes (when user logs in/out in other tabs or components)
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'authToken' || e.key === 'user') {
-        checkAuthStatus();
-      }
+      if (e.key === 'authToken' || e.key === 'user') checkAuthStatus();
     };
-
-    // Listen for custom auth events (for same-tab updates)
-    const handleAuthChange = () => {
-      checkAuthStatus();
-    };
-
+    const handleAuthChange = () => checkAuthStatus();
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('authStateChanged', handleAuthChange);
-
     return () => {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('authStateChanged', handleAuthChange);
     };
   }, []);
 
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
+
   const handleLogout = () => {
     logout();
     setLoggedIn(false);
     setUser(null);
-    setShowUserMenu(false);
     router.push('/');
   };
 
+  const isActive = (href: string) => {
+    if (href === '/') return pathname === '/';
+    return pathname.startsWith(href);
+  };
+
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm">
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-sm border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Link href="/" className="flex items-center space-x-2 flex-shrink-0">
-            <div className="w-10 h-10 bg-gray-900 rounded-lg flex items-center justify-center">
-              <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
+          <Link
+            href="/"
+            className="flex items-center gap-3 flex-shrink-0 group"
+            aria-label="Ana səhifə"
+          >
+            <div className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center shadow-sm group-hover:bg-primary-700 transition-colors text-white">
+              <BuildingIcon />
+              <span className="sr-only">Logo</span>
             </div>
-            <span className="text-h3 font-bold text-gray-900">Daşınmaz Əmlak</span>
+            <span className="text-h3 font-semibold text-gray-900 hidden sm:block">
+              Daşınmaz Əmlak
+            </span>
           </Link>
 
-          {/* Navigation */}
-          <nav className="hidden md:flex items-center space-x-6">
-            <Link href="/" className="text-primary-900 hover:text-primary-700 font-medium transition-colors">
-              {t('nav.sale')}
-            </Link>
-            <Link href="/" className="text-primary-600 hover:text-primary-700 font-medium transition-colors">
-              {t('nav.rent')}
-            </Link>
-            <Link href="/" className="text-primary-600 hover:text-primary-700 font-medium transition-colors">
-              {t('nav.newConstruction')}
-            </Link>
+          {/* Desktop Navigation */}
+          <nav className="hidden md:flex items-center gap-1" aria-label="Əsas menyu">
+            {navLinks.map(({ href, labelKey }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`px-4 py-2 rounded-lg text-body-md font-medium transition-colors ${
+                  isActive(href)
+                    ? 'text-primary-600 bg-primary-50'
+                    : 'text-gray-600 hover:text-primary-600 hover:bg-gray-50'
+                }`}
+              >
+                {t(labelKey)}
+              </Link>
+            ))}
           </nav>
 
           {/* Actions */}
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center gap-2">
             <LanguageSwitcher />
             <Button
               href="/favorites"
@@ -106,11 +130,11 @@ export function Header() {
               size="md"
               aria-label={t('favorites.ariaLabel')}
               title={t('favorites.ariaLabel')}
+              className="text-gray-600 hover:text-primary-600"
             >
               <HeartIcon />
             </Button>
 
-            {/* Notification Bell - Only show when logged in */}
             {loggedIn && <NotificationBell />}
 
             <Button
@@ -118,81 +142,123 @@ export function Header() {
               variant="success"
               size="md"
               leftIcon={<PlusIcon />}
+              aria-label={t('listings.createListing') || 'Yeni elan'}
+              className="font-semibold shadow-sm"
             >
-              {t('listings.createListing') || 'Yeni elan'}
+              <span className="hidden sm:inline">{t('listings.createListing') || 'Yeni elan'}</span>
             </Button>
 
-            {/* User Menu or Login Link */}
             {loggedIn ? (
-              <div className="relative z-[110]">
-                <Button
-                  variant="ghost"
-                  size="md"
-                  onClick={() => setShowUserMenu(!showUserMenu)}
-                  aria-label="User menu"
-                  className="relative z-[110]"
-                >
-                  <UserIcon />
-                </Button>
-
-                {/* Dropdown Menu */}
-                {showUserMenu && (
-                  <>
-                    {/* Backdrop */}
-                    <div
-                      className="fixed inset-0 z-[100]"
-                      onClick={() => setShowUserMenu(false)}
-                    />
-
-                    {/* Menu */}
-                    <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-[110]">
-                      {/* User Info */}
-                      <div className="px-4 py-3 border-b border-gray-100">
-                        <p className="text-body-sm font-semibold text-primary-900">
-                          {user?.profileData?.firstName && user?.profileData?.lastName
-                            ? `${user.profileData.firstName} ${user.profileData.lastName}`
-                            : user?.mobileNumber}
-                        </p>
-                        <p className="text-body-xs text-primary-600 mt-1">{user?.mobileNumber}</p>
-                      </div>
-
-                      {/* Menu Items */}
-                      <div className="py-1">
-                        <Link
-                          href="/cabinet"
-                          className="block px-4 py-2 text-body-sm text-primary-700 hover:bg-gray-50 transition-colors"
-                          onClick={() => setShowUserMenu(false)}
-                        >
-                          {t('profile.myProfile')}
-                        </Link>
-                      </div>
-
-                      {/* Logout */}
-                      <div className="border-t border-gray-100 py-1">
-                        <Button
-                          variant="ghost"
-                          size="md"
-                          onClick={handleLogout}
-                          className="w-full justify-start text-error-600 hover:bg-gray-50 hover:text-error-700"
-                        >
-                          {t('auth.logout')}
-                        </Button>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+              <Dropdown>
+                <DropdownTrigger>
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    aria-label="İstifadəçi menyusu"
+                    className="text-gray-600 hover:text-primary-600 rounded-full p-2"
+                  >
+                    <UserIcon />
+                  </Button>
+                </DropdownTrigger>
+                <DropdownMenu align="end" side="bottom" className="min-w-[240px] py-2">
+                  <div className="px-4 py-3 border-b border-gray-100">
+                    <p className="text-body-sm font-semibold text-gray-900 truncate">
+                      {user?.profileData?.firstName && user?.profileData?.lastName
+                        ? `${user.profileData.firstName} ${user.profileData.lastName}`
+                        : user?.mobileNumber}
+                    </p>
+                    <p className="text-body-xs text-gray-500 mt-0.5 truncate">{user?.mobileNumber}</p>
+                  </div>
+                  <div className="py-1">
+                    <DropdownLinkItem href="/cabinet">
+                      {t('profile.myProfile')}
+                    </DropdownLinkItem>
+                    <DropdownLinkItem href="/cabinet?tab=listings">
+                      {t('cabinet.myListings')}
+                    </DropdownLinkItem>
+                    <DropdownLinkItem href="/account">
+                      {t('profile.profile') || 'Hesab'}
+                    </DropdownLinkItem>
+                  </div>
+                  <DropdownDivider />
+                  <div className="py-1">
+                    <DropdownItem
+                      variant="danger"
+                      onClick={handleLogout}
+                      className="font-medium"
+                    >
+                      {t('auth.logout')}
+                    </DropdownItem>
+                  </div>
+                </DropdownMenu>
+              </Dropdown>
             ) : (
-              <Button
-                href="/login"
-                variant="outline"
-                size="md"
-              >
+              <Button href="/login" variant="outline" size="md" className="font-medium">
                 {t('auth.login') || 'Giriş'}
               </Button>
             )}
+
+            {/* Mobile menu button */}
+            <Button
+              variant="ghost"
+              size="md"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? 'Menyunu bağla' : 'Menyunu aç'}
+              className="md:hidden text-gray-600 p-2"
+            >
+              {mobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
+            </Button>
           </div>
         </div>
+      </div>
+
+      {/* Mobile menu overlay */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden
+        />
+      )}
+
+      {/* Mobile menu panel */}
+      <div
+        className={`fixed top-16 left-0 right-0 z-50 md:hidden bg-white border-b border-gray-200 shadow-xl transition-transform duration-200 ${
+          mobileMenuOpen ? 'translate-y-0' : '-translate-y-full'
+        }`}
+      >
+        <nav className="px-4 py-4 space-y-1" aria-label="Mobil menyu">
+          {navLinks.map(({ href, labelKey }) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`block px-4 py-3 rounded-xl text-body-md font-medium transition-colors ${
+                isActive(href)
+                  ? 'text-primary-600 bg-primary-50'
+                  : 'text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              {t(labelKey)}
+            </Link>
+          ))}
+          <div className="border-t border-gray-100 mt-4 pt-4">
+            <Link
+              href="/agencies"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block px-4 py-3 rounded-xl text-body-md font-medium text-gray-700 hover:bg-gray-50"
+            >
+              {t('agencies.listingsLabel') || 'Agentliklər'}
+            </Link>
+            <Link
+              href="/packages"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block px-4 py-3 rounded-xl text-body-md font-medium text-gray-700 hover:bg-gray-50"
+            >
+              {t('packages.upgradePackage') || 'Paketlər'}
+            </Link>
+          </div>
+        </nav>
       </div>
     </header>
   );

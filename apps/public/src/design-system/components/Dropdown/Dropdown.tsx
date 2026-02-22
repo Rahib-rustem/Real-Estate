@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {
   createContext,
   useContext,
@@ -95,6 +96,7 @@ export const Dropdown = ({
 }: DropdownProps) => {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const triggerRef = useRef<HTMLElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : internalOpen;
@@ -109,15 +111,12 @@ export const Dropdown = ({
     [isControlled, onOpenChange]
   );
 
-  // Close on outside click
+  // Close on outside click (check container so clicks on menu don't close)
   useEffect(() => {
     if (!isOpen) return;
 
     const handleClickOutside = (e: MouseEvent) => {
-      if (
-        triggerRef.current &&
-        !triggerRef.current.contains(e.target as Node)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
@@ -142,7 +141,7 @@ export const Dropdown = ({
 
   return (
     <DropdownContext.Provider value={{ isOpen, setIsOpen, triggerRef }}>
-      <div className={cn('relative inline-block', className)}>{children}</div>
+      <div ref={containerRef} className={cn('relative inline-block', className)}>{children}</div>
     </DropdownContext.Provider>
   );
 };
@@ -219,7 +218,7 @@ const dropdownMenuVariants = cva(
       },
       isOpen: {
         true: 'opacity-100 scale-100 visible',
-        false: 'opacity-0 scale-95 invisible',
+        false: 'opacity-0 scale-95 invisible pointer-events-none',
       },
     },
     defaultVariants: {
@@ -326,6 +325,41 @@ export const DropdownItem = forwardRef<HTMLButtonElement, DropdownItemProps>(
 );
 
 DropdownItem.displayName = 'DropdownItem';
+
+// Dropdown Link Item (for navigation)
+export interface DropdownLinkItemProps
+  extends Omit<HTMLAttributes<HTMLAnchorElement>, 'href'>,
+    VariantProps<typeof dropdownItemVariants> {
+  href: string;
+  icon?: React.ReactNode;
+}
+
+export const DropdownLinkItem = forwardRef<HTMLAnchorElement, DropdownLinkItemProps>(
+  ({ className, variant, icon, href, children, onClick, ...props }, ref) => {
+    const { setIsOpen } = useDropdownContext();
+
+    const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+      onClick?.(e);
+      setIsOpen(false);
+    };
+
+    return (
+      <Link
+        ref={ref}
+        href={href}
+        role="menuitem"
+        onClick={handleClick}
+        className={cn(dropdownItemVariants({ variant }), 'block no-underline', className)}
+        {...props}
+      >
+        {icon && <span className="w-5 h-5 flex-shrink-0">{icon}</span>}
+        <span className="flex-1">{children}</span>
+      </Link>
+    );
+  }
+);
+
+DropdownLinkItem.displayName = 'DropdownLinkItem';
 
 // Dropdown Divider
 export const DropdownDivider = forwardRef<

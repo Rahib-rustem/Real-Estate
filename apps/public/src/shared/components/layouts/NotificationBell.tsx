@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Button } from '@/design-system';
 import { getListingNotifications, getUnreadNotificationsCount, markNotificationsAsViewed, ListingNotification } from '@/shared/libs/api';
 import { useI18n } from '@/shared/contexts/I18nContext';
+import { BellIcon } from './HeaderIcons';
 
 export function NotificationBell() {
   const { t } = useI18n();
@@ -168,22 +169,11 @@ export function NotificationBell() {
         size="md"
         onClick={handleBellClick}
         aria-label={t('notifications.title') || 'Bildirişlər'}
-        className="relative"
+        className="relative text-gray-600 hover:text-primary-600"
       >
-        <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-          />
-        </svg>
-
-        {/* Unread Badge */}
+        <BellIcon />
         {unreadCount > 0 && (
-          <span
-            className="absolute top-1 right-1 flex items-center justify-center w-5 h-5 text-label-xs font-bold text-white rounded-full bg-error-500"
-          >
+          <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-label-xs font-bold text-white rounded-full bg-error-500 ring-2 ring-white">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -191,10 +181,9 @@ export function NotificationBell() {
 
       {/* Dropdown */}
       {showDropdown && (
-        <div className="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-lg border border-gray-200 z-[110] max-h-[500px] overflow-hidden flex flex-col">
-          {/* Header */}
-          <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
-            <h3 className="font-semibold text-gray-900">
+        <div className="absolute right-0 mt-2 w-[380px] sm:w-96 bg-white rounded-xl shadow-xl border border-gray-200 z-[110] max-h-[min(500px,80vh)] overflow-hidden flex flex-col">
+          <div className="px-4 py-3 border-b border-gray-100 bg-gray-50/80">
+            <h3 className="text-body-md font-semibold text-gray-900">
               {t('notifications.title') || 'Bildirişlər'}
             </h3>
           </div>
@@ -212,11 +201,11 @@ export function NotificationBell() {
                 ))}
               </div>
             ) : notifications.length === 0 ? (
-              <div className="p-8 text-center text-gray-500">
-                <svg className="w-12 h-12 mx-auto mb-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-                <p className="text-sm">{t('notifications.empty') || 'Bildiriş yoxdur'}</p>
+              <div className="p-10 text-center">
+                <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center text-gray-400">
+                  <BellIcon />
+                </div>
+                <p className="text-body-sm text-gray-500">{t('notifications.empty') || 'Bildiriş yoxdur'}</p>
               </div>
             ) : (
               <div className="divide-y divide-gray-100">
@@ -290,13 +279,12 @@ export function NotificationBell() {
             )}
           </div>
 
-          {/* Footer */}
           {notifications.length > 0 && (
-            <div className="border-t border-gray-200 bg-gray-50 px-4 py-2">
+            <div className="border-t border-gray-100 bg-gray-50/80 px-4 py-3">
               <Link
                 href="/cabinet"
                 onClick={() => setShowDropdown(false)}
-                className="text-body-sm text-primary-600 hover:text-primary-700 font-medium block text-center"
+                className="text-body-sm text-primary-600 hover:text-primary-700 font-medium block text-center py-1"
               >
                 {t('notifications.viewAll') || 'Bütün elanları gör'}
               </Link>

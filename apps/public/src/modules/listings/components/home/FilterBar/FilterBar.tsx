@@ -1,3 +1,4 @@
+import { useRouter, usePathname } from 'next/navigation';
 import {
   ListingTypeDropdown,
   CategoryDropdown,
@@ -5,8 +6,16 @@ import {
   PriceDropdown,
 } from '../../index';
 import type { FilterState } from '../../../types';
+import { filterInputBase, filterActionButton, filterSearchButton } from '../../FilterDropdowns/filterDesignTokens';
 import { Button } from '@/design-system';
 import { useI18n } from '@/shared/contexts/I18nContext';
+
+const LocationIcon = () => (
+  <svg className="w-4 h-4 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+  </svg>
+);
 
 interface FilterBarProps {
   filter: FilterState;
@@ -50,10 +59,28 @@ export function FilterBar({
   onViewModeChange,
 }: FilterBarProps) {
   const { t } = useI18n();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const handleMapClick = () => {
+    if (viewMode === 'list') {
+      const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+      params.set('view', 'map');
+      router.replace(pathname + '?' + params.toString());
+      onViewModeChange?.('map');
+    } else {
+      const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+      params.delete('view');
+      const search = params.toString();
+      router.replace(pathname + (search ? '?' + search : ''));
+      onViewModeChange?.('list');
+    }
+  };
+
   return (
     <div className="bg-white border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center" role="search">
           <ListingTypeDropdown
             filter={filter}
             setFilter={setFilter}
@@ -99,78 +126,81 @@ export function FilterBar({
             updateUrl={updateUrl}
           />
           
-          <div className="flex-1 min-w-[220px] flex flex-wrap gap-2 items-center">
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={onLocationClick}
-              className="rounded-xl justify-between w-full min-w-[220px] text-left"
-            >
-              {/* Left side: Selected locations */}
-              <div className="flex items-center flex-wrap gap-2 flex-1">
-                {filter.district ? (
-                  <span className="text-sm text-gray-700">
-                    {filter.district.split(', ').filter(Boolean).join(', ')}
-                  </span>
-                ) : (
-                  <span className="text-sm text-gray-400">{t('filter.districtPlaceholder')}</span>
-                )}
-              </div>
-              
-              {/* Right side: Selected city */}
-              {filter.cities && filter.cities.length > 0 ? (
-                <span className="text-body-sm font-medium ml-auto text-primary-600">
-                  {filter.cities[0]}
+          <button
+            type="button"
+            onClick={onLocationClick}
+            className={`${filterInputBase} flex-1 min-w-[200px] justify-between gap-2 flex-nowrap overflow-hidden`}
+          >
+            <span className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+              <LocationIcon />
+              {filter.district ? (
+                <span className="text-body-sm text-gray-700 truncate">
+                  {filter.district.split(', ').filter(Boolean).join(', ')}
                 </span>
-                ) : (
-                  <span className="text-body-sm text-gray-400 ml-auto">{t('filter.anyCity')}</span>
+              ) : (
+                <span className="text-body-sm text-gray-400 truncate">{t('filter.districtPlaceholder')}</span>
               )}
-            </Button>
-          </div>
+            </span>
+            {filter.cities && filter.cities.length > 0 ? (
+              <span className="text-body-sm font-medium text-primary-600 shrink-0 truncate max-w-[120px]">{filter.cities[0]}</span>
+            ) : (
+              <span className="text-body-sm text-gray-400 shrink-0 truncate max-w-[100px]">{t('filter.anyCity')}</span>
+            )}
+          </button>
           
           <Button
             variant="outline"
-            size="lg"
+            size="md"
             onClick={onFiltersClick}
-            className="group rounded-xl border-2 hover:border-primary-400 hover:bg-primary-50 relative"
+            leftIcon={
+              <svg className="w-4 h-4 text-gray-600 group-hover:text-primary-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+              </svg>
+            }
+            className={`${filterActionButton} group hover:border-primary-400 hover:bg-primary-50/50 relative text-body-sm whitespace-nowrap shrink-0`}
           >
-            <svg className="w-5 h-5 text-primary-900 group-hover:text-primary-800 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-            </svg>
-            <span className="text-primary-900">{t('filter.filters')}</span>
             {filterCount > 0 && (
-              <span className="absolute -top-2 -right-2 bg-gradient-to-br from-error-500 to-error-600 text-white text-body-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow-lg ring-2 ring-white animate-pulse">
+              <span className="absolute -top-1.5 -right-1.5 bg-error-500 text-white text-label-xs font-bold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center ring-2 ring-white">
                 {filterCount}
               </span>
             )}
+            {t('filter.filters')}
           </Button>
           
           {onViewModeChange && (
             <Button
               variant={viewMode === 'map' ? 'primary' : 'outline'}
-              size="lg"
-              onClick={() => onViewModeChange(viewMode === 'list' ? 'map' : 'list')}
-              className={`rounded-xl ${viewMode === 'map' ? 'bg-primary-900 hover:bg-primary-800' : ''}`}
-            >
-              {viewMode === 'map' ? (
-                <>
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              size="md"
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleMapClick();
+              }}
+              leftIcon={
+                viewMode === 'map' ? (
+                  <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
                   </svg>
-                  <span className="hidden sm:inline">{t('filter.listView')}</span>
-                </>
-              ) : (
-                <>
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                ) : (
+                  <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                   </svg>
-                  <span className="hidden sm:inline">{t('filter.mapView')}</span>
-                </>
-              )}
+                )
+              }
+              className={`${filterActionButton} text-body-sm whitespace-nowrap shrink-0 ${viewMode === 'map' ? 'bg-primary-600 border-primary-600 text-white hover:bg-primary-700 hover:border-primary-700' : ''}`}
+            >
+              {viewMode === 'map' ? t('filter.listView') : t('filter.mapView')}
             </Button>
           )}
 
-          <Button variant="primary" size="lg" className="rounded-xl bg-primary-900 hover:bg-primary-800">
+          <Button
+            variant="outline"
+            size="md"
+            type="button"
+            onClick={() => updateUrl(filter, listingTypeFilter)}
+            className={filterSearchButton}
+          >
             {t('filter.search')}
           </Button>
         </div>
