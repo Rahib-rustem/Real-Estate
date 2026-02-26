@@ -364,31 +364,38 @@ export function ListingDetailModal({
               ))}
 
               {/* Videos - shown as thumbnails with play icon */}
-              {videos.map((video, idx) => (
-                <button
-                  key={video.id}
-                  onClick={() => openVideoModal(idx)}
-                  className="aspect-square rounded-lg overflow-hidden bg-gray-800 hover:ring-2 hover:ring-indigo-400 transition-all group relative"
-                >
-                  {video.thumbUrl ? (
-                    <img
-                      src={video.thumbUrl}
-                      alt={`Video ${idx + 1}`}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-gray-700 to-gray-900" />
-                  )}
-                  {/* Play icon overlay */}
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/40 transition-colors">
-                    <div className="w-10 h-10 bg-white/90 rounded-full flex items-center justify-center">
-                      <svg className="w-5 h-5 text-gray-800 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M8 5v14l11-7z" />
-                      </svg>
+              {videos.map((video, idx) => {
+                const isProcessing = (video.meta as any)?.processingStatus !== 'completed';
+                return (
+                  <button
+                    key={video.id}
+                    onClick={() => openVideoModal(idx)}
+                    className="aspect-square rounded-lg overflow-hidden bg-gray-800 hover:ring-2 hover:ring-indigo-400 transition-all group relative"
+                  >
+                    {video.thumbUrl ? (
+                      <img
+                        src={video.thumbUrl}
+                        alt={`Video ${idx + 1}`}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-gray-700 to-gray-900" />
+                    )}
+                    {isProcessing && (
+                      <div className="absolute top-2 left-2 px-2 py-0.5 bg-amber-500/90 text-white text-xs font-medium rounded">
+                        Emal edilir...
+                      </div>
+                    )}
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/40 transition-colors">
+                      <div className="w-10 h-10 bg-white/90 rounded-full flex items-center justify-center">
+                        <svg className="w-5 h-5 text-gray-800 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                      </div>
                     </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
 
             {/* No Media */}
@@ -494,20 +501,29 @@ export function ListingDetailModal({
               <CloseIcon />
             </button>
 
-            {/* Video player */}
+            {/* Video player - only show when processing complete to avoid showing original */}
             <div
               className="w-full max-w-4xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <video
-                src={videos[videoModalIndex]?.url}
-                controls
-                autoPlay
-                className="w-full rounded-lg"
-                poster={videos[videoModalIndex]?.thumbUrl}
-              >
-                Brauzeriniz video dəstəkləmir.
-              </video>
+              {((videos[videoModalIndex]?.meta as any)?.processingStatus === 'completed') ? (
+                <video
+                  key={videos[videoModalIndex]?.url}
+                  src={videos[videoModalIndex]?.url}
+                  controls
+                  autoPlay
+                  className="w-full rounded-lg"
+                  poster={videos[videoModalIndex]?.thumbUrl}
+                >
+                  Brauzeriniz video dəstəkləmir.
+                </video>
+              ) : (
+                <div className="w-full aspect-video bg-gray-800 rounded-lg flex flex-col items-center justify-center text-gray-400 gap-3">
+                  <div className="w-12 h-12 border-2 border-gray-500 border-t-white rounded-full animate-spin" />
+                  <p>Video emal edilir...</p>
+                  <p className="text-sm">Səhifəni yeniləyin</p>
+                </div>
+              )}
             </div>
           </div>
         )}

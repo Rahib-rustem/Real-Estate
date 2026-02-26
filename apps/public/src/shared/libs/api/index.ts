@@ -45,6 +45,12 @@ const api = axios.create({
 
 // Add auth token to requests
 api.interceptors.request.use((config) => {
+  // FormData: must NOT set Content-Type - browser sets multipart/form-data with boundary.
+  // Default Content-Type: application/json breaks file upload parsing on server.
+  if (config.data instanceof FormData) {
+    delete (config.headers as Record<string, unknown>)['Content-Type'];
+  }
+
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('authToken');
     // Only add token if it exists and is not 'undefined' or 'null' string
@@ -605,6 +611,31 @@ export async function uploadFileToS3(uploadUrl: string, file: File): Promise<voi
   });
 }
 
+/**
+ * Upload image via API proxy (avoids CORS with direct MinIO uploads).
+ * Use this instead of generateUploadUrl + uploadFileToS3 + completeMediaUpload.
+ */
+export async function uploadImageViaApi(
+  listingId: string,
+  file: File,
+  isPrimary: boolean,
+): Promise<{ mediaId: string }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('listingId', listingId);
+  formData.append('isPrimary', String(isPrimary));
+
+  const response = await api.post('/media/upload', formData, {
+    timeout: 60000,
+  });
+
+  if (response.status >= 400) {
+    const msg = (response.data as any)?.messageAz || (response.data as any)?.message || 'Upload failed';
+    throw new Error(msg);
+  }
+  return response.data;
+}
+
 export async function completeMediaUpload(dto: CompleteMediaUploadDto): Promise<void> {
   console.log('[Frontend] Calling completeMediaUpload:', dto);
   try {
@@ -639,9 +670,45 @@ export interface VideoEditsPayload {
   overlayText?: string;
   textPosition?: string;
   textStyle?: string;
+  textColor?: string;
   effect?: string;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
   muteOriginal?: boolean;
   musicVolume?: number;
+  addMusic?: boolean;
+  musicUrl?: string;
+  rotate?: number;
+  flip?: string;
+  speed?: number;
+  aspectRatio?: string;
+  crop?: { x: number; y: number; width: number; height: number };
+  overlayElements?: {
+    id: string;
+    type: 'text' | 'drawing' | 'icon';
+    x: number;
+    y: number;
+    text?: string;
+    fontSize?: number;
+    color?: string;
+    bold?: boolean;
+    italic?: boolean;
+    pathData?: string;
+    strokeColor?: string;
+    strokeWidth?: number;
+    iconId?: string;
+    scale?: number;
+  }[];
+  overlayCanvasWidth?: number;
+  overlayCanvasHeight?: number;
+}
+
+/**
+ * Base64 encode UTF-8 string (btoa only supports Latin1, fails on Unicode)
+ */
+function base64EncodeUtf8(str: string): string {
+  return btoa(unescape(encodeURIComponent(str)));
 }
 
 /**
@@ -654,38 +721,49 @@ export async function createTusUpload(
   videoEdits?: VideoEditsPayload,
 ): Promise<TusUploadResult> {
   const metadataItems = [
-    `listingId ${btoa(listingId)}`,
-    `mediaType ${btoa(mediaType)}`,
-    `mimeType ${btoa(file.type)}`,
-    `filename ${btoa(file.name)}`,
+    `listingId ${base64EncodeUtf8(listingId)}`,
+    `mediaType ${base64EncodeUtf8(mediaType)}`,
+    `mimeType ${base64EncodeUtf8(file.type)}`,
+    `filename ${base64EncodeUtf8(file.name)}`,
   ];
-
-  // Add video edits to metadata if provided
-  if (videoEdits) {
-    metadataItems.push(`videoEdits ${btoa(JSON.stringify(videoEdits))}`);
-  }
 
   const metadataHeader = metadataItems.join(',');
 
   console.log('[TUS] Creating upload:', {
-    metadataHeader,
     listingId,
     mediaType,
     mimeType: file.type,
     filename: file.name,
     size: file.size,
+    hasVideoEdits: !!videoEdits,
   });
 
-  const response = await api.post('/media/tus', undefined, {
-    headers: {
-      'Content-Type': 'application/json',
-      'Tus-Resumable': '1.0.0',
-      'Upload-Length': file.size.toString(),
-      'Upload-Metadata': metadataHeader,
+  // Send videoEdits in the POST body (not header) to avoid 431 header-too-large errors
+  const response = await api.post(
+    '/media/tus',
+    videoEdits ? { videoEdits } : undefined,
+    {
+      headers: {
+        'Content-Type': 'application/json',
+        'Tus-Resumable': '1.0.0',
+        'Upload-Length': file.size.toString(),
+        'Upload-Metadata': metadataHeader,
+      },
     },
-  });
+  );
 
-  return response.data;
+  if (response.status !== 201) {
+    const errMsg = (response.data as any)?.error || response.statusText || 'TUS create failed';
+    throw new Error(errMsg);
+  }
+
+  const data = response.data as { uploadId?: string; uploadUrl?: string; mediaId?: string };
+  const uploadId = data?.uploadId ?? (data?.uploadUrl ? data.uploadUrl.split('/').pop() : null);
+  if (!uploadId || uploadId === 'undefined') {
+    throw new Error('TUS create did not return uploadId');
+  }
+
+  return { uploadId, uploadUrl: data.uploadUrl || `/api/v1/media/tus/${uploadId}`, mediaId: data.mediaId || uploadId };
 }
 
 /**
@@ -702,7 +780,11 @@ export async function uploadVideoWithTus(
   const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB chunks
 
   // Create upload with video edits
-  const { uploadId, mediaId } = await createTusUpload(listingId, file, MediaType.VIDEO, videoEdits);
+  const result = await createTusUpload(listingId, file, MediaType.VIDEO, videoEdits);
+  const { uploadId, mediaId } = result;
+  if (!uploadId) {
+    throw new Error('TUS create failed: no uploadId returned');
+  }
   console.log(`[TUS] Created upload: ${uploadId}, mediaId: ${mediaId}`);
 
   let offset = 0;
@@ -746,6 +828,14 @@ export async function uploadVideoWithTus(
 
   console.log(`[TUS] Upload complete: ${mediaId}`);
   return { mediaId };
+}
+
+/**
+ * Get random background music options for video editor
+ */
+export async function getBackgroundMusicOptions(count = 6): Promise<{ tracks: { id: string; url: string; name: string }[] }> {
+  const response = await api.get('/media/background-music/options', { params: { count } });
+  return response.data;
 }
 
 /**

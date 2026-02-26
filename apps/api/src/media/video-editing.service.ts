@@ -1,9 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import * as ffmpeg from 'fluent-ffmpeg';
+import ffmpeg from 'fluent-ffmpeg';
 import * as path from 'path';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import { v4 as uuidv4 } from 'uuid';
+import sharp from 'sharp';
+import { OverlayElementDto } from './dto/video-edits.dto';
+import { getOverlayIconById } from './overlay-icons.config';
 
 /**
  * Video Edit Options - matches frontend VideoEdits interface
@@ -23,11 +26,14 @@ export interface VideoEditOptions {
   overlayText?: string;    // Text to overlay on video
   textPosition?: VideoTextPosition;
   textStyle?: VideoTextStyle;
+  textColor?: string;      // CSS color name (default: 'white')
 
   // Audio
   muteOriginal?: boolean;  // Mute original audio
   musicPath?: string;      // Path to music file to mix in
+  musicUrl?: string;       // URL to music file (FFmpeg fetches directly)
   musicVolume?: number;    // Music volume (0-1)
+  addMusic?: boolean;      // If true, use random track from config (resolved by processor)
 
   // Transform
   rotate?: VideoRotation;  // Rotation angle
@@ -50,6 +56,12 @@ export interface VideoEditOptions {
     opacity?: number;      // 0-1 (default 0.7)
     scale?: number;        // Scale factor (default 0.15)
   };
+
+  // Rich overlay elements (text, drawing, icons)
+  overlayElements?: OverlayElementDto[];
+  // Canvas dimensions from frontend (for scaling overlay coordinates to video resolution)
+  overlayCanvasWidth?: number;
+  overlayCanvasHeight?: number;
 }
 
 export type VideoRotation = 0 | 90 | 180 | 270;
@@ -80,13 +92,14 @@ export type VideoTextStyle = 'title' | 'subtitle' | 'caption';
 /**
  * FFmpeg filter strings for each effect
  */
+// Use eq/hue filters only - colorbalance/curves require RGB or have compatibility issues
 const EFFECT_FILTERS: Record<VideoEffect, string> = {
   none: '',
   cinematic: 'eq=contrast=1.12:saturation=1.15:brightness=-0.03',
-  warm: 'colorbalance=rs=0.1:gs=0.05:bs=-0.05,eq=saturation=1.12:contrast=1.05',
-  cool: 'colorbalance=rs=-0.1:gs=0:bs=0.1,eq=saturation=1.1',
+  warm: 'eq=saturation=1.12:contrast=1.05:brightness=0.02',
+  cool: 'eq=saturation=1.1:brightness=-0.02',
   bw: 'hue=s=0',
-  vintage: 'curves=vintage,eq=contrast=0.9:saturation=0.9',
+  vintage: 'eq=contrast=0.9:saturation=0.9:brightness=0.05',
   vibrant: 'eq=saturation=1.4:contrast=1.12',
   soft: 'eq=contrast=0.95:brightness=0.05:saturation=1.05',
 };
@@ -171,6 +184,22 @@ export class VideoEditingService {
   }
 
   /**
+   * Check if video has audio stream (for mix vs replace logic)
+   */
+  private async hasAudioStream(videoPath: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      ffmpeg.ffprobe(videoPath, (err, metadata) => {
+        if (err) {
+          resolve(false);
+          return;
+        }
+        const hasAudio = metadata.streams?.some((s: any) => s.codec_type === 'audio') ?? false;
+        resolve(hasAudio);
+      });
+    });
+  }
+
+  /**
    * Process video with FFmpeg
    */
   private async processVideo(
@@ -179,6 +208,36 @@ export class VideoEditingService {
     options: VideoEditOptions,
     tempDir: string,
   ): Promise<void> {
+    // Create overlay PNG: rich elements (new) or legacy single text
+    let overlayPngPath: string | null = null;
+    if (options.overlayElements && options.overlayElements.length > 0) {
+      // New: composite overlay from all elements
+      overlayPngPath = path.join(tempDir, 'overlay.png');
+      const metadata = await this.getVideoMetadata(inputPath);
+      await this.createCompositeOverlayPng(
+        overlayPngPath, options.overlayElements,
+        metadata.width, metadata.height,
+        options.overlayCanvasWidth, options.overlayCanvasHeight,
+      );
+    } else if (options.overlayText?.trim()) {
+      // Legacy: single text overlay (backward compat)
+      overlayPngPath = path.join(tempDir, 'overlay.png');
+      await this.createTextOverlayPng(overlayPngPath, options.overlayText.trim(),
+        options.textPosition || 'bottom-center', options.textStyle || 'subtitle',
+        options.textColor || 'white');
+    }
+
+    // When mixing original + music, video must have audio - else use music-only
+    const musicInput = options.musicPath || options.musicUrl;
+    let useMusicOnly = options.muteOriginal;
+    if (musicInput && !options.muteOriginal) {
+      const hasAudio = await this.hasAudioStream(inputPath);
+      if (!hasAudio) {
+        useMusicOnly = true;
+        this.logger.debug('Video has no audio stream, using music-only');
+      }
+    }
+
     return new Promise((resolve, reject) => {
       let command = ffmpeg(inputPath);
 
@@ -239,22 +298,14 @@ export class VideoEditingService {
         if (speedFilter.audio) audioFilters.push(speedFilter.audio);
       }
 
-      // 7. Watermark overlay
+      // 7. Watermark overlay (add input; filter applied in complex chain below)
       if (options.watermark?.imagePath) {
-        const watermarkFilter = this.buildWatermarkFilter(options.watermark);
-        if (watermarkFilter) videoFilters.push(watermarkFilter);
-        // Add watermark as input
         command = command.input(options.watermark.imagePath);
       }
 
-      // 8. Text overlay (last, on top of everything)
-      if (options.overlayText && options.overlayText.trim()) {
-        const textFilter = this.buildTextOverlayFilter(
-          options.overlayText,
-          options.textPosition || 'bottom-center',
-          options.textStyle || 'subtitle',
-        );
-        videoFilters.push(textFilter);
+      // 8. Overlay PNG input (rich overlayElements or legacy text overlay)
+      if (overlayPngPath) {
+        command = command.input(overlayPngPath);
       }
 
       // Apply trimming
@@ -269,39 +320,79 @@ export class VideoEditingService {
         }
       }
 
-      // Apply video filters
-      if (videoFilters.length > 0) {
-        command = command.videoFilters(videoFilters);
-      }
+      // Handle audio - musicPath (local) or musicUrl (FFmpeg fetches from URL)
+      // Use complexFilter when we have music OR overlay (overlay needs 2 inputs)
+      const hasWatermark = !!options.watermark?.imagePath;
+      const hasOverlay = !!overlayPngPath;
+      const useComplexFilter = !!musicInput || hasOverlay;
 
-      // Handle audio
-      if (options.muteOriginal) {
-        if (options.musicPath) {
-          // Replace audio with music
-          command = command
-            .input(options.musicPath)
-            .complexFilter([
-              `[1:a]volume=${options.musicVolume || 0.8}[music]`,
-            ])
-            .outputOptions(['-map', '0:v', '-map', '[music]', '-shortest']);
-        } else {
-          // Just mute
-          command = command.noAudio();
+      if (useComplexFilter) {
+        // Build video chain: 0=video, 1=watermark?, 2=overlay?, 3=music?
+        const overlayInputIdx = 1 + (hasWatermark ? 1 : 0);
+        const musicInputIdx = 1 + (hasWatermark ? 1 : 0) + (hasOverlay ? 1 : 0);
+
+        let mainLabel = '[v0]';
+        let videoChain = videoFilters.length > 0
+          ? `[0:v]${videoFilters.join(',')}[v0]`
+          : '[0:v]format=yuv420p[v0]';
+
+        if (hasWatermark) {
+          const wm = this.buildWatermarkFilter(options.watermark!, '[v0]');
+          videoChain += `;${wm}`;
+          mainLabel = '[v]'; // watermark outputs [v]
         }
-      } else if (options.musicPath) {
-        // Mix original audio with music
-        const musicVol = options.musicVolume || 0.5;
-        command = command
-          .input(options.musicPath)
-          .complexFilter([
-            `[0:a]volume=1[orig]`,
-            `[1:a]volume=${musicVol}[music]`,
-            `[orig][music]amix=inputs=2:duration=shortest[aout]`,
-          ])
-          .outputOptions(['-map', '0:v', '-map', '[aout]']);
-      } else if (audioFilters.length > 0) {
-        // Apply audio filters (e.g., speed change)
-        command = command.audioFilters(audioFilters);
+
+        if (hasOverlay) {
+          // For composite overlayElements PNG (full-frame, already positioned), use 0:0.
+          // For legacy single text overlay, use the text position.
+          const isCompositeOverlay = options.overlayElements && options.overlayElements.length > 0;
+          const overlayPosition = isCompositeOverlay
+            ? 'overlay=0:0'
+            : this.buildOverlayFilter(options.textPosition || 'bottom-center');
+          videoChain += `;${mainLabel}[${overlayInputIdx}:v]${overlayPosition}[v]`;
+        } else {
+          videoChain = videoChain.replace(mainLabel, '[v]');
+        }
+
+        const complexFilters: string[] = [videoChain];
+
+        if (musicInput) {
+          if (useMusicOnly) {
+            complexFilters.push(`[${musicInputIdx}:a]volume=${options.musicVolume || 0.8}[music]`);
+            command = command
+              .input(musicInput)
+              .complexFilter(complexFilters)
+              .outputOptions(['-map', '[v]', '-map', '[music]', '-shortest']);
+          } else {
+            const musicVol = options.musicVolume || 0.5;
+            complexFilters.push(`[0:a]volume=1[orig]`);
+            complexFilters.push(`[${musicInputIdx}:a]volume=${musicVol}[music]`);
+            complexFilters.push(`[orig][music]amix=inputs=2:duration=shortest[aout]`);
+            command = command
+              .input(musicInput)
+              .complexFilter(complexFilters)
+              .outputOptions(['-map', '[v]', '-map', '[aout]']);
+          }
+        } else {
+          command = command
+            .complexFilter(complexFilters)
+            .outputOptions(['-map', '[v]']);
+          if (options.muteOriginal) {
+            command = command.outputOptions(['-an']);
+          } else {
+            command = command.outputOptions(['-map', '0:a?']);
+          }
+        }
+      } else {
+        // No music - use standard videoFilters and noAudio or audioFilters
+        if (videoFilters.length > 0) {
+          command = command.videoFilters(videoFilters);
+        }
+        if (options.muteOriginal) {
+          command = command.noAudio();
+        } else if (audioFilters.length > 0) {
+          command = command.audioFilters(audioFilters);
+        }
       }
 
       // Output settings for web-optimized video
@@ -318,6 +409,7 @@ export class VideoEditingService {
         .output(outputPath)
         .on('start', (cmd) => {
           this.logger.debug(`FFmpeg command: ${cmd}`);
+          (command as any)._lastCmd = cmd; // Store for error logging
         })
         .on('progress', (progress) => {
           if (progress.percent) {
@@ -328,7 +420,16 @@ export class VideoEditingService {
           resolve();
         })
         .on('error', (err) => {
+          const fullCmd = (command as any)._lastCmd;
           this.logger.error(`FFmpeg error: ${err.message}`);
+          if (fullCmd) {
+            try {
+              require('fs').appendFileSync(
+                require('path').join(process.cwd(), 'video-debug.log'),
+                `${new Date().toISOString()} [FFmpeg] Full command:\n${fullCmd}\n\n`
+              );
+            } catch {}
+          }
           reject(new Error(`Video processing failed: ${err.message}`));
         })
         .run();
@@ -339,9 +440,14 @@ export class VideoEditingService {
    * Build crop filter
    */
   private buildCropFilter(crop: NonNullable<VideoEditOptions['crop']>): string {
+    // Clamp to prevent FFmpeg errors (width+x and height+y must not exceed 100%)
+    const x = Math.max(0, Math.min(100, crop.x));
+    const y = Math.max(0, Math.min(100, crop.y));
+    const width = Math.max(1, Math.min(crop.width, 100 - x));
+    const height = Math.max(1, Math.min(crop.height, 100 - y));
     // Convert percentages to FFmpeg crop syntax
     // crop=out_w:out_h:x:y where values are in pixels or expressions
-    return `crop=iw*${crop.width / 100}:ih*${crop.height / 100}:iw*${crop.x / 100}:ih*${crop.y / 100}`;
+    return `crop=iw*${width / 100}:ih*${height / 100}:iw*${x / 100}:ih*${y / 100}`;
   }
 
   /**
@@ -449,47 +555,181 @@ export class VideoEditingService {
 
   /**
    * Build watermark overlay filter
+   * @param mainLabel - Label for main video stream (e.g. [v0] when chained)
    */
-  private buildWatermarkFilter(watermark: NonNullable<VideoEditOptions['watermark']>): string {
+  private buildWatermarkFilter(watermark: NonNullable<VideoEditOptions['watermark']>, mainLabel = '[0:v]'): string {
     const pos = TEXT_POSITIONS[watermark.position];
     const opacity = watermark.opacity ?? 0.7;
     const scale = watermark.scale ?? 0.15;
 
     // Scale watermark to percentage of video width, then overlay with opacity
-    return `[1:v]scale=iw*${scale}:-1,format=rgba,colorchannelmixer=aa=${opacity}[wm];[0:v][wm]overlay=${pos.x}:${pos.y}`;
+    return `[1:v]scale=iw*${scale}:-1,format=rgba,colorchannelmixer=aa=${opacity}[wm];${mainLabel}[wm]overlay=${pos.x}:${pos.y}[v]`;
   }
 
   /**
-   * Build FFmpeg drawtext filter for text overlay
+   * Create text overlay PNG using Sharp (SVG → PNG) - works without FFmpeg drawtext/libfreetype
    */
-  private buildTextOverlayFilter(
+  private async createTextOverlayPng(
+    outputPath: string,
     text: string,
     position: VideoTextPosition,
     style: VideoTextStyle,
-  ): string {
-    const pos = TEXT_POSITIONS[position];
+    textColor: string = 'white',
+  ): Promise<void> {
     const fontSize = TEXT_STYLES[style];
+    const lines = text.split('\n');
+    const lineHeight = fontSize * 1.3;
+    const padding = 16;
+    const width = 1200;
+    const height = Math.ceil(lines.length * lineHeight + padding * 2);
 
-    // Escape special characters for FFmpeg
-    const escapedText = text
-      .replace(/'/g, "'\\''")
-      .replace(/:/g, '\\:')
-      .replace(/\\/g, '\\\\');
+    // SVG text alignment
+    const textAnchor = position.includes('left') ? 'start' : position.includes('right') ? 'end' : 'middle';
+    const fillColor = textColor.replace(/[^a-zA-Z0-9#]/g, '') || 'white';
+    const content = lines
+      .map((line, i) => {
+        const y = padding + fontSize + i * lineHeight;
+        const x = textAnchor === 'start' ? padding : textAnchor === 'end' ? width - padding : width / 2;
+        const escaped = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        return `<text x="${x}" y="${y}" text-anchor="${textAnchor}" font-size="${fontSize}" font-family="Arial, sans-serif" fill="${fillColor}" stroke="black" stroke-width="2">${escaped}</text>`;
+      })
+      .join('\n');
 
-    return [
-      'drawtext=',
-      `text='${escapedText}'`,
-      `fontsize=${fontSize}`,
-      'fontcolor=white',
-      `x=${pos.x}`,
-      `y=${pos.y}`,
-      'shadowcolor=black@0.5',
-      'shadowx=2',
-      'shadowy=2',
-      'box=1',
-      'boxcolor=black@0.4',
-      'boxborderw=10',
-    ].join(':');
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <rect width="100%" height="100%" fill="none"/>
+  ${content}
+</svg>`;
+
+    await sharp(Buffer.from(svg))
+      .png()
+      .toFile(outputPath);
+  }
+
+  /**
+   * Create composite overlay PNG from multiple rich overlay elements (text, drawing, icons).
+   * Builds one SVG containing all elements, then renders to PNG via Sharp.
+   *
+   * Coordinates from the frontend are in two forms:
+   * - x, y: percentage (0-100) of canvas position (from obj.left/obj.top)
+   * - pathData: absolute canvas pixel coordinates (from fabric.js PencilBrush)
+   * - fontSize, strokeWidth, scale: canvas pixel values
+   *
+   * We scale everything from canvas space → video space using scaleX/scaleY.
+   */
+  private async createCompositeOverlayPng(
+    outputPath: string,
+    elements: OverlayElementDto[],
+    videoWidth: number,
+    videoHeight: number,
+    canvasWidth?: number,
+    canvasHeight?: number,
+  ): Promise<void> {
+    const vw = videoWidth || 1280;
+    const vh = videoHeight || 720;
+    const cw = canvasWidth || 640;
+    const ch = canvasHeight || 360;
+    const scaleX = vw / cw;
+    const scaleY = vh / ch;
+
+    const svgElements: string[] = [];
+
+    for (const el of elements) {
+      // Convert percentage position to video pixels
+      const px = (el.x / 100) * vw;
+      const py = (el.y / 100) * vh;
+
+      switch (el.type) {
+        case 'text': {
+          // Scale font size from canvas to video resolution
+          const fontSize = Math.round((el.fontSize || 32) * scaleX);
+          const fill = (el.color || '#ffffff').replace(/[^a-zA-Z0-9#]/g, '');
+          const fontWeight = el.bold ? 'bold' : 'normal';
+          const fontStyle = el.italic ? 'italic' : 'normal';
+          const escaped = (el.text || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+          const lines = escaped.split('\n');
+          const lineHeight = fontSize * 1.3;
+          for (let i = 0; i < lines.length; i++) {
+            const ly = py + fontSize + i * lineHeight;
+            svgElements.push(
+              `<text x="${px}" y="${ly}" font-size="${fontSize}" font-family="Arial, sans-serif" ` +
+              `font-weight="${fontWeight}" font-style="${fontStyle}" ` +
+              `fill="${fill}" stroke="black" stroke-width="${Math.max(1, Math.round(scaleX))}" paint-order="stroke">${lines[i]}</text>`
+            );
+          }
+          break;
+        }
+        case 'drawing': {
+          if (el.pathData) {
+            const strokeColor = (el.strokeColor || '#ffffff').replace(/[^a-zA-Z0-9#]/g, '');
+            // Scale stroke width from canvas to video resolution
+            const strokeWidth = Math.round((el.strokeWidth || 4) * scaleX);
+            // Path data is in absolute canvas coordinates.
+            // Apply a scale transform to map canvas pixels → video pixels.
+            // No translate needed — the path coordinates already encode position.
+            svgElements.push(
+              `<path d="${el.pathData}" fill="none" stroke="${strokeColor}" ` +
+              `stroke-width="${(el.strokeWidth || 4)}" stroke-linecap="round" stroke-linejoin="round" ` +
+              `transform="scale(${scaleX},${scaleY})"/>`
+            );
+          }
+          break;
+        }
+        case 'icon': {
+          const iconConfig = el.iconId ? getOverlayIconById(el.iconId) : null;
+          if (iconConfig) {
+            // Scale icon from canvas to video resolution
+            // el.scale is the fabric.js scaleX (relative to 24x24 icon viewBox)
+            const iconScale = (el.scale || 1) * scaleX;
+            svgElements.push(
+              `<g transform="translate(${px},${py}) scale(${iconScale})">` +
+              `<path d="${iconConfig.svgPath}" fill="white" stroke="black" stroke-width="0.5"/>` +
+              `</g>`
+            );
+          }
+          break;
+        }
+      }
+    }
+
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}" viewBox="0 0 ${vw} ${vh}">
+  <rect width="100%" height="100%" fill="none"/>
+  ${svgElements.join('\n  ')}
+</svg>`;
+
+    this.logger.debug(`Composite overlay SVG (first 500 chars): ${svg.substring(0, 500)}`);
+
+    await sharp(Buffer.from(svg))
+      .png()
+      .toFile(outputPath);
+
+    this.logger.debug(`Created composite overlay PNG: ${elements.length} elements, canvas=${cw}x${ch} → video=${vw}x${vh}, scale=${scaleX.toFixed(2)}x${scaleY.toFixed(2)}`);
+  }
+
+  /**
+   * Overlay position expressions for FFmpeg overlay filter (main_w, main_h, overlay_w, overlay_h)
+   */
+  private static OVERLAY_POSITIONS: Record<VideoTextPosition, string> = {
+    'top-left': '20:20',
+    'top-center': '(main_w-overlay_w)/2:20',
+    'top-right': 'main_w-overlay_w-20:20',
+    'center': '(main_w-overlay_w)/2:(main_h-overlay_h)/2',
+    'bottom-left': '20:main_h-overlay_h-20',
+    'bottom-center': '(main_w-overlay_w)/2:main_h-overlay_h-20',
+    'bottom-right': 'main_w-overlay_w-20:main_h-overlay_h-20',
+  };
+
+  /**
+   * Build overlay filter for text PNG - returns filter that overlays [1:v] on main stream
+   */
+  private buildOverlayFilter(position: VideoTextPosition): string {
+    const pos = VideoEditingService.OVERLAY_POSITIONS[position] ?? VideoEditingService.OVERLAY_POSITIONS['bottom-center'];
+    return `overlay=${pos}`;
   }
 
   /**

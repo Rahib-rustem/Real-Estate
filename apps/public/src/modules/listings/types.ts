@@ -103,6 +103,26 @@ export interface VideoCrop {
   height: number; // Height (percentage 0-100)
 }
 
+export interface OverlayElement {
+  id: string;
+  type: 'text' | 'drawing' | 'icon';
+  x: number;  // percentage 0-100
+  y: number;  // percentage 0-100
+  // Text
+  text?: string;
+  fontSize?: number;
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  // Drawing
+  pathData?: string;  // SVG path data from fabric.js
+  strokeColor?: string;
+  strokeWidth?: number;
+  // Icon
+  iconId?: string;
+  scale?: number;
+}
+
 export interface VideoEdits {
   // Basic editing
   trimStart: number;
@@ -118,10 +138,14 @@ export interface VideoEdits {
   overlayText: string;
   textPosition: VideoTextPosition;
   textStyle: VideoTextStyle;
+  textColor: string;           // CSS color name (default: 'white')
 
   // Audio
   muteOriginal: boolean;
   music?: File | null;
+  addMusic?: boolean;   // Fallback: random track if no musicUrl
+  musicUrl?: string | null; // Selected track URL (from music picker)
+  musicVolume?: number; // 0-1, default 0.8
 
   // Transform
   rotate: VideoRotation;
@@ -131,4 +155,10 @@ export interface VideoEdits {
   // Crop/Aspect ratio
   crop?: VideoCrop;
   aspectRatio: VideoAspectRatio;
+
+  // Rich overlay elements (fabric.js)
+  overlayElements?: OverlayElement[];
+  // Canvas dimensions used when creating overlays (needed for backend scaling)
+  overlayCanvasWidth?: number;
+  overlayCanvasHeight?: number;
 }

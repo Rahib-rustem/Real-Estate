@@ -230,19 +230,49 @@ export class TusUploadService implements OnModuleInit {
         if (info.metadata?.videoEdits) {
           try {
             videoEdits = JSON.parse(info.metadata.videoEdits);
+            const msg = `[TUS] Parsed videoEdits for ${mediaId}: ${JSON.stringify(videoEdits)}\n`;
+            console.log(msg.trim());
+            try {
+              require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${msg}`);
+            } catch {}
           } catch (e) {
-            this.logger.warn('Failed to parse video edits from metadata');
+            const msg = `[TUS] Failed to parse video edits: ${e}\n`;
+            console.warn(msg.trim());
+            try {
+              require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${msg}`);
+            } catch {}
           }
+        } else {
+          const msg = `[TUS] No videoEdits in metadata for ${mediaId}. Keys: ${Object.keys(info.metadata || {}).join(', ')}\n`;
+          console.log(msg.trim());
+          try {
+            require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${msg}`);
+          } catch {}
         }
 
-        await this.mediaQueue.add('process-media', {
+        const jobData = {
           mediaId: media.id,
           listingId: info.listingId,
           type: info.mediaType,
           url: publicUrl,
           isVideo: info.mediaType === MediaType.VIDEO,
           videoEdits,
-        });
+        };
+        try {
+          const job = await this.mediaQueue.add('process-media', jobData);
+          const enqMsg = `[TUS] Job enqueued: jobId=${job.id} mediaId=${media.id} videoEdits=${JSON.stringify(videoEdits)}\n`;
+          try {
+            require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${enqMsg}`);
+          } catch {}
+          this.logger.log(`TUS: Job ${job.id} enqueued for media ${media.id}`);
+        } catch (queueErr: any) {
+          const errMsg = `[TUS] Job add FAILED: ${queueErr?.message || queueErr}\n`;
+          try {
+            require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${errMsg}`);
+          } catch {}
+          this.logger.error(`TUS: Failed to enqueue job for media ${media.id}`, queueErr);
+          throw queueErr;
+        }
       }
     }
 

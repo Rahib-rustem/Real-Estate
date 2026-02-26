@@ -99,6 +99,54 @@ export class MediaService {
         console.warn(`[MediaService] Could not create bucket: ${createError.message}`);
       }
     }
+    await this.ensureBucketCors(this.bucketName);
+    // Also set CORS on alternate bucket if it exists (start-minio creates "apartments")
+    const altBucket = this.bucketName === 'apartments-media' ? 'apartments' : 'apartments-media';
+    try {
+      await this.s3.headBucket({ Bucket: altBucket }).promise();
+      await this.ensureBucketCors(altBucket);
+    } catch {
+      // Alternate bucket doesn't exist, skip
+    }
+  }
+
+  /**
+   * Set CORS on MinIO bucket so browser can upload from different origins (e.g. localhost:9004).
+   * Without this, direct PUT to pre-signed URLs fails with CORS error.
+   */
+  private async ensureBucketCors(bucket: string): Promise<void> {
+    const origins = process.env.S3_CORS_ORIGINS?.split(',').map((o) => o.trim()).filter(Boolean)
+      || [
+        'http://localhost:9000',
+        'http://localhost:9001',
+        'http://localhost:9004',
+        'http://localhost:9005',
+        'http://127.0.0.1:9000',
+        'http://127.0.0.1:9004',
+      ];
+    try {
+      await this.s3
+        .putBucketCors({
+          Bucket: bucket,
+          CORSConfiguration: {
+            CORSRules: [
+              {
+                AllowedHeaders: ['*'],
+                AllowedMethods: ['GET', 'PUT', 'POST', 'DELETE', 'HEAD'],
+                AllowedOrigins: origins,
+                ExposeHeaders: ['ETag'],
+              },
+            ],
+          },
+        })
+        .promise();
+      console.log(`[MediaService] MinIO bucket '${bucket}' CORS configured for origins: ${origins.join(', ')}`);
+    } catch (err: any) {
+      if (err.code === 'ECONNREFUSED' || err.code === 'NetworkingError') {
+        throw err;
+      }
+      console.warn(`[MediaService] Could not set bucket CORS (uploads from browser may fail): ${err.message}`);
+    }
   }
 
   async generateUploadUrl(
@@ -149,6 +197,58 @@ export class MediaService {
       uploadUrl,
       expiresAt: new Date(Date.now() + 3600 * 1000),
     };
+  }
+
+  /**
+   * Upload image directly via API (proxy) - avoids CORS with MinIO.
+   * Browser sends file to API, API uploads to S3.
+   */
+  async uploadImageDirect(
+    listingId: string,
+    buffer: Buffer,
+    mimeType: string,
+    isPrimary: boolean,
+  ): Promise<Media> {
+    FileValidationHelper.validateMimeType(mimeType, MediaType.IMAGE);
+
+    const mediaId = uuidv4();
+    const fileExtension = FileValidationHelper.getFileExtension(mimeType);
+    if (!fileExtension) {
+      throw new BadRequestException({
+        message: `Unsupported MIME type: ${mimeType}`,
+        messageAz: `Dəstəklənməyən fayl tipi: ${mimeType}`,
+        field: 'mimeType',
+      });
+    }
+
+    const key = `listings/${listingId}/${mediaId}${fileExtension}`;
+
+    await this.s3
+      .putObject({
+        Bucket: this.bucketName,
+        Key: key,
+        Body: buffer,
+        ContentType: mimeType,
+      })
+      .promise();
+
+    const media = this.mediaRepository.create({
+      id: mediaId,
+      listingId,
+      type: MediaType.IMAGE,
+      url: `s3://${this.bucketName}/${key}`,
+      isPrimary: false,
+      meta: { mimeType } as any,
+    });
+    await this.mediaRepository.save(media);
+
+    await this.completeUpload({
+      mediaId,
+      listingId,
+      isPrimary,
+    });
+
+    return media;
   }
 
   async completeUpload(dto: CompleteMediaUploadDto): Promise<MediaTypeShared> {

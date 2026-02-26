@@ -19,6 +19,7 @@ import { VideoTranscodingService } from './video-transcoding.service';
 import { VideoStatusService, VideoProcessingStatus } from './video-status.service';
 import { FileValidationHelper } from './file-validation.helper';
 import { ListingStatus, MediaType } from '@apartments/shared';
+import { getRandomBackgroundMusicUrl } from './background-music.config';
 
 const execPromise = promisify(exec);
 
@@ -60,6 +61,10 @@ export class MediaProcessor extends WorkerHost {
   async process(job: Job): Promise<void> {
     const { mediaId, listingId, type, url, videoEdits, isVideo } = job.data;
 
+    const startMsg = `[MediaProcessor] JOB START mediaId=${mediaId} type=${type} isVideo=${isVideo} videoEdits=${JSON.stringify(videoEdits)}\n`;
+    try {
+      require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${startMsg}`);
+    } catch {}
     this.logger.log(`Processing media ${mediaId} of type ${type}`);
 
     try {
@@ -282,6 +287,9 @@ export class MediaProcessor extends WorkerHost {
     try {
       // Extract S3 key from URL
       const key = this.extractS3Key(url);
+      try {
+        require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} [MediaProcessor] Video ${media.id} url=${url} key=${key}\n`);
+      } catch {}
 
       // Step 1: Validating
       await this.videoStatusService.updateStatus(
@@ -329,27 +337,64 @@ export class MediaProcessor extends WorkerHost {
       // Step 3: Editing
       let processedVideoPath = tempVideoPath;
 
-      if (videoEdits && this.hasVideoEdits(videoEdits)) {
+      const hasEdits = videoEdits && this.hasVideoEdits(videoEdits);
+      const msg = `[MediaProcessor] Video ${media.id}: videoEdits=${JSON.stringify(videoEdits)} hasVideoEdits=${hasEdits}\n`;
+      console.log(msg.trim());
+      try {
+        require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${msg}`);
+      } catch {}
+
+      if (videoEdits && hasEdits) {
         await this.videoStatusService.updateStatus(
           media.id,
           VideoProcessingStatus.EDITING,
           'Video redaktə edilir...',
         );
 
-        this.logger.log(`🎬 Applying video edits to ${media.id}: ${JSON.stringify(videoEdits)}`);
+        // Resolve addMusic -> pick random URL from config
+        const resolvedEdits = { ...videoEdits };
+        if (resolvedEdits.addMusic && !resolvedEdits.musicUrl && !resolvedEdits.musicPath) {
+          try {
+            resolvedEdits.musicUrl = getRandomBackgroundMusicUrl();
+            resolvedEdits.muteOriginal = true; // Default: replace original with music
+            this.logger.log(`🎵 Using background music from: ${resolvedEdits.musicUrl}`);
+          } catch (err: any) {
+            this.logger.warn(`Could not get background music: ${err.message}`);
+            delete resolvedEdits.addMusic;
+          }
+        }
+
+        this.logger.log(`🎬 Applying video edits to ${media.id}: ${JSON.stringify(resolvedEdits)}`);
 
         try {
-          editedVideoPath = await this.videoEditingService.applyEdits(tempVideoPath, videoEdits);
+          editedVideoPath = await this.videoEditingService.applyEdits(tempVideoPath, resolvedEdits);
           processedVideoPath = editedVideoPath;
           this.logger.log(`✅ Video edits applied successfully for ${media.id}`);
 
-          // Upload edited video back to S3 (replace original)
+          // Upload edited video back to S3 (replace original) - ONLY edited video, never original
           const editedBuffer = fsSync.readFileSync(editedVideoPath);
           await this.uploadToS3(key, editedBuffer, 'video/mp4');
           this.logger.log(`✅ Edited video uploaded to S3 for ${media.id}`);
+
+          // Cache-bust URL so browsers fetch edited video, not cached original
+          const baseUrl = media.url || '';
+          const separator = baseUrl.includes('?') ? '&' : '?';
+          media.url = `${baseUrl}${separator}v=${Date.now()}`;
         } catch (editError: any) {
+          const errLog = `[MediaProcessor] applyEdits FAILED for ${media.id}: ${editError?.message || editError}\n${editError?.stack || ''}\n`;
+          try {
+            require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${errLog}`);
+          } catch {}
           this.logger.error(`❌ Failed to apply video edits for ${media.id}:`, editError.message);
-          // Continue with original video if editing fails
+          await this.videoStatusService.markFailed(media.id, `Video redaktə uğursuz: ${editError?.message || 'Naməlum xəta'}`);
+          // Do NOT use original - delete it and throw so user knows edit failed
+          try {
+            await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
+            await this.mediaRepository.remove(media);
+          } catch (cleanupErr: any) {
+            this.logger.warn(`Cleanup after edit failure: ${cleanupErr?.message}`);
+          }
+          throw editError;
         }
       }
 
@@ -446,6 +491,10 @@ export class MediaProcessor extends WorkerHost {
       this.logger.log(`✅ Processed video ${media.id}`);
 
     } catch (error: any) {
+      const errMsg = `[MediaProcessor] Video ${media.id} FAILED: ${error?.message || error}\n`;
+      try {
+        require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${errMsg}`);
+      } catch {}
       this.logger.error(`Error processing video ${media.id}:`, error);
       await this.videoStatusService.markFailed(media.id, error.message || 'Unknown error');
       throw error;
@@ -481,13 +530,25 @@ export class MediaProcessor extends WorkerHost {
    * Check if video edits object has any actual edits
    */
   private hasVideoEdits(edits: VideoEditOptions): boolean {
+    if (!edits || typeof edits !== 'object') return false;
     return !!(
-      (edits.trimStart && edits.trimStart > 0) ||
-      (edits.trimEnd && edits.trimEnd > 0) ||
+      (edits.trimStart != null && edits.trimStart > 0) ||
+      (edits.trimEnd != null && edits.trimEnd > 0) ||
       (edits.effect && edits.effect !== 'none') ||
-      (edits.overlayText && edits.overlayText.trim()) ||
+      (edits.overlayText && edits.overlayText?.trim()) ||
       edits.muteOriginal ||
-      edits.musicPath
+      edits.musicPath ||
+      edits.musicUrl ||
+      edits.addMusic ||
+      (edits.brightness != null && edits.brightness !== 0) ||
+      (edits.contrast != null && edits.contrast !== 1) ||
+      (edits.saturation != null && edits.saturation !== 1) ||
+      (edits.rotate != null && edits.rotate !== 0) ||
+      (edits.flip && edits.flip !== 'none') ||
+      (edits.speed != null && edits.speed !== 1) ||
+      (edits.aspectRatio && edits.aspectRatio !== 'original') ||
+      (edits.crop && (edits.crop.width !== 100 || edits.crop.height !== 100 || edits.crop.x !== 0 || edits.crop.y !== 0)) ||
+      (edits.overlayElements && edits.overlayElements.length > 0)
     );
   }
 
@@ -498,10 +559,11 @@ export class MediaProcessor extends WorkerHost {
     if (url.startsWith('s3://')) {
       return url.replace(`s3://${this.bucketName}/`, '');
     }
-    // Extract from HTTP URL: http://host/bucket/key
-    const match = url.match(/\/([^\/]+)\/(.+)$/);
-    if (match && match[2]) {
-      return match[2];
+    // Extract from HTTP URL: http://host/bucket/key (key can have slashes, e.g. listings/xxx/id.mp4)
+    const bucketPrefix = `/${this.bucketName}/`;
+    const idx = url.indexOf(bucketPrefix);
+    if (idx >= 0) {
+      return url.substring(idx + bucketPrefix.length).replace(/^\//, '');
     }
     throw new Error(`Invalid S3 URL format: ${url}`);
   }

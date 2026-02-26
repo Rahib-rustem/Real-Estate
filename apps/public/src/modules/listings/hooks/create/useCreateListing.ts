@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { createListing, generateUploadUrl, uploadFileToS3, completeMediaUpload, uploadVideoWithTus, isLoggedIn, getCurrentUser, getCurrentUserFromApi, getBusinessDashboard, requestOtp, verifyOtp, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
+import { createListing, uploadImageViaApi, uploadVideoWithTus, isLoggedIn, getCurrentUser, getCurrentUserFromApi, getBusinessDashboard, requestOtp, verifyOtp, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
 import { MediaType } from '@/lib/apartments-shared';
 import { CreateListingDto, ListingType, PropertyCategory } from '@/lib/apartments-shared';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -76,6 +76,7 @@ export function useCreateListing() {
       overlayText: '',
       textPosition: 'bottom-left',
       textStyle: 'subtitle',
+      textColor: 'white',
       effect: 'none',
       muteOriginal: false,
       music: null,
@@ -510,26 +511,7 @@ export function useCreateListing() {
           for (let i = 0; i < formData.images.length; i++) {
             const imageFile = formData.images[i];
             try {
-              const uploadData = await generateUploadUrl(
-                listing.id,
-                MediaType.IMAGE,
-                imageFile.type
-              );
-              await uploadFileToS3(uploadData.uploadUrl, imageFile);
-              try {
-                await completeMediaUpload({
-                  listingId: listing.id,
-                  mediaId: uploadData.id,
-                  isPrimary: i === 0,
-                });
-              } catch (completeError: any) {
-                const errorMessage = completeError.response?.data?.messageAz || 
-                                    completeError.response?.data?.message || 
-                                    'Şəkil yüklənərkən xəta baş verdi.';
-                console.error(`Error completing media upload for image ${i + 1}:`, completeError);
-                imageUploadErrors.push(`Şəkil ${i + 1}: ${errorMessage}`);
-                // Don't throw - continue with other images
-              }
+              await uploadImageViaApi(listing.id, imageFile, i === 0);
             } catch (uploadError: any) {
               // Handle network errors specifically
               if (uploadError.code === 'ERR_NETWORK' || uploadError.message === 'Network Error') {
@@ -577,23 +559,38 @@ export function useCreateListing() {
         try {
           console.log('📹 Starting video upload with TUS...');
 
-          // Prepare video edits for server-side processing (exclude music File)
-          const videoEditsPayload = formData.videoEdits ? {
-            trimStart: formData.videoEdits.trimStart,
-            trimEnd: formData.videoEdits.trimEnd,
-            overlayText: formData.videoEdits.overlayText,
-            textPosition: formData.videoEdits.textPosition,
-            textStyle: formData.videoEdits.textStyle,
-            effect: formData.videoEdits.effect,
-            muteOriginal: formData.videoEdits.muteOriginal,
-            brightness: formData.videoEdits.brightness,
-            contrast: formData.videoEdits.contrast,
-            saturation: formData.videoEdits.saturation,
-            rotate: formData.videoEdits.rotate,
-            flip: formData.videoEdits.flip,
-            speed: formData.videoEdits.speed,
-            aspectRatio: formData.videoEdits.aspectRatio,
-          } : undefined;
+          // Always pass video edits when video exists - server needs them for effects/overlay/trim
+          const edits = formData.videoEdits ?? {
+            trimStart: 0, trimEnd: 0, overlayText: '', textPosition: 'bottom-left' as const,
+            textStyle: 'subtitle' as const, textColor: 'white', effect: 'none' as const, muteOriginal: false,
+            addMusic: false, musicUrl: null, musicVolume: 0.8, brightness: 0, contrast: 1,
+            saturation: 1, rotate: 0, flip: 'none' as const, speed: 1, aspectRatio: 'original' as const,
+            crop: undefined as undefined,
+          };
+          const videoEditsPayload = {
+            trimStart: edits.trimStart,
+            trimEnd: edits.trimEnd,
+            overlayText: edits.overlayText,
+            textPosition: edits.textPosition,
+            textStyle: edits.textStyle,
+            textColor: edits.textColor,
+            effect: edits.effect,
+            muteOriginal: edits.muteOriginal,
+            addMusic: edits.addMusic,
+            musicUrl: edits.musicUrl ?? undefined,
+            musicVolume: edits.musicVolume,
+            brightness: edits.brightness,
+            contrast: edits.contrast,
+            saturation: edits.saturation,
+            rotate: edits.rotate,
+            flip: edits.flip,
+            speed: edits.speed,
+            aspectRatio: edits.aspectRatio,
+            crop: edits.crop,
+            overlayElements: edits.overlayElements,
+            overlayCanvasWidth: edits.overlayCanvasWidth,
+            overlayCanvasHeight: edits.overlayCanvasHeight,
+          };
 
           const videoResult = await uploadVideoWithTus(
             listing.id,

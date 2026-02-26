@@ -15,6 +15,7 @@ out/
 
 # Misc
 .DS_Store
+.minio-cors.json
 *.pem
 .env
 .env*.local

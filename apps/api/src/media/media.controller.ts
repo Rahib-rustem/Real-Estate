@@ -1,20 +1,44 @@
-import { Controller, Post, Delete, Body, Param, UseGuards, Get, Res, Query, NotFoundException, Sse, MessageEvent } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+  Get,
+  Res,
+  Query,
+  NotFoundException,
+  BadRequestException,
+  Sse,
+  MessageEvent,
+  UseInterceptors,
+  UploadedFile,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Response } from 'express';
-import { Observable, interval, map, takeWhile, startWith, switchMap, from, catchError, of } from 'rxjs';
+import {
+  Observable,
+  interval,
+  map,
+  takeWhile,
+  startWith,
+  switchMap,
+  from,
+  catchError,
+  of,
+} from 'rxjs';
 import { MediaService } from './media.service';
 import { VideoStatusService, VideoProcessingStatus } from './video-status.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Customer, AdminUser } from '@apartments/database';
-import {
-  MediaType,
-  MediaUploadResponse,
-  CompleteMediaUploadDto,
-} from '@apartments/shared';
+import { MediaType, MediaUploadResponse, CompleteMediaUploadDto } from '@apartments/shared';
 import { GenerateUploadUrlDto } from './dto/generate-upload-url.dto';
 import { CompleteMediaUploadDtoClass } from './dto/complete-upload.dto';
+import { getRandomMusicOptions } from './background-music.config';
 
 @ApiTags('media')
 @Controller('media')
@@ -24,24 +48,32 @@ export class MediaController {
     private readonly videoStatusService: VideoStatusService,
   ) {}
 
+  @Get('background-music/options')
+  @Public()
+  @ApiOperation({ summary: 'Get random background music options for video editor' })
+  getBackgroundMusicOptions(@Query('count') count?: string) {
+    const n = count ? Math.min(parseInt(count, 10) || 6, 12) : 6;
+    return { tracks: getRandomMusicOptions(n) };
+  }
+
   @Get(':mediaId')
   @Public()
   @ApiOperation({ summary: 'Get media file (proxy from S3)' })
-  async getMedia(
-    @Param('mediaId') mediaId: string,
-    @Res() res: Response,
-  ): Promise<void> {
+  async getMedia(@Param('mediaId') mediaId: string, @Res() res: Response): Promise<void> {
     console.log(`[MediaController] GET /media/${mediaId}`);
     try {
-      const { stream, contentType, contentLength } = await this.mediaService.getMediaStream(mediaId);
-      console.log(`[MediaController] ✅ Success, sending ${contentLength} bytes, type: ${contentType}`);
-      
+      const { stream, contentType, contentLength } =
+        await this.mediaService.getMediaStream(mediaId);
+      console.log(
+        `[MediaController] ✅ Success, sending ${contentLength} bytes, type: ${contentType}`,
+      );
+
       res.set({
         'Content-Type': contentType,
         'Content-Length': contentLength?.toString() || '',
         'Cache-Control': 'public, max-age=31536000', // Cache for 1 year
       });
-      
+
       res.send(stream);
     } catch (error: any) {
       console.error(`[MediaController] ❌ Error for mediaId ${mediaId}:`, error?.message || error);
@@ -73,10 +105,49 @@ export class MediaController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Generate presigned URL for media upload' })
-  async generateUploadUrl(
-    @Body() dto: GenerateUploadUrlDto,
-  ): Promise<MediaUploadResponse> {
+  async generateUploadUrl(@Body() dto: GenerateUploadUrlDto): Promise<MediaUploadResponse> {
     return this.mediaService.generateUploadUrl(dto.listingId, dto.type, dto.mimeType);
+  }
+
+  /**
+   * Proxy upload - browser sends file to API, API uploads to S3.
+   * Avoids CORS issues with direct MinIO uploads.
+   */
+  @Post('upload')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10MB for images
+      fileFilter: (_, file, cb) => {
+        const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (file && allowed.includes(file.mimetype)) {
+          cb(null, true);
+        } else {
+          cb(new BadRequestException('Invalid file type. Allowed: JPEG, PNG, WebP, GIF'), false);
+        }
+      },
+    }),
+  )
+  @ApiOperation({ summary: 'Upload image via API (proxy, no CORS)' })
+  async uploadImage(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('listingId') listingId: string,
+    @Body('isPrimary') isPrimary?: string,
+  ): Promise<{ mediaId: string }> {
+    if (!file) {
+      throw new BadRequestException({ message: 'File is required', messageAz: 'Fayl tələb olunur' });
+    }
+    if (!listingId) {
+      throw new BadRequestException({ message: 'listingId is required', messageAz: 'listingId tələb olunur' });
+    }
+    const media = await this.mediaService.uploadImageDirect(
+      listingId,
+      file.buffer,
+      file.mimetype,
+      isPrimary === 'true' || isPrimary === '1',
+    );
+    return { mediaId: media.id };
   }
 
   @Post('complete')
@@ -86,13 +157,18 @@ export class MediaController {
   async completeUpload(
     @Body() dto: CompleteMediaUploadDtoClass,
   ): Promise<{ message: string; mediaId: string }> {
-    console.log(`[MediaController] POST /media/complete called with mediaId: ${dto.mediaId}, listingId: ${dto.listingId}`);
+    console.log(
+      `[MediaController] POST /media/complete called with mediaId: ${dto.mediaId}, listingId: ${dto.listingId}`,
+    );
     try {
       await this.mediaService.completeUpload(dto);
       console.log(`[MediaController] completeUpload succeeded for mediaId: ${dto.mediaId}`);
       return { message: 'Upload completed, processing started', mediaId: dto.mediaId };
     } catch (error: any) {
-      console.error(`[MediaController] completeUpload failed for mediaId: ${dto.mediaId}:`, error?.message || error);
+      console.error(
+        `[MediaController] completeUpload failed for mediaId: ${dto.mediaId}:`,
+        error?.message || error,
+      );
       throw error;
     }
   }
@@ -165,4 +241,3 @@ export class MediaController {
     );
   }
 }
-

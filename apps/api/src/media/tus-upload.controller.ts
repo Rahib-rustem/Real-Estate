@@ -80,6 +80,7 @@ export class TusUploadController {
     @Headers('upload-length') uploadLength: string,
     @Headers('upload-metadata') uploadMetadata: string,
     @Headers('tus-resumable') tusResumable: string,
+    @Body() body: any,
     @CurrentUser() user: Customer,
     @Req() req: Request,
     @Res() res: Response,
@@ -92,6 +93,7 @@ export class TusUploadController {
       uploadLength,
       uploadMetadata: uploadMetadata?.substring(0, 200),
       userId: user?.id,
+      hasVideoEditsInBody: !!body?.videoEdits,
     });
 
     // Validate TUS version
@@ -101,9 +103,15 @@ export class TusUploadController {
       return;
     }
 
-    // Parse metadata
+    // Parse metadata from header
     const metadata = this.parseMetadata(uploadMetadata);
-    console.log('[TUS] Parsed metadata:', metadata);
+
+    // videoEdits sent in body (not header) to avoid 431 header-too-large errors
+    if (body?.videoEdits) {
+      metadata.videoEdits = JSON.stringify(body.videoEdits);
+    }
+
+    console.log('[TUS] Parsed metadata:', { ...metadata, videoEdits: metadata.videoEdits ? '(present)' : '(none)' });
 
     const listingId = metadata.listingId;
     const mediaType = (metadata.mediaType as MediaType) || MediaType.VIDEO;
@@ -224,6 +232,7 @@ export class TusUploadController {
     @Headers('upload-offset') uploadOffset: string,
     @Headers('content-type') contentType: string,
     @Headers('tus-resumable') tusResumable: string,
+    @CurrentUser() user: Customer,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
@@ -262,6 +271,9 @@ export class TusUploadController {
       res.setHeader('Upload-Offset', result.newOffset.toString());
 
       if (result.complete) {
+        // End concurrent upload tracking when upload completes
+        const userId = user?.id || 'anonymous';
+        await this.rateLimiter.endUpload(userId);
         res.status(HttpStatus.NO_CONTENT).json({ complete: true, offset: result.newOffset });
       } else {
         res.status(HttpStatus.NO_CONTENT).send();

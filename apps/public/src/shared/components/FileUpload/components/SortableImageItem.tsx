@@ -108,13 +108,19 @@ export function SortableImageItem({
           isMain ? 'aspect-[4/3]' : 'aspect-square w-full'
         )}
       >
-        <img
-          src={file.preview}
-          alt={file.file.name}
-          className="w-full h-full object-cover rounded-md"
-          draggable={false}
-          style={IMAGE_STYLE}
-        />
+        {file.preview ? (
+          <img
+            src={file.preview}
+            alt={file.file.name}
+            className="w-full h-full object-cover rounded-md"
+            draggable={false}
+            style={IMAGE_STYLE}
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-gray-200 text-gray-500 text-sm rounded-md">
+            {file.file.name}
+          </div>
+        )}
 
         {/* Loading Overlay - Show during upload and processing */}
         {(file.uploadStatus === 'uploading' || file.uploadStatus === 'processing') && (

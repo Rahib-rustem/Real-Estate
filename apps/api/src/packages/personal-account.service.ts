@@ -68,12 +68,22 @@ export class PersonalAccountService {
       });
 
       if (!account) {
-        account = this.personalAccountRepository.create({
-          userId,
-          balance: 0,
-          lastUpdated: new Date(),
-        });
-        account = await this.personalAccountRepository.save(account);
+        try {
+          account = this.personalAccountRepository.create({
+            userId,
+            balance: 0,
+            lastUpdated: new Date(),
+          });
+          account = await this.personalAccountRepository.save(account);
+        } catch (insertErr: any) {
+          // Race: another request created the account - fetch it
+          if (insertErr?.code === '23505' || insertErr?.message?.includes('duplicate key') || insertErr?.message?.includes('unique constraint')) {
+            account = await this.personalAccountRepository.findOne({ where: { userId } });
+            if (!account) throw insertErr;
+          } else {
+            throw insertErr;
+          }
+        }
       }
 
       return account;

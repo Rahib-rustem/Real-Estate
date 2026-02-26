@@ -75,6 +75,19 @@ fi
 echo "📦 Ensuring bucket 'apartments' exists..."
 docker exec apartments-minio mc alias set local http://localhost:9000 minioadmin minioadmin 2>/dev/null || true
 docker exec apartments-minio mc mb local/apartments --ignore-existing 2>/dev/null || true
+docker exec apartments-minio mc mb local/apartments-media --ignore-existing 2>/dev/null || true
+
+# Set CORS for browser uploads (avoids CORS errors from localhost:9004)
+echo "📦 Configuring CORS for browser uploads..."
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+CORS_FILE="${PROJECT_ROOT}/.minio-cors.json"
+echo '{"CORSRules":[{"AllowedHeaders":["*"],"AllowedMethods":["GET","PUT","POST","DELETE","HEAD"],"AllowedOrigins":["http://localhost:9000","http://localhost:9001","http://localhost:9004","http://localhost:9005","http://127.0.0.1:9004"],"ExposeHeaders":["ETag"]}]}' > "$CORS_FILE"
+docker cp "$CORS_FILE" apartments-minio:/tmp/cors.json 2>/dev/null && \
+  docker exec apartments-minio mc cors set-json local/apartments /tmp/cors.json 2>/dev/null || true
+docker cp "$CORS_FILE" apartments-minio:/tmp/cors.json 2>/dev/null && \
+  docker exec apartments-minio mc cors set-json local/apartments-media /tmp/cors.json 2>/dev/null || true
+rm -f "$CORS_FILE" 2>/dev/null || true
 
 echo ""
 echo "✅ MinIO is running!"
