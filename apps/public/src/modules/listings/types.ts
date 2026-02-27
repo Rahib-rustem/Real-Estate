@@ -105,7 +105,7 @@ export interface VideoCrop {
 
 export interface OverlayElement {
   id: string;
-  type: 'text' | 'drawing' | 'icon';
+  type: 'text' | 'drawing' | 'icon' | 'emoji';
   x: number;  // percentage 0-100
   y: number;  // percentage 0-100
   // Text
@@ -121,6 +121,9 @@ export interface OverlayElement {
   // Icon
   iconId?: string;
   scale?: number;
+  // Emoji
+  emoji?: string;         // Native emoji character
+  emojiUnified?: string;  // Unified code (e.g. "1f600")
 }
 
 export interface VideoEdits {

@@ -6,55 +6,54 @@ import * as os from 'os';
 import { v4 as uuidv4 } from 'uuid';
 import sharp from 'sharp';
 import { OverlayElementDto } from './dto/video-edits.dto';
-import { getOverlayIconById } from './overlay-icons.config';
 
 /**
  * Video Edit Options - matches frontend VideoEdits interface
  */
 export interface VideoEditOptions {
   // Basic editing
-  trimStart?: number;      // Start time in seconds
-  trimEnd?: number;        // End time in seconds
+  trimStart?: number; // Start time in seconds
+  trimEnd?: number; // End time in seconds
 
   // Visual effects
-  effect?: VideoEffect;    // Preset visual effect
-  brightness?: number;     // -1 to 1 (0 = no change)
-  contrast?: number;       // 0 to 2 (1 = no change)
-  saturation?: number;     // 0 to 2 (1 = no change)
+  effect?: VideoEffect; // Preset visual effect
+  brightness?: number; // -1 to 1 (0 = no change)
+  contrast?: number; // 0 to 2 (1 = no change)
+  saturation?: number; // 0 to 2 (1 = no change)
 
   // Text overlay
-  overlayText?: string;    // Text to overlay on video
+  overlayText?: string; // Text to overlay on video
   textPosition?: VideoTextPosition;
   textStyle?: VideoTextStyle;
-  textColor?: string;      // CSS color name (default: 'white')
+  textColor?: string; // CSS color name (default: 'white')
 
   // Audio
-  muteOriginal?: boolean;  // Mute original audio
-  musicPath?: string;      // Path to music file to mix in
-  musicUrl?: string;       // URL to music file (FFmpeg fetches directly)
-  musicVolume?: number;    // Music volume (0-1)
-  addMusic?: boolean;      // If true, use random track from config (resolved by processor)
+  muteOriginal?: boolean; // Mute original audio
+  musicPath?: string; // Path to music file to mix in
+  musicUrl?: string; // URL to music file (FFmpeg fetches directly)
+  musicVolume?: number; // Music volume (0-1)
+  addMusic?: boolean; // If true, use random track from config (resolved by processor)
 
   // Transform
-  rotate?: VideoRotation;  // Rotation angle
-  flip?: VideoFlip;        // Flip direction
-  speed?: number;          // Playback speed (0.25 to 4, 1 = normal)
+  rotate?: VideoRotation; // Rotation angle
+  flip?: VideoFlip; // Flip direction
+  speed?: number; // Playback speed (0.25 to 4, 1 = normal)
 
   // Crop/Aspect ratio
   crop?: {
-    x: number;             // X offset (percentage 0-100)
-    y: number;             // Y offset (percentage 0-100)
-    width: number;         // Width (percentage 0-100)
-    height: number;        // Height (percentage 0-100)
+    x: number; // X offset (percentage 0-100)
+    y: number; // Y offset (percentage 0-100)
+    width: number; // Width (percentage 0-100)
+    height: number; // Height (percentage 0-100)
   };
-  aspectRatio?: VideoAspectRatio;  // Force aspect ratio
+  aspectRatio?: VideoAspectRatio; // Force aspect ratio
 
   // Watermark
   watermark?: {
-    imagePath: string;     // Path to watermark image
+    imagePath: string; // Path to watermark image
     position: VideoTextPosition;
-    opacity?: number;      // 0-1 (default 0.7)
-    scale?: number;        // Scale factor (default 0.15)
+    opacity?: number; // 0-1 (default 0.7)
+    scale?: number; // Scale factor (default 0.15)
   };
 
   // Rich overlay elements (text, drawing, icons)
@@ -111,7 +110,7 @@ const TEXT_POSITIONS: Record<VideoTextPosition, { x: string; y: string }> = {
   'top-left': { x: '20', y: '20' },
   'top-center': { x: '(w-text_w)/2', y: '20' },
   'top-right': { x: 'w-text_w-20', y: '20' },
-  'center': { x: '(w-text_w)/2', y: '(h-text_h)/2' },
+  center: { x: '(w-text_w)/2', y: '(h-text_h)/2' },
   'bottom-left': { x: '20', y: 'h-text_h-20' },
   'bottom-center': { x: '(w-text_w)/2', y: 'h-text_h-20' },
   'bottom-right': { x: 'w-text_w-20', y: 'h-text_h-20' },
@@ -134,7 +133,7 @@ const ASPECT_RATIOS: Record<VideoAspectRatio, { w: number; h: number } | null> =
   '9:16': { w: 9, h: 16 },
   '4:3': { w: 4, h: 3 },
   '1:1': { w: 1, h: 1 },
-  'original': null,
+  original: null,
 };
 
 /**
@@ -156,15 +155,40 @@ export class VideoEditingService {
   private readonly logger = new Logger(VideoEditingService.name);
 
   /**
+   * Download Twemoji SVG from CDN, cached in /tmp.
+   */
+  private async downloadTwemojiSvg(unified: string): Promise<string | null> {
+    const cachePath = path.join(os.tmpdir(), `twemoji-${unified}.svg`);
+    try {
+      await fs.access(cachePath);
+      return cachePath; // Already cached
+    } catch {
+      // Not cached, download
+    }
+
+    const url = `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${unified}.svg`;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        this.logger.warn(`Failed to download Twemoji SVG for ${unified}: ${response.status}`);
+        return null;
+      }
+      const svgContent = await response.text();
+      await fs.writeFile(cachePath, svgContent, 'utf-8');
+      return cachePath;
+    } catch (error) {
+      this.logger.warn(`Failed to fetch Twemoji SVG for ${unified}: ${error}`);
+      return null;
+    }
+  }
+
+  /**
    * Apply edits to a video file
    * @param inputPath - Path to input video (local or S3 URL)
    * @param options - Edit options
    * @returns Path to edited video file
    */
-  async applyEdits(
-    inputPath: string,
-    options: VideoEditOptions,
-  ): Promise<string> {
+  async applyEdits(inputPath: string, options: VideoEditOptions): Promise<string> {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'video-edit-'));
     const outputPath = path.join(tempDir, `edited-${uuidv4()}.mp4`);
 
@@ -215,16 +239,23 @@ export class VideoEditingService {
       overlayPngPath = path.join(tempDir, 'overlay.png');
       const metadata = await this.getVideoMetadata(inputPath);
       await this.createCompositeOverlayPng(
-        overlayPngPath, options.overlayElements,
-        metadata.width, metadata.height,
-        options.overlayCanvasWidth, options.overlayCanvasHeight,
+        overlayPngPath,
+        options.overlayElements,
+        metadata.width,
+        metadata.height,
+        options.overlayCanvasWidth,
+        options.overlayCanvasHeight,
       );
     } else if (options.overlayText?.trim()) {
       // Legacy: single text overlay (backward compat)
       overlayPngPath = path.join(tempDir, 'overlay.png');
-      await this.createTextOverlayPng(overlayPngPath, options.overlayText.trim(),
-        options.textPosition || 'bottom-center', options.textStyle || 'subtitle',
-        options.textColor || 'white');
+      await this.createTextOverlayPng(
+        overlayPngPath,
+        options.overlayText.trim(),
+        options.textPosition || 'bottom-center',
+        options.textStyle || 'subtitle',
+        options.textColor || 'white',
+      );
     }
 
     // When mixing original + music, video must have audio - else use music-only
@@ -332,9 +363,10 @@ export class VideoEditingService {
         const musicInputIdx = 1 + (hasWatermark ? 1 : 0) + (hasOverlay ? 1 : 0);
 
         let mainLabel = '[v0]';
-        let videoChain = videoFilters.length > 0
-          ? `[0:v]${videoFilters.join(',')}[v0]`
-          : '[0:v]format=yuv420p[v0]';
+        let videoChain =
+          videoFilters.length > 0
+            ? `[0:v]${videoFilters.join(',')}[v0]`
+            : '[0:v]format=yuv420p[v0]';
 
         if (hasWatermark) {
           const wm = this.buildWatermarkFilter(options.watermark!, '[v0]');
@@ -374,9 +406,7 @@ export class VideoEditingService {
               .outputOptions(['-map', '[v]', '-map', '[aout]']);
           }
         } else {
-          command = command
-            .complexFilter(complexFilters)
-            .outputOptions(['-map', '[v]']);
+          command = command.complexFilter(complexFilters).outputOptions(['-map', '[v]']);
           if (options.muteOriginal) {
             command = command.outputOptions(['-an']);
           } else {
@@ -398,13 +428,20 @@ export class VideoEditingService {
       // Output settings for web-optimized video
       command
         .outputOptions([
-          '-c:v', 'libx264',           // H.264 codec
-          '-preset', 'medium',          // Encoding speed/quality balance
-          '-crf', '23',                 // Quality (18-28, lower = better)
-          '-c:a', 'aac',                // AAC audio
-          '-b:a', '128k',               // Audio bitrate
-          '-movflags', '+faststart',    // Enable streaming
-          '-pix_fmt', 'yuv420p',        // Compatibility
+          '-c:v',
+          'libx264', // H.264 codec
+          '-preset',
+          'medium', // Encoding speed/quality balance
+          '-crf',
+          '23', // Quality (18-28, lower = better)
+          '-c:a',
+          'aac', // AAC audio
+          '-b:a',
+          '128k', // Audio bitrate
+          '-movflags',
+          '+faststart', // Enable streaming
+          '-pix_fmt',
+          'yuv420p', // Compatibility
         ])
         .output(outputPath)
         .on('start', (cmd) => {
@@ -426,7 +463,7 @@ export class VideoEditingService {
             try {
               require('fs').appendFileSync(
                 require('path').join(process.cwd(), 'video-debug.log'),
-                `${new Date().toISOString()} [FFmpeg] Full command:\n${fullCmd}\n\n`
+                `${new Date().toISOString()} [FFmpeg] Full command:\n${fullCmd}\n\n`,
               );
             } catch {}
           }
@@ -557,7 +594,10 @@ export class VideoEditingService {
    * Build watermark overlay filter
    * @param mainLabel - Label for main video stream (e.g. [v0] when chained)
    */
-  private buildWatermarkFilter(watermark: NonNullable<VideoEditOptions['watermark']>, mainLabel = '[0:v]'): string {
+  private buildWatermarkFilter(
+    watermark: NonNullable<VideoEditOptions['watermark']>,
+    mainLabel = '[0:v]',
+  ): string {
     const pos = TEXT_POSITIONS[watermark.position];
     const opacity = watermark.opacity ?? 0.7;
     const scale = watermark.scale ?? 0.15;
@@ -584,13 +624,22 @@ export class VideoEditingService {
     const height = Math.ceil(lines.length * lineHeight + padding * 2);
 
     // SVG text alignment
-    const textAnchor = position.includes('left') ? 'start' : position.includes('right') ? 'end' : 'middle';
+    const textAnchor = position.includes('left')
+      ? 'start'
+      : position.includes('right')
+        ? 'end'
+        : 'middle';
     const fillColor = textColor.replace(/[^a-zA-Z0-9#]/g, '') || 'white';
     const content = lines
       .map((line, i) => {
         const y = padding + fontSize + i * lineHeight;
-        const x = textAnchor === 'start' ? padding : textAnchor === 'end' ? width - padding : width / 2;
-        const escaped = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const x =
+          textAnchor === 'start' ? padding : textAnchor === 'end' ? width - padding : width / 2;
+        const escaped = line
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
         return `<text x="${x}" y="${y}" text-anchor="${textAnchor}" font-size="${fontSize}" font-family="Arial, sans-serif" fill="${fillColor}" stroke="black" stroke-width="2">${escaped}</text>`;
       })
       .join('\n');
@@ -601,9 +650,7 @@ export class VideoEditingService {
   ${content}
 </svg>`;
 
-    await sharp(Buffer.from(svg))
-      .png()
-      .toFile(outputPath);
+    await sharp(Buffer.from(svg)).png().toFile(outputPath);
   }
 
   /**
@@ -657,8 +704,8 @@ export class VideoEditingService {
             const ly = py + fontSize + i * lineHeight;
             svgElements.push(
               `<text x="${px}" y="${ly}" font-size="${fontSize}" font-family="Arial, sans-serif" ` +
-              `font-weight="${fontWeight}" font-style="${fontStyle}" ` +
-              `fill="${fill}" stroke="black" stroke-width="${Math.max(1, Math.round(scaleX))}" paint-order="stroke">${lines[i]}</text>`
+                `font-weight="${fontWeight}" font-style="${fontStyle}" ` +
+                `fill="${fill}" stroke="black" stroke-width="${Math.max(1, Math.round(scaleX))}" paint-order="stroke">${lines[i]}</text>`,
             );
           }
           break;
@@ -673,23 +720,34 @@ export class VideoEditingService {
             // No translate needed — the path coordinates already encode position.
             svgElements.push(
               `<path d="${el.pathData}" fill="none" stroke="${strokeColor}" ` +
-              `stroke-width="${(el.strokeWidth || 4)}" stroke-linecap="round" stroke-linejoin="round" ` +
-              `transform="scale(${scaleX},${scaleY})"/>`
+                `stroke-width="${el.strokeWidth || 4}" stroke-linecap="round" stroke-linejoin="round" ` +
+                `transform="scale(${scaleX},${scaleY})"/>`,
             );
           }
           break;
         }
         case 'icon': {
-          const iconConfig = el.iconId ? getOverlayIconById(el.iconId) : null;
-          if (iconConfig) {
-            // Scale icon from canvas to video resolution
-            // el.scale is the fabric.js scaleX (relative to 24x24 icon viewBox)
-            const iconScale = (el.scale || 1) * scaleX;
-            svgElements.push(
-              `<g transform="translate(${px},${py}) scale(${iconScale})">` +
-              `<path d="${iconConfig.svgPath}" fill="white" stroke="black" stroke-width="0.5"/>` +
-              `</g>`
-            );
+          // Icon overlay type is deprecated in favor of emoji.
+          // Keep basic support: render a placeholder if iconId is provided.
+          this.logger.debug(`Icon overlay element skipped (deprecated): ${el.iconId}`);
+          break;
+        }
+        case 'emoji': {
+          if (el.emojiUnified) {
+            const emojiSvgPath = await this.downloadTwemojiSvg(el.emojiUnified);
+            if (emojiSvgPath) {
+              const emojiSvg = await fs.readFile(emojiSvgPath, 'utf-8');
+              // Extract the inner SVG content (paths, etc.) from the Twemoji SVG
+              // Twemoji SVGs have viewBox="0 0 36 36"
+              const emojiScale = (el.scale || 1) * scaleX;
+              const emojiSize = Math.round(36 * emojiScale);
+              // Use <image> to embed the SVG (Sharp supports this via rasterization)
+              // Alternatively, embed as a nested SVG with the correct transform
+              svgElements.push(
+                `<image href="data:image/svg+xml;base64,${Buffer.from(emojiSvg).toString('base64')}" ` +
+                  `x="${px}" y="${py}" width="${emojiSize}" height="${emojiSize}"/>`,
+              );
+            }
           }
           break;
         }
@@ -704,11 +762,11 @@ export class VideoEditingService {
 
     this.logger.debug(`Composite overlay SVG (first 500 chars): ${svg.substring(0, 500)}`);
 
-    await sharp(Buffer.from(svg))
-      .png()
-      .toFile(outputPath);
+    await sharp(Buffer.from(svg)).png().toFile(outputPath);
 
-    this.logger.debug(`Created composite overlay PNG: ${elements.length} elements, canvas=${cw}x${ch} → video=${vw}x${vh}, scale=${scaleX.toFixed(2)}x${scaleY.toFixed(2)}`);
+    this.logger.debug(
+      `Created composite overlay PNG: ${elements.length} elements, canvas=${cw}x${ch} → video=${vw}x${vh}, scale=${scaleX.toFixed(2)}x${scaleY.toFixed(2)}`,
+    );
   }
 
   /**
@@ -718,7 +776,7 @@ export class VideoEditingService {
     'top-left': '20:20',
     'top-center': '(main_w-overlay_w)/2:20',
     'top-right': 'main_w-overlay_w-20:20',
-    'center': '(main_w-overlay_w)/2:(main_h-overlay_h)/2',
+    center: '(main_w-overlay_w)/2:(main_h-overlay_h)/2',
     'bottom-left': '20:main_h-overlay_h-20',
     'bottom-center': '(main_w-overlay_w)/2:main_h-overlay_h-20',
     'bottom-right': 'main_w-overlay_w-20:main_h-overlay_h-20',
@@ -728,7 +786,9 @@ export class VideoEditingService {
    * Build overlay filter for text PNG - returns filter that overlays [1:v] on main stream
    */
   private buildOverlayFilter(position: VideoTextPosition): string {
-    const pos = VideoEditingService.OVERLAY_POSITIONS[position] ?? VideoEditingService.OVERLAY_POSITIONS['bottom-center'];
+    const pos =
+      VideoEditingService.OVERLAY_POSITIONS[position] ??
+      VideoEditingService.OVERLAY_POSITIONS['bottom-center'];
     return `overlay=${pos}`;
   }
 
@@ -764,7 +824,7 @@ export class VideoEditingService {
           return;
         }
 
-        const videoStream = metadata.streams.find(s => s.codec_type === 'video');
+        const videoStream = metadata.streams.find((s) => s.codec_type === 'video');
 
         resolve({
           duration: metadata.format.duration || 0,

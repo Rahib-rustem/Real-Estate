@@ -82,8 +82,8 @@ export class OverlayElementDto {
   @IsString()
   id: string;
 
-  @IsIn(['text', 'drawing', 'icon'])
-  type: 'text' | 'drawing' | 'icon';
+  @IsIn(['text', 'drawing', 'icon', 'emoji'])
+  type: 'text' | 'drawing' | 'icon' | 'emoji';
 
   @IsNumber()
   @Min(0)
@@ -145,6 +145,17 @@ export class OverlayElementDto {
   @Min(0.1)
   @Max(10)
   scale?: number;
+
+  // Emoji fields
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  emoji?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  emojiUnified?: string;
 }
 
 export class VideoEditsDto {

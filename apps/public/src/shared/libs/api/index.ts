@@ -686,7 +686,7 @@ export interface VideoEditsPayload {
   crop?: { x: number; y: number; width: number; height: number };
   overlayElements?: {
     id: string;
-    type: 'text' | 'drawing' | 'icon';
+    type: 'text' | 'drawing' | 'icon' | 'emoji';
     x: number;
     y: number;
     text?: string;
@@ -699,6 +699,8 @@ export interface VideoEditsPayload {
     strokeWidth?: number;
     iconId?: string;
     scale?: number;
+    emoji?: string;
+    emojiUnified?: string;
   }[];
   overlayCanvasWidth?: number;
   overlayCanvasHeight?: number;

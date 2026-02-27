@@ -136,10 +136,16 @@ export class MediaController {
     @Body('isPrimary') isPrimary?: string,
   ): Promise<{ mediaId: string }> {
     if (!file) {
-      throw new BadRequestException({ message: 'File is required', messageAz: 'Fayl tələb olunur' });
+      throw new BadRequestException({
+        message: 'File is required',
+        messageAz: 'Fayl tələb olunur',
+      });
     }
     if (!listingId) {
-      throw new BadRequestException({ message: 'listingId is required', messageAz: 'listingId tələb olunur' });
+      throw new BadRequestException({
+        message: 'listingId is required',
+        messageAz: 'listingId tələb olunur',
+      });
     }
     const media = await this.mediaService.uploadImageDirect(
       listingId,

@@ -52,8 +52,10 @@ export class TusUploadController {
     res.setHeader('Tus-Version', info.version);
     res.setHeader('Tus-Extension', info.extensions);
     res.setHeader('Tus-Max-Size', info.maxSize.toString());
-    res.setHeader('Access-Control-Expose-Headers',
-      'Upload-Offset, Upload-Length, Upload-Metadata, Tus-Resumable, Tus-Version, Tus-Extension, Tus-Max-Size, Location');
+    res.setHeader(
+      'Access-Control-Expose-Headers',
+      'Upload-Offset, Upload-Length, Upload-Metadata, Tus-Resumable, Tus-Version, Tus-Extension, Tus-Max-Size, Location',
+    );
   }
 
   /**
@@ -64,8 +66,10 @@ export class TusUploadController {
   async options(@Res() res: Response): Promise<void> {
     this.addTusHeaders(res);
     res.setHeader('Access-Control-Allow-Methods', 'POST, HEAD, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers',
-      'Content-Type, Upload-Length, Upload-Metadata, Upload-Offset, Tus-Resumable, X-Requested-With, Authorization');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Upload-Length, Upload-Metadata, Upload-Offset, Tus-Resumable, X-Requested-With, Authorization',
+    );
     res.status(HttpStatus.NO_CONTENT).send();
   }
 
@@ -111,7 +115,10 @@ export class TusUploadController {
       metadata.videoEdits = JSON.stringify(body.videoEdits);
     }
 
-    console.log('[TUS] Parsed metadata:', { ...metadata, videoEdits: metadata.videoEdits ? '(present)' : '(none)' });
+    console.log('[TUS] Parsed metadata:', {
+      ...metadata,
+      videoEdits: metadata.videoEdits ? '(present)' : '(none)',
+    });
 
     const listingId = metadata.listingId;
     const mediaType = (metadata.mediaType as MediaType) || MediaType.VIDEO;
@@ -136,7 +143,12 @@ export class TusUploadController {
     const ipAddress = req.ip || req.socket?.remoteAddress || '0.0.0.0';
     const userTier = (user as any)?.tier || 'free';
 
-    const rateLimitResult = await this.rateLimiter.checkAllLimits(userId, ipAddress, size, userTier);
+    const rateLimitResult = await this.rateLimiter.checkAllLimits(
+      userId,
+      ipAddress,
+      size,
+      userTier,
+    );
     if (!rateLimitResult.allowed) {
       res.setHeader('Retry-After', rateLimitResult.retryAfter?.toString() || '3600');
       res.status(HttpStatus.TOO_MANY_REQUESTS).json({
@@ -186,9 +198,7 @@ export class TusUploadController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get upload rate limit status' })
-  async getRateLimitStatus(
-    @CurrentUser() user: Customer,
-  ): Promise<any> {
+  async getRateLimitStatus(@CurrentUser() user: Customer): Promise<any> {
     const userId = user?.id || 'anonymous';
     const userTier = (user as any)?.tier || 'free';
     return this.rateLimiter.getUserLimitStatus(userId, userTier);
@@ -201,10 +211,7 @@ export class TusUploadController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'TUS: Get upload status' })
-  async getUploadStatus(
-    @Param('uploadId') uploadId: string,
-    @Res() res: Response,
-  ): Promise<void> {
+  async getUploadStatus(@Param('uploadId') uploadId: string, @Res() res: Response): Promise<void> {
     this.addTusHeaders(res);
 
     const info = await this.tusService.getUploadInfo(uploadId);

@@ -77,7 +77,11 @@ export class PersonalAccountService {
           account = await this.personalAccountRepository.save(account);
         } catch (insertErr: any) {
           // Race: another request created the account - fetch it
-          if (insertErr?.code === '23505' || insertErr?.message?.includes('duplicate key') || insertErr?.message?.includes('unique constraint')) {
+          if (
+            insertErr?.code === '23505' ||
+            insertErr?.message?.includes('duplicate key') ||
+            insertErr?.message?.includes('unique constraint')
+          ) {
             account = await this.personalAccountRepository.findOne({ where: { userId } });
             if (!account) throw insertErr;
           } else {
@@ -251,9 +255,7 @@ export class PersonalAccountService {
       await this.transactionRepository.update(transaction.id, {
         status: TransactionStatus.FAILED,
       });
-      throw new BadRequestException(
-        `Ödəniş uğursuz oldu: ${orderStatus.status}`,
-      );
+      throw new BadRequestException(`Ödəniş uğursuz oldu: ${orderStatus.status}`);
     }
 
     // Still pending
