@@ -4,7 +4,7 @@ import { cn } from '@/design-system/utils';
 import type { VideoEffect } from '@/modules/listings/types';
 
 const EFFECTS: Array<[VideoEffect, string]> = [
-  ['none', 'Standart'],
+  ['none', 'Standard'],
   ['cinematic', 'Cinematic'],
   ['warm', 'Warm'],
   ['cool', 'Cool'],
@@ -28,9 +28,10 @@ export function EffectsPanel({ currentEffect, onChange }: EffectsPanelProps) {
           type="button"
           onClick={() => onChange(value)}
           className={cn(
-            'rounded-lg px-3 py-2 text-xs font-medium transition-all min-w-[72px]',
+            'rounded-md px-3 py-2 text-xs font-medium transition-all min-w-[72px]',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900',
             currentEffect === value
-              ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/25'
+              ? 'bg-primary-600 text-white shadow-md'
               : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
           )}
         >

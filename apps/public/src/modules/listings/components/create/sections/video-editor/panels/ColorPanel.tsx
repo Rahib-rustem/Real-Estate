@@ -1,5 +1,7 @@
 'use client';
 
+import { Button } from '@/design-system';
+
 interface ColorPanelProps {
   brightness: number;
   contrast: number;
@@ -42,13 +44,15 @@ export function ColorPanel({
       <SliderRow label="Parlaqlıq" value={brightness} min={-1} max={1} step={0.05} suffix="%" onChange={onBrightnessChange} />
       <SliderRow label="Kontrast" value={contrast} min={0} max={2} step={0.05} suffix="%" onChange={onContrastChange} />
       <SliderRow label="Doyğunluq" value={saturation} min={0} max={2} step={0.05} suffix="%" onChange={onSaturationChange} />
-      <button
+      <Button
         type="button"
+        variant="link"
+        size="sm"
         onClick={onReset}
-        className="text-xs text-primary-400 hover:text-primary-300 transition-colors"
+        className="text-primary-400 hover:text-primary-300 px-0"
       >
         Sıfırla
-      </button>
+      </Button>
     </div>
   );
 }

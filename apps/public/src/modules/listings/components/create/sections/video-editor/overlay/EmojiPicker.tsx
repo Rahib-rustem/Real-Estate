@@ -59,7 +59,7 @@ export function EmojiPicker({ open, onClose, onSelect }: EmojiPickerProps) {
           data={emojiData}
           onEmojiSelect={handleEmojiSelect}
           theme="dark"
-          set="twitter"
+          set="native"
           previewPosition="none"
           skinTonePosition="search"
           maxFrequentRows={2}

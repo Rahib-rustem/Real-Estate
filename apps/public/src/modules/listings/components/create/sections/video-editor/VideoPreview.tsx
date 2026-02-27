@@ -190,7 +190,7 @@ export function VideoPreview({
     <div
       ref={previewRef as React.RefObject<HTMLDivElement>}
       className={cn(
-        'relative overflow-hidden bg-black rounded-2xl shadow-2xl',
+        'relative overflow-hidden bg-black rounded-xl shadow-lg',
         edits.aspectRatio === '9:16' ? 'aspect-[9/16] max-h-[500px] mx-auto' :
         edits.aspectRatio === '4:3' ? 'aspect-[4/3]' :
         edits.aspectRatio === '1:1' ? 'aspect-square' :

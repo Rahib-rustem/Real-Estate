@@ -85,7 +85,7 @@ const TOOLBAR_BUTTONS: Omit<ToolbarButton, 'badge'>[] = [
 
 export function EditorToolbar({ activePanel, onPanelToggle, disabled, badges }: EditorToolbarProps) {
   return (
-    <div className="flex flex-wrap gap-1.5 p-2 bg-gray-900 rounded-2xl border border-gray-800">
+    <div className="flex flex-wrap gap-1.5 p-2 bg-gray-900 rounded-xl border border-gray-800">
       {TOOLBAR_BUTTONS.map((btn) => {
         const isActive = activePanel === btn.id;
         const badge = badges[btn.id];
@@ -96,10 +96,11 @@ export function EditorToolbar({ activePanel, onPanelToggle, disabled, badges }: 
             onClick={() => onPanelToggle(btn.id)}
             disabled={disabled}
             className={cn(
-              'flex flex-col items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium transition-all min-w-[72px] lg:min-w-[80px] min-h-[56px] relative',
-              disabled && 'opacity-40 cursor-not-allowed',
+              'flex flex-col items-center gap-1 px-3 py-2 rounded-md text-xs font-medium transition-all min-w-[72px] lg:min-w-[80px] min-h-[56px] relative',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900',
+              disabled && 'opacity-50 cursor-not-allowed',
               isActive
-                ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/30'
+                ? 'bg-primary-600 text-white shadow-md'
                 : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800'
             )}
           >

@@ -30,9 +30,10 @@ function ChipGroup<T extends string | number>({ label, options, value, onChange 
             type="button"
             onClick={() => onChange(v)}
             className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
+              'px-3 py-1.5 rounded-md text-xs font-medium transition-all',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900',
               value === v
-                ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/25'
+                ? 'bg-primary-600 text-white shadow-md'
                 : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
             )}
           >

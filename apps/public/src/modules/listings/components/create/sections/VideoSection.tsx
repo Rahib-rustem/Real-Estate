@@ -417,30 +417,49 @@ export function VideoSection({ formData, setFormData }: VideoSectionProps) {
     if (!fc) return;
     setShowEmojiPicker(false);
 
-    // Load Twemoji SVG from CDN
-    const url = `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${emoji.unified}.svg`;
+    // Use Twemoji PNG from CDN (renders more reliably on canvas than SVG)
+    const url = `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${emoji.unified}.png`;
 
     import('fabric').then(async (fabric) => {
       const cw = fc.getWidth();
       const ch = fc.getHeight();
       const size = Math.min(cw, ch) * 0.15;
 
-      const img = await fabric.Image.fromURL(url, { crossOrigin: 'anonymous' });
-      img.set({
-        left: cw * 0.4,
-        top: ch * 0.4,
-        scaleX: size / (img.width || 36),
-        scaleY: size / (img.height || 36),
-        originX: 'center',
-        originY: 'center',
-      });
-      (img as any)._overlayType = 'emoji';
-      (img as any)._overlayId = String(Math.random()).slice(2, 10);
-      (img as any)._emoji = emoji.native;
-      (img as any)._emojiUnified = emoji.unified;
-      fc.add(img);
-      fc.setActiveObject(img);
-      fc.renderAll();
+      try {
+        const img = await fabric.Image.fromURL(url, { crossOrigin: 'anonymous' });
+        img.set({
+          left: cw * 0.4,
+          top: ch * 0.4,
+          scaleX: size / (img.width || 72),
+          scaleY: size / (img.height || 72),
+          originX: 'center',
+          originY: 'center',
+        });
+        (img as any)._overlayType = 'emoji';
+        (img as any)._overlayId = String(Math.random()).slice(2, 10);
+        (img as any)._emoji = emoji.native;
+        (img as any)._emojiUnified = emoji.unified;
+        fc.add(img);
+        fc.setActiveObject(img);
+        fc.renderAll();
+      } catch (err) {
+        // Fallback: render native emoji as text on canvas
+        const textObj = new fabric.IText(emoji.native, {
+          left: cw * 0.4,
+          top: ch * 0.4,
+          fontSize: Math.round(size),
+          fontFamily: 'Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif',
+          originX: 'center',
+          originY: 'center',
+        });
+        (textObj as any)._overlayType = 'emoji';
+        (textObj as any)._overlayId = String(Math.random()).slice(2, 10);
+        (textObj as any)._emoji = emoji.native;
+        (textObj as any)._emojiUnified = emoji.unified;
+        fc.add(textObj);
+        fc.setActiveObject(textObj);
+        fc.renderAll();
+      }
     });
   }, []);
 
@@ -472,9 +491,9 @@ export function VideoSection({ formData, setFormData }: VideoSectionProps) {
       )}
 
       {videoEnabled && (
-        <div className="mt-6 rounded-3xl bg-gray-950 p-4 lg:p-6 space-y-4">
+        <div className="mt-6 rounded-xl bg-gray-950 p-4 lg:p-6 space-y-4">
           {/* File selection bar */}
-          <div className="rounded-2xl bg-gray-900 border border-gray-800 p-4">
+          <div className="rounded-xl bg-gray-900 border border-gray-800 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-gray-100">Video faylı</p>
@@ -491,9 +510,9 @@ export function VideoSection({ formData, setFormData }: VideoSectionProps) {
                 <label className="inline-flex items-center cursor-pointer">
                   <input type="file" accept="video/mp4,video/webm,video/quicktime,video/mov" className="sr-only"
                     onChange={(e) => handleVideoSelect(e.target.files?.[0] || null)} />
-                  <span className="px-4 py-2 rounded-xl bg-primary-600 text-white text-xs font-semibold shadow-lg shadow-primary-600/25 hover:bg-primary-500 transition-colors min-h-[44px] inline-flex items-center">
+                  <Button type="button" variant="primary" size="sm" className="min-h-[44px] pointer-events-none">
                     Video seç
-                  </span>
+                  </Button>
                 </label>
                 {formData.video && (
                   <Button type="button" variant="outline" onClick={() => handleVideoSelect(null)}
@@ -560,7 +579,7 @@ export function VideoSection({ formData, setFormData }: VideoSectionProps) {
 
           {/* Active Panel */}
           {openPanel && videoUrl && (
-            <div className="rounded-2xl bg-gray-900 border border-gray-800 p-4 lg:p-5">
+            <div className="rounded-xl bg-gray-900 border border-gray-800 p-4 lg:p-5">
               {openPanel === 'trim' && (
                 <TrimPanel
                   duration={duration}
