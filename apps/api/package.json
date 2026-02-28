@@ -39,6 +39,7 @@
   "dependencies": {
     "@apartments/database": "*",
     "@apartments/shared": "*",
+    "@distube/ytdl-core": "^4.16.12",
     "@elastic/elasticsearch": "^8.19.1",
     "@nestjs/bullmq": "^10.0.1",
     "@nestjs/cache-manager": "^3.1.0",

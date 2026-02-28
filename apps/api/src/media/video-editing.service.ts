@@ -183,6 +183,30 @@ export class VideoEditingService {
   }
 
   /**
+   * Validate that a music URL is reachable (HEAD request).
+   * Returns true if the URL is accessible, false otherwise.
+   */
+  async validateMusicUrl(url: string): Promise<boolean> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      const response = await fetch(url, {
+        method: 'HEAD',
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (!response.ok) {
+        this.logger.warn(`Music URL not reachable (${response.status}): ${url}`);
+        return false;
+      }
+      return true;
+    } catch (error: any) {
+      this.logger.warn(`Music URL validation failed: ${url} - ${error.message}`);
+      return false;
+    }
+  }
+
+  /**
    * Apply edits to a video file
    * @param inputPath - Path to input video (local or S3 URL)
    * @param options - Edit options
@@ -246,6 +270,12 @@ export class VideoEditingService {
         options.overlayCanvasWidth,
         options.overlayCanvasHeight,
       );
+      // Verify overlay PNG was created with content
+      try {
+        const overlayStats = require('fs').statSync(overlayPngPath);
+        this.logger.log(`🎨 Overlay PNG: ${overlayStats.size} bytes, ${options.overlayElements.length} elements`);
+      } catch {}
+
     } else if (options.overlayText?.trim()) {
       // Legacy: single text overlay (backward compat)
       overlayPngPath = path.join(tempDir, 'overlay.png');
@@ -329,17 +359,10 @@ export class VideoEditingService {
         if (speedFilter.audio) audioFilters.push(speedFilter.audio);
       }
 
-      // 7. Watermark overlay (add input; filter applied in complex chain below)
-      if (options.watermark?.imagePath) {
-        command = command.input(options.watermark.imagePath);
-      }
-
-      // 8. Overlay PNG input (rich overlayElements or legacy text overlay)
-      if (overlayPngPath) {
-        command = command.input(overlayPngPath);
-      }
-
-      // Apply trimming
+      // Apply trimming BEFORE adding overlay/watermark inputs
+      // IMPORTANT: setStartTime() = seekInput() which applies -ss to the LAST added input.
+      // If called after overlay PNG input, -ss would seek into the PNG (skipping it entirely).
+      // So we apply it here while _currentInput is still the video (input 0).
       if (options.trimStart && options.trimStart > 0) {
         command = command.setStartTime(options.trimStart);
       }
@@ -349,6 +372,16 @@ export class VideoEditingService {
         if (duration > 0) {
           command = command.setDuration(duration);
         }
+      }
+
+      // 7. Watermark overlay (add input; filter applied in complex chain below)
+      if (options.watermark?.imagePath) {
+        command = command.input(options.watermark.imagePath);
+      }
+
+      // 8. Overlay PNG input (rich overlayElements or legacy text overlay)
+      if (overlayPngPath) {
+        command = command.input(overlayPngPath);
       }
 
       // Handle audio - musicPath (local) or musicUrl (FFmpeg fetches from URL)
@@ -426,23 +459,28 @@ export class VideoEditingService {
       }
 
       // Output settings for web-optimized video
+      const outputOpts: string[] = [
+        '-c:v',
+        'libx264', // H.264 codec
+        '-preset',
+        'medium', // Encoding speed/quality balance
+        '-crf',
+        '23', // Quality (18-28, lower = better)
+        '-movflags',
+        '+faststart', // Enable streaming
+        '-pix_fmt',
+        'yuv420p', // Compatibility
+      ];
+
+      // Only add audio codec options when audio is NOT muted
+      // Adding -c:a/-b:a together with -an (noAudio) causes FFmpeg to produce corrupted output
+      const isMuted = options.muteOriginal && !musicInput;
+      if (!isMuted) {
+        outputOpts.push('-c:a', 'aac', '-b:a', '128k');
+      }
+
       command
-        .outputOptions([
-          '-c:v',
-          'libx264', // H.264 codec
-          '-preset',
-          'medium', // Encoding speed/quality balance
-          '-crf',
-          '23', // Quality (18-28, lower = better)
-          '-c:a',
-          'aac', // AAC audio
-          '-b:a',
-          '128k', // Audio bitrate
-          '-movflags',
-          '+faststart', // Enable streaming
-          '-pix_fmt',
-          'yuv420p', // Compatibility
-        ])
+        .outputOptions(outputOpts)
         .output(outputPath)
         .on('start', (cmd) => {
           this.logger.debug(`FFmpeg command: ${cmd}`);

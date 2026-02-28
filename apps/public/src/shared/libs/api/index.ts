@@ -835,8 +835,18 @@ export async function uploadVideoWithTus(
 /**
  * Get random background music options for video editor
  */
-export async function getBackgroundMusicOptions(count = 6): Promise<{ tracks: { id: string; url: string; name: string }[] }> {
-  const response = await api.get('/media/background-music/options', { params: { count } });
+export async function getBackgroundMusicOptions(
+  count = 6,
+  category?: string,
+): Promise<{ tracks: { id: string; url: string; name: string; durationSeconds: number | null; category: string }[] }> {
+  const params: any = { count };
+  if (category) params.category = category;
+  const response = await api.get('/media/background-music/options', { params });
+  return response.data;
+}
+
+export async function getBackgroundMusicCategories(): Promise<{ categories: { category: string; count: number }[] }> {
+  const response = await api.get('/media/background-music/categories');
   return response.data;
 }
 

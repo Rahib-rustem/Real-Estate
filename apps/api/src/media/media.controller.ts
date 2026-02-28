@@ -34,11 +34,11 @@ import { VideoStatusService, VideoProcessingStatus } from './video-status.servic
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
-import { Customer, AdminUser } from '@apartments/database';
+import { Customer, AdminUser, MusicCategory } from '@apartments/database';
 import { MediaType, MediaUploadResponse, CompleteMediaUploadDto } from '@apartments/shared';
 import { GenerateUploadUrlDto } from './dto/generate-upload-url.dto';
 import { CompleteMediaUploadDtoClass } from './dto/complete-upload.dto';
-import { getRandomMusicOptions } from './background-music.config';
+import { BackgroundMusicService } from './background-music.service';
 
 @ApiTags('media')
 @Controller('media')
@@ -46,14 +46,27 @@ export class MediaController {
   constructor(
     private readonly mediaService: MediaService,
     private readonly videoStatusService: VideoStatusService,
+    private readonly bgmService: BackgroundMusicService,
   ) {}
+
+  @Get('background-music/categories')
+  @Public()
+  @ApiOperation({ summary: 'Get background music categories with counts' })
+  async getBackgroundMusicCategories() {
+    const categories = await this.bgmService.getCategories();
+    return { categories };
+  }
 
   @Get('background-music/options')
   @Public()
   @ApiOperation({ summary: 'Get random background music options for video editor' })
-  getBackgroundMusicOptions(@Query('count') count?: string) {
+  async getBackgroundMusicOptions(
+    @Query('count') count?: string,
+    @Query('category') category?: MusicCategory,
+  ) {
     const n = count ? Math.min(parseInt(count, 10) || 6, 12) : 6;
-    return { tracks: getRandomMusicOptions(n) };
+    const tracks = await this.bgmService.getRandomActiveTracks(n, category);
+    return { tracks };
   }
 
   @Get(':mediaId')

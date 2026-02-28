@@ -19,7 +19,7 @@ import { VideoTranscodingService } from './video-transcoding.service';
 import { VideoStatusService, VideoProcessingStatus } from './video-status.service';
 import { FileValidationHelper } from './file-validation.helper';
 import { ListingStatus, MediaType } from '@apartments/shared';
-import { getRandomBackgroundMusicUrl } from './background-music.config';
+import { BackgroundMusicService } from './background-music.service';
 
 const execPromise = promisify(exec);
 
@@ -41,6 +41,7 @@ export class MediaProcessor extends WorkerHost {
     private readonly videoEditingService: VideoEditingService,
     private readonly videoTranscodingService: VideoTranscodingService,
     private readonly videoStatusService: VideoStatusService,
+    private readonly bgmService: BackgroundMusicService,
   ) {
     super();
 
@@ -367,12 +368,29 @@ export class MediaProcessor extends WorkerHost {
         const resolvedEdits = { ...videoEdits };
         if (resolvedEdits.addMusic && !resolvedEdits.musicUrl && !resolvedEdits.musicPath) {
           try {
-            resolvedEdits.musicUrl = getRandomBackgroundMusicUrl();
+            resolvedEdits.musicUrl = await this.bgmService.getRandomTrackUrl();
             resolvedEdits.muteOriginal = true; // Default: replace original with music
             this.logger.log(`🎵 Using background music from: ${resolvedEdits.musicUrl}`);
           } catch (err: any) {
             this.logger.warn(`Could not get background music: ${err.message}`);
             delete resolvedEdits.addMusic;
+            delete resolvedEdits.musicUrl;
+            delete resolvedEdits.muteOriginal;
+          }
+        }
+
+        // Validate music URL is reachable before passing to FFmpeg
+        const musicUrl = resolvedEdits.musicUrl || resolvedEdits.musicPath;
+        if (musicUrl && !resolvedEdits.musicPath) {
+          const isReachable = await this.videoEditingService.validateMusicUrl(musicUrl);
+          if (!isReachable) {
+            this.logger.warn(`🎵 Music URL unreachable, proceeding without music: ${musicUrl}`);
+            delete resolvedEdits.musicUrl;
+            delete resolvedEdits.addMusic;
+            // If muteOriginal was only set because of music, restore it
+            if (resolvedEdits.muteOriginal && !videoEdits.muteOriginal) {
+              resolvedEdits.muteOriginal = false;
+            }
           }
         }
 
@@ -401,18 +419,14 @@ export class MediaProcessor extends WorkerHost {
             );
           } catch {}
           this.logger.error(`❌ Failed to apply video edits for ${media.id}:`, editError.message);
-          await this.videoStatusService.markFailed(
-            media.id,
-            `Video redaktə uğursuz: ${editError?.message || 'Naməlum xəta'}`,
-          );
-          // Do NOT use original - delete it and throw so user knows edit failed
-          try {
-            await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
-            await this.mediaRepository.remove(media);
-          } catch (cleanupErr: any) {
-            this.logger.warn(`Cleanup after edit failure: ${cleanupErr?.message}`);
-          }
-          throw editError;
+          // Keep the original video as fallback instead of deleting it
+          this.logger.warn(`⚠️ Using original video as fallback for ${media.id}`);
+          media.meta = {
+            ...media.meta,
+            editsApplied: false,
+            editError: editError?.message || 'Unknown error',
+          } as any;
+          // Don't throw - continue with original video for thumbnail generation etc.
         }
       }
 
@@ -500,7 +514,7 @@ export class MediaProcessor extends WorkerHost {
           width: videoStream?.width,
           height: videoStream?.height,
           size: editedSize,
-          editsApplied: videoEdits && this.hasVideoEdits(videoEdits),
+          editsApplied: !!editedVideoPath,
           processingStatus: 'completed',
         } as any;
       } catch (error: any) {

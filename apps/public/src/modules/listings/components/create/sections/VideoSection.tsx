@@ -207,7 +207,7 @@ export function VideoSection({ formData, setFormData }: VideoSectionProps) {
     const video = videoRef.current;
     if (!video) return;
     const audio = audioRef.current;
-    if (audio && musicUrl && !audio.paused) {
+    if (audio && musicUrl && !audio.paused && audio.readyState >= 2) {
       if (Math.abs(audio.currentTime - video.currentTime) > 0.25) audio.currentTime = video.currentTime;
     }
     if (video.currentTime > trimRange[1]) {
@@ -229,8 +229,15 @@ export function VideoSection({ formData, setFormData }: VideoSectionProps) {
     const audio = audioRef.current;
     const video = videoRef.current;
     if (!audio || !video || !musicUrl) return;
-    audio.currentTime = video.currentTime;
-    if (playing) audio.play().catch(() => null); else audio.pause();
+    if (playing) {
+      // Only sync time if audio is loaded enough
+      if (audio.readyState >= 2) {
+        audio.currentTime = video.currentTime;
+      }
+      audio.play().catch(() => null);
+    } else {
+      audio.pause();
+    }
   };
 
   const handleScrub = (value: number) => {
@@ -243,13 +250,13 @@ export function VideoSection({ formData, setFormData }: VideoSectionProps) {
 
   // ──── Audio handlers ────
   const handleSelectTrack = (track: { id: string; url: string; name: string }) => {
-    updateEdits({ musicUrl: track.url, muteOriginal: true, addMusic: false });
+    updateEdits({ musicUrl: track.url, muteOriginal: true, addMusic: true });
     setMusicUrl(track.url);
     setSelectedTrackName(track.name);
   };
 
   const handleClearMusic = () => {
-    updateEdits({ musicUrl: null });
+    updateEdits({ musicUrl: null, addMusic: false, muteOriginal: false });
     setMusicUrl(null); setSelectedTrackName(null);
   };
 
@@ -670,7 +677,7 @@ export function VideoSection({ formData, setFormData }: VideoSectionProps) {
           )}
 
           {/* Hidden music audio element */}
-          {musicUrl && <audio ref={audioRef} src={musicUrl} className="hidden" />}
+          {musicUrl && <audio ref={audioRef} src={musicUrl} preload="auto" className="hidden" />}
         </div>
       )}
     </div>

@@ -46,6 +46,7 @@ import {
   NewsletterSubscriber,
   City,
   District,
+  BackgroundMusicTrack,
 } from '@apartments/database';
 import { ListingsModule } from '../listings/listings.module';
 import { NotificationModule } from '../notifications/notification.module';
@@ -75,6 +76,8 @@ import { SettingsAdminService } from './services/settings-admin.service';
 import { TaxonomyAdminService } from './services/taxonomy-admin.service';
 import { TrialsAdminController } from './controllers/trials-admin.controller';
 import { TrialsAdminService } from './services/trials-admin.service';
+import { BackgroundMusicAdminController } from './controllers/background-music-admin.controller';
+import { BackgroundMusicAdminService } from './services/background-music-admin.service';
 
 @Module({
   imports: [
@@ -120,6 +123,7 @@ import { TrialsAdminService } from './services/trials-admin.service';
       NewsletterSubscriber,
       City,
       District,
+      BackgroundMusicTrack,
     ]),
     forwardRef(() => ListingsModule),
     NotificationModule,
@@ -141,6 +145,7 @@ import { TrialsAdminService } from './services/trials-admin.service';
     TaxonomyAdminController,
     BalanceAdminController,
     TrialsAdminController,
+    BackgroundMusicAdminController,
   ],
   providers: [
     AdminService,
@@ -155,6 +160,7 @@ import { TrialsAdminService } from './services/trials-admin.service';
     BalanceAdminService,
     PaymentsAdminService,
     TrialsAdminService,
+    BackgroundMusicAdminService,
     AdminGuard,
     PermissionGuard,
   ],

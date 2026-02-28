@@ -28,6 +28,7 @@ import { SupportTickets } from './pages/SupportTickets';
 import { ResidentialComplexes } from './pages/ResidentialComplexes';
 import { NewsletterSubscribers } from './pages/NewsletterSubscribers';
 import { BusinessApplications } from './pages/BusinessApplications';
+import { BackgroundMusic } from './pages/BackgroundMusic';
 import { NotFound } from './pages/NotFound';
 import { ErrorPage } from './pages/ErrorPage';
 import { ServerError } from './pages/ServerError';
@@ -420,6 +421,14 @@ function AppContent() {
             element={
               <ProtectedRoute requiredPermission="business_applications.read">
                 <BusinessApplications />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/background-music"
+            element={
+              <ProtectedRoute requiredPermission="cms.read">
+                <BackgroundMusic />
               </ProtectedRoute>
             }
           />

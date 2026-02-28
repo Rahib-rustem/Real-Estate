@@ -80,3 +80,4 @@ export { CustomerNotificationType, CustomerNotificationCategory, CustomerNotific
 export { PromotionPricing } from './entities/promotion-pricing.entity';
 export { BalanceType, AdjustmentType, BalanceAdjustment } from './entities/balance-adjustment.entity';
 export { PaymentWebhookEvent } from './entities/payment-webhook-event.entity';
+export { MusicCategory, BackgroundMusicTrack } from './entities/background-music.entity';

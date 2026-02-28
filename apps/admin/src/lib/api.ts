@@ -3119,3 +3119,100 @@ export async function startTrial(
   });
   return response.data;
 }
+
+// ==================== Background Music ====================
+
+export interface BackgroundMusicTrack {
+  id: string;
+  name: string;
+  category: string;
+  fileKey: string;
+  fileUrl: string;
+  durationSeconds: number | null;
+  fileSizeBytes: number | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getBackgroundMusicTracks(options?: {
+  page?: number;
+  limit?: number;
+  category?: string;
+}): Promise<{ items: BackgroundMusicTrack[]; total: number; page: number; limit: number }> {
+  const params = new URLSearchParams();
+  if (options?.page) params.append('page', options.page.toString());
+  if (options?.limit) params.append('limit', options.limit.toString());
+  if (options?.category) params.append('category', options.category);
+  const queryString = params.toString();
+  const url = `/admin/background-music${queryString ? `?${queryString}` : ''}`;
+  const response = await cachedGet<{ items: BackgroundMusicTrack[]; total: number; page: number; limit: number }>(url, undefined, {
+    requestGroup: '/admin/background-music',
+    ttlMs: 10000,
+  });
+  return response.data;
+}
+
+export async function uploadBackgroundMusic(file: File, name: string, category: string): Promise<BackgroundMusicTrack> {
+  invalidateCache('/admin/background-music');
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('name', name);
+  formData.append('category', category);
+  const response = await api.post<BackgroundMusicTrack>('/admin/background-music/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000,
+  });
+  return response.data;
+}
+
+export async function updateBackgroundMusic(id: string, data: { name?: string; category?: string }): Promise<BackgroundMusicTrack> {
+  invalidateCache('/admin/background-music');
+  const response = await api.patch<BackgroundMusicTrack>(`/admin/background-music/${id}`, data);
+  return response.data;
+}
+
+export async function toggleBackgroundMusic(id: string): Promise<BackgroundMusicTrack> {
+  invalidateCache('/admin/background-music');
+  const response = await api.patch<BackgroundMusicTrack>(`/admin/background-music/${id}/toggle`);
+  return response.data;
+}
+
+export async function reorderBackgroundMusic(ids: string[]): Promise<void> {
+  invalidateCache('/admin/background-music');
+  await api.patch('/admin/background-music/reorder/bulk', { ids });
+}
+
+export async function deleteBackgroundMusic(id: string): Promise<void> {
+  invalidateCache('/admin/background-music');
+  await api.delete(`/admin/background-music/${id}`);
+}
+
+/** Fetches stream with auth and returns a blob URL for audio playback. Caller must revoke the URL when done. */
+export async function getBackgroundMusicStreamBlobUrl(trackId: string): Promise<string> {
+  const response = await api.get(`/admin/background-music/${trackId}/stream`, {
+    responseType: 'blob',
+    timeout: 30000,
+  });
+  return URL.createObjectURL(response.data);
+}
+
+export async function getBackgroundMusicImportInfo(url: string): Promise<{ title: string; duration: number }> {
+  const response = await api.post<{ title: string; duration: number }>('/admin/background-music/import/info', { url });
+  return response.data;
+}
+
+export async function importBackgroundMusicFromUrl(
+  url: string,
+  name: string,
+  category: string,
+): Promise<BackgroundMusicTrack> {
+  invalidateCache('/admin/background-music');
+  const response = await api.post<BackgroundMusicTrack>('/admin/background-music/import', {
+    url,
+    name,
+    category,
+  }, { timeout: 120000 });
+  return response.data;
+}
