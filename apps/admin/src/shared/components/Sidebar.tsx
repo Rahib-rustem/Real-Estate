@@ -397,7 +397,7 @@ export function Sidebar({ isOpen, onClose, onLogout }: SidebarProps) {
     },
     {
       path: '/background-music',
-      label: 'Fon musiqisi',
+      label: t('admin.backgroundMusic'),
       permission: 'cms.read',
       icon: (
         <svg

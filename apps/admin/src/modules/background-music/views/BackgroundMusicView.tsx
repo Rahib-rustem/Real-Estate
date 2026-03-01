@@ -8,8 +8,10 @@ import {
   ConfirmModal,
   Input,
   Select,
+  Alert,
 } from '../../../shared/components';
 import { useToast } from '../../../shared/contexts/ToastContext';
+import { useI18n } from '../../../shared/contexts/I18nContext';
 import {
   getBackgroundMusicTracks,
   uploadBackgroundMusic,
@@ -21,22 +23,6 @@ import {
   getBackgroundMusicStreamBlobUrl,
   BackgroundMusicTrack,
 } from '../../../lib/api';
-
-const CATEGORY_OPTIONS = [
-  { value: 'MILLI', label: 'Milli' },
-  { value: 'KLASSIK', label: 'Klassik' },
-  { value: 'SAKIT', label: 'Sakit' },
-  { value: 'ENERJILI', label: 'Enerjili' },
-  { value: 'MODERN', label: 'Modern' },
-  { value: 'DIGER', label: 'Digər' },
-  // Legacy (still shown for old records)
-  { value: 'JAZZ', label: 'Jazz' },
-  { value: 'CLASSICAL', label: 'Classical' },
-  { value: 'AMBIENT', label: 'Ambient' },
-  { value: 'POP', label: 'Pop' },
-  { value: 'ELECTRONIC', label: 'Electronic' },
-  { value: 'OTHER', label: 'Other' },
-];
 
 const CATEGORY_BADGE_VARIANT: Record<string, 'primary' | 'success' | 'warning' | 'info' | 'gray' | 'error'> = {
   MILLI: 'primary',
@@ -67,8 +53,24 @@ function formatFileSize(bytes: number | null): string {
 }
 
 export function BackgroundMusicView() {
+  const { t } = useI18n();
   const { showToast } = useToast();
   const [tracks, setTracks] = useState<BackgroundMusicTrack[]>([]);
+
+  const categoryOptions = [
+    { value: 'MILLI', label: t('backgroundMusic.categoriesMilli') },
+    { value: 'KLASSIK', label: t('backgroundMusic.categoriesKlassik') },
+    { value: 'SAKIT', label: t('backgroundMusic.categoriesSakit') },
+    { value: 'ENERJILI', label: t('backgroundMusic.categoriesEnerjili') },
+    { value: 'MODERN', label: t('backgroundMusic.categoriesModern') },
+    { value: 'DIGER', label: t('backgroundMusic.categoriesDiger') },
+    { value: 'JAZZ', label: t('backgroundMusic.categoriesJazz') },
+    { value: 'CLASSICAL', label: t('backgroundMusic.categoriesClassical') },
+    { value: 'AMBIENT', label: t('backgroundMusic.categoriesAmbient') },
+    { value: 'POP', label: t('backgroundMusic.categoriesPop') },
+    { value: 'ELECTRONIC', label: t('backgroundMusic.categoriesElectronic') },
+    { value: 'OTHER', label: t('backgroundMusic.categoriesOther') },
+  ];
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
 
@@ -116,11 +118,11 @@ export function BackgroundMusicView() {
       setTracks(data.items);
       setTotal(data.total);
     } catch (err: any) {
-      showToastRef.current('Musiqiləri yükləmək mümkün olmadı', 'error');
+      showToastRef.current(t('backgroundMusic.loadTracksError'), 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadTracks();
@@ -173,7 +175,7 @@ export function BackgroundMusicView() {
     audio.oncanplay = () => {
       setLoadingAudio(null);
       audio.play().catch(() => {
-        showToast('Musiqi faylı oxuna bilmədi', 'error');
+        showToast(t('backgroundMusic.playError'), 'error');
         setPlayingId(null);
       });
     };
@@ -191,7 +193,7 @@ export function BackgroundMusicView() {
         blobUrlRef.current = null;
       }
       setLoadingAudio(null);
-      showToast('Musiqi faylı əlçatan deyil — serverə yüklənmiş faylları oxutmağı sınayın', 'error');
+      showToast(t('backgroundMusic.streamError'), 'error');
       setPlayingId(null);
       audioRef.current = null;
     };
@@ -210,20 +212,20 @@ export function BackgroundMusicView() {
     } catch {
       if (requestId === playRequestIdRef.current) {
         setLoadingAudio(null);
-        showToast('Musiqi faylı əlçatan deyil — serverə yüklənmiş faylları oxutmağı sınayın', 'error');
+        showToast(t('backgroundMusic.streamError'), 'error');
       }
     }
   };
 
   const handleUpload = async () => {
     if (!uploadFile || !uploadName.trim()) {
-      showToast('Fayl və ad tələb olunur', 'error');
+      showToast(t('backgroundMusic.fileAndNameRequired'), 'error');
       return;
     }
     setUploading(true);
     try {
       await uploadBackgroundMusic(uploadFile, uploadName.trim(), uploadCategory);
-      showToast('Musiqi uğurla yükləndi', 'success');
+      showToast(t('backgroundMusic.uploadSuccess'), 'success');
       setUploadModalOpen(false);
       setUploadFile(null);
       setUploadName('');
@@ -231,7 +233,7 @@ export function BackgroundMusicView() {
       if (fileInputRef.current) fileInputRef.current.value = '';
       await loadTracks();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Yükləmə xətası', 'error');
+      showToast(err?.response?.data?.message || t('backgroundMusic.uploadError'), 'error');
     } finally {
       setUploading(false);
     }
@@ -252,12 +254,12 @@ export function BackgroundMusicView() {
         name: editName.trim(),
         category: editCategory,
       });
-      showToast('Musiqi yeniləndi', 'success');
+      showToast(t('backgroundMusic.editSuccess'), 'success');
       setEditModalOpen(false);
       setEditTrack(null);
       await loadTracks();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Yeniləmə xətası', 'error');
+      showToast(err?.response?.data?.message || t('backgroundMusic.updateError'), 'error');
     } finally {
       setSaving(false);
     }
@@ -270,7 +272,7 @@ export function BackgroundMusicView() {
         prev.map((t) => (t.id === track.id ? { ...t, isActive: !t.isActive } : t)),
       );
     } catch (err: any) {
-      showToast('Status dəyişmək mümkün olmadı', 'error');
+      showToast(t('backgroundMusic.toggleError'), 'error');
     }
   };
 
@@ -283,18 +285,18 @@ export function BackgroundMusicView() {
         setPlayingId(null);
       }
       await deleteBackgroundMusic(deleteTrack.id);
-      showToast('Musiqi silindi', 'success');
+      showToast(t('backgroundMusic.deleteSuccess'), 'success');
       setDeleteModalOpen(false);
       setDeleteTrack(null);
       await loadTracks();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Silmə xətası', 'error');
+      showToast(err?.response?.data?.message || t('backgroundMusic.deleteError'), 'error');
     }
   };
 
   const handleImportInfo = async () => {
     if (!importUrl.trim()) {
-      showToast('URL daxil edin', 'error');
+      showToast(t('backgroundMusic.importUrlRequired'), 'error');
       return;
     }
     setImportInfoLoading(true);
@@ -303,7 +305,7 @@ export function BackgroundMusicView() {
       setImportName(info.title);
       setImportDuration(info.duration);
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'URL məlumatları alına bilmədi', 'error');
+      showToast(err?.response?.data?.message || t('backgroundMusic.importInfoError'), 'error');
     } finally {
       setImportInfoLoading(false);
     }
@@ -311,13 +313,13 @@ export function BackgroundMusicView() {
 
   const handleImport = async () => {
     if (!importUrl.trim() || !importName.trim()) {
-      showToast('URL və ad tələb olunur', 'error');
+      showToast(t('backgroundMusic.importRequired'), 'error');
       return;
     }
     setImporting(true);
     try {
       await importBackgroundMusicFromUrl(importUrl.trim(), importName.trim(), importCategory);
-      showToast('Musiqi uğurla import edildi', 'success');
+      showToast(t('backgroundMusic.importSuccess'), 'success');
       setImportModalOpen(false);
       setImportUrl('');
       setImportName('');
@@ -325,7 +327,7 @@ export function BackgroundMusicView() {
       setImportDuration(null);
       await loadTracks();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Import xətası', 'error');
+      showToast(err?.response?.data?.message || t('backgroundMusic.importError'), 'error');
     } finally {
       setImporting(false);
     }
@@ -334,22 +336,22 @@ export function BackgroundMusicView() {
   const columns = [
     {
       key: 'name',
-      label: 'Ad',
+      label: t('backgroundMusic.columnsName'),
       sortable: true,
       render: (_: any, row: BackgroundMusicTrack) => (
         <div>
           <span className="font-medium text-gray-900">{row.name}</span>
           {row.fileKey.startsWith('external/') && (
-            <span className="ml-2 text-xs text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">xarici</span>
+            <Badge variant="warning" size="sm" className="ml-2">{t('backgroundMusic.externalLabel')}</Badge>
           )}
         </div>
       ),
     },
     {
       key: 'category',
-      label: 'Kateqoriya',
+      label: t('backgroundMusic.columnsCategory'),
       render: (_: any, row: BackgroundMusicTrack) => {
-        const opt = CATEGORY_OPTIONS.find((c) => c.value === row.category);
+        const opt = categoryOptions.find((c) => c.value === row.category);
         return (
           <Badge variant={CATEGORY_BADGE_VARIANT[row.category] || 'gray'} size="sm">
             {opt?.label || row.category}
@@ -359,21 +361,21 @@ export function BackgroundMusicView() {
     },
     {
       key: 'durationSeconds',
-      label: 'Müddət',
+      label: t('backgroundMusic.columnsDuration'),
       render: (_: any, row: BackgroundMusicTrack) => (
         <span className="text-gray-600 text-sm">{formatDuration(row.durationSeconds)}</span>
       ),
     },
     {
       key: 'fileSizeBytes',
-      label: 'Ölçü',
+      label: t('backgroundMusic.columnsSize'),
       render: (_: any, row: BackgroundMusicTrack) => (
         <span className="text-gray-600 text-sm">{formatFileSize(row.fileSizeBytes)}</span>
       ),
     },
     {
       key: 'isActive',
-      label: 'Aktiv',
+      label: t('backgroundMusic.columnsActive'),
       render: (_: any, row: BackgroundMusicTrack) => (
         <button
           onClick={(e) => {
@@ -417,7 +419,7 @@ export function BackgroundMusicView() {
               )
             }
           >
-            {loadingAudio === row.id ? 'Yüklənir...' : playingId === row.id ? 'Dayandır' : 'Oxut'}
+            {loadingAudio === row.id ? t('backgroundMusic.loading') : playingId === row.id ? t('backgroundMusic.pause') : t('backgroundMusic.play')}
           </Button>
           <Button
             variant="ghost"
@@ -427,7 +429,7 @@ export function BackgroundMusicView() {
               handleEdit(row);
             }}
           >
-            Redaktə
+            {t('backgroundMusic.edit')}
           </Button>
           <Button
             variant="ghost"
@@ -439,7 +441,7 @@ export function BackgroundMusicView() {
               setDeleteModalOpen(true);
             }}
           >
-            Sil
+            {t('backgroundMusic.delete')}
           </Button>
         </div>
       ),
@@ -449,25 +451,24 @@ export function BackgroundMusicView() {
   return (
     <div>
       <PageHeader
-        title="Fon musiqisi"
-        description={`Video redaktorda istifadə olunan fon musiqiləri (${total} musiqi)`}
+        title={t('backgroundMusic.title')}
+        description={t('backgroundMusic.descriptionWithCount', { count: total.toString() })}
         action={{
-          label: 'Musiqi yüklə',
+          label: t('backgroundMusic.uploadMusic'),
           onClick: () => setUploadModalOpen(true),
           variant: 'primary',
         }}
       />
       <div className="flex gap-2 -mt-4 mb-4">
-        <Button variant="outline" onClick={() => setImportModalOpen(true)}>
-          URL-dən import
+        <Button variant="secondary" onClick={() => setImportModalOpen(true)}>
+          {t('backgroundMusic.importFromUrl')}
         </Button>
       </div>
 
-      {tracks.some((t) => t.fileKey.startsWith('external/')) && (
-        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-          <strong>Qeyd:</strong> "xarici" etiketli musiqilər archive.org-dan gəlir və həmişə əlçatan olmaya bilər.
-          Etibarlı oxutma üçün öz MP3 fayllarınızı yükləyin.
-        </div>
+      {tracks.some((tr) => tr.fileKey.startsWith('external/')) && (
+        <Alert variant="warning" className="mb-4">
+          {t('backgroundMusic.externalNote')}
+        </Alert>
       )}
 
       <DataTable columns={columns} data={tracks} loading={loading} searchable />
@@ -481,26 +482,26 @@ export function BackgroundMusicView() {
           setUploadName('');
           setUploadCategory('OTHER');
         }}
-        title="Yeni musiqi yüklə"
+        title={t('backgroundMusic.uploadModalTitle')}
         size="md"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="ghost" onClick={() => setUploadModalOpen(false)}>
-              Ləğv et
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
               onClick={handleUpload}
               isLoading={uploading}
             >
-              Yüklə
+              {t('backgroundMusic.uploadButton')}
             </Button>
           </div>
         }
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">MP3 fayl</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('backgroundMusic.mp3File')}</label>
             <input
               ref={fileInputRef}
               type="file"
@@ -521,15 +522,15 @@ export function BackgroundMusicView() {
             )}
           </div>
           <Input
-            label="Musiqinin adı"
+            label={t('backgroundMusic.trackName')}
             value={uploadName}
             onChange={(e) => setUploadName(e.target.value)}
           />
           <Select
-            label="Kateqoriya"
+            label={t('backgroundMusic.category')}
             value={uploadCategory}
             onChange={(e) => setUploadCategory(e.target.value)}
-            options={CATEGORY_OPTIONS}
+            options={categoryOptions}
           />
         </div>
       </Modal>
@@ -541,34 +542,34 @@ export function BackgroundMusicView() {
           setEditModalOpen(false);
           setEditTrack(null);
         }}
-        title="Musiqini redaktə et"
+        title={t('backgroundMusic.editModalTitle')}
         size="md"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="ghost" onClick={() => setEditModalOpen(false)}>
-              Ləğv et
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
               onClick={handleSaveEdit}
               isLoading={saving}
             >
-              Saxla
+              {t('common.save')}
             </Button>
           </div>
         }
       >
         <div className="space-y-4">
           <Input
-            label="Musiqinin adı"
+            label={t('backgroundMusic.trackName')}
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
           />
           <Select
-            label="Kateqoriya"
+            label={t('backgroundMusic.category')}
             value={editCategory}
             onChange={(e) => setEditCategory(e.target.value)}
-            options={CATEGORY_OPTIONS}
+            options={categoryOptions}
           />
         </div>
       </Modal>
@@ -582,8 +583,8 @@ export function BackgroundMusicView() {
         }}
         onConfirm={handleDelete}
         type="delete"
-        title="Musiqini sil"
-        message={`"${deleteTrack?.name}" musiqisini silmək istədiyinizə əminsiniz? Bu əməliyyat geri qaytarıla bilməz.`}
+        title={t('backgroundMusic.deleteTitle')}
+        message={t('backgroundMusic.deleteConfirm', { name: deleteTrack?.name ?? '' })}
       />
 
       {/* Import Modal */}
@@ -596,12 +597,12 @@ export function BackgroundMusicView() {
           setImportCategory('DIGER');
           setImportDuration(null);
         }}
-        title="URL-dən import"
+        title={t('backgroundMusic.importModalTitle')}
         size="md"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="ghost" onClick={() => setImportModalOpen(false)}>
-              Ləğv et
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -609,51 +610,51 @@ export function BackgroundMusicView() {
               isLoading={importing}
               disabled={!importUrl.trim() || !importName.trim()}
             >
-              {importing ? 'Import edilir...' : 'Import et'}
+              {importing ? t('backgroundMusic.importing') : t('backgroundMusic.importButton')}
             </Button>
           </div>
         }
       >
         <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">URL</label>
-            <div className="flex gap-2">
-              <input
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <Input
+                label={t('backgroundMusic.urlLabel')}
                 type="url"
                 value={importUrl}
                 onChange={(e) => setImportUrl(e.target.value)}
-                placeholder="YouTube, SoundCloud və ya birbaşa MP3 linki"
-                className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                placeholder={t('backgroundMusic.urlPlaceholder')}
               />
-              <Button
-                variant="outline"
-                onClick={handleImportInfo}
-                isLoading={importInfoLoading}
-                disabled={!importUrl.trim()}
-              >
-                Məlumat al
-              </Button>
             </div>
+            <Button
+              variant="secondary"
+              onClick={handleImportInfo}
+              isLoading={importInfoLoading}
+              disabled={!importUrl.trim()}
+              className="self-end"
+            >
+              {t('backgroundMusic.getInfo')}
+            </Button>
           </div>
           {importDuration !== null && (
             <p className="text-xs text-gray-500">
-              Müddət: {formatDuration(importDuration)}
+              {t('backgroundMusic.duration')}: {formatDuration(importDuration)}
             </p>
           )}
           <Input
-            label="Musiqinin adı"
+            label={t('backgroundMusic.trackName')}
             value={importName}
             onChange={(e) => setImportName(e.target.value)}
-            placeholder="URL-dən avtomatik doldurulacaq"
+            placeholder={t('backgroundMusic.namePlaceholder')}
           />
           <Select
-            label="Kateqoriya"
+            label={t('backgroundMusic.category')}
             value={importCategory}
             onChange={(e) => setImportCategory(e.target.value)}
-            options={CATEGORY_OPTIONS.slice(0, 6)}
+            options={categoryOptions.slice(0, 6)}
           />
           <p className="text-xs text-gray-400">
-            Import prosesi 10-60 saniyə çəkə bilər. Səhifəni bağlamayın.
+            {t('backgroundMusic.importNote')}
           </p>
         </div>
       </Modal>
