@@ -19,6 +19,7 @@ import {
 } from '@apartments/database';
 import { NotificationService } from '../notifications/notification.service';
 import { PAYMENT_PROVIDER, PaymentProvider } from '../payments/payment-provider.interface';
+import { getErrorMessage, isErrorLike } from '../common/types';
 
 export interface ReceiptData {
   receiptNumber: string;
@@ -75,12 +76,17 @@ export class PersonalAccountService {
             lastUpdated: new Date(),
           });
           account = await this.personalAccountRepository.save(account);
-        } catch (insertErr: any) {
+        } catch (insertErr: unknown) {
           // Race: another request created the account - fetch it
+          const msg = getErrorMessage(insertErr);
+          const code =
+            typeof insertErr === 'object' && insertErr !== null && 'code' in insertErr
+              ? (insertErr as { code: string }).code
+              : undefined;
           if (
-            insertErr?.code === '23505' ||
-            insertErr?.message?.includes('duplicate key') ||
-            insertErr?.message?.includes('unique constraint')
+            code === '23505' ||
+            msg.includes('duplicate key') ||
+            msg.includes('unique constraint')
           ) {
             account = await this.personalAccountRepository.findOne({ where: { userId } });
             if (!account) throw insertErr;
@@ -91,12 +97,16 @@ export class PersonalAccountService {
       }
 
       return account;
-    } catch (err: any) {
-      this.logger.error(`Error in getOrCreateAccount: ${err?.message}`, err?.stack);
+    } catch (err: unknown) {
+      this.logger.error(
+        `Error in getOrCreateAccount: ${getErrorMessage(err)}`,
+        isErrorLike(err) ? err.stack : undefined,
+      );
 
       // Check if it's a table not found error
-      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
-        const tableName = err?.message?.match(/relation "([^"]+)"/)?.[1] || 'unknown';
+      const msg = getErrorMessage(err);
+      if (msg.includes('relation') && msg.includes('does not exist')) {
+        const tableName = msg.match(/relation "([^"]+)"/)?.[1] || 'unknown';
         this.logger.error(
           `Table '${tableName}' does not exist. Database may need migrations or API server restart.`,
         );
@@ -324,13 +334,13 @@ export class PersonalAccountService {
             setImmediate(() => {
               this.notificationService
                 ?.sendBalanceTopUpConfirmation(email, amount, newBalance, txId)
-                .catch((err: any) =>
-                  this.logger.warn(`Failed to send top-up email: ${err.message}`),
+                .catch((err: unknown) =>
+                  this.logger.warn(`Failed to send top-up email: ${getErrorMessage(err)}`),
                 );
             });
           }
-        } catch (error: any) {
-          this.logger.warn(`Failed to fetch customer for top-up email: ${error.message}`);
+        } catch (error: unknown) {
+          this.logger.warn(`Failed to fetch customer for top-up email: ${getErrorMessage(error)}`);
         }
       }
 
@@ -525,7 +535,7 @@ export class PersonalAccountService {
     offset: number = 0,
   ): Promise<{ transactions: PersonalAccountTransaction[]; total: number }> {
     try {
-      const where: any = { userId };
+      const where: { userId: string; type?: TransactionType } = { userId };
       if (type) {
         where.type = type;
       }
@@ -538,11 +548,17 @@ export class PersonalAccountService {
       });
 
       return { transactions, total };
-    } catch (err: any) {
-      this.logger.error(`Error in getTransactions: ${err?.message}`, err?.stack);
+    } catch (err: unknown) {
+      this.logger.error(
+        `Error in getTransactions: ${getErrorMessage(err)}`,
+        isErrorLike(err) ? err.stack : undefined,
+      );
 
       // Check if it's a table not found error
-      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
+      if (
+        getErrorMessage(err).includes('relation') &&
+        getErrorMessage(err).includes('does not exist')
+      ) {
         throw new BadRequestException(
           'Personal account transactions table does not exist. Please run database migrations: npm run db:migrate',
         );

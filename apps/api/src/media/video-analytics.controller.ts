@@ -1,36 +1,13 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  Query,
-  UseGuards,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Request } from 'express';
-import { VideoAnalyticsService, VideoViewEvent } from './video-analytics.service';
-import { StorageLifecycleService } from './storage-lifecycle.service';
+import { VideoAnalyticsService, VideoViewEvent, VideoSystemStats } from './video-analytics.service';
+import { StorageLifecycleService, StorageStats } from './storage-lifecycle.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer } from '@apartments/database';
-
-/**
- * Video view tracking DTO
- */
-interface TrackViewDto {
-  mediaId: string;
-  listingId: string;
-  sessionId: string;
-  watchDuration: number;
-  totalDuration: number;
-  completionRate: number;
-  qualityLevel?: string;
-  bufferingEvents?: number;
-  seekEvents?: number;
-}
+import { TrackViewDto } from './dto/video-analytics.dto';
 
 @ApiTags('video-analytics')
 @Controller('media/analytics')
@@ -47,10 +24,7 @@ export class VideoAnalyticsController {
   @Post('track')
   @Public()
   @ApiOperation({ summary: 'Track video view event' })
-  async trackView(
-    @Body() dto: TrackViewDto,
-    @Req() req: Request,
-  ): Promise<{ success: boolean }> {
+  async trackView(@Body() dto: TrackViewDto, @Req() req: Request): Promise<{ success: boolean }> {
     const event: VideoViewEvent = {
       mediaId: dto.mediaId,
       listingId: dto.listingId,
@@ -132,10 +106,7 @@ export class VideoAnalyticsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Export analytics data for date range' })
-  async exportAnalytics(
-    @Query('startDate') startDate: string,
-    @Query('endDate') endDate: string,
-  ) {
+  async exportAnalytics(@Query('startDate') startDate: string, @Query('endDate') endDate: string) {
     const start = new Date(startDate);
     const end = new Date(endDate);
 
@@ -174,13 +145,14 @@ export class VideoAnalyticsController {
         total: systemStats.totalVideos,
         totalViews: systemStats.totalViews,
         totalWatchTime: systemStats.totalWatchTime,
-        averageWatchTimeMinutes: systemStats.totalViews > 0
-          ? Math.round((systemStats.totalWatchTime / systemStats.totalViews) / 60 * 100) / 100
-          : 0,
+        averageWatchTimeMinutes:
+          systemStats.totalViews > 0
+            ? Math.round((systemStats.totalWatchTime / systemStats.totalViews / 60) * 100) / 100
+            : 0,
       },
       realtime: {
         concurrentViewers: realtimeViewers.total,
-        activeVideos: realtimeViewers.byVideo.filter(v => v.viewers > 0).length,
+        activeVideos: realtimeViewers.byVideo.filter((v) => v.viewers > 0).length,
         topVideos: realtimeViewers.byVideo.slice(0, 5),
       },
       processing: {
@@ -189,10 +161,10 @@ export class VideoAnalyticsController {
       },
       storage: {
         totalFiles: storageStats.totalFiles,
-        totalSizeGB: Math.round(storageStats.totalSize / (1024 * 1024 * 1024) * 100) / 100,
-        videoSizeGB: Math.round(storageStats.videoSize / (1024 * 1024 * 1024) * 100) / 100,
+        totalSizeGB: Math.round((storageStats.totalSize / (1024 * 1024 * 1024)) * 100) / 100,
+        videoSizeGB: Math.round((storageStats.videoSize / (1024 * 1024 * 1024)) * 100) / 100,
         orphanedFiles: storageStats.orphanedFiles,
-        orphanedSizeMB: Math.round(storageStats.orphanedSize / (1024 * 1024) * 100) / 100,
+        orphanedSizeMB: Math.round((storageStats.orphanedSize / (1024 * 1024)) * 100) / 100,
       },
       topVideos: systemStats.topVideos.slice(0, 10),
     };
@@ -201,10 +173,7 @@ export class VideoAnalyticsController {
   /**
    * Calculate system health score
    */
-  private calculateHealthScore(
-    systemStats: any,
-    storageStats: any,
-  ): number {
+  private calculateHealthScore(systemStats: VideoSystemStats, storageStats: StorageStats): number {
     let score = 100;
 
     // Deduct for high error rate
@@ -219,9 +188,8 @@ export class VideoAnalyticsController {
     else if (queueSize > 20) score -= 5;
 
     // Deduct for many orphaned files
-    const orphanRatio = storageStats.totalFiles > 0
-      ? storageStats.orphanedFiles / storageStats.totalFiles
-      : 0;
+    const orphanRatio =
+      storageStats.totalFiles > 0 ? storageStats.orphanedFiles / storageStats.totalFiles : 0;
     if (orphanRatio > 0.2) score -= 15;
     else if (orphanRatio > 0.1) score -= 8;
     else if (orphanRatio > 0.05) score -= 3;

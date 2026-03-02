@@ -33,7 +33,9 @@ import {
   ValidationSeverity,
   PromotionType,
   UserTier,
+  PropertyDetails,
 } from '@apartments/shared';
+import { CreateListingDtoClass } from './dto/create-listing.dto';
 import { ListingValidationService } from './services/listing-validation.service';
 import { UserTierService } from './services/user-tier.service';
 import { DuplicateDetectionService } from './services/duplicate-detection.service';
@@ -58,6 +60,7 @@ const LISTING_PAYMENT_CONFIG = {
 };
 import { RedisService } from '../common/redis/redis.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { getErrorMessage } from '../common/types/errors.types';
 
 @Injectable()
 export class ListingsService {
@@ -185,7 +188,7 @@ export class ListingsService {
     return Math.floor((date2.getTime() - date1.getTime()) / oneDay);
   }
 
-  async create(userId: string, dto: any): Promise<ListingResponse> {
+  async create(userId: string, dto: CreateListingDtoClass): Promise<ListingResponse> {
     // Sanitize user input to prevent XSS attacks
     if (dto.title) {
       dto.title = this.sanitizeService.sanitizeListingContent(dto.title);
@@ -335,8 +338,12 @@ export class ListingsService {
       const moderationResult = await this.freeModerationService.moderateListing({
         title: dto.title,
         description: dto.description,
-        mediaUrls: dto.mediaUrls || [],
-        videoUrls: dto.videoUrls || [],
+        mediaUrls: Array.isArray((dto as unknown as { mediaUrls?: string[] }).mediaUrls)
+          ? (dto as unknown as { mediaUrls: string[] }).mediaUrls
+          : [],
+        videoUrls: Array.isArray((dto as unknown as { videoUrls?: string[] }).videoUrls)
+          ? (dto as unknown as { videoUrls: string[] }).videoUrls
+          : [],
       });
 
       // Auto-reject if content is inappropriate
@@ -492,7 +499,7 @@ export class ListingsService {
     }
 
     // Extract property details from DTO
-    const propertyDetails: any = {};
+    const propertyDetails: Partial<PropertyDetails> = {};
     if (dto.roomCount !== undefined) propertyDetails.roomCount = dto.roomCount;
     if (dto.area !== undefined) propertyDetails.area = dto.area;
     if (dto.landAreaSot !== undefined) propertyDetails.landAreaSot = dto.landAreaSot;
@@ -504,22 +511,27 @@ export class ListingsService {
     if (dto.rentalType !== undefined && dto.rentalType !== null)
       propertyDetails.rentalType = dto.rentalType;
     if (dto.officeType !== undefined) propertyDetails.officeType = dto.officeType;
-    if ((dto as any).commercialType !== undefined)
-      propertyDetails.commercialType = (dto as any).commercialType;
-    if ((dto as any).buildingType !== undefined)
-      propertyDetails.buildingType = (dto as any).buildingType;
+    const dtoExt = dto;
+    if (dtoExt.commercialType !== undefined) propertyDetails.commercialType = dtoExt.commercialType;
+    if (dtoExt.buildingType !== undefined) propertyDetails.buildingType = dtoExt.buildingType;
     if (dto.contactName !== undefined) propertyDetails.contactName = dto.contactName;
     if (dto.contactEmail !== undefined) propertyDetails.contactEmail = dto.contactEmail;
     if (dto.contactPhone !== undefined) propertyDetails.contactPhone = dto.contactPhone;
     if (dto.additionalInfo !== undefined) propertyDetails.additionalInfo = dto.additionalInfo;
 
     // Create address - handle district from either address.district or root level
-    const addressData: any = {
+    const addressData: {
+      city: string;
+      street?: string;
+      district?: string;
+      lat?: number;
+      lng?: number;
+    } = {
       city: dto.address?.city || '',
       street: dto.address?.street || '',
     };
     // Handle district from address object or root level (frontend sends it at root)
-    const district = (dto as any).district || dto.address?.district;
+    const district = dtoExt.district || dto.address?.district;
     if (district) {
       addressData.district = district;
     }
@@ -615,7 +627,7 @@ export class ListingsService {
     }
 
     // Create listing with validation data
-    const listingData: any = {
+    const listingData: Parameters<typeof this.listingsRepository.create>[0] = {
       ownerId: userId,
       title: listingTitle,
       description: dto.description || '',
@@ -721,8 +733,8 @@ export class ListingsService {
             .filter((h): h is string => !!h);
 
           if (imageHashes.length > 0) {
-            const propertyDetails = listingWithMedia.propertyDetails as any;
-            const phoneNumber = propertyDetails?.contactPhone || dto.contactPhone;
+            const propertyDetails = listingWithMedia.propertyDetails as PropertyDetails | undefined;
+            const phoneNumber = propertyDetails?.contactPhone ?? dto.contactPhone;
 
             const duplicateCheck = await this.duplicateDetectionService.checkDuplicateImages(
               imageHashes,
@@ -793,7 +805,10 @@ export class ListingsService {
                 }
               } else if (paymentMethod === 'free') {
                 try {
-                  await this.customersRepository.update(userId, { lastFreeListingAt: null as any });
+                  // TypeORM DeepPartial doesn't include null; column is nullable
+                  await this.customersRepository.update(userId, {
+                    lastFreeListingAt: null,
+                  } as never);
                   console.log(`💰 Restored free listing for rejected listing ${savedListing.id}`);
                 } catch (refundError) {
                   console.error(
@@ -1006,9 +1021,9 @@ export class ListingsService {
           `✅ Audit log created for pending listing ${savedListing.id}:`,
           auditLog?.id || 'created',
         );
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('❌ Error logging listing creation to audit log:', error);
-        console.error('Error details:', error?.message, error?.stack);
+        console.error('Error details:', getErrorMessage(error));
         // Try to log a minimal audit log entry
         try {
           await this.auditLogService.log({
@@ -1020,7 +1035,7 @@ export class ListingsService {
             entityId: savedListing.id,
             entityName: savedListing.title || 'Başlıqsız elan',
             success: false,
-            errorMessage: `Failed to create full audit log: ${error?.message || 'Unknown error'}`,
+            errorMessage: `Failed to create full audit log: ${getErrorMessage(error)}`,
           });
           console.log(
             `⚠️ Minimal audit log created for listing ${savedListing.id} (full log failed)`,
@@ -1047,16 +1062,16 @@ export class ListingsService {
         try {
           await this.notificationGateway.broadcastNotification(notification);
           console.log(`📡 Notification broadcasted via WebSocket for listing ${savedListing.id}`);
-        } catch (wsError: any) {
+        } catch (wsError: unknown) {
           console.warn(
             `⚠️ WebSocket broadcast failed (notification still saved):`,
-            wsError.message,
+            getErrorMessage(wsError),
           );
           // Don't fail - notification is saved in DB, admins will see it on refresh
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('❌ Error creating admin notification:', error);
-        console.error('Error details:', error.message, error.stack);
+        console.error('Error details:', getErrorMessage(error));
         // Don't fail listing creation if notification fails
       }
 
@@ -1244,9 +1259,7 @@ export class ListingsService {
       const limit = Math.min(filters.limit || 20, 100);
       const skip = (page - 1) * limit;
       // Parse vippedOnly boolean (can come as string from query params)
-      // Type assertion needed until shared package types are fully synced
-      const vippedOnly =
-        (filters as any).vippedOnly === true || (filters as any).vippedOnly === 'true';
+      const vippedOnly = filters.vippedOnly === true || String(filters.vippedOnly) === 'true';
 
       const queryBuilder = this.listingsRepository
         .createQueryBuilder('listing')
@@ -1403,7 +1416,8 @@ export class ListingsService {
 
       // Property details filters (from JSONB property_details column - use snake_case for database column)
       // Handle room count filtering - single or multiple
-      const hasMinRoomCount = (filters as any).minRoomCount !== undefined;
+      const hasMinRoomCount =
+        (filters as ListingFilters & { minRoomCount?: number }).minRoomCount !== undefined;
       const hasRoomCounts = filters.roomCounts && filters.roomCounts.length > 0;
 
       if (filters.roomCount !== undefined && !hasMinRoomCount) {
@@ -1414,7 +1428,7 @@ export class ListingsService {
       } else if (hasRoomCounts || hasMinRoomCount) {
         // Multiple room counts or "5+" - build OR condition
         const conditions: string[] = [];
-        const params: any = {};
+        const params: Record<string, string | number | string[]> = {};
 
         if (hasRoomCounts) {
           conditions.push("listing.property_details->>'roomCount' IN (:...roomCounts)");
@@ -1425,7 +1439,9 @@ export class ListingsService {
           conditions.push(
             "CAST(listing.property_details->>'roomCount' AS INTEGER) >= :minRoomCount",
           );
-          params.minRoomCount = (filters as any).minRoomCount;
+          params.minRoomCount = (
+            filters as ListingFilters & { minRoomCount?: number }
+          ).minRoomCount;
         }
 
         // Combine with OR
@@ -1519,7 +1535,7 @@ export class ListingsService {
       // Ofis sub-types: Biznes mərkəzi (business_center), Ev/Mənzil (house_apartment), Villa (villa)
       if (filters.officeType) {
         // Only filter by officeType if we're filtering for Ofis (COMMERCIAL + commercialType='office')
-        const commercialType = (filters as any).commercialType || filters.commercialType;
+        const commercialType = filters.commercialType;
         if (
           filters.propertyCategory === PropertyCategory.COMMERCIAL &&
           commercialType === 'office'
@@ -1559,7 +1575,7 @@ export class ListingsService {
 
       // Exclude specific listing IDs (e.g., to prevent duplicates with VIP Elanlar section)
       // bina.az behavior: VIP Elanlar shows first ~8 VIP + Premium, Elanlar section excludes those IDs
-      const excludeListingIds = (filters as any).excludeListingIds as string[] | undefined;
+      const excludeListingIds = filters.excludeListingIds;
       if (excludeListingIds && excludeListingIds.length > 0) {
         queryBuilder.andWhere('listing.id NOT IN (:...excludeIds)', {
           excludeIds: excludeListingIds,
@@ -1570,11 +1586,13 @@ export class ListingsService {
       // This explains why SOME promoted listings appear (not all) - only recently promoted ones
       // Logic: If listing has promotion, only include if promotion started within last N days
       const onlyRecentlyPromoted =
-        (filters as any).onlyRecentlyPromoted === true ||
-        (filters as any).onlyRecentlyPromoted === 'true';
-      const recentlyPromotedDays = (filters as any).recentlyPromotedDays
-        ? parseInt((filters as any).recentlyPromotedDays, 10)
-        : 30;
+        filters.onlyRecentlyPromoted === true || String(filters.onlyRecentlyPromoted) === 'true';
+      const recentlyPromotedDays =
+        filters.recentlyPromotedDays != null
+          ? typeof filters.recentlyPromotedDays === 'string'
+            ? parseInt(filters.recentlyPromotedDays, 10)
+            : filters.recentlyPromotedDays
+          : 30;
 
       if (onlyRecentlyPromoted) {
         // For listings WITH promotions: Only include if promotion started recently (within last N days)
@@ -1637,7 +1655,7 @@ export class ListingsService {
 
       if (hasMetroFilters || hasLandmarkFilters) {
         const allProximityConditions: string[] = [];
-        const allProximityParams: any = {};
+        const allProximityParams: Record<string, number | string | string[]> = {};
         let paramIndex = 0;
 
         // Add metro station conditions
@@ -1746,8 +1764,7 @@ export class ListingsService {
       // But keep Highlight and Regular listings
       // This prevents duplicates between VIP Elanlar and Elanlar sections
       const excludeVIPAndPremium =
-        (filters as any).excludeVIPAndPremium === true ||
-        (filters as any).excludeVIPAndPremium === 'true';
+        filters.excludeVIPAndPremium === true || String(filters.excludeVIPAndPremium) === 'true';
       if (excludeVIPAndPremium) {
         queryBuilder.andWhere(
           `NOT EXISTS (
@@ -1764,7 +1781,7 @@ export class ListingsService {
       // Filter by specific promotion type (for filtered VIP/Premium sections)
       // This allows efficient server-side filtering instead of client-side filtering
       // Type assertion needed until shared package types are fully synced
-      const promotionType = (filters as any).promotionType as PromotionType | undefined;
+      const promotionType = filters.promotionType;
       if (promotionType) {
         queryBuilder.andWhere(
           `EXISTS (
@@ -1837,8 +1854,7 @@ export class ListingsService {
         filters.sortBy || 'publishedAt'; // Default: most recently published first
       const sortOrder = filters.sortOrder || 'desc';
       const skipPromotionPriority =
-        (filters as any).skipPromotionPriority === true ||
-        (filters as any).skipPromotionPriority === 'true';
+        filters.skipPromotionPriority === true || String(filters.skipPromotionPriority) === 'true';
 
       // bina.az Elanlar section: Skip promotion priority, mix all types together
       // Order by user-selected sort only (most recent published first by default)
@@ -1889,10 +1905,9 @@ export class ListingsService {
         limit,
         totalPages: Math.ceil((vippedOnly ? filteredListings.length : total) / limit),
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in findAll:', error);
-      console.error('Error stack:', error?.stack);
-      const errorMessage = error?.message || error?.toString() || 'Unknown error occurred';
+      const errorMessage = getErrorMessage(error);
       throw new BadRequestException(`Failed to fetch listings: ${errorMessage}`);
     }
   }
@@ -2017,7 +2032,7 @@ export class ListingsService {
         if (requiresApproval) {
           // Run validation on updated listing
           const validationResult = await this.validationService.validateListing(
-            dto as any,
+            dto as CreateListingDtoClass,
             updated.id,
           );
 
@@ -2045,11 +2060,14 @@ export class ListingsService {
           // Broadcast notification via WebSocket
           try {
             await this.notificationGateway.broadcastNotification(notification);
-          } catch (wsError: any) {
-            console.warn(`⚠️ WebSocket broadcast failed for edit notification:`, wsError.message);
+          } catch (wsError: unknown) {
+            console.warn(
+              `⚠️ WebSocket broadcast failed for edit notification:`,
+              getErrorMessage(wsError),
+            );
           }
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('❌ Error creating edit notification:', error);
         // Don't fail update if notification fails
       }
@@ -2091,7 +2109,7 @@ export class ListingsService {
       const imageHashes = listing.media.map((m) => m.imageHash).filter((h): h is string => !!h);
 
       if (imageHashes.length > 0) {
-        const propertyDetails = listing.propertyDetails as any;
+        const propertyDetails = listing.propertyDetails as PropertyDetails | undefined;
         const phoneNumber = propertyDetails?.contactPhone;
 
         const duplicateCheck = await this.duplicateDetectionService.checkDuplicateImages(
@@ -2246,7 +2264,7 @@ export class ListingsService {
 
       await this.auditLogService.logDelete(
         AuditModuleEnum.LISTINGS,
-        actorType as any,
+        actorType as ActorType,
         userId,
         'listing',
         listing.id,
@@ -2295,7 +2313,7 @@ export class ListingsService {
         try {
           await this.auditLogService.logDelete(
             AuditModuleEnum.LISTINGS,
-            'admin' as any,
+            ActorType.ADMIN,
             adminId,
             'listing',
             listing.id,
@@ -2316,8 +2334,8 @@ export class ListingsService {
 
         await this.listingsRepository.remove(listing);
         deletedCount++;
-      } catch (error: any) {
-        errors.push(`Failed to delete listing ${id}: ${error.message}`);
+      } catch (error: unknown) {
+        errors.push(`Failed to delete listing ${id}: ${getErrorMessage(error)}`);
         console.error(`Error deleting listing ${id}:`, error);
       }
     }
@@ -2376,7 +2394,12 @@ export class ListingsService {
   }
 
   async toResponse(listing: Listing): Promise<ListingResponse> {
-    const owner = listing.owner as any;
+    const owner = listing.owner as
+      | (Customer & {
+          agencyMemberships?: Array<{ isActive: boolean; agency?: { isActive: boolean } }>;
+        })
+      | null
+      | undefined;
 
     // Get agency from loaded relation (no N+1 query issue)
     let agency = null;
@@ -2387,8 +2410,8 @@ export class ListingsService {
       owner.agencyMemberships
     ) {
       // Find active agency membership
-      const activeMembership = owner.agencyMemberships?.find(
-        (m: any) => m.isActive === true && m.agency && m.agency.isActive === true,
+      const activeMembership = owner.agencyMemberships.find(
+        (m) => m.isActive === true && m.agency?.isActive === true,
       );
       if (activeMembership && activeMembership.agency) {
         agency = activeMembership.agency;
@@ -2621,7 +2644,13 @@ export class ListingsService {
    * Auto-generate listing title from property details
    * Format: "{roomCount} otaqlı {category}, {area} m², {city}, {district}"
    */
-  private generateListingTitle(dto: any, address: Address): string {
+  private generateListingTitle(
+    dto: Pick<
+      CreateListingDtoClass,
+      'roomCount' | 'propertyCategory' | 'area' | 'district' | 'additionalInfo'
+    >,
+    address: Address,
+  ): string {
     const parts: string[] = [];
 
     // Room count
@@ -2637,7 +2666,7 @@ export class ListingsService {
       commercial: 'kommersiya',
       land: 'torpaq',
     };
-    const category = categoryMap[dto.propertyCategory] || 'əmlak';
+    const category = categoryMap[dto.propertyCategory ?? ''] || 'əmlak';
     parts.push(category);
 
     // Area

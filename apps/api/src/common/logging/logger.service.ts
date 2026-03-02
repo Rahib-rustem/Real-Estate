@@ -6,7 +6,7 @@ export interface LogContext {
   correlationId?: string;
   userId?: string;
   requestId?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 @Injectable()
@@ -72,7 +72,7 @@ export class LoggerService implements NestLoggerService {
   }
 
   private logWithContext(level: string, message: string, context?: LogContext): void {
-    const logData: any = {
+    const logData: Record<string, unknown> = {
       message,
       correlationId: context?.correlationId || this.correlationId,
       ...context,

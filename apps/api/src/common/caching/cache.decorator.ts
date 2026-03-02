@@ -9,7 +9,7 @@ export const CACHE_KEY_KEY = 'cache:key';
  * @param key Optional custom cache key (defaults to auto-generated key)
  */
 export const Cache = (ttl: number, key?: string) => {
-  return (target: any, propertyKey: string, descriptor: PropertyDescriptor) => {
+  return (target: object, propertyKey: string, descriptor: PropertyDescriptor) => {
     SetMetadata(CACHE_TTL_KEY, ttl)(target, propertyKey, descriptor);
     if (key) {
       SetMetadata(CACHE_KEY_KEY, key)(target, propertyKey, descriptor);

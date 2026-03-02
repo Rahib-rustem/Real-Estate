@@ -8,6 +8,8 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import * as Sentry from '@sentry/node';
 
+
+import { getErrorMessage } from './common/types/errors.types';
 // Initialize Sentry for production error tracking
 if (process.env.SENTRY_DSN) {
   Sentry.init({
@@ -28,7 +30,7 @@ if (process.env.SENTRY_DSN) {
 }
 
 // Store reference to app for notifications and graceful shutdown
-let appInstance: any = null;
+let appInstance: import('@nestjs/common').INestApplication | null = null;
 let isShuttingDown = false;
 
 // Catch unhandled promise rejections
@@ -65,7 +67,7 @@ process.on('unhandledRejection', async (reason, promise) => {
 
         try {
           await notificationGateway.broadcastNotification(notification);
-        } catch (wsError: any) {
+        } catch (wsError: unknown) {
           console.warn('⚠️ WebSocket broadcast failed for unhandled rejection notification');
         }
       }
@@ -93,11 +95,11 @@ process.on('uncaughtException', async (error) => {
       if (notificationService && notificationGateway) {
         const notification = await notificationService.notifySystemEvent(
           'Kritik sistem xətası',
-          `Uncaught Exception: ${error.message.substring(0, 150)}${error.message.length > 150 ? '...' : ''}`,
+          `Uncaught Exception: ${getErrorMessage(error).substring(0, 150)}${getErrorMessage(error).length > 150 ? '...' : ''}`,
           'error',
           {
-            error: error.message,
-            stack: error.stack?.substring(0, 500),
+            error: getErrorMessage(error),
+            stack: (error instanceof Error ? error.stack : undefined)?.substring(0, 500),
             type: 'uncaught_exception',
             link: '/system/errors',
           },
@@ -105,7 +107,7 @@ process.on('uncaughtException', async (error) => {
 
         try {
           await notificationGateway.broadcastNotification(notification);
-        } catch (wsError: any) {
+        } catch (wsError: unknown) {
           console.warn('⚠️ WebSocket broadcast failed for uncaught exception notification');
         }
       }

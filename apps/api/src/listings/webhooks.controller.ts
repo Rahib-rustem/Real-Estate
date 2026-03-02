@@ -14,11 +14,13 @@ import { Public } from '../auth/decorators/public.decorator';
 import { PaymentWebhookService } from './services/payment-webhook.service';
 import { PaymentWebhookProcessorService } from './services/payment-webhook-processor.service';
 
+import { getErrorMessage } from '../common/types/errors.types';
 @ApiTags('webhooks')
 @Controller('webhooks')
 export class WebhooksController {
   private readonly logger = new Logger(WebhooksController.name);
-  private stripe: any = null;
+  /** Stripe instance - dynamically imported for webhook verification. Typed loosely for optional dependency. */
+  private stripe: Record<string, unknown> | null = null;
 
   constructor(
     private readonly paymentWebhookService: PaymentWebhookService,
@@ -37,21 +39,22 @@ export class WebhooksController {
 
     try {
       const Stripe = (await import('stripe')).default;
-      this.stripe = new Stripe(apiKey, {
-        apiVersion: '2025-12-15.clover',
-      });
+      this.stripe = new Stripe(apiKey, { apiVersion: '2025-12-15.clover' }) as unknown as Record<string, unknown>;
       this.logger.log('Stripe initialized for webhook verification');
     } catch (error) {
-      this.logger.error(`Failed to initialize Stripe: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(
+        `Failed to initialize Stripe: ${error instanceof Error ? getErrorMessage(error) : String(error)}`,
+      );
     }
   }
 
   @Post('stripe')
   @Public()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Stripe webhook endpoint',
-    description: 'Handles Stripe webhook events with signature verification. Configure this URL in Stripe dashboard: https://your-domain.com/api/webhooks/stripe'
+    description:
+      'Handles Stripe webhook events with signature verification. Configure this URL in Stripe dashboard: https://your-domain.com/api/webhooks/stripe',
   })
   async handleStripeWebhook(
     @Req() req: RawBodyRequest<Request>,
@@ -73,45 +76,46 @@ export class WebhooksController {
       throw new Error('Stripe not initialized');
     }
 
-    let event: any;
+    let event: { id: string; type: string; data?: { object?: unknown } };
 
     try {
       // Verify webhook signature
       if (webhookSecret) {
         // Get raw body - NestJS provides this via rawBody option in NestFactory.create
         const rawBody = req.rawBody;
-        
+
         if (!rawBody || rawBody.length === 0) {
           this.logger.error('Raw body is missing - webhook verification cannot proceed');
           throw new Error('Raw body is required for webhook verification');
         }
 
         // Verify signature using Stripe
-        event = this.stripe.webhooks.constructEvent(
-          rawBody,
-          signature,
-          webhookSecret,
-        );
+        event = (this.stripe as { webhooks: { constructEvent: (a: Buffer | string, b: string, c: string) => { id: string; type: string; data?: { object?: unknown } } } }).webhooks.constructEvent(rawBody, signature, webhookSecret);
         this.logger.log(`✅ Webhook signature verified for event: ${event.type}`);
       } else {
         // Development mode - parse without verification
         if (req.body && typeof req.body === 'object') {
-          event = req.body;
+          event = req.body as { id: string; type: string; data?: { object?: unknown } };
         } else if (req.rawBody) {
-          event = JSON.parse(req.rawBody.toString());
+          event = JSON.parse(req.rawBody.toString()) as { id: string; type: string; data?: { object?: unknown } };
         } else {
           throw new Error('No request body available');
         }
         this.logger.warn('⚠️ Webhook processed without signature verification (development mode)');
       }
-    } catch (err: any) {
-      this.logger.error(`Webhook signature verification failed: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.error(`Webhook signature verification failed: ${getErrorMessage(err)}`);
       // Return 400 Bad Request for signature verification failures
-      throw new Error(`Webhook Error: ${err.message}`);
+      throw new Error(`Webhook Error: ${getErrorMessage(err)}`);
     }
 
     // Record webhook event (idempotent — skips already-processed events)
-    const { alreadyProcessed } = await this.paymentWebhookService.recordEvent('stripe', event.id, event.type, event);
+    const { alreadyProcessed } = await this.paymentWebhookService.recordEvent(
+      'stripe',
+      event.id,
+      event.type,
+      event,
+    );
 
     if (alreadyProcessed) {
       this.logger.log(`Webhook event ${event.id} already processed — returning 200`);
@@ -126,12 +130,15 @@ export class WebhooksController {
 
       await this.paymentWebhookService.markProcessed('stripe', event.id);
       return { received: true, eventId: event.id };
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error(`Error processing webhook event ${event.type}:`, error);
-      await this.paymentWebhookService.markFailed('stripe', event.id, error?.message || 'Unknown error');
+      await this.paymentWebhookService.markFailed(
+        'stripe',
+        event.id,
+        getErrorMessage(error) || 'Unknown error',
+      );
       // Return 200 to prevent Stripe from retrying (we'll handle retries manually if needed)
-      return { received: true, error: error.message };
+      return { received: true, error: getErrorMessage(error) };
     }
   }
-
 }

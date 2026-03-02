@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Put,
-  Delete,
-  Body,
-  Param,
-  UseGuards,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { PackagesService } from './packages.service';
 import { UserPackageService } from './user-package.service';
@@ -16,6 +6,7 @@ import { BalanceService } from './balance.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PackageType, PackageTier } from '@apartments/database';
+import { CreatePackageDto, UpdatePackageDto } from './dto';
 
 @ApiTags('admin-packages')
 @Controller('admin/packages')
@@ -36,13 +27,13 @@ export class AdminPackagesController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new package (admin)' })
-  async create(@Body() data: any) {
+  async create(@Body() data: CreatePackageDto) {
     return this.packagesService.create(data);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update package (admin)' })
-  async update(@Param('id') id: string, @Body() data: any) {
+  async update(@Param('id') id: string, @Body() data: UpdatePackageDto) {
     return this.packagesService.update(id, data);
   }
 

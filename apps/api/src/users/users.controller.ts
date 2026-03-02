@@ -19,7 +19,7 @@ export class UsersController {
 
   @Get('me')
   @ApiOperation({ summary: 'Get current customer profile' })
-  async getProfile(@CurrentUser() customer: Customer): Promise<any> {
+  async getProfile(@CurrentUser() customer: Customer): Promise<Customer & { agencyId?: string; agencyName?: string }> {
     const agency = await this.agenciesService.getCustomerAgency(customer.id);
     return {
       ...customer,

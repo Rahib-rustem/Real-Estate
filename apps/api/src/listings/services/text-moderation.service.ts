@@ -191,8 +191,8 @@ export class TextModerationService {
    */
   private makeDecision(
     flagged: boolean,
-    categories: any,
-    scores: any
+    categories: Record<string, unknown>,
+    scores: Record<string, unknown>,
   ): {
     approved: boolean;
     reason?: string;

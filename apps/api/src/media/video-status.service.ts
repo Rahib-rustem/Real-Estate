@@ -2,8 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Media } from '@apartments/database';
+import { MediaType } from '@apartments/shared';
 import Redis from 'ioredis';
 
+import { getErrorMessage } from '../common/types/errors.types';
 /**
  * Video Processing Status
  */
@@ -27,7 +29,7 @@ export interface VideoProcessingProgress {
   mediaId: string;
   listingId: string;
   status: VideoProcessingStatus;
-  progress: number;        // 0-100
+  progress: number; // 0-100
   currentStep: string;
   totalSteps: number;
   currentStepNumber: number;
@@ -57,7 +59,11 @@ export class VideoStatusService {
     { status: VideoProcessingStatus.EDITING, weight: 20, label: 'Video redaktəsi' },
     { status: VideoProcessingStatus.TRANSCODING, weight: 30, label: 'Video transkodlaşdırma' },
     { status: VideoProcessingStatus.GENERATING_HLS, weight: 20, label: 'HLS yaradılması' },
-    { status: VideoProcessingStatus.GENERATING_THUMBNAILS, weight: 10, label: 'Önizləmə şəkilləri' },
+    {
+      status: VideoProcessingStatus.GENERATING_THUMBNAILS,
+      weight: 10,
+      label: 'Önizləmə şəkilləri',
+    },
   ];
 
   constructor(
@@ -72,8 +78,10 @@ export class VideoStatusService {
       const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
       this.redis = new Redis(redisUrl);
       this.logger.log('Video status Redis connection established');
-    } catch (error: any) {
-      this.logger.warn(`Redis connection failed: ${error.message}. Using in-memory fallback.`);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Redis connection failed: ${getErrorMessage(error)}. Using in-memory fallback.`,
+      );
       this.redis = null;
     }
   }
@@ -120,7 +128,7 @@ export class VideoStatusService {
     }
 
     // Calculate progress based on step
-    const stepIndex = this.PROCESSING_STEPS.findIndex(s => s.status === status);
+    const stepIndex = this.PROCESSING_STEPS.findIndex((s) => s.status === status);
     const step = this.PROCESSING_STEPS[stepIndex];
 
     let progress = 0;
@@ -173,7 +181,7 @@ export class VideoStatusService {
     // Update media record
     await this.mediaRepository.update(
       { id: mediaId },
-      { meta: () => `meta || '{"processingStatus": "completed"}'::jsonb` }
+      { meta: () => `meta || '{"processingStatus": "completed"}'::jsonb` },
     );
 
     this.logger.log(`Video ${mediaId} processing completed`);
@@ -216,8 +224,8 @@ export class VideoStatusService {
         return {
           mediaId,
           listingId: media.listingId,
-          status: (media.meta as any)?.processingStatus || VideoProcessingStatus.PENDING,
-          progress: (media.meta as any)?.processingStatus === 'completed' ? 100 : 0,
+          status: ((media.meta as { processingStatus?: string })?.processingStatus as VideoProcessingStatus) || VideoProcessingStatus.PENDING,
+          progress: (media.meta as { processingStatus?: string })?.processingStatus === 'completed' ? 100 : 0,
           currentStep: 'Status yüklənir',
           totalSteps: this.PROCESSING_STEPS.length,
           currentStepNumber: 0,
@@ -227,8 +235,8 @@ export class VideoStatusService {
       }
 
       return null;
-    } catch (error: any) {
-      this.logger.error(`Error getting status for ${mediaId}: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error getting status for ${mediaId}: ${getErrorMessage(error)}`);
       return null;
     }
   }
@@ -238,7 +246,7 @@ export class VideoStatusService {
    */
   async getListingVideoStatuses(listingId: string): Promise<VideoProcessingProgress[]> {
     const media = await this.mediaRepository.find({
-      where: { listingId, type: 'video' as any },
+      where: { listingId, type: 'video' as import('@apartments/shared').MediaType },
     });
 
     const statuses: VideoProcessingProgress[] = [];
@@ -261,18 +269,18 @@ export class VideoStatusService {
         await this.redis.setex(
           this.getStatusKey(mediaId),
           this.STATUS_TTL,
-          JSON.stringify(progress)
+          JSON.stringify(progress),
         );
       }
-    } catch (error: any) {
-      this.logger.error(`Error saving status for ${mediaId}: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error saving status for ${mediaId}: ${getErrorMessage(error)}`);
     }
   }
 
   /**
    * Subscribe to status updates (for SSE)
    */
-  async* subscribeToStatus(mediaId: string): AsyncGenerator<VideoProcessingProgress | null> {
+  async *subscribeToStatus(mediaId: string): AsyncGenerator<VideoProcessingProgress | null> {
     let lastStatus: string | null = null;
 
     while (true) {
@@ -295,7 +303,7 @@ export class VideoStatusService {
       }
 
       // Poll every 2 seconds
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   }
 

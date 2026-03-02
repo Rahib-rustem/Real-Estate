@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { TransactionEntity, PersonalAccountTransaction, PaymentWebhookEvent } from '@apartments/database';
+import {
+  TransactionEntity,
+  PersonalAccountTransaction,
+  PaymentWebhookEvent,
+} from '@apartments/database';
 import { TransactionStatus, TransactionType } from '@apartments/shared';
 import { PaymentWebhookProcessorService } from '../../listings/services/payment-webhook-processor.service';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 export type PaymentIntentRecord = {
   id: string;
   userId: string;
@@ -59,7 +64,9 @@ export class PaymentsAdminService {
       txQuery.andWhere('t.userId = :userId', { userId: filters.userId });
     }
     if (filters.paymentIntentId) {
-      txQuery.andWhere('t.paymentIntentId = :paymentIntentId', { paymentIntentId: filters.paymentIntentId });
+      txQuery.andWhere('t.paymentIntentId = :paymentIntentId', {
+        paymentIntentId: filters.paymentIntentId,
+      });
     }
 
     const paQuery = this.personalAccountTransactionRepository
@@ -91,7 +98,13 @@ export class PaymentsAdminService {
           .getManyAndCount();
 
         const mapped = paItems.map((p) => this.mapPersonalAccountToIntent(p));
-        return { data: mapped, total: paTotal, page, limit, totalPages: Math.ceil(paTotal / limit) };
+        return {
+          data: mapped,
+          total: paTotal,
+          page,
+          limit,
+          totalPages: Math.ceil(paTotal / limit),
+        };
       }
 
       return { data: [], total: 0, page, limit, totalPages: 0 };
@@ -100,8 +113,10 @@ export class PaymentsAdminService {
     const [txItems, txTotal] = await txQuery.getManyAndCount();
     const [paItems, paTotal] = await paQuery.getManyAndCount();
 
-    const combined = [...txItems.map((t) => this.mapTransactionToIntent(t)), ...paItems.map((p) => this.mapPersonalAccountToIntent(p))]
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const combined = [
+      ...txItems.map((t) => this.mapTransactionToIntent(t)),
+      ...paItems.map((p) => this.mapPersonalAccountToIntent(p)),
+    ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
     const paged = combined.slice(offset, offset + limit);
     const total = txTotal + paTotal;
@@ -157,16 +172,20 @@ export class PaymentsAdminService {
     }
 
     try {
-      await this.paymentWebhookProcessor.processStripeEvent(event.payload);
+      await this.paymentWebhookProcessor.processStripeEvent(event.payload as { id: string; type: string; data?: { object?: unknown } });
       await this.webhookRepository.update(
         { id },
         { status: 'processed', processedAt: new Date(), error: null },
       );
       return { success: true };
-    } catch (error: any) {
+    } catch (error: unknown) {
       await this.webhookRepository.update(
         { id },
-        { status: 'failed', processedAt: new Date(), error: error?.message || 'Unknown error' },
+        {
+          status: 'failed',
+          processedAt: new Date(),
+          error: getErrorMessage(error) || 'Unknown error',
+        },
       );
       return { success: false };
     }

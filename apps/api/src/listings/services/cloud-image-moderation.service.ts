@@ -52,7 +52,7 @@ export class CloudImageModerationService {
     approved: boolean;
     reason?: string;
     severity: 'SAFE' | 'WARNING' | 'CRITICAL';
-    scores?: any;
+    scores?: Record<string, number>;
     details?: string;
   }> {
     if (!this.isConfigured) {

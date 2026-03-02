@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { ConfigService } from '@nestjs/config';
 import { Media, Listing } from '@apartments/database';
 import { MediaType, ListingStatus } from '@apartments/shared';
+import { getErrorMessage } from '../common/types/errors.types';
 import { FileValidationHelper } from './file-validation.helper';
 import { CdnHelper } from './cdn.helper';
 
@@ -76,8 +77,8 @@ export class TusUploadService implements OnModuleInit {
     try {
       await this.s3.headBucket({ Bucket: this.bucketName }).promise();
       this.logger.log(`TUS: S3 bucket '${this.bucketName}' ready`);
-    } catch (error: any) {
-      if (error.code === 'NotFound') {
+    } catch (error: unknown) {
+      if ((error as { code?: string }).code === 'NotFound') {
         await this.s3.createBucket({ Bucket: this.bucketName }).promise();
       }
     }
@@ -111,11 +112,13 @@ export class TusUploadService implements OnModuleInit {
 
     let s3UploadId: string | undefined;
     if (size > this.CHUNK_SIZE) {
-      const multipart = await this.s3.createMultipartUpload({
-        Bucket: this.bucketName,
-        Key: s3Key,
-        ContentType: mimeType,
-      }).promise();
+      const multipart = await this.s3
+        .createMultipartUpload({
+          Bucket: this.bucketName,
+          Key: s3Key,
+          ContentType: mimeType,
+        })
+        .promise();
       s3UploadId = multipart.UploadId;
     }
 
@@ -143,7 +146,7 @@ export class TusUploadService implements OnModuleInit {
       type: mediaType,
       url: `s3://${this.bucketName}/${s3Key}`,
       isPrimary: false,
-      meta: { mimeType, originalName: filename, size, tusUploadId: uploadId } as any,
+      meta: { mimeType, originalName: filename, size, tusUploadId: uploadId } as Record<string, unknown>,
     });
     await this.mediaRepository.save(media);
 
@@ -173,23 +176,27 @@ export class TusUploadService implements OnModuleInit {
 
     if (info.s3UploadId) {
       const partNumber = Math.ceil(newOffset / this.CHUNK_SIZE);
-      const result = await this.s3.uploadPart({
-        Bucket: this.bucketName,
-        Key: info.s3Key,
-        UploadId: info.s3UploadId,
-        PartNumber: partNumber,
-        Body: chunk,
-      }).promise();
+      const result = await this.s3
+        .uploadPart({
+          Bucket: this.bucketName,
+          Key: info.s3Key,
+          UploadId: info.s3UploadId,
+          PartNumber: partNumber,
+          Body: chunk,
+        })
+        .promise();
 
       info.parts = info.parts || [];
       info.parts.push({ PartNumber: partNumber, ETag: result.ETag! });
     } else if (newOffset === info.size) {
-      await this.s3.putObject({
-        Bucket: this.bucketName,
-        Key: info.s3Key,
-        Body: chunk,
-        ContentType: info.mimeType,
-      }).promise();
+      await this.s3
+        .putObject({
+          Bucket: this.bucketName,
+          Key: info.s3Key,
+          Body: chunk,
+          ContentType: info.mimeType,
+        })
+        .promise();
     }
 
     info.offset = newOffset;
@@ -206,14 +213,16 @@ export class TusUploadService implements OnModuleInit {
     if (!info) throw new Error('Upload not found');
 
     if (info.s3UploadId && info.parts?.length) {
-      await this.s3.completeMultipartUpload({
-        Bucket: this.bucketName,
-        Key: info.s3Key,
-        UploadId: info.s3UploadId,
-        MultipartUpload: {
-          Parts: info.parts.sort((a, b) => a.PartNumber - b.PartNumber),
-        },
-      }).promise();
+      await this.s3
+        .completeMultipartUpload({
+          Bucket: this.bucketName,
+          Key: info.s3Key,
+          UploadId: info.s3UploadId,
+          MultipartUpload: {
+            Parts: info.parts.sort((a, b) => a.PartNumber - b.PartNumber),
+          },
+        })
+        .promise();
     }
 
     const mediaId = info.metadata?.mediaId;
@@ -222,7 +231,7 @@ export class TusUploadService implements OnModuleInit {
       if (media) {
         const publicUrl = this.cdnHelper.getCdnUrl(info.s3Key);
         media.url = publicUrl;
-        media.meta = { ...media.meta, tusUploadId: undefined, uploadComplete: true } as any;
+        media.meta = { ...media.meta, tusUploadId: undefined, uploadComplete: true } as Record<string, unknown>;
         await this.mediaRepository.save(media);
 
         // Parse video edits from metadata if provided
@@ -233,20 +242,29 @@ export class TusUploadService implements OnModuleInit {
             const msg = `[TUS] Parsed videoEdits for ${mediaId}: ${JSON.stringify(videoEdits)}\n`;
             console.log(msg.trim());
             try {
-              require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${msg}`);
+              require('fs').appendFileSync(
+                require('path').join(process.cwd(), 'video-debug.log'),
+                `${new Date().toISOString()} ${msg}`,
+              );
             } catch {}
-          } catch (e) {
-            const msg = `[TUS] Failed to parse video edits: ${e}\n`;
+          } catch (e: unknown) {
+            const msg = `[TUS] Failed to parse video edits: ${getErrorMessage(e)}\n`;
             console.warn(msg.trim());
             try {
-              require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${msg}`);
+              require('fs').appendFileSync(
+                require('path').join(process.cwd(), 'video-debug.log'),
+                `${new Date().toISOString()} ${msg}`,
+              );
             } catch {}
           }
         } else {
           const msg = `[TUS] No videoEdits in metadata for ${mediaId}. Keys: ${Object.keys(info.metadata || {}).join(', ')}\n`;
           console.log(msg.trim());
           try {
-            require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${msg}`);
+            require('fs').appendFileSync(
+              require('path').join(process.cwd(), 'video-debug.log'),
+              `${new Date().toISOString()} ${msg}`,
+            );
           } catch {}
         }
 
@@ -262,13 +280,19 @@ export class TusUploadService implements OnModuleInit {
           const job = await this.mediaQueue.add('process-media', jobData);
           const enqMsg = `[TUS] Job enqueued: jobId=${job.id} mediaId=${media.id} videoEdits=${JSON.stringify(videoEdits)}\n`;
           try {
-            require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${enqMsg}`);
+            require('fs').appendFileSync(
+              require('path').join(process.cwd(), 'video-debug.log'),
+              `${new Date().toISOString()} ${enqMsg}`,
+            );
           } catch {}
           this.logger.log(`TUS: Job ${job.id} enqueued for media ${media.id}`);
-        } catch (queueErr: any) {
-          const errMsg = `[TUS] Job add FAILED: ${queueErr?.message || queueErr}\n`;
+        } catch (queueErr: unknown) {
+          const errMsg = `[TUS] Job add FAILED: ${getErrorMessage(queueErr)}\n`;
           try {
-            require('fs').appendFileSync(require('path').join(process.cwd(), 'video-debug.log'), `${new Date().toISOString()} ${errMsg}`);
+            require('fs').appendFileSync(
+              require('path').join(process.cwd(), 'video-debug.log'),
+              `${new Date().toISOString()} ${errMsg}`,
+            );
           } catch {}
           this.logger.error(`TUS: Failed to enqueue job for media ${media.id}`, queueErr);
           throw queueErr;
@@ -286,17 +310,23 @@ export class TusUploadService implements OnModuleInit {
 
     if (info.s3UploadId) {
       try {
-        await this.s3.abortMultipartUpload({
-          Bucket: this.bucketName,
-          Key: info.s3Key,
-          UploadId: info.s3UploadId,
-        }).promise();
-      } catch (e) { /* ignore */ }
+        await this.s3
+          .abortMultipartUpload({
+            Bucket: this.bucketName,
+            Key: info.s3Key,
+            UploadId: info.s3UploadId,
+          })
+          .promise();
+      } catch (e: unknown) {
+        /* ignore */
+      }
     }
 
     try {
       await this.s3.deleteObject({ Bucket: this.bucketName, Key: info.s3Key }).promise();
-    } catch (e) { /* ignore */ }
+    } catch (e: unknown) {
+      /* ignore */
+    }
 
     if (info.metadata?.mediaId) {
       await this.mediaRepository.delete({ id: info.metadata.mediaId });

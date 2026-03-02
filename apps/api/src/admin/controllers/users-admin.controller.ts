@@ -20,6 +20,7 @@ import {
   CommunicationType,
   CommunicationStatus,
 } from '@apartments/database';
+import { LogActivityDto, SuspendUserDto, SendCommunicationDto } from '../dto/users-admin.dto';
 
 @Controller('admin/users')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
@@ -49,17 +50,7 @@ export class UsersAdminController {
 
   @Post(':userId/activity-logs')
   @RequirePermission('users.update')
-  async logUserActivity(
-    @Param('userId') userId: string,
-    @Body()
-    activityData: {
-      activityType: ActivityType;
-      description?: string;
-      ipAddress?: string;
-      userAgent?: string;
-      metadata?: Record<string, any>;
-    },
-  ) {
+  async logUserActivity(@Param('userId') userId: string, @Body() activityData: LogActivityDto) {
     return this.usersService.logUserActivity({
       customerId: userId,
       ...activityData,
@@ -81,14 +72,7 @@ export class UsersAdminController {
   async suspendUser(
     @Param('userId') userId: string,
     @Request() req,
-    @Body()
-    suspensionData: {
-      suspensionType: SuspensionType;
-      reason: SuspensionReason;
-      reasonDetails?: string;
-      startsAt?: string;
-      endsAt?: string;
-    },
+    @Body() suspensionData: SuspendUserDto,
   ) {
     return this.usersService.suspendUser({
       customerId: userId,
@@ -117,10 +101,7 @@ export class UsersAdminController {
     @Param('userId') userId: string,
     @Query('includeInactive') includeInactive?: string,
   ) {
-    return this.usersService.getUserSuspensions(
-      userId,
-      includeInactive === 'true',
-    );
+    return this.usersService.getUserSuspensions(userId, includeInactive === 'true');
   }
 
   @Get(':userId/is-suspended')
@@ -137,14 +118,7 @@ export class UsersAdminController {
   async sendCommunication(
     @Param('userId') userId: string,
     @Request() req,
-    @Body()
-    communicationData: {
-      type: CommunicationType;
-      subject?: string;
-      message: string;
-      templateId?: string;
-      metadata?: Record<string, any>;
-    },
+    @Body() communicationData: SendCommunicationDto,
   ) {
     return this.usersService.sendCommunication({
       customerId: userId,

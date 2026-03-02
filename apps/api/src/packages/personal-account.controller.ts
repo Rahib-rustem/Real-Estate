@@ -18,6 +18,8 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Customer } from '@apartments/database';
 import { PaymentMethod, TransactionType } from '@apartments/database';
+import { getErrorMessage, isErrorLike, hasErrorStatus } from '../common/types';
+import { TopUpDto, CreateTopUpIntentDto } from './dto';
 
 @ApiTags('personal-account')
 @Controller('personal-account')
@@ -31,7 +33,7 @@ export class PersonalAccountController {
   @Get('balance')
   @ApiOperation({ summary: 'Get personal account balance' })
   async getBalance(@CurrentUser() user: Customer) {
-    const userId = (user as any)?.id;
+    const userId = 'id' in user ? user.id : undefined;
     if (!userId) {
       throw new BadRequestException('User ID is required');
     }
@@ -41,70 +43,48 @@ export class PersonalAccountController {
         balance: parseFloat(String(account.balance ?? 0)),
         lastUpdated: account.lastUpdated,
       };
-    } catch (err: any) {
-      this.logger.error(`Personal account balance error: ${err?.message}`, err?.stack);
-      
+    } catch (err: unknown) {
+      this.logger.error(
+        `Personal account balance error: ${getErrorMessage(err)}`,
+        isErrorLike(err) ? err.stack : undefined,
+      );
+
       // Check if it's a database table error (migration not run)
-      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
+      const msg = getErrorMessage(err);
+      if (msg.includes('relation') && msg.includes('does not exist')) {
         throw new BadRequestException(
-          'Personal account tables not found. Please run database migrations: npm run db:migrate'
+          'Personal account tables not found. Please run database migrations: npm run db:migrate',
         );
       }
-      
+
       // Re-throw original error if it's already a NestJS exception
-      if (err?.status) {
+      if (hasErrorStatus(err)) {
         throw err;
       }
-      
+
       // Wrap other errors
-      throw new BadRequestException(
-        `Failed to get balance: ${err?.message || 'Unknown error'}`
-      );
+      throw new BadRequestException(`Failed to get balance: ${msg}`);
     }
   }
 
   @Post('top-up')
   @ApiOperation({ summary: 'Top up personal account' })
-  async topUp(
-    @CurrentUser() user: Customer,
-    @Body()
-    dto: {
-      amount: number;
-      paymentMethod: PaymentMethod;
-      paymentRef?: string;
-    },
-  ) {
-    const userId = (user as any)?.id;
+  async topUp(@CurrentUser() user: Customer, @Body() dto: TopUpDto) {
+    const userId = 'id' in user ? user.id : undefined;
     if (!userId) {
       throw new BadRequestException('User ID is required');
     }
-    return this.personalAccountService.topUp(
-      userId,
-      dto.amount,
-      dto.paymentMethod,
-      dto.paymentRef,
-    );
+    return this.personalAccountService.topUp(userId, dto.amount, dto.paymentMethod, dto.paymentRef);
   }
 
   @Post('top-up/intent')
   @ApiOperation({ summary: 'Create payment intent for personal account top-up' })
-  async createTopUpIntent(
-    @CurrentUser() user: Customer,
-    @Body()
-    dto: {
-      amount: number;
-      paymentMethod: PaymentMethod;
-    },
-  ) {
-    const userId = (user as any)?.id;
+  async createTopUpIntent(@CurrentUser() user: Customer, @Body() dto: CreateTopUpIntentDto) {
+    const userId = 'id' in user ? user.id : undefined;
     if (!userId) {
       throw new BadRequestException('User ID is required');
     }
-    return this.personalAccountService.createTopUpIntent(
-      userId,
-      dto.amount,
-      dto.paymentMethod,
-    );
+    return this.personalAccountService.createTopUpIntent(userId, dto.amount, dto.paymentMethod);
   }
 
   @Get('transactions')
@@ -118,7 +98,7 @@ export class PersonalAccountController {
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
   ) {
-    const userId = (user as any)?.id;
+    const userId = 'id' in user ? user.id : undefined;
     if (!userId) {
       throw new BadRequestException('User ID is required');
     }
@@ -129,25 +109,27 @@ export class PersonalAccountController {
         limit ? parseInt(limit.toString()) : 50,
         offset ? parseInt(offset.toString()) : 0,
       );
-    } catch (err: any) {
-      this.logger.error(`Personal account transactions error: ${err?.message}`, err?.stack);
-      
+    } catch (err: unknown) {
+      this.logger.error(
+        `Personal account transactions error: ${getErrorMessage(err)}`,
+        isErrorLike(err) ? err.stack : undefined,
+      );
+
       // Check if it's a database table error (migration not run)
-      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
+      const msg = getErrorMessage(err);
+      if (msg.includes('relation') && msg.includes('does not exist')) {
         throw new BadRequestException(
-          'Personal account transactions table not found. Please run database migrations: npm run db:migrate'
+          'Personal account transactions table not found. Please run database migrations: npm run db:migrate',
         );
       }
-      
+
       // Re-throw original error if it's already a NestJS exception
-      if (err?.status) {
+      if (hasErrorStatus(err)) {
         throw err;
       }
-      
+
       // Wrap other errors
-      throw new BadRequestException(
-        `Failed to get transactions: ${err?.message || 'Unknown error'}`
-      );
+      throw new BadRequestException(`Failed to get transactions: ${msg}`);
     }
   }
 
@@ -166,7 +148,7 @@ export class PersonalAccountController {
   @Get('transactions/:id/receipt')
   @ApiOperation({ summary: 'Get receipt/invoice for a transaction' })
   async getReceipt(@CurrentUser() user: Customer, @Param('id') id: string) {
-    const userId = (user as any)?.id;
+    const userId = 'id' in user ? user.id : undefined;
     if (!userId) {
       throw new BadRequestException('User ID is required');
     }
@@ -196,15 +178,12 @@ export class PersonalAccountController {
     }
 
     try {
-      await this.personalAccountService.verifyAndCompletePayment(
-        effectiveOrderId,
-        password || '',
-      );
+      await this.personalAccountService.verifyAndCompletePayment(effectiveOrderId, password || '');
       return res.redirect(`${cabinetUrl}/cabinet?tab=cabinet&payment=success`);
-    } catch (error: any) {
-      this.logger.error(`Payment callback error: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Payment callback error: ${getErrorMessage(error)}`);
       return res.redirect(
-        `${cabinetUrl}/cabinet?tab=cabinet&payment=error&reason=${encodeURIComponent(error.message || 'payment_failed')}`,
+        `${cabinetUrl}/cabinet?tab=cabinet&payment=error&reason=${encodeURIComponent(getErrorMessage(error) || 'payment_failed')}`,
       );
     }
   }

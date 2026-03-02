@@ -19,6 +19,7 @@ import { AdminGuard } from '../admin/guards/admin.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { ImportFromUrlDto } from './dto/import-from-url.dto';
 
+import { getErrorMessage } from '../common/types/errors.types';
 @ApiTags('media')
 @Controller('media/entity')
 export class EntityMediaController {
@@ -27,10 +28,7 @@ export class EntityMediaController {
   @Get(':filename')
   @Public()
   @ApiOperation({ summary: 'Get entity logo/image (agency, residential complex)' })
-  async getEntityImage(
-    @Param('filename') filename: string,
-    @Res() res: Response,
-  ): Promise<void> {
+  async getEntityImage(@Param('filename') filename: string, @Res() res: Response): Promise<void> {
     if (!filename || !/^[a-f0-9-]+\.(jpg|jpeg|png|webp|gif)$/i.test(filename)) {
       res.status(400).json({ message: 'Invalid filename' });
       return;
@@ -44,7 +42,7 @@ export class EntityMediaController {
         'Cache-Control': 'public, max-age=31536000',
       });
       res.send(stream);
-    } catch (error: any) {
+    } catch (error: unknown) {
       res.status(404).json({ message: 'Entity image not found' });
     }
   }
@@ -85,12 +83,11 @@ export class EntityMediaController {
   )
   async upload(@UploadedFile() file: Express.Multer.File) {
     if (!file) {
-      throw new BadRequestException({ message: 'File is required', messageAz: 'Fayl tələb olunur' });
+      throw new BadRequestException({
+        message: 'File is required',
+        messageAz: 'Fayl tələb olunur',
+      });
     }
-    return this.entityMediaService.uploadEntityImage(
-      file.buffer,
-      file.mimetype,
-      file.originalname,
-    );
+    return this.entityMediaService.uploadEntityImage(file.buffer, file.mimetype, file.originalname);
   }
 }

@@ -10,6 +10,7 @@ import {
 } from '@apartments/database';
 import { NotificationService } from './notification.service';
 
+import { getErrorMessage } from '../common/types/errors.types';
 export interface CreateNotificationDto {
   customerId: string;
   type: CustomerNotificationType;
@@ -22,7 +23,7 @@ export interface CreateNotificationDto {
   messageRu?: string;
   messageEn?: string;
   link?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   sendEmail?: boolean;
   sendSms?: boolean;
 }
@@ -87,7 +88,9 @@ export class CustomerNotificationService {
       offset?: number;
     },
   ): Promise<{ notifications: CustomerNotification[]; total: number; unreadCount: number }> {
-    const where: any = { customerId };
+    const where: { customerId: string; read?: boolean; category?: CustomerNotificationCategory } = {
+      customerId,
+    };
 
     if (options?.unreadOnly) {
       where.read = false;
@@ -123,7 +126,10 @@ export class CustomerNotificationService {
   /**
    * Mark a notification as read
    */
-  async markAsRead(notificationId: string, customerId: string): Promise<CustomerNotification | null> {
+  async markAsRead(
+    notificationId: string,
+    customerId: string,
+  ): Promise<CustomerNotification | null> {
     const notification = await this.notificationRepository.findOne({
       where: { id: notificationId, customerId },
     });
@@ -192,8 +198,8 @@ export class CustomerNotificationService {
       notification.emailSent = true;
       notification.emailSentAt = new Date();
       await this.notificationRepository.save(notification);
-    } catch (error: any) {
-      this.logger.error(`Error sending email for notification: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending email for notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -244,7 +250,11 @@ export class CustomerNotificationService {
     entityType: 'agency' | 'residential_complex' | 'individual_agent',
   ): Promise<void> {
     const entityName =
-      entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
+      entityType === 'agency'
+        ? 'Agentlik'
+        : entityType === 'residential_complex'
+          ? 'Yaşayış Kompleksi'
+          : 'Fərdi agent';
     const messageAz =
       entityType === 'individual_agent'
         ? `Təbrik edirik! Fərdi agent müraciətiniz təsdiqləndi. İndi paket alıb elanlar yerləşdirə bilərsiniz (Vasitəçi kimi).`
@@ -369,7 +379,11 @@ export class CustomerNotificationService {
   /**
    * Notify user about balance top-up
    */
-  async notifyBalanceToppedUp(customerId: string, amount: number, newBalance: number): Promise<void> {
+  async notifyBalanceToppedUp(
+    customerId: string,
+    amount: number,
+    newBalance: number,
+  ): Promise<void> {
     await this.create({
       customerId,
       type: CustomerNotificationType.BALANCE_TOPPED_UP,
@@ -384,7 +398,11 @@ export class CustomerNotificationService {
   /**
    * Notify user about listing approval
    */
-  async notifyListingApproved(customerId: string, listingId: string, listingTitle: string): Promise<void> {
+  async notifyListingApproved(
+    customerId: string,
+    listingId: string,
+    listingTitle: string,
+  ): Promise<void> {
     await this.create({
       customerId,
       type: CustomerNotificationType.LISTING_APPROVED,
@@ -523,10 +541,7 @@ export class CustomerNotificationService {
   /**
    * Notify user that their join request was approved
    */
-  async notifyAgencyJoinRequestApproved(
-    customerId: string,
-    agencyName: string,
-  ): Promise<void> {
+  async notifyAgencyJoinRequestApproved(customerId: string, agencyName: string): Promise<void> {
     await this.create({
       customerId,
       type: CustomerNotificationType.AGENCY_JOIN_REQUEST_APPROVED,
@@ -543,10 +558,7 @@ export class CustomerNotificationService {
   /**
    * Notify user that their join request was rejected
    */
-  async notifyAgencyJoinRequestRejected(
-    customerId: string,
-    agencyName: string,
-  ): Promise<void> {
+  async notifyAgencyJoinRequestRejected(customerId: string, agencyName: string): Promise<void> {
     await this.create({
       customerId,
       type: CustomerNotificationType.AGENCY_JOIN_REQUEST_REJECTED,
@@ -561,10 +573,7 @@ export class CustomerNotificationService {
   /**
    * Notify user that they were removed from an agency
    */
-  async notifyAgencyMemberRemoved(
-    customerId: string,
-    agencyName: string,
-  ): Promise<void> {
+  async notifyAgencyMemberRemoved(customerId: string, agencyName: string): Promise<void> {
     await this.create({
       customerId,
       type: CustomerNotificationType.AGENCY_MEMBER_REMOVED,

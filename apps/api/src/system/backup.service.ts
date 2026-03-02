@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { getErrorMessage } from '../common/types/errors.types';
 const execAsync = promisify(exec);
 
 @Injectable()
@@ -30,8 +31,10 @@ export class BackupService {
       if (!fs.existsSync(this.backupDir)) {
         fs.mkdirSync(this.backupDir, { recursive: true });
       }
-    } catch (err: any) {
-      this.logger.warn(`Could not create backup directory ${this.backupDir}: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(
+        `Could not create backup directory ${this.backupDir}: ${getErrorMessage(err)}`,
+      );
     }
   }
 
@@ -69,8 +72,8 @@ export class BackupService {
           this.logger.log(`Deleted old backup: ${file.name}`);
         }
       }
-    } catch (err: any) {
-      this.logger.warn(`Error cleaning old backups: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`Error cleaning old backups: ${getErrorMessage(err)}`);
     }
   }
 
@@ -107,8 +110,8 @@ export class BackupService {
 
       this.logger.log(`Backup uploaded to S3: ${s3Bucket}/${s3Path}`);
       return true;
-    } catch (err: any) {
-      this.logger.warn(`S3 upload failed (backup still saved locally): ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`S3 upload failed (backup still saved locally): ${getErrorMessage(err)}`);
       return false;
     }
   }
@@ -185,23 +188,26 @@ export class BackupService {
         // Broadcast notification via WebSocket
         try {
           await this.notificationGateway.broadcastNotification(notification);
-        } catch (wsError: any) {
-          this.logger.warn(`WebSocket broadcast failed for backup notification:`, wsError.message);
+        } catch (wsError: unknown) {
+          this.logger.warn(
+            `WebSocket broadcast failed for backup notification:`,
+            getErrorMessage(wsError),
+          );
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         this.logger.error('Error creating backup notification:', error);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error('Database backup failed:', error);
 
       // Create admin notification for backup failure
       try {
         const notification = await this.adminNotificationService.notifySystemEvent(
           'Backup uğursuz oldu',
-          `Günlük backup zamanı xəta baş verdi: ${error.message}`,
+          `Günlük backup zamanı xəta baş verdi: ${getErrorMessage(error)}`,
           'error',
           {
-            error: error.message,
+            error: getErrorMessage(error),
             link: '/system/backups',
           },
         );
@@ -209,13 +215,13 @@ export class BackupService {
         // Broadcast notification via WebSocket
         try {
           await this.notificationGateway.broadcastNotification(notification);
-        } catch (wsError: any) {
+        } catch (wsError: unknown) {
           this.logger.warn(
             `WebSocket broadcast failed for backup error notification:`,
-            wsError.message,
+            getErrorMessage(wsError),
           );
         }
-      } catch (notifError: any) {
+      } catch (notifError: unknown) {
         this.logger.error('Error creating backup error notification:', notifError);
       }
     }
@@ -294,8 +300,8 @@ export class BackupService {
         );
 
         await this.notificationGateway.broadcastNotification(notification);
-      } catch (error: any) {
-        this.logger.warn(`Error creating manual backup notification:`, error.message);
+      } catch (error: unknown) {
+        this.logger.warn(`Error creating manual backup notification:`, getErrorMessage(error));
       }
 
       return {
@@ -304,29 +310,29 @@ export class BackupService {
         size: `${sizeMB} MB`,
         uploadedToS3: uploaded,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error('Manual backup failed:', error);
 
       // Create error notification
       try {
         const notification = await this.adminNotificationService.notifySystemEvent(
           'Manual backup uğursuz oldu',
-          `Manual backup zamanı xəta: ${error.message}`,
+          `Manual backup zamanı xəta: ${getErrorMessage(error)}`,
           'error',
           {
-            error: error.message,
+            error: getErrorMessage(error),
             link: '/system/backups',
           },
         );
 
         await this.notificationGateway.broadcastNotification(notification);
-      } catch (notifError: any) {
+      } catch (notifError: unknown) {
         this.logger.error('Error creating backup error notification:', notifError);
       }
 
       return {
         success: false,
-        error: error.message,
+        error: getErrorMessage(error),
       };
     }
   }

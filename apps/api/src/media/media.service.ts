@@ -24,6 +24,7 @@ import {
 import { DuplicateDetectionService } from '../listings/services/duplicate-detection.service';
 import { ImageValidationService } from '../listings/services/image-validation.service';
 import { FileValidationHelper } from './file-validation.helper';
+import { getErrorMessage } from '../common/types/errors.types';
 import { CdnHelper } from './cdn.helper';
 import sharp from 'sharp';
 
@@ -71,8 +72,9 @@ export class MediaService {
 
     // Ensure bucket exists (non-blocking, retry in background)
     this.ensureBucket().catch((error) => {
+      const err = error as { code?: string };
       console.warn(
-        `[MediaService] MinIO/S3 not available (${error.code || error.message}). Media uploads will fail until MinIO is started.`,
+        `[MediaService] MinIO/S3 not available (${err.code || getErrorMessage(error)}). Media uploads will fail until MinIO is started.`,
       );
       console.warn(
         `[MediaService] To start MinIO: docker-compose up -d minio (or start Docker Desktop)`,
@@ -84,8 +86,9 @@ export class MediaService {
     try {
       await this.s3.headBucket({ Bucket: this.bucketName }).promise();
       console.log(`[MediaService] MinIO bucket '${this.bucketName}' is ready`);
-    } catch (error: any) {
-      if (error.code === 'ECONNREFUSED' || error.code === 'NetworkingError') {
+    } catch (error: unknown) {
+      const err = error as { code?: string };
+      if (err.code === 'ECONNREFUSED' || err.code === 'NetworkingError') {
         // MinIO is not running, will retry on first use
         throw error;
       }
@@ -97,12 +100,13 @@ export class MediaService {
           })
           .promise();
         console.log(`[MediaService] Created MinIO bucket '${this.bucketName}'`);
-      } catch (createError: any) {
-        if (createError.code === 'ECONNREFUSED' || createError.code === 'NetworkingError') {
+      } catch (createError: unknown) {
+        const ce = createError as { code?: string };
+        if (ce.code === 'ECONNREFUSED' || ce.code === 'NetworkingError') {
           throw createError;
         }
         // Bucket might already exist or other error
-        console.warn(`[MediaService] Could not create bucket: ${createError.message}`);
+        console.warn(`[MediaService] Could not create bucket: ${getErrorMessage(createError)}`);
       }
     }
     await this.ensureBucketCors(this.bucketName);
@@ -150,12 +154,13 @@ export class MediaService {
       console.log(
         `[MediaService] MinIO bucket '${bucket}' CORS configured for origins: ${origins.join(', ')}`,
       );
-    } catch (err: any) {
-      if (err.code === 'ECONNREFUSED' || err.code === 'NetworkingError') {
+    } catch (err: unknown) {
+      const e = err as { code?: string };
+      if (e.code === 'ECONNREFUSED' || e.code === 'NetworkingError') {
         throw err;
       }
       console.warn(
-        `[MediaService] Could not set bucket CORS (uploads from browser may fail): ${err.message}`,
+        `[MediaService] Could not set bucket CORS (uploads from browser may fail): ${getErrorMessage(err)}`,
       );
     }
   }
@@ -198,7 +203,7 @@ export class MediaService {
       isPrimary: false,
       meta: {
         mimeType: mimeType, // Store MIME type for validation
-      } as any,
+      } as Record<string, unknown>,
     });
 
     await this.mediaRepository.save(media);
@@ -249,7 +254,7 @@ export class MediaService {
       type: MediaType.IMAGE,
       url: `s3://${this.bucketName}/${key}`,
       isPrimary: false,
-      meta: { mimeType } as any,
+      meta: { mimeType } as Record<string, unknown>,
     });
     await this.mediaRepository.save(media);
 
@@ -343,9 +348,10 @@ export class MediaService {
             console.log(
               `[MediaService] Successfully downloaded image from S3, size: ${imageBuffer.length} bytes`,
             );
-          } catch (primaryError: any) {
+          } catch (primaryError: unknown) {
+            const pe = primaryError as { code?: string; statusCode?: number };
             // If primary bucket fails, try alternative bucket name
-            if (primaryError?.code === 'NoSuchKey' || primaryError?.statusCode === 404) {
+            if (pe?.code === 'NoSuchKey' || pe?.statusCode === 404) {
               const altBucketName =
                 this.bucketName === 'apartments-media' ? 'apartments' : 'apartments-media';
               console.log(
@@ -360,10 +366,11 @@ export class MediaService {
                   .promise();
                 imageBuffer = s3Object.Body as Buffer;
                 console.log(`[MediaService] Successfully downloaded from alternative bucket`);
-              } catch (altError: any) {
+              } catch (altError: unknown) {
+                const ae = altError as { code?: string };
                 console.error(
                   `[MediaService] Alternative bucket also failed:`,
-                  altError?.code || altError?.message,
+                  ae?.code || getErrorMessage(altError),
                 );
                 // Also try without "apartments/" prefix in key
                 const keyWithoutPrefix = key.replace(/^apartments\//, '');
@@ -378,7 +385,7 @@ export class MediaService {
                       .promise();
                     imageBuffer = s3Object.Body as Buffer;
                     console.log(`[MediaService] Successfully downloaded with key without prefix`);
-                  } catch (prefixError) {
+                  } catch (prefixError: unknown) {
                     console.error(`[MediaService] Key without prefix also failed`);
                   }
                 }
@@ -387,10 +394,11 @@ export class MediaService {
               throw primaryError;
             }
           }
-        } catch (s3Error: any) {
+        } catch (s3Error: unknown) {
+          const se = s3Error as { code?: string };
           console.error(
             `[MediaService] All S3 download attempts failed:`,
-            s3Error?.code || s3Error?.message,
+            se?.code || getErrorMessage(s3Error),
           );
           imageBuffer = null;
         }
@@ -403,16 +411,16 @@ export class MediaService {
             FileValidationHelper.validateFileContent(imageBuffer, declaredMimeType);
             FileValidationHelper.validateFileSize(imageBuffer.length, MediaType.IMAGE);
             console.log(`✅ File content validation passed for media ${media.id}`);
-          } catch (validationError: any) {
+          } catch (validationError: unknown) {
             console.error(
               `❌ File validation failed for media ${media.id}:`,
-              validationError.message,
+              getErrorMessage(validationError),
             );
             // Delete invalid file from S3
             try {
               await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
-            } catch (deleteError) {
-              console.error('Failed to delete invalid file from S3:', deleteError);
+            } catch (deleteError: unknown) {
+              console.error('Failed to delete invalid file from S3:', getErrorMessage(deleteError));
             }
             // Delete media record
             await this.mediaRepository.remove(media);
@@ -449,7 +457,9 @@ export class MediaService {
             console.log(`🔍 Checking ${imageHashes.length} image hashes for listing ${listing.id}`);
 
             if (imageHashes.length > 0) {
-              const propertyDetails = listing.propertyDetails as any;
+              const propertyDetails = listing.propertyDetails as
+                | { contactPhone?: string }
+                | undefined;
               const phoneNumber = propertyDetails?.contactPhone;
 
               console.log(
@@ -522,13 +532,13 @@ export class MediaService {
             `⚠️ Failed to generate image hash for media ${media.id} - duplicate check skipped`,
           );
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         // If it's a BadRequestException (duplicate found), re-throw it
         if (error instanceof BadRequestException) {
           throw error;
         }
         // Log other errors but don't fail the upload
-        console.error(`Error checking image duplicates in completeUpload:`, error);
+        console.error(`Error checking image duplicates in completeUpload:`, getErrorMessage(error));
       }
     }
 
@@ -556,8 +566,8 @@ export class MediaService {
     const key = media.url.replace(/^https?:\/\/[^\/]+\/[^\/]+\//, '');
     try {
       await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
-    } catch (error) {
-      console.error('Error deleting from S3:', error);
+    } catch (error: unknown) {
+      console.error('Error deleting from S3:', getErrorMessage(error));
     }
 
     await this.mediaRepository.remove(media);
@@ -679,11 +689,9 @@ export class MediaService {
           contentType,
           contentLength: response.headers['content-length'] || response.data.length,
         };
-      } catch (error: any) {
-        console.error(`Error fetching external media from ${media.url}:`, error.message);
-        throw new NotFoundException(
-          `Failed to fetch external media: ${error.message || 'Unable to fetch image'}`,
-        );
+      } catch (error: unknown) {
+        console.error(`Error fetching external media from ${media.url}:`, getErrorMessage(error));
+        throw new NotFoundException(`Failed to fetch external media: ${getErrorMessage(error)}`);
       }
     }
 
@@ -783,18 +791,19 @@ export class MediaService {
         contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
         contentLength: object.ContentLength || media.meta?.size,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const err = error as { code?: string };
       console.error(`[MediaService] ❌ Error fetching from S3:`);
-      console.error(`[MediaService] Error code: ${error.code}`);
-      console.error(`[MediaService] Error message: ${error.message}`);
+      console.error(`[MediaService] Error code: ${err.code}`);
+      console.error(`[MediaService] Error message: ${getErrorMessage(error)}`);
       console.error(`[MediaService] Key tried: ${key}`);
       console.error(`[MediaService] Bucket: ${this.bucketName}`);
 
       // Handle connection errors
       if (
-        error.code === 'NetworkingError' ||
-        error.code === 'ECONNREFUSED' ||
-        error.code === 'ENOTFOUND'
+        err.code === 'NetworkingError' ||
+        err.code === 'ECONNREFUSED' ||
+        err.code === 'ENOTFOUND'
       ) {
         const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
         const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9010';
@@ -802,12 +811,12 @@ export class MediaService {
         console.error(`[MediaService] ❌ Cannot connect to MinIO/S3. Is MinIO running?`);
         console.error(`[MediaService] Endpoint: ${endpoint}`);
         throw new NotFoundException(
-          `MinIO/S3 is not accessible. Please ensure MinIO is running. Error: ${error.message || 'Connection failed'}`,
+          `MinIO/S3 is not accessible. Please ensure MinIO is running. Error: ${getErrorMessage(error)}`,
         );
       }
 
       // If the first attempt failed, try alternative approaches
-      if (error.code === 'NoSuchKey' || error.statusCode === 404) {
+      if (err.code === 'NoSuchKey' || (err as { statusCode?: number }).statusCode === 404) {
         console.log(
           `[MediaService] File not found (NoSuchKey), trying alternative buckets and file extensions...`,
         );
@@ -829,9 +838,10 @@ export class MediaService {
             contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
             contentLength: object.ContentLength || media.meta?.size,
           };
-        } catch (altBucketError: any) {
+        } catch (altBucketError: unknown) {
+          const abe = altBucketError as { code?: string };
           console.log(
-            `[MediaService] Alternative bucket also failed: ${altBucketError.code || altBucketError.message}`,
+            `[MediaService] Alternative bucket also failed: ${abe.code || getErrorMessage(altBucketError)}`,
           );
         }
 
@@ -859,7 +869,7 @@ export class MediaService {
               contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
               contentLength: object.ContentLength || media.meta?.size,
             };
-          } catch (altError: any) {
+          } catch (altError: unknown) {
             // Continue to next alternative
           }
         }
@@ -882,7 +892,7 @@ export class MediaService {
               contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
               contentLength: object.ContentLength || media.meta?.size,
             };
-          } catch (altError: any) {
+          } catch (_altError: unknown) {
             // Continue to next alternative
           }
         }
@@ -890,9 +900,7 @@ export class MediaService {
         console.error(`[MediaService] ❌ All key patterns and buckets failed for media ${mediaId}`);
         throw new NotFoundException(`Media file not found: ${mediaId}`);
       }
-      throw new NotFoundException(
-        `Failed to fetch media from storage: ${error.message || 'File not found in S3'}`,
-      );
+      throw new NotFoundException(`Failed to fetch media from storage: ${getErrorMessage(error)}`);
     }
   }
 
@@ -923,8 +931,8 @@ export class MediaService {
         .toString(16)
         .padStart(16, '0');
       return hexHash;
-    } catch (error) {
-      console.error('Error generating image hash from buffer:', error);
+    } catch (error: unknown) {
+      console.error('Error generating image hash from buffer:', getErrorMessage(error));
       return null;
     }
   }

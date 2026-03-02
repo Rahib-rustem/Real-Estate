@@ -1,16 +1,9 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Query,
-  UseGuards,
-  Request,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
 import { BalanceAdminService } from '../services/balance-admin.service';
+import { AdjustServiceBalanceDto, AdjustListingBalanceDto } from '../dto/balance-admin.dto';
 
 @Controller('admin/balances')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
@@ -63,16 +56,7 @@ export class BalanceAdminController {
    */
   @Post('service/adjust')
   @RequirePermission('listings.write')
-  async adjustServiceBalance(
-    @Body() body: {
-      userId: string;
-      entityType: string;
-      entityId: string;
-      amount: number;
-      reason: string;
-    },
-    @Request() req,
-  ) {
+  async adjustServiceBalance(@Body() body: AdjustServiceBalanceDto, @Request() req) {
     return this.balanceAdminService.adjustServiceBalance(
       body.userId,
       body.entityType,
@@ -89,14 +73,7 @@ export class BalanceAdminController {
    */
   @Post('listing/adjust')
   @RequirePermission('listings.write')
-  async adjustListingBalance(
-    @Body() body: {
-      agencyId: string;
-      amount: number;
-      reason: string;
-    },
-    @Request() req,
-  ) {
+  async adjustListingBalance(@Body() body: AdjustListingBalanceDto, @Request() req) {
     return this.balanceAdminService.adjustListingBalance(
       body.agencyId,
       body.amount,

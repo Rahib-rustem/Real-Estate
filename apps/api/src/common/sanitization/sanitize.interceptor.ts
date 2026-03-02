@@ -17,16 +17,16 @@ export class SanitizeInterceptor implements NestInterceptor {
     private readonly reflector: Reflector,
   ) {}
 
-  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest();
-    const sanitizeOptions = this.reflector.getAllAndOverride<any>(SANITIZE_KEY, [
+    const sanitizeOptions = this.reflector.getAllAndOverride<Record<string, unknown>>(SANITIZE_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
 
     // Sanitize request body if decorator is present
     if (sanitizeOptions && request.body) {
-      this.sanitizeBody(request.body, sanitizeOptions);
+      this.sanitizeBody(request.body, sanitizeOptions as Record<string, unknown>);
     }
 
     return next.handle().pipe(
@@ -38,48 +38,50 @@ export class SanitizeInterceptor implements NestInterceptor {
     );
   }
 
-  private sanitizeBody(body: any, options: any): void {
+  private sanitizeBody(body: unknown, options: Record<string, unknown>): void {
     if (!body || typeof body !== 'object') {
       return;
     }
-
-    const { type = 'text' } = options;
+    const obj = body as Record<string, unknown>;
+    const { type = 'text' } = options as { type?: string };
 
     // Sanitize common fields
-    if (body.title) {
-      body.title = this.sanitizeService.sanitizeListingContent(body.title);
+    if (obj.title && typeof obj.title === 'string') {
+      obj.title = this.sanitizeService.sanitizeListingContent(obj.title);
     }
-    if (body.description) {
-      body.description = this.sanitizeService.sanitizeListingContent(body.description);
+    if (obj.description && typeof obj.description === 'string') {
+      obj.description = this.sanitizeService.sanitizeListingContent(obj.description);
     }
-    if (body.contactName) {
-      body.contactName = this.sanitizeService.sanitizeName(body.contactName);
+    if (obj.contactName && typeof obj.contactName === 'string') {
+      obj.contactName = this.sanitizeService.sanitizeName(obj.contactName);
     }
-    if (body.firstName) {
-      body.firstName = this.sanitizeService.sanitizeName(body.firstName);
+    if (obj.firstName && typeof obj.firstName === 'string') {
+      obj.firstName = this.sanitizeService.sanitizeName(obj.firstName);
     }
-    if (body.lastName) {
-      body.lastName = this.sanitizeService.sanitizeName(body.lastName);
+    if (obj.lastName && typeof obj.lastName === 'string') {
+      obj.lastName = this.sanitizeService.sanitizeName(obj.lastName);
     }
-    if (body.address) {
-      if (typeof body.address === 'string') {
-        body.address = this.sanitizeService.sanitizeAddress(body.address);
-      } else if (typeof body.address === 'object') {
-        Object.keys(body.address).forEach((key) => {
-          if (typeof body.address[key] === 'string') {
-            body.address[key] = this.sanitizeService.sanitizeAddress(body.address[key]);
+    if (obj.address) {
+      if (typeof obj.address === 'string') {
+        obj.address = this.sanitizeService.sanitizeAddress(obj.address);
+      } else if (typeof obj.address === 'object' && obj.address !== null) {
+        Object.keys(obj.address as Record<string, unknown>).forEach((key) => {
+          const addr = obj.address as Record<string, unknown>;
+          if (typeof addr[key] === 'string') {
+            addr[key] = this.sanitizeService.sanitizeAddress(addr[key] as string);
           }
         });
       }
     }
 
     // Sanitize profile data
-    if (body.profileData) {
-      if (body.profileData.firstName) {
-        body.profileData.firstName = this.sanitizeService.sanitizeName(body.profileData.firstName);
+    if (obj.profileData && typeof obj.profileData === 'object' && obj.profileData !== null) {
+      const pd = obj.profileData as Record<string, unknown>;
+      if (pd.firstName && typeof pd.firstName === 'string') {
+        pd.firstName = this.sanitizeService.sanitizeName(pd.firstName);
       }
-      if (body.profileData.lastName) {
-        body.profileData.lastName = this.sanitizeService.sanitizeName(body.profileData.lastName);
+      if (pd.lastName && typeof pd.lastName === 'string') {
+        pd.lastName = this.sanitizeService.sanitizeName(pd.lastName);
       }
     }
   }

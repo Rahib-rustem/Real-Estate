@@ -276,8 +276,8 @@ export class ListingSearchService implements OnModuleInit {
     const from = (page - 1) * limit;
 
     // Build the query
-    const must: any[] = [];
-    const filter: any[] = [];
+    const must: Record<string, unknown>[] = [];
+    const filter: Record<string, unknown>[] = [];
 
     // Full-text search
     if (filters.search) {
@@ -316,7 +316,7 @@ export class ListingSearchService implements OnModuleInit {
 
     // Price range
     if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
-      const priceRange: any = {};
+      const priceRange: { gte?: number; lte?: number } = {};
       if (filters.minPrice !== undefined) priceRange.gte = filters.minPrice;
       if (filters.maxPrice !== undefined) priceRange.lte = filters.maxPrice;
       filter.push({ range: { price: priceRange } });
@@ -351,7 +351,7 @@ export class ListingSearchService implements OnModuleInit {
 
     // Area range
     if (filters.minArea !== undefined || filters.maxArea !== undefined) {
-      const areaRange: any = {};
+      const areaRange: { gte?: number; lte?: number } = {};
       if (filters.minArea !== undefined) areaRange.gte = filters.minArea;
       if (filters.maxArea !== undefined) areaRange.lte = filters.maxArea;
       filter.push({ range: { area: areaRange } });
@@ -394,7 +394,7 @@ export class ListingSearchService implements OnModuleInit {
     }
 
     // Build the complete query
-    const query: any = {
+    const query: Record<string, unknown> = {
       bool: {
         must: must.length > 0 ? must : [{ match_all: {} }],
         filter,
@@ -402,7 +402,7 @@ export class ListingSearchService implements OnModuleInit {
     };
 
     // Sorting
-    const sort: any[] = [];
+    const sort: Record<string, unknown>[] = [];
 
     // Boost promoted listings
     sort.push({
@@ -485,12 +485,14 @@ export class ListingSearchService implements OnModuleInit {
       total: result.total,
       page,
       totalPages: Math.ceil(result.total / limit),
-      aggregations: result.aggregations ? {
-        cities: result.aggregations.cities?.buckets,
-        propertyCategories: result.aggregations.propertyCategories?.buckets,
-        priceRanges: result.aggregations.priceRanges?.buckets,
-        roomCounts: result.aggregations.roomCounts?.buckets,
-      } : undefined,
+      aggregations: result.aggregations
+        ? {
+            cities: (result.aggregations as { cities?: { buckets?: unknown[] } }).cities?.buckets as { key: string; doc_count: number }[] | undefined,
+            propertyCategories: (result.aggregations as { propertyCategories?: { buckets?: unknown[] } }).propertyCategories?.buckets as { key: string; doc_count: number }[] | undefined,
+            priceRanges: (result.aggregations as { priceRanges?: { buckets?: unknown[] } }).priceRanges?.buckets as { key: string; from?: number; to?: number; doc_count: number }[] | undefined,
+            roomCounts: (result.aggregations as { roomCounts?: { buckets?: unknown[] } }).roomCounts?.buckets as { key: number; doc_count: number }[] | undefined,
+          }
+        : undefined,
     };
   }
 

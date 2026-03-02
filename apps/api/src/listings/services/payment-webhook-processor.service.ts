@@ -17,6 +17,14 @@ import { TransactionStatus } from '@apartments/shared';
 import { TransactionStatus as PATransactionStatus } from '@apartments/database';
 import { AdminNotificationService } from '../../notifications/admin-notification.service';
 
+import { getErrorMessage } from '../../common/types/errors.types';
+import type {
+  StripeWebhookEvent,
+  StripePaymentIntent,
+  StripeCharge,
+  StripeSession,
+  StripeDispute,
+} from '../../payments/stripe.types';
 @Injectable()
 export class PaymentWebhookProcessorService {
   private readonly logger = new Logger(PaymentWebhookProcessorService.name);
@@ -33,32 +41,32 @@ export class PaymentWebhookProcessorService {
     private readonly disputeRepository: Repository<TransactionDispute>,
   ) {}
 
-  async processStripeEvent(event: any): Promise<void> {
+  async processStripeEvent(event: StripeWebhookEvent): Promise<void> {
     switch (event.type) {
       case 'payment_intent.succeeded':
-        await this.handlePaymentSuccess(event.data.object);
+        await this.handlePaymentSuccess((event.data as { object: StripePaymentIntent }).object);
         break;
       case 'payment_intent.payment_failed':
-        await this.handlePaymentFailure(event.data.object);
+        await this.handlePaymentFailure((event.data as { object: StripePaymentIntent }).object);
         break;
       case 'payment_intent.canceled':
-        await this.handlePaymentCanceled(event.data.object);
+        await this.handlePaymentCanceled((event.data as { object: StripePaymentIntent }).object);
         break;
       case 'charge.refunded':
-        await this.handleRefund(event.data.object);
+        await this.handleRefund((event.data as { object: StripeCharge }).object);
         break;
       case 'checkout.session.completed':
-        await this.handleCheckoutCompleted(event.data.object);
+        await this.handleCheckoutCompleted((event.data as { object: StripeSession }).object);
         break;
       case 'charge.dispute.created':
-        await this.handleDisputeCreated(event.data.object);
+        await this.handleDisputeCreated((event.data as { object: StripeDispute }).object);
         break;
       default:
         this.logger.log(`Unhandled event type: ${event.type}`);
     }
   }
 
-  private async handlePaymentSuccess(paymentIntent: any) {
+  private async handlePaymentSuccess(paymentIntent: StripePaymentIntent) {
     const { id: paymentIntentId, metadata } = paymentIntent;
 
     if (metadata?.personalAccountTransactionId) {
@@ -74,12 +82,14 @@ export class PaymentWebhookProcessorService {
       return;
     }
 
-    this.logger.log(`Processing successful payment: ${paymentIntentId} for transaction: ${metadata.transactionId}`);
+    this.logger.log(
+      `Processing successful payment: ${paymentIntentId} for transaction: ${metadata.transactionId}`,
+    );
 
     await this.paymentService.handlePaymentSuccess(paymentIntentId, metadata);
   }
 
-  private async handlePaymentFailure(paymentIntent: any) {
+  private async handlePaymentFailure(paymentIntent: StripePaymentIntent) {
     const { id: paymentIntentId, metadata } = paymentIntent;
 
     if (metadata?.personalAccountTransactionId) {
@@ -98,15 +108,14 @@ export class PaymentWebhookProcessorService {
       return;
     }
 
-    this.logger.log(`Processing failed payment: ${paymentIntentId} for transaction: ${metadata.transactionId}`);
-
-    await this.paymentService.handlePaymentFailure(
-      paymentIntentId,
-      metadata.transactionId,
+    this.logger.log(
+      `Processing failed payment: ${paymentIntentId} for transaction: ${metadata.transactionId}`,
     );
+
+    await this.paymentService.handlePaymentFailure(paymentIntentId, metadata.transactionId);
   }
 
-  private async handlePaymentCanceled(paymentIntent: any) {
+  private async handlePaymentCanceled(paymentIntent: StripePaymentIntent) {
     const { id: paymentIntentId, metadata } = paymentIntent;
 
     this.logger.log(`Payment canceled: ${paymentIntentId}`);
@@ -120,14 +129,11 @@ export class PaymentWebhookProcessorService {
     }
 
     if (metadata?.transactionId) {
-      await this.paymentService.handlePaymentFailure(
-        paymentIntentId,
-        metadata.transactionId,
-      );
+      await this.paymentService.handlePaymentFailure(paymentIntentId, metadata.transactionId);
     }
   }
 
-  private async handleRefund(charge: any) {
+  private async handleRefund(charge: StripeCharge) {
     const { payment_intent: paymentIntentId, refunds } = charge;
 
     this.logger.log(`Refund webhook received for payment intent: ${paymentIntentId}`);
@@ -141,7 +147,9 @@ export class PaymentWebhookProcessorService {
     const refundAmount = stripeRefund.amount / 100; // Convert from cents
     const refundId = stripeRefund.id;
 
-    this.logger.log(`Stripe refund details: ${refundId}, Amount: ${refundAmount} ${stripeRefund.currency.toUpperCase()}`);
+    this.logger.log(
+      `Stripe refund details: ${refundId}, Amount: ${refundAmount} ${stripeRefund.currency.toUpperCase()}`,
+    );
 
     // Find the transaction by paymentIntentId
     const transaction = await this.transactionRepository.findOne({
@@ -180,7 +188,9 @@ export class PaymentWebhookProcessorService {
       this.logger.log(`Transaction ${transaction.id} fully refunded`);
     } else {
       // Partial refund - keep as completed but log
-      this.logger.log(`Transaction ${transaction.id} partially refunded: ${totalRefunded}/${transaction.amount}`);
+      this.logger.log(
+        `Transaction ${transaction.id} partially refunded: ${totalRefunded}/${transaction.amount}`,
+      );
     }
     await this.transactionRepository.save(transaction);
   }
@@ -188,7 +198,7 @@ export class PaymentWebhookProcessorService {
   /**
    * Handle checkout session completed (for Stripe Checkout)
    */
-  private async handleCheckoutCompleted(session: any) {
+  private async handleCheckoutCompleted(session: StripeSession) {
     const { payment_intent: paymentIntentId, metadata, amount_total } = session;
 
     this.logger.log(`Checkout session completed: ${session.id}`);
@@ -208,11 +218,19 @@ export class PaymentWebhookProcessorService {
    * Creates a TransactionDispute record, notifies admins, and deactivates
    * related promotions so the disputed service is suspended pending review.
    */
-  private async handleDisputeCreated(dispute: any) {
-    const { payment_intent: paymentIntentId, amount, reason, status, id: stripeDisputeId } = dispute;
+  private async handleDisputeCreated(dispute: StripeDispute) {
+    const {
+      payment_intent: paymentIntentId,
+      amount,
+      reason,
+      status,
+      id: stripeDisputeId,
+    } = dispute;
 
     this.logger.warn(`⚠️ Dispute created for payment intent: ${paymentIntentId}`);
-    this.logger.warn(`Dispute details: Amount: ${amount / 100}, Reason: ${reason}, Status: ${status}`);
+    this.logger.warn(
+      `Dispute details: Amount: ${amount / 100}, Reason: ${reason}, Status: ${status}`,
+    );
 
     // Find the transaction by paymentIntentId
     const transaction = await this.transactionRepository.findOne({
@@ -244,7 +262,9 @@ export class PaymentWebhookProcessorService {
     });
 
     if (existingDispute) {
-      this.logger.warn(`Dispute already exists for transaction ${transaction.id}: ${existingDispute.id}`);
+      this.logger.warn(
+        `Dispute already exists for transaction ${transaction.id}: ${existingDispute.id}`,
+      );
       return;
     }
 
@@ -268,8 +288,8 @@ export class PaymentWebhookProcessorService {
         amount / 100,
         transaction.userId,
       );
-    } catch (notifError: any) {
-      this.logger.warn(`Failed to send dispute notification: ${notifError.message}`);
+    } catch (notifError: unknown) {
+      this.logger.warn(`Failed to send dispute notification: ${getErrorMessage(notifError)}`);
     }
   }
 }

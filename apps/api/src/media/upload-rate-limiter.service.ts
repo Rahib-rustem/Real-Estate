@@ -1,6 +1,7 @@
 import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import Redis from 'ioredis';
 
+import { getErrorMessage } from '../common/types/errors.types';
 /**
  * Rate limit configuration
  */
@@ -90,8 +91,10 @@ export class UploadRateLimiterService {
       const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
       this.redis = new Redis(redisUrl);
       this.logger.log('Rate limiter Redis connection established');
-    } catch (error: any) {
-      this.logger.warn(`Redis connection failed: ${error.message}. Using in-memory fallback.`);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Redis connection failed: ${getErrorMessage(error)}. Using in-memory fallback.`,
+      );
       this.redis = null;
     }
   }
@@ -113,10 +116,7 @@ export class UploadRateLimiterService {
   /**
    * Check if upload is allowed for an IP address
    */
-  async checkIpLimit(
-    ipAddress: string,
-    fileSize: number,
-  ): Promise<RateLimitResult> {
+  async checkIpLimit(ipAddress: string, fileSize: number): Promise<RateLimitResult> {
     const key = `upload:ip:${ipAddress}`;
     return this.checkLimit(key, fileSize, IP_LIMITS);
   }
@@ -124,10 +124,7 @@ export class UploadRateLimiterService {
   /**
    * Check concurrent upload limit
    */
-  async checkConcurrentLimit(
-    userId: string,
-    userTier: string = 'free',
-  ): Promise<RateLimitResult> {
+  async checkConcurrentLimit(userId: string, userTier: string = 'free'): Promise<RateLimitResult> {
     const config = TIER_LIMITS[userTier] || TIER_LIMITS.free;
     const maxConcurrent = config.maxConcurrent || 1;
     const key = `upload:concurrent:${userId}`;
@@ -161,12 +158,13 @@ export class UploadRateLimiterService {
         allowed: count < maxConcurrent,
         remaining: Math.max(0, maxConcurrent - count - 1),
         resetAt: new Date(),
-        reason: count >= maxConcurrent
-          ? `Maksimum ${maxConcurrent} eyni vaxtda yükləmə icazə verilir`
-          : undefined,
+        reason:
+          count >= maxConcurrent
+            ? `Maksimum ${maxConcurrent} eyni vaxtda yükləmə icazə verilir`
+            : undefined,
       };
-    } catch (error: any) {
-      this.logger.error(`Concurrent limit check failed: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Concurrent limit check failed: ${getErrorMessage(error)}`);
       return { allowed: true, remaining: maxConcurrent, resetAt: new Date() };
     }
   }
@@ -189,8 +187,8 @@ export class UploadRateLimiterService {
           resetAt: Date.now() + 3600000,
         });
       }
-    } catch (error: any) {
-      this.logger.error(`Failed to start upload tracking: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to start upload tracking: ${getErrorMessage(error)}`);
     }
   }
 
@@ -215,8 +213,8 @@ export class UploadRateLimiterService {
           });
         }
       }
-    } catch (error: any) {
-      this.logger.error(`Failed to end upload tracking: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to end upload tracking: ${getErrorMessage(error)}`);
     }
   }
 
@@ -330,8 +328,8 @@ export class UploadRateLimiterService {
           limit: config.maxConcurrent || 1,
         },
       };
-    } catch (error: any) {
-      this.logger.error(`Failed to get limit status: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to get limit status: ${getErrorMessage(error)}`);
       return {
         uploads: { used: 0, limit: config.maxUploads, resetAt: new Date() },
         size: { used: 0, limit: config.maxTotalSize || 0 },
@@ -353,8 +351,8 @@ export class UploadRateLimiterService {
         return this.checkRedisLimit(key, fileSize, config);
       }
       return this.checkLocalLimit(key, fileSize, config);
-    } catch (error: any) {
-      this.logger.error(`Rate limit check failed: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Rate limit check failed: ${getErrorMessage(error)}`);
       // Fail open - allow upload if rate limiting fails
       return { allowed: true, remaining: config.maxUploads, resetAt: new Date() };
     }
@@ -407,11 +405,7 @@ export class UploadRateLimiterService {
   /**
    * Check limit using local cache (fallback)
    */
-  private checkLocalLimit(
-    key: string,
-    fileSize: number,
-    config: RateLimitConfig,
-  ): RateLimitResult {
+  private checkLocalLimit(key: string, fileSize: number, config: RateLimitConfig): RateLimitResult {
     const now = Date.now();
     const cached = this.localCache.get(key);
 
@@ -486,8 +480,8 @@ export class UploadRateLimiterService {
           });
         }
       }
-    } catch (error: any) {
-      this.logger.error(`Failed to increment counter: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to increment counter: ${getErrorMessage(error)}`);
     }
   }
 
@@ -513,25 +507,28 @@ export class UploadRateLimiterService {
  */
 export function RateLimited() {
   return function (
-    target: any,
+    target: object,
     propertyKey: string,
     descriptor: PropertyDescriptor,
   ) {
     const originalMethod = descriptor.value;
 
-    descriptor.value = async function (...args: any[]) {
-      const rateLimiter = (this as any).uploadRateLimiter as UploadRateLimiterService;
+    descriptor.value = async function (
+      this: { uploadRateLimiter?: UploadRateLimiterService },
+      ...args: unknown[]
+    ) {
+      const rateLimiter = this.uploadRateLimiter;
 
       if (!rateLimiter) {
         return originalMethod.apply(this, args);
       }
 
       // Extract user ID and IP from request (assuming first arg is request object)
-      const request = args[0];
+      const request = args[0] as { user?: { id?: string; tier?: string }; ip?: string; connection?: { remoteAddress?: string }; body?: { fileSize?: number }; headers?: Record<string, unknown> };
       const userId = request?.user?.id || 'anonymous';
       const ipAddress = request?.ip || request?.connection?.remoteAddress || '0.0.0.0';
-      const fileSize = request?.body?.fileSize || request?.headers?.['content-length'] || 0;
-      const userTier = request?.user?.tier || 'free';
+      const fileSize = request?.body?.fileSize || (request?.headers?.['content-length'] as number) || 0;
+      const userTier = (request?.user?.tier as string) || 'free';
 
       const result = await rateLimiter.checkAllLimits(userId, ipAddress, fileSize, userTier);
 

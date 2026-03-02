@@ -8,6 +8,9 @@ import {
   EntityStatus,
   PackageType,
   UserPackageStatus,
+  AuditModule,
+  AuditAction,
+  ActorType,
 } from '@apartments/database';
 import { AuditLogService } from '../../audit/audit-log.service';
 
@@ -187,7 +190,7 @@ export class TrialsAdminService {
           .andWhere('up.endDate > :now', { now })
           .getRawMany()
       : [];
-    const agencyWithPackage = new Set(activeAgencyPackages.map((r: any) => r.entityId));
+    const agencyWithPackage = new Set((activeAgencyPackages as { entityId: string }[]).map((r) => r.entityId));
 
     const complexIds = complexes.map((c) => c.id);
     const activeComplexPackages = complexIds.length
@@ -200,7 +203,7 @@ export class TrialsAdminService {
           .andWhere('up.endDate > :now', { now })
           .getRawMany()
       : [];
-    const complexWithPackage = new Set(activeComplexPackages.map((r: any) => r.entityId));
+    const complexWithPackage = new Set((activeComplexPackages as { entityId: string }[]).map((r) => r.entityId));
 
     // Compute stats in-memory from the slim data
     let activeTrials = 0;
@@ -311,9 +314,9 @@ export class TrialsAdminService {
 
     // Log audit
     await this.auditLogService.log({
-      module: 'TRIALS' as any,
-      action: 'UPDATE' as any,
-      actorType: 'ADMIN' as any,
+      module: AuditModule.OTHER,
+      action: AuditAction.UPDATED,
+      actorType: ActorType.ADMIN,
       actorId: adminUserId,
       entityType: entityType,
       entityId: entityId,
@@ -361,9 +364,9 @@ export class TrialsAdminService {
 
     // Log audit
     await this.auditLogService.log({
-      module: 'TRIALS' as any,
-      action: 'UPDATE' as any,
-      actorType: 'ADMIN' as any,
+      module: AuditModule.OTHER,
+      action: AuditAction.UPDATED,
+      actorType: ActorType.ADMIN,
       actorId: adminUserId,
       entityType: entityType,
       entityId: entityId,
@@ -417,9 +420,9 @@ export class TrialsAdminService {
 
     // Log audit
     await this.auditLogService.log({
-      module: 'TRIALS' as any,
-      action: 'CREATE' as any,
-      actorType: 'ADMIN' as any,
+      module: AuditModule.OTHER,
+      action: AuditAction.CREATED,
+      actorType: ActorType.ADMIN,
       actorId: adminUserId,
       entityType,
       entityId,

@@ -4,6 +4,8 @@ import { Repository, Between, MoreThan } from 'typeorm';
 import { Media, Listing } from '@apartments/database';
 import Redis from 'ioredis';
 
+import { MediaType } from '@apartments/shared';
+import { getErrorMessage } from '../common/types/errors.types';
 /**
  * Video view event
  */
@@ -96,8 +98,8 @@ export class VideoAnalyticsService implements OnModuleInit {
       const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
       this.redis = new Redis(redisUrl);
       this.logger.log('Video analytics Redis connection established');
-    } catch (error: any) {
-      this.logger.warn(`Redis connection failed: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.warn(`Redis connection failed: ${getErrorMessage(error)}`);
       this.redis = null;
     }
   }
@@ -141,18 +143,10 @@ export class VideoAnalyticsService implements OnModuleInit {
         }
 
         // Track buffering events
-        pipeline.hincrby(
-          `video:${event.mediaId}:stats`,
-          'bufferingEvents',
-          event.bufferingEvents,
-        );
+        pipeline.hincrby(`video:${event.mediaId}:stats`, 'bufferingEvents', event.bufferingEvents);
 
         // Track real-time viewers (expires quickly)
-        pipeline.setex(
-          `video:${event.mediaId}:viewer:${event.sessionId}`,
-          this.REALTIME_TTL,
-          '1',
-        );
+        pipeline.setex(`video:${event.mediaId}:viewer:${event.sessionId}`, this.REALTIME_TTL, '1');
 
         // Global stats
         pipeline.hincrby('video:global:stats', 'totalViews', 1);
@@ -169,8 +163,8 @@ export class VideoAnalyticsService implements OnModuleInit {
       }
 
       this.logger.debug(`Recorded view for video ${event.mediaId}`);
-    } catch (error: any) {
-      this.logger.error(`Failed to record view: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to record view: ${getErrorMessage(error)}`);
     }
   }
 
@@ -209,16 +203,15 @@ export class VideoAnalyticsService implements OnModuleInit {
         analytics.uniqueViewers = await this.redis.pfcount(`video:${mediaId}:viewers`);
 
         // Get quality distribution (convert string values to numbers)
-        const qualityRaw = await this.redis.hgetall(`video:${mediaId}:quality`) || {};
+        const qualityRaw = (await this.redis.hgetall(`video:${mediaId}:quality`)) || {};
         analytics.qualityDistribution = Object.fromEntries(
-          Object.entries(qualityRaw).map(([key, value]) => [key, parseInt(value, 10) || 0])
+          Object.entries(qualityRaw).map(([key, value]) => [key, parseInt(value, 10) || 0]),
         );
 
         // Get buffering rate
         const bufferingEvents = parseInt(stats?.bufferingEvents || '0', 10);
-        analytics.bufferingRate = analytics.totalViews > 0
-          ? bufferingEvents / analytics.totalViews
-          : 0;
+        analytics.bufferingRate =
+          analytics.totalViews > 0 ? bufferingEvents / analytics.totalViews : 0;
 
         // Get views by date (last 30 days)
         const dailyStats = await this.redis.hgetall(`video:${mediaId}:daily`);
@@ -231,8 +224,8 @@ export class VideoAnalyticsService implements OnModuleInit {
         const viewerKeys = await this.redis.keys(`video:${mediaId}:viewer:*`);
         analytics.peakConcurrentViewers = viewerKeys.length;
       }
-    } catch (error: any) {
-      this.logger.error(`Failed to get analytics for ${mediaId}: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to get analytics for ${mediaId}: ${getErrorMessage(error)}`);
     }
 
     return analytics;
@@ -249,7 +242,7 @@ export class VideoAnalyticsService implements OnModuleInit {
     videos: VideoAnalytics[];
   }> {
     const videos = await this.mediaRepository.find({
-      where: { listingId, type: 'video' as any },
+      where: { listingId, type: 'video' as import('@apartments/shared').MediaType },
     });
 
     const videoAnalytics: VideoAnalytics[] = [];
@@ -300,7 +293,7 @@ export class VideoAnalyticsService implements OnModuleInit {
     try {
       // Get total videos from database
       stats.totalVideos = await this.mediaRepository.count({
-        where: { type: 'video' as any },
+        where: { type: MediaType.VIDEO },
       });
 
       if (this.redis) {
@@ -325,9 +318,7 @@ export class VideoAnalyticsService implements OnModuleInit {
 
         // Calculate error rate
         const totalProcessed = stats.processingQueue.completed + stats.processingQueue.failed;
-        stats.errorRate = totalProcessed > 0
-          ? stats.processingQueue.failed / totalProcessed
-          : 0;
+        stats.errorRate = totalProcessed > 0 ? stats.processingQueue.failed / totalProcessed : 0;
 
         // Get top videos (by views)
         const videoKeys = await this.redis.keys('video:*:stats');
@@ -344,7 +335,7 @@ export class VideoAnalyticsService implements OnModuleInit {
         stats.topVideos = videoViews
           .sort((a, b) => b.views - a.views)
           .slice(0, 10)
-          .map(v => ({ ...v, listingId: '' }));
+          .map((v) => ({ ...v, listingId: '' }));
 
         // Get listing IDs for top videos
         for (const video of stats.topVideos) {
@@ -358,16 +349,15 @@ export class VideoAnalyticsService implements OnModuleInit {
 
       // Get storage used
       const allMedia = await this.mediaRepository.find({
-        where: { type: 'video' as any },
+        where: { type: MediaType.VIDEO },
         select: ['meta'],
       });
       stats.storageUsed = allMedia.reduce((sum, m) => {
-        const size = (m.meta as any)?.size || 0;
+        const size = (m.meta as { size?: number })?.size || 0;
         return sum + size;
       }, 0);
-
-    } catch (error: any) {
-      this.logger.error(`Failed to get system stats: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to get system stats: ${getErrorMessage(error)}`);
     }
 
     return stats;
@@ -416,8 +406,8 @@ export class VideoAnalyticsService implements OnModuleInit {
             .sort((a, b) => b.viewers - a.viewers),
         );
       }
-    } catch (error: any) {
-      this.logger.error(`Failed to get realtime viewers: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to get realtime viewers: ${getErrorMessage(error)}`);
     }
 
     return { total, byVideo };

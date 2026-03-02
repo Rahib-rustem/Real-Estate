@@ -15,19 +15,19 @@ export interface ModerationResult {
     rejectedImage?: string;
     rejectedImages?: string[];
     reason?: string;
-    results?: any[];
+    results?: unknown[];
   };
   videos?: {
     approved: boolean;
     rejectedVideo?: string;
     reason?: string;
-    results?: any[];
+    results?: unknown[];
   };
   text?: {
     approved: boolean;
     reason?: string;
-    categories: any;
-    scores: any;
+    categories: Record<string, unknown>;
+    scores: Record<string, unknown>;
   };
   profanity?: {
     detected: boolean;

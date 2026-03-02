@@ -14,23 +14,24 @@ import { tap } from 'rxjs/operators';
  */
 @Injectable()
 export class PaginationHeadersInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     return next.handle().pipe(
-      tap((data) => {
+      tap((data: unknown) => {
         if (!data || typeof data !== 'object' || !('total' in data)) {
           return;
         }
-        const total = data.total;
+        const d = data as { total?: number; totalPages?: number; limit?: number };
+        const total = d.total;
         if (typeof total !== 'number') {
           return;
         }
         const response = context.switchToHttp().getResponse();
         response.setHeader('X-Total-Count', String(total));
         const totalPages =
-          typeof data.totalPages === 'number'
-            ? data.totalPages
-            : data.limit && data.limit > 0
-              ? Math.ceil(total / data.limit)
+          typeof d.totalPages === 'number'
+            ? d.totalPages
+            : d.limit && d.limit > 0
+              ? Math.ceil(total / d.limit)
               : 1;
         response.setHeader('X-Page-Count', String(Math.max(1, totalPages)));
       }),

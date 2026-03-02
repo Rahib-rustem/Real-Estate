@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Request } from 'express';
+
+import { getErrorMessage } from '../common/types/errors.types';
 import {
   AuditLog,
   AuditModule as AuditModuleEnum,
@@ -23,11 +25,11 @@ export interface CreateAuditLogDto {
   entityId: string;
   entityName?: string;
   changes?: {
-    before?: Record<string, any>;
-    after?: Record<string, any>;
+    before?: Record<string, unknown>;
+    after?: Record<string, unknown>;
     fields?: string[];
   };
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   success?: boolean;
   errorMessage?: string;
   request?: Request;
@@ -112,7 +114,9 @@ export class AuditLogService {
       const ipAddress = dto.request ? this.extractIpAddress(dto.request) : undefined;
       const userAgent = dto.request?.get('user-agent');
       const requestId = dto.request?.headers['x-request-id'] as string;
-      const sessionId = (dto.request as any)?.session?.id || (dto.request as any)?.sessionID;
+      const sessionId =
+        (dto.request as Request & { session?: { id?: string }; sessionID?: string })?.session?.id ||
+        (dto.request as Request & { sessionID?: string })?.sessionID;
 
       // Check if metadata column exists before including it (cache the result)
       // We check once and cache it to avoid repeated queries
@@ -133,7 +137,7 @@ export class AuditLogService {
         }
       }
 
-      const auditLogData: any = {
+      const auditLogData: Record<string, unknown> = {
         module: dto.module,
         actorType: dto.actorType,
         actorId: dto.actorId,
@@ -167,8 +171,8 @@ export class AuditLogService {
       const auditLog = this.auditLogRepository.create(auditLogData);
 
       // Explicitly remove metadata from the entity if column doesn't exist
-      if (!this.metadataColumnExists && (auditLog as any).metadata !== undefined) {
-        delete (auditLog as any).metadata;
+      if (!this.metadataColumnExists && (auditLog as AuditLog & { metadata?: unknown }).metadata !== undefined) {
+        delete (auditLog as AuditLog & { metadata?: unknown }).metadata;
       }
 
       // Save audit log - use raw query if metadata column doesn't exist to avoid TypeORM issues
@@ -179,7 +183,7 @@ export class AuditLogService {
         const columns = Object.keys(auditLogData).filter(
           (key) => key !== 'metadata' && auditLogData[key] !== undefined,
         );
-        const values: any[] = [];
+        const values: unknown[] = [];
         const placeholders: string[] = [];
         const columnNames: string[] = [];
 
@@ -213,14 +217,14 @@ export class AuditLogService {
           const result = await this.auditLogRepository.query(query, values);
           const savedResult = Array.isArray(result) && result.length > 0 ? result[0] : result;
           saved = savedResult as AuditLog;
-        } catch (queryError: any) {
+        } catch (queryError: unknown) {
           this.logger.error(
             'Raw query failed, falling back to TypeORM save without metadata:',
             queryError,
           );
           // Fallback: try TypeORM save but explicitly exclude metadata
           const auditLogWithoutMetadata = { ...auditLog };
-          delete (auditLogWithoutMetadata as any).metadata;
+          delete (auditLogWithoutMetadata as AuditLog & { metadata?: unknown }).metadata;
           const saveResult = await this.auditLogRepository.save(auditLogWithoutMetadata);
           saved = Array.isArray(saveResult) ? saveResult[0] : saveResult;
         }
@@ -239,7 +243,7 @@ export class AuditLogService {
         action: dto.action,
         entityType: dto.entityType,
         entityId: dto.entityId,
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof Error ? getErrorMessage(error) : String(error),
         stack: error instanceof Error ? error.stack : undefined,
       });
       // Don't throw - audit logging should not break the main flow
@@ -253,7 +257,7 @@ export class AuditLogService {
         entityType: dto.entityType,
         entityId: dto.entityId,
         success: false,
-        errorMessage: error instanceof Error ? error.message : String(error),
+        errorMessage: error instanceof Error ? getErrorMessage(error) : String(error),
       });
       // Try to save without metadata and other optional fields
       try {
@@ -275,12 +279,12 @@ export class AuditLogService {
     actorId: string,
     entityType: string,
     entityId: string,
-    entityData: Record<string, any>,
+    entityData: Record<string, unknown>,
     options?: {
       actorName?: string;
       actorEmail?: string;
       entityName?: string;
-      metadata?: Record<string, any>;
+      metadata?: Record<string, unknown>;
       request?: Request;
     },
   ): Promise<AuditLog> {
@@ -312,13 +316,13 @@ export class AuditLogService {
     actorId: string,
     entityType: string,
     entityId: string,
-    before: Record<string, any>,
-    after: Record<string, any>,
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
     options?: {
       actorName?: string;
       actorEmail?: string;
       entityName?: string;
-      metadata?: Record<string, any>;
+      metadata?: Record<string, unknown>;
       request?: Request;
     },
   ): Promise<AuditLog> {
@@ -354,12 +358,12 @@ export class AuditLogService {
     actorId: string,
     entityType: string,
     entityId: string,
-    entityData: Record<string, any>,
+    entityData: Record<string, unknown>,
     options?: {
       actorName?: string;
       actorEmail?: string;
       entityName?: string;
-      metadata?: Record<string, any>;
+      metadata?: Record<string, unknown>;
       request?: Request;
     },
   ): Promise<AuditLog> {
@@ -392,7 +396,7 @@ export class AuditLogService {
     options?: {
       actorName?: string;
       actorEmail?: string;
-      metadata?: Record<string, any>;
+      metadata?: Record<string, unknown>;
       request?: Request;
     },
   ): Promise<AuditLog> {
@@ -422,7 +426,7 @@ export class AuditLogService {
     options?: {
       actorName?: string;
       actorEmail?: string;
-      metadata?: Record<string, any>;
+      metadata?: Record<string, unknown>;
       request?: Request;
     },
   ): Promise<AuditLog> {
@@ -508,8 +512,11 @@ export class AuditLogService {
       const logs = await queryBuilder.getMany();
 
       return { logs, total };
-    } catch (err: any) {
-      this.logger.warn(`getLogs failed: ${err?.message || err}`, err?.stack);
+    } catch (err: unknown) {
+      this.logger.warn(
+        `getLogs failed: ${getErrorMessage(err) || err}`,
+        err instanceof Error ? err.stack : undefined,
+      );
       return { logs: [], total: 0 };
     }
   }
@@ -584,7 +591,7 @@ export class AuditLogService {
   /**
    * Get list of changed fields between before and after
    */
-  private getChangedFields(before: Record<string, any>, after: Record<string, any>): string[] {
+  private getChangedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
     const changed: string[] = [];
     const allKeys = new Set([...Object.keys(before), ...Object.keys(after)]);
 
@@ -604,7 +611,7 @@ export class AuditLogService {
   /**
    * Sanitize data for logging (remove sensitive fields, limit size)
    */
-  private sanitizeForLog(data: Record<string, any>, fields?: string[]): Record<string, any> {
+  private sanitizeForLog(data: Record<string, unknown>, fields?: string[]): Record<string, unknown> {
     const sensitiveFields = [
       'password',
       'token',
@@ -613,7 +620,7 @@ export class AuditLogService {
       'accessToken',
       'refreshToken',
     ];
-    const sanitized: Record<string, any> = {};
+    const sanitized: Record<string, unknown> = {};
 
     const keysToProcess = fields || Object.keys(data);
 

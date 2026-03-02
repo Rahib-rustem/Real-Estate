@@ -20,6 +20,12 @@ import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
 import { BackgroundMusicAdminService } from '../services/background-music-admin.service';
 import { MusicCategory } from '@apartments/database';
+import {
+  ImportBackgroundMusicInfoDto,
+  ImportBackgroundMusicDto,
+  UpdateBackgroundMusicTrackDto,
+  ReorderBackgroundMusicDto,
+} from '../dto/background-music.dto';
 
 @Controller('admin/background-music')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
@@ -42,7 +48,7 @@ export class BackgroundMusicAdminController {
 
   @Post('import/info')
   @RequirePermission('cms.read')
-  async getImportInfo(@Body() body: { url: string }) {
+  async getImportInfo(@Body() body: ImportBackgroundMusicInfoDto) {
     if (!body.url) {
       throw new BadRequestException('URL tələb olunur');
     }
@@ -51,14 +57,12 @@ export class BackgroundMusicAdminController {
 
   @Post('import')
   @RequirePermission('cms.write')
-  async importFromUrl(
-    @Body() body: { url: string; name?: string; category?: MusicCategory },
-  ) {
+  async importFromUrl(@Body() body: ImportBackgroundMusicDto) {
     if (!body.url) {
       throw new BadRequestException('URL tələb olunur');
     }
     const name = body.name || 'Imported Track';
-    const category = body.category || MusicCategory.DIGER;
+    const category = body.category ?? MusicCategory.DIGER;
     return this.bgmService.importFromUrl(body.url, name, category);
   }
 
@@ -99,8 +103,9 @@ export class BackgroundMusicAdminController {
         'Cache-Control': 'public, max-age=86400',
       });
       res.send(data);
-    } catch (err: any) {
-      res.status(502).json({ message: 'Musiqi faylı əlçatan deyil', error: err?.message });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      res.status(502).json({ message: 'Musiqi faylı əlçatan deyil', error: message });
     }
   }
 
@@ -112,10 +117,7 @@ export class BackgroundMusicAdminController {
 
   @Patch(':id')
   @RequirePermission('cms.write')
-  async update(
-    @Param('id') id: string,
-    @Body() body: { name?: string; category?: MusicCategory },
-  ) {
+  async update(@Param('id') id: string, @Body() body: UpdateBackgroundMusicTrackDto) {
     return this.bgmService.update(id, body);
   }
 
@@ -127,7 +129,7 @@ export class BackgroundMusicAdminController {
 
   @Patch('reorder/bulk')
   @RequirePermission('cms.write')
-  async reorder(@Body() body: { ids: string[] }) {
+  async reorder(@Body() body: ReorderBackgroundMusicDto) {
     if (!Array.isArray(body?.ids) || body.ids.length === 0) {
       throw new BadRequestException('ids array is required and must not be empty');
     }

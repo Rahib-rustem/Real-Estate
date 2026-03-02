@@ -18,6 +18,7 @@ import { BalanceService } from '../../packages/balance.service';
 import { PersonalAccountService } from '../../packages/personal-account.service';
 import { PromotionPricingService } from '../../promotion-pricing/promotion-pricing.service';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 @Injectable()
 export class PromotionService {
   private readonly logger = new Logger(PromotionService.name);
@@ -148,8 +149,8 @@ export class PromotionService {
             endAt,
           );
         }
-      } catch (error: any) {
-        this.logger.warn(`Failed to send promotion purchased email: ${error.message}`);
+      } catch (error: unknown) {
+        this.logger.warn(`Failed to send promotion purchased email: ${getErrorMessage(error)}`);
       }
     }
 
@@ -434,7 +435,7 @@ export class PromotionService {
           clicks: 0,
           scheduledAt: now.toISOString(),
         },
-      } as any);
+      } as import('typeorm').DeepPartial<Promotion>);
     });
 
     logger.log(
@@ -916,10 +917,10 @@ Təşəkkürlər!`,
                 promotion.listingId,
                 promotion.type,
               );
-            } catch (error: any) {
+            } catch (error: unknown) {
               // Personal balance also insufficient
               this.logger.warn(
-                `Auto-renewal failed for promotion ${promotion.id}: ${error.message}`,
+                `Auto-renewal failed for promotion ${promotion.id}: ${getErrorMessage(error)}`,
               );
             }
           }
@@ -974,12 +975,14 @@ Təşəkkürlər!`,
           } else {
             throw new Error('Balans kifayət etmir');
           }
-        } catch (error: any) {
+        } catch (error: unknown) {
           // Mark auto-renewal as failed
           promotion.autoRenewFailedAt = now;
           await this.promotionRepository.save(promotion);
 
-          this.logger.warn(`Auto-renewal failed for promotion ${promotion.id}: ${error.message}`);
+          this.logger.warn(
+            `Auto-renewal failed for promotion ${promotion.id}: ${getErrorMessage(error)}`,
+          );
 
           // Send failure notification
           if (this.notificationService) {
@@ -995,7 +998,7 @@ Təşəkkürlər!`,
 
 Elanınız "${promotion.listing.title}" üçün "${pricingNameAz}" premium xidməti avtomatik yenilənə bilmədi.
 
-Səbəb: ${error.message}
+Səbəb: ${getErrorMessage(error)}
 
 Zəhmət olmasa balansınızı artırın və əl ilə yeniləyin.
 
@@ -1008,7 +1011,7 @@ Təşəkkürlər!`,
                     <p>Hörmətli istifadəçi,</p>
                     <p>Elanınız "<strong>${promotion.listing.title}</strong>" üçün "<strong>${pricingNameAz}</strong>" premium xidməti avtomatik yenilənə bilmədi.</p>
                     <div style="background: #fee2e2; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626;">
-                      <p><strong>Səbəb:</strong> ${error.message}</p>
+                      <p><strong>Səbəb:</strong> ${getErrorMessage(error)}</p>
                     </div>
                     <p>Zəhmət olmasa balansınızı artırın və əl ilə yeniləyin.</p>
                     <a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet"
@@ -1301,8 +1304,8 @@ Təşəkkürlər!`,
 
         successful.push(promotion);
         logger.log(`Bulk promotion created for listing ${item.listingId}, type ${item.type}`);
-      } catch (error: any) {
-        failed.push({ ...item, error: error.message || 'Xəta baş verdi' });
+      } catch (error: unknown) {
+        failed.push({ ...item, error: getErrorMessage(error) || 'Xəta baş verdi' });
       }
     }
 

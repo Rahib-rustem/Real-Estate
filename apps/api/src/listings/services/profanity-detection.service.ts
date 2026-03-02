@@ -1,5 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 
+
+import { getErrorMessage } from '../../common/types/errors.types';
 export interface ProfanityCheckResult {
   isProfane: boolean;
   cleanedText: string;
@@ -9,7 +11,7 @@ export interface ProfanityCheckResult {
 @Injectable()
 export class ProfanityDetectionService implements OnModuleInit {
   private readonly logger = new Logger(ProfanityDetectionService.name);
-  private filter: any;
+  private filter: { addWords: (...words: string[]) => void; isProfane: (text: string) => boolean; clean: (text: string) => string; removeWords?: (...words: string[]) => void };
   private filterReady: Promise<void>;
 
   constructor() {
@@ -25,7 +27,7 @@ export class ProfanityDetectionService implements OnModuleInit {
   async onModuleInit() {
     // Don't block startup - initialize in background
     this.filterReady.catch((error) => {
-      this.logger.warn('Profanity filter initialization failed, using dummy filter:', error.message);
+      this.logger.warn('Profanity filter initialization failed, using dummy filter:', getErrorMessage(error));
     });
   }
 
@@ -33,7 +35,7 @@ export class ProfanityDetectionService implements OnModuleInit {
     try {
       // bad-words is an ES module that has compatibility issues with NestJS/TypeScript
       // Try multiple import strategies to handle different module systems
-      let Filter: any;
+      let Filter: unknown;
       
       try {
         // Strategy 1: Try dynamic import (works in ESM environments)
@@ -41,10 +43,10 @@ export class ProfanityDetectionService implements OnModuleInit {
         Filter = badWordsModule.default || badWordsModule.Filter || badWordsModule;
         
         // If it's a namespace, try to get the default export
-        if (typeof Filter === 'object' && Filter !== null && !Filter.prototype) {
-          Filter = Filter.default || Filter.Filter || Filter;
+        if (typeof Filter === 'object' && Filter !== null && !(Filter as { prototype?: unknown }).prototype) {
+          Filter = (Filter as { default?: unknown; Filter?: unknown }).default || (Filter as { Filter?: unknown }).Filter || Filter;
         }
-      } catch (importError: any) {
+      } catch (importError: unknown) {
         // Strategy 2: Try using createRequire (works in Node.js with ESM support)
         try {
           const { createRequire } = await import('module');
@@ -52,24 +54,24 @@ export class ProfanityDetectionService implements OnModuleInit {
           const requirePath = typeof __dirname !== 'undefined' ? __dirname : process.cwd();
           const require = createRequire(requirePath + '/package.json');
           Filter = require('bad-words');
-          if (Filter.default) {
-            Filter = Filter.default;
+          if ((Filter as { default?: unknown }).default) {
+            Filter = (Filter as { default: unknown }).default;
           }
-        } catch (requireError: any) {
+        } catch (requireError: unknown) {
           // Strategy 3: Try direct require (works in CommonJS)
           try {
             // eslint-disable-next-line @typescript-eslint/no-var-requires
             Filter = require('bad-words');
-            if (Filter.default) {
-              Filter = Filter.default;
+            if ((Filter as { default?: unknown }).default) {
+              Filter = (Filter as { default: unknown }).default;
             }
-          } catch (directRequireError: any) {
+          } catch (directRequireError: unknown) {
             // All methods failed - throw descriptive error
             throw new Error(
               `All import methods failed. ` +
-              `Import: ${importError.message}. ` +
-              `CreateRequire: ${requireError.message}. ` +
-              `DirectRequire: ${directRequireError.message}`
+              `Import: ${getErrorMessage(importError)}. ` +
+              `CreateRequire: ${getErrorMessage(requireError)}. ` +
+              `DirectRequire: ${getErrorMessage(directRequireError)}`
             );
           }
         }
@@ -77,10 +79,10 @@ export class ProfanityDetectionService implements OnModuleInit {
 
       // Initialize the filter - handle both class and instance
       if (typeof Filter === 'function') {
-        this.filter = new Filter();
-      } else if (Filter && typeof Filter.isProfane === 'function') {
+        this.filter = new (Filter as new () => { addWords: (w: string | string[]) => void; isProfane: (t: string) => boolean; clean: (t: string) => string })();
+      } else if (Filter && typeof (Filter as { isProfane?: (t: string) => boolean }).isProfane === 'function') {
         // Already an instance
-        this.filter = Filter;
+        this.filter = Filter as { addWords: (w: string | string[]) => void; isProfane: (t: string) => boolean; clean: (t: string) => string };
       } else {
         throw new Error('Filter is not a valid class or instance');
       }
@@ -98,16 +100,15 @@ export class ProfanityDetectionService implements OnModuleInit {
       this.addScamKeywords();
 
       this.logger.log('✅ Profanity detection service initialized');
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Log as warning instead of error to avoid alarming logs
       // The service will continue to work with a dummy filter
-      this.logger.warn(`⚠️ Profanity filter initialization failed (using dummy filter): ${error.message}`);
+      this.logger.warn(`⚠️ Profanity filter initialization failed (using dummy filter): ${getErrorMessage(error)}`);
       // Create a dummy filter that does nothing
       this.filter = {
         addWords: () => {},
         isProfane: () => false,
         clean: (text: string) => text,
-        removeWords: () => {},
       };
     }
   }
@@ -341,7 +342,7 @@ export class ProfanityDetectionService implements OnModuleInit {
    * @param words - Array of words to remove
    */
   removeWords(words: string[]) {
-    this.filter.removeWords(...words);
+    this.filter.removeWords?.(...words);
     this.logger.log(`Removed ${words.length} words from profanity filter`);
   }
 }

@@ -15,6 +15,14 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
 import { TicketStatus, TicketPriority, MessageSenderType } from '@apartments/database';
+import {
+  CreateTicketDto,
+  AddTicketMessageDto,
+  CreateTicketCategoryDto,
+  UpdateTicketCategoryDto,
+  CreateTicketTemplateDto,
+  UpdateTicketTemplateDto,
+} from '../dto/support-tickets-admin.dto';
 
 @Controller('admin/support-tickets')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
@@ -25,16 +33,7 @@ export class SupportTicketsAdminController {
 
   @Post()
   @RequirePermission('support.write')
-  async createTicket(
-    @Body()
-    ticketData: {
-      subject: string;
-      customerId: string;
-      categoryId: string;
-      priority?: TicketPriority;
-      initialMessage: string;
-    },
-  ) {
+  async createTicket(@Body() ticketData: CreateTicketDto) {
     return this.supportTicketsService.createTicket(ticketData);
   }
 
@@ -105,12 +104,7 @@ export class SupportTicketsAdminController {
   async addMessage(
     @Param('id') ticketId: string,
     @Request() req,
-    @Body()
-    messageData: {
-      message: string;
-      attachments?: any[];
-      isInternal?: boolean;
-    },
+    @Body() messageData: AddTicketMessageDto,
   ) {
     return this.supportTicketsService.addMessage(ticketId, {
       senderType: MessageSenderType.ADMIN,
@@ -123,11 +117,11 @@ export class SupportTicketsAdminController {
 
   @Get(':id/messages')
   @RequirePermission('support.read')
-  async getMessages(@Param('id') ticketId: string, @Query('includeInternal') includeInternal?: string) {
-    return this.supportTicketsService.getTicketMessages(
-      ticketId,
-      includeInternal === 'true',
-    );
+  async getMessages(
+    @Param('id') ticketId: string,
+    @Query('includeInternal') includeInternal?: string,
+  ) {
+    return this.supportTicketsService.getTicketMessages(ticketId, includeInternal === 'true');
   }
 
   @Patch(':id/messages/mark-read')
@@ -146,21 +140,13 @@ export class SupportTicketsAdminController {
 
   @Post('categories')
   @RequirePermission('support.write')
-  async createCategory(
-    @Body()
-    categoryData: {
-      name: string;
-      slug: string;
-      description?: string;
-      color?: string;
-    },
-  ) {
+  async createCategory(@Body() categoryData: CreateTicketCategoryDto) {
     return this.supportTicketsService.createCategory(categoryData);
   }
 
   @Patch('categories/:id')
   @RequirePermission('support.write')
-  async updateCategory(@Param('id') id: string, @Body() updateData: any) {
+  async updateCategory(@Param('id') id: string, @Body() updateData: UpdateTicketCategoryDto) {
     return this.supportTicketsService.updateCategory(id, updateData);
   }
 
@@ -180,22 +166,13 @@ export class SupportTicketsAdminController {
 
   @Post('templates')
   @RequirePermission('support.write')
-  async createTemplate(
-    @Request() req,
-    @Body()
-    templateData: {
-      name: string;
-      slug: string;
-      content: string;
-      categoryId?: string;
-    },
-  ) {
+  async createTemplate(@Request() req, @Body() templateData: CreateTicketTemplateDto) {
     return this.supportTicketsService.createTemplate(req.user.id, templateData);
   }
 
   @Patch('templates/:id')
   @RequirePermission('support.write')
-  async updateTemplate(@Param('id') id: string, @Body() updateData: any) {
+  async updateTemplate(@Param('id') id: string, @Body() updateData: UpdateTicketTemplateDto) {
     return this.supportTicketsService.updateTemplate(id, updateData);
   }
 

@@ -23,6 +23,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer } from '@apartments/database';
 import { MediaType } from '@apartments/shared';
+import { TusCreateUploadBodyDto } from './dto/tus-upload.dto';
+import { getErrorMessage } from '../common/types/errors.types';
 
 /**
  * TUS Upload Controller
@@ -84,7 +86,7 @@ export class TusUploadController {
     @Headers('upload-length') uploadLength: string,
     @Headers('upload-metadata') uploadMetadata: string,
     @Headers('tus-resumable') tusResumable: string,
-    @Body() body: any,
+    @Body() body: TusCreateUploadBodyDto,
     @CurrentUser() user: Customer,
     @Req() req: Request,
     @Res() res: Response,
@@ -141,7 +143,7 @@ export class TusUploadController {
     // Check rate limits
     const userId = user?.id || 'anonymous';
     const ipAddress = req.ip || req.socket?.remoteAddress || '0.0.0.0';
-    const userTier = (user as any)?.tier || 'free';
+    const userTier = ('tier' in user ? user.tier : undefined) || 'free';
 
     const rateLimitResult = await this.rateLimiter.checkAllLimits(
       userId,
@@ -184,10 +186,10 @@ export class TusUploadController {
         uploadUrl: result.uploadUrl,
         mediaId: result.mediaId,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       // End concurrent tracking on error
       await this.rateLimiter.endUpload(userId);
-      res.status(HttpStatus.BAD_REQUEST).json({ error: error.message });
+      res.status(HttpStatus.BAD_REQUEST).json({ error: getErrorMessage(error) });
     }
   }
 
@@ -198,9 +200,9 @@ export class TusUploadController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get upload rate limit status' })
-  async getRateLimitStatus(@CurrentUser() user: Customer): Promise<any> {
+  async getRateLimitStatus(@CurrentUser() user: Customer): Promise<Record<string, unknown>> {
     const userId = user?.id || 'anonymous';
-    const userTier = (user as any)?.tier || 'free';
+    const userTier = ('tier' in user ? user.tier : undefined) || 'free';
     return this.rateLimiter.getUserLimitStatus(userId, userTier);
   }
 
@@ -285,13 +287,14 @@ export class TusUploadController {
       } else {
         res.status(HttpStatus.NO_CONTENT).send();
       }
-    } catch (error: any) {
-      if (error.message.includes('not found')) {
-        res.status(HttpStatus.NOT_FOUND).json({ error: error.message });
-      } else if (error.message.includes('Offset mismatch')) {
-        res.status(HttpStatus.CONFLICT).json({ error: error.message });
+    } catch (error: unknown) {
+      const msg = getErrorMessage(error);
+      if (msg.includes('not found')) {
+        res.status(HttpStatus.NOT_FOUND).json({ error: msg });
+      } else if (msg.includes('Offset mismatch')) {
+        res.status(HttpStatus.CONFLICT).json({ error: msg });
       } else {
-        res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: error.message });
+        res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: msg });
       }
     }
   }
@@ -316,8 +319,8 @@ export class TusUploadController {
       const userId = user?.id || 'anonymous';
       await this.rateLimiter.endUpload(userId);
       res.status(HttpStatus.NO_CONTENT).send();
-    } catch (error: any) {
-      res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    } catch (error: unknown) {
+      res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: getErrorMessage(error) });
     }
   }
 

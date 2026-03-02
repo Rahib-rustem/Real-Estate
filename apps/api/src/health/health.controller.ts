@@ -8,6 +8,7 @@ import { Inject } from '@nestjs/common';
 import { REDIS_CLIENT } from '../common/redis/redis.module';
 import Redis from 'ioredis';
 
+import { getErrorMessage } from '../common/types/errors.types';
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
@@ -23,7 +24,7 @@ export class HealthController {
   @Public()
   @ApiOperation({ summary: 'Health check endpoint' })
   async healthCheck() {
-    const checks: any = {
+    const checks: Record<string, unknown> = {
       status: 'ok',
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
@@ -35,11 +36,11 @@ export class HealthController {
     try {
       await this.connection.query('SELECT 1');
       checks.database = { status: 'ok', connected: true };
-    } catch (error: any) {
+    } catch (error: unknown) {
       checks.database = {
         status: 'error',
         connected: false,
-        error: error.message,
+        error: getErrorMessage(error),
       };
       checks.status = 'degraded';
     }
@@ -49,24 +50,27 @@ export class HealthController {
       const redisPing = await this.redisClient.ping();
       const redisMode = this.configService.get('REDIS_SENTINELS') ? 'sentinel' : 'single';
       const redisInfo = await this.redisClient.info('server');
-      const redisRole = redisInfo.includes('role:master') ? 'master' : 
-                       redisInfo.includes('role:slave') ? 'replica' : 'unknown';
-      
+      const redisRole = redisInfo.includes('role:master')
+        ? 'master'
+        : redisInfo.includes('role:slave')
+          ? 'replica'
+          : 'unknown';
+
       checks.redis = {
         status: redisPing === 'PONG' ? 'ok' : 'error',
         mode: redisMode,
         role: redisMode === 'sentinel' ? redisRole : 'single',
         connected: redisPing === 'PONG',
       };
-      
+
       if (redisPing !== 'PONG') {
         checks.status = 'degraded';
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       checks.redis = {
         status: 'error',
         connected: false,
-        error: error.message,
+        error: getErrorMessage(error),
       };
       checks.status = 'degraded';
     }
@@ -90,7 +94,7 @@ export class HealthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Readiness probe - checks if service is ready to accept traffic' })
   async readiness() {
-    const checks: any = {
+    const checks: Record<string, unknown> = {
       ready: true,
       timestamp: new Date().toISOString(),
     };
@@ -99,7 +103,7 @@ export class HealthController {
     try {
       await this.connection.query('SELECT 1');
       checks.database = true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       checks.database = false;
       checks.ready = false;
     }
@@ -111,7 +115,7 @@ export class HealthController {
       if (redisPing !== 'PONG') {
         checks.ready = false;
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       checks.redis = false;
       checks.ready = false;
     }

@@ -10,7 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { CustomersService } from '../users/users.service';
 import { AdminUsersService } from '../admin-users/admin-users.service';
 import { OtpService } from './otp.service';
-import { OtpRequestDto, OtpVerifyDto, AuthResponse } from '@apartments/shared';
+import { OtpRequestDto, OtpVerifyDto, AuthResponse, Customer } from '@apartments/shared';
 import * as bcrypt from 'bcrypt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -21,6 +21,7 @@ import { AdminNotificationService } from '../notifications/admin-notification.se
 import { NotificationGateway } from '../notifications/notification.gateway';
 import { NotificationService } from '../notifications/notification.service';
 
+import { getErrorMessage } from '../common/types/errors.types';
 @Injectable()
 export class AuthService {
   constructor(
@@ -64,7 +65,9 @@ export class AuthService {
     }
 
     // Development only: return OTP for testing (when SMS is not configured)
-    console.warn('[AUTH] Development mode: OTP returned in response. This should not happen in production.');
+    console.warn(
+      '[AUTH] Development mode: OTP returned in response. This should not happen in production.',
+    );
     return {
       message: 'OTP sent successfully',
       otp: otpCode,
@@ -100,7 +103,7 @@ export class AuthService {
     let customer = await this.customersService.findByMobileNumber(normalizedMobile);
 
     // Prepare profile data from name and email if provided
-    const profileData: any = {};
+    const profileData: { firstName?: string; lastName?: string; email?: string } = {};
     if (dto.firstName || dto.lastName) {
       if (dto.firstName) profileData.firstName = dto.firstName.trim();
       if (dto.lastName) profileData.lastName = dto.lastName.trim();
@@ -126,46 +129,54 @@ export class AuthService {
       if (profileData.email) {
         try {
           const welcomeName = profileData.firstName || profileData.lastName || normalizedMobile;
-          await this.emailNotificationService.sendWelcomeEmail(profileData.email, welcomeName, normalizedMobile);
-        } catch (error: any) {
+          await this.emailNotificationService.sendWelcomeEmail(
+            profileData.email,
+            welcomeName,
+            normalizedMobile,
+          );
+        } catch (error: unknown) {
           console.error('Error sending welcome email:', error);
         }
       }
 
       // Create admin notification for new user
       try {
-        const userName = profileData.firstName && profileData.lastName
-          ? `${profileData.firstName} ${profileData.lastName}`
-          : profileData.firstName || profileData.lastName || normalizedMobile;
+        const userName =
+          profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || normalizedMobile;
         const notification = await this.adminNotificationService.notifyNewUser(
           customer.id,
           userName,
           profileData.email,
         );
-        
+
         // Broadcast notification via WebSocket
         try {
           await this.notificationGateway.broadcastNotification(notification);
-        } catch (wsError: any) {
-          console.warn(`⚠️ WebSocket broadcast failed for new user notification:`, wsError.message);
+        } catch (wsError: unknown) {
+          console.warn(
+            `⚠️ WebSocket broadcast failed for new user notification:`,
+            getErrorMessage(wsError),
+          );
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('❌ Error creating new user notification:', error);
         // Don't fail registration if notification fails
       }
     } else {
       // Update existing customer - merge profile data if provided
       // CRITICAL: Do NOT auto-verify on OTP verification - only admins can verify users
-      const updateData: any = {}; // Removed: isVerified: true - only admins can verify
+      const updateData: { userType?: 'owner' | 'agent'; profileData?: Record<string, unknown> } = {};
       if (dto.userType && customer.userType !== dto.userType) {
-        updateData.userType = dto.userType;
+        updateData.userType = dto.userType as 'owner' | 'agent';
       }
-      
+
       // Update profile data if provided and not already set
       if (Object.keys(profileData).length > 0) {
         const existingProfileData = customer.profileData || {};
         const mergedProfileData = { ...existingProfileData };
-        
+
         // Only update fields that are not already set
         if (profileData.firstName && !mergedProfileData.firstName) {
           mergedProfileData.firstName = profileData.firstName;
@@ -176,31 +187,35 @@ export class AuthService {
         if (profileData.email && !mergedProfileData.email) {
           mergedProfileData.email = profileData.email;
         }
-        
+
         updateData.profileData = mergedProfileData;
       }
-      
+
       customer = await this.customersService.update(customer.id, updateData);
 
       // Create admin notification if user was just verified
       if (!wasVerified && customer.isVerified) {
         try {
           const profileData = customer.profileData || {};
-          const userName = profileData.firstName && profileData.lastName
-            ? `${profileData.firstName} ${profileData.lastName}`
-            : profileData.firstName || profileData.lastName || customer.mobileNumber;
+          const userName =
+            profileData.firstName && profileData.lastName
+              ? `${profileData.firstName} ${profileData.lastName}`
+              : profileData.firstName || profileData.lastName || customer.mobileNumber;
           const notification = await this.adminNotificationService.notifyUserVerified(
             customer.id,
             userName,
           );
-          
+
           // Broadcast notification via WebSocket
           try {
             await this.notificationGateway.broadcastNotification(notification);
-          } catch (wsError: any) {
-            console.warn(`⚠️ WebSocket broadcast failed for user verification notification:`, wsError.message);
+          } catch (wsError: unknown) {
+            console.warn(
+              `⚠️ WebSocket broadcast failed for user verification notification:`,
+              getErrorMessage(wsError),
+            );
           }
-        } catch (error: any) {
+        } catch (error: unknown) {
           console.error('❌ Error creating user verification notification:', error);
           // Don't fail verification if notification fails
         }
@@ -278,7 +293,7 @@ export class AuthService {
         profileData: adminUser.profileData,
         createdAt: adminUser.createdAt,
         updatedAt: adminUser.updatedAt,
-      } as any;
+      } as Customer;
     }
 
     // Fall back to customer
@@ -375,20 +390,21 @@ export class AuthService {
           updatedAt: adminUser.updatedAt,
         },
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Handle specific database errors
-      if (error.code === '23505') {
+      const dbError = error as { code?: string; detail?: string };
+      if (dbError?.code === '23505') {
         // Unique constraint violation
-        if (error.detail?.includes('mobile_number')) {
+        if (dbError.detail?.includes('mobile_number')) {
           throw new ConflictException('Admin user with this mobile number already exists');
         }
-        if (error.detail?.includes('admin_user_id')) {
+        if (dbError.detail?.includes('admin_user_id')) {
           throw new ConflictException('Admin with this user already exists');
         }
         throw new ConflictException('A record with this information already exists');
       }
 
-      if (error.code === '23503') {
+      if (dbError?.code === '23503') {
         // Foreign key violation
         throw new BadRequestException('Invalid role or user reference');
       }
@@ -407,7 +423,8 @@ export class AuthService {
 
       // Return a generic error message
       throw new BadRequestException(
-        error.message || 'Failed to register admin. Please check your input and try again.',
+        getErrorMessage(error) ||
+          'Failed to register admin. Please check your input and try again.',
       );
     }
   }
@@ -460,7 +477,7 @@ export class AuthService {
       const trimmedHash = adminUser.passwordHash.trim();
       const isPasswordValid = await bcrypt.compare(trimmedPassword, trimmedHash);
       console.log('Password comparison result:', isPasswordValid);
-      
+
       if (!isPasswordValid) {
         console.error('Password comparison failed for admin user:', {
           userId: adminUser.id,
@@ -469,11 +486,11 @@ export class AuthService {
           passwordHashExists: !!adminUser.passwordHash,
           passwordHashLength: adminUser.passwordHash?.length,
         });
-        
+
         // Try comparing without trimming the hash (in case it was stored with spaces)
         const isPasswordValidNoTrim = await bcrypt.compare(trimmedPassword, adminUser.passwordHash);
         console.log('Password comparison (no hash trim) result:', isPasswordValidNoTrim);
-        
+
         if (!isPasswordValidNoTrim) {
           throw new UnauthorizedException('Invalid credentials');
         }
@@ -509,7 +526,7 @@ export class AuthService {
           updatedAt: adminUser.updatedAt,
         },
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       // If it's already an UnauthorizedException, re-throw it
       if (error instanceof UnauthorizedException) {
         throw error;
@@ -517,12 +534,12 @@ export class AuthService {
 
       // Log the error for debugging
       console.error('Admin login error:', error);
-      console.error('Error stack:', error?.stack);
-      console.error('Error message:', error?.message);
+      console.error('Error stack:', error instanceof Error ? error.stack : undefined);
+      console.error('Error message:', getErrorMessage(error));
 
       // Return a generic error message
       throw new BadRequestException(
-        error?.message || 'Failed to login. Please check your credentials and try again.',
+        getErrorMessage(error) || 'Failed to login. Please check your credentials and try again.',
       );
     }
   }
@@ -542,7 +559,9 @@ export class AuthService {
     if (!adminUser) {
       if (shouldHideCode) {
         // Don't generate code, just return generic message
-        console.log(`[AUTH] Password reset requested for non-existent user: ${normalizedMobile.substring(0, 4)}****`);
+        console.log(
+          `[AUTH] Password reset requested for non-existent user: ${normalizedMobile.substring(0, 4)}****`,
+        );
         return {
           message: 'If the mobile number exists, a password reset code will be sent.',
         };
@@ -564,7 +583,9 @@ export class AuthService {
     if (!admin) {
       if (shouldHideCode) {
         // Don't generate code, just return generic message
-        console.log(`[AUTH] Password reset requested for non-admin user: ${normalizedMobile.substring(0, 4)}****`);
+        console.log(
+          `[AUTH] Password reset requested for non-admin user: ${normalizedMobile.substring(0, 4)}****`,
+        );
         return {
           message: 'If the mobile number exists, a password reset code will be sent.',
         };
@@ -584,7 +605,9 @@ export class AuthService {
     // In production, send code via SMS and don't include in response
     if (shouldHideCode) {
       // TODO: Send SMS with resetCode here when SMS service is configured
-      console.log(`[AUTH] Password reset code generated for admin: ${normalizedMobile.substring(0, 4)}****`);
+      console.log(
+        `[AUTH] Password reset code generated for admin: ${normalizedMobile.substring(0, 4)}****`,
+      );
       return {
         message: 'Password reset code has been sent to your mobile number.',
       };

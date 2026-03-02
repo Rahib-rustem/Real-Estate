@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { RedisService } from '../common/redis/redis.service';
 
+import { getErrorMessage } from '../common/types/errors.types';
 interface OtpData {
   code: string;
   expiresAt: number;
@@ -50,12 +51,15 @@ export class OtpService {
     // Store OTP in Redis with expiry
     const otpData: OtpData = {
       code,
-      expiresAt: Date.now() + (this.otpExpiry * 1000),
+      expiresAt: Date.now() + this.otpExpiry * 1000,
     };
     await this.redisService.setJson(redisKey, otpData, this.otpExpiry);
 
     // Send OTP via SMS
-    await this.sendSMS(mobileNumber, `Apartments.az - Sizin OTP kodunuz: ${code}. 2 dəqiqə ərzində etibarlıdır.`);
+    await this.sendSMS(
+      mobileNumber,
+      `Apartments.az - Sizin OTP kodunuz: ${code}. 2 dəqiqə ərzində etibarlıdır.`,
+    );
 
     return code;
   }
@@ -145,12 +149,15 @@ export class OtpService {
     // Store reset code in Redis with expiry
     const resetData: OtpData = {
       code,
-      expiresAt: Date.now() + (this.resetCodeExpiry * 1000),
+      expiresAt: Date.now() + this.resetCodeExpiry * 1000,
     };
     await this.redisService.setJson(redisKey, resetData, this.resetCodeExpiry);
 
     // Send reset code via SMS
-    await this.sendSMS(mobileNumber, `Apartments.az - Şifrə sıfırlama kodu: ${code}. 1 dəqiqə ərzində etibarlıdır.`);
+    await this.sendSMS(
+      mobileNumber,
+      `Apartments.az - Şifrə sıfırlama kodu: ${code}. 1 dəqiqə ərzində etibarlıdır.`,
+    );
 
     return code;
   }
@@ -216,10 +223,12 @@ export class OtpService {
           this.logger.log(`To: ${mobileNumber}`);
           this.logger.log(`Message: ${message}`);
           this.logger.log('===========================================\n');
-          this.logger.warn('SMS_PROVIDER not configured. SMS not sent. Set SMS_PROVIDER=twilio, sns, or azercell');
+          this.logger.warn(
+            'SMS_PROVIDER not configured. SMS not sent. Set SMS_PROVIDER=twilio, sns, or azercell',
+          );
       }
-    } catch (error: any) {
-      this.logger.error(`Failed to send SMS: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to send SMS: ${getErrorMessage(error)}`);
       // Don't throw - we don't want to break the main flow if SMS fails
       // In production, you might want to retry or queue the message
     }
@@ -262,10 +271,12 @@ export class OtpService {
     const AWS = await import('aws-sdk');
     const sns = new AWS.SNS({ region });
 
-    await sns.publish({
-      Message: message,
-      PhoneNumber: mobileNumber,
-    }).promise();
+    await sns
+      .publish({
+        Message: message,
+        PhoneNumber: mobileNumber,
+      })
+      .promise();
 
     this.logger.log(`SMS sent via AWS SNS to: ${mobileNumber}`);
   }
@@ -291,7 +302,7 @@ export class OtpService {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         sender: sender,

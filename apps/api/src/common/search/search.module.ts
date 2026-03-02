@@ -7,6 +7,7 @@ import { SearchService } from './search.service';
 import { ListingSearchService } from './listing-search.service';
 import { ListingSyncService } from './listing-sync.service';
 
+import { getErrorMessage } from '../types/errors.types';
 export const ELASTICSEARCH_CLIENT = 'ELASTICSEARCH_CLIENT';
 
 /**
@@ -22,7 +23,7 @@ function createElasticsearchClient(
   fallbackPort: string = '9200',
 ): Client {
   try {
-    const clientConfig: any = {
+    const clientConfig: { node: string; maxRetries: number; requestTimeout: number; sniffOnStart: boolean; auth?: { username: string; password: string } } = {
       node,
       maxRetries: 3,
       requestTimeout: 30000,
@@ -41,20 +42,25 @@ function createElasticsearchClient(
 
     // Test connection asynchronously (don't block module initialization)
     if (logger) {
-      client.ping()
+      client
+        .ping()
         .then(() => {
           logger.log(`Elasticsearch connected to ${node}`);
         })
         .catch((err) => {
-          logger.warn(`Elasticsearch connection failed: ${err.message}. Search features will be disabled.`);
+          logger.warn(
+            `Elasticsearch connection failed: ${getErrorMessage(err)}. Search features will be disabled.`,
+          );
         });
     }
 
     return client;
-  } catch (error: any) {
+  } catch (error: unknown) {
     // If Client constructor throws, create a minimal client
     if (logger) {
-      logger.error(`Error creating Elasticsearch client: ${error?.message}. Using minimal client.`);
+      logger.error(
+        `Error creating Elasticsearch client: ${getErrorMessage(error)}. Using minimal client.`,
+      );
     }
     // Return minimal client - this should never throw
     return new Client({ node: `http://${fallbackHost}:${fallbackPort}` });
@@ -79,38 +85,52 @@ function createElasticsearchClient(
       provide: 'ELASTICSEARCH_CLIENT',
       useFactory: (configService: ConfigService): Client => {
         const logger = new Logger('ElasticsearchModule');
-        
+
         try {
           // Get configuration with safe defaults
           const esHost = configService.get<string>('ELASTICSEARCH_HOST') || 'localhost';
           const esPort = configService.get<string>('ELASTICSEARCH_PORT') || '9200';
-          const esNode = configService.get<string>('ELASTICSEARCH_NODE') || `http://${esHost}:${esPort}`;
+          const esNode =
+            configService.get<string>('ELASTICSEARCH_NODE') || `http://${esHost}:${esPort}`;
           const esUsername = configService.get<string>('ELASTICSEARCH_USERNAME');
           const esPassword = configService.get<string>('ELASTICSEARCH_PASSWORD');
 
           // Validate and normalize node URL
-          const normalizedNode = (esNode.startsWith('http://') || esNode.startsWith('https://'))
-            ? esNode
-            : `http://${esHost}:${esPort}`;
+          const normalizedNode =
+            esNode.startsWith('http://') || esNode.startsWith('https://')
+              ? esNode
+              : `http://${esHost}:${esPort}`;
 
           // Create the client using helper function
-          const client = createElasticsearchClient(normalizedNode, esUsername, esPassword, logger, esHost, esPort);
+          const client = createElasticsearchClient(
+            normalizedNode,
+            esUsername,
+            esPassword,
+            logger,
+            esHost,
+            esPort,
+          );
 
           // Test connection asynchronously (don't block)
-          client.ping()
+          client
+            .ping()
             .then(() => {
               logger.log(`Elasticsearch connected to ${normalizedNode}`);
             })
             .catch((err) => {
-              logger.warn(`Elasticsearch connection test failed: ${err.message}. Search features will be disabled.`);
+              logger.warn(
+                `Elasticsearch connection test failed: ${getErrorMessage(err)}. Search features will be disabled.`,
+              );
             });
 
           // Always return a client instance
           return client;
-        } catch (error: any) {
+        } catch (error: unknown) {
           // If anything fails, create a minimal fallback client
-          logger.error(`Error initializing Elasticsearch client: ${error?.message || 'Unknown error'}. Using fallback.`);
-          
+          logger.error(
+            `Error initializing Elasticsearch client: ${getErrorMessage(error) || 'Unknown error'}. Using fallback.`,
+          );
+
           try {
             const esHostFallback = configService.get<string>('ELASTICSEARCH_HOST') || 'localhost';
             const esPortFallback = configService.get<string>('ELASTICSEARCH_PORT') || '9200';
@@ -124,9 +144,11 @@ function createElasticsearchClient(
             );
             logger.warn('Using fallback Elasticsearch client. Search features will be disabled.');
             return fallbackClient;
-          } catch (fallbackError: any) {
+          } catch (fallbackError: unknown) {
             // Last resort - create absolute minimal client
-            logger.error(`Critical: Even fallback client creation failed: ${fallbackError?.message}`);
+            logger.error(
+              `Critical: Even fallback client creation failed: ${getErrorMessage(fallbackError)}`,
+            );
             // This should never fail, but if it does, we're in trouble
             // Return a client with just the node - this is the absolute minimum
             return new Client({ node: 'http://localhost:9200' });

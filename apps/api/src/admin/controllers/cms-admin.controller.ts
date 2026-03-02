@@ -15,6 +15,16 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
 import { PageStatus, BannerStatus } from '@apartments/database';
+import {
+  CreatePageDto,
+  UpdatePageDto,
+  CreateBannerDto,
+  UpdateBannerDto,
+  CreateEmailTemplateDto,
+  UpdateEmailTemplateDto,
+  CreateSmsTemplateDto,
+  UpdateSmsTemplateDto,
+} from '../dto/cms-admin.dto';
 
 @Controller('admin/cms')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
@@ -47,14 +57,14 @@ export class CmsAdminController {
 
   @Post('pages')
   @RequirePermission('cms.write')
-  async createPage(@Request() req, @Body() pageData: any) {
+  async createPage(@Request() req, @Body() pageData: CreatePageDto) {
     return this.cmsService.createPage(req.user.id, pageData);
   }
 
   @Patch('pages/:id')
   @RequirePermission('cms.write')
-  async updatePage(@Param('id') id: string, @Body() updateData: any) {
-    return this.cmsService.updatePage(id, updateData);
+  async updatePage(@Param('id') id: string, @Body() updateData: UpdatePageDto) {
+    return this.cmsService.updatePage(id, updateData as Record<string, unknown>);
   }
 
   @Delete('pages/:id')
@@ -99,14 +109,14 @@ export class CmsAdminController {
 
   @Post('banners')
   @RequirePermission('cms.write')
-  async createBanner(@Request() req, @Body() bannerData: any) {
+  async createBanner(@Request() req, @Body() bannerData: CreateBannerDto) {
     return this.cmsService.createBanner(req.user.id, bannerData);
   }
 
   @Patch('banners/:id')
   @RequirePermission('cms.write')
-  async updateBanner(@Param('id') id: string, @Body() updateData: any) {
-    return this.cmsService.updateBanner(id, updateData);
+  async updateBanner(@Param('id') id: string, @Body() updateData: UpdateBannerDto) {
+    return this.cmsService.updateBanner(id, updateData as Record<string, unknown>);
   }
 
   @Delete('banners/:id')
@@ -151,14 +161,14 @@ export class CmsAdminController {
 
   @Post('email-templates')
   @RequirePermission('cms.write')
-  async createEmailTemplate(@Request() req, @Body() templateData: any) {
+  async createEmailTemplate(@Request() req, @Body() templateData: CreateEmailTemplateDto) {
     return this.cmsService.createEmailTemplate(req.user.id, templateData);
   }
 
   @Patch('email-templates/:id')
   @RequirePermission('cms.write')
-  async updateEmailTemplate(@Param('id') id: string, @Body() updateData: any) {
-    return this.cmsService.updateEmailTemplate(id, updateData);
+  async updateEmailTemplate(@Param('id') id: string, @Body() updateData: UpdateEmailTemplateDto) {
+    return this.cmsService.updateEmailTemplate(id, updateData as Record<string, unknown>);
   }
 
   @Delete('email-templates/:id')
@@ -199,14 +209,14 @@ export class CmsAdminController {
 
   @Post('sms-templates')
   @RequirePermission('cms.write')
-  async createSmsTemplate(@Request() req, @Body() templateData: any) {
+  async createSmsTemplate(@Request() req, @Body() templateData: CreateSmsTemplateDto) {
     return this.cmsService.createSmsTemplate(req.user.id, templateData);
   }
 
   @Patch('sms-templates/:id')
   @RequirePermission('cms.write')
-  async updateSmsTemplate(@Param('id') id: string, @Body() updateData: any) {
-    return this.cmsService.updateSmsTemplate(id, updateData);
+  async updateSmsTemplate(@Param('id') id: string, @Body() updateData: UpdateSmsTemplateDto) {
+    return this.cmsService.updateSmsTemplate(id, updateData as Record<string, unknown>);
   }
 
   @Delete('sms-templates/:id')

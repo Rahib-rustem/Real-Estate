@@ -19,6 +19,7 @@ import { CustomerNotificationService } from '../notifications/customer-notificat
 import { NotificationService } from '../notifications/notification.service';
 import { Request } from 'express';
 
+import { getErrorMessage } from '../common/types/errors.types';
 export interface CreateAgencyDto {
   name: string;
   description?: string;
@@ -109,8 +110,8 @@ export class AgenciesService {
     `);
 
     // Load members separately using raw query to avoid slug issue
-    const agencyIds = agenciesData.map((a: any) => a.id);
-    let membersData: any[] = [];
+    const agencyIds = (agenciesData as { id: string }[]).map((a) => a.id);
+    let membersData: { agencyId?: string; id: string; customerId?: string; isActive?: boolean; customer_id?: string; customer_mobileNumber?: string; customer_isVerified?: boolean; customer_profileData?: unknown; customer_userType?: string }[] = [];
     if (agencyIds.length > 0) {
       membersData = await this.agenciesRepository.manager.query(
         `
@@ -133,8 +134,8 @@ export class AgenciesService {
     }
 
     // Map data to Agency entities manually
-    const result: Agency[] = agenciesData.map((agencyRow: any) => {
-      const agency = this.agenciesRepository.create({
+    const result: Agency[] = (agenciesData as Record<string, unknown>[]).map((agencyRow) => {
+      const agencyData = {
         id: agencyRow.id,
         name: agencyRow.name,
         description: agencyRow.description,
@@ -148,8 +149,8 @@ export class AgenciesService {
         createdAt: agencyRow.createdAt,
         updatedAt: agencyRow.updatedAt,
         members: membersData
-          .filter((m: any) => m.agencyId === agencyRow.id)
-          .map((m: any) => ({
+          .filter((m) => m.agencyId === agencyRow.id)
+          .map((m) => ({
             id: m.id,
             agencyId: m.agencyId,
             customerId: m.customerId,
@@ -164,8 +165,8 @@ export class AgenciesService {
                 }
               : null,
           })),
-      });
-      return agency;
+      };
+      return this.agenciesRepository.create(agencyData as import('typeorm').DeepPartial<Agency>);
     });
 
     return result;
@@ -234,7 +235,7 @@ export class AgenciesService {
       entityStatus: agencyRow.entityStatus,
       createdAt: agencyRow.createdAt,
       updatedAt: agencyRow.updatedAt,
-      members: membersData.map((m: any) => ({
+      members: membersData.map((m) => ({
         id: m.id,
         agencyId: m.agencyId,
         customerId: m.customerId,
@@ -254,7 +255,12 @@ export class AgenciesService {
     return agency;
   }
 
-  async update(id: string, dto: UpdateAgencyDto, adminUserId?: string, request?: Request): Promise<Agency> {
+  async update(
+    id: string,
+    dto: UpdateAgencyDto,
+    adminUserId?: string,
+    request?: Request,
+  ): Promise<Agency> {
     const agency = await this.findOne(id);
     if (!agency) {
       throw new NotFoundException('Agency not found');
@@ -369,7 +375,9 @@ export class AgenciesService {
 
     // Auto-upgrade user to 'agent' type when added to an agency
     if (customer.userType !== 'agent') {
-      console.log(`[AgenciesService] Upgrading user ${customer.mobileNumber} from '${customer.userType}' to 'agent' (direct add)`);
+      console.log(
+        `[AgenciesService] Upgrading user ${customer.mobileNumber} from '${customer.userType}' to 'agent' (direct add)`,
+      );
       customer.userType = 'agent';
       await this.customersRepository.save(customer);
     }
@@ -394,7 +402,9 @@ export class AgenciesService {
       isActive: true,
     });
 
-    console.log(`[AgenciesService] User ${customer.mobileNumber} added directly to agency ${agency.name}`);
+    console.log(
+      `[AgenciesService] User ${customer.mobileNumber} added directly to agency ${agency.name}`,
+    );
 
     return this.agencyMembersRepository.save(member);
   }
@@ -550,7 +560,9 @@ export class AgenciesService {
       message,
     });
 
-    console.log(`[AgenciesService] Join request (invitation) sent to user ${customer.mobileNumber} (userType: ${customer.userType}) for agency ${agency.name}`);
+    console.log(
+      `[AgenciesService] Join request (invitation) sent to user ${customer.mobileNumber} (userType: ${customer.userType}) for agency ${agency.name}`,
+    );
 
     const savedRequest = await this.joinRequestsRepository.save(request);
 
@@ -565,8 +577,8 @@ export class AgenciesService {
           message,
         );
       }
-    } catch (error: any) {
-      console.error('[AgenciesService] Error sending join request email:', error.message);
+    } catch (error: unknown) {
+      console.error('[AgenciesService] Error sending join request email:', getErrorMessage(error));
     }
 
     return savedRequest;
@@ -619,7 +631,9 @@ export class AgenciesService {
 
     // Auto-upgrade user to 'agent' type when they approve joining an agency
     if (customer.userType !== 'agent') {
-      console.log(`[AgenciesService] Upgrading user ${customer.mobileNumber} from '${customer.userType}' to 'agent'`);
+      console.log(
+        `[AgenciesService] Upgrading user ${customer.mobileNumber} from '${customer.userType}' to 'agent'`,
+      );
       customer.userType = 'agent';
       await this.customersRepository.save(customer);
     }
@@ -635,14 +649,18 @@ export class AgenciesService {
       isActive: true,
     });
 
-    console.log(`[AgenciesService] User ${customer.mobileNumber} joined agency ${request.agency?.name || request.agencyId}`);
+    console.log(
+      `[AgenciesService] User ${customer.mobileNumber} joined agency ${request.agency?.name || request.agencyId}`,
+    );
 
     const savedMember = await this.agencyMembersRepository.save(member);
 
     // Notify the agency owner that user accepted the invitation
     try {
       if (request.agency?.ownerId) {
-        const userName = customer.profileData?.firstName ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim() : '';
+        const userName = customer.profileData?.firstName
+          ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim()
+          : '';
         await this.notificationService.notifyAgencyInvitationAccepted(
           request.agency.ownerId,
           request.agency.name,
@@ -679,7 +697,10 @@ export class AgenciesService {
     try {
       if (request.agency?.ownerId) {
         const customer = await this.customersRepository.findOne({ where: { id: customerId } });
-        const userName = (customer?.profileData?.firstName ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim() : '') || '';
+        const userName =
+          (customer?.profileData?.firstName
+            ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim()
+            : '') || '';
         await this.notificationService.notifyAgencyInvitationRejected(
           request.agency.ownerId,
           request.agency.name,
@@ -704,9 +725,10 @@ export class AgenciesService {
   /**
    * Get top agencies by active listing count for homepage
    */
-  async getTopAgencies(limit: number = 12): Promise<any[]> {
+  async getTopAgencies(limit: number = 12): Promise<{ id: string; name: string; description?: string; logoUrl?: string; bannerUrl?: string; address?: string; workingHours?: string; isActive?: boolean; listingCount: number; memberCount: number }[]> {
     // Get top agencies with listing count using raw SQL
-    const topAgencies = await this.agenciesRepository.manager.query(`
+    const topAgencies = await this.agenciesRepository.manager.query(
+      `
       SELECT
         a.id,
         a.name,
@@ -726,9 +748,11 @@ export class AgenciesService {
       HAVING COUNT(DISTINCT l.id) > 0
       ORDER BY "listingCount" DESC, a.created_at DESC
       LIMIT $1
-    `, [limit]);
+    `,
+      [limit],
+    );
 
-    return topAgencies.map((agency: any) => ({
+    return (topAgencies as { id: string; name: string; description?: string; logoUrl?: string; bannerUrl?: string; address?: string; workingHours?: string; isActive?: boolean; listingCount: string; memberCount: string }[]).map((agency) => ({
       id: agency.id,
       name: agency.name,
       description: agency.description,
@@ -765,7 +789,9 @@ export class AgenciesService {
     }
 
     const expired = agency.trialEndAt!.getTime() < now.getTime();
-    const trialListingUsed = Number((agency as Agency & { trialListingUsed?: number }).trialListingUsed ?? 0);
+    const trialListingUsed = Number(
+      (agency as Agency & { trialListingUsed?: number }).trialListingUsed ?? 0,
+    );
     return {
       trialActive: !expired && agency.trialIsActive === true,
       trialExpired: expired,
@@ -903,7 +929,9 @@ export class AgenciesService {
 
     const savedRequest = await this.joinRequestsRepository.save(request);
 
-    console.log(`[AgenciesService] Owner invitation sent to user ${customer.mobileNumber} for agency ${agency?.name}`);
+    console.log(
+      `[AgenciesService] Owner invitation sent to user ${customer.mobileNumber} for agency ${agency?.name}`,
+    );
 
     // Send notification to the invited user
     try {
@@ -1019,7 +1047,9 @@ export class AgenciesService {
     // Auto-upgrade user to 'agent' type
     const customer = request.customer;
     if (customer && customer.userType !== 'agent') {
-      console.log(`[AgenciesService] Upgrading user ${customer.mobileNumber} from '${customer.userType}' to 'agent' (join request approved by owner)`);
+      console.log(
+        `[AgenciesService] Upgrading user ${customer.mobileNumber} from '${customer.userType}' to 'agent' (join request approved by owner)`,
+      );
       customer.userType = 'agent';
       await this.customersRepository.save(customer);
     }
@@ -1036,7 +1066,9 @@ export class AgenciesService {
     });
 
     const agency = await this.findOne(agencyId);
-    console.log(`[AgenciesService] User ${customer?.mobileNumber} joined agency ${agency?.name} (request approved by owner)`);
+    console.log(
+      `[AgenciesService] User ${customer?.mobileNumber} joined agency ${agency?.name} (request approved by owner)`,
+    );
 
     const savedMember = await this.agencyMembersRepository.save(member);
 
@@ -1091,7 +1123,9 @@ export class AgenciesService {
       );
 
       // Send email to the rejected user
-      const customer = await this.customersRepository.findOne({ where: { id: request.customerId } });
+      const customer = await this.customersRepository.findOne({
+        where: { id: request.customerId },
+      });
       if (customer?.profileData?.email) {
         await this.emailNotificationService.sendAgencyJoinResultNotification(
           customer.profileData.email,
@@ -1111,7 +1145,7 @@ export class AgenciesService {
   /**
    * Get agencies available for user to join
    */
-  async getAvailableAgenciesForUser(userId: string, search?: string): Promise<any[]> {
+  async getAvailableAgenciesForUser(userId: string, search?: string): Promise<{ id: string; name: string; description?: string; logoUrl?: string; bannerUrl?: string; address?: string; memberCount: number; hasPendingRequest: boolean; isCurrentAgency: boolean }[]> {
     // Check if user is already a member of an agency
     const existingMembership = await this.agencyMembersRepository.findOne({
       where: { customerId: userId, isActive: true },
@@ -1132,7 +1166,7 @@ export class AgenciesService {
         AND a.entity_status = 'published'
     `;
 
-    const params: any[] = [];
+    const params: (string | number)[] = [];
 
     if (search) {
       params.push(`%${search}%`);
@@ -1157,7 +1191,7 @@ export class AgenciesService {
     });
     const pendingAgencyIds = new Set(pendingRequests.map((r) => r.agencyId));
 
-    return agencies.map((agency: any) => ({
+    return (agencies as { id: string; name: string; description?: string; logoUrl?: string; bannerUrl?: string; address?: string; memberCount: string }[]).map((agency) => ({
       id: agency.id,
       name: agency.name,
       description: agency.description,
@@ -1183,7 +1217,9 @@ export class AgenciesService {
       where: { customerId: userId, isActive: true },
     });
     if (existingMembership) {
-      throw new BadRequestException('Başqa agentliyin üzvü olduğunuz üçün yeni agentliyə qoşula bilməzsiniz');
+      throw new BadRequestException(
+        'Başqa agentliyin üzvü olduğunuz üçün yeni agentliyə qoşula bilməzsiniz',
+      );
     }
 
     // Check if agency exists and is active
@@ -1215,12 +1251,17 @@ export class AgenciesService {
     const savedRequest = await this.joinRequestsRepository.save(request);
 
     const customer = await this.customersRepository.findOne({ where: { id: userId } });
-    console.log(`[AgenciesService] User ${customer?.mobileNumber} requested to join agency ${agency.name}`);
+    console.log(
+      `[AgenciesService] User ${customer?.mobileNumber} requested to join agency ${agency.name}`,
+    );
 
     // Notify the agency owner about the join request (in-app)
     try {
       if (agency.ownerId) {
-        const userName = (customer?.profileData?.firstName ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim() : '') || '';
+        const userName =
+          (customer?.profileData?.firstName
+            ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim()
+            : '') || '';
         await this.notificationService.notifyAgencyJoinRequestReceived(
           agency.ownerId,
           agency.name,
@@ -1310,7 +1351,10 @@ export class AgenciesService {
     try {
       if (membership.agency?.ownerId) {
         const customer = await this.customersRepository.findOne({ where: { id: userId } });
-        const memberName = (customer?.profileData?.firstName ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim() : '') || '';
+        const memberName =
+          (customer?.profileData?.firstName
+            ? `${customer.profileData.firstName} ${customer.profileData.lastName || ''}`.trim()
+            : '') || '';
         await this.notificationService.notifyAgencyMemberLeft(
           membership.agency.ownerId,
           membership.agency.name,

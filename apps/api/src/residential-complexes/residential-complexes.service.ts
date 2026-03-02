@@ -4,6 +4,10 @@ import { Repository, In } from 'typeorm';
 import { ResidentialComplex, Listing, EntityStatus } from '@apartments/database';
 import { ListingStatus, ListingResponse } from '@apartments/shared';
 import { ListingsService } from '../listings/listings.service';
+import {
+  CreateResidentialComplexDto,
+  UpdateResidentialComplexDto,
+} from './dto/residential-complexes.dto';
 
 @Injectable()
 export class ResidentialComplexesService {
@@ -137,7 +141,9 @@ export class ResidentialComplexesService {
     }
 
     const expired = complex.trialEndAt!.getTime() < now.getTime();
-    const trialListingUsed = Number((complex as ResidentialComplex & { trialListingUsed?: number }).trialListingUsed ?? 0);
+    const trialListingUsed = Number(
+      (complex as ResidentialComplex & { trialListingUsed?: number }).trialListingUsed ?? 0,
+    );
     return {
       trialActive: !expired && complex.trialIsActive === true,
       trialExpired: expired,
@@ -169,7 +175,7 @@ export class ResidentialComplexesService {
   }
 
   // Admin CRUD operations
-  async create(data: any): Promise<ResidentialComplex> {
+  async create(data: CreateResidentialComplexDto): Promise<ResidentialComplex> {
     const complex = this.residentialComplexesRepository.create({
       ...data,
       listingCount: 0,
@@ -179,7 +185,7 @@ export class ResidentialComplexesService {
     return this.residentialComplexesRepository.save(complex);
   }
 
-  async update(id: string, data: any): Promise<ResidentialComplex> {
+  async update(id: string, data: UpdateResidentialComplexDto): Promise<ResidentialComplex> {
     const complex = await this.residentialComplexesRepository.findOne({
       where: { id },
     });
@@ -190,14 +196,47 @@ export class ResidentialComplexesService {
 
     // Sanitize: only allow updatable fields, exclude relations and read-only
     const allowed = [
-      'name', 'nameAz', 'nameRu', 'description', 'descriptionAz', 'descriptionRu',
-      'developerName', 'developerDescription', 'developerDescriptionAz', 'developerDescriptionRu',
-      'logoUrl', 'coverImageUrl', 'images', 'city', 'district', 'address', 'lat', 'lng',
-      'totalBuildings', 'totalApartments', 'totalFloors', 'elevatorsPerBlock', 'apartmentsPerFloor',
-      'apartmentTypes', 'finishType', 'completionYear', 'status',
-      'amenities', 'features', 'priceRangeMin', 'priceRangeMax', 'financing',
-      'contactEmail', 'contactPhone', 'mainOfficeAddress', 'salesOfficeAddress', 'workingHours',
-      'landmarkNearby', 'locationDescription', 'locationDescriptionAz', 'locationDescriptionRu',
+      'name',
+      'nameAz',
+      'nameRu',
+      'description',
+      'descriptionAz',
+      'descriptionRu',
+      'developerName',
+      'developerDescription',
+      'developerDescriptionAz',
+      'developerDescriptionRu',
+      'logoUrl',
+      'coverImageUrl',
+      'images',
+      'city',
+      'district',
+      'address',
+      'lat',
+      'lng',
+      'totalBuildings',
+      'totalApartments',
+      'totalFloors',
+      'elevatorsPerBlock',
+      'apartmentsPerFloor',
+      'apartmentTypes',
+      'finishType',
+      'completionYear',
+      'status',
+      'amenities',
+      'features',
+      'priceRangeMin',
+      'priceRangeMax',
+      'financing',
+      'contactEmail',
+      'contactPhone',
+      'mainOfficeAddress',
+      'salesOfficeAddress',
+      'workingHours',
+      'landmarkNearby',
+      'locationDescription',
+      'locationDescriptionAz',
+      'locationDescriptionRu',
     ];
     const sanitized: Record<string, unknown> = {};
     for (const key of allowed) {
@@ -246,7 +285,7 @@ export class ResidentialComplexesService {
       throw new Error('Complex not found');
     }
 
-    complex.status = status as any;
+    complex.status = status as ResidentialComplex['status'];
     return await this.residentialComplexesRepository.save(complex);
   }
 
@@ -280,11 +319,9 @@ export class ResidentialComplexesService {
 
       for (const complex of complexes) {
         // Get all name variations
-        const names = [
-          complex.name,
-          complex.nameAz,
-          complex.nameRu,
-        ].filter(Boolean).map(n => n!.toLowerCase().trim());
+        const names = [complex.name, complex.nameAz, complex.nameRu]
+          .filter(Boolean)
+          .map((n) => n!.toLowerCase().trim());
 
         for (const name of names) {
           if (name.length < 3) continue; // Skip very short names to avoid false positives
@@ -292,11 +329,11 @@ export class ResidentialComplexesService {
           // Exact word boundary match (more reliable)
           // Handles: "Port Baku Residence", "Port Baku", "Порт Баку"
           const nameWords = name.split(/\s+/);
-          const significantWords = nameWords.filter(w => w.length >= 3);
+          const significantWords = nameWords.filter((w) => w.length >= 3);
 
           if (significantWords.length >= 2) {
             // For multi-word names, check if all significant words appear
-            const allWordsFound = significantWords.every(word => textToSearch.includes(word));
+            const allWordsFound = significantWords.every((word) => textToSearch.includes(word));
             if (allWordsFound) {
               console.log(`✅ Matched complex "${complex.name}" by name in description`);
               return complex;
@@ -304,7 +341,9 @@ export class ResidentialComplexesService {
           } else if (significantWords.length === 1 && significantWords[0].length >= 5) {
             // For single long word names, require exact match
             if (textToSearch.includes(significantWords[0])) {
-              console.log(`✅ Matched complex "${complex.name}" by single-word name in description`);
+              console.log(
+                `✅ Matched complex "${complex.name}" by single-word name in description`,
+              );
               return complex;
             }
           }
@@ -337,7 +376,9 @@ export class ResidentialComplexesService {
       }
 
       if (closestComplex) {
-        console.log(`✅ Matched complex "${closestComplex.name}" by coordinates (${(closestDistance * 1000).toFixed(0)}m)`);
+        console.log(
+          `✅ Matched complex "${closestComplex.name}" by coordinates (${(closestDistance * 1000).toFixed(0)}m)`,
+        );
         return closestComplex;
       }
     }
@@ -415,20 +456,22 @@ export class ResidentialComplexesService {
   private matchDistrict(listingDistrict: string, complexDistrict: string): boolean {
     // Normalize both districts
     const normalize = (d: string) => {
-      return d
-        .toLowerCase()
-        .trim()
-        // Remove common suffixes
-        .replace(/\s*(rayonu|r\.|ray\.|rayon|район)\s*$/i, '')
-        // Normalize Azerbaijani characters
-        .replace(/ı/g, 'i')
-        .replace(/ə/g, 'e')
-        .replace(/ö/g, 'o')
-        .replace(/ü/g, 'u')
-        .replace(/ş/g, 's')
-        .replace(/ç/g, 'c')
-        .replace(/ğ/g, 'g')
-        .trim();
+      return (
+        d
+          .toLowerCase()
+          .trim()
+          // Remove common suffixes
+          .replace(/\s*(rayonu|r\.|ray\.|rayon|район)\s*$/i, '')
+          // Normalize Azerbaijani characters
+          .replace(/ı/g, 'i')
+          .replace(/ə/g, 'e')
+          .replace(/ö/g, 'o')
+          .replace(/ü/g, 'u')
+          .replace(/ş/g, 's')
+          .replace(/ç/g, 'c')
+          .replace(/ğ/g, 'g')
+          .trim()
+      );
     };
 
     const normalizedListing = normalize(listingDistrict);
@@ -440,7 +483,10 @@ export class ResidentialComplexesService {
     }
 
     // One contains the other (for partial matches)
-    if (normalizedListing.includes(normalizedComplex) || normalizedComplex.includes(normalizedListing)) {
+    if (
+      normalizedListing.includes(normalizedComplex) ||
+      normalizedComplex.includes(normalizedListing)
+    ) {
       return true;
     }
 
@@ -455,24 +501,29 @@ export class ResidentialComplexesService {
   private matchStreet(listingStreet: string, complexAddress: string): number {
     // Normalize addresses
     const normalize = (s: string) => {
-      return s
-        .toLowerCase()
-        .trim()
-        // Remove common street type suffixes
-        .replace(/\s*(küçəsi|küç\.|küçesi|küçə|kuc\.|prospekti|pr\.|pros\.|улица|ул\.|проспект|пр\.)\s*/gi, ' ')
-        // Remove building/apartment numbers for matching
-        .replace(/\s*\d+[a-z]?\s*(mənzil|m\.|mn\.|blok|korpus|bina)?\s*\d*\s*/gi, ' ')
-        // Normalize Azerbaijani characters
-        .replace(/ı/g, 'i')
-        .replace(/ə/g, 'e')
-        .replace(/ö/g, 'o')
-        .replace(/ü/g, 'u')
-        .replace(/ş/g, 's')
-        .replace(/ç/g, 'c')
-        .replace(/ğ/g, 'g')
-        // Clean up extra spaces
-        .replace(/\s+/g, ' ')
-        .trim();
+      return (
+        s
+          .toLowerCase()
+          .trim()
+          // Remove common street type suffixes
+          .replace(
+            /\s*(küçəsi|küç\.|küçesi|küçə|kuc\.|prospekti|pr\.|pros\.|улица|ул\.|проспект|пр\.)\s*/gi,
+            ' ',
+          )
+          // Remove building/apartment numbers for matching
+          .replace(/\s*\d+[a-z]?\s*(mənzil|m\.|mn\.|blok|korpus|bina)?\s*\d*\s*/gi, ' ')
+          // Normalize Azerbaijani characters
+          .replace(/ı/g, 'i')
+          .replace(/ə/g, 'e')
+          .replace(/ö/g, 'o')
+          .replace(/ü/g, 'u')
+          .replace(/ş/g, 's')
+          .replace(/ç/g, 'c')
+          .replace(/ğ/g, 'g')
+          // Clean up extra spaces
+          .replace(/\s+/g, ' ')
+          .trim()
+      );
     };
 
     const normalizedListing = normalize(listingStreet);
@@ -484,8 +535,8 @@ export class ResidentialComplexesService {
     }
 
     // Extract significant words (3+ characters)
-    const listingWords = normalizedListing.split(' ').filter(w => w.length >= 3);
-    const complexWords = normalizedComplex.split(' ').filter(w => w.length >= 3);
+    const listingWords = normalizedListing.split(' ').filter((w) => w.length >= 3);
+    const complexWords = normalizedComplex.split(' ').filter((w) => w.length >= 3);
 
     if (listingWords.length === 0 || complexWords.length === 0) {
       return 0;
@@ -493,21 +544,24 @@ export class ResidentialComplexesService {
 
     // Check if main street name matches
     // Usually the street name is the longest significant word
-    const mainListingWord = listingWords.reduce((a, b) => a.length >= b.length ? a : b);
-    const mainComplexWord = complexWords.reduce((a, b) => a.length >= b.length ? a : b);
+    const mainListingWord = listingWords.reduce((a, b) => (a.length >= b.length ? a : b));
+    const mainComplexWord = complexWords.reduce((a, b) => (a.length >= b.length ? a : b));
 
     if (mainListingWord === mainComplexWord && mainListingWord.length >= 4) {
       return 2; // Strong match - main street name matches
     }
 
     // Partial match - one contains the other
-    if (normalizedListing.includes(normalizedComplex) || normalizedComplex.includes(normalizedListing)) {
+    if (
+      normalizedListing.includes(normalizedComplex) ||
+      normalizedComplex.includes(normalizedListing)
+    ) {
       return 1; // Partial match
     }
 
     // Check if any significant words match
-    const matchingWords = listingWords.filter(lw =>
-      complexWords.some(cw => lw === cw || lw.includes(cw) || cw.includes(lw))
+    const matchingWords = listingWords.filter((lw) =>
+      complexWords.some((cw) => lw === cw || lw.includes(cw) || cw.includes(lw)),
     );
 
     if (matchingWords.length > 0) {

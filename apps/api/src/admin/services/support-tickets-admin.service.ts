@@ -243,7 +243,7 @@ export class SupportTicketsAdminService {
       senderType: MessageSenderType;
       senderId?: string;
       message: string;
-      attachments?: any[];
+      attachments?: unknown[];
       isInternal?: boolean;
     },
   ) {
@@ -377,7 +377,7 @@ export class SupportTicketsAdminService {
     return this.categoryRepository.save(category);
   }
 
-  async updateCategory(categoryId: string, updateData: any) {
+  async updateCategory(categoryId: string, updateData: Partial<TicketCategory>) {
     const category = await this.categoryRepository.findOne({ where: { id: categoryId } });
     if (!category) {
       throw new NotFoundException('Category not found');
@@ -395,7 +395,7 @@ export class SupportTicketsAdminService {
 
   // Response Template Management
   async getAllTemplates(categoryId?: string) {
-    const where: any = { isActive: true };
+    const where: { isActive: boolean; categoryId?: string } = { isActive: true };
     if (categoryId) {
       where.categoryId = categoryId;
     }
@@ -422,7 +422,7 @@ export class SupportTicketsAdminService {
     return this.templateRepository.save(template);
   }
 
-  async updateTemplate(templateId: string, updateData: any) {
+  async updateTemplate(templateId: string, updateData: Partial<ResponseTemplate>) {
     const template = await this.templateRepository.findOne({ where: { id: templateId } });
     if (!template) {
       throw new NotFoundException('Template not found');

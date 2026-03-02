@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { FileValidationHelper } from './file-validation.helper';
 import { MediaType } from '@apartments/shared';
 
+import { getErrorMessage } from '../common/types/errors.types';
 const ENTITY_LOGOS_PREFIX = 'entity-logos/';
 const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -28,7 +29,8 @@ export class EntityMediaService {
       signatureVersion: 'v4',
     });
     this.bucketName = process.env.S3_BUCKET || 'apartments-media';
-    this.apiBaseUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002';
+    this.apiBaseUrl =
+      process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002';
   }
 
   /**
@@ -99,16 +101,16 @@ export class EntityMediaService {
 
       const platformUrl = `${this.apiBaseUrl}/api/v1/media/entity/${mediaId}`;
       return { url: platformUrl, mediaId };
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof BadRequestException) throw error;
-      if (error.response?.status === 404) {
+      if ((error as { response?: { status?: number } })?.response?.status === 404) {
         throw new BadRequestException({
           message: 'Image not found at URL',
           messageAz: 'URL ünvanında şəkil tapılmadı',
         });
       }
       throw new BadRequestException({
-        message: error.message || 'Failed to fetch image from URL',
+        message: getErrorMessage(error) || 'Failed to fetch image from URL',
         messageAz: 'URL-dən şəkil alına bilmədi',
       });
     }
@@ -153,9 +155,7 @@ export class EntityMediaService {
   }> {
     const key = ENTITY_LOGOS_PREFIX + filename;
     try {
-      const object = await this.s3
-        .getObject({ Bucket: this.bucketName, Key: key })
-        .promise();
+      const object = await this.s3.getObject({ Bucket: this.bucketName, Key: key }).promise();
 
       if (!object.Body) {
         throw new NotFoundException('Entity image not found');
@@ -176,8 +176,11 @@ export class EntityMediaService {
         contentType,
         contentLength: object.ContentLength || (object.Body as Buffer).length,
       };
-    } catch (error: any) {
-      if (error.code === 'NoSuchKey' || error.statusCode === 404) {
+    } catch (error: unknown) {
+      if (
+        (error as { code?: string; statusCode?: number })?.code === 'NoSuchKey' ||
+        (error as { statusCode?: number })?.statusCode === 404
+      ) {
         throw new NotFoundException('Entity image not found');
       }
       throw error;

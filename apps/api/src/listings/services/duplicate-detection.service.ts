@@ -6,6 +6,7 @@ import { ListingStatus, PropertyCategory } from '@apartments/shared';
 import { CreateListingDtoClass } from '../dto/create-listing.dto';
 import { DUPLICATE_LIMITS, VALIDATION_MESSAGES } from '../../common/constants/validation.constants';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 @Injectable()
 export class DuplicateDetectionService {
   constructor(
@@ -36,20 +37,24 @@ export class DuplicateDetectionService {
       await this.checkRapidCreation(userId);
 
       return null; // No duplicates found
-    } catch (error: any) {
+    } catch (error: unknown) {
       // If duplicate found, return rejection reason instead of throwing
       if (error instanceof BadRequestException) {
         // NestJS BadRequestException stores the object in getResponse()
         try {
           const response = error.getResponse();
           if (response && typeof response === 'object') {
-            const responseObj = response as any;
+            const responseObj = response as { messageAz?: string; message?: string | { messageAz?: string } };
             // PRIORITY 1: Check for messageAz directly in response (Azerbaijani first!)
             if (responseObj.messageAz) {
               return responseObj.messageAz;
             }
             // PRIORITY 2: Check if message is an object with messageAz
-            if (responseObj.message && typeof responseObj.message === 'object' && responseObj.message.messageAz) {
+            if (
+              responseObj.message &&
+              typeof responseObj.message === 'object' &&
+              responseObj.message.messageAz
+            ) {
               return responseObj.message.messageAz;
             }
             // PRIORITY 3: Only use English message as last resort
@@ -58,14 +63,14 @@ export class DuplicateDetectionService {
             }
           }
         } catch (e) {
-          // If getResponse() fails, try error.message
+          // If getResponse() fails, try getErrorMessage(error)
         }
-        
-        // Fallback: try error.message directly
-        const errorMessage = error.message;
+
+        // Fallback: try getErrorMessage(error) directly
+        const errorMessage = getErrorMessage(error);
         if (errorMessage && typeof errorMessage === 'object' && errorMessage !== null) {
-          const messageObj = errorMessage as any;
-          return messageObj.messageAz || messageObj.message || 'Oxşar elan tapıldı';
+          const messageObj = errorMessage as { messageAz?: string };
+          return messageObj.messageAz || getErrorMessage(messageObj);
         } else if (errorMessage && typeof errorMessage === 'string') {
           return errorMessage;
         }
@@ -187,13 +192,13 @@ export class DuplicateDetectionService {
       roomCount: dto.roomCount,
       area: dto.area,
       city: dto.address?.city?.toLowerCase().trim(),
-      district: ((dto as any).district || dto.address?.district)?.toLowerCase().trim(),
+      district: ((dto as CreateListingDtoClass & { district?: string }).district || dto.address?.district)?.toLowerCase().trim(),
       category: dto.propertyCategory,
     };
 
     // Check each existing listing for similarity
     for (const existing of existingListings) {
-      const existingDetails = existing.propertyDetails as any;
+      const existingDetails = (existing.propertyDetails as { roomCount?: number; area?: number; contactPhone?: string } | null) ?? {};
 
       console.log(`🔍 Comparing with existing listing ${existing.id}:`, {
         existing: {
@@ -284,10 +289,13 @@ export class DuplicateDetectionService {
       const newDistrict = newDetails.district || '';
       const districtMatch =
         existingDistrict === newDistrict ||
-        (existingDistrict && newDistrict && (existingDistrict.includes(newDistrict) || newDistrict.includes(existingDistrict)));
+        (existingDistrict &&
+          newDistrict &&
+          (existingDistrict.includes(newDistrict) || newDistrict.includes(existingDistrict)));
       const bothDistrictsEmpty = !existingDistrict && !newDistrict;
 
-      const criticalFieldsMatch = roomCountMatch && areaMatch && cityMatch && (districtMatch || bothDistrictsEmpty);
+      const criticalFieldsMatch =
+        roomCountMatch && areaMatch && cityMatch && (districtMatch || bothDistrictsEmpty);
 
       console.log(`🔍 Similarity check result for listing ${existing.id}:`, {
         similarityScore,
@@ -302,7 +310,9 @@ export class DuplicateDetectionService {
       // Only treat as duplicate when same property: room + area + city + district (or both districts empty).
       // This avoids blocking different properties (different location/images) that share the same phone.
       if (criticalFieldsMatch) {
-        console.log(`❌ DUPLICATE DETECTED! Listing ${existing.id} matches new listing (same property: room+area+city+district)`);
+        console.log(
+          `❌ DUPLICATE DETECTED! Listing ${existing.id} matches new listing (same property: room+area+city+district)`,
+        );
         throw new BadRequestException({
           message:
             'A similar listing with this phone number already exists. Please edit your existing listing or use promotions to boost it.',
@@ -399,14 +409,16 @@ export class DuplicateDetectionService {
   ): Promise<{
     hasDuplicates: boolean;
     duplicateHashes: string[];
-    duplicateListings?: any[];
+    duplicateListings?: Listing[];
   }> {
     if (!imageHashes || imageHashes.length === 0) {
       console.log('⚠️ checkDuplicateImages: No image hashes provided');
       return { hasDuplicates: false, duplicateHashes: [] };
     }
 
-    console.log(`🔍 checkDuplicateImages: Checking ${imageHashes.length} hashes, phone: ${phoneNumber || 'N/A'}, excludeListingId: ${excludeListingId || 'N/A'}`);
+    console.log(
+      `🔍 checkDuplicateImages: Checking ${imageHashes.length} hashes, phone: ${phoneNumber || 'N/A'}, excludeListingId: ${excludeListingId || 'N/A'}`,
+    );
 
     // Industry standard: Check ALL active listings (not just last 30 days)
     // Same images = Same property = Duplicate listing
@@ -426,13 +438,15 @@ export class DuplicateDetectionService {
 
     const duplicates = await query.getMany();
 
-    console.log(`🔍 Found ${duplicates.length} media records with matching hashes (excluding listing ${excludeListingId || 'none'})`);
+    console.log(
+      `🔍 Found ${duplicates.length} media records with matching hashes (excluding listing ${excludeListingId || 'none'})`,
+    );
 
     const duplicateHashes = duplicates.map((m) => m.imageHash).filter((h) => h) as string[];
     console.log(`🔍 Unique duplicate hashes: ${duplicateHashes.length}`);
 
     // If same phone number, get the listings that use these images
-    let duplicateListings: any[] = [];
+    let duplicateListings: Listing[] = [];
     if (phoneNumber && duplicates.length > 0) {
       const normalizedPhone = phoneNumber.replace(/\D/g, '');
       console.log(`🔍 Normalized phone: ${normalizedPhone}`);
@@ -452,14 +466,18 @@ export class DuplicateDetectionService {
 
         // Exclude current listing if provided
         if (excludeListingId) {
-          listingQuery = listingQuery.andWhere('listing.id != :excludeListingId', { excludeListingId });
+          listingQuery = listingQuery.andWhere('listing.id != :excludeListingId', {
+            excludeListingId,
+          });
         }
 
         duplicateListings = await listingQuery.getMany();
 
-        console.log(`🔍 Found ${duplicateListings.length} listings with same phone and duplicate images (excluding ${excludeListingId || 'none'})`);
+        console.log(
+          `🔍 Found ${duplicateListings.length} listings with same phone and duplicate images (excluding ${excludeListingId || 'none'})`,
+        );
         duplicateListings.forEach((listing) => {
-          const listingPhone = (listing.propertyDetails as any)?.contactPhone;
+          const listingPhone = (listing.propertyDetails as { contactPhone?: string } | null)?.contactPhone;
           console.log(`  - Listing ${listing.id}: phone=${listingPhone}, status=${listing.status}`);
         });
       }
@@ -476,17 +494,25 @@ export class DuplicateDetectionService {
 
       // Exclude current listing if provided
       if (excludeListingId) {
-        listingQuery = listingQuery.andWhere('listing.id != :excludeListingId', { excludeListingId });
+        listingQuery = listingQuery.andWhere('listing.id != :excludeListingId', {
+          excludeListingId,
+        });
       }
 
       duplicateListings = await listingQuery.getMany();
-      console.log(`🔍 Found ${duplicateListings.length} listings with duplicate images (no phone filter, excluding ${excludeListingId || 'none'})`);
-      
+      console.log(
+        `🔍 Found ${duplicateListings.length} listings with duplicate images (no phone filter, excluding ${excludeListingId || 'none'})`,
+      );
+
       // If phone number was provided but no matches found, log warning
       // This might indicate phone number format mismatch or missing hashes in existing listings
       if (phoneNumber && duplicateListings.length === 0 && duplicates.length > 0) {
-        console.warn(`⚠️ Found ${duplicates.length} duplicate image hashes but no matching listings with phone ${phoneNumber}`);
-        console.warn(`⚠️ This might indicate existing listing images don't have hashes yet. Listing IDs with duplicate images: ${listingIds.join(', ')}`);
+        console.warn(
+          `⚠️ Found ${duplicates.length} duplicate image hashes but no matching listings with phone ${phoneNumber}`,
+        );
+        console.warn(
+          `⚠️ This might indicate existing listing images don't have hashes yet. Listing IDs with duplicate images: ${listingIds.join(', ')}`,
+        );
       }
     }
 
@@ -496,7 +522,9 @@ export class DuplicateDetectionService {
       duplicateListings,
     };
 
-    console.log(`🔍 checkDuplicateImages result: hasDuplicates=${result.hasDuplicates}, duplicateListings=${result.duplicateListings?.length || 0}`);
+    console.log(
+      `🔍 checkDuplicateImages result: hasDuplicates=${result.hasDuplicates}, duplicateListings=${result.duplicateListings?.length || 0}`,
+    );
 
     return result;
   }

@@ -3,7 +3,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { FavoritesService } from './favorites.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Customer } from '@apartments/database';
+import { Customer, Favorite } from '@apartments/database';
 import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('favorites')
@@ -18,7 +18,7 @@ export class FavoritesController {
   async addFavorite(
     @CurrentUser() user: Customer,
     @Param('listingId') listingId: string,
-  ): Promise<{ message: string; favorite: any }> {
+  ): Promise<{ message: string; favorite: Favorite }> {
     const favorite = await this.favoritesService.addFavorite(user.id, listingId);
     return {
       message: 'Listing added to favorites',
@@ -44,7 +44,7 @@ export class FavoritesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get user favorite listings' })
-  async getUserFavorites(@CurrentUser() user: Customer): Promise<any[]> {
+  async getUserFavorites(@CurrentUser() user: Customer): Promise<import('@apartments/database').Listing[]> {
     return await this.favoritesService.getUserFavorites(user.id);
   }
 

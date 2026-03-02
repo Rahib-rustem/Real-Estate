@@ -13,6 +13,7 @@ import {
 import { TransactionStatus } from '@apartments/shared';
 import Stripe from 'stripe';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 @Injectable()
 export class TransactionsAdminService {
   private stripe: Stripe | null = null;
@@ -128,7 +129,9 @@ export class TransactionsAdminService {
     );
 
     const averageTransactionValue =
-      transactions.length > 0 ? totalRevenue / transactions.filter((t) => t.status === TransactionStatus.COMPLETED).length : 0;
+      transactions.length > 0
+        ? totalRevenue / transactions.filter((t) => t.status === TransactionStatus.COMPLETED).length
+        : 0;
 
     return {
       totalTransactions: transactions.length,
@@ -139,7 +142,11 @@ export class TransactionsAdminService {
       statusBreakdown,
       successRate:
         transactions.length > 0
-          ? ((transactions.filter((t) => t.status === TransactionStatus.COMPLETED).length / transactions.length) * 100).toFixed(2)
+          ? (
+              (transactions.filter((t) => t.status === TransactionStatus.COMPLETED).length /
+                transactions.length) *
+              100
+            ).toFixed(2)
           : 0,
     };
   }
@@ -188,7 +195,10 @@ export class TransactionsAdminService {
       }
 
       // Allow refund on completed transactions or already partially refunded
-      if (transaction.status !== TransactionStatus.COMPLETED && transaction.status !== TransactionStatus.REFUNDED) {
+      if (
+        transaction.status !== TransactionStatus.COMPLETED &&
+        transaction.status !== TransactionStatus.REFUNDED
+      ) {
         throw new BadRequestException('Can only refund completed transactions');
       }
 
@@ -212,7 +222,9 @@ export class TransactionsAdminService {
       // Check if there's a pending refund
       const pendingRefund = existingRefunds.find((r) => r.status === RefundStatus.PROCESSING);
       if (pendingRefund) {
-        throw new BadRequestException('Transaction has a pending refund. Please wait for it to complete.');
+        throw new BadRequestException(
+          'Transaction has a pending refund. Please wait for it to complete.',
+        );
       }
 
       // Create refund record
@@ -229,7 +241,9 @@ export class TransactionsAdminService {
 
       try {
         if (!this.stripe) {
-          throw new Error('Stripe is not configured. Please set STRIPE_SECRET_KEY environment variable.');
+          throw new Error(
+            'Stripe is not configured. Please set STRIPE_SECRET_KEY environment variable.',
+          );
         }
 
         // Process Stripe refund
@@ -249,13 +263,15 @@ export class TransactionsAdminService {
         await manager.save(transaction);
 
         return refund;
-      } catch (error: any) {
+      } catch (error: unknown) {
         // Update refund status to failed
         refund.status = RefundStatus.FAILED;
-        refund.failureReason = error.message || 'Unknown error';
+        refund.failureReason = getErrorMessage(error) || 'Unknown error';
         await manager.save(refund);
 
-        throw new BadRequestException(`Refund failed: ${error.message || 'Unknown error'}`);
+        throw new BadRequestException(
+          `Refund failed: ${getErrorMessage(error) || 'Unknown error'}`,
+        );
       }
     });
   }

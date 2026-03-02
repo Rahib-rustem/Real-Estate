@@ -1,13 +1,4 @@
-import {
-  Controller,
-  Get,
-  Put,
-  Delete,
-  Param,
-  Query,
-  UseGuards,
-  Body,
-} from '@nestjs/common';
+import { Controller, Get, Put, Delete, Param, Query, UseGuards, Body } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
@@ -16,14 +7,13 @@ import { AdminUser } from '@apartments/database';
 import { AdminNotificationService } from '../../notifications/admin-notification.service';
 import { NotificationCategory } from '@apartments/database';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 @ApiTags('admin')
 @Controller('admin/notifications')
 @UseGuards(JwtAuthGuard, AdminGuard)
 @ApiBearerAuth()
 export class NotificationsAdminController {
-  constructor(
-    private readonly notificationService: AdminNotificationService,
-  ) {}
+  constructor(private readonly notificationService: AdminNotificationService) {}
 
   @Get()
   @ApiOperation({ summary: 'Get admin notifications' })
@@ -42,7 +32,9 @@ export class NotificationsAdminController {
         category,
       });
 
-      console.log(`📬 Fetched ${result.notifications.length} notifications for admin ${user.id} (total: ${result.total})`);
+      console.log(
+        `📬 Fetched ${result.notifications.length} notifications for admin ${user.id} (total: ${result.total})`,
+      );
 
       return {
         notifications: result.notifications.map((n) => ({
@@ -58,7 +50,7 @@ export class NotificationsAdminController {
         })),
         total: result.total,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error getting notifications:', error);
       throw error;
     }
@@ -73,10 +65,7 @@ export class NotificationsAdminController {
 
   @Put(':id/read')
   @ApiOperation({ summary: 'Mark notification as read' })
-  async markAsRead(
-    @CurrentUser() user: AdminUser,
-    @Param('id') id: string,
-  ) {
+  async markAsRead(@CurrentUser() user: AdminUser, @Param('id') id: string) {
     const notification = await this.notificationService.markAsRead(id, user.id);
     return {
       id: notification.id,
@@ -94,12 +83,8 @@ export class NotificationsAdminController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete notification' })
-  async deleteNotification(
-    @CurrentUser() user: AdminUser,
-    @Param('id') id: string,
-  ) {
+  async deleteNotification(@CurrentUser() user: AdminUser, @Param('id') id: string) {
     await this.notificationService.deleteNotification(id, user.id);
     return { success: true };
   }
 }
-

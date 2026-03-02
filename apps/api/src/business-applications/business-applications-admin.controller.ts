@@ -19,15 +19,14 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
 import { BusinessApplicationStatus, EntityStatus } from '@apartments/database';
+import { ApproveBusinessApplicationDto, LinkEntityDto, UpdateEntityStatusDto } from '../admin/dto';
 
 @ApiTags('admin/business-applications')
 @Controller('admin/business-applications')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
 @ApiBearerAuth()
 export class BusinessApplicationsAdminController {
-  constructor(
-    private readonly businessApplicationsService: BusinessApplicationsService,
-  ) {}
+  constructor(private readonly businessApplicationsService: BusinessApplicationsService) {}
 
   @Get()
   @RequirePermission('business_applications.read')
@@ -60,54 +59,49 @@ export class BusinessApplicationsAdminController {
   @Patch(':id/approve')
   @RequirePermission('business_applications.manage')
   @ApiOperation({ summary: 'Approve a business application' })
-  async approve(
-    @Param('id') id: string,
-    @Body() body: { adminNotes?: string },
-  ) {
+  async approve(@Param('id') id: string, @Body() body: ApproveBusinessApplicationDto) {
     return this.businessApplicationsService.approve(id, body.adminNotes);
   }
 
   @Patch(':id/reject')
   @RequirePermission('business_applications.manage')
   @ApiOperation({ summary: 'Reject a business application (reason required)' })
-  async reject(
-    @Param('id') id: string,
-    @Body() dto: RejectBusinessApplicationDto,
-  ) {
+  async reject(@Param('id') id: string, @Body() dto: RejectBusinessApplicationDto) {
     return this.businessApplicationsService.reject(id, dto.rejectReason);
   }
 
   @Patch(':id/note')
   @RequirePermission('business_applications.manage')
   @ApiOperation({ summary: 'Send independent note to applicant (before approve/reject)' })
-  async sendNote(
-    @Param('id') id: string,
-    @Body() dto: SendNoteToApplicantDto,
-  ) {
+  async sendNote(@Param('id') id: string, @Body() dto: SendNoteToApplicantDto) {
     return this.businessApplicationsService.sendNote(id, dto.note);
   }
 
   @Post(':id/link-entity')
   @RequirePermission('business_applications.manage')
   @ApiOperation({ summary: 'Link a business application to an existing entity' })
-  async linkToEntity(
-    @Param('id') id: string,
-    @Body() body: { entityId: string },
-  ) {
+  async linkToEntity(@Param('id') id: string, @Body() body: LinkEntityDto) {
     return this.businessApplicationsService.linkToEntity(id, body.entityId);
   }
 
   @Patch('entity/:entityType/:entityId/status')
   @RequirePermission('business_applications.manage')
-  @ApiOperation({ summary: 'Set entity status (draft, pending_review, active, inactive, suspended)' })
+  @ApiOperation({
+    summary: 'Set entity status (draft, pending_review, active, inactive, suspended)',
+  })
   async setEntityStatus(
     @Param('entityType') entityType: 'agency' | 'residential_complex',
     @Param('entityId') entityId: string,
-    @Body() body: { status: EntityStatus },
-    @Request() req: any,
+    @Body() body: UpdateEntityStatusDto,
+    @Request() req: import('express').Request & { user?: { id: string }; admin?: { id: string } },
   ) {
     const adminId = req.user?.id || req.admin?.id;
-    await this.businessApplicationsService.setEntityStatus(entityType, entityId, body.status, adminId);
+    await this.businessApplicationsService.setEntityStatus(
+      entityType,
+      entityId,
+      body.status,
+      adminId,
+    );
     return { success: true, status: body.status };
   }
 }

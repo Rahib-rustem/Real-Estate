@@ -1,4 +1,11 @@
-import { Injectable, NotFoundException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThan, Between, IsNull } from 'typeorm';
 import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, ValidateIf } from 'class-validator';
@@ -17,12 +24,15 @@ import {
   AuditModule as AuditModuleEnum,
   AuditAction,
   ActorType,
+  CustomerNotificationType,
+  CustomerNotificationCategory,
 } from '@apartments/database';
 import { Cron } from '@nestjs/schedule';
 import { UserPackageService } from '../packages/user-package.service';
 import { NotificationService } from '../notifications/notification.service';
 import { CustomerNotificationService } from '../notifications/customer-notification.service';
 import { AuditLogService } from '../audit/audit-log.service';
+import { getErrorMessage } from '../common/types/errors.types';
 
 /** Statuses returned by my-applications; rejected are excluded. */
 const VISIBLE_TO_USER_STATUSES: BusinessApplicationStatus[] = [
@@ -124,7 +134,11 @@ export class BusinessApplicationsService {
 
     const application = this.businessApplicationRepository.create({
       ...dto,
-      companyName: dto.companyName?.trim() || (dto.serviceType === BusinessServiceType.INDIVIDUAL_AGENT ? 'Fərdi agent' : dto.companyName),
+      companyName:
+        dto.companyName?.trim() ||
+        (dto.serviceType === BusinessServiceType.INDIVIDUAL_AGENT
+          ? 'Fərdi agent'
+          : dto.companyName),
       userId,
       status: BusinessApplicationStatus.PENDING,
     });
@@ -133,7 +147,10 @@ export class BusinessApplicationsService {
 
     // Send notification to user about submission
     if (userId) {
-      const displayName = dto.serviceType === BusinessServiceType.INDIVIDUAL_AGENT ? 'Fərdi agent' : (dto.companyName?.trim() || 'Biznes');
+      const displayName =
+        dto.serviceType === BusinessServiceType.INDIVIDUAL_AGENT
+          ? 'Fərdi agent'
+          : dto.companyName?.trim() || 'Biznes';
       await this.customerNotificationService.notifyBusinessRequestSubmitted(userId, displayName);
     }
 
@@ -142,9 +159,12 @@ export class BusinessApplicationsService {
 
   private async getTrialConfig(): Promise<TrialConfig> {
     const settings = await this.adminSettingsRepository.findOne({ where: {} });
-    const business = (settings as any)?.business || {};
+    const business = (settings as { business?: Record<string, unknown> })?.business || {};
     return {
-      enabled: typeof business.trialEnabled === 'boolean' ? business.trialEnabled : DEFAULT_TRIAL_CONFIG.enabled,
+      enabled:
+        typeof business.trialEnabled === 'boolean'
+          ? business.trialEnabled
+          : DEFAULT_TRIAL_CONFIG.enabled,
       durationDays: Number.isFinite(Number(business.trialDurationDays))
         ? Number(business.trialDurationDays)
         : DEFAULT_TRIAL_CONFIG.durationDays,
@@ -157,7 +177,10 @@ export class BusinessApplicationsService {
     };
   }
 
-  async ensureTrialOnPublish(entityType: 'agency' | 'residential_complex', entityId: string): Promise<{
+  async ensureTrialOnPublish(
+    entityType: 'agency' | 'residential_complex',
+    entityId: string,
+  ): Promise<{
     trialEnabled: boolean;
     trialActive: boolean;
     trialExpired: boolean;
@@ -212,8 +235,10 @@ export class BusinessApplicationsService {
             );
           }
         }
-      } catch (error: any) {
-        this.logger.warn(`Failed to send trial started email for agency ${entityId}: ${error.message}`);
+      } catch (error: unknown) {
+        this.logger.warn(
+          `Failed to send trial started email for agency ${entityId}: ${getErrorMessage(error)}`,
+        );
       }
 
       return {
@@ -266,8 +291,10 @@ export class BusinessApplicationsService {
           );
         }
       }
-    } catch (error: any) {
-      this.logger.warn(`Failed to send trial started email for complex ${entityId}: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Failed to send trial started email for complex ${entityId}: ${getErrorMessage(error)}`,
+      );
     }
 
     return {
@@ -281,7 +308,7 @@ export class BusinessApplicationsService {
   }
 
   async findAll(status?: BusinessApplicationStatus): Promise<BusinessApplication[]> {
-    const where: any = {};
+    const where: { status?: BusinessApplicationStatus } = {};
     if (status) {
       where.status = status;
     }
@@ -321,11 +348,17 @@ export class BusinessApplicationsService {
       const stack = err instanceof Error ? err.stack : undefined;
       this.logger.error(`Error in findByUserId: ${message}`, stack);
 
-      if (typeof message === 'string' && message.includes('relation') && message.includes('does not exist')) {
+      if (
+        typeof message === 'string' &&
+        message.includes('relation') &&
+        message.includes('does not exist')
+      ) {
         const tableName = message.match(/relation "([^"]+)"/)?.[1] ?? 'unknown';
-        this.logger.error(`Table '${tableName}' does not exist. Database may need migrations or API server restart.`);
+        this.logger.error(
+          `Table '${tableName}' does not exist. Database may need migrations or API server restart.`,
+        );
         throw new BadRequestException(
-          `Business applications table does not exist (missing: ${tableName}). Please run database migrations: npm run db:migrate. If migrations already ran, restart the API server.`
+          `Business applications table does not exist (missing: ${tableName}). Please run database migrations: npm run db:migrate. If migrations already ran, restart the API server.`,
         );
       }
 
@@ -375,7 +408,9 @@ export class BusinessApplicationsService {
           // Link the application to the created entity
           application.entityId = savedAgency.id;
 
-          this.logger.log(`Created Agency "${savedAgency.name}" (${savedAgency.id}) for user ${application.userId} and linked to application ${application.id}`);
+          this.logger.log(
+            `Created Agency "${savedAgency.name}" (${savedAgency.id}) for user ${application.userId} and linked to application ${application.id}`,
+          );
         } else if (application.serviceType === BusinessServiceType.RESIDENTIAL_COMPLEX) {
           customer.userType = 'agent';
           await this.customerRepository.save(customer);
@@ -392,13 +427,17 @@ export class BusinessApplicationsService {
           // Link the application to the created entity
           application.entityId = savedComplex.id;
 
-          this.logger.log(`Created ResidentialComplex "${savedComplex.name}" (${savedComplex.id}) for user ${application.userId} and linked to application ${application.id}`);
+          this.logger.log(
+            `Created ResidentialComplex "${savedComplex.name}" (${savedComplex.id}) for user ${application.userId} and linked to application ${application.id}`,
+          );
         } else if (application.serviceType === BusinessServiceType.INDIVIDUAL_AGENT) {
           // Fərdi agent: no agency, no brand page, no service balance
           customer.userType = 'agent';
           await this.customerRepository.save(customer);
           application.entityId = application.userId; // Link to user (no separate entity)
-          this.logger.log(`Approved Fərdi agent for user ${application.userId} (application ${application.id})`);
+          this.logger.log(
+            `Approved Fərdi agent for user ${application.userId} (application ${application.id})`,
+          );
         }
       }
     }
@@ -412,7 +451,10 @@ export class BusinessApplicationsService {
         : application.serviceType === BusinessServiceType.RESIDENTIAL_COMPLEX
           ? 'residential_complex'
           : 'individual_agent';
-    await this.notificationService.sendBusinessApplicationApprovedNotification(savedApplication, entityType);
+    await this.notificationService.sendBusinessApplicationApprovedNotification(
+      savedApplication,
+      entityType,
+    );
 
     // Send in-app notification
     if (application.userId) {
@@ -445,7 +487,10 @@ export class BusinessApplicationsService {
     const savedApplication = await this.businessApplicationRepository.save(application);
 
     // Send notifications to applicant
-    await this.notificationService.sendBusinessApplicationRejectedNotification(savedApplication, rejectReason);
+    await this.notificationService.sendBusinessApplicationRejectedNotification(
+      savedApplication,
+      rejectReason,
+    );
 
     // Send in-app notification
     if (application.userId) {
@@ -492,10 +537,15 @@ export class BusinessApplicationsService {
     return this.agencyRepository.findOneBy({ id: agencyId });
   }
 
-  async updateComplex(complexId: string, dto: Partial<ResidentialComplex>): Promise<ResidentialComplex> {
+  async updateComplex(
+    complexId: string,
+    dto: Partial<Omit<ResidentialComplex, 'financing'>> & {
+      financing?: Partial<ResidentialComplex['financing']>;
+    },
+  ): Promise<ResidentialComplex> {
     // Don't allow changing ownerId or status via this method
     delete dto.ownerId;
-    delete (dto as any).status;
+    delete (dto as Record<string, unknown>).status;
     await this.residentialComplexRepository.update(complexId, dto);
     return this.residentialComplexRepository.findOneBy({ id: complexId });
   }
@@ -546,8 +596,13 @@ export class BusinessApplicationsService {
   async linkToEntity(applicationId: string, entityId: string): Promise<BusinessApplication> {
     const application = await this.findOne(applicationId);
 
-    if (application.status !== BusinessApplicationStatus.PENDING && application.status !== BusinessApplicationStatus.APPROVED) {
-      throw new BadRequestException('Yalnız gözləmədə və ya təsdiqlənmiş müraciət birləşdirilə bilər');
+    if (
+      application.status !== BusinessApplicationStatus.PENDING &&
+      application.status !== BusinessApplicationStatus.APPROVED
+    ) {
+      throw new BadRequestException(
+        'Yalnız gözləmədə və ya təsdiqlənmiş müraciət birləşdirilə bilər',
+      );
     }
 
     if (application.serviceType === BusinessServiceType.INDIVIDUAL_AGENT) {
@@ -608,7 +663,8 @@ export class BusinessApplicationsService {
 
     // Notify user that entity is ready for review
     if (application.userId) {
-      const entityType = application.serviceType === BusinessServiceType.AGENCY ? 'agency' : 'residential_complex';
+      const entityType =
+        application.serviceType === BusinessServiceType.AGENCY ? 'agency' : 'residential_complex';
       await this.customerNotificationService.notifyEntityReadyForReview(
         application.userId,
         application.companyName,
@@ -656,9 +712,13 @@ export class BusinessApplicationsService {
 
     // Log to audit if admin ID is provided
     if (adminId) {
-      const action = status === EntityStatus.ACTIVE ? AuditAction.PUBLISHED : AuditAction.UNPUBLISHED;
+      const action =
+        status === EntityStatus.ACTIVE ? AuditAction.PUBLISHED : AuditAction.UNPUBLISHED;
       await this.auditLogService.log({
-        module: entityType === 'agency' ? AuditModuleEnum.AGENCIES : AuditModuleEnum.RESIDENTIAL_COMPLEXES,
+        module:
+          entityType === 'agency'
+            ? AuditModuleEnum.AGENCIES
+            : AuditModuleEnum.RESIDENTIAL_COMPLEXES,
         actorType: ActorType.ADMIN,
         actorId: adminId,
         action: action,
@@ -699,7 +759,10 @@ export class BusinessApplicationsService {
         throw new NotFoundException('Agentlik tapılmadı');
       }
 
-      if (agency.entityStatus !== EntityStatus.PENDING_REVIEW && agency.entityStatus !== EntityStatus.INACTIVE) {
+      if (
+        agency.entityStatus !== EntityStatus.PENDING_REVIEW &&
+        agency.entityStatus !== EntityStatus.INACTIVE
+      ) {
         throw new BadRequestException('Bu agentlik dərc edilə bilməz');
       }
 
@@ -715,7 +778,10 @@ export class BusinessApplicationsService {
         throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
       }
 
-      if (complex.entityStatus !== EntityStatus.PENDING_REVIEW && complex.entityStatus !== EntityStatus.INACTIVE) {
+      if (
+        complex.entityStatus !== EntityStatus.PENDING_REVIEW &&
+        complex.entityStatus !== EntityStatus.INACTIVE
+      ) {
         throw new BadRequestException('Bu kompleks dərc edilə bilməz');
       }
 
@@ -727,7 +793,8 @@ export class BusinessApplicationsService {
 
     // Log to audit
     await this.auditLogService.log({
-      module: entityType === 'agency' ? AuditModuleEnum.AGENCIES : AuditModuleEnum.RESIDENTIAL_COMPLEXES,
+      module:
+        entityType === 'agency' ? AuditModuleEnum.AGENCIES : AuditModuleEnum.RESIDENTIAL_COMPLEXES,
       actorType: ActorType.CUSTOMER,
       actorId: userId,
       action: AuditAction.PUBLISHED,
@@ -745,8 +812,8 @@ export class BusinessApplicationsService {
     if (userId) {
       await this.customerNotificationService.create({
         customerId: userId,
-        type: 'entity_published' as any,
-        category: 'business' as any,
+        type: CustomerNotificationType.ENTITY_PUBLISHED,
+        category: CustomerNotificationCategory.BUSINESS,
         titleAz: 'Səhifəniz dərc olundu',
         messageAz: `${entityType === 'agency' ? 'Agentlik' : 'Yaşayış kompleksi'} səhifəniz uğurla dərc olundu və indi saytda görünür.`,
         link: '/cabinet?tab=business',
@@ -798,7 +865,8 @@ export class BusinessApplicationsService {
 
     // Log to audit
     await this.auditLogService.log({
-      module: entityType === 'agency' ? AuditModuleEnum.AGENCIES : AuditModuleEnum.RESIDENTIAL_COMPLEXES,
+      module:
+        entityType === 'agency' ? AuditModuleEnum.AGENCIES : AuditModuleEnum.RESIDENTIAL_COMPLEXES,
       actorType: ActorType.CUSTOMER,
       actorId: userId,
       action: AuditAction.UNPUBLISHED,
@@ -842,7 +910,9 @@ export class BusinessApplicationsService {
         trialIsActive: false,
         trialGracePeriodEndAt: gracePeriodEnd,
       });
-      this.logger.log(`Agency ${agency.id} trial expired, grace period until ${gracePeriodEnd.toISOString()}`);
+      this.logger.log(
+        `Agency ${agency.id} trial expired, grace period until ${gracePeriodEnd.toISOString()}`,
+      );
 
       // Send trial expired email
       try {
@@ -857,8 +927,10 @@ export class BusinessApplicationsService {
             );
           }
         }
-      } catch (error: any) {
-        this.logger.warn(`Failed to send trial expired email for agency ${agency.id}: ${error.message}`);
+      } catch (error: unknown) {
+        this.logger.warn(
+          `Failed to send trial expired email for agency ${agency.id}: ${getErrorMessage(error)}`,
+        );
       }
     }
 
@@ -878,12 +950,16 @@ export class BusinessApplicationsService {
         trialIsActive: false,
         trialGracePeriodEndAt: gracePeriodEnd,
       });
-      this.logger.log(`ResidentialComplex ${complex.id} trial expired, grace period until ${gracePeriodEnd.toISOString()}`);
+      this.logger.log(
+        `ResidentialComplex ${complex.id} trial expired, grace period until ${gracePeriodEnd.toISOString()}`,
+      );
 
       // Send trial expired email
       try {
         if (complex.ownerId) {
-          const customer = await this.customerRepository.findOne({ where: { id: complex.ownerId } });
+          const customer = await this.customerRepository.findOne({
+            where: { id: complex.ownerId },
+          });
           if (customer?.profileData?.email) {
             await this.notificationService.sendTrialExpiredNotification(
               customer.profileData.email,
@@ -893,8 +969,10 @@ export class BusinessApplicationsService {
             );
           }
         }
-      } catch (error: any) {
-        this.logger.warn(`Failed to send trial expired email for complex ${complex.id}: ${error.message}`);
+      } catch (error: unknown) {
+        this.logger.warn(
+          `Failed to send trial expired email for complex ${complex.id}: ${getErrorMessage(error)}`,
+        );
       }
     }
 
@@ -957,7 +1035,9 @@ export class BusinessApplicationsService {
           entityStatus: EntityStatus.INACTIVE,
           trialGracePeriodEndAt: undefined,
         });
-        this.logger.log(`ResidentialComplex ${complex.id} unpublished after trial grace period ended`);
+        this.logger.log(
+          `ResidentialComplex ${complex.id} unpublished after trial grace period ended`,
+        );
       } else {
         await this.residentialComplexRepository.update(complex.id, {
           trialGracePeriodEndAt: undefined,
@@ -1007,9 +1087,13 @@ export class BusinessApplicationsService {
             agency.trialListingUsed ?? 0,
             agency.trialListingQuota ?? 0,
           );
-          this.logger.log(`Sent trial expiry notification for agency ${agency.id} (${daysRemaining} days remaining)`);
-        } catch (error: any) {
-          this.logger.error(`Error sending trial expiry notification for agency ${agency.id}: ${error.message}`);
+          this.logger.log(
+            `Sent trial expiry notification for agency ${agency.id} (${daysRemaining} days remaining)`,
+          );
+        } catch (error: unknown) {
+          this.logger.error(
+            `Error sending trial expiry notification for agency ${agency.id}: ${getErrorMessage(error)}`,
+          );
         }
       }
 
@@ -1025,7 +1109,9 @@ export class BusinessApplicationsService {
       for (const complex of complexes) {
         try {
           if (!complex.ownerId) continue;
-          const customer = await this.customerRepository.findOne({ where: { id: complex.ownerId } });
+          const customer = await this.customerRepository.findOne({
+            where: { id: complex.ownerId },
+          });
           const email = customer?.profileData?.email;
           if (!email) continue;
 
@@ -1038,9 +1124,13 @@ export class BusinessApplicationsService {
             complex.trialListingUsed ?? 0,
             complex.trialListingQuota ?? 0,
           );
-          this.logger.log(`Sent trial expiry notification for complex ${complex.id} (${daysRemaining} days remaining)`);
-        } catch (error: any) {
-          this.logger.error(`Error sending trial expiry notification for complex ${complex.id}: ${error.message}`);
+          this.logger.log(
+            `Sent trial expiry notification for complex ${complex.id} (${daysRemaining} days remaining)`,
+          );
+        } catch (error: unknown) {
+          this.logger.error(
+            `Error sending trial expiry notification for complex ${complex.id}: ${getErrorMessage(error)}`,
+          );
         }
       }
     }
@@ -1073,7 +1163,7 @@ export class BusinessApplicationsService {
       actorType: string;
       actorName: string;
       createdAt: Date;
-      changes?: any;
+      changes?: Record<string, unknown>;
     }>;
     total: number;
   }> {
@@ -1090,7 +1180,7 @@ export class BusinessApplicationsService {
       actorType: string;
       actorName: string;
       createdAt: Date;
-      changes?: any;
+      changes?: Record<string, unknown>;
     }> = [];
 
     if (agency) {
@@ -1098,7 +1188,11 @@ export class BusinessApplicationsService {
       allEvents.push(...events);
     }
     if (complex) {
-      const { events } = await this.getEntityStatusHistory('residential_complex', complex.id, limit);
+      const { events } = await this.getEntityStatusHistory(
+        'residential_complex',
+        complex.id,
+        limit,
+      );
       allEvents.push(...events);
     }
 
@@ -1125,7 +1219,7 @@ export class BusinessApplicationsService {
       actorType: string;
       actorName: string;
       createdAt: Date;
-      changes?: any;
+      changes?: Record<string, unknown>;
     }>;
     total: number;
   }> {

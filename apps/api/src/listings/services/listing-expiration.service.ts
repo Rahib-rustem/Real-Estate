@@ -9,6 +9,7 @@ import { AdminNotificationService } from '../../notifications/admin-notification
 import { NotificationGateway } from '../../notifications/notification.gateway';
 import { NotificationService } from '../../notifications/notification.service';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 @Injectable()
 export class ListingExpirationService {
   private readonly logger = new Logger(ListingExpirationService.name);
@@ -55,7 +56,9 @@ export class ListingExpirationService {
         // Send email notification to listing owner
         try {
           if (listing.ownerId) {
-            const customer = await this.customerRepository.findOne({ where: { id: listing.ownerId } });
+            const customer = await this.customerRepository.findOne({
+              where: { id: listing.ownerId },
+            });
             const email = customer?.profileData?.email;
             if (email) {
               await this.notificationService.sendListingExpiredNotification(
@@ -65,8 +68,10 @@ export class ListingExpirationService {
               );
             }
           }
-        } catch (error: any) {
-          this.logger.error(`Error sending listing expired email for ${listing.id}: ${error.message}`);
+        } catch (error: unknown) {
+          this.logger.error(
+            `Error sending listing expired email for ${listing.id}: ${getErrorMessage(error)}`,
+          );
         }
 
         // Create admin notification for expired listing
@@ -75,15 +80,21 @@ export class ListingExpirationService {
             listing.id,
             listing.title || 'Başlıqsız elan',
           );
-          
+
           // Broadcast notification via WebSocket
           try {
             await this.notificationGateway.broadcastNotification(notification);
-          } catch (wsError: any) {
-            this.logger.warn(`⚠️ WebSocket broadcast failed for expiration notification:`, wsError.message);
+          } catch (wsError: unknown) {
+            this.logger.warn(
+              `⚠️ WebSocket broadcast failed for expiration notification:`,
+              getErrorMessage(wsError),
+            );
           }
-        } catch (error: any) {
-          this.logger.error(`❌ Error creating expiration notification for listing ${listing.id}:`, error);
+        } catch (error: unknown) {
+          this.logger.error(
+            `❌ Error creating expiration notification for listing ${listing.id}:`,
+            error,
+          );
         }
       }
 
@@ -159,14 +170,17 @@ export class ListingExpirationService {
         renewedListing.title || 'Başlıqsız elan',
         requiresApproval,
       );
-      
+
       // Broadcast notification via WebSocket
       try {
         await this.notificationGateway.broadcastNotification(notification);
-      } catch (wsError: any) {
-        this.logger.warn(`⚠️ WebSocket broadcast failed for renewal notification:`, wsError.message);
+      } catch (wsError: unknown) {
+        this.logger.warn(
+          `⚠️ WebSocket broadcast failed for renewal notification:`,
+          getErrorMessage(wsError),
+        );
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error(`❌ Error creating renewal notification for listing ${listingId}:`, error);
     }
 

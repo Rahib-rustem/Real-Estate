@@ -9,6 +9,7 @@ import * as os from 'os';
 import { promisify } from 'util';
 import { exec } from 'child_process';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 const execPromise = promisify(exec);
 
 /**
@@ -137,8 +138,8 @@ export class EnhancedVideoModerationService {
           if (audioIssues.length > 0) {
             this.logger.warn(`⚠️ Audio issues detected: ${audioIssues.join(', ')}`);
           }
-        } catch (error: any) {
-          this.logger.warn(`Audio analysis failed: ${error.message}`);
+        } catch (error: unknown) {
+          this.logger.warn(`Audio analysis failed: ${getErrorMessage(error)}`);
         }
       }
 
@@ -175,12 +176,12 @@ export class EnhancedVideoModerationService {
           processingTimeMs: Date.now() - startTime,
         },
       };
-    } catch (error: any) {
-      this.logger.error(`❌ Video moderation error: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`❌ Video moderation error: ${getErrorMessage(error)}`);
       // Fail open - allow video if moderation fails
       return {
         approved: true,
-        reason: `Moderasiya xətası: ${error.message}. Manual yoxlama tövsiyə olunur.`,
+        reason: `Moderasiya xətası: ${getErrorMessage(error)}. Manual yoxlama tövsiyə olunur.`,
         severity: 'SAFE',
         details: {
           duration: 0,
@@ -208,7 +209,7 @@ export class EnhancedVideoModerationService {
     return new Promise((resolve, reject) => {
       ffmpeg.ffprobe(videoPath, (err, metadata) => {
         if (err) {
-          reject(new Error(`FFprobe failed: ${err.message}`));
+          reject(new Error(`FFprobe failed: ${getErrorMessage(err)}`));
           return;
         }
         resolve(metadata.format.duration || 0);
@@ -245,11 +246,11 @@ export class EnhancedVideoModerationService {
               .sort()
               .map((f) => path.join(outputDir, f));
             resolve(framePaths);
-          } catch (error: any) {
-            reject(new Error(`Failed to read frames: ${error.message}`));
+          } catch (error: unknown) {
+            reject(new Error(`Failed to read frames: ${getErrorMessage(error)}`));
           }
         })
-        .on('error', (err) => reject(new Error(`Frame extraction failed: ${err.message}`)))
+        .on('error', (err) => reject(new Error(`Frame extraction failed: ${getErrorMessage(err)}`)))
         .run();
     });
   }
@@ -315,8 +316,8 @@ export class EnhancedVideoModerationService {
           severity: 'SAFE',
           source: maxUnsafeProb > this.WARNING_THRESHOLD ? 'cloud' : 'local',
         });
-      } catch (error: any) {
-        this.logger.warn(`Frame analysis failed at ${timestamp}s: ${error.message}`);
+      } catch (error: unknown) {
+        this.logger.warn(`Frame analysis failed at ${timestamp}s: ${getErrorMessage(error)}`);
         // Continue with other frames
         results.push({
           timestamp,
@@ -354,8 +355,8 @@ export class EnhancedVideoModerationService {
       if (hasLoudAudio) {
         this.logger.debug('Audio has significant content - manual review may be needed');
       }
-    } catch (error: any) {
-      this.logger.debug(`Audio analysis skipped: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.debug(`Audio analysis skipped: ${getErrorMessage(error)}`);
     }
 
     return issues;

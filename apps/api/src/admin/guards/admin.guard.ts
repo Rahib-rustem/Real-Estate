@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Admin } from '@apartments/database';
 
+
+import { getErrorMessage } from '../../common/types/errors.types';
 @Injectable()
 export class AdminGuard implements CanActivate {
   constructor(
@@ -30,7 +32,7 @@ export class AdminGuard implements CanActivate {
       }
 
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('AdminGuard error:', error);
       if (error instanceof ForbiddenException) {
         throw error;

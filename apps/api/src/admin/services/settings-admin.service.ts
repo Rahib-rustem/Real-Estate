@@ -68,7 +68,7 @@ export class SettingsAdminService {
     }
     const merged = this.settingsRepository.merge(existing, {
       ...payload,
-      business: payload.business ?? (existing as any).business,
+      business: payload.business ?? (existing as { business?: unknown }).business,
     });
     return this.settingsRepository.save(merged);
   }

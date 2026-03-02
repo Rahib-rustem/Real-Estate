@@ -271,7 +271,7 @@ export class PackagesService {
    * Get all available packages by type
    */
   async findAll(type?: PackageType): Promise<Package[]> {
-    const where: any = { isActive: true };
+    const where: { isActive: boolean; type?: PackageType } = { isActive: true };
     if (type) {
       where.type = type;
     }

@@ -1,9 +1,16 @@
-import { Injectable, CanActivate, ExecutionContext, ForbiddenException, SetMetadata } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  SetMetadata,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Admin, Role, Permission } from '@apartments/database';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 export const PERMISSION_KEY = 'permission';
 export const RequirePermission = (permission: string) => SetMetadata(PERMISSION_KEY, permission);
 
@@ -39,7 +46,7 @@ export class PermissionGuard implements CanActivate {
     if (!requiredPermission) {
       console.warn(
         `[SECURITY] PermissionGuard: No @RequirePermission decorator found on ${context.getClass().name}.${context.getHandler().name}. ` +
-        'Access DENIED by default. Add @RequirePermission decorator to explicitly grant access.',
+          'Access DENIED by default. Add @RequirePermission decorator to explicitly grant access.',
       );
       throw new ForbiddenException(
         'Access denied. This endpoint requires explicit permission configuration.',
@@ -89,7 +96,7 @@ export class PermissionGuard implements CanActivate {
       }
 
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('PermissionGuard error:', error);
       if (error instanceof ForbiddenException) {
         throw error;
@@ -98,4 +105,3 @@ export class PermissionGuard implements CanActivate {
     }
   }
 }
-

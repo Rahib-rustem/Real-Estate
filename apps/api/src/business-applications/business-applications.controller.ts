@@ -11,12 +11,17 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { BusinessApplicationsService, CreateBusinessApplicationDto } from './business-applications.service';
+import {
+  BusinessApplicationsService,
+  CreateBusinessApplicationDto,
+} from './business-applications.service';
+import { UpdateMyAgencyDto, UpdateMyComplexDto } from './dto/business-applications.dto';
 import { UserPackageService } from '../packages/user-package.service';
 import { BalanceService } from '../packages/balance.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer, PackageType } from '@apartments/database';
+import { getErrorMessage, hasErrorStatus } from '../common/types/errors.types';
 
 @ApiTags('business')
 @Controller('business')
@@ -33,10 +38,7 @@ export class BusinessApplicationsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Submit a business application' })
-  async apply(
-    @Body() dto: CreateBusinessApplicationDto,
-    @CurrentUser() customer: Customer,
-  ) {
+  async apply(@Body() dto: CreateBusinessApplicationDto, @CurrentUser() customer: Customer) {
     return this.businessApplicationsService.create(dto, customer.id);
   }
 
@@ -68,17 +70,7 @@ export class BusinessApplicationsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update current user agency profile' })
-  async updateMyAgency(
-    @CurrentUser() customer: Customer,
-    @Body() dto: {
-      name?: string;
-      description?: string;
-      logoUrl?: string;
-      bannerUrl?: string;
-      address?: string;
-      workingHours?: string;
-    },
-  ) {
+  async updateMyAgency(@CurrentUser() customer: Customer, @Body() dto: UpdateMyAgencyDto) {
     const agency = await this.businessApplicationsService.getMyAgency(customer.id);
     if (!agency) {
       throw new NotFoundException('Agentlik tapılmadı');
@@ -90,44 +82,7 @@ export class BusinessApplicationsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update current user residential complex profile' })
-  async updateMyComplex(
-    @CurrentUser() customer: Customer,
-    @Body() dto: {
-      name?: string;
-      description?: string;
-      descriptionAz?: string;
-      logoUrl?: string;
-      coverImageUrl?: string;
-      images?: string[];
-      developerName?: string;
-      developerDescriptionAz?: string;
-      city?: string;
-      district?: string;
-      address?: string;
-      lat?: number;
-      lng?: number;
-      totalBuildings?: number;
-      totalApartments?: number;
-      totalFloors?: number;
-      elevatorsPerBlock?: number;
-      apartmentsPerFloor?: string;
-      apartmentTypes?: any[];
-      finishType?: string;
-      completionYear?: number;
-      amenities?: string[];
-      features?: string[];
-      priceRangeMin?: number;
-      priceRangeMax?: number;
-      financing?: any;
-      contactEmail?: string;
-      contactPhone?: string;
-      mainOfficeAddress?: string;
-      salesOfficeAddress?: string;
-      workingHours?: string;
-      landmarkNearby?: string;
-      locationDescriptionAz?: string;
-    },
-  ) {
+  async updateMyComplex(@CurrentUser() customer: Customer, @Body() dto: UpdateMyComplexDto) {
     const complex = await this.businessApplicationsService.getMyComplex(customer.id);
     if (!complex) {
       throw new NotFoundException('Yaşayış kompleksi tapılmadı');
@@ -158,29 +113,29 @@ export class BusinessApplicationsController {
     );
     let canPublish = !!currentPackage || (serviceBalance && Number(serviceBalance.balance) > 0);
     if (!canPublish) {
-      const trial = await this.businessApplicationsService.ensureTrialOnPublish('agency', agency.id);
+      const trial = await this.businessApplicationsService.ensureTrialOnPublish(
+        'agency',
+        agency.id,
+      );
       if (trial.trialActive) {
         canPublish = true;
       } else if (trial.trialExpired) {
-        throw new BadRequestException('Sınaq müddəti bitib. Agentlik səhifəsini dərc etmək üçün paket alın');
+        throw new BadRequestException(
+          'Sınaq müddəti bitib. Agentlik səhifəsini dərc etmək üçün paket alın',
+        );
       }
     }
     if (!canPublish) {
-      throw new BadRequestException('Agentlik səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın');
+      throw new BadRequestException(
+        'Agentlik səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın',
+      );
     }
 
     // Set agency as active (published) using new flow
-    await this.businessApplicationsService.publishEntityByUser(
-      customer.id,
-      'agency',
-      agency.id,
-    );
+    await this.businessApplicationsService.publishEntityByUser(customer.id, 'agency', agency.id);
 
     // Activate pending packages for this agency
-    await this.userPackageService.activatePendingPackagesForEntity(
-      PackageType.AGENCY,
-      agency.id,
-    );
+    await this.userPackageService.activatePendingPackagesForEntity(PackageType.AGENCY, agency.id);
 
     return { message: 'Agentlik səhifəsi yayımlandı', agencyId: agency.id };
   }
@@ -208,15 +163,22 @@ export class BusinessApplicationsController {
     );
     let canPublish = !!currentPackage || (serviceBalance && Number(serviceBalance.balance) > 0);
     if (!canPublish) {
-      const trial = await this.businessApplicationsService.ensureTrialOnPublish('residential_complex', complex.id);
+      const trial = await this.businessApplicationsService.ensureTrialOnPublish(
+        'residential_complex',
+        complex.id,
+      );
       if (trial.trialActive) {
         canPublish = true;
       } else if (trial.trialExpired) {
-        throw new BadRequestException('Sınaq müddəti bitib. Kompleks səhifəsini dərc etmək üçün paket alın');
+        throw new BadRequestException(
+          'Sınaq müddəti bitib. Kompleks səhifəsini dərc etmək üçün paket alın',
+        );
       }
     }
     if (!canPublish) {
-      throw new BadRequestException('Kompleks səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın');
+      throw new BadRequestException(
+        'Kompleks səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın',
+      );
     }
 
     // Set complex as active (published) using new flow
@@ -245,11 +207,7 @@ export class BusinessApplicationsController {
       throw new NotFoundException('Agentlik tapılmadı');
     }
 
-    await this.businessApplicationsService.unpublishEntityByUser(
-      customer.id,
-      'agency',
-      agency.id,
-    );
+    await this.businessApplicationsService.unpublishEntityByUser(customer.id, 'agency', agency.id);
 
     return { message: 'Agentlik səhifəsi deaktiv edildi', agencyId: agency.id };
   }
@@ -280,24 +238,25 @@ export class BusinessApplicationsController {
   async getMyApplications(@CurrentUser() customer: Customer) {
     try {
       return await this.businessApplicationsService.findByUserId(customer.id);
-    } catch (err: any) {
-      this.logger.error(`Business applications error: ${err?.message}`, err?.stack);
-      
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err);
+      this.logger.error(`Business applications error: ${msg}`, err instanceof Error ? err.stack : undefined);
+
       // Check if it's a database table error (migration not run)
-      if (err?.message?.includes('relation') && err?.message?.includes('does not exist')) {
+      if (msg.includes('relation') && msg.includes('does not exist')) {
         throw new BadRequestException(
-          'Business applications table not found. Please run database migrations: npm run db:migrate'
+          'Business applications table not found. Please run database migrations: npm run db:migrate',
         );
       }
-      
+
       // Re-throw original error if it's already a NestJS exception
-      if (err?.status) {
+      if (hasErrorStatus(err)) {
         throw err;
       }
-      
+
       // Wrap other errors
       throw new BadRequestException(
-        `Failed to get business applications: ${err?.message || 'Unknown error'}`
+        `Failed to get business applications: ${msg}`,
       );
     }
   }
@@ -309,8 +268,11 @@ export class BusinessApplicationsController {
   async getMyEntityStatusHistory(@CurrentUser() customer: Customer) {
     try {
       return await this.businessApplicationsService.getMyEntityStatusHistory(customer.id);
-    } catch (err: any) {
-      this.logger.warn(`getMyEntityStatusHistory failed for user ${customer.id}:`, err?.message || err);
+    } catch (err: unknown) {
+      this.logger.warn(
+        `getMyEntityStatusHistory failed for user ${customer.id}:`,
+        getErrorMessage(err),
+      );
       return { events: [], total: 0 };
     }
   }
@@ -323,7 +285,11 @@ export class BusinessApplicationsController {
     const agency = await this.businessApplicationsService.getMyAgency(customer.id);
     const complex = await this.businessApplicationsService.getMyComplex(customer.id);
 
-    const entityType = agency ? PackageType.AGENCY : complex ? PackageType.RESIDENTIAL_COMPLEX : null;
+    const entityType = agency
+      ? PackageType.AGENCY
+      : complex
+        ? PackageType.RESIDENTIAL_COMPLEX
+        : null;
     const entityId = agency?.id || complex?.id || null;
 
     let currentPackage = null;
@@ -332,8 +298,16 @@ export class BusinessApplicationsController {
 
     if (entityType && entityId) {
       // Get current package (active OR pending) so users can see their purchased package immediately
-      currentPackage = await this.userPackageService.getCurrentPackage(customer.id, entityType, entityId);
-      serviceBalance = await this.balanceService.getOrCreateServiceBalance(customer.id, entityType, entityId);
+      currentPackage = await this.userPackageService.getCurrentPackage(
+        customer.id,
+        entityType,
+        entityId,
+      );
+      serviceBalance = await this.balanceService.getOrCreateServiceBalance(
+        customer.id,
+        entityType,
+        entityId,
+      );
 
       if (entityType === PackageType.AGENCY) {
         listingBalance = await this.balanceService.getOrCreateListingBalance(entityId);
@@ -342,10 +316,22 @@ export class BusinessApplicationsController {
 
     return {
       entity: agency
-        ? { type: 'agency', id: agency.id, name: agency.name, isActive: agency.isActive, entityStatus: (agency as any).entityStatus || 'active' }
+        ? {
+            type: 'agency',
+            id: agency.id,
+            name: agency.name,
+            isActive: agency.isActive,
+            entityStatus: (agency as { entityStatus?: string }).entityStatus || 'active',
+          }
         : complex
-        ? { type: 'residential_complex', id: complex.id, name: complex.name, status: complex.status, entityStatus: (complex as any).entityStatus || 'active' }
-        : null,
+          ? {
+              type: 'residential_complex',
+              id: complex.id,
+              name: complex.name,
+              status: complex.status,
+              entityStatus: (complex as { entityStatus?: string }).entityStatus || 'active',
+            }
+          : null,
       package: currentPackage
         ? {
             id: currentPackage.id,
@@ -355,9 +341,20 @@ export class BusinessApplicationsController {
             startDate: currentPackage.startDate,
             endDate: currentPackage.endDate,
             status: currentPackage.status, // Include package status (active/pending)
-            daysRemaining: currentPackage.status === 'active'
-              ? Math.max(0, Math.ceil((new Date(currentPackage.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-              : Math.ceil((new Date(currentPackage.endDate).getTime() - new Date(currentPackage.startDate).getTime()) / (1000 * 60 * 60 * 24)),
+            daysRemaining:
+              currentPackage.status === 'active'
+                ? Math.max(
+                    0,
+                    Math.ceil(
+                      (new Date(currentPackage.endDate).getTime() - Date.now()) /
+                        (1000 * 60 * 60 * 24),
+                    ),
+                  )
+                : Math.ceil(
+                    (new Date(currentPackage.endDate).getTime() -
+                      new Date(currentPackage.startDate).getTime()) /
+                      (1000 * 60 * 60 * 24),
+                  ),
             discountPercent: currentPackage.package?.discountPercent || 0,
             serviceBalanceInitial: currentPackage.serviceBalanceInitial,
             listingBalanceInitial: currentPackage.listingBalanceInitial,
@@ -366,7 +363,11 @@ export class BusinessApplicationsController {
         : null,
       serviceBalance: serviceBalance ? Number(serviceBalance.balance) : 0,
       listingBalance: listingBalance
-        ? { quota: listingBalance.quota, used: listingBalance.used, remaining: Math.max(0, listingBalance.quota - listingBalance.used) }
+        ? {
+            quota: listingBalance.quota,
+            used: listingBalance.used,
+            remaining: Math.max(0, listingBalance.quota - listingBalance.used),
+          }
         : null,
     };
   }

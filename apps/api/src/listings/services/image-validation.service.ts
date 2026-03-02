@@ -2,11 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Not, IsNull } from 'typeorm';
 import { Media } from '@apartments/database';
+import { MediaType } from '@apartments/shared';
 import * as crypto from 'crypto';
 import sharp from 'sharp';
 import * as https from 'https';
 import * as http from 'http';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 /**
  * Custom Image Validation Service - No External APIs Required
  *
@@ -63,7 +65,7 @@ export class ImageValidationService {
     const issues: string[] = [];
     const labels: string[] = [];
     let quality: 'high' | 'medium' | 'low' = 'medium';
-    let metadata: any;
+    let metadata: sharp.Metadata | undefined;
 
     try {
       // Download and process image
@@ -82,11 +84,7 @@ export class ImageValidationService {
       const formatValid = this.validateFormat(metadata.format, issues);
 
       // Step 3: Validate dimensions
-      const dimensionsValid = this.validateDimensions(
-        metadata.width,
-        metadata.height,
-        issues
-      );
+      const dimensionsValid = this.validateDimensions(metadata.width, metadata.height, issues);
 
       // Step 4: Validate file size
       const sizeValid = this.validateFileSize(imageBuffer.length, issues);
@@ -125,9 +123,9 @@ export class ImageValidationService {
           aspectRatio: Math.round(aspectRatio * 100) / 100,
         },
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error('Error validating image:', error);
-      issues.push(`Image processing failed: ${error?.message || 'Unknown error'}`);
+      issues.push(`Image processing failed: ${getErrorMessage(error) || 'Unknown error'}`);
       return this.createFailedResult(issues);
     }
   }
@@ -140,7 +138,7 @@ export class ImageValidationService {
     imageResults: Array<{ mediaId: string; result: ImageValidationResult }>;
   }> {
     const images = await this.mediaRepository.find({
-      where: { listingId, type: 'image' as any },
+      where: { listingId, type: MediaType.IMAGE },
     });
 
     if (images.length === 0) {
@@ -152,7 +150,7 @@ export class ImageValidationService {
       images.map(async (image) => ({
         mediaId: image.id,
         result: await this.validateImage(image.url),
-      }))
+      })),
     );
 
     const allValid = results.every((r) => r.result.isValid);
@@ -189,7 +187,9 @@ export class ImageValidationService {
       }
 
       // Convert binary to hex
-      const hexHash = BigInt('0b' + hash).toString(16).padStart(16, '0');
+      const hexHash = BigInt('0b' + hash)
+        .toString(16)
+        .padStart(16, '0');
       return hexHash;
     } catch (error) {
       this.logger.error('Error generating image hash:', error);
@@ -206,8 +206,12 @@ export class ImageValidationService {
       return 0;
     }
 
-    const bin1 = BigInt('0x' + hash1).toString(2).padStart(64, '0');
-    const bin2 = BigInt('0x' + hash2).toString(2).padStart(64, '0');
+    const bin1 = BigInt('0x' + hash1)
+      .toString(2)
+      .padStart(64, '0');
+    const bin2 = BigInt('0x' + hash2)
+      .toString(2)
+      .padStart(64, '0');
 
     let matches = 0;
     for (let i = 0; i < bin1.length; i++) {
@@ -245,7 +249,7 @@ export class ImageValidationService {
         validationStatus: result.isValid ? 'approved' : 'rejected',
         aiLabels: result.labels,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error('Error saving image validation:', error);
     }
   }
@@ -258,9 +262,7 @@ export class ImageValidationService {
       const { allValid, imageResults } = await this.validateListingImages(listingId);
 
       // Save validation results for each image
-      await Promise.all(
-        imageResults.map((ir) => this.saveImageValidation(ir.mediaId, ir.result))
-      );
+      await Promise.all(imageResults.map((ir) => this.saveImageValidation(ir.mediaId, ir.result)));
 
       return allValid;
     } catch (error) {
@@ -294,17 +296,19 @@ export class ImageValidationService {
       try {
         const protocol = url.startsWith('https') ? https : http;
 
-        protocol.get(url, (response) => {
-          if (response.statusCode !== 200) {
-            reject(new Error(`Failed to download image: ${response.statusCode}`));
-            return;
-          }
+        protocol
+          .get(url, (response) => {
+            if (response.statusCode !== 200) {
+              reject(new Error(`Failed to download image: ${response.statusCode}`));
+              return;
+            }
 
-          const chunks: Buffer[] = [];
-          response.on('data', (chunk) => chunks.push(chunk));
-          response.on('end', () => resolve(Buffer.concat(chunks)));
-          response.on('error', reject);
-        }).on('error', reject);
+            const chunks: Buffer[] = [];
+            response.on('data', (chunk) => chunks.push(chunk));
+            response.on('end', () => resolve(Buffer.concat(chunks)));
+            response.on('error', reject);
+          })
+          .on('error', reject);
       } catch (error) {
         reject(error);
       }
@@ -317,7 +321,7 @@ export class ImageValidationService {
   private validateFormat(format: string, issues: string[]): boolean {
     if (!this.ALLOWED_FORMATS.includes(format.toLowerCase())) {
       issues.push(
-        `Invalid image format: ${format}. Allowed formats: ${this.ALLOWED_FORMATS.join(', ')}`
+        `Invalid image format: ${format}. Allowed formats: ${this.ALLOWED_FORMATS.join(', ')}`,
       );
       return false;
     }
@@ -330,7 +334,7 @@ export class ImageValidationService {
   private validateDimensions(width: number, height: number, issues: string[]): boolean {
     if (width < this.MIN_WIDTH || height < this.MIN_HEIGHT) {
       issues.push(
-        `Image too small: ${width}x${height}. Minimum: ${this.MIN_WIDTH}x${this.MIN_HEIGHT}`
+        `Image too small: ${width}x${height}. Minimum: ${this.MIN_WIDTH}x${this.MIN_HEIGHT}`,
       );
       return false;
     }
@@ -343,13 +347,13 @@ export class ImageValidationService {
   private validateFileSize(size: number, issues: string[]): boolean {
     if (size > this.MAX_FILE_SIZE) {
       issues.push(
-        `File size too large: ${Math.round(size / 1024 / 1024)}MB. Maximum: ${Math.round(this.MAX_FILE_SIZE / 1024 / 1024)}MB`
+        `File size too large: ${Math.round(size / 1024 / 1024)}MB. Maximum: ${Math.round(this.MAX_FILE_SIZE / 1024 / 1024)}MB`,
       );
       return false;
     }
     if (size < this.MIN_FILE_SIZE) {
       issues.push(
-        `File size too small: ${Math.round(size / 1024)}KB. Minimum: ${Math.round(this.MIN_FILE_SIZE / 1024)}KB`
+        `File size too small: ${Math.round(size / 1024)}KB. Minimum: ${Math.round(this.MIN_FILE_SIZE / 1024)}KB`,
       );
       return false;
     }
@@ -374,10 +378,7 @@ export class ImageValidationService {
   /**
    * Detect if image is blurry using Laplacian variance
    */
-  private async detectBlur(
-    sharpImage: sharp.Sharp,
-    metadata: sharp.Metadata
-  ): Promise<boolean> {
+  private async detectBlur(sharpImage: sharp.Sharp, metadata: sharp.Metadata): Promise<boolean> {
     try {
       // Simple blur detection: check sharpness using edge detection
       const { data, info } = await sharpImage
@@ -388,8 +389,7 @@ export class ImageValidationService {
 
       // Calculate variance (low variance = blurry)
       const mean = data.reduce((sum, val) => sum + val, 0) / data.length;
-      const variance =
-        data.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / data.length;
+      const variance = data.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / data.length;
 
       // Threshold for blur detection (adjust as needed)
       const BLUR_THRESHOLD = 100;

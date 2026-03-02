@@ -1,4 +1,12 @@
-import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  ExceptionFilter,
+  Catch,
+  ArgumentsHost,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ModuleRef } from '@nestjs/core';
 import * as Sentry from '@sentry/node';
@@ -24,7 +32,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
         this.logger.debug('Notification services not available');
       }
     }
-    return { notificationService: this.notificationService, notificationGateway: this.notificationGateway };
+    return {
+      notificationService: this.notificationService,
+      notificationGateway: this.notificationGateway,
+    };
   }
 
   async catch(exception: unknown, host: ArgumentsHost) {
@@ -38,26 +49,24 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const message =
       exception instanceof HttpException
         ? exception.getResponse()
         : exception instanceof Error
-        ? exception.message
-        : 'Internal server error';
+          ? exception.message
+          : 'Internal server error';
 
     // Extract message, messageAz, messageRu from the exception response
     let messageText: string;
     let messageAz: string | undefined;
     let messageRu: string | undefined;
-    
+
     if (typeof message === 'string') {
       messageText = message;
     } else if (message && typeof message === 'object') {
-      const messageObj = message as any;
+      const messageObj = message as { message?: string; messageAz?: string; messageRu?: string };
       messageText = messageObj.message || messageObj.messageAz || JSON.stringify(message);
       messageAz = messageObj.messageAz;
       messageRu = messageObj.messageRu;
@@ -65,7 +74,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       messageText = JSON.stringify(message);
     }
 
-    const responseBody: any = {
+    const responseBody: Record<string, unknown> = {
       statusCode: status,
       timestamp: new Date().toISOString(),
       path: request.url,
@@ -95,7 +104,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           params: request.params,
         },
         user: {
-          id: (request as any).user?.id,
+          id: (request as unknown as { user?: { id: string } }).user?.id,
         },
       });
     }
@@ -104,11 +113,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (status >= 500) {
       try {
         const { notificationService, notificationGateway } = await this.getNotificationServices();
-        
+
         if (notificationService && notificationGateway) {
           const errorMessage = exception instanceof Error ? exception.message : String(exception);
           const errorPath = request.url;
-          
+
           // Only notify for critical server errors, not client errors
           const notification = await notificationService.notifySystemEvent(
             'Sistem xətası',
@@ -125,13 +134,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
           try {
             await notificationGateway.broadcastNotification(notification);
-          } catch (wsError: any) {
-            this.logger.warn(`⚠️ WebSocket broadcast failed for error notification:`, wsError.message);
+          } catch (wsError: unknown) {
+            this.logger.warn(
+              `⚠️ WebSocket broadcast failed for error notification:`,
+              wsError instanceof Error ? wsError.message : String(wsError),
+            );
           }
         }
-      } catch (notifError: any) {
+      } catch (notifError: unknown) {
         // Don't fail request if notification fails
-        this.logger.warn('Failed to send error notification:', notifError);
+        this.logger.warn(
+          'Failed to send error notification:',
+          notifError instanceof Error ? notifError.message : String(notifError),
+        );
       }
     }
 
@@ -141,8 +156,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (origin) {
       const isProduction = process.env.NODE_ENV === 'production';
       const allowedOrigins = isProduction
-        ? (process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean)
-        : (process.env.CORS_ORIGIN_DEV || 'http://localhost:9000,http://localhost:9001,http://localhost:9004,http://localhost:9005').split(',').map((o) => o.trim()).filter(Boolean);
+        ? (process.env.CORS_ORIGIN || '')
+            .split(',')
+            .map((o) => o.trim())
+            .filter(Boolean)
+        : (
+            process.env.CORS_ORIGIN_DEV ||
+            'http://localhost:9000,http://localhost:9001,http://localhost:9004,http://localhost:9005'
+          )
+            .split(',')
+            .map((o) => o.trim())
+            .filter(Boolean);
       const isAllowed = !isProduction || allowedOrigins.includes(origin);
       if (isAllowed) {
         response.setHeader('Access-Control-Allow-Origin', origin);

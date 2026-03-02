@@ -14,6 +14,11 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
 import { RefundReason, DisputeReason, DisputeStatus, RefundStatus } from '@apartments/database';
+import {
+  ProcessRefundDto,
+  CreateDisputeDto,
+  ResolveDisputeDto,
+} from '../dto/transactions-admin.dto';
 
 @Controller('admin/transactions')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
@@ -73,12 +78,7 @@ export class TransactionsAdminController {
   async processRefund(
     @Param('id') transactionId: string,
     @Request() req,
-    @Body()
-    refundData: {
-      amount: number;
-      reason: RefundReason;
-      notes?: string;
-    },
+    @Body() refundData: ProcessRefundDto,
   ) {
     return this.transactionsAdminService.processRefund(transactionId, req.user.id, refundData);
   }
@@ -129,15 +129,7 @@ export class TransactionsAdminController {
   // POST /admin/transactions/disputes - Create dispute
   @Post('disputes')
   @RequirePermission('transactions.write')
-  async createDispute(
-    @Body()
-    disputeData: {
-      transactionId: string;
-      customerId: string;
-      reason: DisputeReason;
-      description: string;
-    },
-  ) {
+  async createDispute(@Body() disputeData: CreateDisputeDto) {
     return this.transactionsAdminService.createDispute(disputeData);
   }
 
@@ -161,13 +153,7 @@ export class TransactionsAdminController {
   async resolveDispute(
     @Param('id') disputeId: string,
     @Request() req,
-    @Body()
-    resolution: {
-      status: DisputeStatus.RESOLVED | DisputeStatus.REJECTED;
-      resolutionNotes: string;
-      issueRefund?: boolean;
-      refundAmount?: number;
-    },
+    @Body() resolution: ResolveDisputeDto,
   ) {
     return this.transactionsAdminService.resolveDispute(disputeId, req.user.id, resolution);
   }

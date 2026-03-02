@@ -17,6 +17,13 @@ import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
 import { PromotionType, PromotionStatus } from '@apartments/shared';
 import { UpdatePromotionPricingDto } from '../dto/update-promotion-pricing.dto';
+import {
+  ExtendPromotionDto,
+  CreateFreePromotionDto,
+  BulkDeactivatePromotionsDto,
+  RenewPromotionDto,
+  RefundPromotionDto,
+} from '../dto/promotions-admin.dto';
 
 @Controller('admin/promotions')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
@@ -73,7 +80,10 @@ export class PromotionsAdminController {
    */
   @Get('analytics/aggregate')
   @RequirePermission('promotions.read')
-  async getAggregateAnalytics(@Query('startDate') startDate?: string, @Query('endDate') endDate?: string) {
+  async getAggregateAnalytics(
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
     return this.promotionsAdminService.getPromotionAggregateStats(
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
@@ -132,7 +142,7 @@ export class PromotionsAdminController {
   @RequirePermission('promotions.write')
   async extendPromotion(
     @Param('id') promotionId: string,
-    @Body() body: { additionalDays: number },
+    @Body() body: ExtendPromotionDto,
     @Request() req,
   ) {
     return this.promotionsAdminService.extendPromotion(
@@ -148,15 +158,7 @@ export class PromotionsAdminController {
    */
   @Post('create-free')
   @RequirePermission('promotions.write')
-  async createFreePromotion(
-    @Body()
-    body: {
-      listingId: string;
-      type: PromotionType;
-      durationDays: number;
-    },
-    @Request() req,
-  ) {
+  async createFreePromotion(@Body() body: CreateFreePromotionDto, @Request() req) {
     return this.promotionsAdminService.createFreePromotion(
       body.listingId,
       body.type,
@@ -171,10 +173,7 @@ export class PromotionsAdminController {
    */
   @Post('bulk-deactivate')
   @RequirePermission('promotions.write')
-  async bulkDeactivatePromotions(
-    @Body() body: { promotionIds: string[] },
-    @Request() req,
-  ) {
+  async bulkDeactivatePromotions(@Body() body: BulkDeactivatePromotionsDto, @Request() req) {
     return this.promotionsAdminService.bulkDeactivatePromotions(body.promotionIds, req.user.id);
   }
 
@@ -199,7 +198,7 @@ export class PromotionsAdminController {
   @RequirePermission('promotions.write')
   async renewPromotion(
     @Param('id') promotionId: string,
-    @Body() body: { durationDays?: number },
+    @Body() body: RenewPromotionDto,
     @Request() req,
   ) {
     return this.promotionsAdminService.renewPromotion(
@@ -217,7 +216,7 @@ export class PromotionsAdminController {
   @RequirePermission('promotions.write')
   async refundPromotion(
     @Param('id') promotionId: string,
-    @Body() body: { refundType: 'full' | 'partial'; reason: string },
+    @Body() body: RefundPromotionDto,
     @Request() req,
   ) {
     return this.promotionsAdminService.refundPromotion(

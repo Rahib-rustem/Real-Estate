@@ -1,8 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AdminNotification, NotificationType, NotificationCategory, Listing, Customer } from '@apartments/database';
+import {
+  AdminNotification,
+  NotificationType,
+  NotificationCategory,
+  Listing,
+  Customer,
+} from '@apartments/database';
 
+import { getErrorMessage } from '../common/types/errors.types';
 export interface CreateAdminNotificationDto {
   adminUserId?: string; // null = for all admins
   type: NotificationType;
@@ -10,7 +17,7 @@ export interface CreateAdminNotificationDto {
   title: string;
   message: string;
   link?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
 }
 
@@ -103,14 +110,20 @@ export class AdminNotificationService {
       queryBuilder.orderBy('notification.createdAt', 'DESC');
 
       const notifications = await queryBuilder.getMany();
-      
-      this.logger.debug(`Query result: Found ${notifications.length} notifications (total: ${total}) for admin ${adminUserId || 'all'}`);
+
+      this.logger.debug(
+        `Query result: Found ${notifications.length} notifications (total: ${total}) for admin ${adminUserId || 'all'}`,
+      );
 
       return { notifications, total };
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error(`Error getting notifications for admin ${adminUserId}:`, error);
       // If table doesn't exist, return empty array instead of throwing
-      if (error.message?.includes('does not exist') || error.message?.includes('relation') || error.code === '42P01') {
+      if (
+        getErrorMessage(error)?.includes('does not exist') ||
+        getErrorMessage(error)?.includes('relation') ||
+        (error as { code?: string })?.code === '42P01'
+      ) {
         this.logger.warn('Admin notifications table does not exist. Returning empty array.');
         return { notifications: [], total: 0 };
       }
@@ -137,10 +150,14 @@ export class AdminNotificationService {
       queryBuilder.andWhere('notification.read = false');
 
       return await queryBuilder.getCount();
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error(`Error getting unread count for admin ${adminUserId}:`, error);
       // If table doesn't exist, return 0 instead of throwing
-      if (error.message?.includes('does not exist') || error.message?.includes('relation') || error.code === '42P01') {
+      if (
+        getErrorMessage(error)?.includes('does not exist') ||
+        getErrorMessage(error)?.includes('relation') ||
+        (error as { code?: string })?.code === '42P01'
+      ) {
         this.logger.warn('Admin notifications table does not exist. Returning 0.');
         return 0;
       }
@@ -223,9 +240,13 @@ export class AdminNotificationService {
   /**
    * Create notification for new listing submission
    */
-  async notifyNewListing(listingId: string, listingTitle: string, ownerId: string): Promise<AdminNotification> {
+  async notifyNewListing(
+    listingId: string,
+    listingTitle: string,
+    ownerId: string,
+  ): Promise<AdminNotification> {
     // Fetch rich metadata for the notification
-    let richMetadata: any = {
+    let richMetadata: Record<string, unknown> = {
       listingId,
       ownerId,
       action: 'listing.created',
@@ -243,19 +264,24 @@ export class AdminNotificationService {
         // Get owner information
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as any).profileData || {};
-          richMetadata.ownerName = profileData.firstName && profileData.lastName
-            ? `${profileData.firstName} ${profileData.lastName}`
-            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
+          richMetadata.ownerName =
+            profileData.firstName && profileData.lastName
+              ? `${profileData.firstName} ${profileData.lastName}`
+              : profileData.firstName ||
+                profileData.lastName ||
+                owner.mobileNumber ||
+                'Naməlum istifadəçi';
           richMetadata.ownerAvatar = profileData.avatarUrl || null;
         }
 
         // Get listing image (first media item) - convert to API proxy URL
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: any) => m.type === 'image' && m.isPrimary) 
-            || listing.media.find((m: any) => m.type === 'image') 
-            || listing.media[0];
-          
+          const firstImage =
+            listing.media.find((m: { type?: string; isPrimary?: boolean }) => m.type === 'image' && m.isPrimary) ||
+            listing.media.find((m: { type?: string }) => m.type === 'image') ||
+            listing.media[0];
+
           if (firstImage) {
             // Always use API proxy URL format for images (same as listings.service.ts)
             if (firstImage.id) {
@@ -267,7 +293,10 @@ export class AdminNotificationService {
                 : `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}/thumb`;
             } else if (firstImage.url) {
               // Fallback: if URL is already a proxy URL, use it; otherwise try to construct it
-              if (firstImage.url.includes('/api/v1/media/') || firstImage.url.includes('/api/media/')) {
+              if (
+                firstImage.url.includes('/api/v1/media/') ||
+                firstImage.url.includes('/api/media/')
+              ) {
                 richMetadata.listingImage = firstImage.url;
               } else {
                 // Try to extract media ID from URL or use the raw URL
@@ -302,8 +331,11 @@ export class AdminNotificationService {
           richMetadata.area = listing.propertyDetails.area;
         }
       }
-    } catch (error: any) {
-      this.logger.warn(`⚠️ Could not fetch rich metadata for listing ${listingId}:`, error.message);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `⚠️ Could not fetch rich metadata for listing ${listingId}:`,
+        getErrorMessage(error),
+      );
       // Continue with basic metadata if fetch fails
     }
 
@@ -331,7 +363,7 @@ export class AdminNotificationService {
    */
   async notifyListingApproved(listingId: string, listingTitle: string): Promise<AdminNotification> {
     // Fetch rich metadata similar to new listing
-    let richMetadata: any = {
+    let richMetadata: Record<string, unknown> = {
       listingId,
       action: 'listing.approved',
       priority: 'normal',
@@ -346,16 +378,20 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as any).profileData || {};
+          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
           richMetadata.ownerId = owner.id;
-          richMetadata.ownerName = profileData.firstName && profileData.lastName
-            ? `${profileData.firstName} ${profileData.lastName}`
-            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerName =
+            profileData.firstName && profileData.lastName
+              ? `${profileData.firstName} ${profileData.lastName}`
+              : profileData.firstName ||
+                profileData.lastName ||
+                owner.mobileNumber ||
+                'Naməlum istifadəçi';
           richMetadata.ownerAvatar = profileData.avatarUrl || null;
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -385,8 +421,11 @@ export class AdminNotificationService {
           richMetadata.area = listing.propertyDetails.area;
         }
       }
-    } catch (error: any) {
-      this.logger.warn(`⚠️ Could not fetch rich metadata for approved listing ${listingId}:`, error.message);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `⚠️ Could not fetch rich metadata for approved listing ${listingId}:`,
+        getErrorMessage(error),
+      );
     }
 
     return this.createNotification({
@@ -402,9 +441,13 @@ export class AdminNotificationService {
   /**
    * Create notification for listing rejection
    */
-  async notifyListingRejected(listingId: string, listingTitle: string, reason: string): Promise<AdminNotification> {
+  async notifyListingRejected(
+    listingId: string,
+    listingTitle: string,
+    reason: string,
+  ): Promise<AdminNotification> {
     // Fetch rich metadata similar to new listing
-    let richMetadata: any = {
+    let richMetadata: Record<string, unknown> = {
       listingId,
       action: 'listing.rejected',
       rejectionReason: reason,
@@ -420,16 +463,20 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as any).profileData || {};
+          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
           richMetadata.ownerId = owner.id;
-          richMetadata.ownerName = profileData.firstName && profileData.lastName
-            ? `${profileData.firstName} ${profileData.lastName}`
-            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerName =
+            profileData.firstName && profileData.lastName
+              ? `${profileData.firstName} ${profileData.lastName}`
+              : profileData.firstName ||
+                profileData.lastName ||
+                owner.mobileNumber ||
+                'Naməlum istifadəçi';
           richMetadata.ownerAvatar = profileData.avatarUrl || null;
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -459,8 +506,11 @@ export class AdminNotificationService {
           richMetadata.area = listing.propertyDetails.area;
         }
       }
-    } catch (error: any) {
-      this.logger.warn(`⚠️ Could not fetch rich metadata for rejected listing ${listingId}:`, error.message);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `⚠️ Could not fetch rich metadata for rejected listing ${listingId}:`,
+        getErrorMessage(error),
+      );
     }
 
     return this.createNotification({
@@ -494,7 +544,7 @@ export class AdminNotificationService {
    * Create notification for listing expiration
    */
   async notifyListingExpired(listingId: string, listingTitle: string): Promise<AdminNotification> {
-    let richMetadata: any = {
+    let richMetadata: Record<string, unknown> = {
       listingId,
       action: 'listing.expired',
       priority: 'normal',
@@ -509,16 +559,20 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as any).profileData || {};
+          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
           richMetadata.ownerId = owner.id;
-          richMetadata.ownerName = profileData.firstName && profileData.lastName
-            ? `${profileData.firstName} ${profileData.lastName}`
-            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerName =
+            profileData.firstName && profileData.lastName
+              ? `${profileData.firstName} ${profileData.lastName}`
+              : profileData.firstName ||
+                profileData.lastName ||
+                owner.mobileNumber ||
+                'Naməlum istifadəçi';
           richMetadata.ownerAvatar = profileData.avatarUrl || null;
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -538,8 +592,11 @@ export class AdminNotificationService {
           richMetadata.listingLocation = addressParts.join(', ') || null;
         }
       }
-    } catch (error: any) {
-      this.logger.warn(`⚠️ Could not fetch rich metadata for expired listing ${listingId}:`, error.message);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `⚠️ Could not fetch rich metadata for expired listing ${listingId}:`,
+        getErrorMessage(error),
+      );
     }
 
     return this.createNotification({
@@ -555,8 +612,12 @@ export class AdminNotificationService {
   /**
    * Create notification for listing renewal
    */
-  async notifyListingRenewed(listingId: string, listingTitle: string, requiresApproval: boolean): Promise<AdminNotification> {
-    let richMetadata: any = {
+  async notifyListingRenewed(
+    listingId: string,
+    listingTitle: string,
+    requiresApproval: boolean,
+  ): Promise<AdminNotification> {
+    let richMetadata: Record<string, unknown> = {
       listingId,
       action: 'listing.renewed',
       requiresApproval,
@@ -572,16 +633,20 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as any).profileData || {};
+          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
           richMetadata.ownerId = owner.id;
-          richMetadata.ownerName = profileData.firstName && profileData.lastName
-            ? `${profileData.firstName} ${profileData.lastName}`
-            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          richMetadata.ownerName =
+            profileData.firstName && profileData.lastName
+              ? `${profileData.firstName} ${profileData.lastName}`
+              : profileData.firstName ||
+                profileData.lastName ||
+                owner.mobileNumber ||
+                'Naməlum istifadəçi';
           richMetadata.ownerAvatar = profileData.avatarUrl || null;
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -601,8 +666,11 @@ export class AdminNotificationService {
           richMetadata.listingLocation = addressParts.join(', ') || null;
         }
       }
-    } catch (error: any) {
-      this.logger.warn(`⚠️ Could not fetch rich metadata for renewed listing ${listingId}:`, error.message);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `⚠️ Could not fetch rich metadata for renewed listing ${listingId}:`,
+        getErrorMessage(error),
+      );
     }
 
     return this.createNotification({
@@ -618,8 +686,12 @@ export class AdminNotificationService {
   /**
    * Create notification for listing edit requiring re-moderation
    */
-  async notifyListingEdited(listingId: string, listingTitle: string, ownerId: string): Promise<AdminNotification> {
-    let richMetadata: any = {
+  async notifyListingEdited(
+    listingId: string,
+    listingTitle: string,
+    ownerId: string,
+  ): Promise<AdminNotification> {
+    let richMetadata: Record<string, unknown> = {
       listingId,
       action: 'listing.edited',
       ownerId,
@@ -635,15 +707,19 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as any).profileData || {};
-          richMetadata.ownerName = profileData.firstName && profileData.lastName
-            ? `${profileData.firstName} ${profileData.lastName}`
-            : profileData.firstName || profileData.lastName || owner.mobileNumber || 'Naməlum istifadəçi';
+          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
+          richMetadata.ownerName =
+            profileData.firstName && profileData.lastName
+              ? `${profileData.firstName} ${profileData.lastName}`
+              : profileData.firstName ||
+                profileData.lastName ||
+                owner.mobileNumber ||
+                'Naməlum istifadəçi';
           richMetadata.ownerAvatar = profileData.avatarUrl || null;
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: any) => m.type === 'image') || listing.media[0];
+          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -663,8 +739,11 @@ export class AdminNotificationService {
           richMetadata.listingLocation = addressParts.join(', ') || null;
         }
       }
-    } catch (error: any) {
-      this.logger.warn(`⚠️ Could not fetch rich metadata for edited listing ${listingId}:`, error.message);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `⚠️ Could not fetch rich metadata for edited listing ${listingId}:`,
+        getErrorMessage(error),
+      );
     }
 
     return this.createNotification({
@@ -680,7 +759,11 @@ export class AdminNotificationService {
   /**
    * Create notification for new user registration
    */
-  async notifyNewUser(userId: string, userName: string, userEmail?: string): Promise<AdminNotification> {
+  async notifyNewUser(
+    userId: string,
+    userName: string,
+    userEmail?: string,
+  ): Promise<AdminNotification> {
     return this.createNotification({
       type: 'info',
       category: 'user',
@@ -719,7 +802,12 @@ export class AdminNotificationService {
   /**
    * Create notification for user report
    */
-  async notifyUserReported(userId: string, userName: string, reason: string, reportedBy: string): Promise<AdminNotification> {
+  async notifyUserReported(
+    userId: string,
+    userName: string,
+    reason: string,
+    reportedBy: string,
+  ): Promise<AdminNotification> {
     return this.createNotification({
       type: 'error',
       category: 'user',
@@ -740,7 +828,12 @@ export class AdminNotificationService {
   /**
    * Create system notification
    */
-  async notifySystemEvent(title: string, message: string, type: 'info' | 'warning' | 'error' = 'info', metadata?: Record<string, any>): Promise<AdminNotification> {
+  async notifySystemEvent(
+    title: string,
+    message: string,
+    type: 'info' | 'warning' | 'error' = 'info',
+    metadata?: Record<string, any>,
+  ): Promise<AdminNotification> {
     return this.createNotification({
       type,
       category: 'system',
@@ -758,7 +851,12 @@ export class AdminNotificationService {
   /**
    * Create transaction notification
    */
-  async notifyTransaction(transactionId: string, type: 'payment_received' | 'payment_failed' | 'refund_processed', amount: number, userId: string): Promise<AdminNotification> {
+  async notifyTransaction(
+    transactionId: string,
+    type: 'payment_received' | 'payment_failed' | 'refund_processed',
+    amount: number,
+    userId: string,
+  ): Promise<AdminNotification> {
     const typeMap = {
       payment_received: { title: 'Ödəniş alındı', type: 'success' as const },
       payment_failed: { title: 'Ödəniş uğursuz oldu', type: 'error' as const },
@@ -783,4 +881,3 @@ export class AdminNotificationService {
     });
   }
 }
-

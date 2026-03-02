@@ -6,7 +6,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, Between } from 'typeorm';
+import { Repository, In, Between, SelectQueryBuilder } from 'typeorm';
 import {
   Listing,
   AuditLog,
@@ -39,7 +39,14 @@ import {
   ValidationSeverity,
   PromotionStatus,
 } from '@apartments/shared';
-import { BusinessApplicationStatus, TicketStatus, UserPackageStatus } from '@apartments/database';
+import {
+  BusinessApplicationStatus,
+  TicketStatus,
+  UserPackageStatus,
+  AuditModule,
+  AuditAction,
+  ActorType,
+} from '@apartments/database';
 import * as bcrypt from 'bcrypt';
 import { ListingExpirationService } from '../listings/services/listing-expiration.service';
 import { ListingsService } from '../listings/listings.service';
@@ -49,6 +56,7 @@ import { AdminNotificationService } from '../notifications/admin-notification.se
 import { NotificationGateway } from '../notifications/notification.gateway';
 import { SupportTicketsAdminService } from './services/support-tickets-admin.service';
 import { TrialsAdminService } from './services/trials-admin.service';
+import { getErrorMessage } from '../common/types/errors.types';
 
 @Injectable()
 export class AdminService {
@@ -131,8 +139,11 @@ export class AdminService {
         warnings: [],
       });
       console.log(`✅ Validation history saved for approved listing: ${listingId}`);
-    } catch (validationError: any) {
-      console.error('❌ Failed to save validation history for approval:', validationError?.message);
+    } catch (validationError: unknown) {
+      console.error(
+        '❌ Failed to save validation history for approval:',
+        getErrorMessage(validationError),
+      );
     }
 
     // Log audit - don't let audit logging errors prevent approval
@@ -147,13 +158,16 @@ export class AdminService {
       } else {
         console.log(`✅ Audit log created: ${auditLog.id}`);
       }
-    } catch (auditError: any) {
+    } catch (auditError: unknown) {
       // Log the error but don't fail the approval
       console.error(
         '❌ Failed to log approval to audit log (approval still succeeded):',
-        auditError?.message,
+        getErrorMessage(auditError),
       );
-      console.error('❌ Audit error stack:', auditError?.stack);
+      console.error(
+        '❌ Audit error stack:',
+        auditError instanceof Error ? auditError.stack : undefined,
+      );
     }
 
     // Create admin notification for listing approval (admin panel)
@@ -166,10 +180,13 @@ export class AdminService {
       // Broadcast notification via WebSocket
       try {
         await this.notificationGateway.broadcastNotification(notification);
-      } catch (wsError: any) {
-        console.warn(`⚠️ WebSocket broadcast failed for approval notification:`, wsError.message);
+      } catch (wsError: unknown) {
+        console.warn(
+          `⚠️ WebSocket broadcast failed for approval notification:`,
+          getErrorMessage(wsError),
+        );
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('❌ Error creating approval notification:', error);
       // Don't fail approval if notification fails
     }
@@ -208,10 +225,10 @@ export class AdminService {
         warnings: [],
       });
       console.log(`✅ Validation history saved for rejected listing: ${listingId}`);
-    } catch (validationError: any) {
+    } catch (validationError: unknown) {
       console.error(
         '❌ Failed to save validation history for rejection:',
-        validationError?.message,
+        getErrorMessage(validationError),
       );
     }
 
@@ -225,11 +242,11 @@ export class AdminService {
         adminId: adminId,
         actionType: 'manual_rejection',
       });
-    } catch (auditError: any) {
+    } catch (auditError: unknown) {
       // Log the error but don't fail the rejection
       console.error(
         '❌ Failed to log rejection to audit log (rejection still succeeded):',
-        auditError?.message,
+        getErrorMessage(auditError),
       );
     }
 
@@ -251,10 +268,13 @@ export class AdminService {
       // Broadcast notification via WebSocket
       try {
         await this.notificationGateway.broadcastNotification(notification);
-      } catch (wsError: any) {
-        console.warn(`⚠️ WebSocket broadcast failed for rejection notification:`, wsError.message);
+      } catch (wsError: unknown) {
+        console.warn(
+          `⚠️ WebSocket broadcast failed for rejection notification:`,
+          getErrorMessage(wsError),
+        );
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('❌ Error creating rejection notification:', error);
       // Don't fail rejection if notification fails
     }
@@ -288,10 +308,10 @@ export class AdminService {
           title: listing.title,
           status: listing.status,
         });
-      } catch (auditError: any) {
+      } catch (auditError: unknown) {
         console.error(
           '❌ Failed to log bulk delete to audit log (deletion still succeeded):',
-          auditError?.message,
+          getErrorMessage(auditError),
         );
       }
     }
@@ -305,7 +325,7 @@ export class AdminService {
     limit: number = 20,
   ): Promise<PaginatedResponse<Listing>> {
     try {
-      const where: any = {};
+      const where: { status?: ListingStatus } = {};
       // Only filter by status if explicitly provided
       // If status is undefined (when "all" is selected), return ALL listings
       if (status) {
@@ -356,18 +376,16 @@ export class AdminService {
         limit: take,
         totalPages: Math.ceil(total / take),
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getModerationQueue:', error);
       console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        code: error.code,
-        detail: error.detail,
+        message: getErrorMessage(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        code: (error as { code?: string }).code,
+        detail: (error as { detail?: string }).detail,
       });
       // Re-throw with more context
-      throw new BadRequestException(
-        `Failed to fetch moderation queue: ${error.message || 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to fetch moderation queue: ${getErrorMessage(error)}`);
     }
   }
 
@@ -397,7 +415,7 @@ export class AdminService {
     action: string,
     entityType: string,
     entityId: string,
-    payload?: Record<string, any>,
+    payload?: Record<string, unknown>,
   ): Promise<AuditLog | null> {
     try {
       console.log(`[logAction] Starting audit log creation:`, {
@@ -469,11 +487,11 @@ export class AdminService {
         }
 
         // Use new schema with enum types
-        const logData: any = {
-          module: module as any,
-          actorType: 'admin' as any,
+        const logData: Partial<AuditLog> & { payload?: Record<string, unknown> } = {
+          module: module as AuditModule,
+          actorType: ActorType.ADMIN,
           actorId,
-          action: actionEnum as any,
+          action: actionEnum as AuditAction,
           entityType,
           entityId,
         };
@@ -488,17 +506,17 @@ export class AdminService {
           logData.metadata = payload;
         }
 
-        const log = this.auditLogsRepository.create(logData as any);
+        const log = this.auditLogsRepository.create(logData);
 
         // Try to save - if it fails due to metadata column, catch and retry without it
         let saved: AuditLog;
         try {
           const saveResult = await this.auditLogsRepository.save(log);
           saved = Array.isArray(saveResult) ? saveResult[0] : saveResult;
-        } catch (saveError: any) {
+        } catch (saveError: unknown) {
           // If save fails and error mentions metadata column, retry without it
-          const errorMessage = saveError?.message || '';
-          const errorCode = saveError?.code || '';
+          const errorMessage = getErrorMessage(saveError) || '';
+          const errorCode = (saveError as { code?: string })?.code || '';
 
           if (
             errorMessage.includes('metadata') ||
@@ -510,11 +528,11 @@ export class AdminService {
             );
 
             // Create new log data without metadata
-            const logDataWithoutMetadata: any = {
-              module: module as any,
-              actorType: 'admin' as any,
+            const logDataWithoutMetadata: Partial<AuditLog> & { payload?: Record<string, unknown> } = {
+              module: module as AuditModule,
+              actorType: ActorType.ADMIN,
               actorId,
-              action: actionEnum as any,
+              action: actionEnum as AuditAction,
               entityType,
               entityId,
             };
@@ -524,13 +542,11 @@ export class AdminService {
             }
 
             // Explicitly do NOT include metadata
-            const logWithoutMetadata = this.auditLogsRepository.create(
-              logDataWithoutMetadata as any,
-            );
+            const logWithoutMetadata = this.auditLogsRepository.create(logDataWithoutMetadata);
 
             // Double-check: remove metadata if it somehow got added
-            if ((logWithoutMetadata as any).metadata !== undefined) {
-              delete (logWithoutMetadata as any).metadata;
+            if ((logWithoutMetadata as unknown as Record<string, unknown>).metadata !== undefined) {
+              delete (logWithoutMetadata as unknown as Record<string, unknown>).metadata;
             }
 
             const saveResult = await this.auditLogsRepository.save(logWithoutMetadata);
@@ -553,7 +569,7 @@ export class AdminService {
           AND (column_name = 'created_at' OR column_name = 'timestamp')
         `);
 
-        const timestampColumn = timestampCheck.find((c: any) => c.column_name === 'created_at')
+        const timestampColumn = (timestampCheck as { column_name: string }[]).find((c) => c.column_name === 'created_at')
           ? 'created_at'
           : 'timestamp';
 
@@ -614,7 +630,7 @@ export class AdminService {
         WHERE table_name = 'audit_logs'
         ORDER BY ordinal_position
       `);
-      const existingColumns = new Set(allColumnsResult.map((c: any) => c.column_name));
+      const existingColumns = new Set((allColumnsResult as { column_name: string }[]).map((c) => c.column_name));
 
       const hasNewColumns = existingColumns.has('module');
 
@@ -657,7 +673,7 @@ export class AdminService {
                               'session_id', 'metadata', 'success', 'error_message')
         `);
 
-        const existingNewColumns = newColumnsCheck.map((c: any) => c.column_name);
+        const existingNewColumns = (newColumnsCheck as { column_name: string }[]).map((c) => c.column_name);
 
         if (existingNewColumns.includes('module')) {
           selectColumns.push('module');
@@ -710,7 +726,7 @@ export class AdminService {
         WHERE 1=1
       `;
 
-      const params: any[] = [];
+      const params: (string | number | null)[] = [];
       let paramIndex = 1;
 
       if (entityType) {
@@ -747,7 +763,13 @@ export class AdminService {
       // Enrich with parsed payload/metadata and actor names
       const enrichedLogs = await Promise.all(
         auditLogs.map(async (log) => {
-          const enriched: any = { ...log };
+          const enriched = { ...log } as Record<string, unknown> & {
+            actorId?: string;
+            actorName?: string;
+            actorEmail?: string;
+            entityId?: string;
+            entityType?: string;
+          };
           // Handle both old payload and new metadata fields
           if (log.payload) {
             try {
@@ -759,8 +781,8 @@ export class AdminService {
             }
           }
           // If metadata exists, include it
-          if ((log as any).metadata) {
-            enriched.metadata = (log as any).metadata;
+          if ((log as Record<string, unknown>).metadata) {
+            enriched.metadata = (log as Record<string, unknown>).metadata;
           }
 
           // Enrich actor name if missing
@@ -827,7 +849,7 @@ export class AdminService {
 
                   // Check for commercial sub-types (Qaraj, Ofis, Obyekt)
                   if (listing.propertyCategory === 'commercial' && listing.propertyDetails) {
-                    const commercialType = (listing.propertyDetails as any).commercialType;
+                    const commercialType = (listing.propertyDetails as { commercialType?: string })?.commercialType;
                     if (commercialType === 'garage') {
                       categoryDisplay = 'garage'; // Will be translated to "Qaraj" in frontend
                     } else if (commercialType === 'office') {
@@ -839,7 +861,7 @@ export class AdminService {
 
                   // Check for building type (Yeni tikili, Köhnə tikili)
                   if (listing.propertyCategory === 'apartments' && listing.propertyDetails) {
-                    const buildingType = (listing.propertyDetails as any).buildingType;
+                    const buildingType = (listing.propertyDetails as { buildingType?: string })?.buildingType;
                     if (buildingType === 'new') {
                       categoryDisplay = 'new_construction'; // Yeni tikili
                     } else if (buildingType === 'old') {
@@ -1022,25 +1044,23 @@ export class AdminService {
         limit,
         totalPages,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getAuditLogs:', error);
       console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        code: error.code,
-        detail: error.detail,
+        message: getErrorMessage(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        code: (error as { code?: string }).code,
+        detail: (error as { detail?: string }).detail,
       });
 
       // If error is about missing columns, provide helpful message
-      if (error.message?.includes('does not exist')) {
+      if (getErrorMessage(error).includes('does not exist')) {
         throw new BadRequestException(
-          `Database migration required: Please run 'npm run db:migrate' to add new audit log columns. Error: ${error.message}`,
+          `Database migration required: Please run 'npm run db:migrate' to add new audit log columns. Error: ${getErrorMessage(error)}`,
         );
       }
 
-      throw new BadRequestException(
-        `Failed to fetch audit logs: ${error.message || 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to fetch audit logs: ${getErrorMessage(error)}`);
     }
   }
 
@@ -1126,13 +1146,13 @@ export class AdminService {
         // Broadcast notification via WebSocket
         try {
           await this.notificationGateway.broadcastNotification(notification);
-        } catch (wsError: any) {
+        } catch (wsError: unknown) {
           console.warn(
             `⚠️ WebSocket broadcast failed for user verification notification:`,
-            wsError.message,
+            getErrorMessage(wsError),
           );
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('❌ Error creating user verification notification:', error);
         // Don't fail update if notification fails
       }
@@ -1168,7 +1188,7 @@ export class AdminService {
       }
 
       console.log(`Successfully deleted user: ${userId} (${customer.mobileNumber})`);
-    } catch (error: any) {
+    } catch (error: unknown) {
       // If it's already a known exception, re-throw it
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
@@ -1177,12 +1197,14 @@ export class AdminService {
       // Log the error for debugging
       console.error('Error deleting public user:', error);
       console.error('User ID:', userId);
-      console.error('Error details:', error.message, error.stack);
+      console.error(
+        'Error details:',
+        getErrorMessage(error),
+        error instanceof Error ? error.stack : undefined,
+      );
 
       // Re-throw with a more user-friendly message
-      throw new BadRequestException(
-        `Failed to delete user: ${error.message || 'Unknown error occurred'}`,
-      );
+      throw new BadRequestException(`Failed to delete user: ${getErrorMessage(error)}`);
     }
   }
 
@@ -1881,11 +1903,9 @@ export class AdminService {
           districts: districtsTotal,
         },
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error fetching statistics:', error);
-      throw new BadRequestException(
-        `Failed to fetch statistics: ${error.message || 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to fetch statistics: ${getErrorMessage(error)}`);
     }
   }
 
@@ -2044,10 +2064,10 @@ export class AdminService {
           })),
         },
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error fetching advanced statistics:', error);
       throw new BadRequestException(
-        `Failed to fetch advanced statistics: ${error.message || 'Unknown error'}`,
+        `Failed to fetch advanced statistics: ${getErrorMessage(error)}`,
       );
     }
   }
@@ -2058,7 +2078,7 @@ export class AdminService {
     dateField: string,
     startDate: Date,
     endDate: Date,
-    additionalFilter?: (qb: any) => void,
+    additionalFilter?: (qb: SelectQueryBuilder<Listing>) => void,
   ): Promise<Array<{ date: string; value: number }>> {
     const queryBuilder = repository
       .createQueryBuilder('entity')
@@ -2147,7 +2167,7 @@ export class AdminService {
     currentEnd: Date,
     previousStart: Date,
     previousEnd: Date,
-    additionalFilter?: (qb: any) => void,
+    additionalFilter?: (qb: SelectQueryBuilder<Listing>) => void,
   ): Promise<{ current: number; previous: number; change: number; changePercent: number }> {
     const currentQuery = repository
       .createQueryBuilder('entity')
@@ -2231,16 +2251,14 @@ export class AdminService {
       }
 
       throw new BadRequestException('Unsupported export format');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error exporting statistics:', error);
-      throw new BadRequestException(
-        `Failed to export statistics: ${error.message || 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to export statistics: ${getErrorMessage(error)}`);
     }
   }
 
   // Helper: Export to CSV
-  private exportToCSV(statistics: any): Buffer {
+  private exportToCSV(statistics: Record<string, { total?: number; pending?: number; approved?: number; published?: number; rejected?: number; draft?: number; verified?: number; unverified?: number; active?: number; inactive?: number; withPermissions?: number; recent30Days?: number }>): Buffer {
     const rows: string[] = [];
 
     // Header
@@ -2349,11 +2367,9 @@ export class AdminService {
         limit: take,
         totalPages: Math.ceil(total / take),
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getModerationQueueEnhanced:', error);
-      throw new BadRequestException(
-        `Failed to fetch moderation queue: ${error.message || 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to fetch moderation queue: ${getErrorMessage(error)}`);
     }
   }
 
@@ -2397,11 +2413,9 @@ export class AdminService {
         avgValidationScore: Math.round(avgValidationScore * 100) / 100,
         flaggedCount,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getModerationStats:', error);
-      throw new BadRequestException(
-        `Failed to fetch moderation stats: ${error.message || 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to fetch moderation stats: ${getErrorMessage(error)}`);
     }
   }
 
@@ -2423,11 +2437,9 @@ export class AdminService {
         reason: r.reason,
         count: parseInt(r.count, 10),
       }));
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getCommonRejectionReasons:', error);
-      throw new BadRequestException(
-        `Failed to fetch rejection reasons: ${error.message || 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to fetch rejection reasons: ${getErrorMessage(error)}`);
     }
   }
 
@@ -2452,17 +2464,15 @@ export class AdminService {
           END
       `);
 
-      return tierStats.map((stat: any) => ({
+      return tierStats.map((stat: { tier: string; user_count?: string; total_listings?: string; avg_active_listings?: string }) => ({
         tier: stat.tier,
-        userCount: parseInt(stat.user_count, 10),
+        userCount: parseInt(stat.user_count ?? '0', 10),
         totalListings: parseInt(stat.total_listings || '0', 10),
         avgActiveListings: parseFloat(stat.avg_active_listings || '0'),
       }));
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getUserTierStats:', error);
-      throw new BadRequestException(
-        `Failed to fetch user tier stats: ${error.message || 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to fetch user tier stats: ${getErrorMessage(error)}`);
     }
   }
 
@@ -2481,48 +2491,52 @@ export class AdminService {
       );
 
       // Group by promotion type
-      const byType = transactions.reduce((acc: any, t) => {
-        const type = t.type || 'other';
-        if (!acc[type]) {
-          acc[type] = { count: 0, revenue: 0 };
-        }
-        acc[type].count += 1;
-        acc[type].revenue += parseFloat(t.amount.toString());
-        return acc;
-      }, {});
+      const byType = transactions.reduce(
+        (acc: Record<string, { count: number; revenue: number }>, t) => {
+          const type = (t.type as string) || 'other';
+          if (!acc[type]) {
+            acc[type] = { count: 0, revenue: 0 };
+          }
+          acc[type].count += 1;
+          acc[type].revenue += parseFloat(t.amount.toString());
+          return acc;
+        },
+        {} as Record<string, { count: number; revenue: number }>,
+      );
 
       // Group by date
-      const byDate = transactions.reduce((acc: any, t) => {
-        const date = t.createdAt.toISOString().split('T')[0];
-        if (!acc[date]) {
-          acc[date] = { count: 0, revenue: 0 };
-        }
-        acc[date].count += 1;
-        acc[date].revenue += parseFloat(t.amount.toString());
-        return acc;
-      }, {});
+      const byDate = transactions.reduce(
+        (acc: Record<string, { count: number; revenue: number }>, t) => {
+          const date = t.createdAt.toISOString().split('T')[0];
+          if (!acc[date]) {
+            acc[date] = { count: 0, revenue: 0 };
+          }
+          acc[date].count += 1;
+          acc[date].revenue += parseFloat(t.amount.toString());
+          return acc;
+        },
+        {} as Record<string, { count: number; revenue: number }>,
+      );
 
       return {
         totalRevenue: Math.round(totalRevenue * 100) / 100,
         totalTransactions: transactions.length,
-        byType: Object.entries(byType).map(([type, data]: [string, any]) => ({
+        byType: Object.entries(byType).map(([type, data]) => ({
           type,
           count: data.count,
           revenue: Math.round(data.revenue * 100) / 100,
         })),
         byDate: Object.entries(byDate)
-          .map(([date, data]: [string, any]) => ({
+          .map(([date, data]) => ({
             date,
             count: data.count,
             revenue: Math.round(data.revenue * 100) / 100,
           }))
           .sort((a, b) => a.date.localeCompare(b.date)),
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getRevenueStats:', error);
-      throw new BadRequestException(
-        `Failed to fetch revenue stats: ${error.message || 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to fetch revenue stats: ${getErrorMessage(error)}`);
     }
   }
 
@@ -2553,9 +2567,9 @@ export class AdminService {
         success: true,
         message: `User tier upgraded to ${newTier}`,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error upgrading user tier:', error);
-      throw new BadRequestException(error.message || 'Failed to upgrade user tier');
+      throw new BadRequestException(getErrorMessage(error));
     }
   }
 
@@ -2580,14 +2594,14 @@ export class AdminService {
       throw new NotFoundException('User not found');
     }
 
-    const previousTrustStatus = (customer as any).isTrustedForAutoModeration || false;
+    const previousTrustStatus = (customer as { isTrustedForAutoModeration?: boolean }).isTrustedForAutoModeration || false;
 
     // Update trust status
-    (customer as any).isTrustedForAutoModeration = isTrusted;
+    (customer as { isTrustedForAutoModeration?: boolean }).isTrustedForAutoModeration = isTrusted;
 
     if (isTrusted) {
-      (customer as any).trustedAt = new Date();
-      (customer as any).trustedByAdminId = adminId;
+      (customer as { trustedAt?: Date; trustedByAdminId?: string }).trustedAt = new Date();
+      (customer as { trustedAt?: Date; trustedByAdminId?: string }).trustedByAdminId = adminId;
     } else {
       // Keep trustedAt and trustedByAdminId for audit purposes
     }
@@ -2631,9 +2645,9 @@ export class AdminService {
     }
 
     return {
-      isTrusted: (customer as any).isTrustedForAutoModeration || false,
-      trustedAt: (customer as any).trustedAt,
-      trustedByAdminId: (customer as any).trustedByAdminId,
+      isTrusted: (customer as { isTrustedForAutoModeration?: boolean }).isTrustedForAutoModeration || false,
+      trustedAt: (customer as { trustedAt?: Date }).trustedAt,
+      trustedByAdminId: (customer as { trustedByAdminId?: string }).trustedByAdminId,
     };
   }
 }

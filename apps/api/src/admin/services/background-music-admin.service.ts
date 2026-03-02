@@ -2,6 +2,13 @@ import { Injectable, NotFoundException, BadRequestException, Logger } from '@nes
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BackgroundMusicTrack, MusicCategory } from '@apartments/database';
+import type {
+  BackgroundMusicFindAllOptions,
+  BackgroundMusicPaginatedResponse,
+  BackgroundMusicUpdatePayload,
+  BackgroundMusicUrlInfo,
+  BackgroundMusicWhereClause,
+} from '../types/background-music.types';
 import * as AWS from 'aws-sdk';
 import { v4 as uuidv4 } from 'uuid';
 import { promisify } from 'util';
@@ -10,6 +17,8 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import axios from 'axios';
 
+
+import { getErrorMessage } from '../../common/types/errors.types';
 const execFilePromise = promisify(execFile);
 
 /** Allowed URL hosts for YouTube/audio import (SSRF protection) */
@@ -27,7 +36,9 @@ const ALLOWED_IMPORT_HOSTS = [
 function isAllowedImportUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return ALLOWED_IMPORT_HOSTS.some((h) => parsed.hostname === h || parsed.hostname.endsWith('.' + h));
+    return ALLOWED_IMPORT_HOSTS.some(
+      (h) => parsed.hostname === h || parsed.hostname.endsWith('.' + h),
+    );
   } catch {
     return false;
   }
@@ -56,12 +67,14 @@ export class BackgroundMusicAdminService {
     this.bucketName = process.env.S3_BUCKET || 'apartments-media';
   }
 
-  async findAll(options?: { category?: MusicCategory; page?: number; limit?: number }) {
-    const page = options?.page || 1;
-    const limit = options?.limit || 50;
+  async findAll(
+    options?: BackgroundMusicFindAllOptions,
+  ): Promise<BackgroundMusicPaginatedResponse> {
+    const page = options?.page ?? 1;
+    const limit = options?.limit ?? 50;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: BackgroundMusicWhereClause = {};
     if (options?.category) {
       where.category = options.category;
     }
@@ -106,7 +119,8 @@ export class BackgroundMusicAdminService {
       })
       .promise();
 
-    const s3PublicUrl = process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || `http://localhost:9010`;
+    const s3PublicUrl =
+      process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || `http://localhost:9010`;
     const fileUrl = `${s3PublicUrl}/${this.bucketName}/${fileKey}`;
 
     // Try to extract duration via ffprobe
@@ -115,16 +129,18 @@ export class BackgroundMusicAdminService {
       const tempPath = path.join('/tmp', `${fileId}.mp3`);
       await fs.writeFile(tempPath, file.buffer);
       const { stdout } = await execFilePromise('ffprobe', [
-        '-v', 'quiet',
-        '-print_format', 'json',
+        '-v',
+        'quiet',
+        '-print_format',
+        'json',
         '-show_format',
         tempPath,
       ]);
       const metadata = JSON.parse(stdout);
       durationSeconds = parseFloat(metadata.format?.duration) || null;
       await fs.unlink(tempPath).catch(() => {});
-    } catch (err: any) {
-      this.logger.warn(`Could not extract MP3 duration: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`Could not extract MP3 duration: ${getErrorMessage(err)}`);
     }
 
     // Get next sort order
@@ -148,7 +164,7 @@ export class BackgroundMusicAdminService {
     return this.trackRepository.save(track);
   }
 
-  async update(id: string, data: { name?: string; category?: MusicCategory }): Promise<BackgroundMusicTrack> {
+  async update(id: string, data: BackgroundMusicUpdatePayload): Promise<BackgroundMusicTrack> {
     const track = await this.findOne(id);
     if (data.name !== undefined) track.name = data.name;
     if (data.category !== undefined) track.category = data.category;
@@ -180,32 +196,33 @@ export class BackgroundMusicAdminService {
             Key: track.fileKey,
           })
           .promise();
-      } catch (err: any) {
-        this.logger.warn(`Failed to delete S3 file ${track.fileKey}: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.warn(`Failed to delete S3 file ${track.fileKey}: ${getErrorMessage(err)}`);
       }
     }
 
     await this.trackRepository.remove(track);
   }
 
-  async getUrlInfo(url: string): Promise<{ title: string; duration: number }> {
+  async getUrlInfo(url: string): Promise<BackgroundMusicUrlInfo> {
     if (!isAllowedImportUrl(url)) {
       throw new BadRequestException('Yalnız YouTube, SoundCloud və Vimeo linkləri qəbul olunur.');
     }
     try {
-      const { stdout } = await execFilePromise('yt-dlp', [
-        '--no-playlist',
-        '--print', 'title',
-        '--print', 'duration',
-        url,
-      ], { timeout: 30000 });
+      const { stdout } = await execFilePromise(
+        'yt-dlp',
+        ['--no-playlist', '--print', 'title', '--print', 'duration', url],
+        { timeout: 30000 },
+      );
       const lines = stdout.trim().split('\n');
       const title = lines[0]?.trim() || 'Unknown';
       const duration = parseFloat(lines[1]?.trim()) || 0;
       return { title, duration };
-    } catch (err: any) {
-      this.logger.error(`yt-dlp info failed for ${url}: ${err.message}`);
-      throw new BadRequestException('URL məlumatlarını almaq mümkün olmadı. URL-in düzgün olduğundan əmin olun.');
+    } catch (err: unknown) {
+      this.logger.error(`yt-dlp info failed for ${url}: ${getErrorMessage(err)}`);
+      throw new BadRequestException(
+        'URL məlumatlarını almaq mümkün olmadı. URL-in düzgün olduğundan əmin olun.',
+      );
     }
   }
 
@@ -224,14 +241,21 @@ export class BackgroundMusicAdminService {
     try {
       // Download audio as MP3 via yt-dlp (execFile = no shell, no injection)
       this.logger.log(`Downloading audio from URL: ${url}`);
-      await execFilePromise('yt-dlp', [
-        '--no-playlist',
-        '-x',
-        '--audio-format', 'mp3',
-        '--audio-quality', '128K',
-        '-o', tempPath,
-        url,
-      ], { timeout: 120000 });
+      await execFilePromise(
+        'yt-dlp',
+        [
+          '--no-playlist',
+          '-x',
+          '--audio-format',
+          'mp3',
+          '--audio-quality',
+          '128K',
+          '-o',
+          tempPath,
+          url,
+        ],
+        { timeout: 120000 },
+      );
 
       const fileBuffer = await fs.readFile(mp3Path);
       const fileStat = await fs.stat(mp3Path);
@@ -240,15 +264,17 @@ export class BackgroundMusicAdminService {
       let durationSeconds: number | null = null;
       try {
         const { stdout } = await execFilePromise('ffprobe', [
-          '-v', 'quiet',
-          '-print_format', 'json',
+          '-v',
+          'quiet',
+          '-print_format',
+          'json',
           '-show_format',
           mp3Path,
         ]);
         const metadata = JSON.parse(stdout);
         durationSeconds = parseFloat(metadata.format?.duration) || null;
-      } catch (err: any) {
-        this.logger.warn(`Could not extract duration: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.warn(`Could not extract duration: ${getErrorMessage(err)}`);
       }
 
       // Upload to S3
@@ -262,7 +288,8 @@ export class BackgroundMusicAdminService {
         })
         .promise();
 
-      const s3PublicUrl = process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || `http://localhost:9010`;
+      const s3PublicUrl =
+        process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || `http://localhost:9010`;
       const fileUrl = `${s3PublicUrl}/${this.bucketName}/${fileKey}`;
 
       // Get next sort order
@@ -284,9 +311,9 @@ export class BackgroundMusicAdminService {
       });
 
       return this.trackRepository.save(track);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof BadRequestException) throw err;
-      this.logger.error(`Import from URL failed: ${err.message}`);
+      this.logger.error(`Import from URL failed: ${getErrorMessage(err)}`);
       throw new BadRequestException('URL-dən import zamanı xəta baş verdi. Yenidən cəhd edin.');
     } finally {
       // Clean up temp file
@@ -305,17 +332,17 @@ export class BackgroundMusicAdminService {
             headers: { 'User-Agent': 'Mozilla/5.0' },
           });
           return Buffer.from(response.data);
-        } catch (err: any) {
-          this.logger.warn(`External music fetch attempt ${attempt + 1} failed for ${track.fileUrl}: ${err.message}`);
+        } catch (err: unknown) {
+          this.logger.warn(
+            `External music fetch attempt ${attempt + 1} failed for ${track.fileUrl}: ${getErrorMessage(err)}`,
+          );
           if (attempt === 1) throw err;
         }
       }
     }
 
     // Fetch from S3
-    const obj = await this.s3
-      .getObject({ Bucket: this.bucketName, Key: track.fileKey })
-      .promise();
+    const obj = await this.s3.getObject({ Bucket: this.bucketName, Key: track.fileKey }).promise();
     return obj.Body as Buffer;
   }
 }

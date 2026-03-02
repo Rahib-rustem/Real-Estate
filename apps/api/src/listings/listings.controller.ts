@@ -12,7 +12,7 @@ import {
   Inject,
 } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import type { Cache as CacheStore } from 'cache-manager';
+import type { RedisCacheStore } from '../common/types/cache.types';
 import {
   ApiTags,
   ApiOperation,
@@ -37,6 +37,14 @@ import {
 } from '@apartments/shared';
 import { CreateListingDtoClass } from './dto/create-listing.dto';
 import { UpdateListingDtoClass } from './dto/update-listing.dto';
+import {
+  ProcessListingPaymentDto,
+  PromoteListingDto,
+  BulkPromotionCalculateDto,
+  BulkPromotionPurchaseDto,
+  SchedulePromotionDto,
+  ToggleAutoRenewDto,
+} from './dto/listings.dto';
 import { PromotionService } from './services/promotion.service';
 import { PaymentService } from './services/payment.service';
 import { UserTierService } from './services/user-tier.service';
@@ -57,14 +65,14 @@ export class ListingsController {
     private readonly autoBoostService: AutoBoostService,
     private readonly listingPaymentService: ListingPaymentService,
     private readonly listingsCacheService: ListingsCacheService,
-    @Inject(CACHE_MANAGER) private readonly cacheManager: CacheStore,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: RedisCacheStore,
   ) {}
 
   /** Clear homepage promotion caches so changes appear immediately */
   private async invalidatePromotionCaches(): Promise<void> {
     try {
       // Access Redis client for pattern-based key deletion
-      const store = (this.cacheManager as any).store;
+      const store = this.cacheManager.store;
       if (store?.client) {
         const patterns = [
           'cache:GET:*/listings/featured*',
@@ -281,10 +289,7 @@ export class ListingsController {
   })
   async processListingPayment(
     @CurrentUser() user: Customer | AdminUser,
-    @Body()
-    body: {
-      paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'individual_agent_package';
-    },
+    @Body() body: ProcessListingPaymentDto,
   ) {
     return this.listingPaymentService.processListingPayment(user.id, body.paymentMethod);
   }
@@ -428,11 +433,9 @@ export class ListingsController {
   async createPromotionPayment(
     @Param('id') id: string,
     @CurrentUser() user: Customer | AdminUser,
-    @Body()
-    body: { type: PromotionType; paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance' },
+    @Body() body: PromoteListingDto,
   ) {
-    const normalizedType =
-      (PromotionType as any)[body.type as any] || (body.type as unknown as PromotionType);
+    const normalizedType = body.type as PromotionType;
 
     if (body.paymentMethod === 'personal_balance') {
       // User explicitly chose personal balance — pay from it (throws if insufficient)
@@ -540,11 +543,9 @@ export class ListingsController {
   async renewPromotion(
     @Param('id') id: string,
     @CurrentUser() user: Customer | AdminUser,
-    @Body()
-    body: { type: PromotionType; paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance' },
+    @Body() body: PromoteListingDto,
   ) {
-    const normalizedType =
-      (PromotionType as any)[body.type as any] || (body.type as unknown as PromotionType);
+    const normalizedType = body.type as PromotionType;
 
     if (body.paymentMethod === 'personal_balance') {
       const promotion = await this.promotionService.tryPromoteWithPersonalBalance(
@@ -624,7 +625,7 @@ export class ListingsController {
   @ApiOperation({ summary: 'Calculate total price for bulk promotions' })
   async calculateBulkPromotionPrice(
     @CurrentUser() user: Customer | AdminUser,
-    @Body() body: { items: Array<{ listingId: string; type: PromotionType }> },
+    @Body() body: BulkPromotionCalculateDto,
   ) {
     return this.promotionService.calculateBulkPromotionPrice(user.id, body.items);
   }
@@ -635,11 +636,7 @@ export class ListingsController {
   @ApiOperation({ summary: 'Purchase promotions for multiple listings at once' })
   async bulkPurchasePromotions(
     @CurrentUser() user: Customer | AdminUser,
-    @Body()
-    body: {
-      items: Array<{ listingId: string; type: PromotionType }>;
-      paymentSource: 'service_balance' | 'personal_balance';
-    },
+    @Body() body: BulkPromotionPurchaseDto,
   ) {
     return this.promotionService.bulkPurchasePromotions(user.id, body.items, body.paymentSource);
   }
@@ -650,13 +647,7 @@ export class ListingsController {
   @ApiOperation({ summary: 'Schedule a promotion to start at a future date' })
   async schedulePromotion(
     @CurrentUser() user: Customer | AdminUser,
-    @Body()
-    body: {
-      listingId: string;
-      type: PromotionType;
-      scheduledStartDate: string; // ISO date string
-      paymentMethod?: 'service_balance' | 'personal_balance' | 'bank_card';
-    },
+    @Body() body: SchedulePromotionDto,
   ) {
     const startDate = new Date(body.scheduledStartDate);
     if (body.paymentMethod === 'bank_card') {
@@ -703,7 +694,7 @@ export class ListingsController {
   async togglePromotionAutoRenewal(
     @CurrentUser() user: Customer | AdminUser,
     @Param('id') promotionId: string,
-    @Body() body: { autoRenew: boolean },
+    @Body() body: ToggleAutoRenewDto,
   ) {
     return this.promotionService.toggleAutoRenewal(user.id, promotionId, body.autoRenew);
   }

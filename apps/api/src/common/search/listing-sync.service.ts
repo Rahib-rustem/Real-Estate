@@ -1,11 +1,13 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThan } from 'typeorm';
+import { Repository, MoreThan, IsNull } from 'typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Listing } from '@apartments/database';
+import { ListingStatus } from '@apartments/shared';
 import { ListingSearchService, ListingSearchDocument } from './listing-search.service';
 import { SearchService } from './search.service';
 
+import { getErrorMessage } from '../types/errors.types';
 /**
  * Service to synchronize listings between PostgreSQL and Elasticsearch
  *
@@ -55,8 +57,8 @@ export class ListingSyncService implements OnModuleInit {
       }
 
       await this.fullSync();
-    } catch (error: any) {
-      this.logger.error(`Initial sync failed: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Initial sync failed: ${getErrorMessage(error)}`);
     }
   }
 
@@ -79,14 +81,14 @@ export class ListingSyncService implements OnModuleInit {
     try {
       // Get total count
       total = await this.listingRepository.count({
-        where: { status: 'approved' as any, deletedAt: null as any },
+        where: { status: ListingStatus.APPROVED, deletedAt: IsNull() },
       });
 
       this.logger.log(`Starting full sync of ${total} listings...`);
 
       while (offset < total) {
         const listings = await this.listingRepository.find({
-          where: { status: 'approved' as any, deletedAt: null as any },
+          where: { status: ListingStatus.APPROVED, deletedAt: IsNull() },
           relations: ['address', 'promotions', 'residentialComplex'],
           take: batchSize,
           skip: offset,
@@ -109,8 +111,8 @@ export class ListingSyncService implements OnModuleInit {
       this.logger.log(`Full sync complete: ${totalIndexed} indexed, ${totalFailed} failed`);
 
       return { total, indexed: totalIndexed, failed: totalFailed };
-    } catch (error: any) {
-      this.logger.error(`Full sync failed: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Full sync failed: ${getErrorMessage(error)}`);
       throw error;
     } finally {
       this.isSyncing = false;
@@ -131,7 +133,7 @@ export class ListingSyncService implements OnModuleInit {
       const listings = await this.listingRepository.find({
         where: {
           updatedAt: MoreThan(this.lastSyncTime),
-          deletedAt: null as any,
+          deletedAt: IsNull(),
         },
         relations: ['address', 'promotions', 'residentialComplex'],
         take: 500,
@@ -141,7 +143,9 @@ export class ListingSyncService implements OnModuleInit {
         return;
       }
 
-      this.logger.log(`Incremental sync: ${listings.length} listings updated since ${this.lastSyncTime.toISOString()}`);
+      this.logger.log(
+        `Incremental sync: ${listings.length} listings updated since ${this.lastSyncTime.toISOString()}`,
+      );
 
       for (const listing of listings) {
         if (listing.status === 'approved') {
@@ -154,8 +158,8 @@ export class ListingSyncService implements OnModuleInit {
       }
 
       this.lastSyncTime = new Date();
-    } catch (error: any) {
-      this.logger.error(`Incremental sync failed: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Incremental sync failed: ${getErrorMessage(error)}`);
     }
   }
 
@@ -184,8 +188,8 @@ export class ListingSyncService implements OnModuleInit {
       } else {
         return await this.listingSearchService.removeListing(listingId);
       }
-    } catch (error: any) {
-      this.logger.error(`Failed to sync listing ${listingId}: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to sync listing ${listingId}: ${getErrorMessage(error)}`);
       return false;
     }
   }
@@ -205,7 +209,7 @@ export class ListingSyncService implements OnModuleInit {
    * Map a Listing entity to an Elasticsearch document
    */
   private mapListingToDocument(listing: Listing): ListingSearchDocument {
-    const propertyDetails = (listing.propertyDetails as any) || {};
+    const propertyDetails = (listing.propertyDetails as Record<string, unknown>) || {};
     const address = listing.address;
     const promotions = listing.promotions || [];
     const activePromotion = promotions.find(
@@ -235,14 +239,14 @@ export class ListingSyncService implements OnModuleInit {
       },
 
       // Property details
-      roomCount: propertyDetails.roomCount,
-      area: propertyDetails.area,
-      floor: propertyDetails.floor,
-      totalFloors: propertyDetails.totalFloors,
-      renovationStatus: propertyDetails.renovationStatus,
-      hasTitleDeed: propertyDetails.hasTitleDeed,
-      hasMortgage: propertyDetails.hasMortgage,
-      buildingType: propertyDetails.buildingType,
+      roomCount: propertyDetails.roomCount as number | undefined,
+      area: propertyDetails.area as number | undefined,
+      floor: propertyDetails.floor as number | undefined,
+      totalFloors: propertyDetails.totalFloors as number | undefined,
+      renovationStatus: propertyDetails.renovationStatus as string | undefined,
+      hasTitleDeed: propertyDetails.hasTitleDeed as boolean | undefined,
+      hasMortgage: propertyDetails.hasMortgage as boolean | undefined,
+      buildingType: propertyDetails.buildingType as string | undefined,
 
       // Timestamps
       createdAt: listing.createdAt?.toISOString(),

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Listing, Customer, BusinessApplication } from '@apartments/database';
+import { getErrorMessage } from '../common/types/errors.types';
 
 export interface EmailNotification {
   to: string;
@@ -47,7 +48,11 @@ export class NotificationService {
       }
 
       const entityName =
-        entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
+        entityType === 'agency'
+          ? 'Agentlik'
+          : entityType === 'residential_complex'
+            ? 'Yaşayış Kompleksi'
+            : 'Fərdi agent';
       const displayName = application.companyName || 'Fərdi agent';
       const dashboardUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet/business`;
 
@@ -91,8 +96,10 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Business application approved notification sent to ${application.email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending business application approved notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error sending business application approved notification: ${getErrorMessage(error)}`,
+      );
     }
   }
 
@@ -138,8 +145,10 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Business application rejected notification sent to ${application.email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending business application rejected notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error sending business application rejected notification: ${getErrorMessage(error)}`,
+      );
     }
   }
 
@@ -184,8 +193,10 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Business application note notification sent to ${application.email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending business application note notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error sending business application note notification: ${getErrorMessage(error)}`,
+      );
     }
   }
 
@@ -242,8 +253,8 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-    } catch (error: any) {
-      this.logger.error(`Error sending listing approved notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending listing approved notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -297,8 +308,8 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-    } catch (error: any) {
-      this.logger.error(`Error sending listing rejected notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending listing rejected notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -356,8 +367,10 @@ Təşəkkürlər!`,
         await this.sendEmail(notification);
         this.logger.log(`Payment required notification sent for listing ${listingId}`);
       }
-    } catch (error: any) {
-      this.logger.error(`Error sending listing payment required notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error sending listing payment required notification: ${getErrorMessage(error)}`,
+      );
     }
   }
 
@@ -416,8 +429,8 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-    } catch (error: any) {
-      this.logger.error(`Error sending listing expiring notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending listing expiring notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -490,8 +503,10 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Free promotion gift notification sent to ${email} for listing ${listingId}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending free promotion gift notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error sending free promotion gift notification: ${getErrorMessage(error)}`,
+      );
     }
   }
 
@@ -508,7 +523,11 @@ Təşəkkürlər!`,
   ): Promise<void> {
     try {
       const entityTypeName =
-        entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
+        entityType === 'agency'
+          ? 'Agentlik'
+          : entityType === 'residential_complex'
+            ? 'Yaşayış Kompleksi'
+            : 'Fərdi agent';
       const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
       const formattedDate = expiryDate.toLocaleDateString('az-AZ', {
         day: 'numeric',
@@ -516,8 +535,10 @@ Təşəkkürlər!`,
         year: 'numeric',
       });
 
-      const urgencyColor = daysRemaining === 1 ? '#dc2626' : daysRemaining === 3 ? '#f59e0b' : '#2563eb';
-      const urgencyBg = daysRemaining === 1 ? '#fee2e2' : daysRemaining === 3 ? '#fef3c7' : '#dbeafe';
+      const urgencyColor =
+        daysRemaining === 1 ? '#dc2626' : daysRemaining === 3 ? '#f59e0b' : '#2563eb';
+      const urgencyBg =
+        daysRemaining === 1 ? '#fee2e2' : daysRemaining === 3 ? '#fef3c7' : '#dbeafe';
 
       const notification: EmailNotification = {
         to: email,
@@ -559,8 +580,8 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Package expiring notification sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending package expiring notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending package expiring notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -629,9 +650,11 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-      this.logger.log(`Trial expiring notification sent to ${email} (${daysRemaining} days remaining)`);
-    } catch (error: any) {
-      this.logger.error(`Error sending trial expiring notification: ${error.message || 'Unknown error'}`);
+      this.logger.log(
+        `Trial expiring notification sent to ${email} (${daysRemaining} days remaining)`,
+      );
+    } catch (error: unknown) {
+      this.logger.error(`Error sending trial expiring notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -684,8 +707,8 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-    } catch (error: any) {
-      this.logger.error(`Error sending promotion expired notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending promotion expired notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -738,15 +761,19 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Welcome email sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending welcome email: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending welcome email: ${getErrorMessage(error)}`);
     }
   }
 
   /**
    * Send notification when listing has expired
    */
-  async sendListingExpiredNotification(email: string, listingTitle: string, listingId: string): Promise<void> {
+  async sendListingExpiredNotification(
+    email: string,
+    listingTitle: string,
+    listingId: string,
+  ): Promise<void> {
     try {
       const safeTitle = escapeHtml(listingTitle);
       const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
@@ -783,8 +810,8 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Listing expired notification sent to ${email} for listing ${listingId}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending listing expired notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending listing expired notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -805,10 +832,22 @@ Təşəkkürlər!`,
       const safeEntityName = escapeHtml(entityName);
       const safePackageName = escapeHtml(packageName);
       const entityTypeName =
-        entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
+        entityType === 'agency'
+          ? 'Agentlik'
+          : entityType === 'residential_complex'
+            ? 'Yaşayış Kompleksi'
+            : 'Fərdi agent';
       const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
-      const formattedStart = startDate.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
-      const formattedEnd = endDate.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+      const formattedStart = startDate.toLocaleDateString('az-AZ', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+      const formattedEnd = endDate.toLocaleDateString('az-AZ', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
 
       const notification: EmailNotification = {
         to: email,
@@ -847,8 +886,8 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Package purchased notification sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending package purchased notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending package purchased notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -867,12 +906,19 @@ Təşəkkürlər!`,
       const safeEntityName = escapeHtml(entityName);
       const safePackageName = escapeHtml(packageName);
       const entityTypeName =
-        entityType === 'agency' ? 'Agentlik' : entityType === 'residential_complex' ? 'Yaşayış Kompleksi' : 'Fərdi agent';
+        entityType === 'agency'
+          ? 'Agentlik'
+          : entityType === 'residential_complex'
+            ? 'Yaşayış Kompleksi'
+            : 'Fərdi agent';
       const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
 
-      const balanceItems = entityType !== 'individual_agent'
-        ? `<p><strong>Xidmət balansı:</strong> ${serviceBalance} AZN</p>${listingBalance ? `<p><strong>Elan limiti:</strong> ${listingBalance}</p>` : ''}`
-        : listingBalance ? `<p><strong>Elan limiti:</strong> ${listingBalance}</p>` : '';
+      const balanceItems =
+        entityType !== 'individual_agent'
+          ? `<p><strong>Xidmət balansı:</strong> ${serviceBalance} AZN</p>${listingBalance ? `<p><strong>Elan limiti:</strong> ${listingBalance}</p>` : ''}`
+          : listingBalance
+            ? `<p><strong>Elan limiti:</strong> ${listingBalance}</p>`
+            : '';
 
       const notification: EmailNotification = {
         to: email,
@@ -905,8 +951,8 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Package activated notification sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending package activated notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending package activated notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -923,8 +969,16 @@ Təşəkkürlər!`,
   ): Promise<void> {
     try {
       const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
-      const formattedStart = startAt.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
-      const formattedEnd = endAt.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+      const formattedStart = startAt.toLocaleDateString('az-AZ', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+      const formattedEnd = endAt.toLocaleDateString('az-AZ', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
 
       const notification: EmailNotification = {
         to: email,
@@ -961,8 +1015,10 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Promotion purchased notification sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending promotion purchased notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error sending promotion purchased notification: ${getErrorMessage(error)}`,
+      );
     }
   }
 
@@ -1012,8 +1068,8 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Balance top-up confirmation sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending balance top-up confirmation: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending balance top-up confirmation: ${getErrorMessage(error)}`);
     }
   }
 
@@ -1030,7 +1086,11 @@ Təşəkkürlər!`,
     try {
       const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
       const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
-      const formattedEnd = trialEndAt.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+      const formattedEnd = trialEndAt.toLocaleDateString('az-AZ', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
 
       const notification: EmailNotification = {
         to: email,
@@ -1068,8 +1128,8 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Trial started notification sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending trial started notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending trial started notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -1085,7 +1145,11 @@ Təşəkkürlər!`,
     try {
       const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
       const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
-      const formattedGraceEnd = gracePeriodEndAt.toLocaleDateString('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' });
+      const formattedGraceEnd = gracePeriodEndAt.toLocaleDateString('az-AZ', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
 
       const notification: EmailNotification = {
         to: email,
@@ -1130,8 +1194,8 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Trial expired notification sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending trial expired notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(`Error sending trial expired notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -1180,8 +1244,10 @@ Təşəkkürlər!`,
 
       await this.sendEmail(notification);
       this.logger.log(`Agency join request notification sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending agency join request notification: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error sending agency join request notification: ${getErrorMessage(error)}`,
+      );
     }
   }
 
@@ -1230,9 +1296,11 @@ Təşəkkürlər!`,
       };
 
       await this.sendEmail(notification);
-      this.logger.log(`Agency join result (${approved ? 'approved' : 'rejected'}) notification sent to ${email}`);
-    } catch (error: any) {
-      this.logger.error(`Error sending agency join result notification: ${error.message || 'Unknown error'}`);
+      this.logger.log(
+        `Agency join result (${approved ? 'approved' : 'rejected'}) notification sent to ${email}`,
+      );
+    } catch (error: unknown) {
+      this.logger.error(`Error sending agency join result notification: ${getErrorMessage(error)}`);
     }
   }
 
@@ -1256,10 +1324,12 @@ Təşəkkürlər!`,
           this.logger.log(`[EMAIL] To: ${notification.to}`);
           this.logger.log(`[EMAIL] Subject: ${notification.subject}`);
           this.logger.debug(`[EMAIL] Body: ${notification.body}`);
-          this.logger.warn('EMAIL_PROVIDER not configured. Email not sent. Set EMAIL_PROVIDER=sendgrid or ses');
+          this.logger.warn(
+            'EMAIL_PROVIDER not configured. Email not sent. Set EMAIL_PROVIDER=sendgrid or ses',
+          );
       }
-    } catch (error: any) {
-      this.logger.error(`Failed to send email: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to send email: ${getErrorMessage(error)}`);
       // Don't throw - we don't want to break the main flow if email fails
     }
   }
@@ -1300,17 +1370,19 @@ Təşəkkürlər!`,
     const AWS = await import('aws-sdk');
     const ses = new AWS.SES({ region });
 
-    await ses.sendEmail({
-      Source: process.env.FROM_EMAIL || 'noreply@apartments.az',
-      Destination: { ToAddresses: [notification.to] },
-      Message: {
-        Subject: { Data: notification.subject },
-        Body: {
-          Text: { Data: notification.body },
-          Html: { Data: notification.html || notification.body },
+    await ses
+      .sendEmail({
+        Source: process.env.FROM_EMAIL || 'noreply@apartments.az',
+        Destination: { ToAddresses: [notification.to] },
+        Message: {
+          Subject: { Data: notification.subject },
+          Body: {
+            Text: { Data: notification.body },
+            Html: { Data: notification.html || notification.body },
+          },
         },
-      },
-    }).promise();
+      })
+      .promise();
 
     this.logger.log(`Email sent via AWS SES to: ${notification.to}`);
   }

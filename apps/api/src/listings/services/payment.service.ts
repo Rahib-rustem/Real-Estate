@@ -7,13 +7,14 @@ import { PromotionService } from './promotion.service';
 import { AdminNotificationService } from '../../notifications/admin-notification.service';
 import { NotificationGateway } from '../../notifications/notification.gateway';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 export interface CreatePaymentIntentDto {
   amount: number;
   currency: string;
   userId: string;
   listingId?: string;
   type: TransactionType;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface PaymentIntentResponse {
@@ -27,7 +28,8 @@ export interface PaymentIntentResponse {
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
-  private stripe: any = null;
+  /** Stripe instance - dynamically imported when PAYMENT_PROVIDER=stripe. Typed loosely for optional dependency. */
+  private stripe: Record<string, unknown> | null = null;
   private readonly paymentProvider: string;
 
   constructor(
@@ -58,12 +60,15 @@ export class PaymentService {
     try {
       // Dynamic import to avoid requiring Stripe in development
       const Stripe = (await import('stripe')).default;
-      this.stripe = new Stripe(apiKey, {
-        apiVersion: '2025-12-15.clover',
-      });
+      this.stripe = new Stripe(apiKey, { apiVersion: '2025-12-15.clover' }) as unknown as Record<
+        string,
+        unknown
+      >;
       this.logger.log('Stripe payment provider initialized successfully');
     } catch (error) {
-      this.logger.error(`Failed to initialize Stripe: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(
+        `Failed to initialize Stripe: ${error instanceof Error ? getErrorMessage(error) : String(error)}`,
+      );
     }
   }
 
@@ -76,7 +81,11 @@ export class PaymentService {
     promotionType: PromotionType,
   ): Promise<PaymentIntentResponse> {
     // Calculate discounted price based on user's active package
-    const { finalPrice } = await this.promotionService.calculatePromotionPrice(userId, listingId, promotionType);
+    const { finalPrice } = await this.promotionService.calculatePromotionPrice(
+      userId,
+      listingId,
+      promotionType,
+    );
 
     // Create transaction record
     const transaction = await this.transactionRepository.save({
@@ -92,7 +101,11 @@ export class PaymentService {
     // Create payment intent based on provider
     if (this.paymentProvider === 'stripe' && this.stripe) {
       try {
-        const paymentIntent = await this.stripe.paymentIntents.create({
+        const paymentIntent = await (
+          this.stripe!.paymentIntents as {
+            create: (o: object) => Promise<{ id: string; client_secret?: string }>;
+          }
+        ).create({
           amount: Math.round(finalPrice * 100), // Convert AZN to cents
           currency: 'azn',
           metadata: {
@@ -119,7 +132,9 @@ export class PaymentService {
           clientSecret: paymentIntent.client_secret,
         };
       } catch (error) {
-        this.logger.error(`Stripe payment intent creation failed: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.error(
+          `Stripe payment intent creation failed: ${error instanceof Error ? getErrorMessage(error) : String(error)}`,
+        );
         throw new BadRequestException('Failed to create payment intent');
       }
     }
@@ -144,7 +159,11 @@ export class PaymentService {
     promotionType: PromotionType,
     scheduledStartDate: Date,
   ): Promise<PaymentIntentResponse> {
-    const { finalPrice } = await this.promotionService.calculatePromotionPrice(userId, listingId, promotionType);
+    const { finalPrice } = await this.promotionService.calculatePromotionPrice(
+      userId,
+      listingId,
+      promotionType,
+    );
 
     const transaction = await this.transactionRepository.save({
       userId,
@@ -158,7 +177,11 @@ export class PaymentService {
 
     if (this.paymentProvider === 'stripe' && this.stripe) {
       try {
-        const paymentIntent = await this.stripe.paymentIntents.create({
+        const paymentIntent = await (
+          this.stripe!.paymentIntents as {
+            create: (o: object) => Promise<{ id: string; client_secret?: string }>;
+          }
+        ).create({
           amount: Math.round(finalPrice * 100),
           currency: 'azn',
           metadata: {
@@ -186,7 +209,9 @@ export class PaymentService {
           clientSecret: paymentIntent.client_secret,
         };
       } catch (error) {
-        this.logger.error(`Stripe payment intent creation failed: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.error(
+          `Stripe payment intent creation failed: ${error instanceof Error ? getErrorMessage(error) : String(error)}`,
+        );
         throw new BadRequestException('Failed to create payment intent');
       }
     }
@@ -206,9 +231,14 @@ export class PaymentService {
    */
   async handlePaymentSuccess(
     paymentIntentId: string,
-    metadata: Record<string, any>,
+    metadata: Record<string, unknown>,
   ): Promise<void> {
-    const { transactionId, userId, listingId, promotionType, scheduledStartDate, isScheduled } = metadata;
+    const transactionId = metadata.transactionId as string;
+    const userId = metadata.userId as string;
+    const listingId = metadata.listingId as string;
+    const promotionType = metadata.promotionType as string;
+    const scheduledStartDate = metadata.scheduledStartDate as string | undefined;
+    const isScheduled = metadata.isScheduled as string | undefined;
 
     // Update transaction status
     await this.transactionRepository.update(transactionId, {
@@ -249,14 +279,17 @@ export class PaymentService {
           transaction.amount,
           userId,
         );
-        
+
         // Broadcast notification via WebSocket
         try {
           await this.notificationGateway.broadcastNotification(notification);
-        } catch (wsError: any) {
-          this.logger.warn(`⚠️ WebSocket broadcast failed for payment notification:`, wsError.message);
+        } catch (wsError: unknown) {
+          this.logger.warn(
+            `⚠️ WebSocket broadcast failed for payment notification:`,
+            getErrorMessage(wsError),
+          );
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         this.logger.error('❌ Error creating payment notification:', error);
         // Don't fail payment if notification fails
       }
@@ -268,10 +301,7 @@ export class PaymentService {
   /**
    * Handle payment failure
    */
-  async handlePaymentFailure(
-    paymentIntentId: string,
-    transactionId: string,
-  ): Promise<void> {
+  async handlePaymentFailure(paymentIntentId: string, transactionId: string): Promise<void> {
     await this.transactionRepository.update(transactionId, {
       status: TransactionStatus.FAILED,
       paymentIntentId,
@@ -291,14 +321,17 @@ export class PaymentService {
           transaction.amount,
           transaction.userId,
         );
-        
+
         // Broadcast notification via WebSocket
         try {
           await this.notificationGateway.broadcastNotification(notification);
-        } catch (wsError: any) {
-          this.logger.warn(`⚠️ WebSocket broadcast failed for payment failure notification:`, wsError.message);
+        } catch (wsError: unknown) {
+          this.logger.warn(
+            `⚠️ WebSocket broadcast failed for payment failure notification:`,
+            getErrorMessage(wsError),
+          );
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         this.logger.error('❌ Error creating payment failure notification:', error);
         // Don't fail if notification fails
       }
@@ -327,13 +360,15 @@ export class PaymentService {
     if (this.paymentProvider === 'stripe' && this.stripe && transaction.paymentIntentId) {
       try {
         const refundAmount = amount ? Math.round(amount * 100) : undefined;
-        await this.stripe.refunds.create({
+        await (this.stripe!.refunds as { create: (o: object) => Promise<unknown> }).create({
           payment_intent: transaction.paymentIntentId,
           amount: refundAmount, // If undefined, Stripe refunds full amount
         });
         this.logger.log(`Stripe refund processed for transaction ${transactionId}`);
       } catch (error) {
-        this.logger.error(`Stripe refund failed: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.error(
+          `Stripe refund failed: ${error instanceof Error ? getErrorMessage(error) : String(error)}`,
+        );
         throw new BadRequestException('Failed to process refund');
       }
     } else {
@@ -354,14 +389,17 @@ export class PaymentService {
         refundAmount,
         transaction.userId,
       );
-      
+
       // Broadcast notification via WebSocket
       try {
         await this.notificationGateway.broadcastNotification(notification);
-      } catch (wsError: any) {
-        this.logger.warn(`⚠️ WebSocket broadcast failed for refund notification:`, wsError.message);
+      } catch (wsError: unknown) {
+        this.logger.warn(
+          `⚠️ WebSocket broadcast failed for refund notification:`,
+          getErrorMessage(wsError),
+        );
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error('❌ Error creating refund notification:', error);
       // Don't fail refund if notification fails
     }
@@ -372,10 +410,7 @@ export class PaymentService {
   /**
    * Get user's transaction history
    */
-  async getUserTransactions(
-    userId: string,
-    limit: number = 50,
-  ): Promise<TransactionEntity[]> {
+  async getUserTransactions(userId: string, limit: number = 50): Promise<TransactionEntity[]> {
     return this.transactionRepository.find({
       where: { userId },
       order: { createdAt: 'DESC' },
@@ -451,12 +486,7 @@ export class PaymentService {
     });
 
     // Create promotion
-    await this.promotionService.createPromotion(
-      userId,
-      listingId,
-      promotionType,
-      transaction.id,
-    );
+    await this.promotionService.createPromotion(userId, listingId, promotionType, transaction.id);
 
     console.log(`Created free promotion for user ${userId}, listing ${listingId}`);
   }

@@ -6,6 +6,7 @@ import * as fsSync from 'fs';
 import * as os from 'os';
 import { v4 as uuidv4 } from 'uuid';
 
+import { getErrorMessage } from '../common/types/errors.types';
 /**
  * Video quality preset configurations
  */
@@ -13,9 +14,9 @@ export interface QualityPreset {
   name: string;
   width: number;
   height: number;
-  bitrate: string;      // Video bitrate (e.g., '2500k')
+  bitrate: string; // Video bitrate (e.g., '2500k')
   audioBitrate: string; // Audio bitrate (e.g., '128k')
-  crf: number;          // Constant Rate Factor (18-28, lower = better)
+  crf: number; // Constant Rate Factor (18-28, lower = better)
 }
 
 /**
@@ -71,21 +72,18 @@ export class VideoTranscodingService {
    * @param outputDir - Directory for output files (optional, uses temp if not provided)
    * @returns Transcoding result with all variants
    */
-  async transcodeToVariants(
-    inputPath: string,
-    outputDir?: string,
-  ): Promise<TranscodingResult> {
+  async transcodeToVariants(inputPath: string, outputDir?: string): Promise<TranscodingResult> {
     // Get source video metadata
     const metadata = await this.getVideoMetadata(inputPath);
     this.logger.log(`Source video: ${metadata.width}x${metadata.height}, ${metadata.duration}s`);
 
     // Create output directory
-    const targetDir = outputDir || await fs.mkdtemp(path.join(os.tmpdir(), 'transcode-'));
+    const targetDir = outputDir || (await fs.mkdtemp(path.join(os.tmpdir(), 'transcode-')));
     await fs.mkdir(targetDir, { recursive: true });
 
     // Filter presets based on source resolution (don't upscale)
     const applicablePresets = QUALITY_PRESETS.filter(
-      preset => preset.width <= metadata.width && preset.height <= metadata.height
+      (preset) => preset.width <= metadata.width && preset.height <= metadata.height,
     );
 
     // Always include at least 360p
@@ -114,8 +112,8 @@ export class VideoTranscodingService {
         });
 
         this.logger.log(`✅ Transcoded ${preset.name}: ${(stats.size / 1024 / 1024).toFixed(2)}MB`);
-      } catch (error: any) {
-        this.logger.error(`Failed to transcode ${preset.name}: ${error.message}`);
+      } catch (error: unknown) {
+        this.logger.error(`Failed to transcode ${preset.name}: ${getErrorMessage(error)}`);
         // Continue with other qualities
       }
     }
@@ -140,28 +138,42 @@ export class VideoTranscodingService {
       ffmpeg(inputPath)
         .outputOptions([
           // Video codec settings
-          '-c:v', 'libx264',
-          '-profile:v', 'high',
-          '-level', '4.1',
-          '-preset', 'medium',
-          `-crf`, preset.crf.toString(),
-          `-maxrate`, preset.bitrate,
-          `-bufsize`, `${parseInt(preset.bitrate) * 2}k`,
+          '-c:v',
+          'libx264',
+          '-profile:v',
+          'high',
+          '-level',
+          '4.1',
+          '-preset',
+          'medium',
+          `-crf`,
+          preset.crf.toString(),
+          `-maxrate`,
+          preset.bitrate,
+          `-bufsize`,
+          `${parseInt(preset.bitrate) * 2}k`,
 
           // Resolution and scaling
-          `-vf`, `scale=${preset.width}:${preset.height}:force_original_aspect_ratio=decrease,pad=${preset.width}:${preset.height}:(ow-iw)/2:(oh-ih)/2`,
+          `-vf`,
+          `scale=${preset.width}:${preset.height}:force_original_aspect_ratio=decrease,pad=${preset.width}:${preset.height}:(ow-iw)/2:(oh-ih)/2`,
 
           // Audio codec settings
-          '-c:a', 'aac',
-          '-b:a', preset.audioBitrate,
-          '-ac', '2', // Stereo
+          '-c:a',
+          'aac',
+          '-b:a',
+          preset.audioBitrate,
+          '-ac',
+          '2', // Stereo
 
           // MP4 optimization for streaming
-          '-movflags', '+faststart',
-          '-pix_fmt', 'yuv420p',
+          '-movflags',
+          '+faststart',
+          '-pix_fmt',
+          'yuv420p',
 
           // Performance
-          '-threads', '0', // Auto-detect
+          '-threads',
+          '0', // Auto-detect
         ])
         .output(outputPath)
         .on('start', (cmd) => {
@@ -173,7 +185,7 @@ export class VideoTranscodingService {
           }
         })
         .on('end', () => resolve())
-        .on('error', (err) => reject(new Error(`Transcode failed: ${err.message}`)))
+        .on('error', (err) => reject(new Error(`Transcode failed: ${getErrorMessage(err)}`)))
         .run();
     });
   }
@@ -187,26 +199,31 @@ export class VideoTranscodingService {
     outputPath?: string,
     targetWidth: number = 1280,
   ): Promise<string> {
-    const output = outputPath || path.join(
-      os.tmpdir(),
-      `web-${uuidv4()}.mp4`
-    );
+    const output = outputPath || path.join(os.tmpdir(), `web-${uuidv4()}.mp4`);
 
     return new Promise((resolve, reject) => {
       ffmpeg(inputPath)
         .outputOptions([
-          '-c:v', 'libx264',
-          '-preset', 'medium',
-          '-crf', '23',
-          '-c:a', 'aac',
-          '-b:a', '128k',
-          '-movflags', '+faststart',
-          '-pix_fmt', 'yuv420p',
-          `-vf`, `scale='min(${targetWidth},iw)':-2`,
+          '-c:v',
+          'libx264',
+          '-preset',
+          'medium',
+          '-crf',
+          '23',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '128k',
+          '-movflags',
+          '+faststart',
+          '-pix_fmt',
+          'yuv420p',
+          `-vf`,
+          `scale='min(${targetWidth},iw)':-2`,
         ])
         .output(output)
         .on('end', () => resolve(output))
-        .on('error', (err) => reject(new Error(`Transcode failed: ${err.message}`)))
+        .on('error', (err) => reject(new Error(`Transcode failed: ${getErrorMessage(err)}`)))
         .run();
     });
   }
@@ -225,11 +242,11 @@ export class VideoTranscodingService {
     return new Promise((resolve, reject) => {
       ffmpeg.ffprobe(videoPath, (err, metadata) => {
         if (err) {
-          reject(new Error(`FFprobe failed: ${err.message}`));
+          reject(new Error(`FFprobe failed: ${getErrorMessage(err)}`));
           return;
         }
 
-        const videoStream = metadata.streams.find(s => s.codec_type === 'video');
+        const videoStream = metadata.streams.find((s) => s.codec_type === 'video');
         const fps = videoStream?.r_frame_rate
           ? eval(videoStream.r_frame_rate) // e.g., "30/1" -> 30
           : 30;
@@ -273,8 +290,8 @@ export class VideoTranscodingService {
       }
 
       return { shouldTranscode: true, reason: 'Needs optimization' };
-    } catch (error: any) {
-      return { shouldTranscode: true, reason: `Metadata check failed: ${error.message}` };
+    } catch (error: unknown) {
+      return { shouldTranscode: true, reason: `Metadata check failed: ${getErrorMessage(error)}` };
     }
   }
 

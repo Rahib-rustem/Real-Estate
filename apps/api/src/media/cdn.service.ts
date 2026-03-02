@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as AWS from 'aws-sdk';
 import * as crypto from 'crypto';
 
+import { getErrorMessage } from '../common/types/errors.types';
 /**
  * CDN Provider types
  */
@@ -89,10 +90,7 @@ export class CdnService implements OnModuleInit {
   /**
    * Get CDN URL for a media file
    */
-  getCdnUrl(
-    s3Key: string,
-    options: CdnUrlOptions = {},
-  ): string {
+  getCdnUrl(s3Key: string, options: CdnUrlOptions = {}): string {
     const { expiresIn = 3600 } = options;
 
     switch (this.config.provider) {
@@ -134,7 +132,8 @@ export class CdnService implements OnModuleInit {
     });
 
     const signature = this.signCloudFrontPolicy(policy);
-    const encodedPolicy = Buffer.from(policy).toString('base64')
+    const encodedPolicy = Buffer.from(policy)
+      .toString('base64')
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=/g, '');
@@ -154,10 +153,7 @@ export class CdnService implements OnModuleInit {
     sign.update(policy);
     const signature = sign.sign(this.config.privateKey, 'base64');
 
-    return signature
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=/g, '');
+    return signature.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
   }
 
   /**
@@ -222,18 +218,20 @@ export class CdnService implements OnModuleInit {
       throw new Error('CloudFront not configured');
     }
 
-    const formattedPaths = paths.map(p => p.startsWith('/') ? p : `/${p}`);
+    const formattedPaths = paths.map((p) => (p.startsWith('/') ? p : `/${p}`));
 
-    const result = await this.cloudfront.createInvalidation({
-      DistributionId: this.config.distributionId,
-      InvalidationBatch: {
-        CallerReference: `invalidation-${Date.now()}`,
-        Paths: {
-          Quantity: formattedPaths.length,
-          Items: formattedPaths,
+    const result = await this.cloudfront
+      .createInvalidation({
+        DistributionId: this.config.distributionId,
+        InvalidationBatch: {
+          CallerReference: `invalidation-${Date.now()}`,
+          Paths: {
+            Quantity: formattedPaths.length,
+            Items: formattedPaths,
+          },
         },
-      },
-    }).promise();
+      })
+      .promise();
 
     this.logger.log(`CloudFront invalidation created: ${result.Invalidation?.Id}`);
 
@@ -253,14 +251,14 @@ export class CdnService implements OnModuleInit {
     }
 
     const domain = this.config.domainName;
-    const urls = paths.map(p => `https://${domain}/${p.replace(/^\//, '')}`);
+    const urls = paths.map((p) => `https://${domain}/${p.replace(/^\//, '')}`);
 
     const response = await fetch(
       `https://api.cloudflare.com/client/v4/zones/${this.config.zoneId}/purge_cache`,
       {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${this.config.apiToken}`,
+          Authorization: `Bearer ${this.config.apiToken}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ files: urls }),
@@ -296,8 +294,8 @@ export class CdnService implements OnModuleInit {
 
     try {
       await this.invalidateCache(allPatterns);
-    } catch (error: any) {
-      this.logger.warn(`Failed to invalidate cache for ${mediaId}: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.warn(`Failed to invalidate cache for ${mediaId}: ${getErrorMessage(error)}`);
     }
   }
 

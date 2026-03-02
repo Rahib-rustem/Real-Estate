@@ -2,6 +2,7 @@ import { Injectable, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'crypto';
 import { LoggerService } from './logger.service';
+import type { RequestWithCorrelationId } from '../types/request.types';
 
 @Injectable()
 export class CorrelationIdMiddleware implements NestMiddleware {
@@ -18,8 +19,8 @@ export class CorrelationIdMiddleware implements NestMiddleware {
     this.logger.setCorrelationId(requestId);
 
     // Add to request object for downstream use
-    (req as any).correlationId = requestId;
-    (req as any).requestId = requestId;
+    (req as RequestWithCorrelationId).correlationId = requestId;
+    (req as RequestWithCorrelationId).requestId = requestId;
 
     // Add to response headers for tracing (exposed via CORS exposedHeaders)
     res.setHeader('X-Request-ID', requestId);

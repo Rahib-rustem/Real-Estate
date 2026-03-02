@@ -21,7 +21,7 @@ export class PaymentWebhookService {
     provider: string,
     eventId: string,
     eventType: string,
-    payload: Record<string, any>,
+    payload: Record<string, unknown>,
   ): Promise<RecordEventResult> {
     const existing = await this.webhookRepository.findOne({ where: { provider, eventId } });
     if (existing) {

@@ -89,14 +89,12 @@ export class PromotionsAdminService {
 
     // Apply filters
     if (filters.status) {
-      // Convert enum key to value if needed
-      const statusValue = PromotionStatus[filters.status as any] || filters.status;
+      const statusValue = PromotionStatus[filters.status as string] ?? filters.status;
       queryBuilder.andWhere('promotion.status = :status', { status: statusValue });
     }
 
     if (filters.type) {
-      // Convert enum key to value if needed
-      const typeValue = PromotionType[filters.type as any] || filters.type;
+      const typeValue = PromotionType[filters.type as string] ?? filters.type;
       queryBuilder.andWhere('promotion.type = :type', { type: typeValue });
     }
 
@@ -825,7 +823,7 @@ export class PromotionsAdminService {
           entityType = PackageType.RESIDENTIAL_COMPLEX;
           entityId = listing.residentialComplex.id;
         } else if (listing?.ownerType === 'agent') {
-          const activeMembership = owner.agencyMemberships?.find((m: any) => m.isActive);
+          const activeMembership = owner.agencyMemberships?.find((m: { isActive?: boolean }) => m.isActive);
           if (activeMembership) {
             entityType = PackageType.AGENCY;
             entityId = activeMembership.agencyId;

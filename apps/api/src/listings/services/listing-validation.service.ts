@@ -6,6 +6,7 @@ import {
   ValidationError,
   ValidationSeverity,
   PropertyCategory,
+  MediaType,
 } from '@apartments/shared';
 import { ListingValidationEntity, Media } from '@apartments/database';
 import { CreateListingDtoClass } from '../dto/create-listing.dto';
@@ -269,7 +270,7 @@ export class ListingValidationService {
     errors: ValidationError[],
   ) {
     const photoCount = await this.mediaRepository.count({
-      where: { listingId, type: 'image' as any },
+      where: { listingId, type: MediaType.IMAGE },
     });
 
     const photoCategory = category || PropertyCategory.ALL;

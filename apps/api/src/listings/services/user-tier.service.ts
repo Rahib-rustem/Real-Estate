@@ -5,6 +5,7 @@ import { UserTier, UserTierConfig, ListingStatus } from '@apartments/shared';
 import { Customer, Listing, UserTierEntity } from '@apartments/database';
 import { USER_TIER_CONFIG } from '../../common/constants/validation.constants';
 
+import { getErrorMessage } from '../../common/types/errors.types';
 @Injectable()
 export class UserTierService {
   constructor(
@@ -71,7 +72,7 @@ export class UserTierService {
       const savedTier = await this.userTierRepository.save(userTier);
       console.log(`✅ [UserTierService] Created tier record for user ${userId}: ${tier}`);
       return savedTier;
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Handle potential duplicate key errors or other database issues
       console.error(`❌ [UserTierService] Error creating tier record for user ${userId}:`, error);
 
@@ -86,7 +87,7 @@ export class UserTierService {
       }
 
       // If still no record, throw the error
-      throw new Error(`Failed to create tier record for user ${userId}: ${error.message}`);
+      throw new Error(`Failed to create tier record for user ${userId}: ${getErrorMessage(error)}`);
     }
   }
 
@@ -100,34 +101,42 @@ export class UserTierService {
    * - Account age is NOT enough for auto-approval
    */
   private async calculateUserTier(user: Customer): Promise<UserTier> {
-    const accountAgeDays = Math.floor((Date.now() - new Date(user.createdAt).getTime()) / (24 * 60 * 60 * 1000));
+    const accountAgeDays = Math.floor(
+      (Date.now() - new Date(user.createdAt).getTime()) / (24 * 60 * 60 * 1000),
+    );
 
     console.log(`🔍 [UserTierService] Calculating tier for user ${user.id}:`, {
       userType: user.userType,
       isVerified: user.isVerified,
-      isTrustedForAutoModeration: (user as any).isTrustedForAutoModeration || false,
+      isTrustedForAutoModeration: user.isTrustedForAutoModeration ?? false,
       accountAgeDays: accountAgeDays,
       createdAt: user.createdAt,
     });
 
     // BINA.AZ STYLE: Only admin-approved users get auto-moderation
-    const isTrusted = (user as any).isTrustedForAutoModeration === true;
+    const isTrusted = user.isTrustedForAutoModeration === true;
 
     // If user type is agent AND trusted by admin, return AGENT tier
     if (user.userType === 'agent' && isTrusted) {
-      console.log(`✅ [UserTierService] User is trusted agent, assigning AGENT tier (auto-moderation enabled)`);
+      console.log(
+        `✅ [UserTierService] User is trusted agent, assigning AGENT tier (auto-moderation enabled)`,
+      );
       return UserTier.AGENT;
     }
 
     // If user type is agent but NOT trusted, still NEW tier (manual approval required)
     if (user.userType === 'agent' && !isTrusted) {
-      console.log(`⏳ [UserTierService] User is agent but NOT trusted by admin, assigning NEW tier (manual approval required)`);
+      console.log(
+        `⏳ [UserTierService] User is agent but NOT trusted by admin, assigning NEW tier (manual approval required)`,
+      );
       return UserTier.NEW;
     }
 
     // If admin approved user for auto-moderation (trusted), give VERIFIED tier
     if (isTrusted) {
-      console.log(`✅ [UserTierService] User is trusted by admin, assigning VERIFIED tier (auto-moderation enabled)`);
+      console.log(
+        `✅ [UserTierService] User is trusted by admin, assigning VERIFIED tier (auto-moderation enabled)`,
+      );
       return UserTier.VERIFIED;
     }
 

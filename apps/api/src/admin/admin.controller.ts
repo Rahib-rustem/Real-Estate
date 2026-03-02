@@ -19,7 +19,17 @@ import { AdminGuard } from './guards/admin.guard';
 import { PermissionGuard, RequirePermission } from './guards/permission.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer, AdminUser } from '@apartments/database';
-import { ListingStatus, ProfileData } from '@apartments/shared';
+import { ListingStatus } from '@apartments/shared';
+import {
+  UpdatePublicUserDto,
+  CreateAdminUserWithRoleDto,
+  CreateAdminUserDto,
+  UpdateAdminUserDto,
+  CreatePermissionDto,
+  CreatePermissionsBatchDto,
+  CreateRoleDto,
+  BulkDeleteIdsDto,
+} from './dto/admin.dto';
 import { ListingValidationService } from '../listings/services/listing-validation.service';
 
 @ApiTags('admin')
@@ -136,11 +146,10 @@ export class AdminController {
   @Post('users/:userId/trust')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('users.update')
-  @ApiOperation({ summary: 'Trust user for auto-moderation (bina.az style) - listings will be auto-approved' })
-  async trustUser(
-    @Param('userId') userId: string,
-    @CurrentUser() admin: Customer | AdminUser,
-  ) {
+  @ApiOperation({
+    summary: 'Trust user for auto-moderation (bina.az style) - listings will be auto-approved',
+  })
+  async trustUser(@Param('userId') userId: string, @CurrentUser() admin: Customer | AdminUser) {
     return this.adminService.setUserTrustStatus(userId, true, admin.id);
   }
 
@@ -148,10 +157,7 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('users.update')
   @ApiOperation({ summary: 'Remove user trust - listings will require manual approval' })
-  async untrustUser(
-    @Param('userId') userId: string,
-    @CurrentUser() admin: Customer | AdminUser,
-  ) {
+  async untrustUser(@Param('userId') userId: string, @CurrentUser() admin: Customer | AdminUser) {
     return this.adminService.setUserTrustStatus(userId, false, admin.id);
   }
 
@@ -190,8 +196,11 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('listings.delete')
   @ApiOperation({ summary: 'Bulk delete listings' })
-  async bulkDeleteListings(@CurrentUser() user: Customer | AdminUser, @Body('ids') ids: string[]) {
-    return this.adminService.bulkDeleteListings(ids, user.id);
+  async bulkDeleteListings(
+    @CurrentUser() user: Customer | AdminUser,
+    @Body() body: BulkDeleteIdsDto,
+  ) {
+    return this.adminService.bulkDeleteListings(body.ids, user.id);
   }
 
   @Get('audit-logs')
@@ -230,13 +239,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Update a public user (customer)' })
   async updatePublicUser(
     @Param('userId') userId: string,
-    @Body()
-    updateData: {
-      profileData?: ProfileData;
-      userType?: 'owner' | 'agent';
-      isVerified?: boolean;
-      isTrustedForAutoModeration?: boolean; // bina.az style: trust user for auto-moderation
-    },
+    @Body() updateData: UpdatePublicUserDto,
     @CurrentUser() admin: Customer | AdminUser,
   ) {
     // If trust status is being changed, use the dedicated method
@@ -244,7 +247,7 @@ export class AdminController {
       await this.adminService.setUserTrustStatus(
         userId,
         updateData.isTrustedForAutoModeration,
-        admin.id
+        admin.id,
       );
     }
     return this.adminService.updatePublicUser(userId, updateData);
@@ -254,8 +257,8 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('users.delete')
   @ApiOperation({ summary: 'Bulk delete public users (customers)' })
-  async bulkDeleteUsers(@CurrentUser() user: Customer | AdminUser, @Body('ids') ids: string[]) {
-    return this.adminService.bulkDeleteUsers(ids, user.id);
+  async bulkDeleteUsers(@CurrentUser() user: Customer | AdminUser, @Body() body: BulkDeleteIdsDto) {
+    return this.adminService.bulkDeleteUsers(body.ids, user.id);
   }
 
   @Delete('public-users/:userId')
@@ -281,13 +284,7 @@ export class AdminController {
   @RequirePermission('admin_users.manage')
   @ApiOperation({ summary: 'Create admin user and assign role' })
   async createAdminUserWithRole(
-    @Body()
-    data: {
-      mobileNumber: string;
-      password: string;
-      profileData?: ProfileData;
-      roleId: string;
-    },
+    @Body() data: CreateAdminUserWithRoleDto,
     @CurrentUser() admin: Customer | AdminUser,
   ) {
     const adminUser = await this.adminService.createAdminUserWithRole(
@@ -313,7 +310,7 @@ export class AdminController {
   @RequirePermission('admin_users.manage')
   @ApiOperation({ summary: 'Create a new admin user' })
   async createAdminUser(
-    @Body() data: { mobileNumber: string; password: string; profileData?: ProfileData },
+    @Body() data: CreateAdminUserDto,
     @CurrentUser() admin: Customer | AdminUser,
   ) {
     const adminUser = await this.adminService.createAdminUser(data);
@@ -344,7 +341,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Update an admin user' })
   async updateAdminUser(
     @Param('adminUserId') adminUserId: string,
-    @Body() data: { profileData?: ProfileData; password?: string; isActive?: boolean },
+    @Body() data: UpdateAdminUserDto,
     @CurrentUser() admin: Customer | AdminUser,
   ) {
     const updated = await this.adminService.updateAdminUser(adminUserId, data);
@@ -402,15 +399,15 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Create a new permission or get existing one' })
-  async createPermission(@Body() data: { key: string; description?: string }) {
-    return this.adminService.createOrGetPermission(data.key, data.description);
+  async createPermission(@Body() data: CreatePermissionDto) {
+    return this.adminService.createOrGetPermission(data.key, data.description ?? undefined);
   }
 
   @Post('permissions/batch')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Create multiple permissions by keys' })
-  async createPermissions(@Body() data: { keys: string[] }) {
+  async createPermissions(@Body() data: CreatePermissionsBatchDto) {
     return this.adminService.createOrGetPermissions(data.keys);
   }
 
@@ -419,7 +416,7 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Create a new role with permissions' })
-  async createRole(@Body() data: { name: string; description: string; permissionIds: string[] }) {
+  async createRole(@Body() data: CreateRoleDto) {
     return this.adminService.createRole(data.name, data.description, data.permissionIds);
   }
 
@@ -446,10 +443,7 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Delete a role' })
-  async deleteRole(
-    @Param('roleId') roleId: string,
-    @CurrentUser() admin: Customer | AdminUser,
-  ) {
+  async deleteRole(@Param('roleId') roleId: string, @CurrentUser() admin: Customer | AdminUser) {
     await this.adminService.deleteRole(roleId, admin.id);
     return { message: 'Role deleted successfully' };
   }

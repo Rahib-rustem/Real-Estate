@@ -8,6 +8,9 @@ import {
   SmsTemplate,
   PageStatus,
   BannerStatus,
+  BannerPosition,
+  EmailTemplateType,
+  SmsTemplateType,
 } from '@apartments/database';
 
 @Injectable()
@@ -137,7 +140,7 @@ export class CmsAdminService {
     return this.cmsPageRepository.save(page);
   }
 
-  async updatePage(id: string, updateData: any) {
+  async updatePage(id: string, updateData: Record<string, unknown>) {
     const page = await this.cmsPageRepository.findOne({ where: { id } });
 
     if (!page) {
@@ -261,7 +264,7 @@ export class CmsAdminService {
       imageUrl: bannerData.imageUrl,
       mobileImageUrl: bannerData.mobileImageUrl,
       linkUrl: bannerData.linkUrl,
-      position: bannerData.position as any,
+      position: bannerData.position as BannerPosition,
       status: bannerData.status,
       displayOrder: bannerData.displayOrder,
       startDate: bannerData.startDate,
@@ -273,7 +276,7 @@ export class CmsAdminService {
     return this.bannerRepository.save(banner);
   }
 
-  async updateBanner(id: string, updateData: any) {
+  async updateBanner(id: string, updateData: Record<string, unknown>) {
     const banner = await this.bannerRepository.findOne({ where: { id } });
 
     if (!banner) {
@@ -399,7 +402,7 @@ export class CmsAdminService {
     const template = this.emailTemplateRepository.create({
       name: templateData.name,
       slug: templateData.slug,
-      type: templateData.type as any,
+      type: templateData.type as EmailTemplateType,
       subject: templateData.subject,
       htmlBody: templateData.htmlBody,
       textBody: templateData.textBody,
@@ -416,7 +419,7 @@ export class CmsAdminService {
     return this.emailTemplateRepository.save(template);
   }
 
-  async updateEmailTemplate(id: string, updateData: any) {
+  async updateEmailTemplate(id: string, updateData: Record<string, unknown>) {
     const template = await this.emailTemplateRepository.findOne({ where: { id } });
 
     if (!template) {
@@ -517,7 +520,7 @@ export class CmsAdminService {
     const template = this.smsTemplateRepository.create({
       name: templateData.name,
       slug: templateData.slug,
-      type: templateData.type as any,
+      type: templateData.type as SmsTemplateType,
       content: templateData.content,
       description: templateData.description,
       variables: templateData.variables,
@@ -530,7 +533,7 @@ export class CmsAdminService {
     return this.smsTemplateRepository.save(template);
   }
 
-  async updateSmsTemplate(id: string, updateData: any) {
+  async updateSmsTemplate(id: string, updateData: Record<string, unknown>) {
     const template = await this.smsTemplateRepository.findOne({ where: { id } });
 
     if (!template) {

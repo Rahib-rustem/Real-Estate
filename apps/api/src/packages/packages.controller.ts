@@ -21,6 +21,12 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer } from '@apartments/database';
 import { PackageType } from '@apartments/database';
+import {
+  PurchasePackageDto,
+  TogglePackageAutoRenewDto,
+  ServiceBalanceTopUpDto,
+  UpgradePackageDto,
+} from './dto';
 import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('packages')
@@ -53,17 +59,7 @@ export class PackagesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Purchase a package' })
-  async purchasePackage(
-    @CurrentUser() user: Customer,
-    @Body()
-    dto: {
-      packageId: string;
-      entityType: PackageType;
-      entityId: string;
-      durationDays?: number; // 30, 60, or 90 (default: 30)
-      paymentRef?: string;
-    },
-  ) {
+  async purchasePackage(@CurrentUser() user: Customer, @Body() dto: PurchasePackageDto) {
     return this.userPackageService.purchasePackage(
       user.id,
       dto.packageId,
@@ -121,10 +117,7 @@ export class PackagesController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get listing balance (for agencies)' })
   @ApiQuery({ name: 'agencyId', required: true })
-  async getListingBalance(
-    @CurrentUser() user: Customer,
-    @Query('agencyId') agencyId: string,
-  ) {
+  async getListingBalance(@CurrentUser() user: Customer, @Query('agencyId') agencyId: string) {
     await this.userPackageService.verifyAgencyMembership(user.id, agencyId);
     return this.balanceService.getOrCreateListingBalance(agencyId);
   }
@@ -150,10 +143,7 @@ export class PackagesController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get listing quota status with warning level (for agencies)' })
   @ApiQuery({ name: 'agencyId', required: true })
-  async getListingQuotaStatus(
-    @CurrentUser() user: Customer,
-    @Query('agencyId') agencyId: string,
-  ) {
+  async getListingQuotaStatus(@CurrentUser() user: Customer, @Query('agencyId') agencyId: string) {
     await this.userPackageService.verifyAgencyMembership(user.id, agencyId);
     return this.balanceService.getListingQuotaStatus(agencyId);
   }
@@ -165,28 +155,16 @@ export class PackagesController {
   async toggleAutoRenewal(
     @CurrentUser() user: Customer,
     @Param('id') packageId: string,
-    @Body() dto: { autoRenew: boolean },
+    @Body() dto: TogglePackageAutoRenewDto,
   ) {
-    return this.userPackageService.toggleAutoRenewal(
-      user.id,
-      packageId,
-      dto.autoRenew,
-    );
+    return this.userPackageService.toggleAutoRenewal(user.id, packageId, dto.autoRenew);
   }
 
   @Post('balance/service/top-up')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Top up service balance directly (deducts from personal account)' })
-  async topUpServiceBalance(
-    @CurrentUser() user: Customer,
-    @Body()
-    dto: {
-      entityType: PackageType;
-      entityId: string;
-      amount: number;
-    },
-  ) {
+  async topUpServiceBalance(@CurrentUser() user: Customer, @Body() dto: ServiceBalanceTopUpDto) {
     // Verify user has access to the entity
     if (dto.entityType === PackageType.AGENCY) {
       await this.userPackageService.verifyAgencyMembership(user.id, dto.entityId);
@@ -201,7 +179,14 @@ export class PackagesController {
       dto.entityId,
       dto.amount,
       (manager, userId, amount, description, relatedEntityType, relatedEntityId) =>
-        this.personalAccountService.deductWithManager(manager, userId, amount, description, relatedEntityType, relatedEntityId),
+        this.personalAccountService.deductWithManager(
+          manager,
+          userId,
+          amount,
+          description,
+          relatedEntityType,
+          relatedEntityId,
+        ),
     );
   }
 
@@ -209,10 +194,7 @@ export class PackagesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get upgrade options for current package with pro-rated pricing' })
-  async getUpgradeOptions(
-    @CurrentUser() user: Customer,
-    @Param('id') packageId: string,
-  ) {
+  async getUpgradeOptions(@CurrentUser() user: Customer, @Param('id') packageId: string) {
     return this.userPackageService.getUpgradeOptions(user.id, packageId);
   }
 
@@ -223,13 +205,9 @@ export class PackagesController {
   async upgradePackage(
     @CurrentUser() user: Customer,
     @Param('id') currentPackageId: string,
-    @Body() dto: { newPackageId: string },
+    @Body() dto: UpgradePackageDto,
   ) {
-    return this.userPackageService.upgradePackage(
-      user.id,
-      currentPackageId,
-      dto.newPackageId,
-    );
+    return this.userPackageService.upgradePackage(user.id, currentPackageId, dto.newPackageId);
   }
 
   // ============================================

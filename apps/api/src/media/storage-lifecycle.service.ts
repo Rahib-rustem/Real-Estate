@@ -5,6 +5,7 @@ import { Repository, LessThan, IsNull } from 'typeorm';
 import { Media, Listing } from '@apartments/database';
 import * as AWS from 'aws-sdk';
 
+import { getErrorMessage } from '../common/types/errors.types';
 /**
  * Storage tier configuration
  */
@@ -146,15 +147,17 @@ export class StorageLifecycleService implements OnModuleInit {
         },
       ];
 
-      await this.s3.putBucketLifecycleConfiguration({
-        Bucket: this.bucketName,
-        LifecycleConfiguration: { Rules: rules },
-      }).promise();
+      await this.s3
+        .putBucketLifecycleConfiguration({
+          Bucket: this.bucketName,
+          LifecycleConfiguration: { Rules: rules },
+        })
+        .promise();
 
       this.logger.log('S3 lifecycle rules configured successfully');
-    } catch (error: any) {
+    } catch (error: unknown) {
       // MinIO might not support lifecycle rules
-      this.logger.warn(`Failed to set lifecycle rules: ${error.message}`);
+      this.logger.warn(`Failed to set lifecycle rules: ${getErrorMessage(error)}`);
     }
   }
 
@@ -180,10 +183,12 @@ export class StorageLifecycleService implements OnModuleInit {
       const allObjects: AWS.S3.Object[] = [];
 
       do {
-        const response = await this.s3.listObjectsV2({
-          Bucket: this.bucketName,
-          ContinuationToken: continuationToken,
-        }).promise();
+        const response = await this.s3
+          .listObjectsV2({
+            Bucket: this.bucketName,
+            ContinuationToken: continuationToken,
+          })
+          .promise();
 
         if (response.Contents) {
           allObjects.push(...response.Contents);
@@ -195,7 +200,7 @@ export class StorageLifecycleService implements OnModuleInit {
       const mediaRecords = await this.mediaRepository.find({
         select: ['id', 'url', 'type'],
       });
-      const mediaUrls = new Set(mediaRecords.map(m => this.extractS3Key(m.url)));
+      const mediaUrls = new Set(mediaRecords.map((m) => this.extractS3Key(m.url)));
 
       // Analyze objects
       for (const obj of allObjects) {
@@ -228,8 +233,8 @@ export class StorageLifecycleService implements OnModuleInit {
           stats.orphanedSize += size;
         }
       }
-    } catch (error: any) {
-      this.logger.error(`Failed to get storage stats: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to get storage stats: ${getErrorMessage(error)}`);
     }
 
     return stats;
@@ -267,7 +272,7 @@ export class StorageLifecycleService implements OnModuleInit {
         if (media.thumbUrl) validUrls.add(this.extractS3Key(media.thumbUrl));
 
         // Also include thumbnail variants
-        const meta = media.meta as any;
+        const meta = media.meta as { thumbnails?: string[] };
         if (meta?.thumbnails) {
           for (const thumb of meta.thumbnails) {
             validUrls.add(this.extractS3Key(thumb));
@@ -282,10 +287,12 @@ export class StorageLifecycleService implements OnModuleInit {
       cutoffDate.setDate(cutoffDate.getDate() - this.ORPHAN_RETENTION_DAYS);
 
       do {
-        const response = await this.s3.listObjectsV2({
-          Bucket: this.bucketName,
-          ContinuationToken: continuationToken,
-        }).promise();
+        const response = await this.s3
+          .listObjectsV2({
+            Bucket: this.bucketName,
+            ContinuationToken: continuationToken,
+          })
+          .promise();
 
         for (const obj of response.Contents || []) {
           const key = obj.Key || '';
@@ -310,27 +317,29 @@ export class StorageLifecycleService implements OnModuleInit {
         const batch = orphanedKeys.slice(i, i + batchSize);
 
         try {
-          await this.s3.deleteObjects({
-            Bucket: this.bucketName,
-            Delete: {
-              Objects: batch.map(o => ({ Key: o.key })),
-            },
-          }).promise();
+          await this.s3
+            .deleteObjects({
+              Bucket: this.bucketName,
+              Delete: {
+                Objects: batch.map((o) => ({ Key: o.key })),
+              },
+            })
+            .promise();
 
           result.deletedCount += batch.length;
           result.freedSpace += batch.reduce((sum, o) => sum + o.size, 0);
-        } catch (error: any) {
-          result.errors.push(`Batch delete failed: ${error.message}`);
+        } catch (error: unknown) {
+          result.errors.push(`Batch delete failed: ${getErrorMessage(error)}`);
         }
       }
 
       this.logger.log(
         `Cleanup completed: ${result.deletedCount} files deleted, ` +
-        `${this.formatBytes(result.freedSpace)} freed`,
+          `${this.formatBytes(result.freedSpace)} freed`,
       );
-    } catch (error: any) {
-      this.logger.error(`Cleanup failed: ${error.message}`);
-      result.errors.push(error.message);
+    } catch (error: unknown) {
+      this.logger.error(`Cleanup failed: ${getErrorMessage(error)}`);
+      result.errors.push(getErrorMessage(error));
     }
 
     return result;
@@ -358,23 +367,29 @@ export class StorageLifecycleService implements OnModuleInit {
         try {
           // Delete from S3
           const key = this.extractS3Key(media.url);
-          const headResponse = await this.s3.headObject({
-            Bucket: this.bucketName,
-            Key: key,
-          }).promise();
+          const headResponse = await this.s3
+            .headObject({
+              Bucket: this.bucketName,
+              Key: key,
+            })
+            .promise();
 
-          await this.s3.deleteObject({
-            Bucket: this.bucketName,
-            Key: key,
-          }).promise();
+          await this.s3
+            .deleteObject({
+              Bucket: this.bucketName,
+              Key: key,
+            })
+            .promise();
 
           // Delete thumbnails
           if (media.thumbUrl) {
             try {
-              await this.s3.deleteObject({
-                Bucket: this.bucketName,
-                Key: this.extractS3Key(media.thumbUrl),
-              }).promise();
+              await this.s3
+                .deleteObject({
+                  Bucket: this.bucketName,
+                  Key: this.extractS3Key(media.thumbUrl),
+                })
+                .promise();
             } catch {}
           }
 
@@ -383,17 +398,15 @@ export class StorageLifecycleService implements OnModuleInit {
 
           result.deletedCount++;
           result.freedSpace += headResponse.ContentLength || 0;
-        } catch (error: any) {
-          result.errors.push(`Failed to delete media ${media.id}: ${error.message}`);
+        } catch (error: unknown) {
+          result.errors.push(`Failed to delete media ${media.id}: ${getErrorMessage(error)}`);
         }
       }
 
-      this.logger.log(
-        `Deleted listing cleanup: ${result.deletedCount} files removed`,
-      );
-    } catch (error: any) {
-      this.logger.error(`Deleted listing cleanup failed: ${error.message}`);
-      result.errors.push(error.message);
+      this.logger.log(`Deleted listing cleanup: ${result.deletedCount} files removed`);
+    } catch (error: unknown) {
+      this.logger.error(`Deleted listing cleanup failed: ${getErrorMessage(error)}`);
+      result.errors.push(getErrorMessage(error));
     }
 
     return result;
@@ -411,9 +424,11 @@ export class StorageLifecycleService implements OnModuleInit {
 
     try {
       // List incomplete multipart uploads
-      const response = await this.s3.listMultipartUploads({
-        Bucket: this.bucketName,
-      }).promise();
+      const response = await this.s3
+        .listMultipartUploads({
+          Bucket: this.bucketName,
+        })
+        .promise();
 
       const cutoffDate = new Date();
       cutoffDate.setHours(cutoffDate.getHours() - this.FAILED_UPLOAD_RETENTION_HOURS);
@@ -421,22 +436,24 @@ export class StorageLifecycleService implements OnModuleInit {
       for (const upload of response.Uploads || []) {
         if (upload.Initiated && upload.Initiated < cutoffDate) {
           try {
-            await this.s3.abortMultipartUpload({
-              Bucket: this.bucketName,
-              Key: upload.Key!,
-              UploadId: upload.UploadId!,
-            }).promise();
+            await this.s3
+              .abortMultipartUpload({
+                Bucket: this.bucketName,
+                Key: upload.Key!,
+                UploadId: upload.UploadId!,
+              })
+              .promise();
 
             result.deletedCount++;
             this.logger.debug(`Aborted incomplete upload: ${upload.Key}`);
-          } catch (error: any) {
-            result.errors.push(`Failed to abort upload ${upload.Key}: ${error.message}`);
+          } catch (error: unknown) {
+            result.errors.push(`Failed to abort upload ${upload.Key}: ${getErrorMessage(error)}`);
           }
         }
       }
-    } catch (error: any) {
-      this.logger.error(`Incomplete upload cleanup failed: ${error.message}`);
-      result.errors.push(error.message);
+    } catch (error: unknown) {
+      this.logger.error(`Incomplete upload cleanup failed: ${getErrorMessage(error)}`);
+      result.errors.push(getErrorMessage(error));
     }
 
     return result;
@@ -459,7 +476,7 @@ export class StorageLifecycleService implements OnModuleInit {
 
     for (const m of media) {
       const type = m.type || 'unknown';
-      const size = (m.meta as any)?.size || 0;
+      const size = (m.meta as { size?: number })?.size || 0;
 
       if (!breakdown[type]) {
         breakdown[type] = { count: 0, size: 0 };

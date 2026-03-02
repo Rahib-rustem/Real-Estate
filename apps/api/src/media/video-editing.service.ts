@@ -5,6 +5,7 @@ import * as fs from 'fs/promises';
 import * as os from 'os';
 import { v4 as uuidv4 } from 'uuid';
 import sharp from 'sharp';
+import { getErrorMessage } from '../common/types/errors.types';
 import { OverlayElementDto } from './dto/video-edits.dto';
 
 /**
@@ -200,8 +201,8 @@ export class VideoEditingService {
         return false;
       }
       return true;
-    } catch (error: any) {
-      this.logger.warn(`Music URL validation failed: ${url} - ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.warn(`Music URL validation failed: ${url} - ${getErrorMessage(error)}`);
       return false;
     }
   }
@@ -241,7 +242,7 @@ export class VideoEditingService {
           resolve(false);
           return;
         }
-        const hasAudio = metadata.streams?.some((s: any) => s.codec_type === 'audio') ?? false;
+        const hasAudio = metadata.streams?.some((s: { codec_type?: string }) => s.codec_type === 'audio') ?? false;
         resolve(hasAudio);
       });
     });
@@ -273,9 +274,10 @@ export class VideoEditingService {
       // Verify overlay PNG was created with content
       try {
         const overlayStats = require('fs').statSync(overlayPngPath);
-        this.logger.log(`🎨 Overlay PNG: ${overlayStats.size} bytes, ${options.overlayElements.length} elements`);
+        this.logger.log(
+          `🎨 Overlay PNG: ${overlayStats.size} bytes, ${options.overlayElements.length} elements`,
+        );
       } catch {}
-
     } else if (options.overlayText?.trim()) {
       // Legacy: single text overlay (backward compat)
       overlayPngPath = path.join(tempDir, 'overlay.png');
@@ -484,7 +486,7 @@ export class VideoEditingService {
         .output(outputPath)
         .on('start', (cmd) => {
           this.logger.debug(`FFmpeg command: ${cmd}`);
-          (command as any)._lastCmd = cmd; // Store for error logging
+          (command as { _lastCmd?: string })._lastCmd = cmd; // Store for error logging
         })
         .on('progress', (progress) => {
           if (progress.percent) {
@@ -495,8 +497,8 @@ export class VideoEditingService {
           resolve();
         })
         .on('error', (err) => {
-          const fullCmd = (command as any)._lastCmd;
-          this.logger.error(`FFmpeg error: ${err.message}`);
+          const fullCmd = (command as { _lastCmd?: string })._lastCmd;
+          this.logger.error(`FFmpeg error: ${getErrorMessage(err)}`);
           if (fullCmd) {
             try {
               require('fs').appendFileSync(
@@ -505,7 +507,7 @@ export class VideoEditingService {
               );
             } catch {}
           }
-          reject(new Error(`Video processing failed: ${err.message}`));
+          reject(new Error(`Video processing failed: ${getErrorMessage(err)}`));
         })
         .run();
     });
@@ -837,7 +839,7 @@ export class VideoEditingService {
     return new Promise((resolve, reject) => {
       ffmpeg.ffprobe(videoPath, (err, metadata) => {
         if (err) {
-          reject(new Error(`Failed to get video duration: ${err.message}`));
+          reject(new Error(`Failed to get video duration: ${getErrorMessage(err)}`));
           return;
         }
         resolve(metadata.format.duration || 0);
@@ -858,7 +860,7 @@ export class VideoEditingService {
     return new Promise((resolve, reject) => {
       ffmpeg.ffprobe(videoPath, (err, metadata) => {
         if (err) {
-          reject(new Error(`Failed to get video metadata: ${err.message}`));
+          reject(new Error(`Failed to get video metadata: ${getErrorMessage(err)}`));
           return;
         }
 

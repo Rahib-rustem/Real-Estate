@@ -29,6 +29,7 @@ import {
   catchError,
   of,
 } from 'rxjs';
+import { getErrorMessage } from '../common/types/errors.types';
 import { MediaService } from './media.service';
 import { VideoStatusService, VideoProcessingStatus } from './video-status.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -88,15 +89,15 @@ export class MediaController {
       });
 
       res.send(stream);
-    } catch (error: any) {
-      console.error(`[MediaController] ❌ Error for mediaId ${mediaId}:`, error?.message || error);
+    } catch (error: unknown) {
+      console.error(`[MediaController] ❌ Error for mediaId ${mediaId}:`, getErrorMessage(error));
       if (error instanceof NotFoundException) {
-        res.status(404).json({ message: 'Media not found', mediaId, error: error.message });
+        res.status(404).json({ message: 'Media not found', mediaId, error: getErrorMessage(error) });
       } else {
         res.status(500).json({
           message: 'Error serving media file',
           mediaId,
-          error: error?.message || 'Unknown error',
+          error: getErrorMessage(error),
         });
       }
     }
@@ -183,10 +184,10 @@ export class MediaController {
       await this.mediaService.completeUpload(dto);
       console.log(`[MediaController] completeUpload succeeded for mediaId: ${dto.mediaId}`);
       return { message: 'Upload completed, processing started', mediaId: dto.mediaId };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(
         `[MediaController] completeUpload failed for mediaId: ${dto.mediaId}:`,
-        error?.message || error,
+        getErrorMessage(error),
       );
       throw error;
     }
@@ -246,7 +247,7 @@ export class MediaController {
       }),
       // Stop streaming when completed or failed
       takeWhile((event) => {
-        const data = event.data as any;
+        const data = event.data as Record<string, unknown>;
         return (
           !data.error &&
           data.status !== VideoProcessingStatus.COMPLETED &&
@@ -255,7 +256,7 @@ export class MediaController {
       }, true), // inclusive: emit the final completed/failed status
       catchError((error) => {
         console.error(`SSE error for mediaId ${mediaId}:`, error);
-        return of({ data: { error: error.message, mediaId } } as MessageEvent);
+        return of({ data: { error: getErrorMessage(error), mediaId } } as MessageEvent);
       }),
     );
   }

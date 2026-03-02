@@ -19,6 +19,7 @@ import { VideoTranscodingService } from './video-transcoding.service';
 import { VideoStatusService, VideoProcessingStatus } from './video-status.service';
 import { FileValidationHelper } from './file-validation.helper';
 import { ListingStatus, MediaType } from '@apartments/shared';
+import { getErrorMessage } from '../common/types/errors.types';
 import { BackgroundMusicService } from './background-music.service';
 
 const execPromise = promisify(exec);
@@ -104,10 +105,10 @@ export class MediaProcessor extends WorkerHost {
         FileValidationHelper.validateFileContent(imageBuffer, declaredMimeType);
         FileValidationHelper.validateFileSize(imageBuffer.length, MediaType.IMAGE);
         this.logger.log(`✅ Image file content validation passed for media ${media.id}`);
-      } catch (validationError: any) {
+      } catch (validationError: unknown) {
         this.logger.error(
           `❌ Image validation failed for media ${media.id}:`,
-          validationError.message,
+          getErrorMessage(validationError),
         );
         // Delete invalid file from S3
         try {
@@ -135,7 +136,7 @@ export class MediaProcessor extends WorkerHost {
         });
 
         if (listing) {
-          listing.status = 'rejected' as any; // ListingStatus.REJECTED
+          listing.status = 'rejected' as import('@apartments/shared').ListingStatus;
           listing.rejectionReason = 'Uyğunsuz şəkil aşkar edildi / Inappropriate image detected';
           await this.listingRepository.save(listing);
 
@@ -222,7 +223,9 @@ export class MediaProcessor extends WorkerHost {
             const imageHashes = allMedia.map((m) => m.imageHash).filter((h): h is string => !!h);
 
             if (imageHashes.length > 0) {
-              const propertyDetails = listing.propertyDetails as any;
+              const propertyDetails = listing.propertyDetails as
+                | { contactPhone?: string }
+                | undefined;
               const phoneNumber = propertyDetails?.contactPhone;
 
               const duplicateCheck = await this.duplicateDetectionService.checkDuplicateImages(
@@ -266,7 +269,7 @@ export class MediaProcessor extends WorkerHost {
         size: imageBuffer.length,
         mimeType: `image/${imageMetadata.format}`,
         thumbnails: thumbnailUrls,
-      } as any;
+      } as Record<string, unknown>;
 
       await this.mediaRepository.save(media);
       this.logger.log(`Processed image ${media.id}: ${thumbnailUrls.length} thumbnails generated`);
@@ -314,12 +317,10 @@ export class MediaProcessor extends WorkerHost {
         FileValidationHelper.validateFileContent(videoBuffer, declaredMimeType);
         FileValidationHelper.validateFileSize(videoBuffer.length, MediaType.VIDEO);
         this.logger.log(`✅ Video file content validation passed for media ${media.id}`);
-      } catch (validationError: any) {
-        this.logger.error(
-          `❌ Video validation failed for media ${media.id}:`,
-          validationError.message,
-        );
-        await this.videoStatusService.markFailed(media.id, validationError.message);
+      } catch (validationError: unknown) {
+        const vMsg = getErrorMessage(validationError);
+        this.logger.error(`❌ Video validation failed for media ${media.id}:`, vMsg);
+        await this.videoStatusService.markFailed(media.id, vMsg);
         try {
           await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
         } catch (deleteError) {
@@ -371,8 +372,8 @@ export class MediaProcessor extends WorkerHost {
             resolvedEdits.musicUrl = await this.bgmService.getRandomTrackUrl();
             resolvedEdits.muteOriginal = true; // Default: replace original with music
             this.logger.log(`🎵 Using background music from: ${resolvedEdits.musicUrl}`);
-          } catch (err: any) {
-            this.logger.warn(`Could not get background music: ${err.message}`);
+          } catch (err: unknown) {
+            this.logger.warn(`Could not get background music: ${getErrorMessage(err)}`);
             delete resolvedEdits.addMusic;
             delete resolvedEdits.musicUrl;
             delete resolvedEdits.muteOriginal;
@@ -410,22 +411,25 @@ export class MediaProcessor extends WorkerHost {
           const baseUrl = media.url || '';
           const separator = baseUrl.includes('?') ? '&' : '?';
           media.url = `${baseUrl}${separator}v=${Date.now()}`;
-        } catch (editError: any) {
-          const errLog = `[MediaProcessor] applyEdits FAILED for ${media.id}: ${editError?.message || editError}\n${editError?.stack || ''}\n`;
+        } catch (editError: unknown) {
+          const errLog = `[MediaProcessor] applyEdits FAILED for ${media.id}: ${getErrorMessage(editError)}\n${editError instanceof Error ? editError.stack : undefined}\n`;
           try {
             require('fs').appendFileSync(
               require('path').join(process.cwd(), 'video-debug.log'),
               `${new Date().toISOString()} ${errLog}`,
             );
           } catch {}
-          this.logger.error(`❌ Failed to apply video edits for ${media.id}:`, editError.message);
+          this.logger.error(
+            `❌ Failed to apply video edits for ${media.id}:`,
+            getErrorMessage(editError),
+          );
           // Keep the original video as fallback instead of deleting it
           this.logger.warn(`⚠️ Using original video as fallback for ${media.id}`);
           media.meta = {
             ...media.meta,
             editsApplied: false,
-            editError: editError?.message || 'Unknown error',
-          } as any;
+            editError: getErrorMessage(editError),
+          } as Record<string, unknown>;
           // Don't throw - continue with original video for thumbnail generation etc.
         }
       }
@@ -455,8 +459,10 @@ export class MediaProcessor extends WorkerHost {
           try {
             fsSync.unlinkSync(transcodedPath);
           } catch {}
-        } catch (transcodeError: any) {
-          this.logger.warn(`Transcoding failed for ${media.id}: ${transcodeError.message}`);
+        } catch (transcodeError: unknown) {
+          this.logger.warn(
+            `Transcoding failed for ${media.id}: ${getErrorMessage(transcodeError)}`,
+          );
           // Continue with original video
         }
       }
@@ -492,8 +498,10 @@ export class MediaProcessor extends WorkerHost {
         const thumbnailUrl = `${process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT}/${this.bucketName}/${thumbnailKey}`;
         media.thumbUrl = thumbnailUrl;
         this.logger.log(`✅ Thumbnail generated for ${media.id}`);
-      } catch (error: any) {
-        this.logger.warn(`Could not extract thumbnail from video ${media.id}: ${error.message}`);
+      } catch (error: unknown) {
+        this.logger.warn(
+          `Could not extract thumbnail from video ${media.id}: ${getErrorMessage(error)}`,
+        );
       }
 
       // Extract video metadata
@@ -502,7 +510,7 @@ export class MediaProcessor extends WorkerHost {
           `ffprobe -v quiet -print_format json -show_format -show_streams ${processedVideoPath}`,
         );
         const metadata = JSON.parse(stdout);
-        const videoStream = metadata.streams?.find((s: any) => s.codec_type === 'video');
+        const videoStream = metadata.streams?.find((s: { codec_type?: string }) => s.codec_type === 'video');
 
         const editedSize = editedVideoPath
           ? fsSync.statSync(editedVideoPath).size
@@ -516,9 +524,11 @@ export class MediaProcessor extends WorkerHost {
           size: editedSize,
           editsApplied: !!editedVideoPath,
           processingStatus: 'completed',
-        } as any;
-      } catch (error: any) {
-        this.logger.warn(`Could not extract metadata from video ${media.id}: ${error.message}`);
+        } as Record<string, unknown>;
+      } catch (error: unknown) {
+        this.logger.warn(
+          `Could not extract metadata from video ${media.id}: ${getErrorMessage(error)}`,
+        );
       }
 
       await this.mediaRepository.save(media);
@@ -526,8 +536,8 @@ export class MediaProcessor extends WorkerHost {
       // Mark as completed
       await this.videoStatusService.markCompleted(media.id);
       this.logger.log(`✅ Processed video ${media.id}`);
-    } catch (error: any) {
-      const errMsg = `[MediaProcessor] Video ${media.id} FAILED: ${error?.message || error}\n`;
+    } catch (error: unknown) {
+      const errMsg = `[MediaProcessor] Video ${media.id} FAILED: ${getErrorMessage(error)}\n`;
       try {
         require('fs').appendFileSync(
           require('path').join(process.cwd(), 'video-debug.log'),
@@ -535,7 +545,7 @@ export class MediaProcessor extends WorkerHost {
         );
       } catch {}
       this.logger.error(`Error processing video ${media.id}:`, error);
-      await this.videoStatusService.markFailed(media.id, error.message || 'Unknown error');
+      await this.videoStatusService.markFailed(media.id, getErrorMessage(error));
       throw error;
     } finally {
       // Clean up temp files

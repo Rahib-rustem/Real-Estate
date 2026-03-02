@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import type { Cache as CacheStore } from 'cache-manager';
+import type { RedisCacheStore } from '../../common/types/cache.types';
 
 /**
  * Invalidates API cache when listings are created, updated, or deleted.
@@ -9,7 +9,7 @@ import type { Cache as CacheStore } from 'cache-manager';
  */
 @Injectable()
 export class ListingsCacheService {
-  constructor(@Inject(CACHE_MANAGER) private readonly cacheManager: CacheStore) {}
+  constructor(@Inject(CACHE_MANAGER) private readonly cacheManager: RedisCacheStore) {}
 
   /**
    * Invalidate all listing-related caches (list, single, featured, vip, premium).
@@ -17,7 +17,7 @@ export class ListingsCacheService {
    */
   async invalidate(): Promise<void> {
     try {
-      const store = (this.cacheManager as any).store;
+      const store = this.cacheManager.store;
       if (store?.client) {
         // Redis: use KEYS to find all listing cache entries
         const pattern = 'cache:GET:*listings*';

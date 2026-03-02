@@ -41,7 +41,7 @@ export interface CreatePaymentOrderResponse {
   /** Provider name for reference */
   provider: string;
   /** Raw provider response (for debugging) */
-  raw?: any;
+  raw?: unknown;
 }
 
 export interface PaymentOrderStatusResponse {
@@ -56,13 +56,13 @@ export interface PaymentOrderStatusResponse {
   isPending: boolean;
   /** Whether the payment failed (declined/canceled/expired) */
   isFailed: boolean;
-  raw?: any;
+  raw?: unknown;
 }
 
 export interface RefundResponse {
   success: boolean;
   refundId?: string;
-  raw?: any;
+  raw?: unknown;
 }
 
 export interface PaymentProvider {

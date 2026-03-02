@@ -1,14 +1,6 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  Query,
-  UseGuards,
-  Request,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
 import { TrialsAdminService } from '../services/trials-admin.service';
+import { ExtendTrialDto, AddTrialQuotaDto, StartTrialDto } from '../dto/trials-admin.dto';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
@@ -54,11 +46,7 @@ export class TrialsAdminController {
    */
   @Post(':id/extend')
   @RequirePermission('listings.write')
-  async extendTrial(
-    @Param('id') entityId: string,
-    @Body() body: { entityType: 'agency' | 'residential_complex'; additionalDays: number; reason: string },
-    @Request() req,
-  ) {
+  async extendTrial(@Param('id') entityId: string, @Body() body: ExtendTrialDto, @Request() req) {
     return this.trialsAdminService.extendTrial(
       entityId,
       body.entityType,
@@ -76,7 +64,7 @@ export class TrialsAdminController {
   @RequirePermission('listings.write')
   async addTrialQuota(
     @Param('id') entityId: string,
-    @Body() body: { entityType: 'agency' | 'residential_complex'; additionalQuota: number; reason: string },
+    @Body() body: AddTrialQuotaDto,
     @Request() req,
   ) {
     return this.trialsAdminService.addTrialQuota(
@@ -94,11 +82,7 @@ export class TrialsAdminController {
    */
   @Post(':id/start')
   @RequirePermission('listings.write')
-  async startTrial(
-    @Param('id') entityId: string,
-    @Body() body: { entityType: 'agency' | 'residential_complex'; durationDays: number; listingQuota: number },
-    @Request() req,
-  ) {
+  async startTrial(@Param('id') entityId: string, @Body() body: StartTrialDto, @Request() req) {
     return this.trialsAdminService.startTrial(
       entityId,
       body.entityType,

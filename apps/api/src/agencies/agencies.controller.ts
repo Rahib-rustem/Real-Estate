@@ -1,11 +1,24 @@
-import { Controller, Get, Post, Put, Delete, Param, Body, Query, UseGuards, Request } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Param,
+  Body,
+  Query,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AgenciesService, CreateAgencyDto, UpdateAgencyDto } from './agencies.service';
+import { AdminSendJoinRequestDto } from './dto/agencies.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AdminUser } from '@apartments/database';
+import { Request as ExpressRequest } from 'express';
 
 @ApiTags('agencies')
 @Controller('admin/agencies')
@@ -17,7 +30,11 @@ export class AgenciesController {
   @Post()
   @RequirePermission('agencies.create')
   @ApiOperation({ summary: 'Create a new agency' })
-  async create(@Body() dto: CreateAgencyDto, @CurrentUser() user: AdminUser, @Request() request: any) {
+  async create(
+    @Body() dto: CreateAgencyDto,
+    @CurrentUser() user: AdminUser,
+    @Request() request: ExpressRequest,
+  ) {
     return this.agenciesService.create(dto, user.id, request);
   }
 
@@ -55,14 +72,19 @@ export class AgenciesController {
   @Put(':id')
   @RequirePermission('agencies.update')
   @ApiOperation({ summary: 'Update agency' })
-  async update(@Param('id') id: string, @Body() dto: UpdateAgencyDto, @CurrentUser() user: AdminUser, @Request() request: any) {
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateAgencyDto,
+    @CurrentUser() user: AdminUser,
+    @Request() request: ExpressRequest,
+  ) {
     return this.agenciesService.update(id, dto, user.id, request);
   }
 
   @Delete(':id')
   @RequirePermission('agencies.delete')
   @ApiOperation({ summary: 'Delete agency' })
-  async delete(@Param('id') id: string, @CurrentUser() user: AdminUser, @Request() request: any) {
+  async delete(@Param('id') id: string, @CurrentUser() user: AdminUser, @Request() request: ExpressRequest) {
     await this.agenciesService.delete(id, user.id, request);
     return { message: 'Agency deleted successfully' };
   }
@@ -92,10 +114,7 @@ export class AgenciesController {
   @Post(':id/join-requests')
   @RequirePermission('agencies.update')
   @ApiOperation({ summary: 'Send join request to an agent' })
-  async sendJoinRequest(
-    @Param('id') agencyId: string,
-    @Body() body: { customerId: string; message?: string },
-  ) {
+  async sendJoinRequest(@Param('id') agencyId: string, @Body() body: AdminSendJoinRequestDto) {
     return this.agenciesService.sendJoinRequest(agencyId, body.customerId, body.message);
   }
 

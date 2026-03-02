@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  NestInterceptor,
-  ExecutionContext,
-  CallHandler,
-} from '@nestjs/common';
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
 import { Observable, of } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { Reflector } from '@nestjs/core';
@@ -19,7 +14,7 @@ export class CacheInterceptor implements NestInterceptor {
     private reflector: Reflector,
   ) {}
 
-  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<any>> {
+  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
     const request = context.switchToHttp().getRequest();
     const handler = context.getHandler();
     const controller = context.getClass();
@@ -60,7 +55,13 @@ export class CacheInterceptor implements NestInterceptor {
     );
   }
 
-  private generateCacheKey(request: any): string {
+  private generateCacheKey(request: {
+    method: string;
+    path: string;
+    query?: unknown;
+    params?: unknown;
+    body?: unknown;
+  }): string {
     const { method, path, query, params, body } = request;
     const queryString = JSON.stringify(query || {});
     const paramsString = JSON.stringify(params || {});

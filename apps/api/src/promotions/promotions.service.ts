@@ -39,7 +39,7 @@ export class PromotionsService {
   }
 
   async findAll(listingId?: string): Promise<PromotionTypeShared[]> {
-    const where: any = {};
+    const where: { listingId?: string } = {};
     if (listingId) {
       where.listingId = listingId;
     }
@@ -52,7 +52,7 @@ export class PromotionsService {
 
   async findActive(listingId?: string): Promise<PromotionTypeShared[]> {
     const now = new Date();
-    const where: any = {
+    const where: Record<string, unknown> = {
       status: PromotionStatus.ACTIVE,
       startAt: LessThanOrEqual(now),
       endAt: MoreThan(now),
@@ -68,10 +68,7 @@ export class PromotionsService {
     }) as Promise<PromotionTypeShared[]>;
   }
 
-  async updateStatus(
-    id: string,
-    status: PromotionStatus,
-  ): Promise<PromotionTypeShared> {
+  async updateStatus(id: string, status: PromotionStatus): Promise<PromotionTypeShared> {
     const promotion = await this.promotionsRepository.findOne({ where: { id } });
 
     if (!promotion) {
@@ -82,4 +79,3 @@ export class PromotionsService {
     return (await this.promotionsRepository.save(promotion)) as PromotionTypeShared;
   }
 }
-

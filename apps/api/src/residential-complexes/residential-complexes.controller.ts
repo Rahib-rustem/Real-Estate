@@ -1,6 +1,22 @@
-import { Controller, Get, Post, Put, Delete, Patch, Param, Query, Body, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Patch,
+  Param,
+  Query,
+  Body,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
 import { ResidentialComplexesService } from './residential-complexes.service';
+import {
+  CreateResidentialComplexDto,
+  UpdateResidentialComplexDto,
+  UpdateComplexStatusDto,
+} from './dto/residential-complexes.dto';
 import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
@@ -8,9 +24,7 @@ import { AdminGuard } from '../admin/guards/admin.guard';
 @ApiTags('residential-complexes')
 @Controller('residential-complexes')
 export class ResidentialComplexesController {
-  constructor(
-    private readonly residentialComplexesService: ResidentialComplexesService,
-  ) {}
+  constructor(private readonly residentialComplexesService: ResidentialComplexesService) {}
 
   @Get()
   @Public()
@@ -21,8 +35,15 @@ export class ResidentialComplexesController {
 
   @Get('featured')
   @Public()
-  @ApiOperation({ summary: 'Get featured residential complexes (public), random order, dynamic count' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Optional cap; if omitted, returns all active (shuffled)' })
+  @ApiOperation({
+    summary: 'Get featured residential complexes (public), random order, dynamic count',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Optional cap; if omitted, returns all active (shuffled)',
+  })
   async getFeatured(@Query('limit') limit?: string) {
     const cap = limit ? parseInt(limit, 10) : undefined;
     return this.residentialComplexesService.findFeatured(cap);
@@ -57,9 +78,7 @@ export class ResidentialComplexesController {
 @UseGuards(JwtAuthGuard, AdminGuard)
 @ApiBearerAuth()
 export class AdminResidentialComplexesController {
-  constructor(
-    private readonly residentialComplexesService: ResidentialComplexesService,
-  ) {}
+  constructor(private readonly residentialComplexesService: ResidentialComplexesService) {}
 
   @Get()
   @ApiOperation({ summary: 'Get all residential complexes (admin)' })
@@ -71,13 +90,13 @@ export class AdminResidentialComplexesController {
 
   @Post()
   @ApiOperation({ summary: 'Create residential complex (admin)' })
-  async create(@Body() data: any) {
+  async create(@Body() data: CreateResidentialComplexDto) {
     return this.residentialComplexesService.create(data);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update residential complex (admin)' })
-  async update(@Param('id') id: string, @Body() data: any) {
+  async update(@Param('id') id: string, @Body() data: UpdateResidentialComplexDto) {
     return this.residentialComplexesService.update(id, data);
   }
 
@@ -96,7 +115,7 @@ export class AdminResidentialComplexesController {
 
   @Patch(':id/status')
   @ApiOperation({ summary: 'Update complex status (admin)' })
-  async updateStatus(@Param('id') id: string, @Body() body: { status: string }) {
+  async updateStatus(@Param('id') id: string, @Body() body: UpdateComplexStatusDto) {
     return this.residentialComplexesService.updateStatus(id, body.status);
   }
 }

@@ -797,7 +797,7 @@ export class BalanceService {
       description: string,
       relatedEntityType?: string,
       relatedEntityId?: string,
-    ) => Promise<any>,
+    ) => Promise<unknown>,
   ): Promise<ServiceBalance> {
     if (amount <= 0) {
       throw new BadRequestException('Amount must be greater than 0');

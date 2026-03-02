@@ -41,7 +41,7 @@ export class UsersAdminService {
     description?: string;
     ipAddress?: string;
     userAgent?: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
   }) {
     const log = this.activityLogRepository.create(data);
     return this.activityLogRepository.save(log);
@@ -266,7 +266,7 @@ export class UsersAdminService {
   }
 
   async getUserSuspensions(customerId: string, includeInactive = false) {
-    const where: any = { customerId };
+    const where: { customerId: string; isActive?: boolean } = { customerId };
     if (!includeInactive) {
       where.isActive = true;
     }
@@ -314,7 +314,7 @@ export class UsersAdminService {
     message: string;
     sentById: string;
     templateId?: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
   }) {
     const customer = await this.customerRepository.findOne({
       where: { id: data.customerId },

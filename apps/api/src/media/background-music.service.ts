@@ -15,8 +15,10 @@ export class BackgroundMusicService {
   async getRandomActiveTracks(
     count: number,
     category?: MusicCategory,
-  ): Promise<{ id: string; url: string; name: string; durationSeconds: number | null; category: string }[]> {
-    const where: any = { isActive: true };
+  ): Promise<
+    { id: string; url: string; name: string; durationSeconds: number | null; category: string }[]
+  > {
+    const where: { isActive: boolean; category?: MusicCategory } = { isActive: true };
     if (category) {
       where.category = category;
     }

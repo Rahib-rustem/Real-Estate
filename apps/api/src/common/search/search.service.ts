@@ -3,6 +3,7 @@ import { Client } from '@elastic/elasticsearch';
 import { ConfigService } from '@nestjs/config';
 import { ELASTICSEARCH_CLIENT } from './search.module';
 
+import { getErrorMessage } from '../types/errors.types';
 /**
  * Generic Elasticsearch Service
  * Provides low-level Elasticsearch operations
@@ -49,8 +50,8 @@ export class SearchService implements OnModuleInit {
    */
   async createIndex(
     indexName: string,
-    settings: Record<string, any>,
-    mappings: Record<string, any>,
+    settings: Record<string, unknown>,
+    mappings: Record<string, unknown>,
   ): Promise<boolean> {
     if (!this.isAvailable) return false;
 
@@ -69,8 +70,8 @@ export class SearchService implements OnModuleInit {
       }
 
       return true;
-    } catch (error: any) {
-      this.logger.error(`Failed to create index ${indexName}: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to create index ${indexName}: ${getErrorMessage(error)}`);
       return false;
     }
   }
@@ -90,8 +91,8 @@ export class SearchService implements OnModuleInit {
       }
 
       return true;
-    } catch (error: any) {
-      this.logger.error(`Failed to delete index ${indexName}: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to delete index ${indexName}: ${getErrorMessage(error)}`);
       return false;
     }
   }
@@ -99,7 +100,7 @@ export class SearchService implements OnModuleInit {
   /**
    * Index a single document
    */
-  async indexDocument<T extends Record<string, any>>(
+  async indexDocument<T extends object>(
     indexName: string,
     id: string,
     document: T,
@@ -114,8 +115,8 @@ export class SearchService implements OnModuleInit {
         refresh: true,
       });
       return true;
-    } catch (error: any) {
-      this.logger.error(`Failed to index document ${id}: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to index document ${id}: ${getErrorMessage(error)}`);
       return false;
     }
   }
@@ -123,7 +124,7 @@ export class SearchService implements OnModuleInit {
   /**
    * Bulk index multiple documents
    */
-  async bulkIndex<T extends Record<string, any>>(
+  async bulkIndex<T extends object>(
     indexName: string,
     documents: Array<{ id: string; document: T }>,
   ): Promise<{ success: number; failed: number }> {
@@ -143,7 +144,7 @@ export class SearchService implements OnModuleInit {
       let failed = 0;
 
       if (response.errors) {
-        response.items.forEach((item: any) => {
+        (response.items as Array<{ index?: { error?: unknown } }>).forEach((item) => {
           if (item.index?.error) {
             failed++;
             this.logger.error(`Bulk index error: ${JSON.stringify(item.index.error)}`);
@@ -157,8 +158,8 @@ export class SearchService implements OnModuleInit {
 
       this.logger.log(`Bulk indexed ${success} documents, ${failed} failed`);
       return { success, failed };
-    } catch (error: any) {
-      this.logger.error(`Bulk index failed: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Bulk index failed: ${getErrorMessage(error)}`);
       return { success: 0, failed: documents.length };
     }
   }
@@ -176,11 +177,11 @@ export class SearchService implements OnModuleInit {
         refresh: true,
       });
       return true;
-    } catch (error: any) {
-      if (error.meta?.statusCode === 404) {
+    } catch (error: unknown) {
+      if ((error as { meta?: { statusCode?: number } })?.meta?.statusCode === 404) {
         return true; // Already deleted
       }
-      this.logger.error(`Failed to delete document ${id}: ${error.message}`);
+      this.logger.error(`Failed to delete document ${id}: ${getErrorMessage(error)}`);
       return false;
     }
   }
@@ -190,18 +191,18 @@ export class SearchService implements OnModuleInit {
    */
   async search<T>(
     indexName: string,
-    query: Record<string, any>,
+    query: Record<string, unknown>,
     options: {
       from?: number;
       size?: number;
-      sort?: any[];
-      aggregations?: Record<string, any>;
-      highlight?: Record<string, any>;
+      sort?: Array<Record<string, string | { order?: string }>>;
+      aggregations?: Record<string, unknown>;
+      highlight?: Record<string, unknown>;
     } = {},
   ): Promise<{
     hits: Array<{ _id: string; _score: number; _source: T; highlight?: Record<string, string[]> }>;
     total: number;
-    aggregations?: Record<string, any>;
+    aggregations?: Record<string, unknown>;
   }> {
     if (!this.isAvailable) {
       return { hits: [], total: 0 };
@@ -214,30 +215,31 @@ export class SearchService implements OnModuleInit {
           query,
           from: options.from || 0,
           size: options.size || 20,
-          sort: options.sort,
-          aggs: options.aggregations,
-          highlight: options.highlight as any,
-        },
+          ...(options.sort && { sort: options.sort }),
+          ...(options.aggregations && { aggs: options.aggregations }),
+          ...(options.highlight && { highlight: options.highlight }),
+        } as Record<string, unknown>,
       });
 
-      const hits = response.hits.hits.map((hit: any) => ({
+      const hits = (response.hits.hits as Array<{ _id: string; _score: number; _source: T; highlight?: Record<string, string[]> }>).map((hit) => ({
         _id: hit._id,
         _score: hit._score,
         _source: hit._source as T,
         highlight: hit.highlight,
       }));
 
-      const total = typeof response.hits.total === 'number'
-        ? response.hits.total
-        : response.hits.total?.value || 0;
+      const total =
+        typeof response.hits.total === 'number'
+          ? response.hits.total
+          : response.hits.total?.value || 0;
 
       return {
         hits,
         total,
-        aggregations: response.aggregations as Record<string, any>,
+        aggregations: response.aggregations as Record<string, unknown> | undefined,
       };
-    } catch (error: any) {
-      this.logger.error(`Search failed: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Search failed: ${getErrorMessage(error)}`);
       return { hits: [], total: 0 };
     }
   }
@@ -245,7 +247,7 @@ export class SearchService implements OnModuleInit {
   /**
    * Update a document
    */
-  async updateDocument<T extends Record<string, any>>(
+  async updateDocument<T extends object>(
     indexName: string,
     id: string,
     partialDocument: Partial<T>,
@@ -262,12 +264,12 @@ export class SearchService implements OnModuleInit {
         refresh: true,
       });
       return true;
-    } catch (error: any) {
-      if (error.meta?.statusCode === 404) {
+    } catch (error: unknown) {
+      if ((error as { meta?: { statusCode?: number } })?.meta?.statusCode === 404) {
         // Document doesn't exist, index it instead
         return this.indexDocument(indexName, id, partialDocument as T);
       }
-      this.logger.error(`Failed to update document ${id}: ${error.message}`);
+      this.logger.error(`Failed to update document ${id}: ${getErrorMessage(error)}`);
       return false;
     }
   }
@@ -289,8 +291,8 @@ export class SearchService implements OnModuleInit {
         documentCount: stats?.docs?.count || 0,
         sizeInBytes: stats?.store?.size_in_bytes || 0,
       };
-    } catch (error: any) {
-      this.logger.error(`Failed to get index stats: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to get index stats: ${getErrorMessage(error)}`);
       return null;
     }
   }
@@ -304,8 +306,8 @@ export class SearchService implements OnModuleInit {
     try {
       await this.esClient.indices.refresh({ index: indexName });
       return true;
-    } catch (error: any) {
-      this.logger.error(`Failed to refresh index: ${error.message}`);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to refresh index: ${getErrorMessage(error)}`);
       return false;
     }
   }

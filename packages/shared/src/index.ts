@@ -62,6 +62,26 @@ export enum PropertyCategory {
   LAND = 'land', // Torpaq
 }
 
+/** Property details stored in listing JSONB - shared between API and database */
+export interface PropertyDetails {
+  roomCount?: number;
+  area?: number;
+  landAreaSot?: number;
+  floor?: number;
+  totalFloors?: number;
+  renovationStatus?: 'renovated' | 'not_renovated';
+  hasTitleDeed?: boolean;
+  hasMortgage?: boolean;
+  rentalType?: 'long_term' | 'daily';
+  officeType?: 'business_center' | 'house_apartment' | 'villa';
+  commercialType?: 'office' | 'garage' | 'object';
+  buildingType?: 'new' | 'old';
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  additionalInfo?: string;
+}
+
 export interface Listing {
   id: string;
   ownerId: string;
@@ -71,22 +91,7 @@ export interface Listing {
   listingType: ListingType;
   propertyCategory?: PropertyCategory;
   ownerType?: 'owner' | 'agent' | 'residential_complex'; // Elanın sahibi, vasitəçi, or Yaşayış kompleksi
-  propertyDetails?: {
-    roomCount?: number;
-    area?: number;
-    landAreaSot?: number;
-    floor?: number;
-    totalFloors?: number;
-    renovationStatus?: 'renovated' | 'not_renovated';
-    hasTitleDeed?: boolean;
-    hasMortgage?: boolean;
-    rentalType?: 'long_term' | 'daily';
-    officeType?: 'business_center' | 'house_apartment' | 'villa';
-    contactName?: string;
-    contactEmail?: string;
-    contactPhone?: string;
-    additionalInfo?: string;
-  };
+  propertyDetails?: PropertyDetails;
   addressId: string;
   status: ListingStatus;
   rejectionReason?: string;
@@ -363,6 +368,8 @@ export interface ListingFilters {
   // Property details filters
   roomCount?: number;
   roomCounts?: number[]; // Multiple room counts support
+  /** Minimum room count (e.g. "5+" = rooms >= 5) */
+  minRoomCount?: number;
   buildingType?: 'new' | 'old'; // Building type filter (new construction vs old)
   minArea?: number;
   maxArea?: number;
@@ -398,9 +405,9 @@ export interface ListingFilters {
   /** Exclude specific listing IDs (e.g., to prevent duplicates with VIP Elanlar section) */
   excludeListingIds?: string[];
   /** bina.az Elanlar section: Only show promoted listings that were recently promoted (e.g., promoted in last 30 days) */
-  onlyRecentlyPromoted?: boolean;
-  /** Days threshold for "recently promoted" filter (default: 30 days) */
-  recentlyPromotedDays?: number;
+  onlyRecentlyPromoted?: boolean | string;
+  /** Days threshold for "recently promoted" filter (default: 30 days). May be string when from query params. */
+  recentlyPromotedDays?: number | string;
   /** Bounding box for map search (south-west and north-east corners) */
   swLat?: number;
   swLng?: number;

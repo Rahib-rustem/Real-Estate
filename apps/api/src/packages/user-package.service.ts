@@ -26,6 +26,7 @@ import { PackagesService } from './packages.service';
 import { PersonalAccountService } from './personal-account.service';
 import { NotificationService } from '../notifications/notification.service';
 
+import { getErrorMessage } from '../common/types/errors.types';
 @Injectable()
 export class UserPackageService {
   private readonly logger = new Logger(UserPackageService.name);
@@ -176,8 +177,8 @@ export class UserPackageService {
             endDate,
           );
         }
-      } catch (error: any) {
-        this.logger.warn(`Failed to send package purchased email: ${error.message}`);
+      } catch (error: unknown) {
+        this.logger.warn(`Failed to send package purchased email: ${getErrorMessage(error)}`);
       }
     }
 
@@ -335,8 +336,8 @@ export class UserPackageService {
             userPackage.listingBalanceInitial || undefined,
           );
         }
-      } catch (error: any) {
-        this.logger.warn(`Failed to send package activated email: ${error.message}`);
+      } catch (error: unknown) {
+        this.logger.warn(`Failed to send package activated email: ${getErrorMessage(error)}`);
       }
     }
 
@@ -405,7 +406,7 @@ export class UserPackageService {
     entityType?: PackageType,
     entityId?: string,
   ): Promise<UserPackage[]> {
-    const where: any = { userId };
+    const where: { userId: string; entityType?: PackageType; entityId?: string } = { userId };
     if (entityType) {
       where.entityType = entityType;
     }
@@ -433,7 +434,7 @@ export class UserPackageService {
    * Get all user packages (admin)
    */
   async findAllUserPackages(entityType?: PackageType): Promise<UserPackage[]> {
-    const where: any = {};
+    const where: { entityType?: PackageType } = {};
     if (entityType) {
       where.entityType = entityType;
     }
@@ -833,8 +834,10 @@ export class UserPackageService {
             }
 
             continue; // Skip normal expiration
-          } catch (error: any) {
-            this.logger.warn(`Auto-renewal failed for package ${userPackage.id}: ${error.message}`);
+          } catch (error: unknown) {
+            this.logger.warn(
+              `Auto-renewal failed for package ${userPackage.id}: ${getErrorMessage(error)}`,
+            );
 
             // Mark auto-renewal as failed
             userPackage.autoRenewFailedAt = now;
@@ -849,8 +852,8 @@ export class UserPackageService {
                 await this.notificationService.sendEmail({
                   to: customer.profileData.email,
                   subject: 'Paketiniz avtomatik yenilənə bilmədi',
-                  body: `Hörmətli istifadəçi,\n\n"${userPackage.package.nameAz}" paketiniz avtomatik yenilənə bilmədi.\n\nSəbəb: ${error.message}\n\nZəhmət olmasa şəxsi hesab balansınızı artırın və paketi əl ilə yeniləyin.\n\nTəşəkkürlər!`,
-                  html: `<p>Hörmətli istifadəçi,</p><p>"<strong>${userPackage.package.nameAz}</strong>" paketiniz avtomatik yenilənə bilmədi.</p><p><strong>Səbəb:</strong> ${error.message}</p><p>Zəhmət olmasa şəxsi hesab balansınızı artırın və paketi əl ilə yeniləyin.</p><p>Təşəkkürlər!</p>`,
+                  body: `Hörmətli istifadəçi,\n\n"${userPackage.package.nameAz}" paketiniz avtomatik yenilənə bilmədi.\n\nSəbəb: ${getErrorMessage(error)}\n\nZəhmət olmasa şəxsi hesab balansınızı artırın və paketi əl ilə yeniləyin.\n\nTəşəkkürlər!`,
+                  html: `<p>Hörmətli istifadəçi,</p><p>"<strong>${userPackage.package.nameAz}</strong>" paketiniz avtomatik yenilənə bilmədi.</p><p><strong>Səbəb:</strong> ${getErrorMessage(error)}</p><p>Zəhmət olmasa şəxsi hesab balansınızı artırın və paketi əl ilə yeniləyin.</p><p>Təşəkkürlər!</p>`,
                 });
               }
             }
@@ -987,9 +990,9 @@ export class UserPackageService {
             this.logger.log(
               `Sent expiry notification for package ${userPackage.id} (${daysRemaining} days remaining)`,
             );
-          } catch (error: any) {
+          } catch (error: unknown) {
             this.logger.error(
-              `Error sending expiry notification for package ${userPackage.id}: ${error.message}`,
+              `Error sending expiry notification for package ${userPackage.id}: ${getErrorMessage(error)}`,
             );
           }
         }

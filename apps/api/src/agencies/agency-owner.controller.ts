@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AgenciesService } from './agencies.service';
+import { InviteMemberDto } from './dto/agencies.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Customer } from '@apartments/database';
@@ -44,28 +45,18 @@ export class AgencyOwnerController {
 
   @Post('members/invite')
   @ApiOperation({ summary: 'Invite a user to join my agency by phone number' })
-  async inviteMember(
-    @CurrentUser() customer: Customer,
-    @Body() dto: { mobileNumber: string; message?: string },
-  ) {
+  async inviteMember(@CurrentUser() customer: Customer, @Body() dto: InviteMemberDto) {
     const agency = await this.agenciesService.getAgencyByOwner(customer.id);
     if (!agency) {
       throw new ForbiddenException('Sizin agentlik yoxdur');
     }
 
-    return this.agenciesService.inviteUserByPhone(
-      agency.id,
-      dto.mobileNumber,
-      dto.message,
-    );
+    return this.agenciesService.inviteUserByPhone(agency.id, dto.mobileNumber, dto.message);
   }
 
   @Delete('members/:memberId')
   @ApiOperation({ summary: 'Remove a member from my agency' })
-  async removeMember(
-    @CurrentUser() customer: Customer,
-    @Param('memberId') memberId: string,
-  ) {
+  async removeMember(@CurrentUser() customer: Customer, @Param('memberId') memberId: string) {
     const agency = await this.agenciesService.getAgencyByOwner(customer.id);
     if (!agency) {
       throw new ForbiddenException('Sizin agentlik yoxdur');
@@ -88,10 +79,7 @@ export class AgencyOwnerController {
 
   @Delete('pending-invites/:inviteId')
   @ApiOperation({ summary: 'Cancel a pending invitation' })
-  async cancelInvite(
-    @CurrentUser() customer: Customer,
-    @Param('inviteId') inviteId: string,
-  ) {
+  async cancelInvite(@CurrentUser() customer: Customer, @Param('inviteId') inviteId: string) {
     const agency = await this.agenciesService.getAgencyByOwner(customer.id);
     if (!agency) {
       throw new ForbiddenException('Sizin agentlik yoxdur');

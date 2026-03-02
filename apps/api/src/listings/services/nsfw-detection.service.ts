@@ -3,7 +3,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 // Polyfill fetch for better Node.js compatibility
 import fetch from 'cross-fetch';
 if (!global.fetch) {
-  (global as any).fetch = fetch;
+  (globalThis as typeof globalThis & { fetch?: typeof fetch }).fetch = fetch;
 }
 
 import * as tf from '@tensorflow/tfjs-node';
@@ -53,7 +53,7 @@ export interface NSFWCheckResult {
 @Injectable()
 export class NSFWDetectionService implements OnModuleInit {
   private readonly logger = new Logger(NSFWDetectionService.name);
-  private model: any;
+  private model: Awaited<ReturnType<typeof import('nsfwjs').load>> | null = null;
   private isModelLoaded = false;
 
   async onModuleInit() {
@@ -157,7 +157,7 @@ export class NSFWDetectionService implements OnModuleInit {
       const image = tf.node.decodeImage(processedBuffer, 3);
 
       // Run prediction
-      const predictions = await this.model.classify(image);
+      const predictions = await this.model.classify(image as import('@tensorflow/tfjs').Tensor3D);
       image.dispose(); // Clean up tensor
 
       // Convert predictions to scores object
@@ -169,7 +169,7 @@ export class NSFWDetectionService implements OnModuleInit {
         Sexy: 0,
       };
 
-      predictions.forEach((pred: any) => {
+      predictions.forEach((pred: { className: string; probability: number }) => {
         scores[pred.className as keyof typeof scores] = pred.probability;
       });
 
@@ -200,7 +200,7 @@ export class NSFWDetectionService implements OnModuleInit {
     approved: boolean;
     rejectedImage?: string;
     reason?: string;
-    results: any[];
+    results: Array<{ approved: boolean; reason?: string; severity: 'SAFE' | 'WARNING' | 'CRITICAL'; scores: { Drawing: number; Hentai: number; Neutral: number; Porn: number; Sexy: number }; details?: string }>;
   }> {
     this.logger.log(`🔍 Analyzing ${imageUrls.length} images...`);
 
@@ -276,7 +276,7 @@ export class NSFWDetectionService implements OnModuleInit {
     approved: boolean;
     reason?: string;
     severity: 'SAFE' | 'WARNING' | 'CRITICAL';
-    scores: any;
+    scores: { Drawing: number; Hentai: number; Neutral: number; Porn: number; Sexy: number };
   } {
     // CRITICAL: Explicit content - Auto-reject
     if (scores.Porn > 0.6) {

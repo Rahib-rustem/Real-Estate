@@ -4,22 +4,22 @@ import { IsObject, IsOptional } from 'class-validator';
 export class UpdateSettingsDto {
   @ApiProperty()
   @IsObject()
-  general: Record<string, any>;
+  general: Record<string, unknown>;
 
   @ApiProperty({ required: false })
   @IsOptional()
   @IsObject()
-  business?: Record<string, any>;
+  business?: Record<string, unknown>;
 
   @ApiProperty()
   @IsObject()
-  branding: Record<string, any>;
+  branding: Record<string, unknown>;
 
   @ApiProperty()
   @IsObject()
-  notifications: Record<string, any>;
+  notifications: Record<string, unknown>;
 
   @ApiProperty()
   @IsObject()
-  security: Record<string, any>;
+  security: Record<string, unknown>;
 }

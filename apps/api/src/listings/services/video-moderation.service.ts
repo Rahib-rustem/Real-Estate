@@ -33,7 +33,7 @@ export class VideoModerationService {
     duration?: number;
     framesAnalyzed?: number;
     flaggedFrames?: number;
-    details?: any;
+    details?: unknown;
   }> {
     let tempDir: string | null = null;
 

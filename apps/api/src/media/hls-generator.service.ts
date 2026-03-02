@@ -6,13 +6,14 @@ import * as fsSync from 'fs';
 import * as os from 'os';
 import { v4 as uuidv4 } from 'uuid';
 
+import { getErrorMessage } from '../common/types/errors.types';
 /**
  * HLS Quality Variant
  */
 export interface HlsVariant {
   name: string;
   resolution: string;
-  bandwidth: number;  // bits per second
+  bandwidth: number; // bits per second
   width: number;
   height: number;
 }
@@ -80,12 +81,12 @@ export class HlsGeneratorService {
     this.logger.log(`Generating HLS for ${metadata.width}x${metadata.height} video`);
 
     // Create output directory
-    const hlsDir = outputDir || await fs.mkdtemp(path.join(os.tmpdir(), 'hls-'));
+    const hlsDir = outputDir || (await fs.mkdtemp(path.join(os.tmpdir(), 'hls-')));
     await fs.mkdir(hlsDir, { recursive: true });
 
     // Filter variants based on source resolution
     const applicableVariants = HLS_VARIANTS.filter(
-      v => v.width <= metadata.width && v.height <= metadata.height
+      (v) => v.width <= metadata.width && v.height <= metadata.height,
     );
 
     // Always include at least 360p
@@ -106,14 +107,20 @@ export class HlsGeneratorService {
         const playlistPath = path.join(variantDir, 'playlist.m3u8');
         const segmentPattern = path.join(variantDir, 'segment_%03d.ts');
 
-        await this.generateVariant(inputPath, playlistPath, segmentPattern, variant, segmentDuration);
+        await this.generateVariant(
+          inputPath,
+          playlistPath,
+          segmentPattern,
+          variant,
+          segmentDuration,
+        );
 
         // Get list of generated segments
         const files = await fs.readdir(variantDir);
         const segmentPaths = files
-          .filter(f => f.endsWith('.ts'))
+          .filter((f) => f.endsWith('.ts'))
           .sort()
-          .map(f => path.join(variantDir, f));
+          .map((f) => path.join(variantDir, f));
 
         variants.push({
           quality: variant.name,
@@ -123,9 +130,11 @@ export class HlsGeneratorService {
           resolution: variant.resolution,
         });
 
-        this.logger.log(`✅ Generated HLS variant: ${variant.name} (${segmentPaths.length} segments)`);
-      } catch (error: any) {
-        this.logger.error(`Failed to generate ${variant.name}: ${error.message}`);
+        this.logger.log(
+          `✅ Generated HLS variant: ${variant.name} (${segmentPaths.length} segments)`,
+        );
+      } catch (error: unknown) {
+        this.logger.error(`Failed to generate ${variant.name}: ${getErrorMessage(error)}`);
       }
     }
 
@@ -158,39 +167,57 @@ export class HlsGeneratorService {
       ffmpeg(inputPath)
         .outputOptions([
           // Video codec
-          '-c:v', 'libx264',
-          '-profile:v', 'high',
-          '-level', '4.1',
-          '-preset', 'medium',
-          '-crf', '22',
-          `-maxrate`, `${bitrate}k`,
-          `-bufsize`, `${bitrate * 2}k`,
+          '-c:v',
+          'libx264',
+          '-profile:v',
+          'high',
+          '-level',
+          '4.1',
+          '-preset',
+          'medium',
+          '-crf',
+          '22',
+          `-maxrate`,
+          `${bitrate}k`,
+          `-bufsize`,
+          `${bitrate * 2}k`,
 
           // Scale
-          `-vf`, `scale=${variant.width}:${variant.height}:force_original_aspect_ratio=decrease,pad=${variant.width}:${variant.height}:(ow-iw)/2:(oh-ih)/2`,
+          `-vf`,
+          `scale=${variant.width}:${variant.height}:force_original_aspect_ratio=decrease,pad=${variant.width}:${variant.height}:(ow-iw)/2:(oh-ih)/2`,
 
           // Audio codec
-          '-c:a', 'aac',
-          '-b:a', `${audioBitrate}k`,
-          '-ac', '2',
+          '-c:a',
+          'aac',
+          '-b:a',
+          `${audioBitrate}k`,
+          '-ac',
+          '2',
 
           // HLS specific options
-          '-f', 'hls',
-          '-hls_time', segmentDuration.toString(),
-          '-hls_list_size', '0', // Include all segments in playlist
-          '-hls_segment_type', 'mpegts',
-          '-hls_segment_filename', segmentPattern,
-          '-hls_playlist_type', 'vod',
+          '-f',
+          'hls',
+          '-hls_time',
+          segmentDuration.toString(),
+          '-hls_list_size',
+          '0', // Include all segments in playlist
+          '-hls_segment_type',
+          'mpegts',
+          '-hls_segment_filename',
+          segmentPattern,
+          '-hls_playlist_type',
+          'vod',
 
           // Compatibility
-          '-pix_fmt', 'yuv420p',
+          '-pix_fmt',
+          'yuv420p',
         ])
         .output(playlistPath)
         .on('start', (cmd) => {
           this.logger.debug(`HLS ${variant.name}: ${cmd.substring(0, 200)}...`);
         })
         .on('end', () => resolve())
-        .on('error', (err) => reject(new Error(`HLS generation failed: ${err.message}`)))
+        .on('error', (err) => reject(new Error(`HLS generation failed: ${getErrorMessage(err)}`)))
         .run();
     });
   }
@@ -228,11 +255,11 @@ export class HlsGeneratorService {
     return new Promise((resolve, reject) => {
       ffmpeg.ffprobe(videoPath, (err, metadata) => {
         if (err) {
-          reject(new Error(`FFprobe failed: ${err.message}`));
+          reject(new Error(`FFprobe failed: ${getErrorMessage(err)}`));
           return;
         }
 
-        const videoStream = metadata.streams.find(s => s.codec_type === 'video');
+        const videoStream = metadata.streams.find((s) => s.codec_type === 'video');
 
         resolve({
           duration: metadata.format.duration || 0,
