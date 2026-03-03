@@ -15,6 +15,8 @@ import {
   CommunicationStatus,
 } from '@apartments/database';
 import { ListingStatus, TransactionStatus } from '@apartments/shared';
+import { AuditLogService } from '../../audit/audit-log.service';
+import { AuditModule } from '@apartments/database';
 
 @Injectable()
 export class UsersAdminService {
@@ -31,6 +33,7 @@ export class UsersAdminService {
     private listingRepository: Repository<Listing>,
     @InjectRepository(TransactionEntity)
     private transactionRepository: Repository<TransactionEntity>,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   // ==================== USER ACTIVITY LOG ====================
@@ -47,13 +50,16 @@ export class UsersAdminService {
     return this.activityLogRepository.save(log);
   }
 
-  async getUserActivityLogs(customerId: string, filters?: {
-    page?: number;
-    limit?: number;
-    activityType?: ActivityType;
-    startDate?: Date;
-    endDate?: Date;
-  }) {
+  async getUserActivityLogs(
+    customerId: string,
+    filters?: {
+      page?: number;
+      limit?: number;
+      activityType?: ActivityType;
+      startDate?: Date;
+      endDate?: Date;
+    },
+  ) {
     const page = filters?.page || 1;
     const limit = filters?.limit || 50;
     const skip = (page - 1) * limit;
@@ -75,10 +81,7 @@ export class UsersAdminService {
       });
     }
 
-    queryBuilder
-      .orderBy('log.createdAt', 'DESC')
-      .skip(skip)
-      .take(limit);
+    queryBuilder.orderBy('log.createdAt', 'DESC').skip(skip).take(limit);
 
     const [logs, total] = await queryBuilder.getManyAndCount();
 
@@ -149,9 +152,10 @@ export class UsersAdminService {
     return {
       userId: customerId,
       email: customer.profileData?.email || '',
-      name: customer.profileData?.firstName && customer.profileData?.lastName
-        ? `${customer.profileData.firstName} ${customer.profileData.lastName}`
-        : customer.profileData?.firstName || customer.mobileNumber,
+      name:
+        customer.profileData?.firstName && customer.profileData?.lastName
+          ? `${customer.profileData.firstName} ${customer.profileData.lastName}`
+          : customer.profileData?.firstName || customer.mobileNumber,
       tier: customer.tier || 'new',
       accountAge: {
         days: accountAgeInDays,
@@ -216,6 +220,21 @@ export class UsersAdminService {
 
     const saved = await this.suspensionRepository.save(suspension);
 
+    await this.auditLogService.logAdminAction({
+      adminId: data.suspendedById,
+      module: AuditModule.USERS,
+      action: 'updated',
+      entityType: 'user',
+      entityId: data.customerId,
+      entityName: customer.mobileNumber,
+      actionDescription: `User suspended: ${data.reason}`,
+      metadata: {
+        suspensionId: saved.id,
+        suspensionType: data.suspensionType,
+        reason: data.reason,
+      },
+    });
+
     // Log the activity
     await this.logUserActivity({
       customerId: data.customerId,
@@ -250,6 +269,20 @@ export class UsersAdminService {
     suspension.liftReason = liftReason;
 
     const updated = await this.suspensionRepository.save(suspension);
+
+    const customer = await this.customerRepository.findOne({
+      where: { id: suspension.customerId },
+    });
+    await this.auditLogService.logAdminAction({
+      adminId: liftedById,
+      module: AuditModule.USERS,
+      action: 'updated',
+      entityType: 'user',
+      entityId: suspension.customerId,
+      entityName: customer?.mobileNumber,
+      actionDescription: 'User suspension lifted',
+      metadata: { suspensionId, liftReason },
+    });
 
     // Log the activity
     await this.logUserActivity({
@@ -331,6 +364,17 @@ export class UsersAdminService {
 
     const saved = await this.communicationRepository.save(communication);
 
+    await this.auditLogService.logAdminAction({
+      adminId: data.sentById,
+      module: AuditModule.USERS,
+      action: 'updated',
+      entityType: 'user',
+      entityId: data.customerId,
+      entityName: customer.mobileNumber,
+      actionDescription: `Communication sent (${data.type}): ${data.subject || data.message.substring(0, 30)}...`,
+      metadata: { communicationId: saved.id, type: data.type },
+    });
+
     // TODO: Integrate with actual email/SMS service
     // For now, mark as sent immediately
     saved.status = CommunicationStatus.SENT;
@@ -340,7 +384,8 @@ export class UsersAdminService {
     // Log the activity
     await this.logUserActivity({
       customerId: data.customerId,
-      activityType: data.type === CommunicationType.EMAIL ? ActivityType.EMAIL_SENT : ActivityType.SMS_SENT,
+      activityType:
+        data.type === CommunicationType.EMAIL ? ActivityType.EMAIL_SENT : ActivityType.SMS_SENT,
       description: `${data.type} sent: ${data.subject || data.message.substring(0, 50)}`,
       metadata: {
         communicationId: saved.id,
@@ -351,12 +396,15 @@ export class UsersAdminService {
     return saved;
   }
 
-  async getUserCommunications(customerId: string, filters?: {
-    page?: number;
-    limit?: number;
-    type?: CommunicationType;
-    status?: CommunicationStatus;
-  }) {
+  async getUserCommunications(
+    customerId: string,
+    filters?: {
+      page?: number;
+      limit?: number;
+      type?: CommunicationType;
+      status?: CommunicationStatus;
+    },
+  ) {
     const page = filters?.page || 1;
     const limit = filters?.limit || 20;
     const skip = (page - 1) * limit;
@@ -374,10 +422,7 @@ export class UsersAdminService {
       queryBuilder.andWhere('comm.status = :status', { status: filters.status });
     }
 
-    queryBuilder
-      .orderBy('comm.createdAt', 'DESC')
-      .skip(skip)
-      .take(limit);
+    queryBuilder.orderBy('comm.createdAt', 'DESC').skip(skip).take(limit);
 
     const [communications, total] = await queryBuilder.getManyAndCount();
 

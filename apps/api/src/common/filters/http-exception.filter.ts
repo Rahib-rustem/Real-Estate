@@ -128,6 +128,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
               method: request.method,
               error: errorMessage,
               statusCode: status,
+              source: 'error',
               link: '/system/errors',
             },
           );

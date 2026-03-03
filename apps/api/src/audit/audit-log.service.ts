@@ -171,7 +171,10 @@ export class AuditLogService {
       const auditLog = this.auditLogRepository.create(auditLogData);
 
       // Explicitly remove metadata from the entity if column doesn't exist
-      if (!this.metadataColumnExists && (auditLog as AuditLog & { metadata?: unknown }).metadata !== undefined) {
+      if (
+        !this.metadataColumnExists &&
+        (auditLog as AuditLog & { metadata?: unknown }).metadata !== undefined
+      ) {
         delete (auditLog as AuditLog & { metadata?: unknown }).metadata;
       }
 
@@ -267,6 +270,67 @@ export class AuditLogService {
         this.logger.warn('Could not save minimal audit log, returning unpersisted object');
         return minimalLog as AuditLog;
       }
+    }
+  }
+
+  /**
+   * Log admin action using raw INSERT - guaranteed to work across schema versions.
+   * Use for modules that don't have audit logging yet (locations, taxonomy, settings, etc.)
+   */
+  async logAdminAction(params: {
+    adminId: string;
+    module: AuditModuleEnum;
+    action: 'created' | 'updated' | 'deleted' | 'rejected' | 'approved';
+    entityType: string;
+    entityId: string;
+    entityName?: string;
+    actionDescription?: string;
+    metadata?: Record<string, unknown>;
+  }): Promise<void> {
+    const {
+      adminId,
+      module,
+      action,
+      entityType,
+      entityId,
+      entityName,
+      actionDescription,
+      metadata,
+    } = params;
+    const desc = actionDescription || `${action} ${entityType}: ${entityName || entityId}`;
+    const name = entityName || entityId;
+    const metaJson = metadata ? JSON.stringify(metadata) : '{}';
+    try {
+      const hasNewSchema = await this.auditLogRepository.query(
+        `SELECT 1 FROM information_schema.columns WHERE table_name = 'audit_logs' AND column_name = 'module' LIMIT 1`,
+      );
+      const moduleVal = `${module}`;
+      if (hasNewSchema.length > 0) {
+        try {
+          await this.auditLogRepository.query(
+            `INSERT INTO audit_logs (module, actor_type, actor_id, action, entity_type, entity_id, entity_name, action_description, metadata)
+             VALUES ($1::audit_module_enum, 'admin'::actor_type_enum, $2, $3::audit_action_enum, $4, $5, $6, $7, $8::jsonb)`,
+            [moduleVal, adminId, action, entityType, entityId, name, desc, metaJson],
+          );
+        } catch {
+          await this.auditLogRepository.query(
+            `INSERT INTO audit_logs (module, actor_type, actor_id, action, entity_type, entity_id, entity_name, action_description)
+             VALUES ($1::audit_module_enum, 'admin'::actor_type_enum, $2, $3::audit_action_enum, $4, $5, $6, $7)`,
+            [moduleVal, adminId, action, entityType, entityId, name, desc],
+          );
+        }
+      } else {
+        const tsRes = await this.auditLogRepository.query(
+          `SELECT column_name FROM information_schema.columns WHERE table_name = 'audit_logs' AND column_name IN ('created_at', 'timestamp') LIMIT 1`,
+        );
+        const tsCol = tsRes[0]?.column_name || 'timestamp';
+        await this.auditLogRepository.query(
+          `INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, payload, ${tsCol}) VALUES ($1, $2, $3, $4, $5::jsonb, NOW())`,
+          [adminId, `${module}.${entityType}.${action}`, entityType, entityId, metaJson],
+        );
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to log admin action: ${getErrorMessage(err)}`);
     }
   }
 
@@ -591,7 +655,10 @@ export class AuditLogService {
   /**
    * Get list of changed fields between before and after
    */
-  private getChangedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
+  private getChangedFields(
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+  ): string[] {
     const changed: string[] = [];
     const allKeys = new Set([...Object.keys(before), ...Object.keys(after)]);
 
@@ -611,7 +678,10 @@ export class AuditLogService {
   /**
    * Sanitize data for logging (remove sensitive fields, limit size)
    */
-  private sanitizeForLog(data: Record<string, unknown>, fields?: string[]): Record<string, unknown> {
+  private sanitizeForLog(
+    data: Record<string, unknown>,
+    fields?: string[],
+  ): Record<string, unknown> {
     const sensitiveFields = [
       'password',
       'token',

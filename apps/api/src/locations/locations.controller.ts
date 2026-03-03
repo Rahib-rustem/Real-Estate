@@ -1,10 +1,20 @@
 import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { LocationsService, CreateCityDto, UpdateCityDto, CreateDistrictDto, UpdateDistrictDto, CreateTownshipDto, UpdateTownshipDto } from './locations.service';
+import {
+  LocationsService,
+  CreateCityDto,
+  UpdateCityDto,
+  CreateDistrictDto,
+  UpdateDistrictDto,
+  CreateTownshipDto,
+  UpdateTownshipDto,
+} from './locations.service';
 import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Customer, AdminUser } from '@apartments/database';
 
 @ApiTags('locations')
 @Controller('locations')
@@ -97,8 +107,8 @@ export class LocationsController {
   @RequirePermission('locations.create')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new city (Admin only)' })
-  async createCity(@Body() dto: CreateCityDto) {
-    return this.locationsService.createCity(dto);
+  async createCity(@Body() dto: CreateCityDto, @CurrentUser() admin: Customer | AdminUser) {
+    return this.locationsService.createCity(dto, admin.id);
   }
 
   @Put('admin/cities/:id')
@@ -106,8 +116,12 @@ export class LocationsController {
   @RequirePermission('locations.update')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a city (Admin only)' })
-  async updateCity(@Param('id') id: string, @Body() dto: UpdateCityDto) {
-    return this.locationsService.updateCity(id, dto);
+  async updateCity(
+    @Param('id') id: string,
+    @Body() dto: UpdateCityDto,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    return this.locationsService.updateCity(id, dto, admin.id);
   }
 
   @Delete('admin/cities/:id')
@@ -115,8 +129,8 @@ export class LocationsController {
   @RequirePermission('locations.delete')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a city (Admin only)' })
-  async deleteCity(@Param('id') id: string) {
-    await this.locationsService.deleteCity(id);
+  async deleteCity(@Param('id') id: string, @CurrentUser() admin: Customer | AdminUser) {
+    await this.locationsService.deleteCity(id, admin.id);
     return { message: 'City deleted successfully' };
   }
 
@@ -126,8 +140,8 @@ export class LocationsController {
   @RequirePermission('locations.create')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new district (Admin only)' })
-  async createDistrict(@Body() dto: CreateDistrictDto) {
-    return this.locationsService.createDistrict(dto);
+  async createDistrict(@Body() dto: CreateDistrictDto, @CurrentUser() admin: Customer | AdminUser) {
+    return this.locationsService.createDistrict(dto, admin.id);
   }
 
   @Put('admin/districts/:id')
@@ -135,8 +149,12 @@ export class LocationsController {
   @RequirePermission('locations.update')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a district (Admin only)' })
-  async updateDistrict(@Param('id') id: string, @Body() dto: UpdateDistrictDto) {
-    return this.locationsService.updateDistrict(id, dto);
+  async updateDistrict(
+    @Param('id') id: string,
+    @Body() dto: UpdateDistrictDto,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    return this.locationsService.updateDistrict(id, dto, admin.id);
   }
 
   @Delete('admin/districts/:id')
@@ -144,8 +162,8 @@ export class LocationsController {
   @RequirePermission('locations.delete')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a district (Admin only)' })
-  async deleteDistrict(@Param('id') id: string) {
-    await this.locationsService.deleteDistrict(id);
+  async deleteDistrict(@Param('id') id: string, @CurrentUser() admin: Customer | AdminUser) {
+    await this.locationsService.deleteDistrict(id, admin.id);
     return { message: 'District deleted successfully' };
   }
 
@@ -155,8 +173,8 @@ export class LocationsController {
   @RequirePermission('locations.create')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new township (Admin only)' })
-  async createTownship(@Body() dto: CreateTownshipDto) {
-    return this.locationsService.createTownship(dto);
+  async createTownship(@Body() dto: CreateTownshipDto, @CurrentUser() admin: Customer | AdminUser) {
+    return this.locationsService.createTownship(dto, admin.id);
   }
 
   @Put('admin/townships/:id')
@@ -164,8 +182,12 @@ export class LocationsController {
   @RequirePermission('locations.update')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a township (Admin only)' })
-  async updateTownship(@Param('id') id: string, @Body() dto: UpdateTownshipDto) {
-    return this.locationsService.updateTownship(id, dto);
+  async updateTownship(
+    @Param('id') id: string,
+    @Body() dto: UpdateTownshipDto,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    return this.locationsService.updateTownship(id, dto, admin.id);
   }
 
   @Delete('admin/townships/:id')
@@ -173,9 +195,8 @@ export class LocationsController {
   @RequirePermission('locations.delete')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a township (Admin only)' })
-  async deleteTownship(@Param('id') id: string) {
-    await this.locationsService.deleteTownship(id);
+  async deleteTownship(@Param('id') id: string, @CurrentUser() admin: Customer | AdminUser) {
+    await this.locationsService.deleteTownship(id, admin.id);
     return { message: 'Township deleted successfully' };
   }
 }
-

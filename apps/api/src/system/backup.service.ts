@@ -181,7 +181,8 @@ export class BackupService {
             backupSize: `${sizeMB} MB`,
             backupPath,
             uploadedToS3: uploaded,
-            link: '/system/backups',
+            source: 'backup',
+            link: '/system/backup',
           },
         );
 
@@ -208,7 +209,8 @@ export class BackupService {
           'error',
           {
             error: getErrorMessage(error),
-            link: '/system/backups',
+            source: 'backup',
+            link: '/system/backup',
           },
         );
 
@@ -295,7 +297,8 @@ export class BackupService {
             backupSize: `${sizeMB} MB`,
             backupPath,
             uploadedToS3: uploaded,
-            link: '/system/backups',
+            source: 'backup',
+            link: '/system/backup',
           },
         );
 
@@ -321,7 +324,8 @@ export class BackupService {
           'error',
           {
             error: getErrorMessage(error),
-            link: '/system/backups',
+            source: 'backup',
+            link: '/system/backup',
           },
         );
 

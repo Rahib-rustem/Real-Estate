@@ -27,6 +27,7 @@ import { PersonalAccountController } from './personal-account.controller';
 import { AdminPersonalAccountController } from './admin-personal-account.controller';
 import { AdminModule } from '../admin/admin.module';
 import { NotificationModule } from '../notifications/notification.module';
+import { AuditModule } from '../audit/audit.module';
 
 @Module({
   imports: [
@@ -46,11 +47,29 @@ import { NotificationModule } from '../notifications/notification.module';
       Customer,
     ]),
     ScheduleModule.forRoot(),
+    AuditModule,
     forwardRef(() => AdminModule), // Import AdminModule to get AdminGuard
     forwardRef(() => NotificationModule), // Import NotificationModule for package expiry notifications
   ],
-  controllers: [PackagesController, AdminPackagesController, PersonalAccountController, AdminPersonalAccountController],
-  providers: [PackagesService, BalanceService, UserPackageService, PersonalAccountService, InvoiceService],
-  exports: [PackagesService, BalanceService, UserPackageService, PersonalAccountService, InvoiceService],
+  controllers: [
+    PackagesController,
+    AdminPackagesController,
+    PersonalAccountController,
+    AdminPersonalAccountController,
+  ],
+  providers: [
+    PackagesService,
+    BalanceService,
+    UserPackageService,
+    PersonalAccountService,
+    InvoiceService,
+  ],
+  exports: [
+    PackagesService,
+    BalanceService,
+    UserPackageService,
+    PersonalAccountService,
+    InvoiceService,
+  ],
 })
 export class PackagesModule {}

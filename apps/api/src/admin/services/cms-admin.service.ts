@@ -12,6 +12,8 @@ import {
   EmailTemplateType,
   SmsTemplateType,
 } from '@apartments/database';
+import { AuditLogService } from '../../audit/audit-log.service';
+import { AuditModule } from '@apartments/database';
 
 @Injectable()
 export class CmsAdminService {
@@ -24,6 +26,7 @@ export class CmsAdminService {
     private emailTemplateRepository: Repository<EmailTemplate>,
     @InjectRepository(SmsTemplate)
     private smsTemplateRepository: Repository<SmsTemplate>,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   // ==================== CMS PAGES ====================
@@ -99,19 +102,22 @@ export class CmsAdminService {
     return page;
   }
 
-  async createPage(adminUserId: string, pageData: {
-    title: string;
-    slug: string;
-    excerpt?: string;
-    content: string;
-    status?: PageStatus;
-    metaTitle?: string;
-    metaDescription?: string;
-    metaKeywords?: string;
-    featuredImage?: string;
-    isFeatured?: boolean;
-    displayOrder?: number;
-  }) {
+  async createPage(
+    adminUserId: string,
+    pageData: {
+      title: string;
+      slug: string;
+      excerpt?: string;
+      content: string;
+      status?: PageStatus;
+      metaTitle?: string;
+      metaDescription?: string;
+      metaKeywords?: string;
+      featuredImage?: string;
+      isFeatured?: boolean;
+      displayOrder?: number;
+    },
+  ) {
     // Check if slug already exists
     const existing = await this.cmsPageRepository.findOne({
       where: { slug: pageData.slug },
@@ -137,10 +143,19 @@ export class CmsAdminService {
       publishedAt: pageData.status === PageStatus.PUBLISHED ? new Date() : null,
     });
 
-    return this.cmsPageRepository.save(page);
+    const saved = await this.cmsPageRepository.save(page);
+    await this.auditLogService.logAdminAction({
+      adminId: adminUserId,
+      module: AuditModule.OTHER,
+      action: 'created',
+      entityType: 'cms_page',
+      entityId: saved.id,
+      entityName: saved.title,
+    });
+    return saved;
   }
 
-  async updatePage(id: string, updateData: Record<string, unknown>) {
+  async updatePage(id: string, updateData: Record<string, unknown>, adminId: string) {
     const page = await this.cmsPageRepository.findOne({ where: { id } });
 
     if (!page) {
@@ -153,14 +168,32 @@ export class CmsAdminService {
     }
 
     Object.assign(page, updateData);
-    return this.cmsPageRepository.save(page);
+    const saved = await this.cmsPageRepository.save(page);
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.OTHER,
+      action: 'updated',
+      entityType: 'cms_page',
+      entityId: id,
+      entityName: saved.title,
+    });
+    return saved;
   }
 
-  async deletePage(id: string) {
+  async deletePage(id: string, adminId: string) {
+    const page = await this.cmsPageRepository.findOne({ where: { id } });
+    if (!page) throw new NotFoundException('Page not found');
+    const title = page.title;
     const result = await this.cmsPageRepository.delete(id);
-    if (result.affected === 0) {
-      throw new NotFoundException('Page not found');
-    }
+    if (result.affected === 0) throw new NotFoundException('Page not found');
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.OTHER,
+      action: 'deleted',
+      entityType: 'cms_page',
+      entityId: id,
+      entityName: title,
+    });
   }
 
   async incrementPageViews(id: string) {
@@ -245,19 +278,22 @@ export class CmsAdminService {
     return banner;
   }
 
-  async createBanner(adminUserId: string, bannerData: {
-    title: string;
-    description?: string;
-    imageUrl: string;
-    mobileImageUrl?: string;
-    linkUrl?: string;
-    position: string;
-    status?: BannerStatus;
-    displayOrder?: number;
-    startDate?: Date;
-    endDate?: Date;
-    targetBlank?: boolean;
-  }) {
+  async createBanner(
+    adminUserId: string,
+    bannerData: {
+      title: string;
+      description?: string;
+      imageUrl: string;
+      mobileImageUrl?: string;
+      linkUrl?: string;
+      position: string;
+      status?: BannerStatus;
+      displayOrder?: number;
+      startDate?: Date;
+      endDate?: Date;
+      targetBlank?: boolean;
+    },
+  ) {
     const banner = this.bannerRepository.create({
       title: bannerData.title,
       description: bannerData.description,
@@ -273,10 +309,19 @@ export class CmsAdminService {
       createdById: adminUserId,
     });
 
-    return this.bannerRepository.save(banner);
+    const saved = await this.bannerRepository.save(banner);
+    await this.auditLogService.logAdminAction({
+      adminId: adminUserId,
+      module: AuditModule.OTHER,
+      action: 'created',
+      entityType: 'banner',
+      entityId: saved.id,
+      entityName: saved.title,
+    });
+    return saved;
   }
 
-  async updateBanner(id: string, updateData: Record<string, unknown>) {
+  async updateBanner(id: string, updateData: Record<string, unknown>, adminId: string) {
     const banner = await this.bannerRepository.findOne({ where: { id } });
 
     if (!banner) {
@@ -284,14 +329,32 @@ export class CmsAdminService {
     }
 
     Object.assign(banner, updateData);
-    return this.bannerRepository.save(banner);
+    const saved = await this.bannerRepository.save(banner);
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.OTHER,
+      action: 'updated',
+      entityType: 'banner',
+      entityId: id,
+      entityName: saved.title,
+    });
+    return saved;
   }
 
-  async deleteBanner(id: string) {
+  async deleteBanner(id: string, adminId: string) {
+    const banner = await this.bannerRepository.findOne({ where: { id } });
+    if (!banner) throw new NotFoundException('Banner not found');
+    const title = banner.title;
     const result = await this.bannerRepository.delete(id);
-    if (result.affected === 0) {
-      throw new NotFoundException('Banner not found');
-    }
+    if (result.affected === 0) throw new NotFoundException('Banner not found');
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.OTHER,
+      action: 'deleted',
+      entityType: 'banner',
+      entityId: id,
+      entityName: title,
+    });
   }
 
   async incrementBannerClicks(id: string) {
@@ -375,21 +438,24 @@ export class CmsAdminService {
     return template;
   }
 
-  async createEmailTemplate(adminUserId: string, templateData: {
-    name: string;
-    slug: string;
-    type: string;
-    subject: string;
-    htmlBody: string;
-    textBody?: string;
-    description?: string;
-    variables?: string[];
-    fromName?: string;
-    fromEmail?: string;
-    replyTo?: string;
-    isActive?: boolean;
-    isDefault?: boolean;
-  }) {
+  async createEmailTemplate(
+    adminUserId: string,
+    templateData: {
+      name: string;
+      slug: string;
+      type: string;
+      subject: string;
+      htmlBody: string;
+      textBody?: string;
+      description?: string;
+      variables?: string[];
+      fromName?: string;
+      fromEmail?: string;
+      replyTo?: string;
+      isActive?: boolean;
+      isDefault?: boolean;
+    },
+  ) {
     // Check if slug already exists
     const existing = await this.emailTemplateRepository.findOne({
       where: { slug: templateData.slug },
@@ -416,10 +482,19 @@ export class CmsAdminService {
       createdById: adminUserId,
     });
 
-    return this.emailTemplateRepository.save(template);
+    const saved = await this.emailTemplateRepository.save(template);
+    await this.auditLogService.logAdminAction({
+      adminId: adminUserId,
+      module: AuditModule.OTHER,
+      action: 'created',
+      entityType: 'email_template',
+      entityId: saved.id,
+      entityName: saved.name,
+    });
+    return saved;
   }
 
-  async updateEmailTemplate(id: string, updateData: Record<string, unknown>) {
+  async updateEmailTemplate(id: string, updateData: Record<string, unknown>, adminId: string) {
     const template = await this.emailTemplateRepository.findOne({ where: { id } });
 
     if (!template) {
@@ -427,14 +502,32 @@ export class CmsAdminService {
     }
 
     Object.assign(template, updateData);
-    return this.emailTemplateRepository.save(template);
+    const saved = await this.emailTemplateRepository.save(template);
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.OTHER,
+      action: 'updated',
+      entityType: 'email_template',
+      entityId: id,
+      entityName: saved.name,
+    });
+    return saved;
   }
 
-  async deleteEmailTemplate(id: string) {
+  async deleteEmailTemplate(id: string, adminId: string) {
+    const template = await this.emailTemplateRepository.findOne({ where: { id } });
+    if (!template) throw new NotFoundException('Email template not found');
+    const name = template.name;
     const result = await this.emailTemplateRepository.delete(id);
-    if (result.affected === 0) {
-      throw new NotFoundException('Email template not found');
-    }
+    if (result.affected === 0) throw new NotFoundException('Email template not found');
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.OTHER,
+      action: 'deleted',
+      entityType: 'email_template',
+      entityId: id,
+      entityName: name,
+    });
   }
 
   async incrementEmailTemplateUsage(id: string) {
@@ -497,17 +590,20 @@ export class CmsAdminService {
     return template;
   }
 
-  async createSmsTemplate(adminUserId: string, templateData: {
-    name: string;
-    slug: string;
-    type: string;
-    content: string;
-    description?: string;
-    variables?: string[];
-    maxLength?: number;
-    isActive?: boolean;
-    isDefault?: boolean;
-  }) {
+  async createSmsTemplate(
+    adminUserId: string,
+    templateData: {
+      name: string;
+      slug: string;
+      type: string;
+      content: string;
+      description?: string;
+      variables?: string[];
+      maxLength?: number;
+      isActive?: boolean;
+      isDefault?: boolean;
+    },
+  ) {
     // Check if slug already exists
     const existing = await this.smsTemplateRepository.findOne({
       where: { slug: templateData.slug },
@@ -530,10 +626,19 @@ export class CmsAdminService {
       createdById: adminUserId,
     });
 
-    return this.smsTemplateRepository.save(template);
+    const saved = await this.smsTemplateRepository.save(template);
+    await this.auditLogService.logAdminAction({
+      adminId: adminUserId,
+      module: AuditModule.OTHER,
+      action: 'created',
+      entityType: 'sms_template',
+      entityId: saved.id,
+      entityName: saved.name,
+    });
+    return saved;
   }
 
-  async updateSmsTemplate(id: string, updateData: Record<string, unknown>) {
+  async updateSmsTemplate(id: string, updateData: Record<string, unknown>, adminId: string) {
     const template = await this.smsTemplateRepository.findOne({ where: { id } });
 
     if (!template) {
@@ -541,14 +646,32 @@ export class CmsAdminService {
     }
 
     Object.assign(template, updateData);
-    return this.smsTemplateRepository.save(template);
+    const saved = await this.smsTemplateRepository.save(template);
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.OTHER,
+      action: 'updated',
+      entityType: 'sms_template',
+      entityId: id,
+      entityName: saved.name,
+    });
+    return saved;
   }
 
-  async deleteSmsTemplate(id: string) {
+  async deleteSmsTemplate(id: string, adminId: string) {
+    const template = await this.smsTemplateRepository.findOne({ where: { id } });
+    if (!template) throw new NotFoundException('SMS template not found');
+    const name = template.name;
     const result = await this.smsTemplateRepository.delete(id);
-    if (result.affected === 0) {
-      throw new NotFoundException('SMS template not found');
-    }
+    if (result.affected === 0) throw new NotFoundException('SMS template not found');
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.OTHER,
+      action: 'deleted',
+      entityType: 'sms_template',
+      entityId: id,
+      entityName: name,
+    });
   }
 
   async incrementSmsTemplateUsage(id: string) {

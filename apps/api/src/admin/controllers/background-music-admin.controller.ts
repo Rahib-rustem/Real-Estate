@@ -8,6 +8,7 @@ import {
   Query,
   Body,
   Res,
+  Request,
   UseGuards,
   UseInterceptors,
   UploadedFile,
@@ -57,13 +58,13 @@ export class BackgroundMusicAdminController {
 
   @Post('import')
   @RequirePermission('cms.write')
-  async importFromUrl(@Body() body: ImportBackgroundMusicDto) {
+  async importFromUrl(@Request() req, @Body() body: ImportBackgroundMusicDto) {
     if (!body.url) {
       throw new BadRequestException('URL tələb olunur');
     }
     const name = body.name || 'Imported Track';
     const category = body.category ?? MusicCategory.DIGER;
-    return this.bgmService.importFromUrl(body.url, name, category);
+    return this.bgmService.importFromUrl(body.url, name, category, req.user.id);
   }
 
   @Post('upload')
@@ -81,6 +82,7 @@ export class BackgroundMusicAdminController {
     }),
   )
   async upload(
+    @Request() req,
     @UploadedFile() file: Express.Multer.File,
     @Body('name') name: string,
     @Body('category') category: MusicCategory,
@@ -88,7 +90,7 @@ export class BackgroundMusicAdminController {
     if (!name) {
       throw new BadRequestException('Name is required');
     }
-    return this.bgmService.upload(file, name, category || MusicCategory.OTHER);
+    return this.bgmService.upload(file, name, category || MusicCategory.OTHER, req.user.id);
   }
 
   @Get(':id/stream')
@@ -117,30 +119,34 @@ export class BackgroundMusicAdminController {
 
   @Patch(':id')
   @RequirePermission('cms.write')
-  async update(@Param('id') id: string, @Body() body: UpdateBackgroundMusicTrackDto) {
-    return this.bgmService.update(id, body);
+  async update(
+    @Request() req,
+    @Param('id') id: string,
+    @Body() body: UpdateBackgroundMusicTrackDto,
+  ) {
+    return this.bgmService.update(id, body, req.user.id);
   }
 
   @Patch(':id/toggle')
   @RequirePermission('cms.write')
-  async toggle(@Param('id') id: string) {
-    return this.bgmService.toggleActive(id);
+  async toggle(@Request() req, @Param('id') id: string) {
+    return this.bgmService.toggleActive(id, req.user.id);
   }
 
   @Patch('reorder/bulk')
   @RequirePermission('cms.write')
-  async reorder(@Body() body: ReorderBackgroundMusicDto) {
+  async reorder(@Request() req, @Body() body: ReorderBackgroundMusicDto) {
     if (!Array.isArray(body?.ids) || body.ids.length === 0) {
       throw new BadRequestException('ids array is required and must not be empty');
     }
-    await this.bgmService.reorder(body.ids);
+    await this.bgmService.reorder(body.ids, req.user.id);
     return { success: true };
   }
 
   @Delete(':id')
   @RequirePermission('cms.write')
-  async remove(@Param('id') id: string) {
-    await this.bgmService.remove(id);
+  async remove(@Request() req, @Param('id') id: string) {
+    await this.bgmService.remove(id, req.user.id);
     return { success: true };
   }
 }

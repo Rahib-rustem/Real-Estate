@@ -19,12 +19,21 @@ export interface Notification {
 }
 
 // Notification API functions
-export async function getNotifications(options?: { limit?: number; offset?: number; read?: boolean; category?: string }): Promise<{ notifications: Notification[]; total: number }> {
+export async function getNotifications(options?: {
+  limit?: number;
+  offset?: number;
+  read?: boolean;
+  category?: string;
+  type?: string;
+  metadataSource?: string;
+}): Promise<{ notifications: Notification[]; total: number }> {
   const params = new URLSearchParams();
   if (options?.limit) params.append('limit', options.limit.toString());
   if (options?.offset) params.append('offset', options.offset.toString());
   if (options?.read !== undefined) params.append('read', options.read.toString());
   if (options?.category) params.append('category', options.category);
+  if (options?.type) params.append('type', options.type);
+  if (options?.metadataSource) params.append('metadataSource', options.metadataSource);
   
   const queryString = params.toString();
   const url = `/admin/notifications${queryString ? `?${queryString}` : ''}`;
@@ -37,6 +46,15 @@ export async function getNotifications(options?: { limit?: number; offset?: numb
     notifications: response.data.notifications || [],
     total: response.data.total || 0,
   };
+}
+
+export async function getNotification(id: string): Promise<Notification | null> {
+  try {
+    const response = await api.get<Notification>(`/admin/notifications/${id}`);
+    return response.data;
+  } catch {
+    return null;
+  }
 }
 
 export async function markNotificationAsRead(id: string): Promise<void> {
@@ -505,7 +523,8 @@ export async function getAuditLogs(
   limit: number;
   totalPages: number;
 }> {
-  const response = await cachedGet<{
+  // Skip cache for audit logs - data changes frequently and cache can mask API failures
+  const response = await api.get<{
     data: AuditLog[];
     total: number;
     page: number;

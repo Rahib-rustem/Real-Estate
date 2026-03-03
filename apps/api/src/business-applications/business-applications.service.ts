@@ -366,7 +366,7 @@ export class BusinessApplicationsService {
     }
   }
 
-  async approve(id: string, adminNotes?: string): Promise<BusinessApplication> {
+  async approve(id: string, adminNotes?: string, adminId?: string): Promise<BusinessApplication> {
     const application = await this.findOne(id);
 
     if (application.status !== BusinessApplicationStatus.PENDING) {
@@ -444,6 +444,23 @@ export class BusinessApplicationsService {
 
     const savedApplication = await this.businessApplicationRepository.save(application);
 
+    if (adminId) {
+      try {
+        await this.auditLogService.logAdminAction({
+          adminId,
+          module: AuditModuleEnum.AGENCIES,
+          action: 'approved',
+          entityType: 'business_application',
+          entityId: id,
+          entityName: application.companyName || 'Fərdi agent',
+          actionDescription: `Business application approved: ${application.serviceType}`,
+          metadata: { serviceType: application.serviceType, entityId: savedApplication.entityId },
+        });
+      } catch (err) {
+        this.logger.warn(`Failed to log business application approval: ${getErrorMessage(err)}`);
+      }
+    }
+
     // Send notifications to applicant
     const entityType =
       application.serviceType === BusinessServiceType.AGENCY
@@ -469,7 +486,7 @@ export class BusinessApplicationsService {
     return savedApplication;
   }
 
-  async reject(id: string, rejectReason: string): Promise<BusinessApplication> {
+  async reject(id: string, rejectReason: string, adminId?: string): Promise<BusinessApplication> {
     if (!rejectReason || !String(rejectReason).trim()) {
       throw new BadRequestException('Rədd səbəbi mütləq daxil edilməlidir');
     }
@@ -485,6 +502,23 @@ export class BusinessApplicationsService {
     application.reviewedAt = new Date();
 
     const savedApplication = await this.businessApplicationRepository.save(application);
+
+    if (adminId) {
+      try {
+        await this.auditLogService.logAdminAction({
+          adminId,
+          module: AuditModuleEnum.AGENCIES,
+          action: 'rejected',
+          entityType: 'business_application',
+          entityId: id,
+          entityName: application.companyName || 'Fərdi agent',
+          actionDescription: `Business application rejected: ${rejectReason}`,
+          metadata: { rejectReason, serviceType: application.serviceType },
+        });
+      } catch (err) {
+        this.logger.warn(`Failed to log business application rejection: ${getErrorMessage(err)}`);
+      }
+    }
 
     // Send notifications to applicant
     await this.notificationService.sendBusinessApplicationRejectedNotification(
@@ -532,9 +566,27 @@ export class BusinessApplicationsService {
     });
   }
 
-  async updateAgency(agencyId: string, dto: Partial<Agency>): Promise<Agency> {
+  async updateAgency(agencyId: string, dto: Partial<Agency>, customerId?: string): Promise<Agency> {
     await this.agencyRepository.update(agencyId, dto);
-    return this.agencyRepository.findOneBy({ id: agencyId });
+    const updated = await this.agencyRepository.findOneBy({ id: agencyId });
+    if (customerId && updated) {
+      try {
+        await this.auditLogService.log({
+          module: AuditModuleEnum.AGENCIES,
+          actorType: ActorType.CUSTOMER,
+          actorId: customerId,
+          action: AuditAction.UPDATED,
+          entityType: 'agency',
+          entityId: agencyId,
+          entityName: updated.name,
+          actionDescription: 'Agency profile updated by owner',
+          metadata: { updatedBy: 'owner' },
+        });
+      } catch (err) {
+        this.logger.warn(`Failed to log agency owner update: ${getErrorMessage(err)}`);
+      }
+    }
+    return updated!;
   }
 
   async updateComplex(
@@ -542,12 +594,31 @@ export class BusinessApplicationsService {
     dto: Partial<Omit<ResidentialComplex, 'financing'>> & {
       financing?: Partial<ResidentialComplex['financing']>;
     },
+    customerId?: string,
   ): Promise<ResidentialComplex> {
     // Don't allow changing ownerId or status via this method
     delete dto.ownerId;
     delete (dto as Record<string, unknown>).status;
     await this.residentialComplexRepository.update(complexId, dto);
-    return this.residentialComplexRepository.findOneBy({ id: complexId });
+    const updated = await this.residentialComplexRepository.findOneBy({ id: complexId });
+    if (customerId && updated) {
+      try {
+        await this.auditLogService.log({
+          module: AuditModuleEnum.RESIDENTIAL_COMPLEXES,
+          actorType: ActorType.CUSTOMER,
+          actorId: customerId,
+          action: AuditAction.UPDATED,
+          entityType: 'residential_complex',
+          entityId: complexId,
+          entityName: updated.name,
+          actionDescription: 'Residential complex profile updated by owner',
+          metadata: { updatedBy: 'owner' },
+        });
+      } catch (err) {
+        this.logger.warn(`Failed to log complex owner update: ${getErrorMessage(err)}`);
+      }
+    }
+    return updated!;
   }
 
   async publishAgency(agencyId: string): Promise<void> {

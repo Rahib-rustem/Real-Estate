@@ -70,6 +70,8 @@ export class AdminNotificationService {
       offset?: number;
       read?: boolean;
       category?: NotificationCategory;
+      type?: string;
+      metadataSource?: string; // Filter by metadata.source (e.g. 'backup', 'error')
     },
   ): Promise<{ notifications: AdminNotification[]; total: number }> {
     try {
@@ -93,6 +95,18 @@ export class AdminNotificationService {
       // Filter by category
       if (options?.category) {
         queryBuilder.andWhere('notification.category = :category', { category: options.category });
+      }
+
+      // Filter by type
+      if (options?.type) {
+        queryBuilder.andWhere('notification.type = :type', { type: options.type });
+      }
+
+      // Filter by metadata.source
+      if (options?.metadataSource) {
+        queryBuilder.andWhere("notification.metadata->>'source' = :metadataSource", {
+          metadataSource: options.metadataSource,
+        });
       }
 
       // Get total count
@@ -163,6 +177,27 @@ export class AdminNotificationService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Get a single notification by ID
+   */
+  async getNotificationById(
+    notificationId: string,
+    adminUserId?: string,
+  ): Promise<AdminNotification | null> {
+    const notification = await this.notificationRepository.findOne({
+      where: { id: notificationId },
+    });
+
+    if (!notification) return null;
+
+    // Check access: notification is for this admin or for all admins
+    if (adminUserId && notification.adminUserId && notification.adminUserId !== adminUserId) {
+      return null;
+    }
+
+    return notification;
   }
 
   /**
@@ -264,7 +299,12 @@ export class AdminNotificationService {
         // Get owner information
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
+          const profileData =
+            (
+              owner as {
+                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
+              }
+            ).profileData || {};
           richMetadata.ownerName =
             profileData.firstName && profileData.lastName
               ? `${profileData.firstName} ${profileData.lastName}`
@@ -278,7 +318,9 @@ export class AdminNotificationService {
         // Get listing image (first media item) - convert to API proxy URL
         if (listing.media && listing.media.length > 0) {
           const firstImage =
-            listing.media.find((m: { type?: string; isPrimary?: boolean }) => m.type === 'image' && m.isPrimary) ||
+            listing.media.find(
+              (m: { type?: string; isPrimary?: boolean }) => m.type === 'image' && m.isPrimary,
+            ) ||
             listing.media.find((m: { type?: string }) => m.type === 'image') ||
             listing.media[0];
 
@@ -378,7 +420,12 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
+          const profileData =
+            (
+              owner as {
+                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
+              }
+            ).profileData || {};
           richMetadata.ownerId = owner.id;
           richMetadata.ownerName =
             profileData.firstName && profileData.lastName
@@ -391,7 +438,8 @@ export class AdminNotificationService {
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
+          const firstImage =
+            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -463,7 +511,12 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
+          const profileData =
+            (
+              owner as {
+                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
+              }
+            ).profileData || {};
           richMetadata.ownerId = owner.id;
           richMetadata.ownerName =
             profileData.firstName && profileData.lastName
@@ -476,7 +529,8 @@ export class AdminNotificationService {
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
+          const firstImage =
+            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -559,7 +613,12 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
+          const profileData =
+            (
+              owner as {
+                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
+              }
+            ).profileData || {};
           richMetadata.ownerId = owner.id;
           richMetadata.ownerName =
             profileData.firstName && profileData.lastName
@@ -572,7 +631,8 @@ export class AdminNotificationService {
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
+          const firstImage =
+            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -633,7 +693,12 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
+          const profileData =
+            (
+              owner as {
+                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
+              }
+            ).profileData || {};
           richMetadata.ownerId = owner.id;
           richMetadata.ownerName =
             profileData.firstName && profileData.lastName
@@ -646,7 +711,8 @@ export class AdminNotificationService {
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
+          const firstImage =
+            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -707,7 +773,12 @@ export class AdminNotificationService {
       if (listing) {
         const owner = listing.owner;
         if (owner) {
-          const profileData = (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } }).profileData || {};
+          const profileData =
+            (
+              owner as {
+                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
+              }
+            ).profileData || {};
           richMetadata.ownerName =
             profileData.firstName && profileData.lastName
               ? `${profileData.firstName} ${profileData.lastName}`
@@ -719,7 +790,8 @@ export class AdminNotificationService {
         }
 
         if (listing.media && listing.media.length > 0) {
-          const firstImage = listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
+          const firstImage =
+            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
           if (firstImage?.id) {
             richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
           } else if (firstImage?.url) {
@@ -769,7 +841,7 @@ export class AdminNotificationService {
       category: 'user',
       title: 'Yeni istifadəçi qeydiyyatdan keçdi',
       message: `${userName} adlı istifadəçi qeydiyyatdan keçdi${userEmail ? ` (${userEmail})` : ''}`,
-      link: `/users/${userId}`,
+      link: '/users',
       metadata: {
         userId,
         userName,
@@ -789,7 +861,7 @@ export class AdminNotificationService {
       category: 'user',
       title: 'Istifadəçi təsdiqləndi',
       message: `${userName} adlı istifadəçi təsdiqləndi`,
-      link: `/users/${userId}`,
+      link: '/users',
       metadata: {
         userId,
         userName,
@@ -813,7 +885,7 @@ export class AdminNotificationService {
       category: 'user',
       title: 'Istifadəçi şikayət edildi',
       message: `${userName} adlı istifadəçi şikayət edildi. Səbəb: ${reason}`,
-      link: `/users/${userId}`,
+      link: '/users',
       metadata: {
         userId,
         userName,
@@ -834,7 +906,7 @@ export class AdminNotificationService {
     type: 'info' | 'warning' | 'error' = 'info',
     metadata?: Record<string, any>,
   ): Promise<AdminNotification> {
-    return this.createNotification({
+    const notification = await this.createNotification({
       type,
       category: 'system',
       title,
@@ -846,6 +918,21 @@ export class AdminNotificationService {
         priority: type === 'error' ? 'high' : 'normal',
       },
     });
+
+    // For system errors, update link to include id for direct detail view
+    if (
+      type === 'error' &&
+      metadata?.source === 'error' &&
+      metadata?.link === '/system/errors' &&
+      notification.id
+    ) {
+      notification.link = `/system/errors/${notification.id}`;
+      await this.notificationRepository.update(notification.id, {
+        link: notification.link,
+      });
+    }
+
+    return notification;
   }
 
   /**
@@ -870,7 +957,7 @@ export class AdminNotificationService {
       category: 'transaction',
       title: config.title,
       message: `${amount} ₼ məbləğində ${type === 'payment_received' ? 'ödəniş alındı' : type === 'payment_failed' ? 'ödəniş uğursuz oldu' : 'geri qaytarma edildi'}`,
-      link: `/transactions/${transactionId}`,
+      link: '/transactions',
       metadata: {
         transactionId,
         userId,

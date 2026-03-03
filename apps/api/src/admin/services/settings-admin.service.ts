@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AdminSetting } from '@apartments/database';
+import { AdminSetting, AuditModule } from '@apartments/database';
 import { Repository } from 'typeorm';
 import { UpdateSettingsDto } from '../dto/update-settings.dto';
+import { AuditLogService } from '../../audit/audit-log.service';
 
 const defaultSettings = (): UpdateSettingsDto => ({
   general: {
@@ -49,6 +50,7 @@ export class SettingsAdminService {
   constructor(
     @InjectRepository(AdminSetting)
     private readonly settingsRepository: Repository<AdminSetting>,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   async getSettings(): Promise<AdminSetting> {
@@ -60,16 +62,34 @@ export class SettingsAdminService {
     return this.settingsRepository.save(created);
   }
 
-  async updateSettings(payload: UpdateSettingsDto): Promise<AdminSetting> {
+  async updateSettings(payload: UpdateSettingsDto, adminId: string): Promise<AdminSetting> {
     const existing = await this.settingsRepository.findOne({ where: {} });
     if (!existing) {
       const created = this.settingsRepository.create(payload);
-      return this.settingsRepository.save(created);
+      const saved = await this.settingsRepository.save(created);
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.SYSTEM,
+        action: 'created',
+        entityType: 'settings',
+        entityId: saved.id,
+        entityName: 'Site settings',
+      });
+      return saved;
     }
     const merged = this.settingsRepository.merge(existing, {
       ...payload,
       business: payload.business ?? (existing as { business?: unknown }).business,
     });
-    return this.settingsRepository.save(merged);
+    const saved = await this.settingsRepository.save(merged);
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.SYSTEM,
+      action: 'updated',
+      entityType: 'settings',
+      entityId: existing.id,
+      entityName: 'Site settings',
+    });
+    return saved;
   }
 }

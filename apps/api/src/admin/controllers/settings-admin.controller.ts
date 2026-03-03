@@ -4,6 +4,8 @@ import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
 import { SettingsAdminService } from '../services/settings-admin.service';
 import { UpdateSettingsDto } from '../dto/update-settings.dto';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { Customer, AdminUser } from '@apartments/database';
 
 @Controller('admin/settings')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
@@ -18,7 +20,10 @@ export class SettingsAdminController {
 
   @Put()
   @RequirePermission('settings.manage')
-  async updateSettings(@Body() payload: UpdateSettingsDto) {
-    return this.settingsService.updateSettings(payload);
+  async updateSettings(
+    @Body() payload: UpdateSettingsDto,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    return this.settingsService.updateSettings(payload, admin.id);
   }
 }

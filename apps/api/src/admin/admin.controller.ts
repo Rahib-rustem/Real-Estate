@@ -250,7 +250,7 @@ export class AdminController {
         admin.id,
       );
     }
-    return this.adminService.updatePublicUser(userId, updateData);
+    return this.adminService.updatePublicUser(userId, updateData, admin.id);
   }
 
   @Post('public-users/bulk-delete')
@@ -265,8 +265,11 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('users.delete')
   @ApiOperation({ summary: 'Delete a public user (customer)' })
-  async deletePublicUser(@Param('userId') userId: string) {
-    await this.adminService.deletePublicUser(userId);
+  async deletePublicUser(
+    @Param('userId') userId: string,
+    @CurrentUser() admin: Customer | AdminUser,
+  ) {
+    await this.adminService.deletePublicUser(userId, admin.id);
     return { message: 'User deleted successfully' };
   }
 
@@ -399,16 +402,26 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Create a new permission or get existing one' })
-  async createPermission(@Body() data: CreatePermissionDto) {
-    return this.adminService.createOrGetPermission(data.key, data.description ?? undefined);
+  async createPermission(
+    @CurrentUser() admin: Customer | AdminUser,
+    @Body() data: CreatePermissionDto,
+  ) {
+    return this.adminService.createOrGetPermission(
+      data.key,
+      data.description ?? undefined,
+      admin.id,
+    );
   }
 
   @Post('permissions/batch')
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Create multiple permissions by keys' })
-  async createPermissions(@Body() data: CreatePermissionsBatchDto) {
-    return this.adminService.createOrGetPermissions(data.keys);
+  async createPermissions(
+    @CurrentUser() admin: Customer | AdminUser,
+    @Body() data: CreatePermissionsBatchDto,
+  ) {
+    return this.adminService.createOrGetPermissions(data.keys, admin.id);
   }
 
   // Role Management Endpoints
@@ -416,8 +429,8 @@ export class AdminController {
   @UseGuards(AdminGuard, PermissionGuard)
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Create a new role with permissions' })
-  async createRole(@Body() data: CreateRoleDto) {
-    return this.adminService.createRole(data.name, data.description, data.permissionIds);
+  async createRole(@CurrentUser() admin: Customer | AdminUser, @Body() data: CreateRoleDto) {
+    return this.adminService.createRole(data.name, data.description, data.permissionIds, admin.id);
   }
 
   @Put('roles/:roleId/permissions')
@@ -425,10 +438,11 @@ export class AdminController {
   @RequirePermission('roles.manage')
   @ApiOperation({ summary: 'Update role permissions' })
   async updateRolePermissions(
+    @CurrentUser() admin: Customer | AdminUser,
     @Param('roleId') roleId: string,
     @Body('permissionIds') permissionIds: string[],
   ) {
-    return this.adminService.updateRolePermissions(roleId, permissionIds);
+    return this.adminService.updateRolePermissions(roleId, permissionIds, admin.id);
   }
 
   @Get('roles/:roleId')

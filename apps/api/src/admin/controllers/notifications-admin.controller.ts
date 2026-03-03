@@ -1,4 +1,4 @@
-import { Controller, Get, Put, Delete, Param, Query, UseGuards, Body } from '@nestjs/common';
+import { Controller, Get, Put, Delete, Param, Query, UseGuards, Body, NotFoundException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
@@ -23,6 +23,8 @@ export class NotificationsAdminController {
     @Query('offset') offset?: string,
     @Query('read') read?: string,
     @Query('category') category?: NotificationCategory,
+    @Query('type') type?: string,
+    @Query('metadataSource') metadataSource?: string,
   ) {
     try {
       const result = await this.notificationService.getNotifications(user.id, {
@@ -30,6 +32,8 @@ export class NotificationsAdminController {
         offset: offset ? parseInt(offset, 10) : 0,
         read: read === 'true' ? true : read === 'false' ? false : undefined,
         category,
+        type,
+        metadataSource,
       });
 
       console.log(
@@ -61,6 +65,33 @@ export class NotificationsAdminController {
   async getUnreadCount(@CurrentUser() user: AdminUser) {
     const count = await this.notificationService.getUnreadCount(user.id);
     return { count };
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a single notification by ID' })
+  async getNotification(@CurrentUser() user: AdminUser, @Param('id') id: string) {
+    const notification = await this.notificationService.getNotificationById(id, user.id);
+    if (!notification) {
+      throw new NotFoundException('Notification not found');
+    }
+    return {
+      id: notification.id,
+      type: notification.type,
+      category: notification.category,
+      title: notification.title,
+      message: notification.message,
+      read: notification.read,
+      createdAt:
+        notification.createdAt instanceof Date
+          ? notification.createdAt.toISOString()
+          : notification.createdAt,
+      readAt:
+        notification.readAt instanceof Date
+          ? notification.readAt.toISOString()
+          : notification.readAt,
+      link: notification.link,
+      metadata: notification.metadata,
+    };
   }
 
   @Put(':id/read')

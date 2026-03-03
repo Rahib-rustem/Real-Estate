@@ -9,6 +9,8 @@ import {
   UseGuards,
   Request,
 } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AdminUser } from '@apartments/database';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import {
   BusinessApplicationsService,
@@ -59,15 +61,23 @@ export class BusinessApplicationsAdminController {
   @Patch(':id/approve')
   @RequirePermission('business_applications.manage')
   @ApiOperation({ summary: 'Approve a business application' })
-  async approve(@Param('id') id: string, @Body() body: ApproveBusinessApplicationDto) {
-    return this.businessApplicationsService.approve(id, body.adminNotes);
+  async approve(
+    @Param('id') id: string,
+    @Body() body: ApproveBusinessApplicationDto,
+    @CurrentUser() admin: AdminUser,
+  ) {
+    return this.businessApplicationsService.approve(id, body.adminNotes, admin.id);
   }
 
   @Patch(':id/reject')
   @RequirePermission('business_applications.manage')
   @ApiOperation({ summary: 'Reject a business application (reason required)' })
-  async reject(@Param('id') id: string, @Body() dto: RejectBusinessApplicationDto) {
-    return this.businessApplicationsService.reject(id, dto.rejectReason);
+  async reject(
+    @Param('id') id: string,
+    @Body() dto: RejectBusinessApplicationDto,
+    @CurrentUser() admin: AdminUser,
+  ) {
+    return this.businessApplicationsService.reject(id, dto.rejectReason, admin.id);
   }
 
   @Patch(':id/note')

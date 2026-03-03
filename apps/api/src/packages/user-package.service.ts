@@ -25,6 +25,8 @@ import { BalanceService } from './balance.service';
 import { PackagesService } from './packages.service';
 import { PersonalAccountService } from './personal-account.service';
 import { NotificationService } from '../notifications/notification.service';
+import { AuditLogService } from '../audit/audit-log.service';
+import { AuditModule } from '@apartments/database';
 
 import { getErrorMessage } from '../common/types/errors.types';
 @Injectable()
@@ -47,6 +49,7 @@ export class UserPackageService {
     private readonly balanceService: BalanceService,
     private readonly packagesService: PackagesService,
     private readonly personalAccountService: PersonalAccountService,
+    private readonly auditLogService: AuditLogService,
     @Optional()
     @Inject(forwardRef(() => NotificationService))
     private readonly notificationService?: NotificationService,
@@ -233,7 +236,11 @@ export class UserPackageService {
   /**
    * Activate a package
    */
-  async activatePackage(userPackageId: string, skipPageCheck = false): Promise<UserPackage> {
+  async activatePackage(
+    userPackageId: string,
+    skipPageCheck = false,
+    adminId?: string,
+  ): Promise<UserPackage> {
     const userPackage = await this.userPackageRepository.findOne({
       where: { id: userPackageId },
       relations: ['package'],
@@ -304,6 +311,18 @@ export class UserPackageService {
     }
 
     await this.userPackageRepository.save(userPackage);
+
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.TRANSACTIONS,
+        action: 'updated',
+        entityType: 'user_package',
+        entityId: userPackageId,
+        entityName: userPackage.package?.name,
+        actionDescription: 'User package manually activated by admin',
+      });
+    }
 
     // Send package activated email notification
     if (this.notificationService) {

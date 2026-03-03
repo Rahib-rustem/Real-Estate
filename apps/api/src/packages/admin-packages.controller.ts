@@ -1,4 +1,15 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+  Query,
+  Request,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { PackagesService } from './packages.service';
 import { UserPackageService } from './user-package.service';
@@ -27,20 +38,20 @@ export class AdminPackagesController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new package (admin)' })
-  async create(@Body() data: CreatePackageDto) {
-    return this.packagesService.create(data);
+  async create(@Request() req, @Body() data: CreatePackageDto) {
+    return this.packagesService.create(data, req.user?.id);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update package (admin)' })
-  async update(@Param('id') id: string, @Body() data: UpdatePackageDto) {
-    return this.packagesService.update(id, data);
+  async update(@Request() req, @Param('id') id: string, @Body() data: UpdatePackageDto) {
+    return this.packagesService.update(id, data, req.user?.id);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Deactivate package (admin)' })
-  async deactivate(@Param('id') id: string) {
-    return this.packagesService.deactivate(id);
+  async deactivate(@Request() req, @Param('id') id: string) {
+    return this.packagesService.deactivate(id, req.user?.id);
   }
 
   @Post('initialize')
@@ -71,7 +82,7 @@ export class AdminPackagesController {
 
   @Post('user-packages/:id/activate')
   @ApiOperation({ summary: 'Manually activate a package (admin, skips page check)' })
-  async activatePackage(@Param('id') id: string) {
-    return this.userPackageService.activatePackage(id, true);
+  async activatePackage(@Request() req, @Param('id') id: string) {
+    return this.userPackageService.activatePackage(id, true, req.user?.id);
   }
 }

@@ -63,14 +63,14 @@ export class CmsAdminController {
 
   @Patch('pages/:id')
   @RequirePermission('cms.write')
-  async updatePage(@Param('id') id: string, @Body() updateData: UpdatePageDto) {
-    return this.cmsService.updatePage(id, updateData as Record<string, unknown>);
+  async updatePage(@Request() req, @Param('id') id: string, @Body() updateData: UpdatePageDto) {
+    return this.cmsService.updatePage(id, updateData as Record<string, unknown>, req.user.id);
   }
 
   @Delete('pages/:id')
   @RequirePermission('cms.delete')
-  async deletePage(@Param('id') id: string) {
-    return this.cmsService.deletePage(id);
+  async deletePage(@Request() req, @Param('id') id: string) {
+    return this.cmsService.deletePage(id, req.user.id);
   }
 
   @Post('pages/:id/views')
@@ -115,14 +115,14 @@ export class CmsAdminController {
 
   @Patch('banners/:id')
   @RequirePermission('cms.write')
-  async updateBanner(@Param('id') id: string, @Body() updateData: UpdateBannerDto) {
-    return this.cmsService.updateBanner(id, updateData as Record<string, unknown>);
+  async updateBanner(@Request() req, @Param('id') id: string, @Body() updateData: UpdateBannerDto) {
+    return this.cmsService.updateBanner(id, updateData as Record<string, unknown>, req.user.id);
   }
 
   @Delete('banners/:id')
   @RequirePermission('cms.delete')
-  async deleteBanner(@Param('id') id: string) {
-    return this.cmsService.deleteBanner(id);
+  async deleteBanner(@Request() req, @Param('id') id: string) {
+    return this.cmsService.deleteBanner(id, req.user.id);
   }
 
   @Post('banners/:id/click')
@@ -167,14 +167,22 @@ export class CmsAdminController {
 
   @Patch('email-templates/:id')
   @RequirePermission('cms.write')
-  async updateEmailTemplate(@Param('id') id: string, @Body() updateData: UpdateEmailTemplateDto) {
-    return this.cmsService.updateEmailTemplate(id, updateData as Record<string, unknown>);
+  async updateEmailTemplate(
+    @Request() req,
+    @Param('id') id: string,
+    @Body() updateData: UpdateEmailTemplateDto,
+  ) {
+    return this.cmsService.updateEmailTemplate(
+      id,
+      updateData as Record<string, unknown>,
+      req.user.id,
+    );
   }
 
   @Delete('email-templates/:id')
   @RequirePermission('cms.delete')
-  async deleteEmailTemplate(@Param('id') id: string) {
-    return this.cmsService.deleteEmailTemplate(id);
+  async deleteEmailTemplate(@Request() req, @Param('id') id: string) {
+    return this.cmsService.deleteEmailTemplate(id, req.user.id);
   }
 
   @Post('email-templates/:id/use')
@@ -215,14 +223,22 @@ export class CmsAdminController {
 
   @Patch('sms-templates/:id')
   @RequirePermission('cms.write')
-  async updateSmsTemplate(@Param('id') id: string, @Body() updateData: UpdateSmsTemplateDto) {
-    return this.cmsService.updateSmsTemplate(id, updateData as Record<string, unknown>);
+  async updateSmsTemplate(
+    @Request() req,
+    @Param('id') id: string,
+    @Body() updateData: UpdateSmsTemplateDto,
+  ) {
+    return this.cmsService.updateSmsTemplate(
+      id,
+      updateData as Record<string, unknown>,
+      req.user.id,
+    );
   }
 
   @Delete('sms-templates/:id')
   @RequirePermission('cms.delete')
-  async deleteSmsTemplate(@Param('id') id: string) {
-    return this.cmsService.deleteSmsTemplate(id);
+  async deleteSmsTemplate(@Request() req, @Param('id') id: string) {
+    return this.cmsService.deleteSmsTemplate(id, req.user.id);
   }
 
   @Post('sms-templates/:id/use')

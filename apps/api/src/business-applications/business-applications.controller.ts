@@ -75,7 +75,7 @@ export class BusinessApplicationsController {
     if (!agency) {
       throw new NotFoundException('Agentlik tapılmadı');
     }
-    return this.businessApplicationsService.updateAgency(agency.id, dto);
+    return this.businessApplicationsService.updateAgency(agency.id, dto, customer.id);
   }
 
   @Patch('my-complex')
@@ -87,7 +87,7 @@ export class BusinessApplicationsController {
     if (!complex) {
       throw new NotFoundException('Yaşayış kompleksi tapılmadı');
     }
-    return this.businessApplicationsService.updateComplex(complex.id, dto);
+    return this.businessApplicationsService.updateComplex(complex.id, dto, customer.id);
   }
 
   @Patch('my-agency/publish')
@@ -240,7 +240,10 @@ export class BusinessApplicationsController {
       return await this.businessApplicationsService.findByUserId(customer.id);
     } catch (err: unknown) {
       const msg = getErrorMessage(err);
-      this.logger.error(`Business applications error: ${msg}`, err instanceof Error ? err.stack : undefined);
+      this.logger.error(
+        `Business applications error: ${msg}`,
+        err instanceof Error ? err.stack : undefined,
+      );
 
       // Check if it's a database table error (migration not run)
       if (msg.includes('relation') && msg.includes('does not exist')) {
@@ -255,9 +258,7 @@ export class BusinessApplicationsController {
       }
 
       // Wrap other errors
-      throw new BadRequestException(
-        `Failed to get business applications: ${msg}`,
-      );
+      throw new BadRequestException(`Failed to get business applications: ${msg}`);
     }
   }
 

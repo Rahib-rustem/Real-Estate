@@ -8,6 +8,7 @@ import {
   Param,
   Query,
   Body,
+  Request,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
@@ -90,32 +91,36 @@ export class AdminResidentialComplexesController {
 
   @Post()
   @ApiOperation({ summary: 'Create residential complex (admin)' })
-  async create(@Body() data: CreateResidentialComplexDto) {
-    return this.residentialComplexesService.create(data);
+  async create(@Request() req, @Body() data: CreateResidentialComplexDto) {
+    return this.residentialComplexesService.create(data, req.user?.id);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update residential complex (admin)' })
-  async update(@Param('id') id: string, @Body() data: UpdateResidentialComplexDto) {
-    return this.residentialComplexesService.update(id, data);
+  async update(@Request() req, @Param('id') id: string, @Body() data: UpdateResidentialComplexDto) {
+    return this.residentialComplexesService.update(id, data, req.user?.id);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete residential complex (admin)' })
-  async delete(@Param('id') id: string) {
-    await this.residentialComplexesService.delete(id);
+  async delete(@Request() req, @Param('id') id: string) {
+    await this.residentialComplexesService.delete(id, req.user?.id);
     return { message: 'Complex deleted successfully' };
   }
 
   @Patch(':id/feature')
   @ApiOperation({ summary: 'Toggle featured status (admin)' })
-  async toggleFeatured(@Param('id') id: string) {
-    return this.residentialComplexesService.toggleFeatured(id);
+  async toggleFeatured(@Request() req, @Param('id') id: string) {
+    return this.residentialComplexesService.toggleFeatured(id, req.user?.id);
   }
 
   @Patch(':id/status')
   @ApiOperation({ summary: 'Update complex status (admin)' })
-  async updateStatus(@Param('id') id: string, @Body() body: UpdateComplexStatusDto) {
-    return this.residentialComplexesService.updateStatus(id, body.status);
+  async updateStatus(
+    @Request() req,
+    @Param('id') id: string,
+    @Body() body: UpdateComplexStatusDto,
+  ) {
+    return this.residentialComplexesService.updateStatus(id, body.status, req.user?.id);
   }
 }

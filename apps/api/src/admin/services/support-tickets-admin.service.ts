@@ -10,6 +10,8 @@ import {
   TicketPriority,
   MessageSenderType,
 } from '@apartments/database';
+import { AuditLogService } from '../../audit/audit-log.service';
+import { AuditModule } from '@apartments/database';
 
 @Injectable()
 export class SupportTicketsAdminService {
@@ -22,6 +24,7 @@ export class SupportTicketsAdminService {
     private categoryRepository: Repository<TicketCategory>,
     @InjectRepository(ResponseTemplate)
     private templateRepository: Repository<ResponseTemplate>,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   // Generate unique ticket number
@@ -45,13 +48,16 @@ export class SupportTicketsAdminService {
   }
 
   // Create new ticket
-  async createTicket(ticketData: {
-    subject: string;
-    customerId: string;
-    categoryId: string;
-    priority?: TicketPriority;
-    initialMessage: string;
-  }) {
+  async createTicket(
+    ticketData: {
+      subject: string;
+      customerId: string;
+      categoryId: string;
+      priority?: TicketPriority;
+      initialMessage: string;
+    },
+    adminId?: string,
+  ) {
     const ticketNumber = await this.generateTicketNumber();
     const priority = ticketData.priority || TicketPriority.MEDIUM;
 
@@ -73,6 +79,17 @@ export class SupportTicketsAdminService {
       senderId: ticketData.customerId,
       message: ticketData.initialMessage,
     });
+
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.SUPPORT_TICKETS,
+        action: 'created',
+        entityType: 'support_ticket',
+        entityId: savedTicket.id,
+        entityName: savedTicket.ticketNumber,
+      });
+    }
 
     return this.getTicketById(savedTicket.id);
   }
@@ -188,7 +205,17 @@ export class SupportTicketsAdminService {
       ticket.status = TicketStatus.IN_PROGRESS;
     }
 
-    return this.ticketRepository.save(ticket);
+    const saved = await this.ticketRepository.save(ticket);
+    await this.auditLogService.logAdminAction({
+      adminId: adminUserId,
+      module: AuditModule.SUPPORT_TICKETS,
+      action: 'updated',
+      entityType: 'support_ticket',
+      entityId: ticketId,
+      entityName: ticket.ticketNumber,
+      actionDescription: 'Ticket assigned',
+    });
+    return saved;
   }
 
   // Update ticket status
@@ -217,13 +244,22 @@ export class SupportTicketsAdminService {
         senderType: MessageSenderType.SYSTEM,
         message: `Ticket status changed to ${status}`,
       });
+      await this.auditLogService.logAdminAction({
+        adminId: adminUserId,
+        module: AuditModule.SUPPORT_TICKETS,
+        action: 'updated',
+        entityType: 'support_ticket',
+        entityId: ticketId,
+        entityName: ticket.ticketNumber,
+        actionDescription: `Status changed to ${status}`,
+      });
     }
 
     return savedTicket;
   }
 
   // Update ticket priority
-  async updateTicketPriority(ticketId: string, priority: TicketPriority) {
+  async updateTicketPriority(ticketId: string, priority: TicketPriority, adminId?: string) {
     const ticket = await this.ticketRepository.findOne({ where: { id: ticketId } });
 
     if (!ticket) {
@@ -233,7 +269,19 @@ export class SupportTicketsAdminService {
     ticket.priority = priority;
     ticket.slaDueAt = this.calculateSlaDueAt(priority);
 
-    return this.ticketRepository.save(ticket);
+    const saved = await this.ticketRepository.save(ticket);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.SUPPORT_TICKETS,
+        action: 'updated',
+        entityType: 'support_ticket',
+        entityId: ticketId,
+        entityName: ticket.ticketNumber,
+        actionDescription: `Priority changed to ${priority}`,
+      });
+    }
+    return saved;
   }
 
   // Add message to ticket
@@ -367,29 +415,65 @@ export class SupportTicketsAdminService {
     });
   }
 
-  async createCategory(categoryData: {
-    name: string;
-    slug: string;
-    description?: string;
-    color?: string;
-  }) {
+  async createCategory(
+    categoryData: {
+      name: string;
+      slug: string;
+      description?: string;
+      color?: string;
+    },
+    adminId?: string,
+  ) {
     const category = this.categoryRepository.create(categoryData);
-    return this.categoryRepository.save(category);
+    const saved = await this.categoryRepository.save(category);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.SUPPORT_TICKETS,
+        action: 'created',
+        entityType: 'ticket_category',
+        entityId: saved.id,
+        entityName: saved.name,
+      });
+    }
+    return saved;
   }
 
-  async updateCategory(categoryId: string, updateData: Partial<TicketCategory>) {
+  async updateCategory(categoryId: string, updateData: Partial<TicketCategory>, adminId?: string) {
     const category = await this.categoryRepository.findOne({ where: { id: categoryId } });
     if (!category) {
       throw new NotFoundException('Category not found');
     }
     Object.assign(category, updateData);
-    return this.categoryRepository.save(category);
+    const saved = await this.categoryRepository.save(category);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.SUPPORT_TICKETS,
+        action: 'updated',
+        entityType: 'ticket_category',
+        entityId: categoryId,
+        entityName: saved.name,
+      });
+    }
+    return saved;
   }
 
-  async deleteCategory(categoryId: string) {
+  async deleteCategory(categoryId: string, adminId?: string) {
+    const category = await this.categoryRepository.findOne({ where: { id: categoryId } });
+    if (!category) throw new NotFoundException('Category not found');
+    const name = category.name;
     const result = await this.categoryRepository.delete(categoryId);
-    if (result.affected === 0) {
-      throw new NotFoundException('Category not found');
+    if (result.affected === 0) throw new NotFoundException('Category not found');
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.SUPPORT_TICKETS,
+        action: 'deleted',
+        entityType: 'ticket_category',
+        entityId: categoryId,
+        entityName: name,
+      });
     }
   }
 
@@ -419,22 +503,57 @@ export class SupportTicketsAdminService {
       ...templateData,
       createdById: adminUserId,
     });
-    return this.templateRepository.save(template);
+    const saved = await this.templateRepository.save(template);
+    await this.auditLogService.logAdminAction({
+      adminId: adminUserId,
+      module: AuditModule.SUPPORT_TICKETS,
+      action: 'created',
+      entityType: 'response_template',
+      entityId: saved.id,
+      entityName: saved.name,
+    });
+    return saved;
   }
 
-  async updateTemplate(templateId: string, updateData: Partial<ResponseTemplate>) {
+  async updateTemplate(
+    templateId: string,
+    updateData: Partial<ResponseTemplate>,
+    adminId?: string,
+  ) {
     const template = await this.templateRepository.findOne({ where: { id: templateId } });
     if (!template) {
       throw new NotFoundException('Template not found');
     }
     Object.assign(template, updateData);
-    return this.templateRepository.save(template);
+    const saved = await this.templateRepository.save(template);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.SUPPORT_TICKETS,
+        action: 'updated',
+        entityType: 'response_template',
+        entityId: templateId,
+        entityName: saved.name,
+      });
+    }
+    return saved;
   }
 
-  async deleteTemplate(templateId: string) {
+  async deleteTemplate(templateId: string, adminId?: string) {
+    const template = await this.templateRepository.findOne({ where: { id: templateId } });
+    if (!template) throw new NotFoundException('Template not found');
+    const name = template.name;
     const result = await this.templateRepository.delete(templateId);
-    if (result.affected === 0) {
-      throw new NotFoundException('Template not found');
+    if (result.affected === 0) throw new NotFoundException('Template not found');
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.SUPPORT_TICKETS,
+        action: 'deleted',
+        entityType: 'response_template',
+        entityId: templateId,
+        entityName: name,
+      });
     }
   }
 

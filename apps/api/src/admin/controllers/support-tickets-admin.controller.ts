@@ -33,8 +33,8 @@ export class SupportTicketsAdminController {
 
   @Post()
   @RequirePermission('support.write')
-  async createTicket(@Body() ticketData: CreateTicketDto) {
-    return this.supportTicketsService.createTicket(ticketData);
+  async createTicket(@Request() req, @Body() ticketData: CreateTicketDto) {
+    return this.supportTicketsService.createTicket(ticketData, req.user.id);
   }
 
   @Get()
@@ -93,8 +93,12 @@ export class SupportTicketsAdminController {
 
   @Patch(':id/priority')
   @RequirePermission('support.write')
-  async updatePriority(@Param('id') id: string, @Body('priority') priority: TicketPriority) {
-    return this.supportTicketsService.updateTicketPriority(id, priority);
+  async updatePriority(
+    @Param('id') id: string,
+    @Request() req,
+    @Body('priority') priority: TicketPriority,
+  ) {
+    return this.supportTicketsService.updateTicketPriority(id, priority, req.user.id);
   }
 
   // Messages Management
@@ -140,20 +144,24 @@ export class SupportTicketsAdminController {
 
   @Post('categories')
   @RequirePermission('support.write')
-  async createCategory(@Body() categoryData: CreateTicketCategoryDto) {
-    return this.supportTicketsService.createCategory(categoryData);
+  async createCategory(@Request() req, @Body() categoryData: CreateTicketCategoryDto) {
+    return this.supportTicketsService.createCategory(categoryData, req.user.id);
   }
 
   @Patch('categories/:id')
   @RequirePermission('support.write')
-  async updateCategory(@Param('id') id: string, @Body() updateData: UpdateTicketCategoryDto) {
-    return this.supportTicketsService.updateCategory(id, updateData);
+  async updateCategory(
+    @Request() req,
+    @Param('id') id: string,
+    @Body() updateData: UpdateTicketCategoryDto,
+  ) {
+    return this.supportTicketsService.updateCategory(id, updateData, req.user.id);
   }
 
   @Delete('categories/:id')
   @RequirePermission('support.delete')
-  async deleteCategory(@Param('id') id: string) {
-    return this.supportTicketsService.deleteCategory(id);
+  async deleteCategory(@Request() req, @Param('id') id: string) {
+    return this.supportTicketsService.deleteCategory(id, req.user.id);
   }
 
   // Response Templates Management
@@ -172,14 +180,18 @@ export class SupportTicketsAdminController {
 
   @Patch('templates/:id')
   @RequirePermission('support.write')
-  async updateTemplate(@Param('id') id: string, @Body() updateData: UpdateTicketTemplateDto) {
-    return this.supportTicketsService.updateTemplate(id, updateData);
+  async updateTemplate(
+    @Request() req,
+    @Param('id') id: string,
+    @Body() updateData: UpdateTicketTemplateDto,
+  ) {
+    return this.supportTicketsService.updateTemplate(id, updateData, req.user.id);
   }
 
   @Delete('templates/:id')
   @RequirePermission('support.delete')
-  async deleteTemplate(@Param('id') id: string) {
-    return this.supportTicketsService.deleteTemplate(id);
+  async deleteTemplate(@Request() req, @Param('id') id: string) {
+    return this.supportTicketsService.deleteTemplate(id, req.user.id);
   }
 
   @Post('templates/:id/use')

@@ -375,8 +375,8 @@ export function AuditLogsView() {
                 <div className="text-gray-600">
                   {t('common.status')}: {entityDetails.status}
                 </div>
-                {entityDetails.paymentMethod !== '-' && (
-                  <div className="text-gray-500">{entityDetails.paymentMethod}</div>
+                {(entityDetails.paymentProvider ?? entityDetails.paymentMethod) !== '-' && (
+                  <div className="text-gray-500">{entityDetails.paymentProvider ?? entityDetails.paymentMethod}</div>
                 )}
                 <div className="text-gray-500 font-mono">
                   {entityDetails.transactionId}

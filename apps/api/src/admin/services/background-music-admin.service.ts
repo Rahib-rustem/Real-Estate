@@ -17,8 +17,10 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import axios from 'axios';
 
-
+import { AuditLogService } from '../../audit/audit-log.service';
+import { AuditModule } from '@apartments/database';
 import { getErrorMessage } from '../../common/types/errors.types';
+
 const execFilePromise = promisify(execFile);
 
 /** Allowed URL hosts for YouTube/audio import (SSRF protection) */
@@ -53,6 +55,7 @@ export class BackgroundMusicAdminService {
   constructor(
     @InjectRepository(BackgroundMusicTrack)
     private readonly trackRepository: Repository<BackgroundMusicTrack>,
+    private readonly auditLogService: AuditLogService,
   ) {
     const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
     const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9010';
@@ -101,6 +104,7 @@ export class BackgroundMusicAdminService {
     file: Express.Multer.File,
     name: string,
     category: MusicCategory,
+    adminId?: string,
   ): Promise<BackgroundMusicTrack> {
     if (!file) {
       throw new BadRequestException('MP3 file is required');
@@ -161,30 +165,80 @@ export class BackgroundMusicAdminService {
       sortOrder,
     });
 
-    return this.trackRepository.save(track);
+    const saved = await this.trackRepository.save(track);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.OTHER,
+        action: 'created',
+        entityType: 'background_music_track',
+        entityId: saved.id,
+        entityName: saved.name,
+        actionDescription: 'Background music track uploaded',
+      });
+    }
+    return saved;
   }
 
-  async update(id: string, data: BackgroundMusicUpdatePayload): Promise<BackgroundMusicTrack> {
+  async update(
+    id: string,
+    data: BackgroundMusicUpdatePayload,
+    adminId?: string,
+  ): Promise<BackgroundMusicTrack> {
     const track = await this.findOne(id);
     if (data.name !== undefined) track.name = data.name;
     if (data.category !== undefined) track.category = data.category;
-    return this.trackRepository.save(track);
+    const saved = await this.trackRepository.save(track);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.OTHER,
+        action: 'updated',
+        entityType: 'background_music_track',
+        entityId: id,
+        entityName: saved.name,
+      });
+    }
+    return saved;
   }
 
-  async toggleActive(id: string): Promise<BackgroundMusicTrack> {
+  async toggleActive(id: string, adminId?: string): Promise<BackgroundMusicTrack> {
     const track = await this.findOne(id);
     track.isActive = !track.isActive;
-    return this.trackRepository.save(track);
+    const saved = await this.trackRepository.save(track);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.OTHER,
+        action: 'updated',
+        entityType: 'background_music_track',
+        entityId: id,
+        entityName: track.name,
+        actionDescription: `Track ${saved.isActive ? 'activated' : 'deactivated'}`,
+      });
+    }
+    return saved;
   }
 
-  async reorder(ids: string[]): Promise<void> {
+  async reorder(ids: string[], adminId?: string): Promise<void> {
     const updates = ids.map((id, index) =>
       this.trackRepository.update(id, { sortOrder: index + 1 }),
     );
     await Promise.all(updates);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.OTHER,
+        action: 'updated',
+        entityType: 'background_music_track',
+        entityId: ids[0] ?? '',
+        actionDescription: `Reordered ${ids.length} tracks`,
+        metadata: { trackIds: ids },
+      });
+    }
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, adminId?: string): Promise<void> {
     const track = await this.findOne(id);
 
     // Delete from S3 if it's an uploaded file (not external)
@@ -201,7 +255,18 @@ export class BackgroundMusicAdminService {
       }
     }
 
+    const name = track.name;
     await this.trackRepository.remove(track);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.OTHER,
+        action: 'deleted',
+        entityType: 'background_music_track',
+        entityId: id,
+        entityName: name,
+      });
+    }
   }
 
   async getUrlInfo(url: string): Promise<BackgroundMusicUrlInfo> {
@@ -230,6 +295,7 @@ export class BackgroundMusicAdminService {
     url: string,
     name: string,
     category: MusicCategory,
+    adminId?: string,
   ): Promise<BackgroundMusicTrack> {
     if (!isAllowedImportUrl(url)) {
       throw new BadRequestException('Yalnız YouTube, SoundCloud və Vimeo linkləri qəbul olunur.');
@@ -310,7 +376,20 @@ export class BackgroundMusicAdminService {
         sortOrder,
       });
 
-      return this.trackRepository.save(track);
+      const saved = await this.trackRepository.save(track);
+      if (adminId) {
+        await this.auditLogService.logAdminAction({
+          adminId,
+          module: AuditModule.OTHER,
+          action: 'created',
+          entityType: 'background_music_track',
+          entityId: saved.id,
+          entityName: saved.name,
+          actionDescription: 'Background music track imported from URL',
+          metadata: { sourceUrl: url },
+        });
+      }
+      return saved;
     } catch (err: unknown) {
       if (err instanceof BadRequestException) throw err;
       this.logger.error(`Import from URL failed: ${getErrorMessage(err)}`);

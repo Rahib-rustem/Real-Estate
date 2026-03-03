@@ -2,6 +2,8 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Package, PackageType, PackageTier } from '@apartments/database';
+import { AuditLogService } from '../audit/audit-log.service';
+import { AuditModule } from '@apartments/database';
 
 // Pre-configured package definitions matching industry standards
 const PACKAGE_DEFINITIONS = {
@@ -229,6 +231,7 @@ export class PackagesService {
   constructor(
     @InjectRepository(Package)
     private readonly packageRepository: Repository<Package>,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   /**
@@ -314,7 +317,7 @@ export class PackagesService {
   /**
    * Create a new package (admin only)
    */
-  async create(data: Partial<Package>): Promise<Package> {
+  async create(data: Partial<Package>, adminId?: string): Promise<Package> {
     // Validate duration
     if (data.durationDays && ![10, 30, 60, 90].includes(data.durationDays)) {
       throw new BadRequestException('Duration must be 10, 30, 60, or 90 days');
@@ -331,13 +334,24 @@ export class PackagesService {
     }
 
     const pkg = this.packageRepository.create(data);
-    return this.packageRepository.save(pkg);
+    const saved = await this.packageRepository.save(pkg);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.TRANSACTIONS,
+        action: 'created',
+        entityType: 'package',
+        entityId: saved.id,
+        entityName: saved.name,
+      });
+    }
+    return saved;
   }
 
   /**
    * Update package (admin only)
    */
-  async update(id: string, data: Partial<Package>): Promise<Package> {
+  async update(id: string, data: Partial<Package>, adminId?: string): Promise<Package> {
     const pkg = await this.findOne(id);
 
     // Validate duration if provided
@@ -357,15 +371,39 @@ export class PackagesService {
     }
 
     Object.assign(pkg, data);
-    return this.packageRepository.save(pkg);
+    const saved = await this.packageRepository.save(pkg);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.TRANSACTIONS,
+        action: 'updated',
+        entityType: 'package',
+        entityId: id,
+        entityName: saved.name,
+      });
+    }
+    return saved;
   }
 
   /**
    * Deactivate package (admin only)
    */
-  async deactivate(id: string): Promise<Package> {
+  async deactivate(id: string, adminId?: string): Promise<Package> {
     const pkg = await this.findOne(id);
+    const name = pkg.name;
     pkg.isActive = false;
-    return this.packageRepository.save(pkg);
+    const saved = await this.packageRepository.save(pkg);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.TRANSACTIONS,
+        action: 'deleted',
+        entityType: 'package',
+        entityId: id,
+        entityName: name,
+        actionDescription: 'Package deactivated',
+      });
+    }
+    return saved;
   }
 }

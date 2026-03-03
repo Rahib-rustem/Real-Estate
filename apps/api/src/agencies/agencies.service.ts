@@ -111,7 +111,17 @@ export class AgenciesService {
 
     // Load members separately using raw query to avoid slug issue
     const agencyIds = (agenciesData as { id: string }[]).map((a) => a.id);
-    let membersData: { agencyId?: string; id: string; customerId?: string; isActive?: boolean; customer_id?: string; customer_mobileNumber?: string; customer_isVerified?: boolean; customer_profileData?: unknown; customer_userType?: string }[] = [];
+    let membersData: {
+      agencyId?: string;
+      id: string;
+      customerId?: string;
+      isActive?: boolean;
+      customer_id?: string;
+      customer_mobileNumber?: string;
+      customer_isVerified?: boolean;
+      customer_profileData?: unknown;
+      customer_userType?: string;
+    }[] = [];
     if (agencyIds.length > 0) {
       membersData = await this.agenciesRepository.manager.query(
         `
@@ -311,11 +321,8 @@ export class AgenciesService {
           adminUserId,
           'agency',
           updatedAgency.id,
-          {
-            before,
-            after,
-            fields: changedFields,
-          },
+          before,
+          after,
           {
             entityName: updatedAgency.name,
             request,
@@ -725,7 +732,20 @@ export class AgenciesService {
   /**
    * Get top agencies by active listing count for homepage
    */
-  async getTopAgencies(limit: number = 12): Promise<{ id: string; name: string; description?: string; logoUrl?: string; bannerUrl?: string; address?: string; workingHours?: string; isActive?: boolean; listingCount: number; memberCount: number }[]> {
+  async getTopAgencies(limit: number = 12): Promise<
+    {
+      id: string;
+      name: string;
+      description?: string;
+      logoUrl?: string;
+      bannerUrl?: string;
+      address?: string;
+      workingHours?: string;
+      isActive?: boolean;
+      listingCount: number;
+      memberCount: number;
+    }[]
+  > {
     // Get top agencies with listing count using raw SQL
     const topAgencies = await this.agenciesRepository.manager.query(
       `
@@ -752,7 +772,20 @@ export class AgenciesService {
       [limit],
     );
 
-    return (topAgencies as { id: string; name: string; description?: string; logoUrl?: string; bannerUrl?: string; address?: string; workingHours?: string; isActive?: boolean; listingCount: string; memberCount: string }[]).map((agency) => ({
+    return (
+      topAgencies as {
+        id: string;
+        name: string;
+        description?: string;
+        logoUrl?: string;
+        bannerUrl?: string;
+        address?: string;
+        workingHours?: string;
+        isActive?: boolean;
+        listingCount: string;
+        memberCount: string;
+      }[]
+    ).map((agency) => ({
       id: agency.id,
       name: agency.name,
       description: agency.description,
@@ -1145,7 +1178,22 @@ export class AgenciesService {
   /**
    * Get agencies available for user to join
    */
-  async getAvailableAgenciesForUser(userId: string, search?: string): Promise<{ id: string; name: string; description?: string; logoUrl?: string; bannerUrl?: string; address?: string; memberCount: number; hasPendingRequest: boolean; isCurrentAgency: boolean }[]> {
+  async getAvailableAgenciesForUser(
+    userId: string,
+    search?: string,
+  ): Promise<
+    {
+      id: string;
+      name: string;
+      description?: string;
+      logoUrl?: string;
+      bannerUrl?: string;
+      address?: string;
+      memberCount: number;
+      hasPendingRequest: boolean;
+      isCurrentAgency: boolean;
+    }[]
+  > {
     // Check if user is already a member of an agency
     const existingMembership = await this.agencyMembersRepository.findOne({
       where: { customerId: userId, isActive: true },
@@ -1191,7 +1239,17 @@ export class AgenciesService {
     });
     const pendingAgencyIds = new Set(pendingRequests.map((r) => r.agencyId));
 
-    return (agencies as { id: string; name: string; description?: string; logoUrl?: string; bannerUrl?: string; address?: string; memberCount: string }[]).map((agency) => ({
+    return (
+      agencies as {
+        id: string;
+        name: string;
+        description?: string;
+        logoUrl?: string;
+        bannerUrl?: string;
+        address?: string;
+        memberCount: string;
+      }[]
+    ).map((agency) => ({
       id: agency.id,
       name: agency.name,
       description: agency.description,

@@ -17,6 +17,9 @@ import { Locations } from './pages/Locations';
 import { Listings } from './pages/Listings';
 import { ListingDetail } from './pages/ListingDetail';
 import { AllNotifications } from './pages/AllNotifications';
+import { SystemErrors } from './pages/SystemErrors';
+import { SystemErrorDetail } from './pages/SystemErrorDetail';
+import { SystemBackups } from './pages/SystemBackups';
 import { Promotions } from './pages/Promotions';
 import { Packages } from './pages/Packages';
 import { Balances } from './pages/Balances';
@@ -317,6 +320,30 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <AllNotifications />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/system/errors"
+            element={
+              <ProtectedRoute>
+                <SystemErrors />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/system/errors/:id"
+            element={
+              <ProtectedRoute>
+                <SystemErrorDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/system/backup"
+            element={
+              <ProtectedRoute>
+                <SystemBackups />
               </ProtectedRoute>
             }
           />

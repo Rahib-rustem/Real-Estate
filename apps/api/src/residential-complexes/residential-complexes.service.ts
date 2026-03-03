@@ -4,6 +4,8 @@ import { Repository, In } from 'typeorm';
 import { ResidentialComplex, Listing, EntityStatus } from '@apartments/database';
 import { ListingStatus, ListingResponse } from '@apartments/shared';
 import { ListingsService } from '../listings/listings.service';
+import { AuditLogService } from '../audit/audit-log.service';
+import { AuditModule } from '@apartments/database';
 import {
   CreateResidentialComplexDto,
   UpdateResidentialComplexDto,
@@ -18,6 +20,7 @@ export class ResidentialComplexesService {
     private listingsRepository: Repository<Listing>,
     @Inject(forwardRef(() => ListingsService))
     private listingsService: ListingsService,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   async findAll(onlyActive: boolean = true): Promise<ResidentialComplex[]> {
@@ -175,17 +178,32 @@ export class ResidentialComplexesService {
   }
 
   // Admin CRUD operations
-  async create(data: CreateResidentialComplexDto): Promise<ResidentialComplex> {
+  async create(data: CreateResidentialComplexDto, adminId?: string): Promise<ResidentialComplex> {
     const complex = this.residentialComplexesRepository.create({
       ...data,
       listingCount: 0,
       viewCount: 0,
     } as Partial<ResidentialComplex>);
 
-    return this.residentialComplexesRepository.save(complex);
+    const saved = await this.residentialComplexesRepository.save(complex);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.RESIDENTIAL_COMPLEXES,
+        action: 'created',
+        entityType: 'residential_complex',
+        entityId: saved.id,
+        entityName: saved.name,
+      });
+    }
+    return saved;
   }
 
-  async update(id: string, data: UpdateResidentialComplexDto): Promise<ResidentialComplex> {
+  async update(
+    id: string,
+    data: UpdateResidentialComplexDto,
+    adminId?: string,
+  ): Promise<ResidentialComplex> {
     const complex = await this.residentialComplexesRepository.findOne({
       where: { id },
     });
@@ -256,14 +274,38 @@ export class ResidentialComplexesService {
 
     // Keep entityStatus, ownerId, listingCount, viewCount unchanged on admin save.
 
-    return await this.residentialComplexesRepository.save(complex);
+    const saved = await this.residentialComplexesRepository.save(complex);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.RESIDENTIAL_COMPLEXES,
+        action: 'updated',
+        entityType: 'residential_complex',
+        entityId: id,
+        entityName: saved.name,
+      });
+    }
+    return saved;
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, adminId?: string): Promise<void> {
+    const complex = await this.residentialComplexesRepository.findOne({ where: { id } });
+    if (!complex) throw new NotFoundException('Complex not found');
+    const name = complex.name;
     await this.residentialComplexesRepository.delete(id);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.RESIDENTIAL_COMPLEXES,
+        action: 'deleted',
+        entityType: 'residential_complex',
+        entityId: id,
+        entityName: name,
+      });
+    }
   }
 
-  async toggleFeatured(id: string): Promise<ResidentialComplex> {
+  async toggleFeatured(id: string, adminId?: string): Promise<ResidentialComplex> {
     const complex = await this.residentialComplexesRepository.findOne({
       where: { id },
     });
@@ -273,10 +315,22 @@ export class ResidentialComplexesService {
     }
 
     complex.isFeatured = !complex.isFeatured;
-    return await this.residentialComplexesRepository.save(complex);
+    const saved = await this.residentialComplexesRepository.save(complex);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.RESIDENTIAL_COMPLEXES,
+        action: 'updated',
+        entityType: 'residential_complex',
+        entityId: id,
+        entityName: complex.name,
+        actionDescription: `Featured toggled to ${saved.isFeatured}`,
+      });
+    }
+    return saved;
   }
 
-  async updateStatus(id: string, status: string): Promise<ResidentialComplex> {
+  async updateStatus(id: string, status: string, adminId?: string): Promise<ResidentialComplex> {
     const complex = await this.residentialComplexesRepository.findOne({
       where: { id },
     });
@@ -286,7 +340,19 @@ export class ResidentialComplexesService {
     }
 
     complex.status = status as ResidentialComplex['status'];
-    return await this.residentialComplexesRepository.save(complex);
+    const saved = await this.residentialComplexesRepository.save(complex);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.RESIDENTIAL_COMPLEXES,
+        action: 'updated',
+        entityType: 'residential_complex',
+        entityId: id,
+        entityName: complex.name,
+        actionDescription: `Status changed to ${status}`,
+      });
+    }
+    return saved;
   }
 
   /**

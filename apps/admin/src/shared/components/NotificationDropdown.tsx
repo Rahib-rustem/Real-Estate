@@ -7,6 +7,7 @@ import { Skeleton } from './Skeleton';
 import { EmptyState } from './EmptyState';
 import { XIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, ApproveIcon, RejectIcon, ViewIcon } from './icons';
 import { NOTIFICATION_CONSTANTS } from './NotificationDropdown.constants';
+import { getNotificationLink } from '../utils/notificationLinks';
 
 export interface Notification {
   id: string;
@@ -204,9 +205,23 @@ export function NotificationDropdown({
       // For listing notifications, navigate to listing detail page
       onClose();
       navigate(`/listings/${notification.metadata.listingId}`);
-    } else if (notification.link) {
-      onClose();
-      navigate(notification.link);
+    } else {
+      // Check backup first - backup failures have type='error' but source='backup'
+      let targetLink: string | undefined;
+      if (notification.category === 'system' && notification.metadata?.source === 'backup') {
+        targetLink = '/system/backup';
+      } else if (
+        notification.category === 'system' &&
+        (notification.type === 'error' || notification.metadata?.source === 'error')
+      ) {
+        targetLink = `/system/errors/${notification.id}`;
+      } else {
+        targetLink = getNotificationLink(notification.link);
+      }
+      if (targetLink) {
+        onClose();
+        navigate(targetLink);
+      }
     }
   };
 
@@ -218,10 +233,10 @@ export function NotificationDropdown({
       navigate('/listings');
     } else if (notification.metadata?.userId) {
       onClose();
-      navigate(`/users/${notification.metadata.userId}`);
+      navigate('/users');
     } else if (notification.metadata?.transactionId) {
       onClose();
-      navigate(`/transactions`);
+      navigate('/transactions');
     }
   };
 
@@ -260,8 +275,17 @@ export function NotificationDropdown({
     }
   };
 
-  const handleSeeAll = (category: string, action?: string) => {
+  const handleSeeAll = (category: string, action?: string, metadataSource?: string) => {
     onClose();
+    // System errors and backups have dedicated pages - navigate there for better filtering
+    if (category === 'system' && metadataSource === 'error') {
+      navigate('/system/errors');
+      return;
+    }
+    if (category === 'system' && metadataSource === 'backup') {
+      navigate('/system/backup');
+      return;
+    }
     navigate(`/notifications?category=${category}${action ? `&action=${action}` : ''}`);
   };
 
@@ -442,7 +466,7 @@ export function NotificationDropdown({
                           <Button
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleSeeAll(groupCategory, firstNotification.metadata?.action);
+                              handleSeeAll(groupCategory, firstNotification.metadata?.action, firstNotification.metadata?.source);
                             }}
                             variant="ghost"
                             size="sm"

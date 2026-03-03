@@ -61,6 +61,7 @@ process.on('unhandledRejection', async (reason, promise) => {
           {
             error: errorMessage,
             type: 'unhandled_rejection',
+            source: 'error',
             link: '/system/errors',
           },
         );
@@ -101,6 +102,7 @@ process.on('uncaughtException', async (error) => {
             error: getErrorMessage(error),
             stack: (error instanceof Error ? error.stack : undefined)?.substring(0, 500),
             type: 'uncaught_exception',
+            source: 'error',
             link: '/system/errors',
           },
         );

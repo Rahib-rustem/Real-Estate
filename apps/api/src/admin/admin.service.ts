@@ -56,6 +56,7 @@ import { AdminNotificationService } from '../notifications/admin-notification.se
 import { NotificationGateway } from '../notifications/notification.gateway';
 import { SupportTicketsAdminService } from './services/support-tickets-admin.service';
 import { TrialsAdminService } from './services/trials-admin.service';
+import { AuditLogService } from '../audit/audit-log.service';
 import { getErrorMessage } from '../common/types/errors.types';
 
 @Injectable()
@@ -107,6 +108,7 @@ export class AdminService {
     private userPackageRepository: Repository<UserPackage>,
     private readonly supportTicketsAdminService: SupportTicketsAdminService,
     private readonly trialsAdminService: TrialsAdminService,
+    private readonly auditLogService: AuditLogService,
     private readonly listingsCacheService: ListingsCacheService,
     private readonly listingExpirationService: ListingExpirationService,
     private readonly notificationService: NotificationService,
@@ -148,25 +150,21 @@ export class AdminService {
 
     // Log audit - don't let audit logging errors prevent approval
     try {
-      const auditLog = await this.logAction(adminId, 'listing.approved', 'listing', listingId, {
-        comment,
-        previousStatus,
-        newStatus: updated.status,
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.LISTINGS,
+        action: 'approved',
+        entityType: 'listing',
+        entityId: listingId,
+        entityName: updated.title || 'Başlıqsız elan',
+        actionDescription: `Listing approved: ${updated.status}`,
+        metadata: { comment, previousStatus, newStatus: updated.status },
       });
-      if (!auditLog) {
-        console.warn('⚠️ Audit log returned null - log may not have been saved');
-      } else {
-        console.log(`✅ Audit log created: ${auditLog.id}`);
-      }
     } catch (auditError: unknown) {
       // Log the error but don't fail the approval
       console.error(
         '❌ Failed to log approval to audit log (approval still succeeded):',
         getErrorMessage(auditError),
-      );
-      console.error(
-        '❌ Audit error stack:',
-        auditError instanceof Error ? auditError.stack : undefined,
       );
     }
 
@@ -234,13 +232,20 @@ export class AdminService {
 
     // Log audit with full details - don't let audit logging errors prevent rejection
     try {
-      await this.logAction(adminId, 'listing.rejected', 'listing', listingId, {
-        reason,
-        previousStatus,
-        listingTitle: updated.title || 'Başlıqsız elan',
-        ownerId: listing.ownerId,
-        adminId: adminId,
-        actionType: 'manual_rejection',
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.LISTINGS,
+        action: 'rejected',
+        entityType: 'listing',
+        entityId: listingId,
+        entityName: updated.title || 'Başlıqsız elan',
+        actionDescription: `Listing rejected: ${reason}`,
+        metadata: {
+          reason,
+          previousStatus,
+          ownerId: listing.ownerId,
+          actionType: 'manual_rejection',
+        },
       });
     } catch (auditError: unknown) {
       // Log the error but don't fail the rejection
@@ -528,7 +533,9 @@ export class AdminService {
             );
 
             // Create new log data without metadata
-            const logDataWithoutMetadata: Partial<AuditLog> & { payload?: Record<string, unknown> } = {
+            const logDataWithoutMetadata: Partial<AuditLog> & {
+              payload?: Record<string, unknown>;
+            } = {
               module: module as AuditModule,
               actorType: ActorType.ADMIN,
               actorId,
@@ -569,7 +576,9 @@ export class AdminService {
           AND (column_name = 'created_at' OR column_name = 'timestamp')
         `);
 
-        const timestampColumn = (timestampCheck as { column_name: string }[]).find((c) => c.column_name === 'created_at')
+        const timestampColumn = (timestampCheck as { column_name: string }[]).find(
+          (c) => c.column_name === 'created_at',
+        )
           ? 'created_at'
           : 'timestamp';
 
@@ -630,7 +639,9 @@ export class AdminService {
         WHERE table_name = 'audit_logs'
         ORDER BY ordinal_position
       `);
-      const existingColumns = new Set((allColumnsResult as { column_name: string }[]).map((c) => c.column_name));
+      const existingColumns = new Set(
+        (allColumnsResult as { column_name: string }[]).map((c) => c.column_name),
+      );
 
       const hasNewColumns = existingColumns.has('module');
 
@@ -673,7 +684,9 @@ export class AdminService {
                               'session_id', 'metadata', 'success', 'error_message')
         `);
 
-        const existingNewColumns = (newColumnsCheck as { column_name: string }[]).map((c) => c.column_name);
+        const existingNewColumns = (newColumnsCheck as { column_name: string }[]).map(
+          (c) => c.column_name,
+        );
 
         if (existingNewColumns.includes('module')) {
           selectColumns.push('module');
@@ -849,7 +862,8 @@ export class AdminService {
 
                   // Check for commercial sub-types (Qaraj, Ofis, Obyekt)
                   if (listing.propertyCategory === 'commercial' && listing.propertyDetails) {
-                    const commercialType = (listing.propertyDetails as { commercialType?: string })?.commercialType;
+                    const commercialType = (listing.propertyDetails as { commercialType?: string })
+                      ?.commercialType;
                     if (commercialType === 'garage') {
                       categoryDisplay = 'garage'; // Will be translated to "Qaraj" in frontend
                     } else if (commercialType === 'office') {
@@ -861,7 +875,8 @@ export class AdminService {
 
                   // Check for building type (Yeni tikili, Köhnə tikili)
                   if (listing.propertyCategory === 'apartments' && listing.propertyDetails) {
-                    const buildingType = (listing.propertyDetails as { buildingType?: string })?.buildingType;
+                    const buildingType = (listing.propertyDetails as { buildingType?: string })
+                      ?.buildingType;
                     if (buildingType === 'new') {
                       categoryDisplay = 'new_construction'; // Yeni tikili
                     } else if (buildingType === 'old') {
@@ -1106,6 +1121,7 @@ export class AdminService {
   async updatePublicUser(
     userId: string,
     updateData: { profileData?: ProfileData; userType?: 'owner' | 'agent'; isVerified?: boolean },
+    adminId: string,
   ): Promise<Customer> {
     const customer = await this.customersRepository.findOne({ where: { id: userId } });
     if (!customer) {
@@ -1129,6 +1145,57 @@ export class AdminService {
     }
 
     const updatedCustomer = await this.customersRepository.save(customer);
+
+    // Log to audit - use raw INSERT to ensure it works
+    try {
+      const profileData = updatedCustomer.profileData || {};
+      const userName =
+        profileData.firstName && profileData.lastName
+          ? `${profileData.firstName} ${profileData.lastName}`
+          : profileData.firstName || profileData.lastName || updatedCustomer.mobileNumber;
+      const entityName = userName || updatedCustomer.mobileNumber || userId;
+      const actionDesc = `Updated public user: ${entityName}`;
+      const payloadJson = JSON.stringify({
+        userName,
+        changes: {
+          profileData: !!updateData.profileData,
+          userType: updateData.userType !== undefined,
+          isVerified: updateData.isVerified !== undefined,
+        },
+      });
+      const hasNewSchema = await this.auditLogsRepository.query(
+        `SELECT 1 FROM information_schema.columns WHERE table_name = 'audit_logs' AND column_name = 'module' LIMIT 1`,
+      );
+      if (hasNewSchema.length > 0) {
+        try {
+          await this.auditLogsRepository.query(
+            `INSERT INTO audit_logs (module, actor_type, actor_id, action, entity_type, entity_id, entity_name, action_description, metadata)
+             VALUES ('users'::audit_module_enum, 'admin'::actor_type_enum, $1, 'updated'::audit_action_enum, 'user', $2, $3, $4, $5::jsonb)`,
+            [adminId, userId, entityName, actionDesc, payloadJson],
+          );
+        } catch {
+          await this.auditLogsRepository.query(
+            `INSERT INTO audit_logs (module, actor_type, actor_id, action, entity_type, entity_id, entity_name, action_description)
+             VALUES ('users'::audit_module_enum, 'admin'::actor_type_enum, $1, 'updated'::audit_action_enum, 'user', $2, $3, $4)`,
+            [adminId, userId, entityName, actionDesc],
+          );
+        }
+      } else {
+        const tsColRes = await this.auditLogsRepository.query(
+          `SELECT column_name FROM information_schema.columns WHERE table_name = 'audit_logs' AND column_name IN ('created_at', 'timestamp') LIMIT 1`,
+        );
+        const tsCol = tsColRes[0]?.column_name || 'timestamp';
+        await this.auditLogsRepository.query(
+          `INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, payload, ${tsCol}) VALUES ($1, $2, $3, $4, $5::jsonb, NOW())`,
+          [adminId, 'user.updated', 'user', userId, payloadJson],
+        );
+      }
+    } catch (auditError: unknown) {
+      console.error(
+        '❌ Failed to log public user update to audit log:',
+        getErrorMessage(auditError),
+      );
+    }
 
     // Create admin notification if user was just verified
     if (!wasVerified && updatedCustomer.isVerified) {
@@ -1161,7 +1228,7 @@ export class AdminService {
     return updatedCustomer;
   }
 
-  async deletePublicUser(userId: string): Promise<void> {
+  async deletePublicUser(userId: string, adminId: string): Promise<void> {
     const customer = await this.customersRepository.findOne({ where: { id: userId } });
     if (!customer) {
       throw new NotFoundException('User not found');
@@ -1188,6 +1255,50 @@ export class AdminService {
       }
 
       console.log(`Successfully deleted user: ${userId} (${customer.mobileNumber})`);
+
+      // Log to audit - use raw INSERT
+      try {
+        const profileData = customer.profileData || {};
+        const userName =
+          profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName || profileData.lastName || customer.mobileNumber;
+        const entityName = userName || customer.mobileNumber || userId;
+        const actionDesc = `Deleted public user: ${entityName}`;
+        const payloadJson = JSON.stringify({ userName, mobileNumber: customer.mobileNumber });
+        const hasNewSchema = await this.auditLogsRepository.query(
+          `SELECT 1 FROM information_schema.columns WHERE table_name = 'audit_logs' AND column_name = 'module' LIMIT 1`,
+        );
+        if (hasNewSchema.length > 0) {
+          try {
+            await this.auditLogsRepository.query(
+              `INSERT INTO audit_logs (module, actor_type, actor_id, action, entity_type, entity_id, entity_name, action_description, metadata)
+               VALUES ('users'::audit_module_enum, 'admin'::actor_type_enum, $1, 'deleted'::audit_action_enum, 'user', $2, $3, $4, $5::jsonb)`,
+              [adminId, userId, entityName, actionDesc, payloadJson],
+            );
+          } catch {
+            await this.auditLogsRepository.query(
+              `INSERT INTO audit_logs (module, actor_type, actor_id, action, entity_type, entity_id, entity_name, action_description)
+               VALUES ('users'::audit_module_enum, 'admin'::actor_type_enum, $1, 'deleted'::audit_action_enum, 'user', $2, $3, $4)`,
+              [adminId, userId, entityName, actionDesc],
+            );
+          }
+        } else {
+          const timestampCol = await this.auditLogsRepository.query(
+            `SELECT column_name FROM information_schema.columns WHERE table_name = 'audit_logs' AND column_name IN ('created_at', 'timestamp') LIMIT 1`,
+          );
+          const tsCol = timestampCol[0]?.column_name || 'timestamp';
+          await this.auditLogsRepository.query(
+            `INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, payload, ${tsCol}) VALUES ($1, $2, $3, $4, $5::jsonb, NOW())`,
+            [adminId, 'user.deleted', 'user', userId, payloadJson],
+          );
+        }
+      } catch (auditError: unknown) {
+        console.error(
+          '❌ Failed to log public user deletion to audit log:',
+          getErrorMessage(auditError),
+        );
+      }
     } catch (error: unknown) {
       // If it's already a known exception, re-throw it
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
@@ -1447,7 +1558,11 @@ export class AdminService {
   }
 
   // Create or get permission by key
-  async createOrGetPermission(key: string, description?: string): Promise<Permission> {
+  async createOrGetPermission(
+    key: string,
+    description?: string,
+    adminId?: string,
+  ): Promise<Permission> {
     let permission = await this.permissionsRepository.findOne({ where: { key } });
 
     if (!permission) {
@@ -1456,17 +1571,27 @@ export class AdminService {
         description: description || `Permission for ${key}`,
       });
       permission = await this.permissionsRepository.save(permission);
+      if (adminId) {
+        await this.auditLogService.logAdminAction({
+          adminId,
+          module: AuditModule.PERMISSIONS,
+          action: 'created',
+          entityType: 'permission',
+          entityId: permission.id,
+          entityName: permission.key,
+        });
+      }
     }
 
     return permission;
   }
 
   // Create multiple permissions by keys
-  async createOrGetPermissions(permissionKeys: string[]): Promise<Permission[]> {
+  async createOrGetPermissions(permissionKeys: string[], adminId?: string): Promise<Permission[]> {
     const permissions: Permission[] = [];
 
     for (const key of permissionKeys) {
-      const permission = await this.createOrGetPermission(key);
+      const permission = await this.createOrGetPermission(key, undefined, adminId);
       permissions.push(permission);
     }
 
@@ -1474,7 +1599,12 @@ export class AdminService {
   }
 
   // Role Management Methods
-  async createRole(name: string, description: string, permissionIds: string[]): Promise<Role> {
+  async createRole(
+    name: string,
+    description: string,
+    permissionIds: string[],
+    adminId: string,
+  ): Promise<Role> {
     // Check if role already exists
     const existing = await this.rolesRepository.findOne({ where: { name } });
     if (existing) {
@@ -1496,10 +1626,23 @@ export class AdminService {
       permissions,
     });
 
-    return this.rolesRepository.save(role);
+    const saved = await this.rolesRepository.save(role);
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.ROLES,
+      action: 'created',
+      entityType: 'role',
+      entityId: saved.id,
+      entityName: saved.name,
+    });
+    return saved;
   }
 
-  async updateRolePermissions(roleId: string, permissionIds: string[]): Promise<Role> {
+  async updateRolePermissions(
+    roleId: string,
+    permissionIds: string[],
+    adminId: string,
+  ): Promise<Role> {
     const role = await this.rolesRepository.findOne({
       where: { id: roleId },
       relations: ['permissions'],
@@ -1524,7 +1667,17 @@ export class AdminService {
 
     // Update permissions
     role.permissions = permissions;
-    return this.rolesRepository.save(role);
+    const saved = await this.rolesRepository.save(role);
+    await this.auditLogService.logAdminAction({
+      adminId,
+      module: AuditModule.ROLES,
+      action: 'updated',
+      entityType: 'role',
+      entityId: roleId,
+      entityName: role.name,
+      metadata: { permissionCount: permissionIds.length },
+    });
+    return saved;
   }
 
   async getRoleWithPermissions(roleId: string): Promise<Role | null> {
@@ -2258,7 +2411,25 @@ export class AdminService {
   }
 
   // Helper: Export to CSV
-  private exportToCSV(statistics: Record<string, { total?: number; pending?: number; approved?: number; published?: number; rejected?: number; draft?: number; verified?: number; unverified?: number; active?: number; inactive?: number; withPermissions?: number; recent30Days?: number }>): Buffer {
+  private exportToCSV(
+    statistics: Record<
+      string,
+      {
+        total?: number;
+        pending?: number;
+        approved?: number;
+        published?: number;
+        rejected?: number;
+        draft?: number;
+        verified?: number;
+        unverified?: number;
+        active?: number;
+        inactive?: number;
+        withPermissions?: number;
+        recent30Days?: number;
+      }
+    >,
+  ): Buffer {
     const rows: string[] = [];
 
     // Header
@@ -2464,12 +2635,19 @@ export class AdminService {
           END
       `);
 
-      return tierStats.map((stat: { tier: string; user_count?: string; total_listings?: string; avg_active_listings?: string }) => ({
-        tier: stat.tier,
-        userCount: parseInt(stat.user_count ?? '0', 10),
-        totalListings: parseInt(stat.total_listings || '0', 10),
-        avgActiveListings: parseFloat(stat.avg_active_listings || '0'),
-      }));
+      return tierStats.map(
+        (stat: {
+          tier: string;
+          user_count?: string;
+          total_listings?: string;
+          avg_active_listings?: string;
+        }) => ({
+          tier: stat.tier,
+          userCount: parseInt(stat.user_count ?? '0', 10),
+          totalListings: parseInt(stat.total_listings || '0', 10),
+          avgActiveListings: parseFloat(stat.avg_active_listings || '0'),
+        }),
+      );
     } catch (error: unknown) {
       console.error('Error in getUserTierStats:', error);
       throw new BadRequestException(`Failed to fetch user tier stats: ${getErrorMessage(error)}`);
@@ -2594,7 +2772,8 @@ export class AdminService {
       throw new NotFoundException('User not found');
     }
 
-    const previousTrustStatus = (customer as { isTrustedForAutoModeration?: boolean }).isTrustedForAutoModeration || false;
+    const previousTrustStatus =
+      (customer as { isTrustedForAutoModeration?: boolean }).isTrustedForAutoModeration || false;
 
     // Update trust status
     (customer as { isTrustedForAutoModeration?: boolean }).isTrustedForAutoModeration = isTrusted;
@@ -2645,7 +2824,8 @@ export class AdminService {
     }
 
     return {
-      isTrusted: (customer as { isTrustedForAutoModeration?: boolean }).isTrustedForAutoModeration || false,
+      isTrusted:
+        (customer as { isTrustedForAutoModeration?: boolean }).isTrustedForAutoModeration || false,
       trustedAt: (customer as { trustedAt?: Date }).trustedAt,
       trustedByAdminId: (customer as { trustedByAdminId?: string }).trustedByAdminId,
     };

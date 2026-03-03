@@ -129,8 +129,8 @@ export class TransactionsAdminController {
   // POST /admin/transactions/disputes - Create dispute
   @Post('disputes')
   @RequirePermission('transactions.write')
-  async createDispute(@Body() disputeData: CreateDisputeDto) {
-    return this.transactionsAdminService.createDispute(disputeData);
+  async createDispute(@Request() req, @Body() disputeData: CreateDisputeDto) {
+    return this.transactionsAdminService.createDispute(disputeData, req.user.id);
   }
 
   // PATCH /admin/transactions/disputes/:id/assign - Assign dispute
@@ -143,8 +143,12 @@ export class TransactionsAdminController {
   // PATCH /admin/transactions/disputes/:id/notes - Update dispute notes
   @Patch('disputes/:id/notes')
   @RequirePermission('transactions.write')
-  async updateDisputeNotes(@Param('id') disputeId: string, @Body('adminNotes') adminNotes: string) {
-    return this.transactionsAdminService.updateDisputeNotes(disputeId, adminNotes);
+  async updateDisputeNotes(
+    @Param('id') disputeId: string,
+    @Request() req,
+    @Body('adminNotes') adminNotes: string,
+  ) {
+    return this.transactionsAdminService.updateDisputeNotes(disputeId, adminNotes, req.user.id);
   }
 
   // PATCH /admin/transactions/disputes/:id/resolve - Resolve dispute

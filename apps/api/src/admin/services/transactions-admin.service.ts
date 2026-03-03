@@ -13,7 +13,10 @@ import {
 import { TransactionStatus } from '@apartments/shared';
 import Stripe from 'stripe';
 
+import { AuditLogService } from '../../audit/audit-log.service';
+import { AuditModule } from '@apartments/database';
 import { getErrorMessage } from '../../common/types/errors.types';
+
 @Injectable()
 export class TransactionsAdminService {
   private stripe: Stripe | null = null;
@@ -26,6 +29,7 @@ export class TransactionsAdminService {
     @InjectRepository(TransactionDispute)
     private disputeRepository: Repository<TransactionDispute>,
     private readonly dataSource: DataSource,
+    private readonly auditLogService: AuditLogService,
   ) {
     if (process.env.STRIPE_SECRET_KEY) {
       this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
@@ -262,6 +266,16 @@ export class TransactionsAdminService {
         transaction.status = TransactionStatus.REFUNDED;
         await manager.save(transaction);
 
+        await this.auditLogService.logAdminAction({
+          adminId: adminUserId,
+          module: AuditModule.TRANSACTIONS,
+          action: 'updated',
+          entityType: 'refund',
+          entityId: refund.id,
+          actionDescription: `Refund processed: ${refundData.amount} AZN`,
+          metadata: { transactionId, amount: refundData.amount, reason: refundData.reason },
+        });
+
         return refund;
       } catch (error: unknown) {
         // Update refund status to failed
@@ -319,12 +333,15 @@ export class TransactionsAdminService {
   }
 
   // Create dispute
-  async createDispute(disputeData: {
-    transactionId: string;
-    customerId: string;
-    reason: DisputeReason;
-    description: string;
-  }) {
+  async createDispute(
+    disputeData: {
+      transactionId: string;
+      customerId: string;
+      reason: DisputeReason;
+      description: string;
+    },
+    adminId?: string,
+  ) {
     const transaction = await this.transactionRepository.findOne({
       where: { id: disputeData.transactionId },
     });
@@ -338,7 +355,19 @@ export class TransactionsAdminService {
       status: DisputeStatus.OPEN,
     });
 
-    return this.disputeRepository.save(dispute);
+    const saved = await this.disputeRepository.save(dispute);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.TRANSACTIONS,
+        action: 'created',
+        entityType: 'transaction_dispute',
+        entityId: saved.id,
+        actionDescription: `Dispute created for transaction ${disputeData.transactionId}`,
+        metadata: { transactionId: disputeData.transactionId, reason: disputeData.reason },
+      });
+    }
+    return saved;
   }
 
   // Get all disputes
@@ -399,11 +428,20 @@ export class TransactionsAdminService {
     dispute.assignedToId = adminUserId;
     dispute.status = DisputeStatus.INVESTIGATING;
 
-    return this.disputeRepository.save(dispute);
+    const saved = await this.disputeRepository.save(dispute);
+    await this.auditLogService.logAdminAction({
+      adminId: adminUserId,
+      module: AuditModule.TRANSACTIONS,
+      action: 'updated',
+      entityType: 'transaction_dispute',
+      entityId: disputeId,
+      actionDescription: 'Dispute assigned',
+    });
+    return saved;
   }
 
   // Update dispute notes
-  async updateDisputeNotes(disputeId: string, adminNotes: string) {
+  async updateDisputeNotes(disputeId: string, adminNotes: string, adminId?: string) {
     const dispute = await this.disputeRepository.findOne({ where: { id: disputeId } });
 
     if (!dispute) {
@@ -411,7 +449,18 @@ export class TransactionsAdminService {
     }
 
     dispute.adminNotes = adminNotes;
-    return this.disputeRepository.save(dispute);
+    const saved = await this.disputeRepository.save(dispute);
+    if (adminId) {
+      await this.auditLogService.logAdminAction({
+        adminId,
+        module: AuditModule.TRANSACTIONS,
+        action: 'updated',
+        entityType: 'transaction_dispute',
+        entityId: disputeId,
+        actionDescription: 'Dispute notes updated',
+      });
+    }
+    return saved;
   }
 
   // Resolve dispute
@@ -456,6 +505,16 @@ export class TransactionsAdminService {
     dispute.resolvedAt = new Date();
 
     await this.disputeRepository.save(dispute);
+
+    await this.auditLogService.logAdminAction({
+      adminId: adminUserId,
+      module: AuditModule.TRANSACTIONS,
+      action: 'updated',
+      entityType: 'transaction_dispute',
+      entityId: disputeId,
+      actionDescription: `Dispute ${resolution.status}: ${resolution.resolutionNotes}`,
+      metadata: { status: resolution.status, issueRefund: resolution.issueRefund },
+    });
 
     // If approved and refund requested, process refund
     if (resolution.status === DisputeStatus.RESOLVED && resolution.issueRefund) {
