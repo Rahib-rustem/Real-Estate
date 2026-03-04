@@ -20,7 +20,7 @@ import {
 } from "../../../shared/components";
 import { CheckIcon } from "../../../shared/components/icons";
 import { getApiErrorMessage } from "../../../shared/utils/apiError";
-import { getNotificationLink } from "../../../shared/utils/notificationLinks";
+import { resolveNotificationTarget } from "../../../shared/utils/notificationLinks";
 
 export interface AllNotificationsViewProps {
   /** When provided, fetch notifications with these filters (e.g. for /system/errors, /system/backup) */
@@ -61,7 +61,7 @@ export function AllNotificationsView({ presetFetchParams, presetTitle }: AllNoti
       setLoading(true);
       setError(null);
       const response = await getNotifications({
-        limit: presetFetchParams ? 500 : 1000,
+        limit: presetFetchParams ? 100 : 200,
         ...presetFetchParams,
       });
       setNotifications(response.notifications || []);
@@ -103,18 +103,7 @@ export function AllNotificationsView({ presetFetchParams, presetTitle }: AllNoti
   const handleNotificationClick = (notification: Notification) => {
     handleMarkAsRead(notification.id);
 
-    let targetLink: string | undefined;
-    if (notification.metadata?.listingId) {
-      targetLink = `/listings/${notification.metadata.listingId}`;
-    } else if (
-      presetFetchParams?.type === "error" &&
-      (notification.type === "error" || notification.metadata?.source === "error")
-    ) {
-      // On system errors page: go to detail view for this specific error
-      targetLink = `/system/errors/${notification.id}`;
-    } else if (notification.link) {
-      targetLink = getNotificationLink(notification.link);
-    }
+    const targetLink = resolveNotificationTarget(notification);
     if (targetLink) {
       navigate(targetLink);
     }
@@ -130,10 +119,9 @@ export function AllNotificationsView({ presetFetchParams, presetTitle }: AllNoti
       filtered = filtered.filter((n) => n.type === filter);
     }
 
-    // Apply category filter (from preset or URL)
-    const effectiveCategory = presetFetchParams?.category ?? categoryFilter;
-    if (effectiveCategory) {
-      filtered = filtered.filter((n) => n.category === effectiveCategory);
+    // Apply category filter from URL params only (preset already filters server-side)
+    if (!presetFetchParams && categoryFilter) {
+      filtered = filtered.filter((n) => n.category === categoryFilter);
     }
 
     // Apply action filter
@@ -142,7 +130,7 @@ export function AllNotificationsView({ presetFetchParams, presetTitle }: AllNoti
     }
 
     return filtered;
-  }, [notifications, filter, presetFetchParams?.category, categoryFilter, actionFilter]);
+  }, [notifications, filter, presetFetchParams, categoryFilter, actionFilter]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
   const filterOptions: SegmentedControlOption[] = [

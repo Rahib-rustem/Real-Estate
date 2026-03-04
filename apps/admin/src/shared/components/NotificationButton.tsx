@@ -31,9 +31,6 @@ interface NotificationButtonProps {
   onNotificationClick?: () => void;
 }
 
-const NOTIFICATION_STORAGE_KEY = 'admin_notifications';
-const NOTIFICATION_LAST_CHECK_KEY = 'admin_notifications_last_check';
-
 export function NotificationButton({ onNotificationClick }: NotificationButtonProps) {
   const { t, language } = useI18n();
   const { isSuperAdmin } = useAuth();
@@ -46,9 +43,8 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const previousUnreadCountRef = useRef(0);
-  const isInitialLoadRef = useRef(true);
   const loadInFlightRef = useRef(false);
-  const hasLoadedOnceRef = useRef(false);
+  const hasLoadedNotificationsRef = useRef(false);
   const lastLoadAtRef = useRef(0);
 
   // Filter notifications based on user permissions
@@ -67,13 +63,12 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
           return true;
         }
         // For unknown categories, try to infer from module name
-        // Support custom module names like "agentlik" that might map to "agencies"
         const moduleVariations = [
           category,
           category.replace('lik', 'cies'), // agentlik -> agencies
           category.replace('cies', 'lik'), // agencies -> agentlik
         ];
-        
+
         // Try to find matching permissions for custom module names
         for (const variation of moduleVariations) {
           const mappedPerms = CATEGORY_PERMISSION_MAP[variation];
@@ -82,24 +77,22 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
             break;
           }
         }
-        
+
         // If still no permissions found, check if user has any permission matching the module name
         if (!requiredPermissions || requiredPermissions.length === 0) {
-          // Check if user has any permission that matches the module name
-          // This handles custom modules like "agentlik" where permission might be "agentlik.read"
           const hasModulePermission = hasAnyPermission([
             `${category}.read`,
             `${category}.create`,
             `${category}.update`,
             `${category}.delete`,
             `${category}.manage`,
-            category, // Direct module name match
+            category,
           ]);
-          
+
           if (hasModulePermission) {
             return true;
           }
-          
+
           // For unknown categories without permissions, hide them (safer default)
           return false;
         }
@@ -107,8 +100,8 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
 
       // Check if user has any of the required permissions
       const hasRequired = hasAnyPermission(requiredPermissions);
-      
-      // Also check for custom module name variations (e.g., "agentlik" should match "agencies" permissions)
+
+      // Also check for custom module name variations
       if (!hasRequired) {
         const moduleVariations = requiredPermissions.map(perm => {
           const moduleName = perm.split('.')[0];
@@ -118,10 +111,10 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
             moduleName.replace('cies', 'lik'),
           ];
         }).flat();
-        
+
         return hasAnyPermission(moduleVariations);
       }
-      
+
       return hasRequired;
     });
   }, [isSuperAdmin, hasAnyPermission]);
@@ -131,12 +124,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     if (permissionsLoading) return [];
     return filterNotificationsByPermission(allNotifications);
   }, [allNotifications, filterNotificationsByPermission, permissionsLoading]);
-
-  // Update unread count based on filtered notifications
-  useEffect(() => {
-    const filteredUnread = notifications.filter(n => !n.read).length;
-    setUnreadCount(filteredUnread);
-  }, [notifications]);
 
   // Helper function to check if a string is a translation key (starts with admin. or common.)
   const isTranslationKey = (str: string): boolean => {
@@ -154,18 +141,14 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       let newTitle = notif.title;
       let newMessage = notif.message;
 
-      // If title is a translation key, re-translate it
       if (isTranslationKey(notif.title)) {
         newTitle = t(notif.title);
       }
 
-      // If message is a translation key, re-translate it with params
       if (isTranslationKey(notif.message)) {
         const params = notif.metadata?.translationParams || {};
         newMessage = t(notif.message, params);
-      }
-      // If message contains placeholders (like {{title}} or {{count}}), re-translate it
-      else if (hasPlaceholders(notif.message) && notif.metadata?.translationKey) {
+      } else if (hasPlaceholders(notif.message) && notif.metadata?.translationKey) {
         const params = notif.metadata?.translationParams || {};
         newMessage = t(notif.metadata.translationKey, params);
       }
@@ -178,42 +161,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     });
   }, [t]);
 
-  // Load persisted notifications on mount and re-translate if needed
-  useEffect(() => {
-    const stored = localStorage.getItem(NOTIFICATION_STORAGE_KEY);
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        // Check if any notification has raw translation keys or placeholders
-        const hasRawKeys = parsed.some((n: Notification) => 
-          isTranslationKey(n.title) || 
-          isTranslationKey(n.message) || 
-          hasPlaceholders(n.title) || 
-          hasPlaceholders(n.message)
-        );
-        
-        if (hasRawKeys) {
-          // Clear cache with raw keys - fresh notifications will be loaded by loadInitialNotifications
-          localStorage.removeItem(NOTIFICATION_STORAGE_KEY);
-        } else {
-          // Re-translate notifications if needed (for language changes)
-          const retranslated = retranslateNotifications(parsed);
-          setAllNotifications(retranslated);
-          const unread = retranslated.filter((n: Notification) => !n.read).length;
-          setUnreadCount(unread);
-          previousUnreadCountRef.current = unread;
-          // Update localStorage with re-translated notifications
-          localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(retranslated));
-        }
-      } catch (err) {
-        console.error('Error loading stored notifications:', err);
-        // Clear corrupted cache - fresh notifications will be loaded by loadInitialNotifications
-        localStorage.removeItem(NOTIFICATION_STORAGE_KEY);
-      }
-    }
-    // Fresh notifications will be loaded by loadInitialNotifications effect below
-  }, [retranslateNotifications]);
-
   // Re-translate notifications when language changes
   useEffect(() => {
     if (allNotifications.length > 0) {
@@ -223,13 +170,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       }
     }
   }, [language, retranslateNotifications, allNotifications]);
-
-  // Persist notifications to localStorage
-  useEffect(() => {
-    if (allNotifications.length > 0) {
-      localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(allNotifications));
-    }
-  }, [allNotifications]);
 
   // Handle new notification from WebSocket
   const handleNewNotification = useCallback((notification: Notification) => {
@@ -247,10 +187,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     });
 
     if (!notification.read) {
-      setUnreadCount(prev => {
-        const newCount = prev + 1;
-        return newCount;
-      });
+      setUnreadCount(prev => prev + 1);
       setHasNewNotifications(true);
       playNotificationSound();
 
@@ -297,10 +234,8 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
 
   // Handle WebSocket errors
   const handleWebSocketError = useCallback((_err: Error) => {
-    // Don't show WebSocket errors to user - it's expected if backend is not available
-    // The system will fall back to polling automatically
     console.debug('[NotificationButton] WebSocket not available, using polling fallback');
-    setError(null); // Clear any previous errors
+    setError(null);
   }, []);
 
   // WebSocket connection
@@ -319,25 +254,21 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     onError: handleWebSocketError,
   });
 
-  // Load initial notifications from API
+  // On mount: fetch only the unread count (lightweight)
   useEffect(() => {
-    if (isInitialLoadRef.current && !hasLoadedOnceRef.current) {
-      loadInitialNotifications();
-      isInitialLoadRef.current = false;
-    }
+    loadUnreadCount();
   }, []);
 
-  // Check for new notifications when WebSocket connects (only once)
+  // When WebSocket connects, sync the unread count
   const hasSyncedOnConnectRef = useRef(false);
   useEffect(() => {
     if (!isConnected) {
       hasSyncedOnConnectRef.current = false;
       return;
     }
-    if (hasLoadedOnceRef.current || hasSyncedOnConnectRef.current) return;
-    // WebSocket connected, sync with server (only once)
+    if (hasSyncedOnConnectRef.current) return;
     hasSyncedOnConnectRef.current = true;
-    loadInitialNotifications();
+    loadUnreadCount();
   }, [isConnected]);
 
   // Play sound when new notifications arrive
@@ -351,7 +282,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
 
   const playNotificationSound = () => {
     try {
-      // Create audio context for notification sound
       const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
       const oscillator = audioContext.createOscillator();
       const gainNode = audioContext.createGain();
@@ -368,12 +298,21 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       oscillator.start(audioContext.currentTime);
       oscillator.stop(audioContext.currentTime + 0.3);
     } catch (err) {
-      // Fallback: silent if audio context not available
       console.debug('Audio context not available');
     }
   };
 
-  const loadInitialNotifications = async () => {
+  const loadUnreadCount = async () => {
+    try {
+      const count = await api.getUnreadNotificationCount();
+      setUnreadCount(count);
+      previousUnreadCountRef.current = count;
+    } catch (err) {
+      console.debug('Could not fetch unread count:', err);
+    }
+  };
+
+  const loadNotifications = async () => {
     const now = Date.now();
     if (loadInFlightRef.current) return;
     if (now - lastLoadAtRef.current < 500) return;
@@ -383,62 +322,46 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       setLoading(true);
       setError(null);
 
-      // Load notifications from API
-      const response = await api.getNotifications();
-      
-      // API returns { notifications: [...], total: ... }
-      const notifications = response?.notifications || [];
-      
-      if (Array.isArray(notifications)) {
-        // Use real API data (even if empty array)
-        setAllNotifications(notifications);
-        const unread = notifications.filter((n: Notification) => !n.read).length;
+      const response = await api.getNotifications({ limit: 50 });
+      const notifs = response?.notifications || [];
+
+      if (Array.isArray(notifs)) {
+        setAllNotifications(notifs);
+        const unread = notifs.filter((n: Notification) => !n.read).length;
         setUnreadCount(unread);
         previousUnreadCountRef.current = unread;
-        localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(notifications));
-        localStorage.setItem(NOTIFICATION_LAST_CHECK_KEY, new Date().toISOString());
       } else {
-        // No notifications or invalid response
         setAllNotifications([]);
         setUnreadCount(0);
         previousUnreadCountRef.current = 0;
-        localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify([]));
-        localStorage.setItem(NOTIFICATION_LAST_CHECK_KEY, new Date().toISOString());
       }
-      
     } catch (err: any) {
       const message = getApiErrorMessage(err, t('errors.generic'));
       if (message) {
-        console.error('❌ Error loading notifications:', err);
-        console.error('Error details:', err.response?.data || err.message);
+        console.error('Error loading notifications:', err);
         setError(message);
       } else {
         setError(null);
       }
-      // Set empty notifications on error
       setAllNotifications([]);
       setUnreadCount(0);
       previousUnreadCountRef.current = 0;
     } finally {
-      hasLoadedOnceRef.current = true;
+      hasLoadedNotificationsRef.current = true;
       loadInFlightRef.current = false;
       setLoading(false);
     }
   };
 
-
   const handleMarkAsRead = useCallback(
     async (id: string) => {
       try {
-        // Mark as read via WebSocket
         if (isConnected) {
           wsMarkAsRead(id);
         } else {
-          // Fallback to API if WebSocket not connected
           try {
             await api.markNotificationAsRead(id);
           } catch (apiErr) {
-            // If API fails, update locally anyway
             console.debug('API mark as read failed, updating locally:', apiErr);
           }
           setAllNotifications(prev => {
@@ -450,23 +373,19 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         }
       } catch (err) {
         console.error('Error marking notification as read:', err);
-        // Don't show error to user, just log it
       }
     },
-    [isConnected, wsMarkAsRead, t]
+    [isConnected, wsMarkAsRead]
   );
 
   const handleMarkAllAsRead = useCallback(async () => {
     try {
-      // Mark all as read via WebSocket
       if (isConnected) {
         wsMarkAllAsRead();
       } else {
-        // Fallback to API if WebSocket not connected
         try {
           await api.markAllNotificationsAsRead();
         } catch (apiErr) {
-          // If API fails, update locally anyway
           console.debug('API mark all as read failed, updating locally:', apiErr);
         }
         setAllNotifications(prev => prev.map(n => ({ ...n, read: true })));
@@ -474,7 +393,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       }
     } catch (err) {
       console.error('Error marking all notifications as read:', err);
-      // Don't show error to user, just log it
     }
   }, [isConnected, wsMarkAllAsRead]);
 
@@ -482,8 +400,14 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     const newState = !isOpen;
     setIsOpen(newState);
 
-    if (newState && hasNewNotifications) {
-      setHasNewNotifications(false);
+    if (newState) {
+      if (hasNewNotifications) {
+        setHasNewNotifications(false);
+      }
+      // Load full notifications when dropdown opens
+      if (!hasLoadedNotificationsRef.current || allNotifications.length === 0) {
+        loadNotifications();
+      }
     }
 
     if (onNotificationClick) {
@@ -497,7 +421,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   };
 
   const handleRefresh = useCallback(() => {
-    loadInitialNotifications();
+    loadNotifications();
     if (!isConnected) {
       reconnect();
     }
@@ -519,9 +443,9 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         variant="ghost"
         size="sm"
         className={`
-          relative p-2.5 rounded-xl transition-all duration-200 
-          hover:bg-gray-100 active:bg-gray-200 
-          hover:scale-105 active:scale-95 
+          relative p-2.5 rounded-xl transition-all duration-200
+          hover:bg-gray-100 active:bg-gray-200
+          hover:scale-105 active:scale-95
           group
           ${isOpen ? 'bg-indigo-50' : ''}
         `}
@@ -557,7 +481,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         {unreadCount > 0 && (
           <span
             className={`
-            absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full 
+            absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full
             ring-2 ring-white shadow-sm
             ${hasNewNotifications ? 'animate-ping' : 'animate-pulse'}
           `}

@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { User } from '@apartments/shared';
 import * as api from '../../../lib/api';
 import { useToast } from '../../../shared/contexts/ToastContext';
@@ -11,10 +12,12 @@ import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 
 export function UsersView() {
   const { t } = useI18n();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
+  const autoOpenHandled = useRef(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const deleteModal = useConfirmModal();
   const bulkDeleteModal = useConfirmModal();
@@ -50,6 +53,31 @@ export function UsersView() {
   useEffect(() => {
     loadUsers();
   }, [page, debouncedSearch, limit]);
+
+  // Auto-open edit modal when navigating with ?userId= query param (from notifications)
+  useEffect(() => {
+    const targetUserId = searchParams.get('userId');
+    if (!targetUserId || loading || autoOpenHandled.current) return;
+
+    autoOpenHandled.current = true;
+
+    // Try to find the user in the currently loaded list
+    const found = users.find((u) => u.id === targetUserId);
+    if (found) {
+      handleEdit(found);
+    } else {
+      // User not on current page — fetch all users searching by ID
+      api.getAllUsers({ page: 1, limit: 1, search: targetUserId }).then((response) => {
+        const fetched = Array.isArray(response) ? response : (response.data || []);
+        const user = fetched.find((u: User) => u.id === targetUserId);
+        if (user) {
+          handleEdit(user);
+        }
+      }).catch(() => {
+        // silently ignore — user may have been deleted
+      });
+    }
+  }, [loading, users, searchParams]);
 
   const loadUsers = async () => {
     try {
@@ -166,6 +194,10 @@ export function UsersView() {
 
       showToast(t('admin.userUpdated'), 'success');
       setShowEditModal(false);
+      if (searchParams.has('userId')) {
+        searchParams.delete('userId');
+        setSearchParams(searchParams, { replace: true });
+      }
       loadUsers();
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
@@ -497,6 +529,10 @@ export function UsersView() {
           onClose={() => {
                   setShowEditModal(false);
                   setError(null);
+                  if (searchParams.has('userId')) {
+                    searchParams.delete('userId');
+                    setSearchParams(searchParams, { replace: true });
+                  }
                 }}
           title={t('admin.editUser')}
           size="lg"
@@ -572,6 +608,10 @@ export function UsersView() {
                 onClick={() => {
                   setShowEditModal(false);
                   setError(null);
+                  if (searchParams.has('userId')) {
+                    searchParams.delete('userId');
+                    setSearchParams(searchParams, { replace: true });
+                  }
                 }}
               >
                 {t('common.cancel')}

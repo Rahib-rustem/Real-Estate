@@ -64,6 +64,7 @@ interface DataTableProps<T> {
   sortKey?: string;
   sortDirection?: 'asc' | 'desc';
   rowKey?: (row: T, index: number) => string | number;
+  rowClassName?: (row: T, index: number) => string;
 }
 
 export function DataTable<T extends Record<string, any>>({
@@ -103,6 +104,7 @@ export function DataTable<T extends Record<string, any>>({
   sortKey,
   sortDirection,
   rowKey,
+  rowClassName,
 }: DataTableProps<T>) {
   const { t } = useI18n();
   const resolvedEmptyTitle = emptyTitle || t('common.noData');
@@ -712,7 +714,7 @@ export function DataTable<T extends Record<string, any>>({
                   }}
                   role={onRowClick ? 'button' : undefined}
                   tabIndex={onRowClick ? 0 : -1}
-                  className={`hover:bg-gray-50 transition-colors ${onRowClick ? 'cursor-pointer' : ''}`}
+                  className={`hover:bg-gray-50 transition-colors ${onRowClick ? 'cursor-pointer' : ''} ${rowClassName ? rowClassName(row, rowIndex) : ''}`}
                   style={shouldVirtualize ? { height: virtualizeRowHeight } : undefined}
                 >
                   {visibleColumnsList.map((column) => (

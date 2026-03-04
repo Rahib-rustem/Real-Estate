@@ -906,7 +906,7 @@ export class AdminNotificationService {
     type: 'info' | 'warning' | 'error' = 'info',
     metadata?: Record<string, any>,
   ): Promise<AdminNotification> {
-    const notification = await this.createNotification({
+    return this.createNotification({
       type,
       category: 'system',
       title,
@@ -918,21 +918,6 @@ export class AdminNotificationService {
         priority: type === 'error' ? 'high' : 'normal',
       },
     });
-
-    // For system errors, update link to include id for direct detail view
-    if (
-      type === 'error' &&
-      metadata?.source === 'error' &&
-      metadata?.link === '/system/errors' &&
-      notification.id
-    ) {
-      notification.link = `/system/errors/${notification.id}`;
-      await this.notificationRepository.update(notification.id, {
-        link: notification.link,
-      });
-    }
-
-    return notification;
   }
 
   /**

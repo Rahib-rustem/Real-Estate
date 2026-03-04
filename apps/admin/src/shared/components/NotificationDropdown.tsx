@@ -7,7 +7,7 @@ import { Skeleton } from './Skeleton';
 import { EmptyState } from './EmptyState';
 import { XIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, ApproveIcon, RejectIcon, ViewIcon } from './icons';
 import { NOTIFICATION_CONSTANTS } from './NotificationDropdown.constants';
-import { getNotificationLink } from '../utils/notificationLinks';
+import { resolveNotificationTarget } from '../utils/notificationLinks';
 
 export interface Notification {
   id: string;
@@ -199,29 +199,11 @@ export function NotificationDropdown({
     if (!notification.read) {
       onMarkAsRead(notification.id);
     }
-    
-    // Handle navigation based on notification type
-    if (notification.metadata?.listingId) {
-      // For listing notifications, navigate to listing detail page
+
+    const targetLink = resolveNotificationTarget(notification);
+    if (targetLink) {
       onClose();
-      navigate(`/listings/${notification.metadata.listingId}`);
-    } else {
-      // Check backup first - backup failures have type='error' but source='backup'
-      let targetLink: string | undefined;
-      if (notification.category === 'system' && notification.metadata?.source === 'backup') {
-        targetLink = '/system/backup';
-      } else if (
-        notification.category === 'system' &&
-        (notification.type === 'error' || notification.metadata?.source === 'error')
-      ) {
-        targetLink = `/system/errors/${notification.id}`;
-      } else {
-        targetLink = getNotificationLink(notification.link);
-      }
-      if (targetLink) {
-        onClose();
-        navigate(targetLink);
-      }
+      navigate(targetLink);
     }
   };
 
@@ -266,10 +248,10 @@ export function NotificationDropdown({
     });
   };
 
-  const handleMarkAllAsRead = async () => {
+  const handleMarkAllAsRead = () => {
     setIsMarkingAll(true);
     try {
-      await onMarkAllAsRead();
+      onMarkAllAsRead();
     } finally {
       setIsMarkingAll(false);
     }
@@ -663,9 +645,8 @@ export function NotificationDropdown({
               );
             } else {
               // Single notification - Premium Design
+              const notification = groupNotifications[0];
               return (
-                <>
-                  {groupNotifications.map((notification) => (
                     <div
                       key={notification.id}
                       className={`
@@ -889,8 +870,6 @@ export function NotificationDropdown({
                         </div>
                       )}
                     </div>
-                  ))}
-                </>
               );
             }
               })}

@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { getAllTransactions, processRefund, type Transaction } from '../../../lib/api';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
@@ -132,9 +133,12 @@ function RefundModal({
 
 export function TransactionsList() {
   const { t } = useI18n();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [highlightedTxId, setHighlightedTxId] = useState<string | null>(null);
+  const highlightHandled = useRef(false);
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
   const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState({
@@ -154,6 +158,22 @@ export function TransactionsList() {
   useEffect(() => {
     setPage(1);
   }, [filters.status, filters.search, filters.startDate, filters.endDate]);
+
+  // Auto-highlight transaction row when navigating with ?txId= query param (from notifications)
+  useEffect(() => {
+    const targetTxId = searchParams.get('txId');
+    if (!targetTxId || loading || highlightHandled.current) return;
+
+    highlightHandled.current = true;
+    setHighlightedTxId(targetTxId);
+
+    // Remove the query param and clear highlight after a delay
+    searchParams.delete('txId');
+    setSearchParams(searchParams, { replace: true });
+
+    const timer = setTimeout(() => setHighlightedTxId(null), 3000);
+    return () => clearTimeout(timer);
+  }, [loading, transactions, searchParams]);
 
   const fetchTransactions = async () => {
     try {
@@ -372,6 +392,12 @@ export function TransactionsList() {
           showLastUpdated={true}
           emptyTitle={t('admin.noTransactionsFound')}
           emptyDescription={t('admin.noTransactionsDescription')}
+          rowKey={(row) => row.id}
+          rowClassName={(row) =>
+            highlightedTxId === row.id
+              ? 'bg-blue-50 ring-2 ring-blue-400 ring-inset transition-all duration-500'
+              : ''
+          }
           pagination={{
             page,
             pageSize,
