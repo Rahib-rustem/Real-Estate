@@ -72,8 +72,16 @@ export async function deleteNotification(id: string): Promise<void> {
   invalidateCache('/admin/notifications');
 }
 
-export async function getUnreadNotificationCount(): Promise<number> {
-  const response = await cachedGet<{ count: number }>('/admin/notifications/unread-count');
+export async function getUnreadNotificationCount(categories?: string[]): Promise<number> {
+  const params: Record<string, string> = {};
+  if (categories && categories.length > 0) {
+    params.categories = categories.join(',');
+  }
+  const response = await cachedGet<{ count: number }>(
+    '/admin/notifications/unread-count',
+    { params },
+    { ttlMs: 5000 },
+  );
   return response.data.count;
 }
 

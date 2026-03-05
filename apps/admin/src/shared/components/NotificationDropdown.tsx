@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../contexts/I18nContext';
 import { Button } from './Button';
@@ -6,7 +6,6 @@ import { Badge } from './Badge';
 import { Skeleton } from './Skeleton';
 import { EmptyState } from './EmptyState';
 import { XIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, ApproveIcon, RejectIcon, ViewIcon } from './icons';
-import { NOTIFICATION_CONSTANTS } from './NotificationDropdown.constants';
 import { resolveNotificationTarget } from '../utils/notificationLinks';
 
 export interface Notification {
@@ -43,12 +42,16 @@ export interface Notification {
 interface NotificationDropdownProps {
   notifications: Notification[];
   unreadCount: number;
+  totalCount?: number;
   loading?: boolean;
   error?: string | null;
   onMarkAsRead: (id: string) => void;
   onMarkAllAsRead: () => void;
   onClose: () => void;
   onRefresh?: () => void;
+  onLoadMore?: () => void;
+  hasMore?: boolean;
+  loadingMore?: boolean;
 }
 
 type FilterType = 'all' | 'unread' | Notification['type'];
@@ -63,18 +66,56 @@ interface GroupedNotifications {
 export function NotificationDropdown({
   notifications,
   unreadCount,
+  totalCount,
   loading = false,
   error = null,
   onMarkAsRead,
   onMarkAllAsRead,
   onClose,
   onRefresh,
+  onLoadMore,
+  hasMore = false,
+  loadingMore = false,
 }: NotificationDropdownProps) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<FilterType>('all');
   const [isMarkingAll, setIsMarkingAll] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  // Use refs for scroll guard values so the handler callback stays stable
+  const onLoadMoreRef = useRef(onLoadMore);
+  onLoadMoreRef.current = onLoadMore;
+  const hasMoreRef = useRef(hasMore);
+  hasMoreRef.current = hasMore;
+  const loadingMoreRef = useRef(loadingMore);
+  loadingMoreRef.current = loadingMore;
+  const loadingRef = useRef(loading);
+  loadingRef.current = loading;
+  const scrollCooldownRef = useRef(false);
+
+  // Cooldown after new items load to let the DOM settle before checking scroll again
+  const prevLoadingMore = useRef(loadingMore);
+  useEffect(() => {
+    if (prevLoadingMore.current && !loadingMore) {
+      scrollCooldownRef.current = true;
+      const timer = setTimeout(() => { scrollCooldownRef.current = false; }, 500);
+      return () => clearTimeout(timer);
+    }
+    prevLoadingMore.current = loadingMore;
+  }, [loadingMore]);
+
+  // Infinite scroll handler — stable callback with cooldown
+  const handleScroll = useCallback(() => {
+    if (scrollCooldownRef.current) return;
+    const el = scrollContainerRef.current;
+    if (!el || !onLoadMoreRef.current || !hasMoreRef.current || loadingMoreRef.current || loadingRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    if (scrollHeight - scrollTop - clientHeight < 100) {
+      onLoadMoreRef.current();
+    }
+  }, []);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [expandedNotifications, setExpandedNotifications] = useState<Set<string>>(new Set());
 
@@ -143,7 +184,7 @@ export function NotificationDropdown({
   }, [filteredNotifications]);
 
   const getNotificationIcon = (type: Notification['type']) => {
-    const baseClasses = 'w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 shadow-sm';
+    const baseClasses = 'w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors duration-300 shadow-sm';
     switch (type) {
       case 'success':
         return (
@@ -400,9 +441,9 @@ export function NotificationDropdown({
                   {/* Group Header - Premium Design */}
                   <div
                     className={`
-                      group relative px-4 py-3.5 rounded-2xl transition-all duration-300 cursor-pointer
+                      group relative px-4 py-3.5 rounded-2xl transition-[color,background-color,border-color,box-shadow] duration-300 cursor-pointer
                       ${unreadCount > 0
-                        ? 'bg-gradient-to-r from-indigo-50 via-purple-50/50 to-pink-50/30 border border-indigo-200/60 shadow-md shadow-indigo-500/10' 
+                        ? 'bg-gradient-to-r from-indigo-50 via-purple-50/50 to-pink-50/30 border border-indigo-200/60 shadow-md shadow-indigo-500/10'
                         : 'bg-white border border-gray-200/60 hover:border-indigo-200 hover:shadow-md hover:shadow-indigo-500/5'
                       }
                     `}
@@ -476,9 +517,9 @@ export function NotificationDropdown({
                           <div
                             key={notification.id}
                             className={`
-                              group relative px-4 py-3 rounded-xl transition-all duration-300 cursor-pointer
-                              ${!notification.read 
-                                ? 'bg-gradient-to-r from-indigo-50/90 via-purple-50/50 to-pink-50/30 border border-indigo-200/60 shadow-sm' 
+                              group relative px-4 py-3 rounded-xl transition-[color,background-color,border-color,box-shadow,opacity] duration-300 cursor-pointer
+                              ${!notification.read
+                                ? 'bg-gradient-to-r from-indigo-50/90 via-purple-50/50 to-pink-50/30 border border-indigo-200/60 shadow-sm'
                                 : 'bg-white border border-gray-200/60 hover:border-indigo-200 hover:shadow-md hover:shadow-indigo-500/5'
                               }
                               ${notification.read ? 'opacity-85' : ''}
@@ -650,9 +691,9 @@ export function NotificationDropdown({
                     <div
                       key={notification.id}
                       className={`
-                        group relative px-4 py-3.5 mx-4 rounded-2xl transition-all duration-300 cursor-pointer
-                        ${!notification.read 
-                          ? 'bg-gradient-to-r from-indigo-50/90 via-purple-50/50 to-pink-50/30 border border-indigo-200/60 shadow-md shadow-indigo-500/10' 
+                        group relative px-4 py-3.5 mx-4 rounded-2xl transition-[color,background-color,border-color,box-shadow,opacity] duration-300 cursor-pointer
+                        ${!notification.read
+                          ? 'bg-gradient-to-r from-indigo-50/90 via-purple-50/50 to-pink-50/30 border border-indigo-200/60 shadow-md shadow-indigo-500/10'
                           : 'bg-white border border-gray-200/60 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-500/5'
                         }
                         ${notification.read ? 'opacity-85' : ''}
@@ -880,8 +921,14 @@ export function NotificationDropdown({
     );
   };
 
-  const totalFiltered = filteredNotifications.length;
-  const unreadFiltered = filteredNotifications.filter(n => !n.read).length;
+  const totalFiltered = totalCount ?? filteredNotifications.length;
+  const unreadFiltered = unreadCount;
+
+  const formatCount = (count: number): string => {
+    if (count >= 1000000) return `${(count / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+    if (count >= 1000) return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+    return String(count);
+  };
 
 
   return (
@@ -904,16 +951,15 @@ export function NotificationDropdown({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
               </svg>
             </div>
-            {unreadCount > 0 && (
-              <div className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-br from-red-500 to-red-600 rounded-full flex items-center justify-center shadow-lg shadow-red-500/50 border-2 border-white">
-                <span className="text-[10px] font-bold text-white">{unreadCount > NOTIFICATION_CONSTANTS.MAX_UNREAD_DISPLAY ? `${NOTIFICATION_CONSTANTS.MAX_UNREAD_DISPLAY}+` : unreadCount}</span>
-              </div>
-            )}
           </div>
           <div>
             <h3 className="text-lg font-bold text-gray-900 tracking-tight">{t('admin.notifications')}</h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              {totalFiltered} {t('common.total')}
+              {unreadCount > 0 && (
+                <span className="text-indigo-600 font-semibold">{formatCount(unreadCount)} oxunmamış</span>
+              )}
+              {unreadCount > 0 && ' / '}
+              <span>{formatCount(totalFiltered)} ümumi</span>
             </p>
           </div>
         </div>
@@ -956,8 +1002,8 @@ export function NotificationDropdown({
       </div>
 
       {/* Filters - Premium Chip Design */}
-      <div className="px-6 py-4 border-b border-gray-200/60 bg-gradient-to-r from-gray-50/80 via-white to-gray-50/80">
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1">
+      <div className="px-4 py-3 border-b border-gray-200/60 bg-gradient-to-r from-gray-50/80 via-white to-gray-50/80">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-1">
           <Button
             onClick={() => setFilter('all')}
             aria-label={t('common.all')}
@@ -965,14 +1011,14 @@ export function NotificationDropdown({
             variant="ghost"
             size="sm"
             className={`
-              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
+              px-2.5 py-1.5 !text-[11px] font-semibold rounded-lg whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-200
               ${filter === 'all' 
-                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 scale-105' 
-                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 hover:scale-102'
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 ' 
+                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 '
               }
             `}
           >
-            {t('common.all')} <span className="ml-1.5 opacity-80">({totalFiltered})</span>
+            {t('common.all')} <span className="ml-1 opacity-80">({formatCount(totalFiltered)})</span>
           </Button>
           <Button
             onClick={() => setFilter('unread')}
@@ -981,14 +1027,14 @@ export function NotificationDropdown({
             variant="ghost"
             size="sm"
             className={`
-              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
+              px-2.5 py-1.5 !text-[11px] font-semibold rounded-lg whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-200
               ${filter === 'unread' 
-                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 scale-105' 
-                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 hover:scale-102'
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 ' 
+                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 '
               }
             `}
           >
-            {t('admin.unread')} <span className="ml-1.5 opacity-80">({unreadFiltered})</span>
+            {t('admin.unread')} <span className="ml-1 opacity-80">({formatCount(unreadFiltered)})</span>
           </Button>
           <Button
             onClick={() => setFilter('success')}
@@ -997,10 +1043,10 @@ export function NotificationDropdown({
             variant="ghost"
             size="sm"
             className={`
-              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
+              px-2.5 py-1.5 !text-[11px] font-semibold rounded-lg whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-200
               ${filter === 'success' 
-                ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg shadow-green-500/30 scale-105' 
-                : 'bg-white text-gray-600 hover:bg-green-50 border border-gray-200 hover:border-green-200 hover:scale-102'
+                ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg shadow-green-500/30 ' 
+                : 'bg-white text-gray-600 hover:bg-green-50 border border-gray-200 hover:border-green-200 '
               }
             `}
           >
@@ -1013,10 +1059,10 @@ export function NotificationDropdown({
             variant="ghost"
             size="sm"
             className={`
-              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
+              px-2.5 py-1.5 !text-[11px] font-semibold rounded-lg whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-200
               ${filter === 'warning' 
-                ? 'bg-gradient-to-r from-yellow-500 to-amber-600 text-white shadow-lg shadow-yellow-500/30 scale-105' 
-                : 'bg-white text-gray-600 hover:bg-yellow-50 border border-gray-200 hover:border-yellow-200 hover:scale-102'
+                ? 'bg-gradient-to-r from-yellow-500 to-amber-600 text-white shadow-lg shadow-yellow-500/30 ' 
+                : 'bg-white text-gray-600 hover:bg-yellow-50 border border-gray-200 hover:border-yellow-200 '
               }
             `}
           >
@@ -1029,10 +1075,10 @@ export function NotificationDropdown({
             variant="ghost"
             size="sm"
             className={`
-              px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-300 transform
+              px-2.5 py-1.5 !text-[11px] font-semibold rounded-lg whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-200
               ${filter === 'error' 
-                ? 'bg-gradient-to-r from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30 scale-105' 
-                : 'bg-white text-gray-600 hover:bg-red-50 border border-gray-200 hover:border-red-200 hover:scale-102'
+                ? 'bg-gradient-to-r from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30 ' 
+                : 'bg-white text-gray-600 hover:bg-red-50 border border-gray-200 hover:border-red-200 '
               }
             `}
           >
@@ -1042,7 +1088,11 @@ export function NotificationDropdown({
       </div>
 
       {/* Notifications List - Premium Scrollbar */}
-      <div className="flex-1 overflow-y-auto py-4 scrollbar-thin scrollbar-thumb-indigo-300 scrollbar-track-transparent hover:scrollbar-thumb-indigo-400">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto overscroll-contain py-4 scrollbar-thin scrollbar-thumb-indigo-300 scrollbar-track-transparent hover:scrollbar-thumb-indigo-400"
+      >
         {loading ? (
           <div className="p-4 space-y-3">
             {[1, 2, 3].map((i) => (
@@ -1093,6 +1143,25 @@ export function NotificationDropdown({
                 description={t('admin.notificationsFilteredOrGrouped')}
               />
             )}
+          </div>
+        )}
+        {/* Load more indicator — fixed height to prevent layout jumps */}
+        {hasMore && (
+          <div className="h-12 flex items-center justify-center">
+            {loadingMore && (
+              <div className="flex items-center gap-2 text-sm text-gray-500">
+                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Yüklənir...
+              </div>
+            )}
+          </div>
+        )}
+        {!hasMore && !loading && filteredNotifications.length > 0 && (
+          <div className="p-3 text-center text-xs text-gray-400">
+            Bütün bildirişlər yükləndi
           </div>
         )}
       </div>

@@ -41,6 +41,9 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [totalCount, setTotalCount] = useState(0);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const previousUnreadCountRef = useRef(0);
   const loadInFlightRef = useRef(false);
@@ -125,6 +128,21 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     return filterNotificationsByPermission(allNotifications);
   }, [allNotifications, filterNotificationsByPermission, permissionsLoading]);
 
+  // Compute permitted categories for the unread count API
+  const permittedCategories = useMemo((): string[] | undefined => {
+    if (isSuperAdmin || permissionsLoading) return undefined; // no filter for super admins
+    const categories = new Set<string>();
+    for (const [category, perms] of Object.entries(CATEGORY_PERMISSION_MAP)) {
+      if (perms.length === 0) {
+        // System notifications visible to all
+        categories.add(category);
+      } else if (hasAnyPermission(perms)) {
+        categories.add(category);
+      }
+    }
+    return categories.size > 0 ? Array.from(categories) : [];
+  }, [isSuperAdmin, permissionsLoading, hasAnyPermission]);
+
   // Helper function to check if a string is a translation key (starts with admin. or common.)
   const isTranslationKey = (str: string): boolean => {
     return str.startsWith('admin.') || str.startsWith('common.');
@@ -187,7 +205,8 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     });
 
     if (!notification.read) {
-      setUnreadCount(prev => prev + 1);
+      // Re-fetch accurate count from the server with category filtering
+      loadUnreadCount();
       setHasNewNotifications(true);
       playNotificationSound();
 
@@ -227,9 +246,10 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     });
   }, []);
 
-  // Handle unread count update from WebSocket
-  const handleUnreadCountUpdate = useCallback((count: number) => {
-    setUnreadCount(count);
+  // Handle unread count update from WebSocket — re-fetch with category filter
+  const handleUnreadCountUpdate = useCallback((_count: number) => {
+    // Ignore the unfiltered count from WebSocket; re-fetch with permission-filtered categories
+    loadUnreadCount();
   }, []);
 
   // Handle WebSocket errors
@@ -254,32 +274,6 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     onError: handleWebSocketError,
   });
 
-  // On mount: fetch only the unread count (lightweight)
-  useEffect(() => {
-    loadUnreadCount();
-  }, []);
-
-  // When WebSocket connects, sync the unread count
-  const hasSyncedOnConnectRef = useRef(false);
-  useEffect(() => {
-    if (!isConnected) {
-      hasSyncedOnConnectRef.current = false;
-      return;
-    }
-    if (hasSyncedOnConnectRef.current) return;
-    hasSyncedOnConnectRef.current = true;
-    loadUnreadCount();
-  }, [isConnected]);
-
-  // Play sound when new notifications arrive
-  useEffect(() => {
-    if (unreadCount > previousUnreadCountRef.current && !isOpen) {
-      setHasNewNotifications(true);
-      playNotificationSound();
-    }
-    previousUnreadCountRef.current = unreadCount;
-  }, [unreadCount, isOpen]);
-
   const playNotificationSound = () => {
     try {
       const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
@@ -302,38 +296,81 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     }
   };
 
-  const loadUnreadCount = async () => {
+  const permittedCategoriesRef = useRef(permittedCategories);
+  permittedCategoriesRef.current = permittedCategories;
+
+  const unreadCountInFlightRef = useRef(false);
+  const lastUnreadCountAtRef = useRef(0);
+  const loadUnreadCount = useCallback(async () => {
+    const now = Date.now();
+    if (unreadCountInFlightRef.current) return;
+    if (now - lastUnreadCountAtRef.current < 2000) return;
     try {
-      const count = await api.getUnreadNotificationCount();
+      unreadCountInFlightRef.current = true;
+      lastUnreadCountAtRef.current = now;
+      const count = await api.getUnreadNotificationCount(permittedCategoriesRef.current);
       setUnreadCount(count);
       previousUnreadCountRef.current = count;
     } catch (err) {
       console.debug('Could not fetch unread count:', err);
+    } finally {
+      unreadCountInFlightRef.current = false;
     }
-  };
+  }, []);
+
+  // Fetch unread count on mount and when permitted categories change (permissions finish loading)
+  const permittedCategoriesReadyRef = useRef(false);
+  useEffect(() => {
+    // Skip the very first render if permissions are still loading — wait for them
+    if (permissionsLoading && !permittedCategoriesReadyRef.current) return;
+    permittedCategoriesReadyRef.current = true;
+    loadUnreadCount();
+  }, [permissionsLoading, loadUnreadCount]);
+
+  // When WebSocket connects, sync the unread count
+  const hasSyncedOnConnectRef = useRef(false);
+  useEffect(() => {
+    if (!isConnected) {
+      hasSyncedOnConnectRef.current = false;
+      return;
+    }
+    if (hasSyncedOnConnectRef.current) return;
+    hasSyncedOnConnectRef.current = true;
+    loadUnreadCount();
+  }, [isConnected, loadUnreadCount]);
+
+  // Play sound when new notifications arrive
+  useEffect(() => {
+    if (unreadCount > previousUnreadCountRef.current && !isOpen) {
+      setHasNewNotifications(true);
+      playNotificationSound();
+    }
+    previousUnreadCountRef.current = unreadCount;
+  }, [unreadCount, isOpen]);
+
+  const NOTIFICATIONS_PAGE_SIZE = 50;
 
   const loadNotifications = async () => {
     const now = Date.now();
     if (loadInFlightRef.current) return;
-    if (now - lastLoadAtRef.current < 500) return;
+    if (now - lastLoadAtRef.current < 2000) return;
     try {
       loadInFlightRef.current = true;
       lastLoadAtRef.current = now;
       setLoading(true);
       setError(null);
 
-      const response = await api.getNotifications({ limit: 50 });
+      const response = await api.getNotifications({ limit: NOTIFICATIONS_PAGE_SIZE });
       const notifs = response?.notifications || [];
 
       if (Array.isArray(notifs)) {
         setAllNotifications(notifs);
-        const unread = notifs.filter((n: Notification) => !n.read).length;
-        setUnreadCount(unread);
-        previousUnreadCountRef.current = unread;
+        setTotalCount(response.total || notifs.length);
+        setHasMore(notifs.length >= NOTIFICATIONS_PAGE_SIZE && notifs.length < (response.total || 0));
       } else {
         setAllNotifications([]);
-        setUnreadCount(0);
-        previousUnreadCountRef.current = 0;
+        setTotalCount(0);
+        setHasMore(false);
       }
     } catch (err: any) {
       const message = getApiErrorMessage(err, t('errors.generic'));
@@ -344,14 +381,43 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         setError(null);
       }
       setAllNotifications([]);
-      setUnreadCount(0);
-      previousUnreadCountRef.current = 0;
+      setHasMore(false);
     } finally {
       hasLoadedNotificationsRef.current = true;
       loadInFlightRef.current = false;
       setLoading(false);
     }
   };
+
+  const loadMoreInFlightRef = useRef(false);
+  const loadMoreNotifications = useCallback(async () => {
+    if (loadMoreInFlightRef.current) return;
+    try {
+      loadMoreInFlightRef.current = true;
+      setLoadingMore(true);
+      const response = await api.getNotifications({
+        limit: NOTIFICATIONS_PAGE_SIZE,
+        offset: allNotifications.length,
+      });
+      const notifs = response?.notifications || [];
+      if (Array.isArray(notifs) && notifs.length > 0) {
+        setAllNotifications(prev => {
+          const existingIds = new Set(prev.map(n => n.id));
+          const newNotifs = notifs.filter((n: Notification) => !existingIds.has(n.id));
+          return [...prev, ...newNotifs];
+        });
+        setHasMore(notifs.length >= NOTIFICATIONS_PAGE_SIZE);
+      } else {
+        setHasMore(false);
+      }
+    } catch (err) {
+      console.error('Error loading more notifications:', err);
+    } finally {
+      setLoadingMore(false);
+      // Keep the in-flight guard active briefly so scroll events during DOM reflow don't retrigger
+      setTimeout(() => { loadMoreInFlightRef.current = false; }, 300);
+    }
+  }, [allNotifications.length]);
 
   const handleMarkAsRead = useCallback(
     async (id: string) => {
@@ -499,12 +565,16 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
           <NotificationDropdown
             notifications={notifications}
             unreadCount={unreadCount}
+            totalCount={totalCount}
             loading={loading}
             error={displayError}
             onMarkAsRead={handleMarkAsRead}
             onMarkAllAsRead={handleMarkAllAsRead}
             onClose={() => setIsOpen(false)}
             onRefresh={handleRefresh}
+            onLoadMore={loadMoreNotifications}
+            hasMore={hasMore}
+            loadingMore={loadingMore}
           />
         </ErrorBoundary>
       )}

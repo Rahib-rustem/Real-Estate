@@ -62,8 +62,14 @@ export class NotificationsAdminController {
 
   @Get('unread-count')
   @ApiOperation({ summary: 'Get unread notification count' })
-  async getUnreadCount(@CurrentUser() user: AdminUser) {
-    const count = await this.notificationService.getUnreadCount(user.id);
+  async getUnreadCount(
+    @CurrentUser() user: AdminUser,
+    @Query('categories') categories?: string,
+  ) {
+    const categoryList = categories
+      ? categories.split(',').map(c => c.trim()).filter(Boolean)
+      : undefined;
+    const count = await this.notificationService.getUnreadCount(user.id, categoryList);
     return { count };
   }
 

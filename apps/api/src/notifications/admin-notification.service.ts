@@ -148,7 +148,7 @@ export class AdminNotificationService {
   /**
    * Get unread count for a specific admin user
    */
-  async getUnreadCount(adminUserId?: string): Promise<number> {
+  async getUnreadCount(adminUserId?: string, categories?: string[]): Promise<number> {
     try {
       const queryBuilder = this.notificationRepository.createQueryBuilder('notification');
 
@@ -162,6 +162,10 @@ export class AdminNotificationService {
       }
 
       queryBuilder.andWhere('notification.read = false');
+
+      if (categories && categories.length > 0) {
+        queryBuilder.andWhere('notification.category IN (:...categories)', { categories });
+      }
 
       return await queryBuilder.getCount();
     } catch (error: unknown) {
