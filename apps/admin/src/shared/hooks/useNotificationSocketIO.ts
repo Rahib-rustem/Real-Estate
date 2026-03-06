@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import type { Notification } from '../components/NotificationDropdown';
 import * as api from '../../lib/api';
+import { getAuthToken } from '../utils/authToken';
 
 export interface UseNotificationSocketIOOptions {
   enabled?: boolean;
@@ -68,46 +69,6 @@ export function useNotificationSocketIO({
     };
   }, [onNotification, onNotificationRead, onNotificationDeleted, onUnreadCountUpdate, onError, onOpen, onClose]);
 
-  // Get auth token - check multiple possible storage locations
-  const getAuthToken = useCallback(() => {
-    if (typeof window !== 'undefined') {
-      // Try authToken first (most common)
-      const authToken = localStorage.getItem('authToken');
-      if (authToken) {
-        return authToken;
-      }
-      
-      // Try auth object
-      const authStr = localStorage.getItem('auth');
-      if (authStr) {
-        try {
-          const auth = JSON.parse(authStr);
-          const token = auth.accessToken || auth.token;
-          if (token) {
-            return token;
-          }
-        } catch {
-          // Ignore parse errors
-        }
-      }
-      
-      // Try user object
-      const userStr = localStorage.getItem('user');
-      if (userStr) {
-        try {
-          const user = JSON.parse(userStr);
-          const token = user.token || user.accessToken || user.access_token;
-          if (token) {
-            return token;
-          }
-        } catch {
-          // Ignore parse errors
-        }
-      }
-    }
-    return null;
-  }, []);
-
   // Track current token to detect changes
   const [currentToken, setCurrentToken] = useState<string | null>(null);
   const tokenRef = useRef<string | null>(null);
@@ -167,7 +128,7 @@ export function useNotificationSocketIO({
       window.removeEventListener('authTokenChanged', handleCustomStorageChange);
       clearInterval(interval);
     };
-  }, [getAuthToken]);
+  }, []);
 
   // Track if we're already connecting to prevent loops
   const isConnectingRef = useRef(false);
@@ -396,7 +357,7 @@ export function useNotificationSocketIO({
       setIsConnected(false);
       setIsConnecting(false);
     };
-  }, [enabled, currentToken, getAuthToken]);
+  }, [enabled, currentToken]);
 
   const markAsRead = useCallback(
     (notificationId: string) => {

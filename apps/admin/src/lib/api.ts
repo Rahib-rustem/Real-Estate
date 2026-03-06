@@ -39,7 +39,7 @@ export async function getNotifications(options?: {
   const url = `/admin/notifications${queryString ? `?${queryString}` : ''}`;
   const response = await cachedGet<{ notifications: Notification[]; total: number }>(url, undefined, {
     requestGroup: '/admin/notifications',
-    ttlMs: 10000,
+    ttlMs: 5000,
   });
   // API returns { notifications: [...], total: ... }
   return {

@@ -41,6 +41,11 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => {
+    try { return localStorage.getItem('notificationMuted') === 'true'; } catch { return false; }
+  });
+  const isMutedRef = useRef(isMuted);
+  isMutedRef.current = isMuted;
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [totalCount, setTotalCount] = useState(0);
@@ -208,7 +213,9 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       // Re-fetch accurate count from the server with category filtering
       loadUnreadCount();
       setHasNewNotifications(true);
-      playNotificationSound();
+      if (!isMutedRef.current) {
+        playNotificationSound();
+      }
 
       // Show browser notification if permission granted
       if ('Notification' in window && Notification.permission === 'granted') {
@@ -343,7 +350,9 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   useEffect(() => {
     if (unreadCount > previousUnreadCountRef.current && !isOpen) {
       setHasNewNotifications(true);
-      playNotificationSound();
+      if (!isMutedRef.current) {
+        playNotificationSound();
+      }
     }
     previousUnreadCountRef.current = unreadCount;
   }, [unreadCount, isOpen]);
@@ -493,6 +502,14 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     }
   }, [isConnected, reconnect]);
 
+  const handleToggleMute = useCallback(() => {
+    setIsMuted(prev => {
+      const next = !prev;
+      try { localStorage.setItem('notificationMuted', String(next)); } catch { /* noop */ }
+      return next;
+    });
+  }, []);
+
   // Only show API errors, not WebSocket errors (WebSocket is optional, falls back to polling)
   const displayError = error || null;
   const connectionStatusLabel = isConnected
@@ -575,6 +592,8 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
             onLoadMore={loadMoreNotifications}
             hasMore={hasMore}
             loadingMore={loadingMore}
+            isMuted={isMuted}
+            onToggleMute={handleToggleMute}
           />
         </ErrorBoundary>
       )}

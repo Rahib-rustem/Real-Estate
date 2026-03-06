@@ -35,6 +35,104 @@ export class AdminNotificationService {
   ) {}
 
   /**
+   * Fetch listing with relations and enrich metadata with owner, image, price, location, etc.
+   */
+  private async enrichListingMetadata(
+    listingId: string,
+    baseMetadata: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    try {
+      const listing = await this.listingsRepository.findOne({
+        where: { id: listingId },
+        relations: ['owner', 'media', 'address'],
+      });
+
+      if (!listing) return baseMetadata;
+
+      const metadata = { ...baseMetadata };
+
+      // Owner info
+      const owner = listing.owner;
+      if (owner) {
+        const profileData =
+          (owner as { profileData?: { firstName?: string; lastName?: string; avatarUrl?: string } })
+            .profileData || {};
+        metadata.ownerId = owner.id;
+        metadata.ownerName =
+          profileData.firstName && profileData.lastName
+            ? `${profileData.firstName} ${profileData.lastName}`
+            : profileData.firstName ||
+              profileData.lastName ||
+              owner.mobileNumber ||
+              'Naməlum istifadəçi';
+        metadata.ownerAvatar = profileData.avatarUrl || null;
+      }
+
+      // Listing image — prefer primary, then first image, then first media
+      if (listing.media && listing.media.length > 0) {
+        const firstImage =
+          listing.media.find(
+            (m: { type?: string; isPrimary?: boolean }) => m.type === 'image' && m.isPrimary,
+          ) ||
+          listing.media.find((m: { type?: string }) => m.type === 'image') ||
+          listing.media[0];
+
+        if (firstImage) {
+          if (firstImage.id) {
+            metadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
+          } else if (firstImage.thumbUrl) {
+            metadata.listingImage = firstImage.thumbUrl.startsWith('http')
+              ? firstImage.thumbUrl
+              : `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}/thumb`;
+          } else if (firstImage.url) {
+            if (
+              firstImage.url.includes('/api/v1/media/') ||
+              firstImage.url.includes('/api/media/')
+            ) {
+              metadata.listingImage = firstImage.url;
+            } else {
+              metadata.listingImage = firstImage.url;
+            }
+          }
+        }
+      }
+
+      // Price
+      if (listing.price) {
+        metadata.listingPrice = listing.price;
+      }
+
+      // Location
+      if (listing.address) {
+        const addressParts = [];
+        if (listing.address.city) addressParts.push(listing.address.city);
+        if (listing.address.district) addressParts.push(listing.address.district);
+        if (listing.address.street) addressParts.push(listing.address.street);
+        metadata.listingLocation = addressParts.join(', ') || null;
+      }
+
+      // Property details
+      if (listing.propertyCategory) {
+        metadata.propertyType = listing.propertyCategory;
+      }
+      if (listing.propertyDetails?.roomCount) {
+        metadata.rooms = listing.propertyDetails.roomCount;
+      }
+      if (listing.propertyDetails?.area) {
+        metadata.area = listing.propertyDetails.area;
+      }
+
+      return metadata;
+    } catch (error: unknown) {
+      this.logger.warn(
+        `⚠️ Could not fetch rich metadata for listing ${listingId}:`,
+        getErrorMessage(error),
+      );
+      return baseMetadata;
+    }
+  }
+
+  /**
    * Create a new admin notification
    */
   async createNotification(dto: CreateAdminNotificationDto): Promise<AdminNotification> {
@@ -284,115 +382,20 @@ export class AdminNotificationService {
     listingTitle: string,
     ownerId: string,
   ): Promise<AdminNotification> {
-    // Fetch rich metadata for the notification
-    let richMetadata: Record<string, unknown> = {
+    const richMetadata = await this.enrichListingMetadata(listingId, {
       listingId,
       ownerId,
       action: 'listing.created',
       priority: 'normal',
-    };
+    });
 
-    try {
-      // Fetch listing details for rich metadata
-      const listing = await this.listingsRepository.findOne({
-        where: { id: listingId },
-        relations: ['owner', 'media', 'address'],
-      });
-
-      if (listing) {
-        // Get owner information
-        const owner = listing.owner;
-        if (owner) {
-          const profileData =
-            (
-              owner as {
-                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
-              }
-            ).profileData || {};
-          richMetadata.ownerName =
-            profileData.firstName && profileData.lastName
-              ? `${profileData.firstName} ${profileData.lastName}`
-              : profileData.firstName ||
-                profileData.lastName ||
-                owner.mobileNumber ||
-                'Naməlum istifadəçi';
-          richMetadata.ownerAvatar = profileData.avatarUrl || null;
-        }
-
-        // Get listing image (first media item) - convert to API proxy URL
-        if (listing.media && listing.media.length > 0) {
-          const firstImage =
-            listing.media.find(
-              (m: { type?: string; isPrimary?: boolean }) => m.type === 'image' && m.isPrimary,
-            ) ||
-            listing.media.find((m: { type?: string }) => m.type === 'image') ||
-            listing.media[0];
-
-          if (firstImage) {
-            // Always use API proxy URL format for images (same as listings.service.ts)
-            if (firstImage.id) {
-              richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
-            } else if (firstImage.thumbUrl) {
-              // Use thumbnail if available
-              richMetadata.listingImage = firstImage.thumbUrl.startsWith('http')
-                ? firstImage.thumbUrl
-                : `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}/thumb`;
-            } else if (firstImage.url) {
-              // Fallback: if URL is already a proxy URL, use it; otherwise try to construct it
-              if (
-                firstImage.url.includes('/api/v1/media/') ||
-                firstImage.url.includes('/api/media/')
-              ) {
-                richMetadata.listingImage = firstImage.url;
-              } else {
-                // Try to extract media ID from URL or use the raw URL
-                richMetadata.listingImage = firstImage.url;
-              }
-            }
-          }
-        }
-
-        // Get listing price
-        if (listing.price) {
-          richMetadata.listingPrice = listing.price;
-        }
-
-        // Get listing location
-        if (listing.address) {
-          const addressParts = [];
-          if (listing.address.city) addressParts.push(listing.address.city);
-          if (listing.address.district) addressParts.push(listing.address.district);
-          if (listing.address.street) addressParts.push(listing.address.street);
-          richMetadata.listingLocation = addressParts.join(', ') || null;
-        }
-
-        // Get property details
-        if (listing.propertyCategory) {
-          richMetadata.propertyType = listing.propertyCategory;
-        }
-        if (listing.propertyDetails?.roomCount) {
-          richMetadata.rooms = listing.propertyDetails.roomCount;
-        }
-        if (listing.propertyDetails?.area) {
-          richMetadata.area = listing.propertyDetails.area;
-        }
-      }
-    } catch (error: unknown) {
-      this.logger.warn(
-        `⚠️ Could not fetch rich metadata for listing ${listingId}:`,
-        getErrorMessage(error),
-      );
-      // Continue with basic metadata if fetch fails
-    }
-
-    // Build message with owner name if available
     const ownerName = richMetadata.ownerName || 'İstifadəçi';
     const message = richMetadata.ownerName
       ? `${ownerName} yeni elan yaratdı: "${listingTitle}"`
       : `"${listingTitle}" adlı elan moderator təsdiqinə göndərildi`;
 
     const notification = await this.createNotification({
-      adminUserId: null, // Explicitly set to null for all admins
+      adminUserId: null,
       type: 'info',
       category: 'listing',
       title: 'Yeni elan göndərildi',
@@ -408,77 +411,11 @@ export class AdminNotificationService {
    * Create notification for listing approval
    */
   async notifyListingApproved(listingId: string, listingTitle: string): Promise<AdminNotification> {
-    // Fetch rich metadata similar to new listing
-    let richMetadata: Record<string, unknown> = {
+    const richMetadata = await this.enrichListingMetadata(listingId, {
       listingId,
       action: 'listing.approved',
       priority: 'normal',
-    };
-
-    try {
-      const listing = await this.listingsRepository.findOne({
-        where: { id: listingId },
-        relations: ['owner', 'media', 'address'],
-      });
-
-      if (listing) {
-        const owner = listing.owner;
-        if (owner) {
-          const profileData =
-            (
-              owner as {
-                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
-              }
-            ).profileData || {};
-          richMetadata.ownerId = owner.id;
-          richMetadata.ownerName =
-            profileData.firstName && profileData.lastName
-              ? `${profileData.firstName} ${profileData.lastName}`
-              : profileData.firstName ||
-                profileData.lastName ||
-                owner.mobileNumber ||
-                'Naməlum istifadəçi';
-          richMetadata.ownerAvatar = profileData.avatarUrl || null;
-        }
-
-        if (listing.media && listing.media.length > 0) {
-          const firstImage =
-            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
-          if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
-          } else if (firstImage?.url) {
-            richMetadata.listingImage = firstImage.url;
-          }
-        }
-
-        if (listing.price) {
-          richMetadata.listingPrice = listing.price;
-        }
-
-        if (listing.address) {
-          const addressParts = [];
-          if (listing.address.city) addressParts.push(listing.address.city);
-          if (listing.address.district) addressParts.push(listing.address.district);
-          if (listing.address.street) addressParts.push(listing.address.street);
-          richMetadata.listingLocation = addressParts.join(', ') || null;
-        }
-
-        if (listing.propertyCategory) {
-          richMetadata.propertyType = listing.propertyCategory;
-        }
-        if (listing.propertyDetails?.roomCount) {
-          richMetadata.rooms = listing.propertyDetails.roomCount;
-        }
-        if (listing.propertyDetails?.area) {
-          richMetadata.area = listing.propertyDetails.area;
-        }
-      }
-    } catch (error: unknown) {
-      this.logger.warn(
-        `⚠️ Could not fetch rich metadata for approved listing ${listingId}:`,
-        getErrorMessage(error),
-      );
-    }
+    });
 
     return this.createNotification({
       type: 'success',
@@ -498,78 +435,12 @@ export class AdminNotificationService {
     listingTitle: string,
     reason: string,
   ): Promise<AdminNotification> {
-    // Fetch rich metadata similar to new listing
-    let richMetadata: Record<string, unknown> = {
+    const richMetadata = await this.enrichListingMetadata(listingId, {
       listingId,
       action: 'listing.rejected',
       rejectionReason: reason,
       priority: 'normal',
-    };
-
-    try {
-      const listing = await this.listingsRepository.findOne({
-        where: { id: listingId },
-        relations: ['owner', 'media', 'address'],
-      });
-
-      if (listing) {
-        const owner = listing.owner;
-        if (owner) {
-          const profileData =
-            (
-              owner as {
-                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
-              }
-            ).profileData || {};
-          richMetadata.ownerId = owner.id;
-          richMetadata.ownerName =
-            profileData.firstName && profileData.lastName
-              ? `${profileData.firstName} ${profileData.lastName}`
-              : profileData.firstName ||
-                profileData.lastName ||
-                owner.mobileNumber ||
-                'Naməlum istifadəçi';
-          richMetadata.ownerAvatar = profileData.avatarUrl || null;
-        }
-
-        if (listing.media && listing.media.length > 0) {
-          const firstImage =
-            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
-          if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
-          } else if (firstImage?.url) {
-            richMetadata.listingImage = firstImage.url;
-          }
-        }
-
-        if (listing.price) {
-          richMetadata.listingPrice = listing.price;
-        }
-
-        if (listing.address) {
-          const addressParts = [];
-          if (listing.address.city) addressParts.push(listing.address.city);
-          if (listing.address.district) addressParts.push(listing.address.district);
-          if (listing.address.street) addressParts.push(listing.address.street);
-          richMetadata.listingLocation = addressParts.join(', ') || null;
-        }
-
-        if (listing.propertyCategory) {
-          richMetadata.propertyType = listing.propertyCategory;
-        }
-        if (listing.propertyDetails?.roomCount) {
-          richMetadata.rooms = listing.propertyDetails.roomCount;
-        }
-        if (listing.propertyDetails?.area) {
-          richMetadata.area = listing.propertyDetails.area;
-        }
-      }
-    } catch (error: unknown) {
-      this.logger.warn(
-        `⚠️ Could not fetch rich metadata for rejected listing ${listingId}:`,
-        getErrorMessage(error),
-      );
-    }
+    });
 
     return this.createNotification({
       type: 'warning',
@@ -602,66 +473,11 @@ export class AdminNotificationService {
    * Create notification for listing expiration
    */
   async notifyListingExpired(listingId: string, listingTitle: string): Promise<AdminNotification> {
-    let richMetadata: Record<string, unknown> = {
+    const richMetadata = await this.enrichListingMetadata(listingId, {
       listingId,
       action: 'listing.expired',
       priority: 'normal',
-    };
-
-    try {
-      const listing = await this.listingsRepository.findOne({
-        where: { id: listingId },
-        relations: ['owner', 'media', 'address'],
-      });
-
-      if (listing) {
-        const owner = listing.owner;
-        if (owner) {
-          const profileData =
-            (
-              owner as {
-                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
-              }
-            ).profileData || {};
-          richMetadata.ownerId = owner.id;
-          richMetadata.ownerName =
-            profileData.firstName && profileData.lastName
-              ? `${profileData.firstName} ${profileData.lastName}`
-              : profileData.firstName ||
-                profileData.lastName ||
-                owner.mobileNumber ||
-                'Naməlum istifadəçi';
-          richMetadata.ownerAvatar = profileData.avatarUrl || null;
-        }
-
-        if (listing.media && listing.media.length > 0) {
-          const firstImage =
-            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
-          if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
-          } else if (firstImage?.url) {
-            richMetadata.listingImage = firstImage.url;
-          }
-        }
-
-        if (listing.price) {
-          richMetadata.listingPrice = listing.price;
-        }
-
-        if (listing.address) {
-          const addressParts = [];
-          if (listing.address.city) addressParts.push(listing.address.city);
-          if (listing.address.district) addressParts.push(listing.address.district);
-          if (listing.address.street) addressParts.push(listing.address.street);
-          richMetadata.listingLocation = addressParts.join(', ') || null;
-        }
-      }
-    } catch (error: unknown) {
-      this.logger.warn(
-        `⚠️ Could not fetch rich metadata for expired listing ${listingId}:`,
-        getErrorMessage(error),
-      );
-    }
+    });
 
     return this.createNotification({
       type: 'warning',
@@ -681,67 +497,12 @@ export class AdminNotificationService {
     listingTitle: string,
     requiresApproval: boolean,
   ): Promise<AdminNotification> {
-    let richMetadata: Record<string, unknown> = {
+    const richMetadata = await this.enrichListingMetadata(listingId, {
       listingId,
       action: 'listing.renewed',
       requiresApproval,
       priority: 'normal',
-    };
-
-    try {
-      const listing = await this.listingsRepository.findOne({
-        where: { id: listingId },
-        relations: ['owner', 'media', 'address'],
-      });
-
-      if (listing) {
-        const owner = listing.owner;
-        if (owner) {
-          const profileData =
-            (
-              owner as {
-                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
-              }
-            ).profileData || {};
-          richMetadata.ownerId = owner.id;
-          richMetadata.ownerName =
-            profileData.firstName && profileData.lastName
-              ? `${profileData.firstName} ${profileData.lastName}`
-              : profileData.firstName ||
-                profileData.lastName ||
-                owner.mobileNumber ||
-                'Naməlum istifadəçi';
-          richMetadata.ownerAvatar = profileData.avatarUrl || null;
-        }
-
-        if (listing.media && listing.media.length > 0) {
-          const firstImage =
-            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
-          if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
-          } else if (firstImage?.url) {
-            richMetadata.listingImage = firstImage.url;
-          }
-        }
-
-        if (listing.price) {
-          richMetadata.listingPrice = listing.price;
-        }
-
-        if (listing.address) {
-          const addressParts = [];
-          if (listing.address.city) addressParts.push(listing.address.city);
-          if (listing.address.district) addressParts.push(listing.address.district);
-          if (listing.address.street) addressParts.push(listing.address.street);
-          richMetadata.listingLocation = addressParts.join(', ') || null;
-        }
-      }
-    } catch (error: unknown) {
-      this.logger.warn(
-        `⚠️ Could not fetch rich metadata for renewed listing ${listingId}:`,
-        getErrorMessage(error),
-      );
-    }
+    });
 
     return this.createNotification({
       type: requiresApproval ? 'warning' : 'success',
@@ -761,66 +522,12 @@ export class AdminNotificationService {
     listingTitle: string,
     ownerId: string,
   ): Promise<AdminNotification> {
-    let richMetadata: Record<string, unknown> = {
+    const richMetadata = await this.enrichListingMetadata(listingId, {
       listingId,
       action: 'listing.edited',
       ownerId,
       priority: 'normal',
-    };
-
-    try {
-      const listing = await this.listingsRepository.findOne({
-        where: { id: listingId },
-        relations: ['owner', 'media', 'address'],
-      });
-
-      if (listing) {
-        const owner = listing.owner;
-        if (owner) {
-          const profileData =
-            (
-              owner as {
-                profileData?: { firstName?: string; lastName?: string; avatarUrl?: string };
-              }
-            ).profileData || {};
-          richMetadata.ownerName =
-            profileData.firstName && profileData.lastName
-              ? `${profileData.firstName} ${profileData.lastName}`
-              : profileData.firstName ||
-                profileData.lastName ||
-                owner.mobileNumber ||
-                'Naməlum istifadəçi';
-          richMetadata.ownerAvatar = profileData.avatarUrl || null;
-        }
-
-        if (listing.media && listing.media.length > 0) {
-          const firstImage =
-            listing.media.find((m: { type?: string }) => m.type === 'image') || listing.media[0];
-          if (firstImage?.id) {
-            richMetadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
-          } else if (firstImage?.url) {
-            richMetadata.listingImage = firstImage.url;
-          }
-        }
-
-        if (listing.price) {
-          richMetadata.listingPrice = listing.price;
-        }
-
-        if (listing.address) {
-          const addressParts = [];
-          if (listing.address.city) addressParts.push(listing.address.city);
-          if (listing.address.district) addressParts.push(listing.address.district);
-          if (listing.address.street) addressParts.push(listing.address.street);
-          richMetadata.listingLocation = addressParts.join(', ') || null;
-        }
-      }
-    } catch (error: unknown) {
-      this.logger.warn(
-        `⚠️ Could not fetch rich metadata for edited listing ${listingId}:`,
-        getErrorMessage(error),
-      );
-    }
+    });
 
     return this.createNotification({
       type: 'warning',
