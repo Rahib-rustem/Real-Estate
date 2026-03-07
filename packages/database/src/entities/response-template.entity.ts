@@ -41,7 +41,7 @@ export class ResponseTemplate {
   @Column({ name: 'usage_count', type: 'int', default: 0 })
   usageCount: number;
 
-  @Column({ type: 'boolean', default: true })
+  @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
 
   @CreateDateColumn({ name: 'created_at' })

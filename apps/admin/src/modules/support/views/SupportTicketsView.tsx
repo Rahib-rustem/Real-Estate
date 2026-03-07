@@ -1,25 +1,36 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   getAllTickets,
   assignTicket,
   updateTicketStatus,
+  updateTicketPriority,
   addTicketMessage,
   getTicketMessages,
   getAllTicketCategories,
   getTicketStatistics,
+  getAllResponseTemplates,
+  useResponseTemplate as trackTemplateUsage,
+  markTicketMessagesAsRead,
   SupportTicket,
   TicketMessage,
   TicketCategory,
   TicketStatistics,
+  ResponseTemplate,
 } from '../../../lib/api';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, SkeletonCard, Input, Tabs, CheckIcon } from '../../../shared/components';
+import { StatCard } from '../../promotions/components/StatCard';
+import { CategoriesTab } from '../components/CategoriesTab';
+import { TemplatesTab } from '../components/TemplatesTab';
+
+const TICKETS_PER_PAGE = 20;
+const AUTO_REFRESH_INTERVAL = 30000; // 30 seconds
 
 export function SupportTicketsView() {
   const { t } = useI18n();
-  const [activeTab, setActiveTab] = useState<'tickets' | 'statistics'>('tickets');
+  const [activeTab, setActiveTab] = useState<'tickets' | 'categories' | 'templates' | 'statistics'>('tickets');
   const { showToast } = useToast();
 
   // Tickets
@@ -28,11 +39,19 @@ export function SupportTicketsView() {
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [loadingTickets, setLoadingTickets] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalTickets, setTotalTickets] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
 
   // Categories & Stats
   const [categories, setCategories] = useState<TicketCategory[]>([]);
@@ -41,128 +60,228 @@ export function SupportTicketsView() {
   // Message input
   const [messageText, setMessageText] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [isInternalNote, setIsInternalNote] = useState(false);
 
+  // Response templates for quick-insert
+  const [responseTemplates, setResponseTemplates] = useState<ResponseTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+
+  // Auto-refresh
+  const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const selectedTicketRef = useRef<SupportTicket | null>(null);
+  selectedTicketRef.current = selectedTicket;
+
+  // Debounce search input
   useEffect(() => {
-    loadCategories();
-    loadStatistics();
-    loadTickets();
-  }, [statusFilter, priorityFilter, categoryFilter]);
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
-  const loadCategories = async () => {
-    try {
-      const data = await getAllTicketCategories();
-      setCategories(data);
-    } catch (error: any) {
-      const message = getApiErrorMessage(error, t('errors.generic'));
-      if (message) {
-        showToast(message, 'error');
-      }
-    }
-  };
+  const buildFilters = useCallback((page: number) => {
+    const filters: any = { page, limit: TICKETS_PER_PAGE };
+    if (statusFilter) filters.status = statusFilter;
+    if (priorityFilter) filters.priority = priorityFilter;
+    if (categoryFilter) filters.categoryId = categoryFilter;
+    if (debouncedSearch.trim()) filters.search = debouncedSearch.trim();
+    return filters;
+  }, [statusFilter, priorityFilter, categoryFilter, debouncedSearch]);
 
-  const loadStatistics = async () => {
-    try {
-      const data = await getTicketStatistics();
-      setStatistics(data);
-    } catch (error: any) {
-      const message = getApiErrorMessage(error, t('errors.generic'));
-      if (message) {
-        showToast(message, 'error');
-      }
-    }
-  };
-
-  const loadTickets = async () => {
+  const loadTickets = useCallback(async (page: number = 1) => {
     setLoadingTickets(true);
     try {
-      const filters: any = { page: 1, limit: 50 };
-      if (statusFilter) filters.status = statusFilter;
-      if (priorityFilter) filters.priority = priorityFilter;
-      if (categoryFilter) filters.categoryId = categoryFilter;
-
-      const result = await getAllTickets(filters);
+      const result = await getAllTickets(buildFilters(page));
       setTickets(result.data || []);
+      setTotalTickets(result.total || 0);
+      setTotalPages(result.totalPages || 1);
+      setCurrentPage(page);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadTickets'));
-      if (message) {
-        showToast(message, 'error');
-      }
+      if (message) showToast(message, 'error');
     } finally {
       setLoadingTickets(false);
     }
-  };
+  }, [buildFilters, t, showToast]);
 
-  const loadTicketMessages = async (ticketId: string) => {
+  const loadTicketsSilent = useCallback(async () => {
+    try {
+      const result = await getAllTickets(buildFilters(currentPage));
+      setTickets(result.data || []);
+      setTotalTickets(result.total || 0);
+      setTotalPages(result.totalPages || 1);
+    } catch {
+      // Silent — don't interrupt user with auto-refresh errors
+    }
+  }, [buildFilters, currentPage]);
+
+  // Initial data load
+  useEffect(() => {
+    const loadInitialData = async () => {
+      try {
+        const [cats, stats] = await Promise.all([
+          getAllTicketCategories(),
+          getTicketStatistics(),
+        ]);
+        setCategories(cats);
+        setStatistics(stats);
+      } catch (error: any) {
+        const message = getApiErrorMessage(error, t('errors.generic'));
+        if (message) showToast(message, 'error');
+      }
+      try {
+        const templates = await getAllResponseTemplates();
+        setResponseTemplates(templates);
+      } catch {
+        // Templates are optional
+      }
+    };
+    loadInitialData();
+  }, [t, showToast]);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+    loadTickets(1);
+  }, [loadTickets]);
+
+  const loadTicketMessages = useCallback(async (ticketId: string) => {
     setLoadingMessages(true);
     try {
       const data = await getTicketMessages(ticketId, true);
       setMessages(data);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadMessages'));
-      if (message) {
-        showToast(message, 'error');
-      }
+      if (message) showToast(message, 'error');
     } finally {
       setLoadingMessages(false);
+    }
+  }, [t, showToast]);
+
+  const loadTicketMessagesSilent = useCallback(async (ticketId: string) => {
+    try {
+      const data = await getTicketMessages(ticketId, true);
+      setMessages(data);
+    } catch {
+      // Silent
+    }
+  }, []);
+
+  // Auto-refresh tickets & messages
+  useEffect(() => {
+    if (activeTab !== 'tickets') return;
+    refreshIntervalRef.current = setInterval(() => {
+      loadTicketsSilent();
+      if (selectedTicketRef.current) {
+        loadTicketMessagesSilent(selectedTicketRef.current.id);
+      }
+    }, AUTO_REFRESH_INTERVAL);
+    return () => {
+      if (refreshIntervalRef.current) {
+        clearInterval(refreshIntervalRef.current);
+        refreshIntervalRef.current = null;
+      }
+    };
+  }, [activeTab, loadTicketsSilent, loadTicketMessagesSilent]);
+
+  const handleLoadMore = async () => {
+    if (currentPage >= totalPages) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = currentPage + 1;
+      const result = await getAllTickets(buildFilters(nextPage));
+      setTickets((prev) => [...prev, ...(result.data || [])]);
+      setCurrentPage(nextPage);
+      setTotalTickets(result.total || 0);
+      setTotalPages(result.totalPages || 1);
+    } catch (error: any) {
+      const message = getApiErrorMessage(error, t('admin.failedToLoadTickets'));
+      if (message) showToast(message, 'error');
+    } finally {
+      setLoadingMore(false);
     }
   };
 
   const handleSelectTicket = async (ticket: SupportTicket) => {
     setSelectedTicket(ticket);
     await loadTicketMessages(ticket.id);
+    try {
+      await markTicketMessagesAsRead(ticket.id);
+    } catch {
+      // Non-critical
+    }
   };
 
   const handleAssignToMe = async () => {
     if (!selectedTicket) return;
-
     try {
       const updated = await assignTicket(selectedTicket.id);
       setSelectedTicket(updated);
-      showToast('Ticket assigned to you', 'success');
-      loadTickets();
+      showToast(t('admin.ticketAssigned'), 'success');
+      loadTickets(currentPage);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToAssignTicket'));
-      if (message) {
-        showToast(message, 'error');
-      }
+      if (message) showToast(message, 'error');
     }
   };
 
   const handleUpdateStatus = async (status: string) => {
     if (!selectedTicket) return;
-
     try {
       const updated = await updateTicketStatus(selectedTicket.id, status);
       setSelectedTicket(updated);
-      showToast('Ticket status updated', 'success');
-      loadTickets();
+      showToast(t('admin.ticketStatusUpdated'), 'success');
+      loadTickets(currentPage);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToUpdateStatus'));
-      if (message) {
-        showToast(message, 'error');
-      }
+      if (message) showToast(message, 'error');
+    }
+  };
+
+  const handleUpdatePriority = async (priority: string) => {
+    if (!selectedTicket) return;
+    try {
+      const updated = await updateTicketPriority(selectedTicket.id, priority);
+      setSelectedTicket(updated);
+      showToast(t('admin.priorityUpdated'), 'success');
+      loadTickets(currentPage);
+    } catch (error: any) {
+      const message = getApiErrorMessage(error, t('errors.generic'));
+      if (message) showToast(message, 'error');
     }
   };
 
   const handleSendMessage = async () => {
     if (!selectedTicket || !messageText.trim()) return;
-
     setSendingMessage(true);
     try {
       await addTicketMessage(selectedTicket.id, {
         message: messageText,
-        isInternal: false,
+        isInternal: isInternalNote,
       });
       setMessageText('');
-      showToast('Message sent', 'success');
+      setIsInternalNote(false);
+      showToast(t('admin.messageSent'), 'success');
       await loadTicketMessages(selectedTicket.id);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToSendMessage'));
-      if (message) {
-        showToast(message, 'error');
-      }
+      if (message) showToast(message, 'error');
     } finally {
       setSendingMessage(false);
+    }
+  };
+
+  const handleTemplateInsert = async (templateId: string) => {
+    if (!templateId) return;
+    const template = responseTemplates.find((t) => t.id === templateId);
+    if (template) {
+      setMessageText((prev) => (prev ? prev + '\n' + template.content : template.content));
+      setSelectedTemplateId('');
+      try {
+        await trackTemplateUsage(templateId);
+      } catch {
+        // Non-critical
+      }
     }
   };
 
@@ -197,6 +316,10 @@ export function SupportTicketsView() {
     });
   };
 
+  const hasUnreadMessages = (ticket: SupportTicket): boolean => {
+    return !!(ticket as any).unreadCount && (ticket as any).unreadCount > 0;
+  };
+
   return (
     <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
@@ -208,10 +331,12 @@ export function SupportTicketsView() {
       <Tabs
         tabs={[
           { id: 'tickets', label: t('admin.tickets') },
-          { id: 'statistics', label: t('admin.statisticsTab') },
+          { id: 'categories', label: t('admin.categoriesTab') },
+          { id: 'templates', label: t('admin.templatesTab') },
+          { id: 'statistics', label: t('admin.statistics') },
         ]}
         activeTab={activeTab}
-        onChange={(tabId) => setActiveTab(tabId as 'tickets' | 'statistics')}
+        onChange={(tabId) => setActiveTab(tabId as 'tickets' | 'categories' | 'templates' | 'statistics')}
       />
 
       {activeTab === 'tickets' && (
@@ -219,10 +344,22 @@ export function SupportTicketsView() {
           {/* Tickets List */}
           <Card className="lg:col-span-1 flex flex-col overflow-hidden">
             <CardHeader className="flex-shrink-0">
-              <CardTitle>{t('admin.filters')}</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle>{t('admin.filters')}</CardTitle>
+                {totalTickets > 0 && (
+                  <span className="text-sm text-gray-500">
+                    {tickets.length} / {totalTickets}
+                  </span>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="flex-shrink-0 relative z-10">
               <div className="space-y-3">
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t('admin.searchTickets')}
+                />
                 <Select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -259,13 +396,12 @@ export function SupportTicketsView() {
                 />
               </div>
             </CardContent>
-            <div className="overflow-y-auto max-h-[600px] border-t border-gray-200 flex-1 relative z-0">
-
+            <div className="overflow-y-auto flex-1 border-t border-gray-200 relative z-0" style={{ maxHeight: 'calc(100vh - 420px)' }}>
               {loadingTickets ? (
-                <div className="p-8">
-                  <Skeleton variant="text" width="100%" height={16} className="mb-2" />
-                  <Skeleton variant="text" width="100%" height={16} className="mb-2" />
-                  <Skeleton variant="text" width="100%" height={16} />
+                <div className="p-4 space-y-3">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Skeleton key={i} variant="text" width="100%" height={80} />
+                  ))}
                 </div>
               ) : tickets.length > 0 ? (
                 <div className="space-y-2 p-2">
@@ -280,11 +416,20 @@ export function SupportTicketsView() {
                       <Card
                         padding="md"
                         className={`transition-all border relative z-0 ${
-                          selectedTicket?.id === ticket.id ? 'border-indigo-200 bg-indigo-50' : 'border-gray-100'
+                          selectedTicket?.id === ticket.id
+                            ? 'border-indigo-200 bg-indigo-50'
+                            : hasUnreadMessages(ticket)
+                            ? 'border-blue-200 bg-blue-50/30'
+                            : 'border-gray-100'
                         }`}
                       >
                         <div className="flex items-start justify-between mb-2">
-                          <span className="text-sm font-medium text-gray-900">#{ticket.ticketNumber}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-gray-900">#{ticket.ticketNumber}</span>
+                            {hasUnreadMessages(ticket) && (
+                              <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
+                            )}
+                          </div>
                           <Badge variant={getPriorityBadgeVariant(ticket.priority)} size="sm">
                             {ticket.priority}
                           </Badge>
@@ -300,10 +445,32 @@ export function SupportTicketsView() {
                             </Badge>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">{formatDate(ticket.createdAt)}</p>
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs text-gray-500">{formatDate(ticket.createdAt)}</p>
+                          {ticket.customer && (
+                            <p className="text-xs text-gray-400 truncate max-w-[120px]">
+                              {ticket.customer.profileData?.firstName || ticket.customer.mobileNumber}
+                            </p>
+                          )}
+                        </div>
                       </Card>
                     </Button>
                   ))}
+
+                  {/* Load More */}
+                  {currentPage < totalPages && (
+                    <div className="py-3 text-center">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleLoadMore}
+                        isLoading={loadingMore}
+                        disabled={loadingMore}
+                      >
+                        {t('admin.showingResults')} {tickets.length} / {totalTickets}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="p-8">
@@ -323,24 +490,27 @@ export function SupportTicketsView() {
           {/* Ticket Detail */}
           <Card className="lg:col-span-2">
             {selectedTicket ? (
-              <div className="flex flex-col h-[700px]">
+              <div className="flex flex-col" style={{ height: 'calc(100vh - 240px)' }}>
                 {/* Header */}
-                <CardHeader className="border-b border-gray-200">
+                <CardHeader className="border-b border-gray-200 flex-shrink-0">
                   <div className="flex items-start justify-between mb-4">
-                    <div>
-                      <CardTitle className="mb-2">{selectedTicket.subject}</CardTitle>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1 mr-4">
+                      <CardTitle className="mb-2 truncate">{selectedTicket.subject}</CardTitle>
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm text-gray-500">#{selectedTicket.ticketNumber}</span>
-                        <span className="text-gray-300">•</span>
+                        <span className="text-gray-300">|</span>
                         <Badge variant={getStatusBadgeVariant(selectedTicket.status)} size="sm">
                           {selectedTicket.status.replace('_', ' ')}
                         </Badge>
                         <Badge variant={getPriorityBadgeVariant(selectedTicket.priority)} size="sm">
                           {selectedTicket.priority}
                         </Badge>
+                        {selectedTicket.isSlaBreached && (
+                          <Badge variant="error" size="sm">{t('admin.slaBreached')}</Badge>
+                        )}
                       </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 flex-shrink-0 flex-wrap">
                       {!selectedTicket.assignedToId && (
                         <Button
                           variant="primary"
@@ -363,9 +533,20 @@ export function SupportTicketsView() {
                         ]}
                         className="w-40"
                       />
+                      <Select
+                        value={selectedTicket.priority}
+                        onChange={(e) => handleUpdatePriority(e.target.value)}
+                        options={[
+                          { value: 'LOW', label: t('admin.low') },
+                          { value: 'MEDIUM', label: t('admin.medium') },
+                          { value: 'HIGH', label: t('admin.high') },
+                          { value: 'URGENT', label: t('admin.urgent') },
+                        ]}
+                        className="w-32"
+                      />
                     </div>
                   </div>
-                  <div className="text-sm text-gray-600">
+                  <div className="text-sm text-gray-600 flex flex-wrap gap-x-4 gap-y-1">
                     <p>{t('admin.created')}: {formatDate(selectedTicket.createdAt)}</p>
                     {selectedTicket.assignedTo && (
                       <p>
@@ -373,23 +554,46 @@ export function SupportTicketsView() {
                         {selectedTicket.assignedTo.profileData?.firstName || selectedTicket.assignedTo.mobileNumber}
                       </p>
                     )}
+                    {selectedTicket.category && (
+                      <p>{t('admin.categoriesTab')}: {selectedTicket.category.name}</p>
+                    )}
                   </div>
+                  {/* Customer Info */}
+                  {selectedTicket.customer && (
+                    <div className="mt-3 p-2.5 bg-gray-50 rounded-lg flex items-center gap-4">
+                      <div className="w-8 h-8 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0">
+                        {(selectedTicket.customer.profileData?.firstName?.[0] || '?').toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-gray-900 truncate">
+                          {selectedTicket.customer.profileData?.firstName}{' '}
+                          {selectedTicket.customer.profileData?.lastName}
+                        </p>
+                        {selectedTicket.customer.mobileNumber && (
+                          <p className="text-xs text-gray-500">{selectedTicket.customer.mobileNumber}</p>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </CardHeader>
 
                 {/* Messages */}
-                <CardContent className="flex-1 overflow-y-auto">
+                <CardContent className="flex-1 overflow-y-auto min-h-0">
                   {loadingMessages ? (
-                    <div className="flex justify-center py-8">
-                      <Skeleton variant="text" width="100%" height={20} className="mb-2" />
-                      <Skeleton variant="text" width="100%" height={16} />
+                    <div className="space-y-4 py-4">
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        <Skeleton key={i} variant="text" width="100%" height={60} />
+                      ))}
                     </div>
-                  ) : (
+                  ) : messages.length > 0 ? (
                     <div className="space-y-4">
                       {messages.map((msg) => (
                         <Card
                           key={msg.id}
                           className={`${
-                            msg.senderType === 'ADMIN'
+                            msg.isInternal
+                              ? 'bg-yellow-50 border-yellow-200'
+                              : msg.senderType === 'ADMIN'
                               ? 'bg-indigo-50 ml-8'
                               : msg.senderType === 'CUSTOMER'
                               ? 'bg-gray-50 mr-8'
@@ -398,24 +602,51 @@ export function SupportTicketsView() {
                           padding="md"
                         >
                           <div className="flex items-center justify-between mb-2">
-                            <span className="font-medium text-sm">
-                              {msg.senderType === 'ADMIN'
-                                ? msg.adminSender?.profileData?.firstName || t('admin.admin')
-                                : msg.senderType === 'CUSTOMER'
-                                ? msg.customerSender?.profileData?.firstName || t('admin.customer')
-                                : t('admin.system')}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-sm">
+                                {msg.senderType === 'ADMIN'
+                                  ? msg.adminSender?.profileData?.firstName || t('admin.admin')
+                                  : msg.senderType === 'CUSTOMER'
+                                  ? msg.customerSender?.profileData?.firstName || t('admin.customer')
+                                  : t('admin.system')}
+                              </span>
+                              {msg.isInternal && (
+                                <Badge variant="warning" size="sm">
+                                  {t('admin.internalNote')}
+                                </Badge>
+                              )}
+                            </div>
                             <span className="text-xs text-gray-500">{formatDate(msg.createdAt)}</span>
                           </div>
                           <p className="text-gray-700 text-sm whitespace-pre-wrap">{msg.message}</p>
                         </Card>
                       ))}
                     </div>
+                  ) : (
+                    <div className="py-8 text-center text-sm text-gray-400">
+                      {t('admin.noTicketsFound')}
+                    </div>
                   )}
                 </CardContent>
 
                 {/* Reply Input */}
-                <div className="p-4 border-t border-gray-200">
+                <div className="p-4 border-t border-gray-200 flex-shrink-0">
+                  {/* Template Quick-Insert */}
+                  {responseTemplates.length > 0 && (
+                    <div className="mb-3">
+                      <Select
+                        value={selectedTemplateId}
+                        onChange={(e) => handleTemplateInsert(e.target.value)}
+                        options={[
+                          { value: '', label: t('admin.selectTemplate') },
+                          ...responseTemplates.map((tmpl) => ({
+                            value: tmpl.id,
+                            label: tmpl.name,
+                          })),
+                        ]}
+                      />
+                    </div>
+                  )}
                   <div className="flex gap-2">
                     <div className="flex-1">
                       <Input
@@ -425,6 +656,18 @@ export function SupportTicketsView() {
                         placeholder={t('admin.typeYourReply')}
                         rows={3}
                       />
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id="internalNote"
+                          checked={isInternalNote}
+                          onChange={(e) => setIsInternalNote(e.target.checked)}
+                          className="h-4 w-4 text-yellow-600 rounded border-gray-300"
+                        />
+                        <label htmlFor="internalNote" className="text-sm text-gray-600">
+                          {t('admin.internalNote')}
+                        </label>
+                      </div>
                     </div>
                     <Button
                       variant="primary"
@@ -440,7 +683,7 @@ export function SupportTicketsView() {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center h-[700px]">
+              <div className="flex items-center justify-center" style={{ height: 'calc(100vh - 240px)' }}>
                 <EmptyState
                   title={t('admin.selectTicketToView')}
                   description={t('admin.selectTicketToViewDescription')}
@@ -451,47 +694,63 @@ export function SupportTicketsView() {
         </div>
       )}
 
+      {activeTab === 'categories' && <CategoriesTab />}
+
+      {activeTab === 'templates' && <TemplatesTab />}
+
       {activeTab === 'statistics' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {statistics ? (
             <>
-              <Card padding="md">
-                <div className="text-sm text-gray-600 mb-1">{t('admin.totalTickets')}</div>
-                <div className="text-3xl font-bold text-gray-900">{statistics.total}</div>
-              </Card>
-              <Card padding="md">
-                <div className="text-sm text-gray-600 mb-1">{t('admin.open')}</div>
-                <div className="text-3xl font-bold text-indigo-600">{statistics.open}</div>
-              </Card>
-              <Card padding="md">
-                <div className="text-sm text-gray-600 mb-1">{t('admin.inProgress')}</div>
-                <div className="text-3xl font-bold text-yellow-600">{statistics.inProgress}</div>
-              </Card>
-              <Card padding="md">
-                <div className="text-sm text-gray-600 mb-1">{t('admin.resolved')}</div>
-                <div className="text-3xl font-bold text-green-600">{statistics.resolved}</div>
-              </Card>
-              <Card padding="md">
-                <div className="text-sm text-gray-600 mb-1">{t('admin.slaBreached')}</div>
-                <div className="text-3xl font-bold text-red-600">{statistics.slaBreached}</div>
-              </Card>
-              <Card padding="md">
-                <div className="text-sm text-gray-600 mb-1">{t('admin.unassigned')}</div>
-                <div className="text-3xl font-bold text-purple-600">{statistics.unassigned}</div>
-              </Card>
-              <Card padding="md" className="md:col-span-2">
-                <div className="text-sm text-gray-600 mb-1">{t('admin.avgResponseTimeHours')}</div>
-                <div className="text-3xl font-bold text-gray-900">
-                  {statistics.avgResponseTimeHours.toFixed(1)} {t('admin.hours')}
-                </div>
-              </Card>
+              <StatCard
+                title={t('admin.totalTickets')}
+                value={statistics.total.toString()}
+                icon="📊"
+                color="blue"
+              />
+              <StatCard
+                title={t('admin.open')}
+                value={statistics.open.toString()}
+                icon="📬"
+                color="blue"
+              />
+              <StatCard
+                title={t('admin.inProgress')}
+                value={statistics.inProgress.toString()}
+                icon="⏳"
+                color="yellow"
+              />
+              <StatCard
+                title={t('admin.resolved')}
+                value={statistics.resolved.toString()}
+                icon="✅"
+                color="green"
+              />
+              <StatCard
+                title={t('admin.slaBreached')}
+                value={statistics.slaBreached.toString()}
+                icon="🚨"
+                color="purple"
+              />
+              <StatCard
+                title={t('admin.unassigned')}
+                value={statistics.unassigned.toString()}
+                icon="👤"
+                color="yellow"
+              />
+              <StatCard
+                title={t('admin.avgResponseTimeHours')}
+                value={`${(statistics.avgResponseTimeHours ?? 0).toFixed(1)} ${t('admin.hours')}`}
+                icon="⏱️"
+                color="blue"
+              />
             </>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <>
               {Array.from({ length: 7 }).map((_, i) => (
                 <SkeletonCard key={i} />
               ))}
-            </div>
+            </>
           )}
         </div>
       )}
