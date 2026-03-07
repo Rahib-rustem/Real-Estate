@@ -275,7 +275,7 @@ export function PackagesView() {
         label: 'Qiymət',
         render: (_, pkg) => (
           <div className="font-semibold text-green-600">
-            {Number(pkg.price).toFixed(2)} AZN
+            {(Number(pkg.price) || 0).toFixed(2)} AZN
           </div>
         ),
       },
@@ -287,7 +287,7 @@ export function PackagesView() {
       {
         key: 'serviceBalance',
         label: 'Xidmət balansı',
-        render: (_, pkg) => `${Number(pkg.serviceBalance).toFixed(2)} AZN`,
+        render: (_, pkg) => `${(Number(pkg.serviceBalance) || 0).toFixed(2)} AZN`,
       },
       {
         key: 'listingBalance',

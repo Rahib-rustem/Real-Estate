@@ -440,7 +440,7 @@ export function ModerationQueueView() {
 
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-2xl font-bold text-indigo-600">
-                    ₼{listing.price.toLocaleString()}
+                    ₼{(listing.price ?? 0).toLocaleString()}
                   </p>
                   <Badge variant="gray" size="sm">
                     {getCategoryLabel(listing)}

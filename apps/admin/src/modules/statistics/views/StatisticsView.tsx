@@ -384,7 +384,7 @@ export function StatisticsView() {
           <Link to="/transactions" className="block">
             <Card hover className="p-4">
               <p className="text-sm font-medium text-gray-600">{t('admin.transactions')}</p>
-              <p className="text-2xl font-bold text-emerald-600 mt-1">{Math.round(statistics.transactions.totalRevenue).toLocaleString()} AZN</p>
+              <p className="text-2xl font-bold text-emerald-600 mt-1">{Math.round(statistics.transactions.totalRevenue ?? 0).toLocaleString()} AZN</p>
               <p className="text-xs text-gray-500 mt-1">{t('admin.statisticsPage.totalRevenue') || 'Ümumi gəlir'}</p>
             </Card>
           </Link>
@@ -940,8 +940,8 @@ function ComparisonView({ advancedStats, advancedStatsLoading, dateRange, t }: {
                 <div className="pt-4 border-t">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold">{t('admin.statisticsPage.change')}</span>
-                    <span className={`text-lg font-bold ${advancedStats.listings.comparison.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {advancedStats.listings.comparison.change >= 0 ? '+' : ''}{advancedStats.listings.comparison.change} ({advancedStats.listings.comparison.changePercent >= 0 ? '+' : ''}{advancedStats.listings.comparison.changePercent.toFixed(1)}%)
+                    <span className={`text-lg font-bold ${(advancedStats.listings.comparison.change ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {(advancedStats.listings.comparison.change ?? 0) >= 0 ? '+' : ''}{advancedStats.listings.comparison.change ?? 0} ({(advancedStats.listings.comparison.changePercent ?? 0) >= 0 ? '+' : ''}{(advancedStats.listings.comparison.changePercent ?? 0).toFixed(1)}%)
                     </span>
                   </div>
                 </div>
@@ -966,8 +966,8 @@ function ComparisonView({ advancedStats, advancedStatsLoading, dateRange, t }: {
                 <div className="pt-4 border-t">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold">{t('admin.statisticsPage.change')}</span>
-                    <span className={`text-lg font-bold ${advancedStats.users.comparison.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {advancedStats.users.comparison.change >= 0 ? '+' : ''}{advancedStats.users.comparison.change} ({advancedStats.users.comparison.changePercent >= 0 ? '+' : ''}{advancedStats.users.comparison.changePercent.toFixed(1)}%)
+                    <span className={`text-lg font-bold ${(advancedStats.users.comparison.change ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {(advancedStats.users.comparison.change ?? 0) >= 0 ? '+' : ''}{advancedStats.users.comparison.change ?? 0} ({(advancedStats.users.comparison.changePercent ?? 0) >= 0 ? '+' : ''}{(advancedStats.users.comparison.changePercent ?? 0).toFixed(1)}%)
                     </span>
                   </div>
                 </div>
@@ -983,17 +983,17 @@ function ComparisonView({ advancedStats, advancedStatsLoading, dateRange, t }: {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-gray-600">{t('admin.statisticsPage.current')}</span>
-                  <span className="text-lg font-bold text-indigo-600">{advancedStats.financial.comparison.current.toFixed(2)} AZN</span>
+                  <span className="text-lg font-bold text-indigo-600">{(advancedStats.financial.comparison.current ?? 0).toFixed(2)} AZN</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-gray-600">{t('admin.statisticsPage.previous')}</span>
-                  <span className="text-lg font-bold text-gray-600">{advancedStats.financial.comparison.previous.toFixed(2)} AZN</span>
+                  <span className="text-lg font-bold text-gray-600">{(advancedStats.financial.comparison.previous ?? 0).toFixed(2)} AZN</span>
                 </div>
                 <div className="pt-4 border-t">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold">{t('admin.statisticsPage.change')}</span>
-                    <span className={`text-lg font-bold ${advancedStats.financial.comparison.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {advancedStats.financial.comparison.change >= 0 ? '+' : ''}{advancedStats.financial.comparison.change.toFixed(2)} AZN ({advancedStats.financial.comparison.changePercent >= 0 ? '+' : ''}{advancedStats.financial.comparison.changePercent.toFixed(1)}%)
+                    <span className={`text-lg font-bold ${(advancedStats.financial.comparison.change ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {(advancedStats.financial.comparison.change ?? 0) >= 0 ? '+' : ''}{(advancedStats.financial.comparison.change ?? 0).toFixed(2)} AZN ({(advancedStats.financial.comparison.changePercent ?? 0) >= 0 ? '+' : ''}{(advancedStats.financial.comparison.changePercent ?? 0).toFixed(1)}%)
                     </span>
                   </div>
                 </div>

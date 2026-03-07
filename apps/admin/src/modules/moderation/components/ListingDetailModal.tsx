@@ -298,7 +298,7 @@ export function ListingDetailModal({
               </div>
             </div>
             <div className="text-right flex-shrink-0">
-              <p className="text-2xl font-bold text-indigo-600">₼{listing.price.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-indigo-600">₼{(listing.price ?? 0).toLocaleString()}</p>
               <p className="text-sm text-gray-500">{listing.listingType === 'sale' ? 'Satış' : 'Kirayə'}</p>
             </div>
           </div>

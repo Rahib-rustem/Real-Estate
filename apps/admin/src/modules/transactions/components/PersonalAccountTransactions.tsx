@@ -135,10 +135,10 @@ export function PersonalAccountTransactions() {
     <div className="space-y-4">
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatCard title="Ümumi Artırmalar" value={`${stats.totalTopUps.toFixed(2)} AZN`} icon="➕" color="green" />
-          <StatCard title="Ümumi Xərclər" value={`${stats.totalPurchases.toFixed(2)} AZN`} icon="💳" color="blue" />
-          <StatCard title="Ümumi Geri Qaytarmalar" value={`${stats.totalRefunds.toFixed(2)} AZN`} icon="↩️" color="purple" />
-          <StatCard title="Gözləyən" value={stats.pendingTransactions.toString()} icon="⏳" color="yellow" />
+          <StatCard title="Ümumi Artırmalar" value={`${(stats.totalTopUps ?? 0).toFixed(2)} AZN`} icon="➕" color="green" />
+          <StatCard title="Ümumi Xərclər" value={`${(stats.totalPurchases ?? 0).toFixed(2)} AZN`} icon="💳" color="blue" />
+          <StatCard title="Ümumi Geri Qaytarmalar" value={`${(stats.totalRefunds ?? 0).toFixed(2)} AZN`} icon="↩️" color="purple" />
+          <StatCard title="Gözləyən" value={(stats.pendingTransactions ?? 0).toString()} icon="⏳" color="yellow" />
         </div>
       )}
 

@@ -75,25 +75,25 @@ export function TransactionsAnalytics() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatCard
           title={t('admin.totalRevenue')}
-          value={`${analytics.totalRevenue.toFixed(2)} AZN`}
+          value={`${(analytics.totalRevenue ?? 0).toFixed(2)} AZN`}
           icon="💰"
           color="blue"
         />
         <StatCard
           title={t('admin.netRevenue')}
-          value={`${analytics.netRevenue.toFixed(2)} AZN`}
+          value={`${(analytics.netRevenue ?? 0).toFixed(2)} AZN`}
           icon="📊"
           color="green"
         />
         <StatCard
           title={t('admin.totalTransactions')}
-          value={analytics.totalTransactions.toString()}
+          value={(analytics.totalTransactions ?? 0).toString()}
           icon="📝"
           color="purple"
         />
         <StatCard
           title={t('admin.avgTransaction')}
-          value={`${analytics.averageTransactionValue.toFixed(2)} AZN`}
+          value={`${(analytics.averageTransactionValue ?? 0).toFixed(2)} AZN`}
           icon="💳"
           color="yellow"
         />

@@ -196,19 +196,19 @@ export function PromotionAnalyticsTab() {
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <StatCard
           title={t('admin.totalPromotions')}
-          value={analytics.totalPromotions.toString()}
+          value={(analytics.totalPromotions ?? 0).toString()}
           icon="📊"
           color="blue"
         />
         <StatCard
           title={t('admin.activeNow')}
-          value={analytics.activePromotions.toString()}
+          value={(analytics.activePromotions ?? 0).toString()}
           icon="✅"
           color="green"
         />
         <StatCard
           title={t('admin.totalRevenue')}
-          value={`${analytics.totalRevenue.toFixed(2)} AZN`}
+          value={`${(analytics.totalRevenue ?? 0).toFixed(2)} AZN`}
           icon="💰"
           color="purple"
         />
@@ -308,11 +308,11 @@ export function PromotionAnalyticsTab() {
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Performans Xülasəsi</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="p-4 bg-green-50 rounded-lg">
-            <div className="text-2xl font-bold text-green-600">{analytics.activePromotions}</div>
+            <div className="text-2xl font-bold text-green-600">{analytics.activePromotions ?? 0}</div>
             <div className="text-sm text-green-800">Aktiv promosiyalar</div>
           </div>
           <div className="p-4 bg-gray-50 rounded-lg">
-            <div className="text-2xl font-bold text-gray-600">{analytics.expiredPromotions}</div>
+            <div className="text-2xl font-bold text-gray-600">{analytics.expiredPromotions ?? 0}</div>
             <div className="text-sm text-gray-600">Bitmiş promosiyalar</div>
           </div>
           <div className="p-4 bg-blue-50 rounded-lg">
@@ -321,8 +321,8 @@ export function PromotionAnalyticsTab() {
           </div>
           <div className="p-4 bg-purple-50 rounded-lg">
             <div className="text-2xl font-bold text-purple-600">
-              {analytics.totalPromotions > 0
-                ? (analytics.totalRevenue / analytics.totalPromotions).toFixed(2)
+              {(analytics.totalPromotions ?? 0) > 0
+                ? ((analytics.totalRevenue ?? 0) / analytics.totalPromotions).toFixed(2)
                 : '0.00'} AZN
             </div>
             <div className="text-sm text-purple-800">Orta gəlir/promosiya</div>
