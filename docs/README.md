@@ -95,6 +95,10 @@ realestate/
 - [API_INSTALLATION_GUIDE.md](./API_INSTALLATION_GUIDE.md) - Setup instructions for local development
 - [EMAIL_SETUP_GUIDE.md](./EMAIL_SETUP_GUIDE.md) - Email provider configuration
 
+### Operations & Services
+
+- **[Paid Services](./PAID_SERVICES.md)** - External services audit: pricing, hardcoded vs dynamic, recommendations
+
 ### API Documentation
 
 - [Authentication](./api/AUTH.md) - OTP-based auth, JWT, guards, rate limiting

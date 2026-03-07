@@ -78,6 +78,8 @@ import { TrialsAdminController } from './controllers/trials-admin.controller';
 import { TrialsAdminService } from './services/trials-admin.service';
 import { BackgroundMusicAdminController } from './controllers/background-music-admin.controller';
 import { BackgroundMusicAdminService } from './services/background-music-admin.service';
+import { PaidServicesAdminController } from './controllers/paid-services-admin.controller';
+import { PaidServicesAdminService } from './services/paid-services-admin.service';
 
 @Module({
   imports: [
@@ -146,6 +148,7 @@ import { BackgroundMusicAdminService } from './services/background-music-admin.s
     BalanceAdminController,
     TrialsAdminController,
     BackgroundMusicAdminController,
+    PaidServicesAdminController,
   ],
   providers: [
     AdminService,
@@ -161,6 +164,7 @@ import { BackgroundMusicAdminService } from './services/background-music-admin.s
     PaymentsAdminService,
     TrialsAdminService,
     BackgroundMusicAdminService,
+    PaidServicesAdminService,
     AdminGuard,
     PermissionGuard,
   ],
