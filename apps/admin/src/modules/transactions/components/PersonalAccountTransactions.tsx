@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
-  getAdminPersonalAccountTransactions,
-  getAdminPersonalAccountStats,
+  useGetAdminPersonalAccountTransactionsQuery,
+  useGetAdminPersonalAccountStatsQuery,
   type PersonalAccountTransaction,
-} from '@/lib/api';
+} from '@/api/transactionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Badge, Card, DataTable, Select, Input, type Column } from '@/shared/components';
@@ -13,50 +13,24 @@ import { formatAzDateOnly, normalizeAmount } from './utils';
 
 export function PersonalAccountTransactions() {
   const { t } = useI18n();
-  const [transactions, setTransactions] = useState<PersonalAccountTransaction[]>([]);
-  const [stats, setStats] = useState<{
-    totalTopUps: number;
-    totalPurchases: number;
-    totalRefunds: number;
-    pendingTransactions: number;
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState({
     userId: '',
     type: '',
     status: '',
   });
 
-  useEffect(() => {
-    fetchData();
-  }, [page, pageSize, filters.userId, filters.type, filters.status]);
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const [transactionsResponse, statsResponse] = await Promise.all([
-        getAdminPersonalAccountTransactions({
-          page,
-          limit: pageSize,
-          userId: filters.userId || undefined,
-          type: (filters.type || undefined) as any,
-          status: (filters.status || undefined) as any,
-        }),
-        getAdminPersonalAccountStats(),
-      ]);
-      setTransactions(transactionsResponse.data);
-      setTotal(transactionsResponse.total);
-      setStats(statsResponse);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: transactionsData, isLoading: loading, error: queryError, refetch } = useGetAdminPersonalAccountTransactionsQuery({
+    page,
+    limit: pageSize,
+    userId: filters.userId || undefined,
+    type: (filters.type || undefined) as 'top_up' | 'purchase' | 'refund' | undefined,
+    status: (filters.status || undefined) as 'pending' | 'completed' | 'failed' | 'cancelled' | undefined,
+  });
+  const { data: stats } = useGetAdminPersonalAccountStatsQuery();
+  const transactions = transactionsData?.data ?? [];
+  const total = transactionsData?.total ?? 0;
+  const error = queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null;
 
   const columns: Column<PersonalAccountTransaction>[] = useMemo(() => [
     {
@@ -181,7 +155,7 @@ export function PersonalAccountTransactions() {
         data={transactions}
         loading={loading}
         error={error}
-        onRetry={fetchData}
+        onRetry={refetch}
         enableSavedViews={true}
         viewStorageKey="admin-personal-account-transactions"
         showLastUpdated={true}

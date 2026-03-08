@@ -1,18 +1,19 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
-  getResidentialComplexes,
-  createResidentialComplex,
-  updateResidentialComplex,
-  deleteResidentialComplex,
-  updateComplexStatus,
-  getUnlinkedApplications,
-  linkApplicationToEntity,
-  setEntityStatus,
-  CreateResidentialComplexDto,
-  UpdateResidentialComplexDto,
-  ResidentialComplex,
-  BusinessApplication,
-} from '@/lib/api';
+  useGetResidentialComplexesQuery,
+  useCreateResidentialComplexMutation,
+  useUpdateResidentialComplexMutation,
+  useDeleteResidentialComplexMutation,
+  useUpdateComplexStatusMutation,
+  type CreateResidentialComplexDto,
+  type UpdateResidentialComplexDto,
+  type ResidentialComplex,
+} from '@/api/residentialApi';
+import {
+  useGetUnlinkedApplicationsQuery,
+  useLinkApplicationToEntityMutation,
+  useSetEntityStatusMutation,
+} from '@/api/businessApplicationsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -25,54 +26,41 @@ import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 export function ResidentialComplexesView() {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const [complexes, setComplexes] = useState<ResidentialComplex[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingComplex, setEditingComplex] = useState<ResidentialComplex | null>(null);
   const [includeInactive, setIncludeInactive] = useState(true);
   const deleteModal = useConfirmModal();
   const [deletingComplexId, setDeletingComplexId] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadComplexes();
-  }, [includeInactive]);
+  const { data: complexes = [], isLoading: loading, refetch: refetchComplexes } = useGetResidentialComplexesQuery({
+    includeInactive,
+  });
+  const [createResidentialComplex] = useCreateResidentialComplexMutation();
+  const [updateResidentialComplex] = useUpdateResidentialComplexMutation();
+  const [deleteResidentialComplex] = useDeleteResidentialComplexMutation();
+  const [updateComplexStatus] = useUpdateComplexStatusMutation();
 
-  async function loadComplexes() {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await getResidentialComplexes(includeInactive);
-      setComplexes(data);
-    } catch (err: any) {
-      const message = getApiErrorMessage(err, t('errors.generic'));
-      if (message) {
-        setError(message);
-        showToast(message, 'error');
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
+  const loadComplexes = () => refetchComplexes();
 
   async function handleCreate(data: CreateResidentialComplexDto | UpdateResidentialComplexDto) {
     try {
-      await createResidentialComplex(data as CreateResidentialComplexDto);
+      await createResidentialComplex(data as CreateResidentialComplexDto).unwrap();
       setShowCreateModal(false);
       showToast(t('success.created'), 'success');
-      await loadComplexes();
-    } catch (err: any) {
+      loadComplexes();
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
   async function handleUpdate(id: string, data: UpdateResidentialComplexDto) {
     try {
-      await updateResidentialComplex(id, data);
+      await updateResidentialComplex({ id, data }).unwrap();
       setEditingComplex(null);
       showToast(t('success.updated'), 'success');
-      await loadComplexes();
-    } catch (err: any) {
+      loadComplexes();
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
@@ -85,22 +73,22 @@ export function ResidentialComplexesView() {
   async function confirmDelete() {
     if (!deletingComplexId) return;
     try {
-      await deleteResidentialComplex(deletingComplexId);
+      await deleteResidentialComplex(deletingComplexId).unwrap();
       showToast(t('success.deleted'), 'success');
       deleteModal.close();
       setDeletingComplexId(null);
-      await loadComplexes();
-    } catch (err: any) {
+      loadComplexes();
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
   async function handleStatusChange(id: string, status: string) {
     try {
-      await updateComplexStatus(id, status);
+      await updateComplexStatus({ id, status }).unwrap();
       showToast(t('success.updated'), 'success');
-      await loadComplexes();
-    } catch (err: any) {
+      loadComplexes();
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
@@ -319,10 +307,7 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
   const { showToast } = useToast();
   const entityStatus = (complex as any)?.entityStatus || 'active';
   const hasOwner = !!(complex as any)?.ownerId;
-  const [unlinkedApplications, setUnlinkedApplications] = useState<BusinessApplication[]>([]);
   const [selectedApplicationId, setSelectedApplicationId] = useState<string>('');
-  const [linkingApplication, setLinkingApplication] = useState(false);
-  const [sendingToOwner, setSendingToOwner] = useState(false);
   const [collapsedPlans, setCollapsedPlans] = useState<Set<number>>(new Set());
 
   // Keep plan rows collapsed by default when modal opens (edit or create)
@@ -357,57 +342,42 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     });
   };
 
-  // Load unlinked applications for linking (only when editing)
-  useEffect(() => {
-    if (!complex?.id) return;
-    const controller = new AbortController();
-    let cancelled = false;
-    (async () => {
-      try {
-        const apps = await getUnlinkedApplications(controller.signal);
-        if (!cancelled) {
-          setUnlinkedApplications(apps.filter(app => app.serviceType === 'residential_complex'));
-        }
-      } catch (err: any) {
-        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED' && !cancelled) {
-          console.error('Error loading unlinked applications:', err);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [complex?.id]);
+  const { data: unlinkedApps = [], refetch: refetchUnlinked } = useGetUnlinkedApplicationsQuery(undefined, {
+    skip: !complex?.id,
+  });
+  const unlinkedApplications = unlinkedApps.filter((app) => app.serviceType === 'residential_complex');
+
+  const [linkApplicationToEntity, { isLoading: linkingApplication }] = useLinkApplicationToEntityMutation();
+  const [setEntityStatus, { isLoading: sendingToOwner }] = useSetEntityStatusMutation();
 
   async function handleLinkApplication() {
     if (!complex?.id || !selectedApplicationId) return;
 
     try {
-      setLinkingApplication(true);
-      await linkApplicationToEntity(selectedApplicationId, complex.id);
+      await linkApplicationToEntity({
+        applicationId: selectedApplicationId,
+        entityId: complex.id,
+      }).unwrap();
       showToast(t('admin.applicationLinkedSuccess'), 'success');
       setSelectedApplicationId('');
-      const apps = await getUnlinkedApplications();
-      setUnlinkedApplications(apps.filter(app => app.serviceType === 'residential_complex'));
-    } catch (err: any) {
-      showToast(err.message || t('admin.applicationLinkFailed'), 'error');
-    } finally {
-      setLinkingApplication(false);
+      refetchUnlinked();
+    } catch (err: unknown) {
+      showToast((err as Error)?.message || t('admin.applicationLinkFailed'), 'error');
     }
   }
 
   async function handleSendToOwner() {
     if (!complex?.id) return;
     try {
-      setSendingToOwner(true);
-      await setEntityStatus('residential_complex', complex.id, 'pending_review');
+      await setEntityStatus({
+        entityType: 'residential_complex',
+        entityId: complex.id,
+        status: 'pending_review',
+      }).unwrap();
       showToast(t('admin.sentToOwnerSuccess'), 'success');
       onClose();
-    } catch (err: any) {
-      showToast(err.message || t('admin.statusUpdateFailed'), 'error');
-    } finally {
-      setSendingToOwner(false);
+    } catch (err: unknown) {
+      showToast((err as Error)?.message || t('admin.statusUpdateFailed'), 'error');
     }
   }
 

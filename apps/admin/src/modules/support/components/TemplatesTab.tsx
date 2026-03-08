@@ -1,13 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
-  getAllResponseTemplates,
-  createResponseTemplate,
-  updateResponseTemplate,
-  deleteResponseTemplate,
-  getAllTicketCategories,
-  ResponseTemplate,
-  TicketCategory,
-} from '@/lib/api';
+  useGetAllResponseTemplatesQuery,
+  useCreateResponseTemplateMutation,
+  useUpdateResponseTemplateMutation,
+  useDeleteResponseTemplateMutation,
+  useGetAllTicketCategoriesQuery,
+  type ResponseTemplate,
+} from '@/api/supportApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -30,10 +29,13 @@ export function TemplatesTab() {
   const { t } = useI18n();
   const { showToast } = useToast();
 
-  const [templates, setTemplates] = useState<ResponseTemplate[]>([]);
-  const [categories, setCategories] = useState<TicketCategory[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const { data: templates = [], isLoading: loading, refetch: refetchTemplates } = useGetAllResponseTemplatesQuery();
+  const { data: categories = [] } = useGetAllTicketCategoriesQuery();
+  const [createResponseTemplate, { isLoading: creating }] = useCreateResponseTemplateMutation();
+  const [updateResponseTemplate, { isLoading: updating }] = useUpdateResponseTemplateMutation();
+  const [deleteResponseTemplate, { isLoading: deleting }] = useDeleteResponseTemplateMutation();
+
+  const saving = creating || updating;
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -44,34 +46,6 @@ export function TemplatesTab() {
 
   // Delete confirm
   const [deleteTarget, setDeleteTarget] = useState<ResponseTemplate | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  useEffect(() => {
-    loadTemplates();
-    loadCategories();
-  }, []);
-
-  const loadTemplates = async () => {
-    setLoading(true);
-    try {
-      const data = await getAllResponseTemplates();
-      setTemplates(data);
-    } catch (error: any) {
-      const message = getApiErrorMessage(error, t('errors.generic'));
-      if (message) showToast(message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadCategories = async () => {
-    try {
-      const data = await getAllTicketCategories();
-      setCategories(data);
-    } catch {
-      // Categories are optional for template form
-    }
-  };
 
   const openAddModal = () => {
     setEditingTemplate(null);
@@ -91,7 +65,6 @@ export function TemplatesTab() {
 
   const handleSave = async () => {
     if (!formName.trim() || !formContent.trim()) return;
-    setSaving(true);
     try {
       const slug = formName
         .toLowerCase()
@@ -101,42 +74,40 @@ export function TemplatesTab() {
         .replace(/^-|-$/g, '');
 
       if (editingTemplate) {
-        await updateResponseTemplate(editingTemplate.id, {
-          name: formName,
-          slug,
-          content: formContent,
-          categoryId: formCategoryId || undefined,
-        });
+        await updateResponseTemplate({
+          templateId: editingTemplate.id,
+          updateData: {
+            name: formName,
+            slug,
+            content: formContent,
+            categoryId: formCategoryId || undefined,
+          },
+        }).unwrap();
       } else {
         await createResponseTemplate({
           name: formName,
           slug,
           content: formContent,
           categoryId: formCategoryId || undefined,
-        });
+        }).unwrap();
       }
       setModalOpen(false);
-      await loadTemplates();
-    } catch (error: any) {
+      refetchTemplates();
+    } catch (error: unknown) {
       const message = getApiErrorMessage(error, t('errors.generic'));
       if (message) showToast(message, 'error');
-    } finally {
-      setSaving(false);
     }
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleting(true);
     try {
-      await deleteResponseTemplate(deleteTarget.id);
+      await deleteResponseTemplate(deleteTarget.id).unwrap();
       setDeleteTarget(null);
-      await loadTemplates();
-    } catch (error: any) {
+      refetchTemplates();
+    } catch (error: unknown) {
       const message = getApiErrorMessage(error, t('errors.generic'));
       if (message) showToast(message, 'error');
-    } finally {
-      setDeleting(false);
     }
   };
 

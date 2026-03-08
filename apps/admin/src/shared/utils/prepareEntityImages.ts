@@ -1,4 +1,5 @@
-import * as api from '@/lib/api';
+import { store } from '@/store';
+import { mediaApi } from '@/api/mediaApi';
 
 /** Image item can be a platform URL (string) or pending upload (File) or external URL (string starting with http) */
 export type ImageItem = string | File;
@@ -31,12 +32,18 @@ function isExternalUrl(url: string): boolean {
 /** Resolve a single image item to a platform URL */
 async function resolveImageItem(item: ImageItem): Promise<string> {
   if (isFile(item)) {
-    const { url } = await api.uploadEntityImage(item);
-    return url;
+    const result = await store.dispatch(mediaApi.endpoints.uploadEntityImage.initiate(item));
+    if ('data' in result && result.data) {
+      return result.data.url;
+    }
+    throw new Error('Upload failed');
   }
   if (isExternalUrl(item)) {
-    const { url } = await api.importImageFromUrl(item);
-    return url;
+    const result = await store.dispatch(mediaApi.endpoints.importImageFromUrl.initiate(item));
+    if ('data' in result && result.data) {
+      return result.data.url;
+    }
+    throw new Error('Import failed');
   }
   return item; // already our platform URL
 }

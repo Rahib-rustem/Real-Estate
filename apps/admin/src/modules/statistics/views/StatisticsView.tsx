@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart, Bar, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { getStatistics, Statistics as StatisticsData, getAdvancedStatistics, AdvancedStatistics, exportStatistics } from '@/lib/api';
+import {
+  useGetStatisticsQuery,
+  useGetAdvancedStatisticsQuery,
+  useExportStatisticsMutation,
+  type Statistics as StatisticsData,
+  type AdvancedStatistics,
+} from '@/api';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -87,19 +93,32 @@ export function StatisticsView() {
   const { isSuperAdmin } = useAuth();
   const { showToast } = useToast();
   const { hasAnyPermission, loading: permissionsLoading } = usePermissions();
-  const [statistics, setStatistics] = useState<StatisticsData | null>(null);
-  const [advancedStats, setAdvancedStats] = useState<AdvancedStatistics | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('overview');
   const [dateRange, setDateRange] = useState({
     startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     endDate: new Date().toISOString().split('T')[0],
   });
-  const [exporting, setExporting] = useState(false);
-  const [advancedStatsLoading, setAdvancedStatsLoading] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const statsRequestIdRef = useRef(0);
+  const {
+    data: statistics,
+    isLoading: loading,
+    error: statsError,
+    refetch: refetchStats,
+  } = useGetStatisticsQuery({
+    startDate: dateRange.startDate,
+    endDate: dateRange.endDate,
+  });
+
+  const {
+    data: advancedStats,
+    isLoading: advancedStatsLoading,
+  } = useGetAdvancedStatisticsQuery(
+    { startDate: dateRange.startDate, endDate: dateRange.endDate },
+    { skip: viewMode !== 'trends' && viewMode !== 'comparison' && viewMode !== 'analytics' }
+  );
+
+  const [exportStats, { isLoading: exportLoading }] = useExportStatisticsMutation();
+
+  const error = statsError ? getApiErrorMessage(statsError, t('errors.generic')) : null;
 
   // Check if user has permission for a specific module
   const hasModulePermission = (moduleId: string): boolean => {
@@ -166,56 +185,13 @@ export function StatisticsView() {
     return hasAnyPermission(allModulePermissions);
   };
 
-  const loadStatistics = useCallback(async () => {
-    const requestId = ++statsRequestIdRef.current;
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await getStatistics(dateRange.startDate, dateRange.endDate);
-      if (requestId !== statsRequestIdRef.current) return;
-      setStatistics(data);
-      setLastUpdated(new Date());
-    } catch (err: any) {
-      console.error('Error loading statistics:', err);
-      if (requestId !== statsRequestIdRef.current) return;
-      const message = getApiErrorMessage(err, t('errors.generic'));
-      if (message) {
-        setError(message);
-      }
-    } finally {
-      if (requestId === statsRequestIdRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [dateRange.startDate, dateRange.endDate, t]);
-
-  const loadAdvancedStatistics = useCallback(async () => {
-    try {
-      setAdvancedStatsLoading(true);
-      const data = await getAdvancedStatistics(dateRange.startDate, dateRange.endDate);
-      setAdvancedStats(data);
-    } catch (err: any) {
-      console.error('Error loading advanced statistics:', err);
-      // Advanced stats are optional, don't show error
-    } finally {
-      setAdvancedStatsLoading(false);
-    }
-  }, [dateRange.startDate, dateRange.endDate]);
-
-  useEffect(() => {
-    loadStatistics();
-  }, [loadStatistics]);
-
-  useEffect(() => {
-    if (viewMode === 'trends' || viewMode === 'comparison' || viewMode === 'analytics') {
-      loadAdvancedStatistics();
-    }
-  }, [viewMode, loadAdvancedStatistics]);
-
   async function handleExport(format: 'csv' | 'pdf') {
     try {
-      setExporting(true);
-      const blob = await exportStatistics(format, dateRange.startDate, dateRange.endDate);
+      const blob = await exportStats({
+        format,
+        startDate: dateRange.startDate,
+        endDate: dateRange.endDate,
+      }).unwrap();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -225,11 +201,9 @@ export function StatisticsView() {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
       showToast(t('admin.statisticsPage.exportSuccess'), 'success');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error exporting statistics:', err);
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
-    } finally {
-      setExporting(false);
     }
   }
 
@@ -281,7 +255,7 @@ export function StatisticsView() {
             variant="ghost"
             size="sm"
             icon={<RefreshIcon className="w-4 h-4" />}
-            onClick={() => loadStatistics()}
+            onClick={() => refetchStats()}
             disabled={loading}
             iconOnly
             tooltip={t('common.refresh')}
@@ -296,7 +270,7 @@ export function StatisticsView() {
             size="sm"
             icon={<DownloadIcon className="w-4 h-4" />}
             onClick={() => handleExport('csv')}
-            disabled={exporting}
+            disabled={exportLoading}
             tooltip={t('admin.exportCSV')}
           >
             CSV
@@ -306,7 +280,7 @@ export function StatisticsView() {
             size="sm"
             icon={<DownloadIcon className="w-4 h-4" />}
             onClick={() => handleExport('pdf')}
-            disabled={exporting}
+            disabled={exportLoading}
             tooltip={t('admin.exportPDF')}
           >
             PDF
@@ -319,11 +293,6 @@ export function StatisticsView() {
         <span>
           {t('admin.statisticsPage.dataFor')}: {dateRange.startDate} — {dateRange.endDate}
         </span>
-        {lastUpdated && (
-          <span>
-            {t('admin.statisticsPage.lastUpdated')}: {lastUpdated.toLocaleTimeString()}
-          </span>
-        )}
       </div>
 
       {/* KPI Summary Row */}
@@ -405,17 +374,17 @@ export function StatisticsView() {
 
       {/* Trends Tab */}
       {viewMode === 'trends' && (
-        <TrendsView statistics={statistics} advancedStats={advancedStats} advancedStatsLoading={advancedStatsLoading} t={t} />
+        <TrendsView statistics={statistics} advancedStats={advancedStats ?? null} advancedStatsLoading={advancedStatsLoading} t={t} />
       )}
 
       {/* Comparison Tab */}
       {viewMode === 'comparison' && (
-        <ComparisonView statistics={statistics} advancedStats={advancedStats} advancedStatsLoading={advancedStatsLoading} dateRange={dateRange} t={t} />
+        <ComparisonView statistics={statistics} advancedStats={advancedStats ?? null} advancedStatsLoading={advancedStatsLoading} dateRange={dateRange} t={t} />
       )}
 
       {/* Analytics Tab */}
       {viewMode === 'analytics' && (
-        <AnalyticsView advancedStats={advancedStats} advancedStatsLoading={advancedStatsLoading} t={t} />
+        <AnalyticsView advancedStats={advancedStats ?? null} advancedStatsLoading={advancedStatsLoading} t={t} />
       )}
     </div>
   );

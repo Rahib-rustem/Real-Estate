@@ -86,9 +86,30 @@ export class AgenciesService {
     return savedAgency;
   }
 
-  async findAll(includeInactive = false): Promise<Agency[]> {
+  async findAll(includeInactive = false, page = 1, limit = 12, search?: string) {
     // Use raw SQL query to completely avoid TypeORM metadata cache issues with slug column
-    const whereClause = includeInactive ? '' : 'WHERE a.is_active = true';
+    const conditions: string[] = [];
+    const params: any[] = [];
+    let paramIndex = 1;
+
+    if (!includeInactive) {
+      conditions.push('a.is_active = true');
+    }
+
+    if (search) {
+      conditions.push(`a.name ILIKE $${paramIndex}`);
+      params.push(`%${search}%`);
+      paramIndex++;
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const offset = (page - 1) * limit;
+
+    const countResult = await this.agenciesRepository.manager.query(
+      `SELECT COUNT(*) as count FROM agencies a ${whereClause}`,
+      params,
+    );
+    const total = parseInt(countResult[0].count, 10);
 
     const agenciesData = await this.agenciesRepository.manager.query(`
       SELECT
@@ -107,7 +128,8 @@ export class AgenciesService {
       FROM agencies a
       ${whereClause}
       ORDER BY a.created_at DESC
-    `);
+      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
+    `, [...params, limit, offset]);
 
     // Load members separately using raw query to avoid slug issue
     const agencyIds = (agenciesData as { id: string }[]).map((a) => a.id);
@@ -179,7 +201,13 @@ export class AgenciesService {
       return this.agenciesRepository.create(agencyData as import('typeorm').DeepPartial<Agency>);
     });
 
-    return result;
+    return {
+      data: result,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findOne(id: string): Promise<Agency | null> {

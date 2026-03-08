@@ -1,6 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
-import { getAllPromotions, deactivatePromotion, PromotionWithListing } from '@/lib/api';
-import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useState, useMemo } from 'react';
+import {
+  useGetAllPromotionsQuery,
+  useDeactivatePromotionMutation,
+} from '@/api/promotionsApi';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { Button, Card, EmptyState, Skeleton, Badge, Select, ConfirmModal, ViewIcon, XIcon, RefreshIcon } from '@/shared/components';
@@ -9,36 +11,17 @@ import { formatDateOnly } from '@/shared/utils/date';
 export function FeaturedManagement() {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const [featuredListings, setFeaturedListings] = useState<PromotionWithListing[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, isLoading: loading, refetch } = useGetAllPromotionsQuery({
+    type: 'featured',
+    status: 'active',
+    limit: 100,
+  });
+  const featuredListings = data?.data ?? [];
+  const [deactivatePromotion] = useDeactivatePromotionMutation();
   const [sortBy, setSortBy] = useState<'impressions' | 'clicks' | 'date'>('impressions');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchFeaturedListings();
-  }, []);
-
-  const fetchFeaturedListings = async () => {
-    try {
-      setLoading(true);
-      const response = await getAllPromotions({
-        type: 'featured',
-        status: 'active',
-        limit: 100,
-      });
-      setFeaturedListings(response.data);
-    } catch (error) {
-      const message = getApiErrorMessage(error, 'Seçilmiş elanları yükləmək alınmadı');
-      if (message) {
-        console.error('Error fetching featured listings:', error);
-        showToast(message, 'error');
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Calculate statistics
   const stats = useMemo(() => {
@@ -91,11 +74,11 @@ export function FeaturedManagement() {
     if (!deactivatingId) return;
 
     try {
-      await deactivatePromotion(deactivatingId);
+      await deactivatePromotion(deactivatingId).unwrap();
       showToast('Seçilmiş promosiya ləğv edildi', 'success');
       setShowDeactivateModal(false);
       setDeactivatingId(null);
-      fetchFeaturedListings();
+      refetch();
     } catch (error) {
       showToast('Promosiya ləğv edilə bilmədi', 'error');
     }
@@ -184,7 +167,7 @@ export function FeaturedManagement() {
             <Button
               variant="ghost"
               icon={<RefreshIcon className="w-4 h-4" />}
-              onClick={fetchFeaturedListings}
+              onClick={() => refetch()}
             >
               Yenilə
             </Button>
@@ -213,7 +196,7 @@ export function FeaturedManagement() {
                 <Card key={promotion.id} padding="md" className="hover:shadow-md transition-shadow border-l-4 border-l-yellow-400">
                   <div className="flex justify-between items-start mb-2">
                     <div className="font-medium text-gray-900 flex-1 truncate">
-                      {promotion.listing?.title || t('admin.nA')}
+                      {(promotion.listing as { title?: string })?.title ?? t('admin.nA')}
                     </div>
                     <Badge variant={isExpiringSoon ? 'warning' : 'success'} className="ml-2 flex-shrink-0">
                       {daysRemaining > 0 ? `${daysRemaining} gün` : 'Bitir'}
@@ -223,7 +206,7 @@ export function FeaturedManagement() {
                     {promotion.listing?.price?.toLocaleString()} AZN
                   </div>
                   <div className="text-xs text-gray-500 mb-3">
-                    <div>{t('admin.owner')}: {promotion.listing?.owner?.profileData?.firstName || promotion.listing?.owner?.mobileNumber || t('admin.nA')}</div>
+                    <div>{t('admin.owner')}: {(promotion.listing?.owner as { profileData?: { firstName?: string }; mobileNumber?: string })?.profileData?.firstName || (promotion.listing?.owner as { mobileNumber?: string })?.mobileNumber || t('admin.nA')}</div>
                     <div>{formatDate(promotion.startAt)} - {formatDate(promotion.endAt)}</div>
                   </div>
 

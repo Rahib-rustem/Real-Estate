@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  getNotifications,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-} from "@/lib/api";
+  useGetNotificationsQuery,
+  useMarkNotificationAsReadMutation,
+  useMarkAllNotificationsAsReadMutation,
+} from "@/api";
 import { useI18n } from "@/shared/contexts/I18nContext";
 import { useToast } from "@/shared/contexts/ToastContext";
 import {
@@ -34,69 +34,51 @@ export function AllNotificationsView({ presetFetchParams, presetTitle }: AllNoti
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "unread" | Notification["type"]>(
     "all",
   );
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [actionFilter, setActionFilter] = useState<string | null>(null);
-  const [isMarkingAll, setIsMarkingAll] = useState(false);
 
   useEffect(() => {
-    // Get filters from URL params (when not using preset)
     if (!presetFetchParams) {
       const category = searchParams.get("category");
       const action = searchParams.get("action");
       if (category) setCategoryFilter(category);
       if (action) setActionFilter(action);
     }
-    loadNotifications();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, presetFetchParams]);
 
-  const loadNotifications = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getNotifications({
-        limit: presetFetchParams ? 100 : 200,
-        ...presetFetchParams,
-      });
-      setNotifications(response.notifications || []);
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t("errors.generic"));
-      if (errorMessage) {
-        setError(errorMessage);
-        showToast(errorMessage, "error");
-      }
-    } finally {
-      setLoading(false);
-    }
+  const fetchParams = {
+    limit: presetFetchParams ? 100 : 200,
+    ...presetFetchParams,
   };
+  const {
+    data,
+    isLoading: loading,
+    error: queryError,
+    refetch,
+  } = useGetNotificationsQuery(fetchParams);
+  const notifications = data?.notifications ?? [];
+  const [markAsRead] = useMarkNotificationAsReadMutation();
+  const [markAllAsRead, { isLoading: isMarkingAll }] = useMarkAllNotificationsAsReadMutation();
+
+  const error = queryError ? getApiErrorMessage(queryError, t("errors.generic")) : null;
 
   const handleMarkAsRead = async (id: string) => {
     try {
-      await markNotificationAsRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
-      );
-    } catch (err: any) {
+      await markAsRead(id).unwrap();
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t("errors.generic")), "error");
     }
   };
 
   const handleMarkAllAsRead = async () => {
     try {
-      setIsMarkingAll(true);
-      await markAllNotificationsAsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      await markAllAsRead().unwrap();
       showToast(t("admin.allNotificationsMarkedAsRead"), "success");
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t("errors.generic")), "error");
-    } finally {
-      setIsMarkingAll(false);
     }
   };
 
@@ -241,7 +223,7 @@ export function AllNotificationsView({ presetFetchParams, presetTitle }: AllNoti
               {t("admin.markAllAsRead")}
             </Button>
           )}
-          <Button variant="secondary" size="sm" onClick={loadNotifications}>
+          <Button variant="secondary" size="sm" onClick={() => refetch()}>
             {t("common.refresh")}
           </Button>
         </div>
@@ -280,7 +262,7 @@ export function AllNotificationsView({ presetFetchParams, presetTitle }: AllNoti
           <div className="p-8 text-center">
             <div className="text-red-500 text-4xl mb-2">⚠</div>
             <p className="text-sm text-gray-600 mb-4">{error}</p>
-            <Button variant="secondary" size="sm" onClick={loadNotifications}>
+            <Button variant="secondary" size="sm" onClick={() => refetch()}>
               {t("common.retry")}
             </Button>
           </div>

@@ -1,26 +1,23 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  getAllCMSPages,
-  createCMSPage,
-  updateCMSPage,
-  deleteCMSPage,
-  getAllBanners,
-  createBanner,
-  updateBanner,
-  deleteBanner,
-  getAllEmailTemplates,
-  createEmailTemplate,
-  updateEmailTemplate,
-  deleteEmailTemplate,
-  getAllSMSTemplates,
-  createSMSTemplate,
-  updateSMSTemplate,
-  deleteSMSTemplate,
-  CMSPage,
-  Banner,
-  EmailTemplate,
-  SMSTemplate,
-} from '@/lib/api';
+  useGetAllCMSPagesQuery,
+  useCreateCMSPageMutation,
+  useUpdateCMSPageMutation,
+  useDeleteCMSPageMutation,
+  useGetAllBannersQuery,
+  useCreateBannerMutation,
+  useUpdateBannerMutation,
+  useDeleteBannerMutation,
+  useGetAllEmailTemplatesQuery,
+  useCreateEmailTemplateMutation,
+  useUpdateEmailTemplateMutation,
+  useDeleteEmailTemplateMutation,
+  useGetAllSMSTemplatesQuery,
+  useCreateSMSTemplateMutation,
+  useUpdateSMSTemplateMutation,
+  useDeleteSMSTemplateMutation,
+} from '@/api';
+import type { CMSPage, Banner, EmailTemplate, SMSTemplate } from '@/lib/api';
 import { LanguageTabs, LanguageInputField, Language } from '@/shared/components/LanguageTabs';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -65,30 +62,15 @@ export function CMSView() {
 // Pages Management Tab
 function PagesManagement() {
   const { t } = useI18n();
-  const [pages, setPages] = useState<CMSPage[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [editingPage, setEditingPage] = useState<CMSPage | null>(null);
   const deleteModal = useConfirmModal();
   const [pageToDelete, setPageToDelete] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchPages();
-  }, []);
-
-  const fetchPages = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getAllCMSPages({ limit: 100 });
-      setPages(response.data);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: pagesResponse, isLoading: loading, error: queryError, refetch } = useGetAllCMSPagesQuery({ limit: 100 });
+  const pages = pagesResponse?.data ?? [];
+  const [deleteCMSPageMutation] = useDeleteCMSPageMutation();
 
   const requestDeletePage = (id: string) => {
     setPageToDelete(id);
@@ -98,10 +80,9 @@ function PagesManagement() {
   const confirmDeletePage = async () => {
     if (!pageToDelete) return;
     try {
-      await deleteCMSPage(pageToDelete);
+      await deleteCMSPageMutation(pageToDelete).unwrap();
       deleteModal.close();
       setPageToDelete(null);
-      fetchPages();
     } catch (err) {
       setError(getApiErrorMessage(err, t('admin.failedToDeletePage')));
     }
@@ -171,8 +152,8 @@ function PagesManagement() {
         columns={columns}
         data={pages}
         loading={loading}
-        error={error}
-        onRetry={fetchPages}
+        error={error || (queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null)}
+        onRetry={() => refetch()}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
@@ -200,7 +181,6 @@ function PagesManagement() {
             setEditingPage(null);
           }}
           onSuccess={() => {
-            fetchPages();
             setShowModal(false);
             setEditingPage(null);
           }}
@@ -234,10 +214,13 @@ function PageModal({
   onSuccess: () => void;
 }) {
   const { t } = useI18n();
-  const [pages, setPages] = useState<CMSPage[]>([]);
+  const { data: pagesResponse } = useGetAllCMSPagesQuery({ limit: 1000 });
+  const pages = pagesResponse?.data ?? [];
+  const [createCMSPageMutation] = useCreateCMSPageMutation();
+  const [updateCMSPageMutation] = useUpdateCMSPageMutation();
   const [autoGenerateSlug, setAutoGenerateSlug] = useState(!page); // Auto-generate for new pages
   const [slugError, setSlugError] = useState<string | null>(null);
-  
+
   const [formData, setFormData] = useState({
     slug: page?.slug || '',
     // Handle both backend format (title) and frontend format (titleAz)
@@ -263,19 +246,6 @@ function PageModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeLanguage, setActiveLanguage] = useState<Language>('az');
-
-  // Fetch all pages to check slug uniqueness
-  useEffect(() => {
-    const fetchAllPages = async () => {
-      try {
-        const response = await getAllCMSPages({ limit: 1000 });
-        setPages(response.data);
-      } catch (err) {
-        console.error('Failed to fetch pages for slug validation:', err);
-      }
-    };
-    fetchAllPages();
-  }, []);
 
   // Auto-generate slug from title when title changes (only if auto-generate is enabled)
   useEffect(() => {
@@ -376,9 +346,9 @@ function PageModal({
       };
 
       if (page) {
-        await updateCMSPage(page.id, pagePayload);
+        await updateCMSPageMutation({ id: page.id, updateData: pagePayload }).unwrap();
       } else {
-        await createCMSPage(pagePayload);
+        await createCMSPageMutation(pagePayload).unwrap();
       }
       onSuccess();
     } catch (error) {
@@ -591,40 +561,24 @@ function PageModal({
 // Banners Management
 function BannersManagement() {
   const { t } = useI18n();
-  const [banners, setBanners] = useState<Banner[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const deleteModal = useConfirmModal();
   const [deletingBanner, setDeletingBanner] = useState<Banner | null>(null);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchBanners();
-  }, []);
-
-  const fetchBanners = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getAllBanners({ limit: 100 });
-      setBanners(response.data);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: bannersResponse, isLoading: loading, error: queryError, refetch } = useGetAllBannersQuery({ limit: 100 });
+  const banners = bannersResponse?.data ?? [];
+  const [deleteBannerMutation] = useDeleteBannerMutation();
 
   const handleDelete = async () => {
     if (!deletingBanner) return;
     try {
-      await deleteBanner(deletingBanner.id);
-      fetchBanners();
+      await deleteBannerMutation(deletingBanner.id).unwrap();
       deleteModal.close();
       setDeletingBanner(null);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('admin.failedToDeleteBanner')));
+    } catch (err) {
+      setError(getApiErrorMessage(err, t('admin.failedToDeleteBanner')));
     }
   };
 
@@ -712,8 +666,8 @@ function BannersManagement() {
         columns={columns}
         data={banners}
         loading={loading}
-        error={error}
-        onRetry={fetchBanners}
+        error={error || (queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null)}
+        onRetry={() => refetch()}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
@@ -733,7 +687,6 @@ function BannersManagement() {
             setEditingBanner(null);
           }}
           onSuccess={() => {
-            fetchBanners();
             setShowModal(false);
             setEditingBanner(null);
           }}
@@ -759,6 +712,8 @@ function BannersManagement() {
 
 function BannerModal({ banner, onClose, onSuccess }: { banner: Banner | null; onClose: () => void; onSuccess: () => void }) {
   const { t } = useI18n();
+  const [createBannerMutation] = useCreateBannerMutation();
+  const [updateBannerMutation] = useUpdateBannerMutation();
   const [formData, setFormData] = useState({
     titleAz: banner?.titleAz || '',
     imageUrl: banner?.imageUrl || '',
@@ -777,10 +732,14 @@ function BannerModal({ banner, onClose, onSuccess }: { banner: Banner | null; on
     setLoading(true);
     setError(null);
     try {
-      banner ? await updateBanner(banner.id, formData) : await createBanner(formData);
+      if (banner) {
+        await updateBannerMutation({ id: banner.id, updateData: formData }).unwrap();
+      } else {
+        await createBannerMutation(formData).unwrap();
+      }
       onSuccess();
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
+    } catch (err) {
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -860,40 +819,24 @@ function BannerModal({ banner, onClose, onSuccess }: { banner: Banner | null; on
 // Email Templates Management
 function EmailTemplatesManagement() {
   const { t } = useI18n();
-  const [templates, setTemplates] = useState<EmailTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const deleteModal = useConfirmModal();
   const [deletingTemplate, setDeletingTemplate] = useState<EmailTemplate | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchTemplates();
-  }, []);
-
-  const fetchTemplates = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getAllEmailTemplates({ limit: 100 });
-      setTemplates(response.data);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: templatesResponse, isLoading: loading, error: queryError, refetch } = useGetAllEmailTemplatesQuery({ limit: 100 });
+  const templates = templatesResponse?.data ?? [];
+  const [deleteEmailTemplateMutation] = useDeleteEmailTemplateMutation();
 
   const handleDelete = async () => {
     if (!deletingTemplate) return;
     try {
-      await deleteEmailTemplate(deletingTemplate.id);
-      fetchTemplates();
+      await deleteEmailTemplateMutation(deletingTemplate.id).unwrap();
       deleteModal.close();
       setDeletingTemplate(null);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('admin.failedToDeleteTemplate')));
+    } catch (err) {
+      setError(getApiErrorMessage(err, t('admin.failedToDeleteTemplate')));
     }
   };
 
@@ -983,8 +926,8 @@ function EmailTemplatesManagement() {
         columns={columns}
         data={templates}
         loading={loading}
-        error={error}
-        onRetry={fetchTemplates}
+        error={error || (queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null)}
+        onRetry={() => refetch()}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
@@ -1004,7 +947,6 @@ function EmailTemplatesManagement() {
             setEditingTemplate(null);
           }}
           onSuccess={() => {
-            fetchTemplates();
             setShowModal(false);
             setEditingTemplate(null);
           }}
@@ -1030,6 +972,8 @@ function EmailTemplatesManagement() {
 
 function EmailTemplateModal({ template, onClose, onSuccess }: { template: EmailTemplate | null; onClose: () => void; onSuccess: () => void }) {
   const { t } = useI18n();
+  const [createEmailTemplateMutation] = useCreateEmailTemplateMutation();
+  const [updateEmailTemplateMutation] = useUpdateEmailTemplateMutation();
   const [formData, setFormData] = useState({
     name: template?.name || '',
     type: template?.type || 'notification',
@@ -1047,10 +991,14 @@ function EmailTemplateModal({ template, onClose, onSuccess }: { template: EmailT
     setLoading(true);
     setError(null);
     try {
-      template ? await updateEmailTemplate(template.id, formData) : await createEmailTemplate(formData);
+      if (template) {
+        await updateEmailTemplateMutation({ id: template.id, updateData: formData }).unwrap();
+      } else {
+        await createEmailTemplateMutation(formData).unwrap();
+      }
       onSuccess();
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
+    } catch (err) {
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -1122,40 +1070,24 @@ function EmailTemplateModal({ template, onClose, onSuccess }: { template: EmailT
 // SMS Templates Management
 function SMSTemplatesManagement() {
   const { t } = useI18n();
-  const [templates, setTemplates] = useState<SMSTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const deleteModal = useConfirmModal();
   const [deletingTemplate, setDeletingTemplate] = useState<SMSTemplate | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<SMSTemplate | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchTemplates();
-  }, []);
-
-  const fetchTemplates = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getAllSMSTemplates({ limit: 100 });
-      setTemplates(response.data);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: templatesResponse, isLoading: loading, error: queryError, refetch } = useGetAllSMSTemplatesQuery({ limit: 100 });
+  const templates = templatesResponse?.data ?? [];
+  const [deleteSMSTemplateMutation] = useDeleteSMSTemplateMutation();
 
   const handleDelete = async () => {
     if (!deletingTemplate) return;
     try {
-      await deleteSMSTemplate(deletingTemplate.id);
-      fetchTemplates();
+      await deleteSMSTemplateMutation(deletingTemplate.id).unwrap();
       deleteModal.close();
       setDeletingTemplate(null);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('admin.failedToDeleteTemplate')));
+    } catch (err) {
+      setError(getApiErrorMessage(err, t('admin.failedToDeleteTemplate')));
     }
   };
 
@@ -1248,8 +1180,8 @@ function SMSTemplatesManagement() {
         columns={columns}
         data={templates}
         loading={loading}
-        error={error}
-        onRetry={fetchTemplates}
+        error={error || (queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null)}
+        onRetry={() => refetch()}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
@@ -1269,7 +1201,6 @@ function SMSTemplatesManagement() {
             setEditingTemplate(null);
           }}
           onSuccess={() => {
-            fetchTemplates();
             setShowModal(false);
             setEditingTemplate(null);
           }}
@@ -1295,6 +1226,8 @@ function SMSTemplatesManagement() {
 
 function SMSTemplateModal({ template, onClose, onSuccess }: { template: SMSTemplate | null; onClose: () => void; onSuccess: () => void }) {
   const { t } = useI18n();
+  const [createSMSTemplateMutation] = useCreateSMSTemplateMutation();
+  const [updateSMSTemplateMutation] = useUpdateSMSTemplateMutation();
   const [formData, setFormData] = useState({
     name: template?.name || '',
     type: template?.type || 'notification',
@@ -1311,10 +1244,14 @@ function SMSTemplateModal({ template, onClose, onSuccess }: { template: SMSTempl
     setLoading(true);
     setError(null);
     try {
-      template ? await updateSMSTemplate(template.id, formData) : await createSMSTemplate(formData);
+      if (template) {
+        await updateSMSTemplateMutation({ id: template.id, updateData: formData }).unwrap();
+      } else {
+        await createSMSTemplateMutation(formData).unwrap();
+      }
       onSuccess();
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
+    } catch (err) {
+      setError(getApiErrorMessage(err, t('errors.generic')));
     } finally {
       setLoading(false);
     }

@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
-import * as api from '@/lib/api';
+import { useForgotPasswordMutation, useResetPasswordMutation } from '@/api/authApi';
 import { Alert, Button, Card, Input, Skeleton } from '@/shared/components';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { isValidMobile } from '@/shared/utils/validation';
@@ -25,6 +25,8 @@ export function Login() {
   const { login, isAuthenticated, isLoading } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [forgotPasswordMutation] = useForgotPasswordMutation();
+  const [resetPasswordMutation] = useResetPasswordMutation();
   const location = useLocation();
 
   const from = (location.state as any)?.from?.pathname || '/';
@@ -84,7 +86,7 @@ export function Login() {
     setForgotPasswordLoading(true);
 
     try {
-      const response = await api.forgotPassword(mobileNumber);
+      const response = await forgotPasswordMutation({ mobileNumber }).unwrap();
       setResetCodeSent(true);
       // Show the reset code if it's in the response (development mode)
       if (response.resetCode) {
@@ -120,7 +122,7 @@ export function Login() {
     setResetPasswordLoading(true);
 
     try {
-      await api.resetPassword(mobileNumber, resetCode, newPassword);
+      await resetPasswordMutation({ mobileNumber, code: resetCode, newPassword }).unwrap();
       showToast(t('auth.resetPasswordSuccess'), 'success');
       // Reset form and go back to login
       setShowForgotPassword(false);

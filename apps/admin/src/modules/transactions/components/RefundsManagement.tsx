@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getAllRefunds, type Refund } from '@/lib/api';
+import { useGetAllRefundsQuery, type Refund } from '@/api/transactionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Badge, Card, DataTable, Select, type Column } from '@/shared/components';
@@ -8,37 +8,21 @@ import { formatDateOnly } from '@/shared/utils/date';
 
 export function RefundsManagement() {
   const { t } = useI18n();
-  const [refunds, setRefunds] = useState<Refund[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');
 
-  useEffect(() => {
-    fetchRefunds();
-  }, [page, statusFilter, pageSize]);
+  const { data, isLoading: loading, error: queryError, refetch } = useGetAllRefundsQuery({
+    page,
+    limit: pageSize,
+    status: statusFilter || undefined,
+  });
+  const refunds = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const error = queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null;
+
   useEffect(() => {
     setPage(1);
   }, [statusFilter]);
-
-  const fetchRefunds = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getAllRefunds({
-        page,
-        limit: pageSize,
-        status: statusFilter,
-      });
-      setRefunds(response.data);
-      setTotal(response.total);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const columns: Column<Refund>[] = useMemo(() => [
     {
@@ -104,7 +88,7 @@ export function RefundsManagement() {
       label: t('admin.initiatedBy'),
       render: (_, refund) => (
         <div className="text-sm text-gray-900">
-          {refund.initiatedBy?.profileData?.firstName || t('admin.adminUser')}
+          {(refund.initiatedBy as { profileData?: { firstName?: string } })?.profileData?.firstName || t('admin.adminUser')}
         </div>
       ),
     },
@@ -137,7 +121,7 @@ export function RefundsManagement() {
         data={refunds}
         loading={loading}
         error={error}
-        onRetry={fetchRefunds}
+        onRetry={refetch}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}

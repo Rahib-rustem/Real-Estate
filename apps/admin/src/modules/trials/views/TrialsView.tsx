@@ -1,12 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  getAllTrials,
-  getTrialStats,
-  extendTrial,
-  addTrialQuota,
-  TrialEntity,
-  TrialStats,
-} from '@/lib/api';
+  useGetTrialsQuery,
+  useGetTrialStatisticsQuery,
+  useExtendTrialMutation,
+  useAddTrialQuotaMutation,
+  type TrialEntity,
+} from '@/api/trialsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { formatDateOnly } from '@/shared/utils/date';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -29,10 +28,6 @@ import { StatCard } from '@/modules/promotions/components/StatCard';
 export function TrialsView() {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const [trials, setTrials] = useState<TrialEntity[]>([]);
-  const [total, setTotal] = useState(0);
-  const [stats, setStats] = useState<TrialStats | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState({
     type: '' as '' | 'agency' | 'residential_complex',
@@ -41,67 +36,61 @@ export function TrialsView() {
 
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
 
+  const {
+    data: trialsData,
+    isLoading: loading,
+    isError: trialsError,
+    error: trialsErrorObj,
+    refetch: fetchData,
+  } = useGetTrialsQuery({
+    type: filters.type || undefined,
+    status: filters.status || undefined,
+    page,
+    limit: pageSize,
+  });
+  const { data: stats } = useGetTrialStatisticsQuery();
+  const trials = trialsData?.data || [];
+  const total = trialsData?.total ?? 0;
+  const displayError = error || (trialsError ? getApiErrorMessage(trialsErrorObj, t('trials.loadError')) : null);
+
+  const [extendTrial, { isLoading: extending }] = useExtendTrialMutation();
+  const [addTrialQuota, { isLoading: addingQuota }] = useAddTrialQuotaMutation();
+
   // Extend trial modal
   const [showExtendModal, setShowExtendModal] = useState(false);
   const [extendingTrial, setExtendingTrial] = useState<TrialEntity | null>(null);
   const [extendForm, setExtendForm] = useState({ additionalDays: 7, reason: '' });
-  const [extending, setExtending] = useState(false);
 
   // Add quota modal
   const [showQuotaModal, setShowQuotaModal] = useState(false);
   const [quotaTrial, setQuotaTrial] = useState<TrialEntity | null>(null);
   const [quotaForm, setQuotaForm] = useState({ additionalQuota: 5, reason: '' });
-  const [addingQuota, setAddingQuota] = useState(false);
 
   useEffect(() => {
-    fetchData();
-  }, [filters, page, pageSize]);
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const [trialsData, statsData] = await Promise.all([
-        getAllTrials({
-          type: filters.type || undefined,
-          status: filters.status || undefined,
-          page,
-          limit: pageSize,
-        }),
-        getTrialStats(),
-      ]);
-      setTrials(trialsData.data);
-      setTotal(trialsData.total);
-      setStats(statsData);
-    } catch (err) {
-      const msg = getApiErrorMessage(err, t('trials.loadError'));
+    if (trialsError && trialsErrorObj) {
+      const msg = getApiErrorMessage(trialsErrorObj, t('trials.loadError'));
       setError(msg);
       showToast(msg, 'error');
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [trialsError, trialsErrorObj, t, showToast]);
 
   const handleExtendTrial = async () => {
     if (!extendingTrial || !extendForm.reason.trim()) return;
 
     try {
-      setExtending(true);
-      await extendTrial(
-        extendingTrial.id,
-        extendingTrial.type,
-        extendForm.additionalDays,
-        extendForm.reason,
-      );
+      await extendTrial({
+        entityId: extendingTrial.id,
+        entityType: extendingTrial.type,
+        additionalDays: extendForm.additionalDays,
+        reason: extendForm.reason,
+      }).unwrap();
       showToast(t('trials.extendedSuccess'), 'success');
       setShowExtendModal(false);
       setExtendingTrial(null);
       setExtendForm({ additionalDays: 7, reason: '' });
       fetchData();
-    } catch (error) {
-      showToast(getApiErrorMessage(error, t('trials.extendError')), 'error');
-    } finally {
-      setExtending(false);
+    } catch (err) {
+      showToast(getApiErrorMessage(err, t('trials.extendError')), 'error');
     }
   };
 
@@ -109,22 +98,19 @@ export function TrialsView() {
     if (!quotaTrial || !quotaForm.reason.trim()) return;
 
     try {
-      setAddingQuota(true);
-      await addTrialQuota(
-        quotaTrial.id,
-        quotaTrial.type,
-        quotaForm.additionalQuota,
-        quotaForm.reason,
-      );
+      await addTrialQuota({
+        entityId: quotaTrial.id,
+        entityType: quotaTrial.type,
+        additionalQuota: quotaForm.additionalQuota,
+        reason: quotaForm.reason,
+      }).unwrap();
       showToast(t('trials.quotaAddedSuccess'), 'success');
       setShowQuotaModal(false);
       setQuotaTrial(null);
       setQuotaForm({ additionalQuota: 5, reason: '' });
       fetchData();
-    } catch (error) {
-      showToast(getApiErrorMessage(error, t('trials.quotaError')), 'error');
-    } finally {
-      setAddingQuota(false);
+    } catch (err) {
+      showToast(getApiErrorMessage(err, t('trials.quotaError')), 'error');
     }
   };
 
@@ -362,7 +348,7 @@ export function TrialsView() {
           columns={columns}
           data={trials}
           loading={loading}
-          error={error}
+          error={displayError}
           onRetry={fetchData}
           pagination={{
             page,

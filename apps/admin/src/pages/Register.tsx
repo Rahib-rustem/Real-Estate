@@ -2,7 +2,7 @@ import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
-import * as api from '@/lib/api';
+import { useRegisterMutation } from '@/api/authApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { isValidMobile, isValidPassword } from '@/shared/utils/validation';
 import { Alert, Button, Card, Input, Skeleton } from '@/shared/components';
@@ -19,6 +19,7 @@ export function Register() {
   const { isAuthenticated, isLoading } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const [registerMutation] = useRegisterMutation();
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -65,16 +66,16 @@ export function Register() {
     setLoading(true);
 
     try {
-      const response = await api.adminRegister({
+      const response = await registerMutation({
         mobileNumber,
         password,
         firstName: firstName || undefined,
         lastName: lastName || undefined,
-      });
+      }).unwrap();
 
       // Auto-login after registration
       localStorage.setItem('authToken', response.accessToken);
-      localStorage.setItem('refreshToken', response.refreshToken);
+      localStorage.setItem('refreshToken', response.refreshToken ?? '');
       
       // Redirect to dashboard
       navigate('/', { replace: true });

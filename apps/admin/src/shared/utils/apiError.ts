@@ -16,9 +16,16 @@ export function getApiErrorMessage(error: unknown, fallbackMessage: string): str
     return '';
   }
 
-  const responseMessage = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
-  if (typeof responseMessage === 'string' && responseMessage.trim()) {
-    return responseMessage;
+  // Axios-style error
+  const axiosMessage = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+  if (typeof axiosMessage === 'string' && axiosMessage.trim()) {
+    return axiosMessage;
+  }
+
+  // RTK Query / fetchBaseQuery error
+  const rtkMessage = (error as { data?: { message?: unknown } })?.data?.message;
+  if (typeof rtkMessage === 'string' && rtkMessage.trim()) {
+    return rtkMessage;
   }
 
   if (error instanceof Error && error.message) {

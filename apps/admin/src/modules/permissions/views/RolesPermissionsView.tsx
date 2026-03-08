@@ -1,16 +1,14 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
-  getAllRoles,
-  getAllPermissions,
-  createRole,
-  updateRolePermissions,
-  createPermissions,
-  deleteRole,
-  invalidateCache,
-  Role,
-  Permission,
-  CreateRoleDto,
-} from '@/lib/api';
+  useGetAllRolesQuery,
+  useGetAllPermissionsQuery,
+  useCreateRoleMutation,
+  useCreatePermissionsMutation,
+  useUpdateRolePermissionsMutation,
+  useDeleteRoleMutation,
+  type Role,
+  type CreateRoleDto,
+} from '@/api/rolesPermissionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -59,14 +57,19 @@ function translateModuleName(module: string, t: (key: string) => string): string
 
 export function RolesPermissionsView() {
   const { t, translations } = useI18n();
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [permissions, setPermissions] = useState<Permission[]>([]);
-  const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [roleToDelete, setRoleToDelete] = useState<Role | null>(null);
   const deleteModal = useConfirmModal();
+
+  const { data: roles = [], isLoading: loading, refetch: refetchRoles } = useGetAllRolesQuery({ sortFirstByName: 'super_admin' });
+  const { data: permissions = [], refetch: refetchPermissions } = useGetAllPermissionsQuery();
+  const [createRole] = useCreateRoleMutation();
+  const [createPermissions] = useCreatePermissionsMutation();
+  const [updateRolePermissions] = useUpdateRolePermissionsMutation();
+  const [deleteRole] = useDeleteRoleMutation();
+
   const [formData, setFormData] = useState<CreateRoleDto>({
     name: '',
     description: '',
@@ -98,30 +101,7 @@ export function RolesPermissionsView() {
     }, {} as Record<string, typeof allSystemPermissions>);
   }, [allSystemPermissions]);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  async function loadData() {
-    try {
-      setLoading(true);
-      // Invalidate roles cache before loading to ensure fresh data
-      invalidateCache('/admin/roles');
-      const [rolesData, permissionsData] = await Promise.all([
-        getAllRoles(false, 'super_admin'), // Use non-cached version to get fresh data, sort super_admin first
-        getAllPermissions(),
-      ]);
-      setRoles(rolesData);
-      setPermissions(permissionsData);
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      setError(errorMessage);
-      showToast(errorMessage, 'error');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const loadDataAsync = async () => await refetchRoles();
 
   function handlePermissionToggle(permissionKey: string) {
     // Find the permission by key (works for both DB and virtual permissions)
@@ -129,34 +109,34 @@ export function RolesPermissionsView() {
     if (!perm) return;
 
     const permissionId = perm.id;
-    const isSelected = formData.permissionIds.includes(permissionId);
+    const ids = formData.permissionIds ?? [];
+    const isSelected = ids.includes(permissionId);
     if (isSelected) {
       setFormData({
         ...formData,
-        permissionIds: formData.permissionIds.filter((id) => id !== permissionId),
+        permissionIds: ids.filter((id) => id !== permissionId),
       });
     } else {
       setFormData({
         ...formData,
-        permissionIds: [...formData.permissionIds, permissionId],
+        permissionIds: [...ids, permissionId],
       });
     }
   }
 
   function handleModuleToggle(module: string) {
+    const ids = formData.permissionIds ?? [];
     const modulePerms = groupedPermissions[module] || [];
     const modulePermIds = modulePerms.map((p) => p.id);
-    const allSelected = modulePermIds.every((id) => formData.permissionIds.includes(id));
+    const allSelected = modulePermIds.every((id) => ids.includes(id));
 
     if (allSelected) {
-      // Deselect all permissions in this module
       setFormData({
         ...formData,
-        permissionIds: formData.permissionIds.filter((id) => !modulePermIds.includes(id)),
+        permissionIds: ids.filter((id) => !modulePermIds.includes(id)),
       });
     } else {
-      // Select all permissions in this module
-      const newIds = [...new Set([...formData.permissionIds, ...modulePermIds])];
+      const newIds = [...new Set([...ids, ...modulePermIds])];
       setFormData({
         ...formData,
         permissionIds: newIds,
@@ -183,13 +163,13 @@ export function RolesPermissionsView() {
   async function handleCreate() {
     try {
       setError(null);
-      if (!formData.name || formData.permissionIds.length === 0) {
+      if (!formData.name || ((formData.permissionIds ?? [])?.length ?? 0) === 0) {
         setError(t('errors.required'));
         return;
       }
 
       // Get permission keys for virtual permissions (not in DB yet)
-      const virtualPermissionKeys = formData.permissionIds
+      const virtualPermissionKeys = (formData.permissionIds ?? [])
         .filter(id => id.startsWith('virtual-'))
         .map(id => id.replace('virtual-', ''));
 
@@ -197,16 +177,10 @@ export function RolesPermissionsView() {
       if (virtualPermissionKeys.length > 0) {
         try {
           showToast('Creating missing permissions...', 'info');
-          await createPermissions(virtualPermissionKeys);
+          await createPermissions(virtualPermissionKeys).unwrap();
           
-          // Invalidate permissions cache and reload permissions to get the newly created ones
-          invalidateCache('/admin/permissions');
-          const updatedPermissions = await getAllPermissions();
-          setPermissions(updatedPermissions);
-          
-          // Small delay to ensure permissions are fully saved
-          await new Promise(resolve => setTimeout(resolve, 100));
-        } catch (permErr: any) {
+          await refetchPermissions();
+        } catch (permErr: unknown) {
           const permErrorMessage = getApiErrorMessage(permErr, 'Failed to create permissions');
           console.error('Failed to create permissions:', permErr);
           setError(permErrorMessage);
@@ -216,7 +190,7 @@ export function RolesPermissionsView() {
       }
 
       // Filter to only DB permission IDs (now includes newly created ones)
-      const dbPermissionIds = getDbPermissionIds(formData.permissionIds);
+      const dbPermissionIds = getDbPermissionIds(formData.permissionIds ?? []);
 
       // Check if we have any valid DB permissions to send
       if (dbPermissionIds.length === 0) {
@@ -233,12 +207,10 @@ export function RolesPermissionsView() {
 
       await createRole({
         ...formData,
-        permissionIds: dbPermissionIds,
-      });
-      
-      // Invalidate cache and reload data BEFORE closing modal so new role appears
-      invalidateCache('/admin/roles');
-      await loadData();
+      permissionIds: dbPermissionIds,
+    }).unwrap();
+
+      await loadDataAsync();
       
       // Small delay to ensure UI updates
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -246,7 +218,7 @@ export function RolesPermissionsView() {
       setShowCreateModal(false);
       setFormData({ name: '', description: '', permissionIds: [] });
       showToast(t('success.created'), 'success');
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
@@ -258,7 +230,7 @@ export function RolesPermissionsView() {
     setError(null); // Clear any previous errors when opening edit modal
     setSelectedRole(role);
     // Map role permissions to system permission IDs (handles both DB and virtual permissions)
-    const permissionIds = role.permissions.map((p) => {
+    const permissionIds = (role.permissions ?? []).map((p) => {
       // Find the permission in our system permissions
       const systemPerm = allSystemPermissions.find(sp => sp.key === p.key);
       return systemPerm?.id || p.id; // Use system ID if found, otherwise use DB ID
@@ -277,13 +249,13 @@ export function RolesPermissionsView() {
 
     try {
       setError(null);
-      if (formData.permissionIds.length === 0) {
+      if ((formData.permissionIds ?? []).length === 0) {
         setError(t('errors.required'));
         return;
       }
 
       // Get permission keys for virtual permissions (not in DB yet)
-      const virtualPermissionKeys = formData.permissionIds
+      const virtualPermissionKeys = (formData.permissionIds ?? [])
         .filter(id => id.startsWith('virtual-'))
         .map(id => id.replace('virtual-', ''));
 
@@ -291,26 +263,20 @@ export function RolesPermissionsView() {
       if (virtualPermissionKeys.length > 0) {
         try {
           showToast('Creating missing permissions...', 'info');
-          const createdPermissions = await createPermissions(virtualPermissionKeys);
-          
-          // Reload permissions to get the newly created ones
-          const updatedPermissions = await getAllPermissions();
-          setPermissions(updatedPermissions);
-          
-          if (createdPermissions.length > 0) {
-            showToast(
-              `Successfully created ${createdPermissions.length} permission(s): ${virtualPermissionKeys.join(', ')}`,
-              'success'
-            );
-          }
-        } catch (permErr: any) {
+          await createPermissions(virtualPermissionKeys).unwrap();
+          await refetchPermissions();
+          showToast(
+            `Successfully created ${virtualPermissionKeys.length} permission(s): ${virtualPermissionKeys.join(', ')}`,
+            'success'
+          );
+        } catch (permErr: unknown) {
           console.error('Failed to create permissions:', permErr);
           // Continue anyway - we'll use existing permissions
         }
       }
 
       // Filter to only DB permission IDs (now includes newly created ones)
-      const dbPermissionIds = getDbPermissionIds(formData.permissionIds);
+      const dbPermissionIds = getDbPermissionIds(formData.permissionIds ?? []);
 
       // Check if we have any valid DB permissions to send
       if (dbPermissionIds.length === 0) {
@@ -318,17 +284,18 @@ export function RolesPermissionsView() {
         return;
       }
 
-      await updateRolePermissions(selectedRole.id, dbPermissionIds);
-      
-      // Invalidate cache and reload data BEFORE closing modal
-      invalidateCache('/admin/roles');
-      await loadData();
+      await updateRolePermissions({
+        roleId: selectedRole.id,
+      permissionIds: dbPermissionIds,
+    }).unwrap();
+
+      await loadDataAsync();
       
       setShowEditModal(false);
       setSelectedRole(null);
       setFormData({ name: '', description: '', permissionIds: [] });
       showToast(t('success.updated'), 'success');
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
@@ -347,12 +314,12 @@ export function RolesPermissionsView() {
 
     try {
       setError(null);
-      await deleteRole(roleToDelete.id);
+      await deleteRole(roleToDelete.id).unwrap();
       deleteModal.close();
       setRoleToDelete(null);
       showToast(t('success.deleted'), 'success');
-      await loadData();
-    } catch (err: any) {
+      await loadDataAsync();
+    } catch (err: unknown) {
       let errorMessage = getApiErrorMessage(err, t('errors.generic'));
       
       // Translate the "Cannot delete role" error message
@@ -519,10 +486,10 @@ export function RolesPermissionsView() {
                   {Object.entries(groupedPermissions).map(([module, modulePerms]) => {
                     const modulePermIds = modulePerms.map((p) => p.id);
                     const allSelected = modulePermIds.every((id) =>
-                      formData.permissionIds.includes(id),
+                      (formData.permissionIds ?? []).includes(id),
                     );
                     const someSelected = modulePermIds.some((id) =>
-                      formData.permissionIds.includes(id),
+                      (formData.permissionIds ?? []).includes(id),
                     );
 
                     return (
@@ -542,7 +509,7 @@ export function RolesPermissionsView() {
                             return (
                               <div key={perm.id} className="flex items-center gap-2">
                                 <Checkbox
-                                  checked={formData.permissionIds.includes(perm.id)}
+                                  checked={(formData.permissionIds ?? []).includes(perm.id)}
                                   onChange={() => handlePermissionToggle(perm.key)}
                                   label={
                                     <span className="text-sm text-gray-700">
@@ -565,9 +532,9 @@ export function RolesPermissionsView() {
                   })}
                 </div>
                 <div className="mt-2 text-sm text-gray-600">
-                  {formData.permissionIds.length === 1
-                    ? t('admin.selectedPermissions', { count: formData.permissionIds.length })
-                    : t('admin.selectedPermissionsPlural', { count: formData.permissionIds.length })}
+                  {(formData.permissionIds ?? []).length === 1
+                    ? t('admin.selectedPermissions', { count: (formData.permissionIds ?? []).length })
+                    : t('admin.selectedPermissionsPlural', { count: (formData.permissionIds ?? []).length })}
                 </div>
               </div>
             <div className="flex gap-3 pt-4">

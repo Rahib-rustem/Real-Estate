@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useToast } from '@/shared/contexts/ToastContext';
-import { getAdminSettings, updateAdminSettings, type AdminSettingsPayload } from '@/lib/api';
+import { useGetAdminSettingsQuery, useUpdateAdminSettingsMutation } from '@/api';
+import type { AdminSettingsPayload } from '@/lib/api';
 import { prepareSettingsBrandingImages } from '@/shared/utils/prepareEntityImages';
 import { PageHeader, Card, CardHeader, CardTitle, CardContent, Tabs, Input, Select, Checkbox, Button, ImageUpload, Alert, Skeleton } from '@/shared/components';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
@@ -49,64 +50,59 @@ export function SettingsView() {
     trialAgencyListingQuota: 15,
     trialComplexListingQuota: 20,
   });
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const storageKey = 'adminSettings';
 
-  useEffect(() => {
-    let isMounted = true;
-    const loadSettings = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await getAdminSettings();
-        if (!isMounted) return;
-        localStorage.setItem(storageKey, JSON.stringify(data));
-        setGeneral((prev) => ({ ...prev, ...data.general }));
-        if (data.business) {
-          setBusiness((prev) => ({ ...prev, ...data.business }));
-        }
-        setBranding((prev) => ({ ...prev, ...data.branding }));
-        setNotifications((prev) => ({ ...prev, ...data.notifications }));
-        setSecurity((prev) => ({ ...prev, ...data.security }));
-      } catch (err: any) {
-        if (!isMounted) return;
-        if (err?.response?.status === 404) {
-          const cached = localStorage.getItem(storageKey);
-          if (cached) {
-            try {
-              const parsed = JSON.parse(cached) as AdminSettingsPayload;
-              setGeneral((prev) => ({ ...prev, ...parsed.general }));
-              if (parsed.business) {
-                setBusiness((prev) => ({ ...prev, ...parsed.business }));
-              }
-              setBranding((prev) => ({ ...prev, ...parsed.branding }));
-              setNotifications((prev) => ({ ...prev, ...parsed.notifications }));
-              setSecurity((prev) => ({ ...prev, ...parsed.security }));
-            } catch {
-              localStorage.removeItem(storageKey);
-            }
-          }
-          setWarning(t('admin.settingsApiUnavailable'));
-        } else {
-          const message = getApiErrorMessage(err, t('errors.generic'));
-          if (message) {
-            setError(message);
-          }
-        }
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
+  const { data, isLoading: loading, error: queryError, isError } = useGetAdminSettingsQuery();
+  const [updateSettings, { isLoading: saving }] = useUpdateAdminSettingsMutation();
 
-    loadSettings();
-    return () => {
-      isMounted = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useEffect(() => {
+    if (data && typeof data === 'object') {
+      localStorage.setItem(storageKey, JSON.stringify(data));
+      if (data.general && typeof data.general === 'object') {
+        setGeneral((prev) => ({ ...prev, ...data.general }));
+      }
+      if (data.business && typeof data.business === 'object') {
+        setBusiness((prev) => ({ ...prev, ...data.business }));
+      }
+      if (data.branding && typeof data.branding === 'object') {
+        setBranding((prev) => ({ ...prev, ...data.branding }));
+      }
+      if (data.notifications && typeof data.notifications === 'object') {
+        setNotifications((prev) => ({ ...prev, ...data.notifications }));
+      }
+      if (data.security && typeof data.security === 'object') {
+        setSecurity((prev) => ({ ...prev, ...data.security }));
+      }
+    }
+  }, [data]);
+
+  const is404 = (err: unknown) =>
+    err && typeof err === 'object' && ((err as { status?: number }).status === 404 || (err as { originalStatus?: number }).originalStatus === 404);
+
+  useEffect(() => {
+    if (isError && queryError && is404(queryError)) {
+      const cached = localStorage.getItem(storageKey);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached) as AdminSettingsPayload;
+          setGeneral((prev) => ({ ...prev, ...parsed.general }));
+          if (parsed.business) {
+            setBusiness((prev) => ({ ...prev, ...parsed.business }));
+          }
+          setBranding((prev) => ({ ...prev, ...parsed.branding }));
+          setNotifications((prev) => ({ ...prev, ...parsed.notifications }));
+          setSecurity((prev) => ({ ...prev, ...parsed.security }));
+        } catch {
+          localStorage.removeItem(storageKey);
+        }
+      }
+      setWarning(t('admin.settingsApiUnavailable'));
+    } else if (isError && queryError) {
+      setError(getApiErrorMessage(queryError, t('errors.generic')));
+    }
+  }, [isError, queryError, t]);
 
   const tabs = [
     { id: 'general', label: t('admin.generalSettings') },
@@ -117,39 +113,30 @@ export function SettingsView() {
   ];
 
   const handleSave = async () => {
+    setError(null);
+    setWarning(null);
+    const resolvedBranding = await prepareSettingsBrandingImages(branding);
+    const payload: AdminSettingsPayload = {
+      general,
+      business,
+      branding: resolvedBranding,
+      notifications,
+      security,
+    };
     try {
-      setSaving(true);
-      setError(null);
-      setWarning(null);
-      const resolvedBranding = await prepareSettingsBrandingImages(branding);
-      const payload: AdminSettingsPayload = {
-        general,
-        business,
-        branding: resolvedBranding,
-        notifications,
-        security,
-      };
-      try {
-        await updateAdminSettings(payload);
+      await updateSettings(payload).unwrap();
+      localStorage.setItem(storageKey, JSON.stringify(payload));
+      showToast(t('success.saved'), 'success');
+    } catch (err: unknown) {
+      if (is404(err)) {
         localStorage.setItem(storageKey, JSON.stringify(payload));
-        showToast(t('success.saved'), 'success');
-      } catch (err: any) {
-        if (err?.response?.status === 404) {
-          localStorage.setItem(storageKey, JSON.stringify(payload));
-          setWarning(t('admin.settingsSavedLocally'));
-          showToast(t('admin.settingsSavedLocally'), 'warning');
-        } else {
-          throw err;
-        }
-      }
-    } catch (err: any) {
-      const message = getApiErrorMessage(err, t('errors.generic'));
-      if (message) {
+        setWarning(t('admin.settingsSavedLocally'));
+        showToast(t('admin.settingsSavedLocally'), 'warning');
+      } else {
+        const message = getApiErrorMessage(err, t('errors.generic'));
         setError(message);
         showToast(message, 'error');
       }
-    } finally {
-      setSaving(false);
     }
   };
 

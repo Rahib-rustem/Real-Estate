@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useToast } from '@/shared/contexts/ToastContext';
 import {
@@ -20,26 +20,44 @@ import {
 } from '@/shared/components';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { formatDateOnly } from '@/shared/utils/date';
-import * as api from '@/lib/api';
-
-type ServiceBalance = api.ServiceBalance;
-type ListingBalance = api.ListingBalance;
-type BalanceAdjustment = api.BalanceAdjustment;
+import {
+  useGetServiceBalancesQuery,
+  useGetListingBalancesQuery,
+  useGetBalanceAdjustmentsQuery,
+  useAdjustServiceBalanceMutation,
+  useAdjustListingBalanceMutation,
+  type ServiceBalance,
+  type ListingBalance,
+  type BalanceAdjustment,
+} from '@/api/packagesApi';
 
 export function BalancesView() {
   const { t } = useI18n();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState('service');
-  const [serviceBalances, setServiceBalances] = useState<ServiceBalance[]>([]);
-  const [listingBalances, setListingBalances] = useState<ListingBalance[]>([]);
-  const [adjustments, setAdjustments] = useState<BalanceAdjustment[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const { data: serviceBalances = [], isLoading: loadingService, refetch: refetchService } = useGetServiceBalancesQuery();
+  const { data: listingBalances = [], isLoading: loadingListing, refetch: refetchListing } = useGetListingBalancesQuery();
+  const { data: adjustmentsData, isLoading: loadingAdjustments, refetch: refetchAdjustments } = useGetBalanceAdjustmentsQuery({ limit: 50 });
+  const [adjustServiceBalance, { isLoading: adjustingService }] = useAdjustServiceBalanceMutation();
+  const [adjustListingBalance, { isLoading: adjustingListing }] = useAdjustListingBalanceMutation();
+
+  const loading = loadingService || loadingListing || loadingAdjustments;
+  const adjusting = adjustingService || adjustingListing;
+  const serviceBalancesList = Array.isArray(serviceBalances) ? serviceBalances : [];
+  const listingBalancesList = Array.isArray(listingBalances) ? listingBalances : [];
+  const adjustments = adjustmentsData?.data || [];
+
+  const loadData = () => {
+    refetchService();
+    refetchListing();
+    refetchAdjustments();
+  };
 
   // Adjustment modal state
   const [showAdjustModal, setShowAdjustModal] = useState(false);
   const [adjustType, setAdjustType] = useState<'service' | 'listing'>('service');
-  const [adjusting, setAdjusting] = useState(false);
   const [adjustForm, setAdjustForm] = useState({
     userId: '',
     entityType: 'agency',
@@ -49,32 +67,9 @@ export function BalancesView() {
     reason: '',
   });
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  async function loadData() {
-    try {
-      setLoading(true);
-      setError(null);
-      const [serviceData, listingData, adjustmentsData] = await Promise.all([
-        api.getServiceBalances(),
-        api.getListingBalances(),
-        api.getBalanceAdjustments({ limit: 50 }),
-      ]);
-      setServiceBalances(serviceData);
-      setListingBalances(listingData);
-      setAdjustments(adjustmentsData.data);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const handleOpenAdjustModal = (type: 'service' | 'listing', balance?: any) => {
+  const handleOpenAdjustModal = (type: 'service' | 'listing', balance?: ServiceBalance | ListingBalance) => {
     setAdjustType(type);
-    if (type === 'service' && balance) {
+    if (type === 'service' && balance && 'userId' in balance) {
       setAdjustForm({
         userId: balance.userId,
         entityType: balance.entityType,
@@ -83,7 +78,7 @@ export function BalancesView() {
         amount: 0,
         reason: '',
       });
-    } else if (type === 'listing' && balance) {
+    } else if (type === 'listing' && balance && 'agencyId' in balance) {
       setAdjustForm({
         userId: '',
         entityType: 'agency',
@@ -107,33 +102,30 @@ export function BalancesView() {
 
   const handleAdjust = async () => {
     try {
-      setAdjusting(true);
       setError(null);
 
       if (adjustType === 'service') {
-        await api.adjustServiceBalance({
+        await adjustServiceBalance({
           userId: adjustForm.userId,
           entityType: adjustForm.entityType,
           entityId: adjustForm.entityId,
           amount: adjustForm.amount,
           reason: adjustForm.reason,
-        });
+        }).unwrap();
         showToast('Xidmət balansı yeniləndi', 'success');
       } else {
-        await api.adjustListingBalance({
+        await adjustListingBalance({
           agencyId: adjustForm.agencyId,
           amount: adjustForm.amount,
           reason: adjustForm.reason,
-        });
+        }).unwrap();
         showToast('Elan limiti yeniləndi', 'success');
       }
 
       setShowAdjustModal(false);
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setAdjusting(false);
     }
   };
 
@@ -360,7 +352,7 @@ export function BalancesView() {
           <CardContent>
             <DataTable
               columns={serviceColumns}
-              data={Array.isArray(serviceBalances) ? serviceBalances : []}
+              data={serviceBalancesList}
               loading={loading}
               error={error}
               onRetry={loadData}
@@ -375,7 +367,7 @@ export function BalancesView() {
           <CardContent>
             <DataTable
               columns={listingColumns}
-              data={Array.isArray(listingBalances) ? listingBalances : []}
+              data={listingBalancesList}
               loading={loading}
               error={error}
               onRetry={loadData}
@@ -390,7 +382,7 @@ export function BalancesView() {
           <CardContent>
             <DataTable
               columns={adjustmentColumns}
-              data={Array.isArray(adjustments) ? adjustments : []}
+              data={adjustments}
               loading={loading}
               error={error}
               onRetry={loadData}

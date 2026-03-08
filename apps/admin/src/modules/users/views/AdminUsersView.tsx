@@ -1,18 +1,19 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
-  getAllAdminUsersWithRoles,
-  getAllRoles,
-  getAllPermissions,
-  createAdminUserWithRole,
-  updateAdminUser,
-  deleteAdminUser,
-  createRole,
-  assignRoleToAdminUser,
-  AdminUserWithRole,
-  Role,
-  Permission,
-  CreateAdminUserWithRoleDto,
-} from '@/lib/api';
+  useGetAllAdminUsersWithRolesQuery,
+  useCreateAdminUserWithRoleMutation,
+  useUpdateAdminUserMutation,
+  useDeleteAdminUserMutation,
+  useAssignRoleToAdminUserMutation,
+  type AdminUserWithRole,
+  type CreateAdminUserWithRoleDto,
+} from '@/api/adminUsersApi';
+import {
+  useGetAllRolesQuery,
+  useGetAllPermissionsQuery,
+  useCreateRoleMutation,
+  type Permission,
+} from '@/api/rolesPermissionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -24,8 +25,17 @@ export function AdminUsersView() {
   const { t } = useI18n();
   const { showToast } = useToast();
   const { isSuperAdmin } = useAuth();
-  const [adminUsers, setAdminUsers] = useState<AdminUserWithRole[]>([]);
-  const [loading, setLoading] = useState(true);
+
+  const { data: adminUsers = [], isLoading: loading, refetch: refetchAdminUsers } = useGetAllAdminUsersWithRolesQuery();
+  const { data: roles = [], refetch: refetchRoles } = useGetAllRolesQuery();
+  const { data: permissions = [] } = useGetAllPermissionsQuery();
+
+  const [createAdminUserWithRole] = useCreateAdminUserWithRoleMutation();
+  const [updateAdminUser] = useUpdateAdminUserMutation();
+  const [deleteAdminUser] = useDeleteAdminUserMutation();
+  const [assignRoleToAdminUser] = useAssignRoleToAdminUserMutation();
+  const [createRole] = useCreateRoleMutation();
+
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const deleteModal = useConfirmModal();
@@ -45,7 +55,6 @@ export function AdminUsersView() {
   const [editNewRoleName, setEditNewRoleName] = useState('');
   const [editNewRoleDescription, setEditNewRoleDescription] = useState('');
   const [editSelectedPermissions, setEditSelectedPermissions] = useState<string[]>([]);
-  const [roles, setRoles] = useState<Role[]>([]);
   const [formData, setFormData] = useState<CreateAdminUserWithRoleDto>({
     mobileNumber: '',
     password: '',
@@ -61,7 +70,6 @@ export function AdminUsersView() {
   const [newRoleName, setNewRoleName] = useState('');
   const [newRoleDescription, setNewRoleDescription] = useState('');
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
-  const [permissions, setPermissions] = useState<Permission[]>([]);
 
   // Group permissions by module
   const groupedPermissions = permissions.reduce((acc, perm) => {
@@ -73,30 +81,10 @@ export function AdminUsersView() {
     return acc;
   }, {} as Record<string, Permission[]>);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  async function loadData() {
-    try {
-      setLoading(true);
-      const [users, rolesData, permissionsData] = await Promise.all([
-        getAllAdminUsersWithRoles(),
-        getAllRoles(),
-        getAllPermissions(),
-      ]);
-      setAdminUsers(users);
-      setRoles(rolesData);
-      setPermissions(permissionsData);
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      setError(errorMessage);
-      showToast(errorMessage, 'error');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const loadDataAsync = async () => {
+    await refetchAdminUsers();
+    await refetchRoles();
+  };
 
   function handleModuleToggle(module: string) {
     const modulePerms = groupedPermissions[module] || [];
@@ -160,12 +148,10 @@ export function AdminUsersView() {
             name: newRoleName,
             description: newRoleDescription,
             permissionIds: selectedPermissions,
-          });
+          }).unwrap();
           roleId = newRole.id;
-          // Reload roles immediately after creating a new role so it appears in dropdown (bypass cache)
-          const updatedRoles = await getAllRoles(false);
-          setRoles(updatedRoles);
-        } catch (err: any) {
+          refetchRoles();
+        } catch (err: unknown) {
           const errorMessage = getApiErrorMessage(err, t('errors.generic'));
           setError(errorMessage);
           return;
@@ -187,7 +173,7 @@ export function AdminUsersView() {
       await createAdminUserWithRole({
         ...formData,
         roleId,
-      });
+      }).unwrap();
       setFormData({
         mobileNumber: '',
         password: '',
@@ -202,8 +188,8 @@ export function AdminUsersView() {
       setShowCreateModal(false);
       // Show success toast after modal closes
       showToast(t('success.created'), 'success');
-      await loadData();
-    } catch (err: any) {
+      await loadDataAsync();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       // Don't show toast when modal is open - error is shown in modal
@@ -212,14 +198,7 @@ export function AdminUsersView() {
   }
 
   async function handleEdit(admin: AdminUserWithRole) {
-    // Reload roles when opening edit modal to ensure we have latest roles (bypass cache)
-    try {
-      const updatedRoles = await getAllRoles(false);
-      setRoles(updatedRoles);
-    } catch (err) {
-      console.error('Failed to reload roles:', err);
-    }
-    
+    refetchRoles();
     setSelectedAdmin(admin);
     setEditFormData({
       profileData: {
@@ -268,12 +247,10 @@ export function AdminUsersView() {
             name: editNewRoleName,
             description: editNewRoleDescription,
             permissionIds: editSelectedPermissions,
-          });
+          }).unwrap();
           roleId = newRole.id;
-          // Reload roles immediately after creating a new role so it appears in dropdown (bypass cache)
-          const updatedRoles = await getAllRoles(false);
-          setRoles(updatedRoles);
-        } catch (err: any) {
+          refetchRoles();
+        } catch (err: unknown) {
           const errorMessage = getApiErrorMessage(err, t('errors.generic'));
           setError(errorMessage);
           return;
@@ -301,21 +278,26 @@ export function AdminUsersView() {
         updateData.password = editFormData.password;
       }
 
-      await updateAdminUser(selectedAdmin.id, updateData);
+      await updateAdminUser({
+        adminUserId: selectedAdmin.id,
+        data: updateData,
+      }).unwrap();
 
       // Update role if changed, or remove role if empty and different from current
       const roleChanged = roleId !== selectedAdmin.role?.id;
       const removingRole = !roleId && selectedAdmin.role?.id;
       if (roleChanged || removingRole) {
-        // Pass empty string to remove role
-        await assignRoleToAdminUser(selectedAdmin.id, roleId || null);
+        await assignRoleToAdminUser({
+          adminUserId: selectedAdmin.id,
+          roleId: roleId || null,
+        }).unwrap();
       }
 
       setShowEditModal(false);
       setSelectedAdmin(null);
       showToast(t('success.updated'), 'success');
-      await loadData();
-    } catch (err: any) {
+      await loadDataAsync();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       console.error(err);
@@ -327,12 +309,12 @@ export function AdminUsersView() {
 
     try {
       setError(null);
-      await deleteAdminUser(selectedAdmin.id);
+      await deleteAdminUser(selectedAdmin.id).unwrap();
       deleteModal.close();
       setSelectedAdmin(null);
       showToast(t('success.deleted'), 'success');
-      await loadData();
-    } catch (err: any) {
+      await loadDataAsync();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
@@ -486,8 +468,7 @@ export function AdminUsersView() {
           onClick: async () => {
             // Reload roles when opening modal to ensure we have latest roles (bypass cache)
             try {
-              const updatedRoles = await getAllRoles(false);
-              setRoles(updatedRoles);
+              refetchRoles();
             } catch (err) {
               console.error('Failed to reload roles:', err);
             }
@@ -503,7 +484,7 @@ export function AdminUsersView() {
         data={adminUsers}
         loading={loading}
         error={error}
-        onRetry={loadData}
+        onRetry={loadDataAsync}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
@@ -522,8 +503,7 @@ export function AdminUsersView() {
           onClose={async () => {
             // Reload roles when closing modal to ensure we have latest roles (bypass cache)
             try {
-              const updatedRoles = await getAllRoles(false);
-              setRoles(updatedRoles);
+              refetchRoles();
             } catch (err) {
               console.error('Failed to reload roles:', err);
             }
@@ -707,8 +687,7 @@ export function AdminUsersView() {
                 onClick={async () => {
                   // Reload roles when closing modal to ensure we have latest roles
                   try {
-                    const updatedRoles = await getAllRoles();
-                    setRoles(updatedRoles);
+                    refetchRoles();
                   } catch (err) {
                     console.error('Failed to reload roles:', err);
                   }
@@ -940,8 +919,7 @@ export function AdminUsersView() {
                 onClick={async () => {
                   // Reload roles when closing modal to ensure we have latest roles (bypass cache)
                   try {
-                    const updatedRoles = await getAllRoles(false);
-                    setRoles(updatedRoles);
+                    refetchRoles();
                   } catch (err) {
                     console.error('Failed to reload roles:', err);
                   }

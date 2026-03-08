@@ -1,12 +1,9 @@
-import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useSidebarPendingCounts } from '@/shared/hooks/useSidebarPendingCounts';
 import { usePermissions } from '@/shared/hooks/usePermissions';
-import { getStatistics, Statistics } from '@/lib/api';
-import { getModerationQueue } from '@/lib/api';
-import { ListingResponse } from '@apartments/shared';
+import { useGetStatisticsQuery, useGetModerationQueueQuery } from '@/api';
 import { Button, Skeleton } from '@/shared/components';
 
 const KPI_CONFIG = [
@@ -46,43 +43,14 @@ export function Home() {
   const { user } = useAuth();
   const { counts: pendingCounts } = useSidebarPendingCounts();
   const { hasPermission } = usePermissions();
-  const [stats, setStats] = useState<Statistics | null>(null);
-  const [recentListings, setRecentListings] = useState<ListingResponse[]>([]);
-  const [statsLoading, setStatsLoading] = useState(true);
-  const [listingsLoading, setListingsLoading] = useState(true);
-
-  useEffect(() => {
-    async function loadStats() {
-      try {
-        setStatsLoading(true);
-        const data = await getStatistics();
-        setStats(data);
-      } catch (err) {
-        console.error('Error loading dashboard stats:', err);
-      } finally {
-        setStatsLoading(false);
-      }
-    }
-    loadStats();
-  }, []);
-
   const canViewRecentListings = hasPermission('moderation_queue.read') || hasPermission('listings.read');
 
-  useEffect(() => {
-    if (!canViewRecentListings) return;
-    async function loadRecentListings() {
-      try {
-        setListingsLoading(true);
-        const response = await getModerationQueue(undefined, 1, 5);
-        setRecentListings(response.data || []);
-      } catch (err) {
-        console.error('Error loading recent listings:', err);
-      } finally {
-        setListingsLoading(false);
-      }
-    }
-    loadRecentListings();
-  }, [canViewRecentListings]);
+  const { data: stats, isLoading: statsLoading } = useGetStatisticsQuery();
+  const { data: moderationData, isLoading: listingsLoading } = useGetModerationQueueQuery(
+    { page: 1, limit: 5 },
+    { skip: !canViewRecentListings }
+  );
+  const recentListings = moderationData?.data ?? [];
 
   const displayName = user?.profileData?.firstName || user?.profileData?.lastName || user?.profileData?.email || user?.mobileNumber || t('admin.dashboard');
 

@@ -40,9 +40,21 @@ export class AgenciesController {
 
   @Get()
   @RequirePermission('agencies.read')
-  @ApiOperation({ summary: 'Get all agencies' })
-  async findAll(@Query('includeInactive') includeInactive?: string) {
-    return this.agenciesService.findAll(includeInactive === 'true');
+  @ApiOperation({ summary: 'Get all agencies with pagination' })
+  async findAll(
+    @Query('includeInactive') includeInactive?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    const pageNum = page ? parseInt(page, 10) || 1 : 1;
+    const limitNum = limit ? Math.min(parseInt(limit, 10) || 12, 100) : 12;
+    return this.agenciesService.findAll(
+      includeInactive === 'true',
+      pageNum,
+      limitNum,
+      search?.trim(),
+    );
   }
 
   @Get('agents/available')
@@ -84,7 +96,11 @@ export class AgenciesController {
   @Delete(':id')
   @RequirePermission('agencies.delete')
   @ApiOperation({ summary: 'Delete agency' })
-  async delete(@Param('id') id: string, @CurrentUser() user: AdminUser, @Request() request: ExpressRequest) {
+  async delete(
+    @Param('id') id: string,
+    @CurrentUser() user: AdminUser,
+    @Request() request: ExpressRequest,
+  ) {
     await this.agenciesService.delete(id, user.id, request);
     return { message: 'Agency deleted successfully' };
   }

@@ -1,22 +1,19 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  getAllTickets,
-  assignTicket,
-  updateTicketStatus,
-  updateTicketPriority,
-  addTicketMessage,
-  getTicketMessages,
-  getAllTicketCategories,
-  getTicketStatistics,
-  getAllResponseTemplates,
-  useResponseTemplate as trackTemplateUsage,
-  markTicketMessagesAsRead,
-  SupportTicket,
-  TicketMessage,
-  TicketCategory,
-  TicketStatistics,
-  ResponseTemplate,
-} from '@/lib/api';
+  useLazyGetAllTicketsQuery,
+  useAssignTicketMutation,
+  useUpdateTicketStatusMutation,
+  useUpdateTicketPriorityMutation,
+  useAddTicketMessageMutation,
+  useLazyGetTicketMessagesQuery,
+  useGetAllTicketCategoriesQuery,
+  useGetSupportTicketsStatisticsQuery,
+  useGetAllResponseTemplatesQuery,
+  useUseResponseTemplateMutation,
+  useMarkTicketMessagesAsReadMutation,
+  type SupportTicket,
+  type TicketMessage,
+} from '@/api/supportApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -34,12 +31,23 @@ export function SupportTicketsView() {
   const [activeTab, setActiveTab] = useState<'tickets' | 'categories' | 'templates' | 'statistics'>('tickets');
   const { showToast } = useToast();
 
+  const [getAllTickets, { isLoading: loadingTickets }] = useLazyGetAllTicketsQuery();
+  const [getTicketMessages, { isLoading: loadingMessages }] = useLazyGetTicketMessagesQuery();
+  const [assignTicket] = useAssignTicketMutation();
+  const [updateTicketStatus] = useUpdateTicketStatusMutation();
+  const [updateTicketPriority] = useUpdateTicketPriorityMutation();
+  const [addTicketMessage] = useAddTicketMessageMutation();
+  const [markTicketMessagesAsRead] = useMarkTicketMessagesAsReadMutation();
+  const [useResponseTemplate] = useUseResponseTemplateMutation();
+
+  const { data: categories = [] } = useGetAllTicketCategoriesQuery();
+  const { data: statistics } = useGetSupportTicketsStatisticsQuery();
+  const { data: responseTemplates = [] } = useGetAllResponseTemplatesQuery();
+
   // Tickets
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
   const [messages, setMessages] = useState<TicketMessage[]>([]);
-  const [loadingTickets, setLoadingTickets] = useState(false);
-  const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
   // Pagination
@@ -54,17 +62,12 @@ export function SupportTicketsView() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
 
-  // Categories & Stats
-  const [categories, setCategories] = useState<TicketCategory[]>([]);
-  const [statistics, setStatistics] = useState<TicketStatistics | null>(null);
-
   // Message input
   const [messageText, setMessageText] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
   const [isInternalNote, setIsInternalNote] = useState(false);
 
   // Response templates for quick-insert
-  const [responseTemplates, setResponseTemplates] = useState<ResponseTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
 
   // Auto-refresh
@@ -89,56 +92,38 @@ export function SupportTicketsView() {
     return filters;
   }, [statusFilter, priorityFilter, categoryFilter, debouncedSearch]);
 
-  const loadTickets = useCallback(async (page: number = 1) => {
-    setLoadingTickets(true);
-    try {
-      const result = await getAllTickets(buildFilters(page));
-      setTickets(result.data || []);
-      setTotalTickets(result.total || 0);
-      setTotalPages(result.totalPages || 1);
-      setCurrentPage(page);
-    } catch (error: any) {
-      const message = getApiErrorMessage(error, t('admin.failedToLoadTickets'));
-      if (message) showToast(message, 'error');
-    } finally {
-      setLoadingTickets(false);
-    }
-  }, [buildFilters, t, showToast]);
+  const loadTickets = useCallback(
+    async (page: number = 1) => {
+      try {
+        const result = await getAllTickets(buildFilters(page));
+        if (result.data) {
+          setTickets(result.data.data || []);
+          setTotalTickets(result.data.total || 0);
+          setTotalPages(result.data.totalPages || 1);
+          setCurrentPage(page);
+        } else if (result.error) {
+          throw result.error;
+        }
+      } catch (error: unknown) {
+        const message = getApiErrorMessage(error, t('admin.failedToLoadTickets'));
+        if (message) showToast(message, 'error');
+      }
+    },
+    [getAllTickets, buildFilters, t, showToast]
+  );
 
   const loadTicketsSilent = useCallback(async () => {
     try {
       const result = await getAllTickets(buildFilters(currentPage));
-      setTickets(result.data || []);
-      setTotalTickets(result.total || 0);
-      setTotalPages(result.totalPages || 1);
+      if (result.data) {
+        setTickets(result.data.data || []);
+        setTotalTickets(result.data.total || 0);
+        setTotalPages(result.data.totalPages || 1);
+      }
     } catch {
       // Silent — don't interrupt user with auto-refresh errors
     }
-  }, [buildFilters, currentPage]);
-
-  // Initial data load
-  useEffect(() => {
-    const loadInitialData = async () => {
-      try {
-        const [cats, stats] = await Promise.all([
-          getAllTicketCategories(),
-          getTicketStatistics(),
-        ]);
-        setCategories(cats);
-        setStatistics(stats);
-      } catch (error: any) {
-        const message = getApiErrorMessage(error, t('errors.generic'));
-        if (message) showToast(message, 'error');
-      }
-      try {
-        const templates = await getAllResponseTemplates();
-        setResponseTemplates(templates);
-      } catch {
-        // Templates are optional
-      }
-    };
-    loadInitialData();
-  }, [t, showToast]);
+  }, [getAllTickets, buildFilters, currentPage]);
 
   // Reset to page 1 when filters change
   useEffect(() => {
@@ -146,27 +131,34 @@ export function SupportTicketsView() {
     loadTickets(1);
   }, [loadTickets]);
 
-  const loadTicketMessages = useCallback(async (ticketId: string) => {
-    setLoadingMessages(true);
-    try {
-      const data = await getTicketMessages(ticketId, true);
-      setMessages(data);
-    } catch (error: any) {
-      const message = getApiErrorMessage(error, t('admin.failedToLoadMessages'));
-      if (message) showToast(message, 'error');
-    } finally {
-      setLoadingMessages(false);
-    }
-  }, [t, showToast]);
+  const loadTicketMessages = useCallback(
+    async (ticketId: string) => {
+      try {
+        const result = await getTicketMessages({ ticketId, includeInternal: true });
+        if (result.data) {
+          setMessages(result.data);
+        } else if (result.error) {
+          throw result.error;
+        }
+      } catch (error: unknown) {
+        const message = getApiErrorMessage(error, t('admin.failedToLoadMessages'));
+        if (message) showToast(message, 'error');
+      }
+    },
+    [getTicketMessages, t, showToast]
+  );
 
-  const loadTicketMessagesSilent = useCallback(async (ticketId: string) => {
-    try {
-      const data = await getTicketMessages(ticketId, true);
-      setMessages(data);
-    } catch {
-      // Silent
-    }
-  }, []);
+  const loadTicketMessagesSilent = useCallback(
+    async (ticketId: string) => {
+      try {
+        const result = await getTicketMessages({ ticketId, includeInternal: true });
+        if (result.data) setMessages(result.data);
+      } catch {
+        // Silent
+      }
+    },
+    [getTicketMessages]
+  );
 
   // Auto-refresh tickets & messages
   useEffect(() => {
@@ -191,11 +183,13 @@ export function SupportTicketsView() {
     try {
       const nextPage = currentPage + 1;
       const result = await getAllTickets(buildFilters(nextPage));
-      setTickets((prev) => [...prev, ...(result.data || [])]);
-      setCurrentPage(nextPage);
-      setTotalTickets(result.total || 0);
-      setTotalPages(result.totalPages || 1);
-    } catch (error: any) {
+      if (result.data) {
+        setTickets((prev) => [...prev, ...(result.data?.data || [])]);
+        setCurrentPage(nextPage);
+        setTotalTickets(result.data.total || 0);
+        setTotalPages(result.data.totalPages || 1);
+      }
+    } catch (error: unknown) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadTickets'));
       if (message) showToast(message, 'error');
     } finally {
@@ -207,7 +201,7 @@ export function SupportTicketsView() {
     setSelectedTicket(ticket);
     await loadTicketMessages(ticket.id);
     try {
-      await markTicketMessagesAsRead(ticket.id);
+      await markTicketMessagesAsRead(ticket.id).unwrap();
     } catch {
       // Non-critical
     }
@@ -216,11 +210,11 @@ export function SupportTicketsView() {
   const handleAssignToMe = async () => {
     if (!selectedTicket) return;
     try {
-      const updated = await assignTicket(selectedTicket.id);
+      const updated = await assignTicket(selectedTicket.id).unwrap();
       setSelectedTicket(updated);
       showToast(t('admin.ticketAssigned'), 'success');
       loadTickets(currentPage);
-    } catch (error: any) {
+    } catch (error: unknown) {
       const message = getApiErrorMessage(error, t('admin.failedToAssignTicket'));
       if (message) showToast(message, 'error');
     }
@@ -229,11 +223,14 @@ export function SupportTicketsView() {
   const handleUpdateStatus = async (status: string) => {
     if (!selectedTicket) return;
     try {
-      const updated = await updateTicketStatus(selectedTicket.id, status);
+      const updated = await updateTicketStatus({
+        ticketId: selectedTicket.id,
+        status,
+      }).unwrap();
       setSelectedTicket(updated);
       showToast(t('admin.ticketStatusUpdated'), 'success');
       loadTickets(currentPage);
-    } catch (error: any) {
+    } catch (error: unknown) {
       const message = getApiErrorMessage(error, t('admin.failedToUpdateStatus'));
       if (message) showToast(message, 'error');
     }
@@ -242,11 +239,14 @@ export function SupportTicketsView() {
   const handleUpdatePriority = async (priority: string) => {
     if (!selectedTicket) return;
     try {
-      const updated = await updateTicketPriority(selectedTicket.id, priority);
+      const updated = await updateTicketPriority({
+        ticketId: selectedTicket.id,
+        priority,
+      }).unwrap();
       setSelectedTicket(updated);
       showToast(t('admin.priorityUpdated'), 'success');
       loadTickets(currentPage);
-    } catch (error: any) {
+    } catch (error: unknown) {
       const message = getApiErrorMessage(error, t('errors.generic'));
       if (message) showToast(message, 'error');
     }
@@ -256,15 +256,15 @@ export function SupportTicketsView() {
     if (!selectedTicket || !messageText.trim()) return;
     setSendingMessage(true);
     try {
-      await addTicketMessage(selectedTicket.id, {
-        message: messageText,
-        isInternal: isInternalNote,
-      });
+      await addTicketMessage({
+        ticketId: selectedTicket.id,
+        messageData: { message: messageText, isInternal: isInternalNote },
+      }).unwrap();
       setMessageText('');
       setIsInternalNote(false);
       showToast(t('admin.messageSent'), 'success');
       await loadTicketMessages(selectedTicket.id);
-    } catch (error: any) {
+    } catch (error: unknown) {
       const message = getApiErrorMessage(error, t('admin.failedToSendMessage'));
       if (message) showToast(message, 'error');
     } finally {
@@ -274,12 +274,12 @@ export function SupportTicketsView() {
 
   const handleTemplateInsert = async (templateId: string) => {
     if (!templateId) return;
-    const template = responseTemplates.find((t) => t.id === templateId);
+    const template = responseTemplates.find((tmpl) => tmpl.id === templateId);
     if (template) {
       setMessageText((prev) => (prev ? prev + '\n' + template.content : template.content));
       setSelectedTemplateId('');
       try {
-        await trackTemplateUsage(templateId);
+        await useResponseTemplate(templateId).unwrap();
       } catch {
         // Non-critical
       }
@@ -441,7 +441,7 @@ export function SupportTicketsView() {
                           <p className="text-xs text-gray-500">{formatDateOnly(ticket.createdAt)}</p>
                           {ticket.customer && (
                             <p className="text-xs text-gray-400 truncate max-w-[120px]">
-                              {ticket.customer.profileData?.firstName || ticket.customer.mobileNumber}
+                              {(ticket.customer as { profileData?: { firstName?: string }; mobileNumber?: string })?.profileData?.firstName || (ticket.customer as { mobileNumber?: string })?.mobileNumber}
                             </p>
                           )}
                         </div>
@@ -543,7 +543,7 @@ export function SupportTicketsView() {
                     {selectedTicket.assignedTo && (
                       <p>
                         {t('admin.assignedToLower')}:{' '}
-                        {selectedTicket.assignedTo.profileData?.firstName || selectedTicket.assignedTo.mobileNumber}
+                        {(selectedTicket.assignedTo as { profileData?: { firstName?: string }; mobileNumber?: string })?.profileData?.firstName || (selectedTicket.assignedTo as { mobileNumber?: string })?.mobileNumber}
                       </p>
                     )}
                     {selectedTicket.category && (
@@ -554,15 +554,15 @@ export function SupportTicketsView() {
                   {selectedTicket.customer && (
                     <div className="mt-3 p-2.5 bg-gray-50 rounded-lg flex items-center gap-4">
                       <div className="w-8 h-8 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0">
-                        {(selectedTicket.customer.profileData?.firstName?.[0] || '?').toUpperCase()}
+                        {((selectedTicket.customer as { profileData?: { firstName?: string } })?.profileData?.firstName?.[0] || '?').toUpperCase()}
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-gray-900 truncate">
-                          {selectedTicket.customer.profileData?.firstName}{' '}
-                          {selectedTicket.customer.profileData?.lastName}
+                          {String((selectedTicket.customer as { profileData?: { firstName?: string; lastName?: string } })?.profileData?.firstName ?? '')}{' '}
+                          {String((selectedTicket.customer as { profileData?: { lastName?: string } })?.profileData?.lastName ?? '')}
                         </p>
-                        {selectedTicket.customer.mobileNumber && (
-                          <p className="text-xs text-gray-500">{selectedTicket.customer.mobileNumber}</p>
+                        {(selectedTicket.customer as { mobileNumber?: string })?.mobileNumber && (
+                          <p className="text-xs text-gray-500">{(selectedTicket.customer as { mobileNumber?: string }).mobileNumber}</p>
                         )}
                       </div>
                     </div>
@@ -597,9 +597,9 @@ export function SupportTicketsView() {
                             <div className="flex items-center gap-2">
                               <span className="font-medium text-sm">
                                 {msg.senderType === 'ADMIN'
-                                  ? msg.adminSender?.profileData?.firstName || t('admin.admin')
+                                  ? (msg.adminSender as { profileData?: { firstName?: string } } | undefined)?.profileData?.firstName || t('admin.admin')
                                   : msg.senderType === 'CUSTOMER'
-                                  ? msg.customerSender?.profileData?.firstName || t('admin.customer')
+                                  ? (msg.customerSender as { profileData?: { firstName?: string } } | undefined)?.profileData?.firstName || t('admin.customer')
                                   : t('admin.system')}
                               </span>
                               {msg.isInternal && (

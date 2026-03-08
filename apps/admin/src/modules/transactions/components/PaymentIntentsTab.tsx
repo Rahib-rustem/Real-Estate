@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  getPaymentIntents,
-  getPaymentWebhookEvents,
+  useGetPaymentIntentsQuery,
+  useLazyGetPaymentWebhookEventsQuery,
   type PaymentIntentRecord,
   type PaymentWebhookEvent,
-} from '@/lib/api';
+} from '@/api/transactionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button, Badge, Card, DataTable, Select, Input, Modal, type Column } from '@/shared/components';
@@ -13,14 +13,10 @@ import { formatAzDateOnly, normalizeAmount } from './utils';
 
 export function PaymentIntentsTab() {
   const { t } = useI18n();
-  const [items, setItems] = useState<PaymentIntentRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [selectedIntent, setSelectedIntent] = useState<PaymentIntentRecord | null>(null);
   const [intentWebhooks, setIntentWebhooks] = useState<PaymentWebhookEvent[]>([]);
   const [intentWebhookLoading, setIntentWebhookLoading] = useState(false);
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState({
     userId: '',
     provider: '',
@@ -29,9 +25,20 @@ export function PaymentIntentsTab() {
     paymentIntentId: '',
   });
 
-  useEffect(() => {
-    fetchData();
-  }, [page, pageSize, filters.userId, filters.provider, filters.status, filters.purpose, filters.paymentIntentId]);
+  const { data, isLoading: loading, error: queryError, refetch } = useGetPaymentIntentsQuery({
+    page,
+    limit: pageSize,
+    userId: filters.userId || undefined,
+    provider: filters.provider || undefined,
+    status: filters.status || undefined,
+    purpose: (filters.purpose || undefined) as 'promotion_purchase' | 'personal_account_topup' | undefined,
+    paymentIntentId: filters.paymentIntentId || undefined,
+  });
+  const items = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const error = queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null;
+
+  const [fetchWebhooks] = useLazyGetPaymentWebhookEventsQuery();
 
   useEffect(() => {
     if (!selectedIntent?.paymentIntentId) {
@@ -41,40 +48,18 @@ export function PaymentIntentsTab() {
     const loadWebhooks = async () => {
       setIntentWebhookLoading(true);
       try {
-        const res = await getPaymentWebhookEvents({
+        const res = await fetchWebhooks({
           paymentIntentId: selectedIntent.paymentIntentId || undefined,
           limit: 5,
           page: 1,
         });
-        setIntentWebhooks(res.data);
+        setIntentWebhooks(res.data?.data ?? []);
       } finally {
         setIntentWebhookLoading(false);
       }
     };
     loadWebhooks();
-  }, [selectedIntent?.paymentIntentId]);
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getPaymentIntents({
-        page,
-        limit: pageSize,
-        userId: filters.userId || undefined,
-        provider: filters.provider || undefined,
-        status: filters.status || undefined,
-        purpose: (filters.purpose || undefined) as any,
-        paymentIntentId: filters.paymentIntentId || undefined,
-      });
-      setItems(response.data);
-      setTotal(response.total);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [selectedIntent?.paymentIntentId, fetchWebhooks]);
 
   const columns: Column<PaymentIntentRecord>[] = useMemo(() => [
     {
@@ -205,7 +190,7 @@ export function PaymentIntentsTab() {
           data={items}
           loading={loading}
           error={error || undefined}
-          onRetry={fetchData}
+          onRetry={refetch}
           emptyTitle={t('admin.noDataFound')}
           emptyDescription={t('admin.noPaymentIntents')}
           pagination={{
@@ -243,12 +228,12 @@ export function PaymentIntentsTab() {
                     if (!selectedIntent.paymentIntentId) return;
                     setIntentWebhookLoading(true);
                     try {
-                      const res = await getPaymentWebhookEvents({
+                      const res = await fetchWebhooks({
                         paymentIntentId: selectedIntent.paymentIntentId,
                         limit: 5,
                         page: 1,
                       });
-                      setIntentWebhooks(res.data);
+                      setIntentWebhooks(res.data?.data ?? []);
                     } finally {
                       setIntentWebhookLoading(false);
                     }

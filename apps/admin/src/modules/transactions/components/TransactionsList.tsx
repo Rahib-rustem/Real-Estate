@@ -1,6 +1,11 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { getAllTransactions, processRefund, type Transaction } from '@/lib/api';
+import {
+  useGetAllTransactionsQuery,
+  useLazyGetAllTransactionsQuery,
+  useProcessRefundMutation,
+  type Transaction,
+} from '@/api/transactionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button, Badge, Card, DataTable, Select, Input, Modal, SegmentedControl, type Column, RefreshIcon, DownloadIcon } from '@/shared/components';
@@ -19,6 +24,7 @@ function RefundModal({
   onSuccess: () => void;
 }) {
   const { t } = useI18n();
+  const [processRefund] = useProcessRefundMutation();
   const [refundType, setRefundType] = useState<'full' | 'partial'>('full');
   const [amount, setAmount] = useState(transaction.amount);
   const [reason, setReason] = useState('');
@@ -28,11 +34,14 @@ function RefundModal({
   const handleSubmit = async () => {
     try {
       setProcessing(true);
-      await processRefund(transaction.id, {
-        amount: refundType === 'full' ? transaction.amount : amount,
-        reason,
-        notes,
-      });
+      await processRefund({
+        transactionId: transaction.id,
+        refundData: {
+          amount: refundType === 'full' ? transaction.amount : amount,
+          reason,
+          notes,
+        },
+      }).unwrap();
       onSuccess();
     } catch (error) {
       console.error('Error processing refund:', error);
@@ -125,13 +134,9 @@ function RefundModal({
 export function TransactionsList() {
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [highlightedTxId, setHighlightedTxId] = useState<string | null>(null);
   const highlightHandled = useRef(false);
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState({
     status: '',
     search: '',
@@ -143,9 +148,19 @@ export function TransactionsList() {
   const [showRefundModal, setShowRefundModal] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  useEffect(() => {
-    fetchTransactions();
-  }, [page, pageSize, filters.status, filters.startDate, filters.endDate, debouncedSearch]);
+  const { data, isLoading: loading, error: queryError, refetch } = useGetAllTransactionsQuery({
+    page,
+    limit: pageSize,
+    status: filters.status || undefined,
+    search: debouncedSearch,
+    startDate: filters.startDate || undefined,
+    endDate: filters.endDate || undefined,
+  });
+  const [fetchTransactionsForExport] = useLazyGetAllTransactionsQuery();
+  const transactions = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const error = queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null;
+
   useEffect(() => {
     setPage(1);
   }, [filters.status, filters.search, filters.startDate, filters.endDate]);
@@ -166,25 +181,6 @@ export function TransactionsList() {
     return () => clearTimeout(timer);
   }, [loading, transactions, searchParams]);
 
-  const fetchTransactions = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getAllTransactions({
-        page,
-        limit: pageSize,
-        ...filters,
-        search: debouncedSearch,
-      });
-      setTransactions(response.data);
-      setTotal(response.total);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const statusVariants: Record<string, 'success' | 'warning' | 'info' | 'error' | 'primary' | 'gray'> = {
     COMPLETED: 'success',
     PENDING: 'warning',
@@ -203,10 +199,10 @@ export function TransactionsList() {
   const exportColumns: ExportColumn<Transaction>[] = [
     { key: 'createdAt', label: t('common.date'), render: (_, txn) => formatDate(txn.createdAt) },
     { key: 'id', label: t('admin.transactionId') },
-    { key: 'customer', label: t('admin.user'), render: (_, txn) => `${txn.customer?.profileData?.firstName || ''} ${txn.customer?.mobileNumber || ''}`.trim() },
+    { key: 'customer', label: t('admin.user'), render: (_, txn) => `${(txn.customer as { profileData?: { firstName?: string }; mobileNumber?: string })?.profileData?.firstName || ''} ${(txn.customer as { mobileNumber?: string })?.mobileNumber || ''}`.trim() },
     { key: 'amount', label: t('admin.amount'), render: (_, txn) => `${txn.amount} ${txn.currency}` },
     { key: 'status', label: t('admin.status') },
-    { key: 'listing', label: t('admin.listing'), render: (_, txn) => txn.listing?.title || '-' },
+    { key: 'listing', label: t('admin.listing'), render: (_, txn) => (txn.listing as { title?: string })?.title || '-' },
     { key: 'paymentMethod', label: t('admin.paymentMethod'), render: (_, txn) => (txn as { paymentMethod?: string }).paymentMethod || '-' },
   ];
 
@@ -218,14 +214,18 @@ export function TransactionsList() {
       let hasMore = true;
 
       while (hasMore) {
-        const response = await getAllTransactions({
+        const result = await fetchTransactionsForExport({
           page: currentPage,
           limit: 100,
-          ...filters,
+          status: filters.status || undefined,
+          search: debouncedSearch,
+          startDate: filters.startDate || undefined,
+          endDate: filters.endDate || undefined,
         });
-        const pageTransactions = response.data || [];
+        const pageData = result.data;
+        const pageTransactions = pageData?.data || [];
         allTransactions.push(...pageTransactions);
-        hasMore = pageTransactions.length === 100 && currentPage < (response.totalPages || 1);
+        hasMore = pageTransactions.length === 100 && currentPage < (pageData?.totalPages || 1);
         currentPage++;
       }
 
@@ -260,9 +260,9 @@ export function TransactionsList() {
       render: (_, transaction) => (
         <div>
           <div className="text-sm text-gray-900">
-            {transaction.customer?.profileData?.firstName || t('admin.nA')}
+            {(transaction.customer as { profileData?: { firstName?: string } })?.profileData?.firstName || t('admin.nA')}
           </div>
-          <div className="text-xs text-gray-500">{transaction.customer?.mobileNumber || '-'}</div>
+          <div className="text-xs text-gray-500">{(transaction.customer as { mobileNumber?: string })?.mobileNumber || '-'}</div>
         </div>
       ),
     },
@@ -291,7 +291,7 @@ export function TransactionsList() {
       render: (_, transaction) => (
         transaction.listing ? (
           <div>
-            <div className="text-sm text-gray-900">{transaction.listing.title}</div>
+            <div className="text-sm text-gray-900">{(transaction.listing as { title?: string })?.title ?? '-'}</div>
             <div className="text-xs text-gray-500">ID: {transaction.listingId?.substring(0, 8)}</div>
           </div>
         ) : (
@@ -377,7 +377,7 @@ export function TransactionsList() {
           data={transactions}
           loading={loading}
           error={error}
-          onRetry={fetchTransactions}
+          onRetry={refetch}
           enableSavedViews={true}
           viewStorageKey="admin-transactions"
           showLastUpdated={true}
@@ -410,7 +410,7 @@ export function TransactionsList() {
             setSelectedTransaction(null);
           }}
           onSuccess={() => {
-            fetchTransactions();
+            refetch();
             setShowRefundModal(false);
             setSelectedTransaction(null);
           }}

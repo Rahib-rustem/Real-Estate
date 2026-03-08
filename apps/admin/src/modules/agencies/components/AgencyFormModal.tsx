@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Agency } from '@apartments/shared';
-import type { CreateAgencyDto, UpdateAgencyDto, BusinessApplication } from '@/lib/api';
-import { getUnlinkedApplications, linkApplicationToEntity, setEntityStatus } from '@/lib/api';
+import type { CreateAgencyDto, UpdateAgencyDto } from '@/api/agenciesApi';
+import {
+  useGetUnlinkedApplicationsQuery,
+  useLinkApplicationToEntityMutation,
+  useSetEntityStatusMutation,
+} from '@/api';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { Modal, Input, Button, Checkbox, SaveIcon, Select, ImageUpload } from '@/shared/components';
@@ -29,47 +33,25 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
     isActive: agency?.isActive ?? true,
   });
   const [loading, setLoading] = useState(false);
-  const [unlinkedApplications, setUnlinkedApplications] = useState<BusinessApplication[]>([]);
   const [selectedApplicationId, setSelectedApplicationId] = useState<string>('');
-  const [linkingApplication, setLinkingApplication] = useState(false);
 
-  // Load unlinked applications for linking (only when editing)
-  useEffect(() => {
-    if (!agency?.id) return;
-    const controller = new AbortController();
-    let cancelled = false;
-    (async () => {
-      try {
-        const apps = await getUnlinkedApplications(controller.signal);
-        if (!cancelled) {
-          setUnlinkedApplications(apps.filter(app => app.serviceType === 'agency'));
-        }
-      } catch (err: any) {
-        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED' && !cancelled) {
-          console.error('Error loading unlinked applications:', err);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [agency?.id]);
+  const { data: unlinkedApps = [] } = useGetUnlinkedApplicationsQuery(undefined, { skip: !agency?.id });
+  const unlinkedApplications = useMemo(
+    () => unlinkedApps.filter((app) => app.serviceType === 'agency'),
+    [unlinkedApps]
+  );
+  const [linkApplication, { isLoading: linkingApplication }] = useLinkApplicationToEntityMutation();
+  const [setStatus] = useSetEntityStatusMutation();
 
   async function handleLinkApplication() {
     if (!agency?.id || !selectedApplicationId) return;
 
     try {
-      setLinkingApplication(true);
-      await linkApplicationToEntity(selectedApplicationId, agency.id);
+      await linkApplication({ applicationId: selectedApplicationId, entityId: agency.id }).unwrap();
       showToast('Müraciət agentliyə bağlandı. Admin məlumatları tamamladıqdan sonra sahibə göndərə bilər.', 'success');
       setSelectedApplicationId('');
-      const apps = await getUnlinkedApplications();
-      setUnlinkedApplications(apps.filter(app => app.serviceType === 'agency'));
-    } catch (err: any) {
-      showToast(err.message || 'Müraciət bağlana bilmədi', 'error');
-    } finally {
-      setLinkingApplication(false);
+    } catch (err: unknown) {
+      showToast((err as { message?: string })?.message || 'Müraciət bağlana bilmədi', 'error');
     }
   }
 
@@ -95,7 +77,7 @@ export function AgencyFormModal({ agency, onClose, onSubmit }: AgencyFormModalPr
     if (!agency?.id) return;
     try {
       setLoading(true);
-      await setEntityStatus('agency', agency.id, 'pending_review');
+      await setStatus({ entityType: 'agency', entityId: agency.id, status: 'pending_review' }).unwrap();
       showToast('Agentlik sahibinə baxış üçün göndərildi', 'success');
       onClose();
     } catch (err: any) {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useToast } from '@/shared/contexts/ToastContext';
 import {
@@ -24,10 +24,18 @@ import {
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { formatDateOnly } from '@/shared/utils/date';
-import * as api from '@/lib/api';
-
-type Package = api.Package;
-type UserPackage = api.UserPackage;
+import {
+  useGetPackagesQuery,
+  useGetUserPackagesQuery,
+  useActivatePackageMutation,
+  useCreatePackageMutation,
+  useUpdatePackageMutation,
+  useDeactivatePackageMutation,
+  useInitializePackagesMutation,
+  type Package,
+  type UserPackage,
+  type CreatePackageDto,
+} from '@/api/packagesApi';
 
 const PACKAGE_TYPES = [
   { value: 'residential_complex', label: 'Yaşayış kompleksi' },
@@ -67,22 +75,32 @@ export function PackagesView() {
   const { t } = useI18n();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState('packages');
-  const [packages, setPackages] = useState<Package[]>([]);
-  const [userPackages, setUserPackages] = useState<UserPackage[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [packageTypeTab, setPackageTypeTab] = useState<'residential_complex' | 'agency' | 'individual_agent'>('residential_complex');
   const [subscriptionTypeTab, setSubscriptionTypeTab] = useState<'residential_complex' | 'agency' | 'individual_agent'>('residential_complex');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingPackage, setEditingPackage] = useState<Package | null>(null);
-  const [saving, setSaving] = useState(false);
   const deactivateModal = useConfirmModal();
   const initializeModal = useConfirmModal();
   const [packageToDeactivate, setPackageToDeactivate] = useState<Package | null>(null);
-  const [initializing, setInitializing] = useState(false);
+
+  const { data: packages = [], isLoading: loading, refetch: refetchPackages } = useGetPackagesQuery();
+  const { data: userPackages = [], refetch: refetchUserPackages } = useGetUserPackagesQuery();
+  const [activatePackage] = useActivatePackageMutation();
+  const [createPackage, { isLoading: creating }] = useCreatePackageMutation();
+  const [updatePackage, { isLoading: updating }] = useUpdatePackageMutation();
+  const [deactivatePackage] = useDeactivatePackageMutation();
+  const [initializePackages, { isLoading: initializing }] = useInitializePackagesMutation();
+
+  const saving = creating || updating;
+
+  const loadData = () => {
+    refetchPackages();
+    refetchUserPackages();
+  };
 
   // Form state
-  const [formData, setFormData] = useState<api.CreatePackageDto>({
+  const [formData, setFormData] = useState<CreatePackageDto>({
     type: 'agency',
     tier: 'basic',
     name: '',
@@ -96,27 +114,6 @@ export function PackagesView() {
     description: '',
     descriptionAz: '',
   });
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  async function loadData() {
-    try {
-      setLoading(true);
-      setError(null);
-      const [packagesData, userPackagesData] = await Promise.all([
-        api.getPackages(),
-        api.getUserPackages(),
-      ]);
-      setPackages(packagesData);
-      setUserPackages(userPackagesData);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  }
 
   const filteredPackages = useMemo(() => {
     return packages.filter((p) => p.type === packageTypeTab);
@@ -167,23 +164,20 @@ export function PackagesView() {
 
   const handleSave = async () => {
     try {
-      setSaving(true);
       setError(null);
 
       if (editingPackage) {
-        await api.updatePackage(editingPackage.id, formData);
+        await updatePackage({ id: editingPackage.id, data: formData }).unwrap();
         showToast('Paket yeniləndi', 'success');
       } else {
-        await api.createPackage(formData);
+        await createPackage(formData).unwrap();
         showToast('Paket yaradıldı', 'success');
       }
 
       setShowCreateModal(false);
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -195,22 +189,22 @@ export function PackagesView() {
   const confirmDeactivate = async () => {
     if (!packageToDeactivate) return;
     try {
-      await api.deactivatePackage(packageToDeactivate.id);
+      await deactivatePackage(packageToDeactivate.id).unwrap();
       showToast('Paket deaktiv edildi', 'success');
       deactivateModal.close();
       setPackageToDeactivate(null);
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   };
 
   const handleActivateUserPackage = async (userPkg: UserPackage) => {
     try {
-      await api.activateUserPackage(userPkg.id);
+      await activatePackage(userPkg.id).unwrap();
       showToast('İstifadəçi paketi aktivləşdirildi', 'success');
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   };
@@ -221,15 +215,12 @@ export function PackagesView() {
 
   const confirmInitialize = async () => {
     try {
-      setInitializing(true);
-      await api.initializePackages();
+      await initializePackages().unwrap();
       showToast('Paketlər yeniləndi', 'success');
       initializeModal.close();
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
-    } finally {
-      setInitializing(false);
     }
   };
 
@@ -559,7 +550,7 @@ export function PackagesView() {
               label="Növ"
               value={formData.type}
               onChange={(e) => {
-                const newType = e.target.value as api.CreatePackageDto['type'];
+                const newType = e.target.value as CreatePackageDto['type'];
                 setFormData({
                   ...formData,
                   type: newType,

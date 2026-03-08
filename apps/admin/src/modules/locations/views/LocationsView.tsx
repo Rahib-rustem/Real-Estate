@@ -1,24 +1,22 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
-  getAllCities,
-  getAllDistricts,
-  getDistrictsByCity,
-  getAllTownships,
-  getTownshipsByDistrict,
-  getTownshipsByCity,
-  createCity,
-  updateCity,
-  deleteCity,
-  createDistrict,
-  updateDistrict,
-  deleteDistrict,
-  createTownship,
-  updateTownship,
-  deleteTownship,
-  City,
-  District,
-  Township,
-} from '@/lib/api';
+  useGetAllCitiesQuery,
+  useGetAllDistrictsQuery,
+  useGetDistrictsByCityQuery,
+  useGetAllTownshipsQuery,
+  useGetTownshipsByDistrictQuery,
+  useGetTownshipsByCityQuery,
+  useCreateCityMutation,
+  useUpdateCityMutation,
+  useDeleteCityMutation,
+  useCreateDistrictMutation,
+  useUpdateDistrictMutation,
+  useDeleteDistrictMutation,
+  useCreateTownshipMutation,
+  useUpdateTownshipMutation,
+  useDeleteTownshipMutation,
+} from '@/api';
+import type { City, District, Township } from '@/lib/api';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { usePermissions } from '@/shared/hooks/usePermissions';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
@@ -33,160 +31,109 @@ export function LocationsView() {
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<'cities' | 'districts' | 'townships'>('cities');
 
-  // Cities state
-  const [cities, setCities] = useState<City[]>([]);
+  // Selection state
   const [selectedCity, setSelectedCity] = useState<City | null>(null);
+  const [selectedDistrict, setSelectedDistrict] = useState<District | null>(null);
+
+  // Modal state
   const [showCityModal, setShowCityModal] = useState(false);
   const [cityForm, setCityForm] = useState({ name: '', latitude: '', longitude: '' });
   const [editingCity, setEditingCity] = useState<City | null>(null);
-
-  // Districts state
-  const [districts, setDistricts] = useState<District[]>([]);
-  const [selectedDistrict, setSelectedDistrict] = useState<District | null>(null);
   const [showDistrictModal, setShowDistrictModal] = useState(false);
   const [districtForm, setDistrictForm] = useState({ cityId: '', name: '', latitude: '', longitude: '' });
   const [editingDistrict, setEditingDistrict] = useState<District | null>(null);
-
-  // Townships state
-  const [townships, setTownships] = useState<Township[]>([]);
   const [showTownshipModal, setShowTownshipModal] = useState(false);
   const [townshipForm, setTownshipForm] = useState({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
   const [editingTownship, setEditingTownship] = useState<Township | null>(null);
 
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const deleteModal = useConfirmModal();
   const [deletingItem, setDeletingItem] = useState<{ type: 'city' | 'district' | 'township'; id: string; name: string } | null>(null);
 
-  // Load cities on mount
-  useEffect(() => {
-    loadCities();
-  }, []);
+  // RTK Query - Cities (always fetch)
+  const citiesQuery = useGetAllCitiesQuery();
+  const cities = citiesQuery.data ?? [];
+  const refetchCities = citiesQuery.refetch;
 
-  // Load districts when districts tab is opened or city is selected
-  useEffect(() => {
-    if (activeTab === 'districts') {
-      if (selectedCity) {
-        loadDistrictsByCity();
-      } else {
-        loadAllDistricts();
-      }
-    }
-  }, [activeTab, selectedCity]);
+  // RTK Query - Districts (by city when selected, else all)
+  const districtsByCityQuery = useGetDistrictsByCityQuery(selectedCity?.id ?? '', { skip: !selectedCity });
+  const allDistrictsQuery = useGetAllDistrictsQuery(undefined, { skip: !!selectedCity });
+  const districts = selectedCity ? (districtsByCityQuery.data ?? []) : (allDistrictsQuery.data ?? []);
+  const refetchDistricts = () => (selectedCity ? districtsByCityQuery.refetch() : allDistrictsQuery.refetch());
 
-  // Load townships when townships tab is opened or filters change
-  useEffect(() => {
-    if (activeTab === 'townships') {
-      // Load districts if we have a selected city (needed for district dropdown)
-      if (selectedCity) {
-        loadDistrictsByCity();
-      }
-      
-      // Load townships based on selection
-      if (selectedDistrict) {
-        loadTownshipsByDistrict();
-      } else if (selectedCity) {
-        loadTownshipsByCity();
-      } else {
-        loadAllTownships();
-      }
-    } else {
-      // Reset townships when switching away from townships tab
-      setTownships([]);
-    }
-  }, [activeTab, selectedCity, selectedDistrict]);
+  // RTK Query - Townships (by district, by city, or all)
+  const townshipsByDistrictQuery = useGetTownshipsByDistrictQuery(selectedDistrict?.id ?? '', {
+    skip: !selectedDistrict,
+  });
+  const townshipsByCityQuery = useGetTownshipsByCityQuery(selectedCity?.id ?? '', {
+    skip: !selectedCity || !!selectedDistrict,
+  });
+  const allTownshipsQuery = useGetAllTownshipsQuery(undefined, {
+    skip: !!selectedCity || !!selectedDistrict,
+  });
+  const townships = selectedDistrict
+    ? (townshipsByDistrictQuery.data ?? [])
+    : selectedCity
+      ? (townshipsByCityQuery.data ?? [])
+      : (allTownshipsQuery.data ?? []);
+  const refetchTownships = () =>
+    selectedDistrict
+      ? townshipsByDistrictQuery.refetch()
+      : selectedCity
+        ? townshipsByCityQuery.refetch()
+        : allTownshipsQuery.refetch();
 
-  const loadCities = async () => {
-    try {
-      setLoading(true);
-      const data = await getAllCities();
-      setCities(data);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Mutations
+  const [createCityMutation] = useCreateCityMutation();
+  const [updateCityMutation] = useUpdateCityMutation();
+  const [deleteCityMutation] = useDeleteCityMutation();
+  const [createDistrictMutation] = useCreateDistrictMutation();
+  const [updateDistrictMutation] = useUpdateDistrictMutation();
+  const [deleteDistrictMutation] = useDeleteDistrictMutation();
+  const [createTownshipMutation] = useCreateTownshipMutation();
+  const [updateTownshipMutation] = useUpdateTownshipMutation();
+  const [deleteTownshipMutation] = useDeleteTownshipMutation();
 
-  const loadAllDistricts = async () => {
-    try {
-      setLoading(true);
-      const data = await getAllDistricts();
-      setDistricts(data);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Districts for township modal (when creating/editing township and city is selected)
+  const townshipModalDistrictsQuery = useGetDistrictsByCityQuery(townshipForm.cityId, {
+    skip: !showTownshipModal || !townshipForm.cityId,
+  });
+  const townshipModalDistricts = townshipModalDistrictsQuery.data ?? [];
 
-  const loadDistrictsByCity = async () => {
-    if (!selectedCity) return;
-    try {
-      setLoading(true);
-      const data = await getDistrictsByCity(selectedCity.id);
-      setDistricts(data);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Loading state (skipped queries return isLoading: false)
+  const loading =
+    citiesQuery.isLoading ||
+    districtsByCityQuery.isLoading ||
+    allDistrictsQuery.isLoading ||
+    townshipsByDistrictQuery.isLoading ||
+    townshipsByCityQuery.isLoading ||
+    allTownshipsQuery.isLoading;
 
-  const loadAllTownships = async () => {
-    try {
-      setLoading(true);
-      const data = await getAllTownships();
-      setTownships(data);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadTownshipsByDistrict = async () => {
-    if (!selectedDistrict) return;
-    try {
-      setLoading(true);
-      const data = await getTownshipsByDistrict(selectedDistrict.id);
-      setTownships(data);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadTownshipsByCity = async () => {
-    if (!selectedCity) return;
-    try {
-      setLoading(true);
-      const data = await getTownshipsByCity(selectedCity.id);
-      setTownships(data);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Combine mutation error with query errors for display
+  const queryError =
+    citiesQuery.error ||
+    districtsByCityQuery.error ||
+    allDistrictsQuery.error ||
+    townshipsByDistrictQuery.error ||
+    townshipsByCityQuery.error ||
+    allTownshipsQuery.error;
+  const errorDisplay = error || (queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null);
 
   const handleCreateCity = async () => {
     try {
       setError(null);
-      await createCity({
+      await createCityMutation({
         name: cityForm.name,
         latitude: cityForm.latitude ? parseFloat(cityForm.latitude) : undefined,
         longitude: cityForm.longitude ? parseFloat(cityForm.longitude) : undefined,
-      });
+      }).unwrap();
       setShowCityModal(false);
       setCityForm({ name: '', latitude: '', longitude: '' });
       showToast(t('success.created'), 'success');
-      // Reload all lists
-      await loadCities();
-      await loadAllDistricts();
-      await loadAllTownships();
-    } catch (err: any) {
+      await refetchCities();
+      await refetchDistricts();
+      await refetchTownships();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
@@ -197,25 +144,24 @@ export function LocationsView() {
     if (!editingCity) return;
     try {
       setError(null);
-      await updateCity(editingCity.id, {
-        name: cityForm.name,
-        latitude: cityForm.latitude ? parseFloat(cityForm.latitude) : undefined,
-        longitude: cityForm.longitude ? parseFloat(cityForm.longitude) : undefined,
-      });
+      await updateCityMutation({
+        cityId: editingCity.id,
+        data: {
+          name: cityForm.name,
+          latitude: cityForm.latitude ? parseFloat(cityForm.latitude) : undefined,
+          longitude: cityForm.longitude ? parseFloat(cityForm.longitude) : undefined,
+        },
+      }).unwrap();
       setShowCityModal(false);
       setEditingCity(null);
       setCityForm({ name: '', latitude: '', longitude: '' });
       showToast(t('success.updated'), 'success');
-      await loadCities();
-      // Reload districts and townships in case they reference this city
+      await refetchCities();
       if (activeTab === 'districts' || activeTab === 'townships') {
-        await loadAllDistricts();
-        if (activeTab === 'townships') {
-          await loadAllTownships();
-        }
+        await refetchDistricts();
+        if (activeTab === 'townships') await refetchTownships();
       }
-    } catch (err: any) {
-      console.error('Update city error:', err);
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       if (!errorMessage) return;
       setError(errorMessage);
@@ -224,7 +170,7 @@ export function LocationsView() {
   };
 
   const handleDeleteCity = async (cityId: string) => {
-    const city = cities.find(c => c.id === cityId);
+    const city = cities.find((c) => c.id === cityId);
     if (!city) return;
     setDeletingItem({ type: 'city', id: cityId, name: city.name });
     deleteModal.open();
@@ -235,19 +181,19 @@ export function LocationsView() {
     try {
       setError(null);
       if (deletingItem.type === 'city') {
-        await deleteCity(deletingItem.id);
+        await deleteCityMutation(deletingItem.id).unwrap();
       } else if (deletingItem.type === 'district') {
-        await deleteDistrict(deletingItem.id);
+        await deleteDistrictMutation(deletingItem.id).unwrap();
       } else {
-        await deleteTownship(deletingItem.id);
+        await deleteTownshipMutation(deletingItem.id).unwrap();
       }
       showToast(t('success.deleted'), 'success');
       deleteModal.close();
       setDeletingItem(null);
-      await loadCities();
-      await loadAllDistricts();
-      await loadAllTownships();
-    } catch (err: any) {
+      await refetchCities();
+      await refetchDistricts();
+      await refetchTownships();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
@@ -263,26 +209,19 @@ export function LocationsView() {
     }
     try {
       setError(null);
-      await createDistrict({
+      await createDistrictMutation({
         cityId: districtForm.cityId,
         name: districtForm.name,
         latitude: districtForm.latitude ? parseFloat(districtForm.latitude) : undefined,
         longitude: districtForm.longitude ? parseFloat(districtForm.longitude) : undefined,
-      });
+      }).unwrap();
       setShowDistrictModal(false);
       setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
       showToast(t('success.created'), 'success');
-      // Reload all lists
-      await loadCities();
-      // Reload districts based on current filter
-      if (selectedCity) {
-        await loadDistrictsByCity();
-      } else {
-        await loadAllDistricts();
-      }
-      // Reload townships
-      await loadAllTownships();
-    } catch (err: any) {
+      await refetchCities();
+      await refetchDistricts();
+      await refetchTownships();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
@@ -293,33 +232,21 @@ export function LocationsView() {
     if (!editingDistrict) return;
     try {
       setError(null);
-      await updateDistrict(editingDistrict.id, {
-        name: districtForm.name,
-        latitude: districtForm.latitude ? parseFloat(districtForm.latitude) : undefined,
-        longitude: districtForm.longitude ? parseFloat(districtForm.longitude) : undefined,
-      });
+      await updateDistrictMutation({
+        districtId: editingDistrict.id,
+        data: {
+          name: districtForm.name,
+          latitude: districtForm.latitude ? parseFloat(districtForm.latitude) : undefined,
+          longitude: districtForm.longitude ? parseFloat(districtForm.longitude) : undefined,
+        },
+      }).unwrap();
       setShowDistrictModal(false);
       setEditingDistrict(null);
       setDistrictForm({ cityId: '', name: '', latitude: '', longitude: '' });
       showToast(t('success.updated'), 'success');
-      // Reload based on current filter
-      if (selectedCity) {
-        await loadDistrictsByCity();
-      } else {
-        await loadAllDistricts();
-      }
-      // Reload townships if on townships tab
-      if (activeTab === 'townships') {
-        if (selectedDistrict) {
-          await loadTownshipsByDistrict();
-        } else if (selectedCity) {
-          await loadTownshipsByCity();
-        } else {
-          await loadAllTownships();
-        }
-      }
-    } catch (err: any) {
-      console.error('Update district error:', err);
+      await refetchDistricts();
+      if (activeTab === 'townships') await refetchTownships();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       if (!errorMessage) return;
       setError(errorMessage);
@@ -343,28 +270,20 @@ export function LocationsView() {
     }
     try {
       setError(null);
-      await createTownship({
+      await createTownshipMutation({
         cityId: townshipForm.cityId || undefined,
         districtId: townshipForm.districtId || undefined,
         name: townshipForm.name,
         latitude: townshipForm.latitude ? parseFloat(townshipForm.latitude) : undefined,
         longitude: townshipForm.longitude ? parseFloat(townshipForm.longitude) : undefined,
-      });
+      }).unwrap();
       setShowTownshipModal(false);
       setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
       showToast(t('success.created'), 'success');
-      // Reload all lists
-      await loadCities();
-      await loadAllDistricts();
-      // Reload townships based on current filter
-      if (selectedDistrict) {
-        await loadTownshipsByDistrict();
-      } else if (selectedCity) {
-        await loadTownshipsByCity();
-      } else {
-        await loadAllTownships();
-      }
-    } catch (err: any) {
+      await refetchCities();
+      await refetchDistricts();
+      await refetchTownships();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
       showToast(errorMessage, 'error');
@@ -375,36 +294,24 @@ export function LocationsView() {
     if (!editingTownship) return;
     try {
       setError(null);
-      await updateTownship(editingTownship.id, {
-        name: townshipForm.name,
-        latitude: townshipForm.latitude ? parseFloat(townshipForm.latitude) : undefined,
-        longitude: townshipForm.longitude ? parseFloat(townshipForm.longitude) : undefined,
-        cityId: townshipForm.cityId || undefined,
-        districtId: townshipForm.districtId || undefined,
-      });
+      await updateTownshipMutation({
+        townshipId: editingTownship.id,
+        data: {
+          name: townshipForm.name,
+          latitude: townshipForm.latitude ? parseFloat(townshipForm.latitude) : undefined,
+          longitude: townshipForm.longitude ? parseFloat(townshipForm.longitude) : undefined,
+          cityId: townshipForm.cityId || undefined,
+          districtId: townshipForm.districtId || undefined,
+        },
+      }).unwrap();
       setShowTownshipModal(false);
       setEditingTownship(null);
       setTownshipForm({ cityId: '', districtId: '', name: '', latitude: '', longitude: '' });
       showToast(t('success.updated'), 'success');
-      // Reload townships based on current filter
-      if (selectedDistrict) {
-        await loadTownshipsByDistrict();
-      } else if (selectedCity) {
-        await loadTownshipsByCity();
-      } else {
-        await loadAllTownships();
-      }
-      // Also reload districts in case township's city/district changed
-      if (selectedCity) {
-        await loadDistrictsByCity();
-      } else {
-        await loadAllDistricts();
-      }
-      // Reload cities list as well
-      await loadCities();
-    } catch (err: any) {
-      console.error('Update township error:', err);
-      // Only show error for actual HTTP errors (4xx, 5xx)
+      await refetchTownships();
+      await refetchDistricts();
+      await refetchCities();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       if (!errorMessage) return;
       setError(errorMessage);
@@ -615,8 +522,8 @@ export function LocationsView() {
               columns={cityColumns}
               data={cities}
               loading={loading}
-              error={error}
-              onRetry={loadCities}
+              error={errorDisplay}
+              onRetry={() => refetchCities()}
               filterable={true}
               searchable={true}
               searchPlaceholder={t('common.search')}
@@ -689,8 +596,8 @@ export function LocationsView() {
             columns={districtColumns}
             data={districts}
             loading={loading}
-            error={error}
-            onRetry={() => (selectedCity ? loadDistrictsByCity() : loadCities())}
+            error={errorDisplay}
+            onRetry={() => (selectedCity ? refetchDistricts() : refetchCities())}
             filterable={true}
             searchable={true}
             searchPlaceholder={t('common.search')}
@@ -792,16 +699,8 @@ export function LocationsView() {
             columns={townshipColumns}
             data={townships}
             loading={loading}
-            error={error}
-            onRetry={() => {
-              if (selectedDistrict) {
-                return loadTownshipsByDistrict();
-              }
-              if (selectedCity) {
-                return loadTownshipsByCity();
-              }
-              return loadCities();
-            }}
+            error={errorDisplay}
+            onRetry={() => refetchTownships()}
             filterable={true}
             searchable={true}
             searchPlaceholder={t('common.search')}
@@ -1009,26 +908,9 @@ export function LocationsView() {
           <Select
             label={`${t('common.city')} (${t('common.optional')})`}
             value={townshipForm.cityId}
-            onChange={async (e) => {
+            onChange={(e) => {
               const cityId = e.target.value;
               setTownshipForm({ ...townshipForm, cityId, districtId: '' });
-              // Load districts for the selected city
-              if (cityId) {
-                try {
-                  const cityDistricts = await getDistrictsByCity(cityId);
-                  setDistricts(cityDistricts);
-                } catch (err) {
-                  console.error('Failed to load districts:', err);
-                }
-              } else {
-                // If no city selected, load all districts
-                try {
-                  const allDistricts = await getAllDistricts();
-                  setDistricts(allDistricts);
-                } catch (err) {
-                  console.error('Failed to load districts:', err);
-                }
-              }
             }}
             disabled={!!editingTownship}
             options={[
@@ -1041,14 +923,12 @@ export function LocationsView() {
             value={townshipForm.districtId}
             onChange={(e) => setTownshipForm({ ...townshipForm, districtId: e.target.value })}
             disabled={!!editingTownship || !townshipForm.cityId}
-            helperText={townshipForm.cityId 
-              ? t('admin.selectDistrictForCity', { cityName: cities.find(c => c.id === townshipForm.cityId)?.name || t('admin.selectedCity') })
+            helperText={townshipForm.cityId
+              ? t('admin.selectDistrictForCity', { cityName: cities.find((c) => c.id === townshipForm.cityId)?.name || t('admin.selectedCity') })
               : t('admin.selectCityFirstForDistricts')}
             options={[
               { value: '', label: `${t('admin.selectDistrict')} (${t('common.optional')})...` },
-              ...districts
-                .filter(d => !townshipForm.cityId || d.cityId === townshipForm.cityId)
-                .map((district) => ({ value: district.id, label: district.name })),
+              ...townshipModalDistricts.map((district) => ({ value: district.id, label: district.name })),
             ]}
           />
           <Input

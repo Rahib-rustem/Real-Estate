@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { getAuditLogs } from '@/lib/api';
+import { useState, useMemo } from 'react';
+import { useGetAuditLogsQuery } from '@/api/auditApi';
 import { AuditLog } from '@apartments/shared';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { PageHeader, DataTable, Card, Badge, Input, Select, Button, Skeleton, type Column, SearchIcon, DownloadIcon, XIcon } from '@/shared/components';
@@ -11,34 +11,16 @@ import { formatDate } from '@/shared/utils/date';
 
 export function AuditLogsView() {
   const { t } = useI18n();
-  const [logs, setLogs] = useState<AuditLog[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebouncedValue(searchTerm, 300);
   const [filterAction, setFilterAction] = useState<string>('all');
   const [exporting, setExporting] = useState(false);
   const { page, setPage, pageSize: limit, setPageSize: setLimit } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
 
-  useEffect(() => {
-    loadLogs();
-  }, [page, limit]);
-
-  async function loadLogs() {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getAuditLogs(undefined, undefined, limit, page);
-      setLogs(response.data);
-      setTotal(response.total);
-    } catch (err) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { data, isLoading: loading, error, refetch } = useGetAuditLogsQuery({ limit, page });
+  const logs = data?.data || [];
+  const total = data?.total || 0;
+  const errorMessage = error ? getApiErrorMessage(error, t('errors.generic')) : null;
 
   const translateAction = (action: string): string => {
     if (action.includes('approved')) return t('admin.actionApproved');
@@ -525,8 +507,8 @@ export function AuditLogsView() {
         columns={columns}
         data={filteredLogs}
         loading={loading}
-        error={error}
-        onRetry={loadLogs}
+        error={errorMessage}
+        onRetry={refetch}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   PageHeader,
   DataTable,
@@ -13,16 +13,16 @@ import {
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import {
-  getBackgroundMusicTracks,
-  uploadBackgroundMusic,
-  updateBackgroundMusic,
-  toggleBackgroundMusic,
-  deleteBackgroundMusic,
-  getBackgroundMusicImportInfo,
-  importBackgroundMusicFromUrl,
-  getBackgroundMusicStreamBlobUrl,
-  BackgroundMusicTrack,
-} from '@/lib/api';
+  useGetBackgroundMusicTracksQuery,
+  useLazyGetBackgroundMusicStreamBlobQuery,
+  useUploadBackgroundMusicMutation,
+  useUpdateBackgroundMusicMutation,
+  useToggleBackgroundMusicMutation,
+  useDeleteBackgroundMusicMutation,
+  useGetBackgroundMusicImportInfoMutation,
+  useImportBackgroundMusicFromUrlMutation,
+  type BackgroundMusicTrack,
+} from '@/api/backgroundMusicApi';
 
 const CATEGORY_BADGE_VARIANT: Record<string, 'primary' | 'success' | 'warning' | 'info' | 'gray' | 'error'> = {
   MILLI: 'primary',
@@ -55,7 +55,6 @@ function formatFileSize(bytes: number | null): string {
 export function BackgroundMusicView() {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const [tracks, setTracks] = useState<BackgroundMusicTrack[]>([]);
 
   const categoryOptions = [
     { value: 'MILLI', label: t('backgroundMusic.categoriesMilli') },
@@ -71,9 +70,6 @@ export function BackgroundMusicView() {
     { value: 'ELECTRONIC', label: t('backgroundMusic.categoriesElectronic') },
     { value: 'OTHER', label: t('backgroundMusic.categoriesOther') },
   ];
-  const [loading, setLoading] = useState(true);
-  const [total, setTotal] = useState(0);
-
   // Upload modal
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -111,22 +107,16 @@ export function BackgroundMusicView() {
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
 
-  const loadTracks = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getBackgroundMusicTracks({ limit: 100 });
-      setTracks(data.items);
-      setTotal(data.total);
-    } catch (err: any) {
-      showToastRef.current(t('backgroundMusic.loadTracksError'), 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    loadTracks();
-  }, [loadTracks]);
+  const { data: tracksData, isLoading: loading, refetch } = useGetBackgroundMusicTracksQuery({ limit: 100 });
+  const tracks = tracksData?.items ?? [];
+  const total = tracksData?.total ?? 0;
+  const [uploadBackgroundMusic] = useUploadBackgroundMusicMutation();
+  const [updateBackgroundMusic] = useUpdateBackgroundMusicMutation();
+  const [toggleBackgroundMusic] = useToggleBackgroundMusicMutation();
+  const [deleteBackgroundMusic] = useDeleteBackgroundMusicMutation();
+  const [getImportInfo] = useGetBackgroundMusicImportInfoMutation();
+  const [importFromUrl] = useImportBackgroundMusicFromUrlMutation();
+  const [fetchStreamBlob] = useLazyGetBackgroundMusicStreamBlobQuery();
 
   // Cleanup audio on unmount
   useEffect(() => {
@@ -199,7 +189,10 @@ export function BackgroundMusicView() {
     };
 
     try {
-      const blobUrl = await getBackgroundMusicStreamBlobUrl(track.id);
+      const result = await fetchStreamBlob(track.id);
+      const blob = result.data;
+      if (!blob) throw new Error('No blob');
+      const blobUrl = URL.createObjectURL(blob);
       // Ignore if user switched to another track before fetch completed
       if (requestId !== playRequestIdRef.current) {
         URL.revokeObjectURL(blobUrl);
@@ -224,14 +217,14 @@ export function BackgroundMusicView() {
     }
     setUploading(true);
     try {
-      await uploadBackgroundMusic(uploadFile, uploadName.trim(), uploadCategory);
+      await uploadBackgroundMusic({ file: uploadFile, name: uploadName.trim(), category: uploadCategory }).unwrap();
       showToast(t('backgroundMusic.uploadSuccess'), 'success');
       setUploadModalOpen(false);
       setUploadFile(null);
       setUploadName('');
       setUploadCategory('OTHER');
       if (fileInputRef.current) fileInputRef.current.value = '';
-      await loadTracks();
+      refetch();
     } catch (err: any) {
       showToast(err?.response?.data?.message || t('backgroundMusic.uploadError'), 'error');
     } finally {
@@ -250,14 +243,14 @@ export function BackgroundMusicView() {
     if (!editTrack || !editName.trim()) return;
     setSaving(true);
     try {
-      await updateBackgroundMusic(editTrack.id, {
-        name: editName.trim(),
-        category: editCategory,
-      });
+      await updateBackgroundMusic({
+        id: editTrack.id,
+        data: { name: editName.trim(), category: editCategory },
+      }).unwrap();
       showToast(t('backgroundMusic.editSuccess'), 'success');
       setEditModalOpen(false);
       setEditTrack(null);
-      await loadTracks();
+      refetch();
     } catch (err: any) {
       showToast(err?.response?.data?.message || t('backgroundMusic.updateError'), 'error');
     } finally {
@@ -267,10 +260,8 @@ export function BackgroundMusicView() {
 
   const handleToggle = async (track: BackgroundMusicTrack) => {
     try {
-      await toggleBackgroundMusic(track.id);
-      setTracks((prev) =>
-        prev.map((t) => (t.id === track.id ? { ...t, isActive: !t.isActive } : t)),
-      );
+      await toggleBackgroundMusic(track.id).unwrap();
+      refetch();
     } catch (err: any) {
       showToast(t('backgroundMusic.toggleError'), 'error');
     }
@@ -284,11 +275,11 @@ export function BackgroundMusicView() {
         audioRef.current?.pause();
         setPlayingId(null);
       }
-      await deleteBackgroundMusic(deleteTrack.id);
+      await deleteBackgroundMusic(deleteTrack.id).unwrap();
       showToast(t('backgroundMusic.deleteSuccess'), 'success');
       setDeleteModalOpen(false);
       setDeleteTrack(null);
-      await loadTracks();
+      refetch();
     } catch (err: any) {
       showToast(err?.response?.data?.message || t('backgroundMusic.deleteError'), 'error');
     }
@@ -301,7 +292,7 @@ export function BackgroundMusicView() {
     }
     setImportInfoLoading(true);
     try {
-      const info = await getBackgroundMusicImportInfo(importUrl.trim());
+      const info = await getImportInfo(importUrl.trim()).unwrap();
       setImportName(info.title);
       setImportDuration(info.duration);
     } catch (err: any) {
@@ -318,14 +309,18 @@ export function BackgroundMusicView() {
     }
     setImporting(true);
     try {
-      await importBackgroundMusicFromUrl(importUrl.trim(), importName.trim(), importCategory);
+      await importFromUrl({
+        url: importUrl.trim(),
+        name: importName.trim(),
+        category: importCategory,
+      }).unwrap();
       showToast(t('backgroundMusic.importSuccess'), 'success');
       setImportModalOpen(false);
       setImportUrl('');
       setImportName('');
       setImportCategory('DIGER');
       setImportDuration(null);
-      await loadTracks();
+      refetch();
     } catch (err: any) {
       showToast(err?.response?.data?.message || t('backgroundMusic.importError'), 'error');
     } finally {

@@ -1,5 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
-import { getPromotionAnalytics, getPromotionAggregateStats, PromotionAnalytics } from '@/lib/api';
+import { useMemo } from 'react';
+import {
+  useGetPromotionAnalyticsQuery,
+  useGetPromotionAggregateStatsQuery,
+} from '@/api/promotionsApi';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Card, EmptyState, Skeleton, Button, RefreshIcon } from '@/shared/components';
 import { StatCard } from './StatCard';
@@ -82,35 +85,8 @@ function DonutChart({ data, size = 160 }: { data: { label: string; value: number
 
 export function PromotionAnalyticsTab() {
   const { t } = useI18n();
-  const [analytics, setAnalytics] = useState<PromotionAnalytics | null>(null);
-  const [aggregateStats, setAggregateStats] = useState<{
-    statusCounts: Record<string, number>;
-    typeCounts: Record<string, number>;
-    totalImpressions: number;
-    totalClicks: number;
-    totalPromotions: number;
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [analyticsData, aggregateData] = await Promise.all([
-        getPromotionAnalytics(),
-        getPromotionAggregateStats(),
-      ]);
-      setAnalytics(analyticsData);
-      setAggregateStats(aggregateData);
-    } catch (error) {
-      console.error('Error fetching analytics:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: analytics, isLoading: loading, refetch } = useGetPromotionAnalyticsQuery();
+  const { data: aggregateStats } = useGetPromotionAggregateStatsQuery();
 
   // Calculate additional stats
   const extendedStats = useMemo(() => {
@@ -187,7 +163,7 @@ export function PromotionAnalyticsTab() {
     <div className="space-y-6">
       {/* Refresh Button */}
       <div className="flex justify-end">
-        <Button variant="ghost" icon={<RefreshIcon className="w-4 h-4" />} onClick={fetchData}>
+        <Button variant="ghost" icon={<RefreshIcon className="w-4 h-4" />} onClick={() => refetch()}>
           Yenilə
         </Button>
       </div>

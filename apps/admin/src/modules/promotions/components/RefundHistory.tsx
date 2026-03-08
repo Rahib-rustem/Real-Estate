@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { getPromotionRefunds, PromotionRefund } from '@/lib/api';
+import { useMemo } from 'react';
+import { useGetPromotionRefundsQuery, type PromotionRefund } from '@/api/promotionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Badge, DataTable, type Column } from '@/shared/components';
@@ -8,32 +8,14 @@ import { formatDateOnly } from '@/shared/utils/date';
 
 export function RefundHistory() {
   const { t } = useI18n();
-  const [refunds, setRefunds] = useState<PromotionRefund[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
-
-  useEffect(() => {
-    fetchRefunds();
-  }, [page, pageSize]);
-
-  const fetchRefunds = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getPromotionRefunds({
-        page,
-        limit: pageSize,
-      });
-      setRefunds(response.data);
-      setTotal(response.total);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data, isLoading: loading, error: queryError, refetch } = useGetPromotionRefundsQuery({
+    page,
+    limit: pageSize,
+  });
+  const refunds = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const error = queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null;
 
 
   const getStatusBadgeVariant = (status: string): 'success' | 'warning' | 'error' => {
@@ -65,10 +47,10 @@ export function RefundHistory() {
       render: (_, refund) => (
         <div>
           <div className="font-medium text-sm text-gray-900">
-            {refund.promotion?.listing?.title || 'N/A'}
+            {(refund.promotion as { listing?: { title?: string } })?.listing?.title ?? 'N/A'}
           </div>
           <div className="text-xs text-gray-500">
-            {refund.promotion?.type}
+            {String((refund.promotion as { type?: string })?.type ?? '')}
           </div>
         </div>
       ),
@@ -94,7 +76,7 @@ export function RefundHistory() {
       label: 'Status',
       render: (_, refund) => (
         <Badge variant={getStatusBadgeVariant(refund.status)}>
-          {getStatusLabel(refund.status)}
+          {getStatusLabel(refund.status as string)}
         </Badge>
       ),
     },
@@ -102,7 +84,7 @@ export function RefundHistory() {
       key: 'admin',
       label: 'Admin',
       render: (_, refund) => (
-        <span className="text-sm text-gray-600">{refund.admin?.name || 'N/A'}</span>
+        <span className="text-sm text-gray-600">{(refund.admin as { name?: string })?.name ?? 'N/A'}</span>
       ),
     },
     {
@@ -128,7 +110,7 @@ export function RefundHistory() {
         data={refunds}
         loading={loading}
         error={error}
-        onRetry={fetchRefunds}
+        onRetry={refetch}
         searchable={false}
         showLastUpdated={true}
         pagination={{

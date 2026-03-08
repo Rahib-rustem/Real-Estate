@@ -1,33 +1,19 @@
-import { useState, useEffect } from 'react';
-import { getTransactionAnalytics, type TransactionAnalytics } from '@/lib/api';
+import { useState } from 'react';
+import { useGetTransactionAnalyticsQuery } from '@/api/transactionsApi';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Card, Input, EmptyState, Skeleton } from '@/shared/components';
 import { StatCard } from '@/modules/promotions/components/StatCard';
 
 export function TransactionsAnalytics() {
   const { t } = useI18n();
-  const [analytics, setAnalytics] = useState<TransactionAnalytics | null>(null);
-  const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState({
     startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     endDate: new Date().toISOString().split('T')[0],
   });
-
-  useEffect(() => {
-    fetchAnalytics();
-  }, [dateRange]);
-
-  const fetchAnalytics = async () => {
-    try {
-      setLoading(true);
-      const data = await getTransactionAnalytics(dateRange.startDate, dateRange.endDate);
-      setAnalytics(data);
-    } catch (error) {
-      console.error('Error fetching analytics:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: analytics, isLoading: loading } = useGetTransactionAnalyticsQuery(
+    { startDate: dateRange.startDate, endDate: dateRange.endDate },
+    { skip: !dateRange.startDate || !dateRange.endDate }
+  );
 
   if (loading) {
     return (

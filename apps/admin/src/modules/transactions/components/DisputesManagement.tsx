@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  getAllDisputes,
-  assignDispute,
-  updateDisputeNotes,
-  resolveDispute,
+  useGetAllDisputesQuery,
+  useAssignDisputeMutation,
+  useUpdateDisputeNotesMutation,
+  useResolveDisputeMutation,
   type TransactionDispute,
-} from '@/lib/api';
+} from '@/api/transactionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button, Badge, Card, DataTable, Select, Input, Modal, Checkbox, type Column, ViewIcon, CheckIcon, SaveIcon } from '@/shared/components';
@@ -22,6 +22,9 @@ function DisputeModal({
   onSuccess: () => void;
 }) {
   const { t } = useI18n();
+  const [assignDispute] = useAssignDisputeMutation();
+  const [updateDisputeNotes] = useUpdateDisputeNotesMutation();
+  const [resolveDispute] = useResolveDisputeMutation();
   const [adminNotes, setAdminNotes] = useState(dispute.adminNotes || '');
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [resolutionStatus, setResolutionStatus] = useState<'RESOLVED' | 'REJECTED'>('RESOLVED');
@@ -32,7 +35,7 @@ function DisputeModal({
   const handleAssign = async () => {
     try {
       setProcessing(true);
-      await assignDispute(dispute.id);
+      await assignDispute(dispute.id).unwrap();
       onSuccess();
     } catch (error) {
       console.error('Error assigning dispute:', error);
@@ -45,7 +48,7 @@ function DisputeModal({
   const handleUpdateNotes = async () => {
     try {
       setProcessing(true);
-      await updateDisputeNotes(dispute.id, adminNotes);
+      await updateDisputeNotes({ disputeId: dispute.id, adminNotes }).unwrap();
       alert('Notes updated successfully');
     } catch (error) {
       console.error('Error updating notes:', error);
@@ -58,12 +61,15 @@ function DisputeModal({
   const handleResolve = async () => {
     try {
       setProcessing(true);
-      await resolveDispute(dispute.id, {
-        status: resolutionStatus,
-        resolutionNotes,
-        issueRefund,
-        refundAmount: issueRefund ? refundAmount : undefined,
-      });
+      await resolveDispute({
+        disputeId: dispute.id,
+        resolution: {
+          status: resolutionStatus,
+          resolutionNotes,
+          issueRefund,
+          refundAmount: issueRefund ? refundAmount : undefined,
+        },
+      }).unwrap();
       onSuccess();
     } catch (error) {
       console.error('Error resolving dispute:', error);
@@ -85,8 +91,8 @@ function DisputeModal({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <span className="text-sm font-medium text-gray-500">{t('admin.customer')}:</span>
-              <div className="text-sm text-gray-900">{dispute.customer?.profileData?.firstName || t('admin.nA')}</div>
-              <div className="text-xs text-gray-500">{dispute.customer?.mobileNumber}</div>
+              <div className="text-sm text-gray-900">{(dispute.customer as { profileData?: { firstName?: string }; mobileNumber?: string })?.profileData?.firstName || t('admin.nA')}</div>
+              <div className="text-xs text-gray-500">{(dispute.customer as { mobileNumber?: string })?.mobileNumber}</div>
             </div>
             <div>
               <span className="text-sm font-medium text-gray-500">{t('admin.status')}:</span>
@@ -234,39 +240,23 @@ function DisputeModal({
 
 export function DisputesManagement() {
   const { t } = useI18n();
-  const [disputes, setDisputes] = useState<TransactionDispute[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedDispute, setSelectedDispute] = useState<TransactionDispute | null>(null);
   const [showDisputeModal, setShowDisputeModal] = useState(false);
 
-  useEffect(() => {
-    fetchDisputes();
-  }, [page, statusFilter, pageSize]);
+  const { data, isLoading: loading, error: queryError, refetch } = useGetAllDisputesQuery({
+    page,
+    limit: pageSize,
+    status: statusFilter || undefined,
+  });
+  const disputes = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const error = queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null;
+
   useEffect(() => {
     setPage(1);
   }, [statusFilter]);
-
-  const fetchDisputes = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getAllDisputes({
-        page,
-        limit: pageSize,
-        status: statusFilter,
-      });
-      setDisputes(response.data);
-      setTotal(response.total);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleDisputeClick = (dispute: TransactionDispute) => {
     setSelectedDispute(dispute);
@@ -294,10 +284,10 @@ export function DisputesManagement() {
       render: (_, dispute) => (
         <div>
           <div className="text-sm text-gray-900">
-            {dispute.customer?.profileData?.firstName || t('admin.nA')}
+            {(dispute.customer as { profileData?: { firstName?: string }; mobileNumber?: string })?.profileData?.firstName || t('admin.nA')}
           </div>
           <div className="text-xs text-gray-500">
-            {dispute.customer?.mobileNumber}
+            {(dispute.customer as { mobileNumber?: string })?.mobileNumber}
           </div>
         </div>
       ),
@@ -333,7 +323,7 @@ export function DisputesManagement() {
       label: t('admin.assignedTo'),
       render: (_, dispute) => (
         <div className="text-sm text-gray-900">
-          {dispute.assignedTo?.profileData?.firstName || t('admin.unassigned')}
+          {(dispute.assignedTo as { profileData?: { firstName?: string } })?.profileData?.firstName || t('admin.unassigned')}
         </div>
       ),
     },
@@ -380,7 +370,7 @@ export function DisputesManagement() {
         data={disputes}
         loading={loading}
         error={error}
-        onRetry={fetchDisputes}
+        onRetry={refetch}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
@@ -409,7 +399,7 @@ export function DisputesManagement() {
             setSelectedDispute(null);
           }}
           onSuccess={() => {
-            fetchDisputes();
+            refetch();
             setShowDisputeModal(false);
             setSelectedDispute(null);
           }}

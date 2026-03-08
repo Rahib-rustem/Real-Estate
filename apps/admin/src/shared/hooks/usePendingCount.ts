@@ -1,32 +1,10 @@
-import { useState, useEffect } from 'react';
-import { getPendingListingsCount } from '@/lib/api';
+import { useGetPendingListingsCountQuery } from '@/api';
+
+const POLL_INTERVAL_MS = 30000;
 
 export function usePendingCount() {
-  const [count, setCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const { data: count = 0, isLoading: loading, refetch } =
+    useGetPendingListingsCountQuery(undefined, { pollingInterval: POLL_INTERVAL_MS });
 
-  const fetchCount = async () => {
-    try {
-      setLoading(true);
-      const pendingCount = await getPendingListingsCount();
-      setCount(pendingCount);
-    } catch (error) {
-      console.error('Error fetching pending count:', error);
-      setCount(0);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchCount();
-    
-    // Refresh count every 30 seconds
-    const interval = setInterval(fetchCount, 30000);
-    
-    return () => clearInterval(interval);
-  }, []);
-
-  return { count, loading, refresh: fetchCount };
+  return { count, loading, refresh: refetch };
 }
-

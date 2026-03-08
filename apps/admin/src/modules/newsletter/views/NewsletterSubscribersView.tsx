@@ -1,115 +1,57 @@
-import { useState, useEffect, useMemo } from 'react';
-import * as api from '@/lib/api';
+import { useState, useMemo } from 'react';
+import {
+  useGetNewsletterSubscribersQuery,
+  useGetNewsletterStatsQuery,
+  useDeleteNewsletterSubscriberMutation,
+  useApproveNewsletterSubscriberMutation,
+} from '@/api';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { ConfirmModal, Button, DataTable, PageHeader, Badge, Card, Input, Checkbox, ApproveIcon, DeleteIcon, RefreshIcon } from '@/shared/components';
 import type { Column } from '@/shared/components/DataTable';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
-
-interface NewsletterSubscriber {
-  id: string;
-  email: string;
-  isActive: boolean;
-  isVerified: boolean;
-  subscriptionSource?: string;
-  createdAt: string;
-  updatedAt: string;
-  unsubscribedAt?: string;
-  verifiedAt?: string;
-}
-
-interface NewsletterStats {
-  total: number;
-  active: number;
-  verified: number;
-  unsubscribed: number;
-}
+import type { NewsletterSubscriber } from '@/api';
 
 export function NewsletterSubscribersView() {
   const { t } = useI18n();
-  const [subscribers, setSubscribers] = useState<NewsletterSubscriber[]>([]);
-  const [stats, setStats] = useState<NewsletterStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeOnly, setActiveOnly] = useState(false);
   const deleteModal = useConfirmModal();
   const approveModal = useConfirmModal();
   const [selectedSubscriber, setSelectedSubscriber] = useState<NewsletterSubscriber | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [approvingId, setApprovingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadSubscribers();
-    loadStats();
-  }, [activeOnly]);
+  const { data: subscribers = [], isLoading: loading, error: queryError, refetch } = useGetNewsletterSubscribersQuery(activeOnly);
+  const { data: stats } = useGetNewsletterStatsQuery();
+  const [deleteSubscriber, { isLoading: deleting }] = useDeleteNewsletterSubscriberMutation();
+  const [approveSubscriber, { isLoading: approving }] = useApproveNewsletterSubscriberMutation();
 
-  const loadSubscribers = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await api.getNewsletterSubscribers(activeOnly);
-      setSubscribers(response);
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('admin.failedToLoadSubscribers'));
-      if (!errorMessage) return;
-      setError(errorMessage);
-      showToast(errorMessage, 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadStats = async () => {
-    try {
-      const response = await api.getNewsletterStats();
-      setStats(response);
-    } catch (err: any) {
-      console.error('Failed to load stats:', err);
-    }
-  };
+  const error = queryError ? getApiErrorMessage(queryError, t('admin.failedToLoadSubscribers')) : null;
 
   const handleDelete = async () => {
     if (!selectedSubscriber) return;
-
     try {
-      setDeleting(true);
-      await api.deleteNewsletterSubscriber(selectedSubscriber.id);
+      await deleteSubscriber(selectedSubscriber.id).unwrap();
       showToast(t('admin.subscriberDeleted'), 'success');
       deleteModal.close();
       setSelectedSubscriber(null);
-      loadSubscribers();
-      loadStats();
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('admin.failedToDeleteSubscriber'));
-      if (errorMessage) {
-        showToast(errorMessage, 'error');
-      }
-    } finally {
-      setDeleting(false);
+      if (errorMessage) showToast(errorMessage, 'error');
     }
   };
 
   const handleApprove = async () => {
     if (!selectedSubscriber) return;
-
     try {
-      setApprovingId(selectedSubscriber.id);
-      await api.approveNewsletterSubscriber(selectedSubscriber.id);
+      await approveSubscriber(selectedSubscriber.id).unwrap();
       showToast(t('admin.subscriberApproved'), 'success');
       approveModal.close();
       setSelectedSubscriber(null);
-      loadSubscribers();
-      loadStats();
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('admin.failedToApproveSubscriber'));
-      if (errorMessage) {
-        showToast(errorMessage, 'error');
-      }
-    } finally {
-      setApprovingId(null);
+      if (errorMessage) showToast(errorMessage, 'error');
     }
   };
 
@@ -157,7 +99,7 @@ export function NewsletterSubscribersView() {
                 setSelectedSubscriber(subscriber);
                 approveModal.open();
               }}
-              disabled={approvingId === subscriber.id}
+              disabled={approving}
               icon={<ApproveIcon className="w-4 h-4" />}
             >
               {t('admin.approve')}
@@ -177,7 +119,7 @@ export function NewsletterSubscribersView() {
         </div>
       ),
     },
-  ], [t, approvingId]);
+  ], [t, approving]);
 
   return (
     <div className="py-6 pl-4 sm:pl-6 space-y-6">
@@ -265,7 +207,7 @@ export function NewsletterSubscribersView() {
               label={t('admin.activeOnly')}
               className="items-center"
             />
-            <Button variant="secondary" size="sm" icon={<RefreshIcon className="w-4 h-4" />} onClick={loadSubscribers}>
+            <Button variant="secondary" size="sm" icon={<RefreshIcon className="w-4 h-4" />} onClick={() => refetch()}>
               {t('admin.refresh')}
             </Button>
           </div>
@@ -278,7 +220,7 @@ export function NewsletterSubscribersView() {
         data={subscribers}
         loading={loading}
         error={error}
-        onRetry={loadSubscribers}
+        onRetry={() => refetch()}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('admin.searchByEmail')}
@@ -303,7 +245,7 @@ export function NewsletterSubscribersView() {
         message={t('admin.confirmApproveSubscriber')}
         confirmText={t('admin.yesApprove')}
         cancelText={t('admin.cancel')}
-        isLoading={approvingId === selectedSubscriber?.id}
+        isLoading={approving}
         details={
           selectedSubscriber ? (
             <>

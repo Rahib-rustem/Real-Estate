@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { ListingType } from '@apartments/shared';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useToast } from '@/shared/contexts/ToastContext';
-import { createTaxonomyItem, deleteTaxonomyItem, getTaxonomyItems, updateTaxonomyItem } from '@/lib/api';
+import {
+  useGetTaxonomyItemsQuery,
+  useCreateTaxonomyItemMutation,
+  useUpdateTaxonomyItemMutation,
+  useDeleteTaxonomyItemMutation,
+} from '@/api/taxonomyApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import {
@@ -56,12 +61,12 @@ export function TaxonomyView() {
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<TaxonomyTab>('propertyTypes');
   const systemItems = useMemo(() => buildSystemItems(t), [t]);
-  const [amenities, setAmenities] = useState<TaxonomyItem[]>([]);
-  const [features, setFeatures] = useState<TaxonomyItem[]>([]);
+  const [createTaxonomyItem] = useCreateTaxonomyItemMutation();
+  const [updateTaxonomyItem] = useUpdateTaxonomyItemMutation();
+  const [deleteTaxonomyItem] = useDeleteTaxonomyItemMutation();
   const [editingItem, setEditingItem] = useState<TaxonomyItem | null>(null);
   const [showModal, setShowModal] = useState(false);
   const deleteModal = useConfirmModal();
-  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -80,6 +85,25 @@ export function TaxonomyView() {
     { id: 'features', label: t('admin.features') },
   ];
 
+  const {
+    data: amenitiesData,
+    isLoading: amenitiesLoading,
+    error: amenitiesError,
+    refetch: refetchAmenities,
+  } = useGetTaxonomyItemsQuery('amenities', { skip: activeTab !== 'amenities' });
+  const {
+    data: featuresData,
+    isLoading: featuresLoading,
+    error: featuresError,
+    refetch: refetchFeatures,
+  } = useGetTaxonomyItemsQuery('features', { skip: activeTab !== 'features' });
+
+  const queryError = activeTab === 'amenities' ? amenitiesError : activeTab === 'features' ? featuresError : null;
+  const displayError = error || (queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null);
+
+  const amenities = amenitiesData ?? [];
+  const features = featuresData ?? [];
+
   const currentItems = () => {
     if (activeTab === 'amenities') return amenities;
     if (activeTab === 'features') return features;
@@ -87,53 +111,12 @@ export function TaxonomyView() {
     return systemItems.propertyCategories;
   };
 
-  const setCurrentItems = (items: TaxonomyItem[]) => {
-    if (activeTab === 'amenities') setAmenities(items);
-    if (activeTab === 'features') setFeatures(items);
-  };
-
   useEffect(() => {
-    let isMounted = true;
-    const loadItems = async () => {
-      if (activeTab !== 'amenities' && activeTab !== 'features') return;
-      try {
-        setLoading(true);
-        setError(null);
-        const items = await getTaxonomyItems(activeTab);
-        if (!isMounted) return;
-        localStorage.setItem(storageKey(activeTab), JSON.stringify(items));
-        if (activeTab === 'amenities') setAmenities(items);
-        if (activeTab === 'features') setFeatures(items);
-      } catch (err: any) {
-        if (!isMounted) return;
-        if (err?.response?.status === 404) {
-          const cached = localStorage.getItem(storageKey(activeTab));
-          if (cached) {
-            try {
-              const parsed = JSON.parse(cached) as TaxonomyItem[];
-              if (activeTab === 'amenities') setAmenities(parsed);
-              if (activeTab === 'features') setFeatures(parsed);
-            } catch {
-              localStorage.removeItem(storageKey(activeTab));
-            }
-          }
-          setWarning(t('admin.taxonomyApiUnavailable'));
-        } else {
-          const message = getApiErrorMessage(err, t('errors.generic'));
-          if (message) {
-            setError(message);
-          }
-        }
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
+    if (amenitiesData) localStorage.setItem(storageKey('amenities'), JSON.stringify(amenitiesData));
+    if (featuresData) localStorage.setItem(storageKey('features'), JSON.stringify(featuresData));
+  }, [amenitiesData, featuresData]);
 
-    loadItems();
-    return () => {
-      isMounted = false;
-    };
-  }, [activeTab, t]);
+  const loading = activeTab === 'amenities' ? amenitiesLoading : activeTab === 'features' ? featuresLoading : false;
 
   const openCreate = () => {
     setEditingItem(null);
@@ -157,62 +140,19 @@ export function TaxonomyView() {
       setError(null);
       setWarning(null);
       if (editingItem) {
-        try {
-          const updatedItem = await updateTaxonomyItem(editingItem.id, {
-            name: trimmedName,
-            key: trimmedKey,
-            status: formData.status,
-          });
-          const updated = currentItems().map((item) =>
-            item.id === editingItem.id ? updatedItem : item
-          );
-          setCurrentItems(updated);
-          localStorage.setItem(storageKey(activeTab as 'amenities' | 'features'), JSON.stringify(updated));
-          showToast(t('success.updated'), 'success');
-        } catch (err: any) {
-          if (err?.response?.status === 404) {
-            const updated = currentItems().map((item) =>
-              item.id === editingItem.id
-                ? { ...item, name: trimmedName, key: trimmedKey, status: formData.status }
-                : item
-            );
-            setCurrentItems(updated);
-            localStorage.setItem(storageKey(activeTab as 'amenities' | 'features'), JSON.stringify(updated));
-            setWarning(t('admin.taxonomySavedLocally'));
-            showToast(t('admin.taxonomySavedLocally'), 'warning');
-          } else {
-            throw err;
-          }
-        }
+        await updateTaxonomyItem({
+          id: editingItem.id,
+          payload: { name: trimmedName, key: trimmedKey, status: formData.status },
+        }).unwrap();
+        showToast(t('success.updated'), 'success');
       } else {
-        try {
-          const newItem = await createTaxonomyItem({
-            type: activeTab as 'amenities' | 'features',
-            name: trimmedName,
-            key: trimmedKey,
-            status: formData.status,
-          });
-          const updated = [newItem, ...currentItems()];
-          setCurrentItems(updated);
-          localStorage.setItem(storageKey(activeTab as 'amenities' | 'features'), JSON.stringify(updated));
-          showToast(t('success.created'), 'success');
-        } catch (err: any) {
-          if (err?.response?.status === 404) {
-            const newItem: TaxonomyItem = {
-              id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-              name: trimmedName,
-              key: trimmedKey,
-              status: formData.status,
-            };
-            const updated = [newItem, ...currentItems()];
-            setCurrentItems(updated);
-            localStorage.setItem(storageKey(activeTab as 'amenities' | 'features'), JSON.stringify(updated));
-            setWarning(t('admin.taxonomySavedLocally'));
-            showToast(t('admin.taxonomySavedLocally'), 'warning');
-          } else {
-            throw err;
-          }
-        }
+        await createTaxonomyItem({
+          type: activeTab as 'amenities' | 'features',
+          name: trimmedName,
+          key: trimmedKey,
+          status: formData.status,
+        }).unwrap();
+        showToast(t('success.created'), 'success');
       }
       setShowModal(false);
     } catch (err: any) {
@@ -232,23 +172,8 @@ export function TaxonomyView() {
       setSaving(true);
       setError(null);
       setWarning(null);
-      try {
-        await deleteTaxonomyItem(editingItem.id);
-        const updated = currentItems().filter((item) => item.id !== editingItem.id);
-        setCurrentItems(updated);
-        localStorage.setItem(storageKey(activeTab as 'amenities' | 'features'), JSON.stringify(updated));
-        showToast(t('success.deleted'), 'success');
-      } catch (err: any) {
-        if (err?.response?.status === 404) {
-          const updated = currentItems().filter((item) => item.id !== editingItem.id);
-          setCurrentItems(updated);
-          localStorage.setItem(storageKey(activeTab as 'amenities' | 'features'), JSON.stringify(updated));
-          setWarning(t('admin.taxonomySavedLocally'));
-          showToast(t('admin.taxonomySavedLocally'), 'warning');
-        } else {
-          throw err;
-        }
-      }
+      await deleteTaxonomyItem(editingItem.id).unwrap();
+      showToast(t('success.deleted'), 'success');
     } catch (err: any) {
       const message = getApiErrorMessage(err, t('errors.generic'));
       if (message) {
@@ -345,20 +270,10 @@ export function TaxonomyView() {
             data={currentItems()}
             searchable={true}
             filterable={true}
-            error={error}
-            onRetry={async () => {
-              if (activeTab !== 'amenities' && activeTab !== 'features') return;
-              try {
-                setLoading(true);
-                const items = await getTaxonomyItems(activeTab);
-                localStorage.setItem(storageKey(activeTab), JSON.stringify(items));
-                setCurrentItems(items);
-                setError(null);
-              } catch (err: any) {
-                setError(getApiErrorMessage(err, t('errors.generic')));
-              } finally {
-                setLoading(false);
-              }
+            error={displayError}
+            onRetry={() => {
+              if (activeTab === 'amenities') refetchAmenities();
+              if (activeTab === 'features') refetchFeatures();
             }}
             enableSavedViews={true}
             viewStorageKey={`admin-taxonomy-${activeTab}`}

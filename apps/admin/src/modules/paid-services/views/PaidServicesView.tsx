@@ -1,42 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Card, CardContent } from '@/shared/components';
-
-interface ServiceQuota {
-  used: number;
-  limit: number;
-  unit: string;
-  period: string;
-}
-
-interface ServiceStatus {
-  name: string;
-  displayName: string;
-  category: 'payment' | 'sms' | 'email' | 'moderation' | 'monitoring';
-  status: 'online' | 'offline' | 'not_configured';
-  responseTimeMs?: number;
-  error?: string;
-  quota?: ServiceQuota;
-  details?: Record<string, string | number>;
-  website: string;
-  dashboardUrl: string;
-  description: string;
-  plan: string;
-  monthlyCost: string;
-  billingCycle: string;
-  pricingTier: 'free' | 'freemium' | 'paid';
-  isActiveProvider: boolean;
-  contractStartDate?: string;
-  nextPaymentDate?: string;
-  apiKeyExpiry?: string;
-  usageLimits?: string;
-  notes?: string;
-}
-
-interface PaidServicesResponse {
-  services: ServiceStatus[];
-  checkedAt: string;
-}
+import { useGetPaidServicesQuery } from '@/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
 
 const STATUS_COLORS = {
   online: {
@@ -62,37 +27,14 @@ const PRICING_TIER_COLORS = {
   paid: 'bg-red-100 text-red-700',
 };
 
+const POLL_INTERVAL_MS = 60_000;
+
 export function PaidServicesView() {
   const { t } = useI18n();
-  const [data, setData] = useState<PaidServicesResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data, isLoading: loading, error: queryError, refetch, isFetching: refreshing } =
+    useGetPaidServicesQuery(undefined, { pollingInterval: POLL_INTERVAL_MS });
 
-  const fetchServices = useCallback(async (isManual = false) => {
-    if (isManual) setRefreshing(true);
-    try {
-      const token = localStorage.getItem('authToken');
-      const response = await fetch('/api/v1/admin/paid-services', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const result = await response.json();
-      setData(result);
-      setError(null);
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchServices();
-    const interval = setInterval(() => fetchServices(), 60_000);
-    return () => clearInterval(interval);
-  }, [fetchServices]);
+  const error = queryError ? getApiErrorMessage(queryError, t('paidServices.error')) : null;
 
   const getCategoryLabel = (category: string) => {
     const map: Record<string, string> = {
@@ -182,7 +124,7 @@ export function PaidServicesView() {
             </span>
           )}
           <button
-            onClick={() => fetchServices(true)}
+            onClick={() => refetch()}
             disabled={refreshing}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
           >

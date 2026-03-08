@@ -1,13 +1,14 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  getAllListings,
-  createListing,
-  updateListing,
-  deleteListing,
-  bulkDeleteListings,
-  approveListing,
-  rejectListing,
-} from '@/lib/api';
+  useGetAllListingsQuery,
+  useLazyGetAllListingsQuery,
+  useCreateListingMutation,
+  useUpdateListingMutation,
+  useDeleteListingMutation,
+  useBulkDeleteListingsMutation,
+  useApproveListingMutation,
+  useRejectListingMutation,
+} from '@/api';
 import {
   ListingResponse,
   CreateListingDto,
@@ -29,8 +30,6 @@ export function ListingsView() {
   const { hasPermission } = usePermissions();
   const { showToast } = useToast();
   const { isSuperAdmin } = useAuth();
-  const [listings, setListings] = useState<ListingResponse[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -49,7 +48,6 @@ export function ListingsView() {
     debouncedSearch,
   } = usePagedQuery({ initialPageSize: 10 });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [total, setTotal] = useState(0);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkApproving, setBulkApproving] = useState(false);
   const [bulkRejecting, setBulkRejecting] = useState(false);
@@ -76,38 +74,45 @@ export function ListingsView() {
     },
   });
 
+  const filters = useMemo(
+    () => ({
+      page,
+      limit,
+      ...(selectedStatus !== 'all' && { status: selectedStatus }),
+      ...(debouncedSearch && { search: debouncedSearch }),
+    }),
+    [page, limit, selectedStatus, debouncedSearch]
+  );
+  const {
+    data: listingsData,
+    isLoading: loading,
+    error: queryError,
+    refetch,
+  } = useGetAllListingsQuery(filters);
+  const listings = listingsData?.data ?? [];
+  const total = listingsData?.total ?? 0;
+
+  const [fetchListings] = useLazyGetAllListingsQuery();
+  const [createListing] = useCreateListingMutation();
+  const [updateListing] = useUpdateListingMutation();
+  const [deleteListing] = useDeleteListingMutation();
+  const [bulkDeleteListings] = useBulkDeleteListingsMutation();
+  const [approveListing] = useApproveListingMutation();
+  const [rejectListing] = useRejectListingMutation();
+
   useEffect(() => {
-    loadListings();
-  }, [selectedStatus, debouncedSearch, page, limit]);
+    if (queryError) {
+      const msg = getApiErrorMessage(queryError, t('errors.generic'));
+      setError(msg);
+      showToast(msg, 'error');
+    } else {
+      setError(null);
+    }
+  }, [queryError, t, showToast]);
+
   useEffect(() => {
     setPage(1);
   }, [selectedStatus]);
-
-  async function loadListings() {
-    try {
-      setLoading(true);
-      setError(null);
-      const filters: any = {
-        page,
-        limit,
-      };
-      if (selectedStatus !== 'all') {
-        filters.status = selectedStatus;
-      }
-      if (debouncedSearch) {
-        filters.search = debouncedSearch;
-      }
-      const response = await getAllListings(filters);
-      setListings(response.data || []);
-      setTotal(response.total || 0);
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      setError(errorMessage);
-      showToast(errorMessage, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }
 
   function handleCreate() {
     setFormData({
@@ -150,27 +155,25 @@ export function ListingsView() {
         showToast(t('errors.required'), 'warning');
         return;
       }
-      await createListing(formData as CreateListingDto);
+      await createListing(formData as CreateListingDto).unwrap();
       showToast(t('listings.listingCreated'), 'success');
       setShowCreateModal(false);
-      await loadListings();
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+      refetch();
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
   async function handleSubmitUpdate() {
     if (!editingListing) return;
     try {
-      await updateListing(editingListing.id, formData as UpdateListingDto);
+      await updateListing({ id: editingListing.id, data: formData as UpdateListingDto }).unwrap();
       showToast(t('listings.listingUpdated'), 'success');
       setShowEditModal(false);
       setEditingListing(null);
-      await loadListings();
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+      refetch();
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
@@ -181,16 +184,14 @@ export function ListingsView() {
 
   async function handleDelete() {
     if (!deletingListing) return;
-    
     try {
-      await deleteListing(deletingListing.id);
+      await deleteListing(deletingListing.id).unwrap();
       showToast(t('listings.listingDeleted'), 'success');
       deleteModal.close();
       setDeletingListing(null);
-      await loadListings();
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+      refetch();
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     }
   }
 
@@ -224,14 +225,13 @@ export function ListingsView() {
     if (selectedIds.size === 0) return;
     try {
       setBulkDeleting(true);
-      await bulkDeleteListings(Array.from(selectedIds));
+      await bulkDeleteListings(Array.from(selectedIds)).unwrap();
       showToast(t('listings.listingsDeleted', { count: selectedIds.size }), 'success');
       setSelectedIds(new Set());
       bulkDeleteModal.close();
-      await loadListings();
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+      refetch();
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setBulkDeleting(false);
     }
@@ -251,9 +251,9 @@ export function ListingsView() {
 
       for (const id of ids) {
         try {
-          await approveListing(id);
+          await approveListing({ id }).unwrap();
           successCount++;
-        } catch (err: any) {
+        } catch (err: unknown) {
           errorCount++;
           console.error(`Failed to approve listing ${id}:`, err);
         }
@@ -267,10 +267,9 @@ export function ListingsView() {
       }
 
       setSelectedIds(new Set());
-      await loadListings();
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+      refetch();
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setBulkApproving(false);
     }
@@ -293,9 +292,9 @@ export function ListingsView() {
 
       for (const id of ids) {
         try {
-          await rejectListing(id, reason);
+          await rejectListing({ id, reason }).unwrap();
           successCount++;
-        } catch (err: any) {
+        } catch (err: unknown) {
           errorCount++;
           console.error(`Failed to reject listing ${id}:`, err);
         }
@@ -309,10 +308,9 @@ export function ListingsView() {
       }
 
       setSelectedIds(new Set());
-      await loadListings();
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+      refetch();
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setBulkRejecting(false);
     }
@@ -334,10 +332,9 @@ export function ListingsView() {
         try {
           // Status can only be changed through specific admin endpoints
           if (bulkStatus === ListingStatus.PUBLISHED) {
-            await approveListing(id);
+            await approveListing({ id }).unwrap();
           } else if (bulkStatus === ListingStatus.REJECTED) {
-            // Reject requires a reason - use a default reason for bulk operations
-            await rejectListing(id, t('listings.bulkRejectReason', { defaultValue: 'Bulk rejection' }));
+            await rejectListing({ id, reason: t('listings.bulkRejectReason', { defaultValue: 'Bulk rejection' }) }).unwrap();
           } else {
             // For other statuses, we cannot update via bulk operation
             // Only PUBLISHED and REJECTED are supported through admin endpoints
@@ -345,7 +342,7 @@ export function ListingsView() {
             continue;
           }
           successCount++;
-        } catch (err: any) {
+        } catch (err: unknown) {
           errorCount++;
           console.error(`Failed to update listing ${id}:`, err);
         }
@@ -360,8 +357,8 @@ export function ListingsView() {
 
       setSelectedIds(new Set());
       setShowBulkStatusModal(false);
-      await loadListings();
-    } catch (err: any) {
+      refetch();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
@@ -383,9 +380,9 @@ export function ListingsView() {
 
       for (const id of ids) {
         try {
-          await updateListing(id, { propertyCategory: bulkCategory });
+          await updateListing({ id, data: { propertyCategory: bulkCategory } }).unwrap();
           successCount++;
-        } catch (err: any) {
+        } catch (err: unknown) {
           errorCount++;
           console.error(`Failed to update listing ${id}:`, err);
         }
@@ -400,8 +397,8 @@ export function ListingsView() {
 
       setSelectedIds(new Set());
       setShowBulkCategoryModal(false);
-      await loadListings();
-    } catch (err: any) {
+      refetch();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
@@ -508,11 +505,12 @@ export function ListingsView() {
           filters.search = debouncedSearch;
         }
         
-        const response = await getAllListings(filters);
-        const pageListings = response.data || [];
+        const result = await fetchListings(filters);
+        const response = result.data;
+        const pageListings = response?.data || [];
         allListings.push(...pageListings);
         
-        hasMore = pageListings.length === 100 && currentPage < (response.totalPages || 1);
+        hasMore = pageListings.length === 100 && currentPage < (response?.totalPages || 1);
         currentPage++;
       }
       
@@ -695,7 +693,7 @@ export function ListingsView() {
                 placeholder={t('common.search')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && loadListings()}
+                onKeyPress={(e) => e.key === 'Enter' && refetch()}
               />
             </div>
             <Select
@@ -715,7 +713,7 @@ export function ListingsView() {
                 { value: ListingStatus.ARCHIVED, label: t('listings.archived') },
               ]}
             />
-            <Button variant="secondary" size="sm" icon={<RefreshIcon className="w-4 h-4" />} onClick={loadListings}>
+            <Button variant="secondary" size="sm" icon={<RefreshIcon className="w-4 h-4" />} onClick={() => refetch()}>
               {t('common.update')}
             </Button>
             <Button
@@ -851,7 +849,7 @@ export function ListingsView() {
         data={listings}
         loading={loading}
         error={error}
-        onRetry={loadListings}
+        onRetry={() => refetch()}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}

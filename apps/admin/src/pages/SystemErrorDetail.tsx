@@ -1,35 +1,16 @@
-import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useI18n } from '@/shared/contexts/I18nContext';
-import { getNotification } from '@/lib/api';
+import { useGetNotificationQuery } from '@/api/notificationsApi';
 import { PageHeader, Button, Card, Skeleton } from '@/shared/components';
-import type { Notification } from '@/lib/api';
 
 export function SystemErrorDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { t } = useI18n();
-  const [notification, setNotification] = useState<Notification | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      setError('Missing notification ID');
-      return;
-    }
-    let cancelled = false;
-    getNotification(id).then((data) => {
-      if (cancelled) return;
-      setNotification(data || null);
-      setError(data ? null : 'Notification not found');
-      setLoading(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+  const { data: notification, isLoading: loading, error: queryError } = useGetNotificationQuery(id!, {
+    skip: !id,
+  });
+  const error = !id ? 'Missing notification ID' : queryError ? 'Notification not found' : (!notification && !loading ? 'Notification not found' : null);
 
   const metadata = notification?.metadata || {};
   const detailEntries = Object.entries(metadata).filter(

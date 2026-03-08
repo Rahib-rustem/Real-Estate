@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
-  getAllTicketCategories,
-  createTicketCategory,
-  updateTicketCategory,
-  deleteTicketCategory,
-  TicketCategory,
-} from '@/lib/api';
+  useGetAllTicketCategoriesQuery,
+  useCreateTicketCategoryMutation,
+  useUpdateTicketCategoryMutation,
+  useDeleteTicketCategoryMutation,
+  type TicketCategory,
+} from '@/api/supportApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -28,9 +28,12 @@ export function CategoriesTab() {
   const { t } = useI18n();
   const { showToast } = useToast();
 
-  const [categories, setCategories] = useState<TicketCategory[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const { data: categories = [], isLoading: loading, refetch: refetchCategories } = useGetAllTicketCategoriesQuery();
+  const [createTicketCategory, { isLoading: creating }] = useCreateTicketCategoryMutation();
+  const [updateTicketCategory, { isLoading: updating }] = useUpdateTicketCategoryMutation();
+  const [deleteTicketCategory, { isLoading: deleting }] = useDeleteTicketCategoryMutation();
+
+  const saving = creating || updating;
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -41,24 +44,6 @@ export function CategoriesTab() {
 
   // Delete confirm
   const [deleteTarget, setDeleteTarget] = useState<TicketCategory | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  useEffect(() => {
-    loadCategories();
-  }, []);
-
-  const loadCategories = async () => {
-    setLoading(true);
-    try {
-      const data = await getAllTicketCategories();
-      setCategories(data);
-    } catch (error: any) {
-      const message = getApiErrorMessage(error, t('errors.generic'));
-      if (message) showToast(message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const openAddModal = () => {
     setEditingCategory(null);
@@ -78,7 +63,6 @@ export function CategoriesTab() {
 
   const handleSave = async () => {
     if (!formName.trim()) return;
-    setSaving(true);
     try {
       const slug = formName
         .toLowerCase()
@@ -88,41 +72,39 @@ export function CategoriesTab() {
         .replace(/^-|-$/g, '');
 
       if (editingCategory) {
-        await updateTicketCategory(editingCategory.id, {
-          name: formName,
-          slug,
-          description: formDescription || undefined,
-          isActive: formIsActive,
-        });
+        await updateTicketCategory({
+          categoryId: editingCategory.id,
+          updateData: {
+            name: formName,
+            slug,
+            description: formDescription || undefined,
+            isActive: formIsActive,
+          },
+        }).unwrap();
       } else {
         await createTicketCategory({
           name: formName,
           slug,
           description: formDescription || undefined,
-        });
+        }).unwrap();
       }
       setModalOpen(false);
-      await loadCategories();
-    } catch (error: any) {
+      refetchCategories();
+    } catch (error: unknown) {
       const message = getApiErrorMessage(error, t('errors.generic'));
       if (message) showToast(message, 'error');
-    } finally {
-      setSaving(false);
     }
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleting(true);
     try {
-      await deleteTicketCategory(deleteTarget.id);
+      await deleteTicketCategory(deleteTarget.id).unwrap();
       setDeleteTarget(null);
-      await loadCategories();
-    } catch (error: any) {
+      refetchCategories();
+    } catch (error: unknown) {
       const message = getApiErrorMessage(error, t('errors.generic'));
       if (message) showToast(message, 'error');
-    } finally {
-      setDeleting(false);
     }
   };
 

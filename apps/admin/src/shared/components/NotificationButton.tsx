@@ -7,7 +7,12 @@ import { useNotificationSocketIO } from '@/shared/hooks/useNotificationSocketIO'
 import { ErrorBoundary } from './ErrorBoundary';
 import { usePermissions } from '@/shared/hooks/usePermissions';
 import { useAuth } from '@/shared/contexts/AuthContext';
-import * as api from '@/lib/api';
+import {
+  useLazyGetNotificationsQuery,
+  useLazyGetUnreadNotificationCountQuery,
+  useMarkNotificationAsReadMutation,
+  useMarkAllNotificationsAsReadMutation,
+} from '@/api/notificationsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 
 // Mapping of notification categories/modules to permissions
@@ -306,6 +311,11 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
   const permittedCategoriesRef = useRef(permittedCategories);
   permittedCategoriesRef.current = permittedCategories;
 
+  const [fetchUnreadCount] = useLazyGetUnreadNotificationCountQuery();
+  const [fetchNotifications] = useLazyGetNotificationsQuery();
+  const [markAsReadMutation] = useMarkNotificationAsReadMutation();
+  const [markAllAsReadMutation] = useMarkAllNotificationsAsReadMutation();
+
   const unreadCountInFlightRef = useRef(false);
   const lastUnreadCountAtRef = useRef(0);
   const loadUnreadCount = useCallback(async () => {
@@ -315,7 +325,8 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     try {
       unreadCountInFlightRef.current = true;
       lastUnreadCountAtRef.current = now;
-      const count = await api.getUnreadNotificationCount(permittedCategoriesRef.current);
+      const result = await fetchUnreadCount(permittedCategoriesRef.current);
+      const count = result.data ?? 0;
       setUnreadCount(count);
       previousUnreadCountRef.current = count;
     } catch (err) {
@@ -323,7 +334,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     } finally {
       unreadCountInFlightRef.current = false;
     }
-  }, []);
+  }, [fetchUnreadCount]);
 
   // Fetch unread count on mount and when permitted categories change (permissions finish loading)
   const permittedCategoriesReadyRef = useRef(false);
@@ -369,13 +380,14 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       setLoading(true);
       setError(null);
 
-      const response = await api.getNotifications({ limit: NOTIFICATIONS_PAGE_SIZE });
+      const result = await fetchNotifications({ limit: NOTIFICATIONS_PAGE_SIZE });
+      const response = result.data;
       const notifs = response?.notifications || [];
 
       if (Array.isArray(notifs)) {
         setAllNotifications(notifs);
-        setTotalCount(response.total || notifs.length);
-        setHasMore(notifs.length >= NOTIFICATIONS_PAGE_SIZE && notifs.length < (response.total || 0));
+        setTotalCount(response?.total || notifs.length);
+        setHasMore(notifs.length >= NOTIFICATIONS_PAGE_SIZE && notifs.length < (response?.total || 0));
       } else {
         setAllNotifications([]);
         setTotalCount(0);
@@ -404,10 +416,11 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     try {
       loadMoreInFlightRef.current = true;
       setLoadingMore(true);
-      const response = await api.getNotifications({
+      const result = await fetchNotifications({
         limit: NOTIFICATIONS_PAGE_SIZE,
         offset: allNotifications.length,
       });
+      const response = result.data;
       const notifs = response?.notifications || [];
       if (Array.isArray(notifs) && notifs.length > 0) {
         setAllNotifications(prev => {
@@ -426,7 +439,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
       // Keep the in-flight guard active briefly so scroll events during DOM reflow don't retrigger
       setTimeout(() => { loadMoreInFlightRef.current = false; }, 300);
     }
-  }, [allNotifications.length]);
+  }, [allNotifications.length, fetchNotifications]);
 
   const handleMarkAsRead = useCallback(
     async (id: string) => {
@@ -435,7 +448,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
           wsMarkAsRead(id);
         } else {
           try {
-            await api.markNotificationAsRead(id);
+            await markAsReadMutation(id).unwrap();
           } catch (apiErr) {
             console.debug('API mark as read failed, updating locally:', apiErr);
           }
@@ -450,7 +463,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         console.error('Error marking notification as read:', err);
       }
     },
-    [isConnected, wsMarkAsRead]
+    [isConnected, wsMarkAsRead, markAsReadMutation]
   );
 
   const handleMarkAllAsRead = useCallback(async () => {
@@ -459,7 +472,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
         wsMarkAllAsRead();
       } else {
         try {
-          await api.markAllNotificationsAsRead();
+          await markAllAsReadMutation().unwrap();
         } catch (apiErr) {
           console.debug('API mark all as read failed, updating locally:', apiErr);
         }
@@ -469,7 +482,7 @@ export function NotificationButton({ onNotificationClick }: NotificationButtonPr
     } catch (err) {
       console.error('Error marking all notifications as read:', err);
     }
-  }, [isConnected, wsMarkAllAsRead]);
+  }, [isConnected, wsMarkAllAsRead, markAllAsReadMutation]);
 
   const handleToggle = () => {
     const newState = !isOpen;

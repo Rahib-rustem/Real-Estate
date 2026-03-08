@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  getPendingListingsCount,
-  getBusinessApplicationsPendingCount,
-  getSupportTicketsPendingCount,
-  getPendingUserPackagesCount,
-} from '@/lib/api';
+  useGetPendingListingsCountQuery,
+  useGetBusinessApplicationsPendingCountQuery,
+  useGetSupportTicketsPendingCountQuery,
+  useGetPendingUserPackagesCountQuery,
+} from '@/api';
 
 export interface SidebarPendingCounts {
   moderationQueue: number;
@@ -16,60 +16,56 @@ export interface SidebarPendingCounts {
 const POLL_INTERVAL_MS = 30000;
 
 export function useSidebarPendingCounts() {
-  const [counts, setCounts] = useState<SidebarPendingCounts>({
-    moderationQueue: 0,
-    businessApplications: 0,
-    supportTickets: 0,
-    packageSubscriptions: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const [isVisible, setIsVisible] = useState(() => document.visibilityState === 'visible');
+  const pollingInterval = isVisible ? POLL_INTERVAL_MS : 0;
 
-  const fetchCounts = useCallback(async (isInitial = false) => {
-    try {
-      if (isInitial) setLoading(true);
-      const [moderationQueue, businessApplications, supportTickets, packageSubscriptions] =
-        await Promise.all([
-          getPendingListingsCount(),
-          getBusinessApplicationsPendingCount(),
-          getSupportTicketsPendingCount(),
-          getPendingUserPackagesCount(),
-        ]);
-      setCounts({
-        moderationQueue,
-        businessApplications,
-        supportTickets,
-        packageSubscriptions,
-      });
-    } catch (error) {
-      console.error('Error fetching sidebar pending counts:', error);
-      setCounts({
-        moderationQueue: 0,
-        businessApplications: 0,
-        supportTickets: 0,
-        packageSubscriptions: 0,
-      });
-    } finally {
-      if (isInitial) setLoading(false);
-    }
-  }, []);
+  const {
+    data: moderationQueue = 0,
+    isLoading: moderationLoading,
+    refetch: refetchModeration,
+  } = useGetPendingListingsCountQuery(undefined, { pollingInterval });
+  const {
+    data: businessApplications = 0,
+    isLoading: businessLoading,
+    refetch: refetchBusiness,
+  } = useGetBusinessApplicationsPendingCountQuery(undefined, { pollingInterval });
+  const {
+    data: supportTickets = 0,
+    isLoading: supportLoading,
+    refetch: refetchSupport,
+  } = useGetSupportTicketsPendingCountQuery(undefined, { pollingInterval });
+  const {
+    data: packageSubscriptions = 0,
+    isLoading: packagesLoading,
+    refetch: refetchPackages,
+  } = useGetPendingUserPackagesCountQuery(undefined, { pollingInterval });
+
+  const refresh = () => {
+    refetchModeration();
+    refetchBusiness();
+    refetchSupport();
+    refetchPackages();
+  };
 
   useEffect(() => {
-    fetchCounts(true);
-
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchCounts(false);
-    }, POLL_INTERVAL_MS);
-
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') fetchCounts(false);
+      const visible = document.visibilityState === 'visible';
+      setIsVisible(visible);
+      if (visible) refresh();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [refetchModeration, refetchBusiness, refetchSupport, refetchPackages]);
 
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [fetchCounts]);
+  const counts: SidebarPendingCounts = {
+    moderationQueue,
+    businessApplications,
+    supportTickets,
+    packageSubscriptions,
+  };
 
-  return { counts, loading, refresh: () => fetchCounts(true) };
+  const loading =
+    moderationLoading || businessLoading || supportLoading || packagesLoading;
+
+  return { counts, loading, refresh };
 }

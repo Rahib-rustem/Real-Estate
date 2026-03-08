@@ -1,5 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
-import { getModerationQueue, approveListing, rejectListing, getValidationHistory, ValidationHistoryItem } from '@/lib/api';
+import { useState, useEffect } from 'react';
+import {
+  useGetModerationQueueQuery,
+  useApproveListingMutation,
+  useRejectListingMutation,
+  useLazyGetValidationHistoryQuery,
+  type ValidationHistoryItem,
+} from '@/api/moderationApi';
 import { ListingResponse, ListingStatus, PropertyCategory, MediaType } from '@apartments/shared';
 import { usePermissions } from '@/shared/hooks/usePermissions';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
@@ -9,11 +15,10 @@ import { PageHeader, Button, Badge, Card, CardHeader, CardContent, ConfirmModal,
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { ListingDetailModal } from '@/modules/moderation/components';
 
+const ITEMS_PER_PAGE = 20;
+
 export function ModerationQueueView() {
   const { t } = useI18n();
-  const [listings, setListings] = useState<ListingResponse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<ListingStatus | 'all'>(ListingStatus.PENDING);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const { hasPermission } = usePermissions();
@@ -24,52 +29,32 @@ export function ModerationQueueView() {
   const [rejectingListingId, setRejectingListingId] = useState<string | null>(null);
   const [approvingListingId, setApprovingListingId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage] = useState(20);
-  const [totalItems, setTotalItems] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
   const [showValidationHistory, setShowValidationHistory] = useState(false);
   const [validationHistory, setValidationHistory] = useState<ValidationHistoryItem[]>([]);
-  const [, setValidationHistoryListingId] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
-  const lastRequestRef = useRef<string | null>(null); // Prevent duplicate calls
 
   // Listing detail modal state
   const [selectedListing, setSelectedListing] = useState<ListingResponse | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
 
-  useEffect(() => {
-    loadListings();
-  }, [selectedStatus, currentPage]);
+  const status = selectedStatus === 'all' ? undefined : selectedStatus;
+  const { data, isLoading: loading, error, refetch } = useGetModerationQueueQuery({
+    status,
+    page: currentPage,
+    limit: ITEMS_PER_PAGE,
+  });
+  const [approveListing] = useApproveListingMutation();
+  const [rejectListing] = useRejectListingMutation();
+  const [fetchValidationHistory] = useLazyGetValidationHistoryQuery();
+
+  const listings = data?.data || [];
+  const totalItems = data?.total || 0;
+  const totalPages = data?.totalPages || 0;
+  const errorMessage = error ? getApiErrorMessage(error, t('errors.generic')) : null;
+
   useEffect(() => {
     setCurrentPage(1);
   }, [selectedStatus]);
-
-  async function loadListings() {
-    // Prevent duplicate calls with same parameters
-    const requestKey = `${selectedStatus}-${currentPage}`;
-    if (lastRequestRef.current === requestKey && loading) {
-      return;
-    }
-    lastRequestRef.current = requestKey;
-
-    try {
-      setLoading(true);
-      setError(null);
-      const status = selectedStatus === 'all' ? undefined : selectedStatus;
-      const response = await getModerationQueue(status, currentPage, itemsPerPage);
-      setListings(response.data || []);
-      setTotalItems(response.total || 0);
-      setTotalPages(response.totalPages || 0);
-    } catch (err) {
-      const message = getApiErrorMessage(err, t('errors.generic'));
-      if (message) {
-        setError(message);
-      }
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }
 
   function openApproveModal(id: string) {
     setApprovingListingId(id);
@@ -81,19 +66,17 @@ export function ModerationQueueView() {
 
     try {
       setActionLoading(approvingListingId);
-      await approveListing(approvingListingId);
+      await approveListing({ id: approvingListingId }).unwrap();
       showToast(t('listings.listingUpdated'), 'success');
       approveModal.close();
       setApprovingListingId(null);
-      // Reset to first page if current page becomes empty
       if (listings.length === 1 && currentPage > 1) {
         setCurrentPage(1);
       } else {
-        await loadListings();
+        refetch();
       }
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
       console.error(err);
     } finally {
       setActionLoading(null);
@@ -114,20 +97,18 @@ export function ModerationQueueView() {
 
     try {
       setActionLoading(rejectingListingId);
-      await rejectListing(rejectingListingId, rejectReason.trim());
+      await rejectListing({ id: rejectingListingId, reason: rejectReason.trim() }).unwrap();
       showToast(t('listings.listingUpdated'), 'success');
       setShowRejectModal(false);
       setRejectReason('');
       setRejectingListingId(null);
-      // Reset to first page if current page becomes empty
       if (listings.length === 1 && currentPage > 1) {
         setCurrentPage(1);
       } else {
-        await loadListings();
+        refetch();
       }
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
       console.error(err);
     } finally {
       setActionLoading(null);
@@ -140,44 +121,40 @@ export function ModerationQueueView() {
     setShowDetailModal(true);
   }
 
-  // Handle approve from detail modal
   async function handleApproveFromModal(id: string) {
     try {
       setActionLoading(id);
-      await approveListing(id);
+      await approveListing({ id }).unwrap();
       showToast(t('listings.listingUpdated'), 'success');
       setShowDetailModal(false);
       setSelectedListing(null);
       if (listings.length === 1 && currentPage > 1) {
         setCurrentPage(1);
       } else {
-        await loadListings();
+        refetch();
       }
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
       console.error(err);
     } finally {
       setActionLoading(null);
     }
   }
 
-  // Handle reject from detail modal
   async function handleRejectFromModal(id: string, reason: string) {
     try {
       setActionLoading(id);
-      await rejectListing(id, reason);
+      await rejectListing({ id, reason }).unwrap();
       showToast(t('listings.listingUpdated'), 'success');
       setShowDetailModal(false);
       setSelectedListing(null);
       if (listings.length === 1 && currentPage > 1) {
         setCurrentPage(1);
       } else {
-        await loadListings();
+        refetch();
       }
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
       console.error(err);
     } finally {
       setActionLoading(null);
@@ -185,16 +162,14 @@ export function ModerationQueueView() {
   }
 
   async function openValidationHistoryModal(listingId: string) {
-    setValidationHistoryListingId(listingId);
     setShowValidationHistory(true);
     setLoadingHistory(true);
 
     try {
-      const response = await getValidationHistory(listingId);
-      setValidationHistory(response.data || []);
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
+      const result = await fetchValidationHistory(listingId).unwrap();
+      setValidationHistory(result?.data || []);
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
       console.error(err);
       setValidationHistory([]);
     } finally {
@@ -300,7 +275,7 @@ export function ModerationQueueView() {
         </figure>
       </div>
 
-      {error && <Alert variant="error">{error}</Alert>}
+      {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -561,7 +536,7 @@ export function ModerationQueueView() {
         <Card padding="md">
           <div className="flex items-center justify-between">
             <div className="text-sm text-gray-600">
-              {t('common.showing')} {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, totalItems)} {t('common.of')} {totalItems} {t('common.results')}
+              {t('common.showing')} {(currentPage - 1) * ITEMS_PER_PAGE + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, totalItems)} {t('common.of')} {totalItems} {t('common.results')}
             </div>
             <div className="flex gap-2">
               <Button

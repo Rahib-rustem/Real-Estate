@@ -1,68 +1,84 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { Agency } from '@apartments/shared';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
-import { PageHeader, Card, CardHeader, CardContent, ConfirmModal, EmptyState, Skeleton, Alert } from '@/shared/components';
+import { PageHeader, Card, CardHeader, CardContent, ConfirmModal, EmptyState, Skeleton, Alert, Button, Input, PlusIcon } from '@/shared/components';
 import {
-  getAgencies,
-  createAgency,
-  updateAgency,
-  deleteAgency,
-  getAgencyMembers,
-  addAgencyMember,
-  removeAgencyMember,
-  getAvailableAgents,
-  searchAgent,
-  sendJoinRequest,
-  getAgencyPendingRequests,
-  CreateAgencyDto,
-  UpdateAgencyDto,
-} from '@/lib/api';
+  useGetAgenciesQuery,
+  useCreateAgencyMutation,
+  useUpdateAgencyMutation,
+  useDeleteAgencyMutation,
+  useGetAgencyMembersQuery,
+  useAddAgencyMemberMutation,
+  useRemoveAgencyMemberMutation,
+  useGetAgencyPendingRequestsQuery,
+  useSendJoinRequestMutation,
+  useLazySearchAgentQuery,
+  type CreateAgencyDto,
+  type UpdateAgencyDto,
+} from '@/api/agenciesApi';
 import { AgencyFormModal, MembersModal, AgencyCard, AgencyDetailModal } from '@/modules/agencies/components';
+
+const PAGE_SIZE = 12;
 
 export function AgenciesView() {
   const { t } = useI18n();
-  const [agencies, setAgencies] = useState<Agency[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingAgency, setEditingAgency] = useState<Agency | null>(null);
   const [selectedAgency, setSelectedAgency] = useState<Agency | null>(null);
-  const [members, setMembers] = useState<any[]>([]);
   const [showMembersModal, setShowMembersModal] = useState(false);
-  const [pendingRequests, setPendingRequests] = useState<any[]>([]);
   const [viewingAgency, setViewingAgency] = useState<Agency | null>(null);
   const deleteModal = useConfirmModal();
   const removeMemberModal = useConfirmModal();
   const [pendingRemove, setPendingRemove] = useState<{ agencyId: string; customerId: string } | null>(null);
 
-  useEffect(() => {
-    loadAgencies();
-  }, []);
+  const { page, setPage, search, setSearch, debouncedSearch } = usePagedQuery({
+    initialPageSize: PAGE_SIZE,
+  });
 
-  async function loadAgencies() {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await getAgencies(true);
-      setAgencies(data);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { data: agenciesResponse, isLoading, isFetching, error } = useGetAgenciesQuery({
+    includeInactive: true,
+    page,
+    limit: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+  });
+
+  const agencies = agenciesResponse?.data ?? [];
+  const totalPages = agenciesResponse?.totalPages ?? 1;
+  const total = agenciesResponse?.total ?? 0;
+
+  const [createAgency] = useCreateAgencyMutation();
+  const [updateAgency] = useUpdateAgencyMutation();
+  const [deleteAgency] = useDeleteAgencyMutation();
+  const [addAgencyMember] = useAddAgencyMemberMutation();
+  const [removeAgencyMember] = useRemoveAgencyMemberMutation();
+  const [sendJoinRequest] = useSendJoinRequestMutation();
+  const [searchAgent] = useLazySearchAgentQuery();
+
+  const { data: members = [], refetch: refetchMembers } = useGetAgencyMembersQuery(selectedAgency?.id ?? '', {
+    skip: !selectedAgency,
+  });
+  const { data: pendingRequests = [], refetch: refetchPendingRequests } = useGetAgencyPendingRequestsQuery(
+    selectedAgency?.id ?? '',
+    { skip: !selectedAgency }
+  );
+
+  const handleRefreshMembers = async () => {
+    await refetchMembers();
+    await refetchPendingRequests();
+  };
+
+  const [deletingAgencyId, setDeletingAgencyId] = useState<string | null>(null);
 
   async function handleCreate(data: CreateAgencyDto) {
     try {
-      await createAgency(data);
+      await createAgency(data).unwrap();
       setShowCreateModal(false);
       showToast(t('success.created'), 'success');
-      await loadAgencies();
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
@@ -71,19 +87,16 @@ export function AgenciesView() {
 
   async function handleUpdate(id: string, data: UpdateAgencyDto) {
     try {
-      await updateAgency(id, data);
+      await updateAgency({ id, data }).unwrap();
       setEditingAgency(null);
       showToast(t('success.updated'), 'success');
-      await loadAgencies();
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
 
-  const [deletingAgencyId, setDeletingAgencyId] = useState<string | null>(null);
-
-  async function handleDelete(id: string) {
+  function handleDelete(id: string) {
     setDeletingAgencyId(id);
     deleteModal.open();
   }
@@ -92,58 +105,24 @@ export function AgenciesView() {
     if (!deletingAgencyId) return;
 
     try {
-      await deleteAgency(deletingAgencyId);
+      await deleteAgency(deletingAgencyId).unwrap();
       showToast(t('success.deleted'), 'success');
       deleteModal.close();
       setDeletingAgencyId(null);
-      await loadAgencies();
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     }
   }
 
-  async function loadAgencyMembers(agencyId: string) {
-    try {
-      const data = await getAgencyMembers(agencyId);
-      setMembers(data);
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
-    }
-  }
-
-  async function loadAvailableAgents() {
-    try {
-      await getAvailableAgents();
-      // Available agents are loaded but not currently displayed in UI
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      showToast(errorMessage, 'error');
-    }
-  }
-
-  async function handleViewMembers(agency: Agency) {
+  function handleViewMembers(agency: Agency) {
     setSelectedAgency(agency);
-    await loadAgencyMembers(agency.id);
-    await loadPendingRequests(agency.id);
     setShowMembersModal(true);
-  }
-
-  async function loadPendingRequests(agencyId: string) {
-    try {
-      const data = await getAgencyPendingRequests(agencyId);
-      setPendingRequests(data);
-    } catch (err: any) {
-      console.error('Failed to load pending requests:', err);
-    }
   }
 
   async function handleAddMember(agencyId: string, customerId: string) {
     try {
-      await addAgencyMember(agencyId, customerId);
-      await loadAgencyMembers(agencyId);
-      await loadAvailableAgents();
+      await addAgencyMember({ agencyId, customerId }).unwrap();
       showToast(t('success.created'), 'success');
     } catch (err: any) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
@@ -159,10 +138,8 @@ export function AgenciesView() {
   async function confirmRemoveMember() {
     if (!pendingRemove) return;
     try {
-      await removeAgencyMember(pendingRemove.agencyId, pendingRemove.customerId);
+      await removeAgencyMember(pendingRemove).unwrap();
       showToast(t('success.deleted'), 'success');
-      await loadAgencyMembers(pendingRemove.agencyId);
-      await loadAvailableAgents();
       removeMemberModal.close();
       setPendingRemove(null);
     } catch (err: any) {
@@ -171,20 +148,36 @@ export function AgenciesView() {
     }
   }
 
+  const errorMessage = error ? getApiErrorMessage(error, t('errors.generic')) : null;
+
   return (
     <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title={t('agencies.title')}
         description={t('agencies.description')}
+        action={{
+          label: t('agencies.createAgency'),
+          onClick: () => setShowCreateModal(true),
+          icon: <PlusIcon className="w-4 h-4" />,
+        }}
       />
 
       <Alert variant="info">
         {t('agencies.creationInfo')}
       </Alert>
 
-      {error && <Alert variant="error">{error}</Alert>}
+      {/* Search */}
+      <div className="max-w-md">
+        <Input
+          placeholder={t('common.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
 
-      {loading ? (
+      {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
+
+      {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <Card key={i}>
@@ -208,21 +201,60 @@ export function AgenciesView() {
             </svg>
           }
           title={t('common.noData')}
-          description={t('agencies.noAgenciesFound')}
+          description={debouncedSearch ? t('admin.tryAdjustingSearch') : t('agencies.noAgenciesFound')}
+          action={
+            !debouncedSearch ? (
+              <Button variant="primary" onClick={() => setShowCreateModal(true)} icon={<PlusIcon className="w-4 h-4" />}>
+                {t('agencies.createAgency')}
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {agencies.map((agency) => (
-            <AgencyCard
-              key={agency.id}
-              agency={agency}
-              onView={setViewingAgency}
-              onViewMembers={handleViewMembers}
-              onEdit={setEditingAgency}
-              onDelete={handleDelete}
-            />
-          ))}
-        </div>
+        <>
+          <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 ${isFetching ? 'opacity-60 pointer-events-none' : ''}`}>
+            {agencies.map((agency) => (
+              <AgencyCard
+                key={agency.id}
+                agency={agency}
+                onView={setViewingAgency}
+                onViewMembers={handleViewMembers}
+                onEdit={setEditingAgency}
+                onDelete={handleDelete}
+              />
+            ))}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-4 border-t">
+              <p className="text-sm text-gray-600">
+                {t('common.showingOf', { count: String(agencies.length), total: String(total) })}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPage(page - 1)}
+                  disabled={page <= 1 || isFetching}
+                >
+                  {t('common.previous')}
+                </Button>
+                <span className="text-sm text-gray-600 px-2">
+                  {page} / {totalPages}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPage(page + 1)}
+                  disabled={page >= totalPages || isFetching}
+                >
+                  {t('common.next')}
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {/* Delete Confirmation Modal */}
@@ -235,8 +267,8 @@ export function AgenciesView() {
         onConfirm={confirmDelete}
         type="delete"
         title={t('agencies.deleteAgency')}
-        message={deletingAgencyId ? t('agencies.confirmDeleteAgency', { 
-          name: agencies.find(a => a.id === deletingAgencyId)?.name || 'agency' 
+        message={deletingAgencyId ? t('agencies.confirmDeleteAgency', {
+          name: agencies.find(a => a.id === deletingAgencyId)?.name || 'agency'
         }) : ''}
         confirmText={t('common.delete')}
         cancelText={t('common.cancel')}
@@ -294,22 +326,21 @@ export function AgenciesView() {
           onClose={() => {
             setShowMembersModal(false);
             setSelectedAgency(null);
-            setMembers([]);
-            setPendingRequests([]);
           }}
           onSearchAgent={async (mobileNumber) => {
-            return await searchAgent(mobileNumber);
+            const result = await searchAgent(mobileNumber).unwrap();
+            return result ?? null;
           }}
           onSendJoinRequest={async (customerId, message) => {
-            await sendJoinRequest(selectedAgency.id, customerId, message);
-            await loadPendingRequests(selectedAgency.id);
+            await sendJoinRequest({ agencyId: selectedAgency.id, customerId, message }).unwrap();
+            await handleRefreshMembers();
           }}
           onAddMember={handleAddMember}
-          onRemoveMember={(agencyId, customerId) => { requestRemoveMember(agencyId, customerId); return Promise.resolve(); }}
-          onRefresh={async () => {
-            await loadAgencyMembers(selectedAgency.id);
-            await loadPendingRequests(selectedAgency.id);
+          onRemoveMember={(agencyId, customerId) => {
+            requestRemoveMember(agencyId, customerId);
+            return Promise.resolve();
           }}
+          onRefresh={handleRefreshMembers}
         />
       )}
     </div>

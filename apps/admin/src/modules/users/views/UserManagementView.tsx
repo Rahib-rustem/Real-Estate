@@ -1,23 +1,23 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import type { User } from '@apartments/shared';
 import {
-  getAllUsers,
-  getUserActivityLogs,
-  getUserSuspensions,
-  suspendUser,
-  liftSuspension,
-  getUserCommunications,
-  sendCommunication,
-  getUserStatistics,
-  User,
-  UserActivityLog,
-  UserSuspension,
-  UserCommunication,
-  UserStatistics,
+  useGetAllUsersQuery,
+  useLazyGetUserActivityLogsQuery,
+  useLazyGetUserSuspensionsQuery,
+  useLazyGetUserCommunicationsQuery,
+  useLazyGetUserStatisticsQuery,
+  useSuspendUserMutation,
+  useLiftSuspensionMutation,
+  useSendCommunicationMutation,
+  type UserActivityLog,
+  type UserSuspension,
+  type UserCommunication,
+  type UserStatistics,
   ActivityType,
   SuspensionType,
   SuspensionReason,
   CommunicationType,
-} from '@/lib/api';
+} from '@/api/usersApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { formatDateOnly } from '@/shared/utils/date';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -60,10 +60,7 @@ export function UserManagementView() {
 
   // Server-side user search
   const { page: usersPage, setPage: setUsersPage, search: userSearch, setSearch: setUserSearch, debouncedSearch } = usePagedQuery({ initialPageSize: PAGE_SIZE });
-  const [users, setUsers] = useState<User[]>([]);
-  const [usersTotal, setUsersTotal] = useState(0);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [loadingUsers, setLoadingUsers] = useState(false);
 
   // Activity logs
   const [activityLogs, setActivityLogs] = useState<UserActivityLog[]>([]);
@@ -134,27 +131,33 @@ export function UserManagementView() {
 
   // --- Data loading ---
 
-  const loadUsers = useCallback(async (page: number = 1, search?: string) => {
-    setLoadingUsers(true);
-    try {
-      const result = await getAllUsers({ page, limit: PAGE_SIZE, search: search || undefined });
-      setUsers(result.data || []);
-      setUsersTotal(result.total || 0);
-    } catch (error: any) {
-      const message = getApiErrorMessage(error, t('admin.failedToLoadUsers'));
-      if (message) showToast(message, 'error');
-    } finally {
-      setLoadingUsers(false);
-    }
-  }, [t, showToast]);
+  const { data: usersData, isLoading: loadingUsers } = useGetAllUsersQuery(
+    { page: usersPage, limit: PAGE_SIZE, search: debouncedSearch || undefined },
+    { skip: !!selectedUser }
+  );
+  const users = usersData?.data ?? [];
+  const usersTotal = usersData?.total ?? 0;
+
+  const [fetchActivityLogs] = useLazyGetUserActivityLogsQuery();
+  const [fetchSuspensions] = useLazyGetUserSuspensionsQuery();
+  const [fetchCommunications] = useLazyGetUserCommunicationsQuery();
+  const [fetchUserStatistics] = useLazyGetUserStatisticsQuery();
+  const [suspendUser] = useSuspendUserMutation();
+  const [liftSuspension] = useLiftSuspensionMutation();
+  const [sendCommunication] = useSendCommunicationMutation();
 
   const loadActivityLogs = useCallback(async (userId: string, page: number = 1) => {
     setLoadingActivity(true);
     try {
       setActivityError(null);
-      const result = await getUserActivityLogs(userId, { page, limit: PAGE_SIZE, ...activityFilters });
-      setActivityLogs(result.data || []);
-      setActivityTotal(result.total || 0);
+      const result = await fetchActivityLogs({
+        userId,
+        page,
+        limit: PAGE_SIZE,
+        ...activityFilters,
+      });
+      setActivityLogs(result.data?.data || []);
+      setActivityTotal(result.data?.total || 0);
       setActivityPage(page);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadActivityLogs'));
@@ -163,14 +166,14 @@ export function UserManagementView() {
     } finally {
       setLoadingActivity(false);
     }
-  }, [activityFilters, t, showToast]);
+  }, [activityFilters, t, showToast, fetchActivityLogs]);
 
   const loadSuspensions = useCallback(async (userId: string) => {
     setLoadingSuspensions(true);
     try {
       setSuspensionsError(null);
-      const result = await getUserSuspensions(userId, true);
-      setSuspensions(result || []);
+      const result = await fetchSuspensions({ userId, includeInactive: true });
+      setSuspensions(result.data || []);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadSuspensions'));
       setSuspensionsError(message);
@@ -178,15 +181,15 @@ export function UserManagementView() {
     } finally {
       setLoadingSuspensions(false);
     }
-  }, [t, showToast]);
+  }, [t, showToast, fetchSuspensions]);
 
   const loadCommunications = useCallback(async (userId: string, page: number = 1) => {
     setLoadingCommunications(true);
     try {
       setCommunicationsError(null);
-      const result = await getUserCommunications(userId, { page, limit: PAGE_SIZE });
-      setCommunications(result.data || []);
-      setCommunicationsTotal(result.total || 0);
+      const result = await fetchCommunications({ userId, page, limit: PAGE_SIZE });
+      setCommunications(result.data?.data || []);
+      setCommunicationsTotal(result.data?.total || 0);
       setCommunicationsPage(page);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadCommunications'));
@@ -195,7 +198,7 @@ export function UserManagementView() {
     } finally {
       setLoadingCommunications(false);
     }
-  }, [t, showToast]);
+  }, [t, showToast, fetchCommunications]);
 
   const loadTabData = useCallback((userId: string, tab: string, force = false) => {
     if (!force && loadedTabsRef.current.has(tab)) return;
@@ -206,10 +209,6 @@ export function UserManagementView() {
   }, [loadActivityLogs, loadSuspensions, loadCommunications]);
 
   // --- Effects ---
-
-  useEffect(() => {
-    if (!selectedUser) loadUsers(usersPage, debouncedSearch);
-  }, [selectedUser, usersPage, debouncedSearch, loadUsers]);
 
   // Re-fetch activity when filter changes
   useEffect(() => {
@@ -231,8 +230,8 @@ export function UserManagementView() {
     loadedTabsRef.current = new Set();
 
     try {
-      const stats = await getUserStatistics(user.id);
-      setUserStats(stats);
+      const result = await fetchUserStatistics(user.id);
+      setUserStats(result.data ?? null);
     } catch (error: any) {
       showToast(getApiErrorMessage(error, t('errors.generic')), 'error');
     }
@@ -250,12 +249,15 @@ export function UserManagementView() {
     if (!selectedUser) return;
     setIsSubmitting(true);
     try {
-      await suspendUser(selectedUser.id, {
-        suspensionType: suspendFormData.suspensionType,
-        reason: suspendFormData.reason,
-        reasonDetails: suspendFormData.reasonDetails,
-        endsAt: suspendFormData.endsAt || undefined,
-      });
+      await suspendUser({
+        userId: selectedUser.id,
+        suspensionData: {
+          suspensionType: suspendFormData.suspensionType,
+          reason: suspendFormData.reason,
+          reasonDetails: suspendFormData.reasonDetails,
+          endsAt: suspendFormData.endsAt || undefined,
+        },
+      }).unwrap();
       showToast(t('admin.userSuspendedSuccess'), 'success');
       setShowSuspendConfirm(false);
       setShowSuspendModal(false);
@@ -272,20 +274,23 @@ export function UserManagementView() {
   const handleLiftSuspension = useCallback(async (suspensionId: string) => {
     if (!selectedUser) return;
     try {
-      await liftSuspension(suspensionId, t('admin.manuallyLiftedByAdmin'));
+      await liftSuspension({ suspensionId, liftReason: t('admin.manuallyLiftedByAdmin') }).unwrap();
       showToast(t('admin.suspensionLiftedSuccess'), 'success');
       loadSuspensions(selectedUser.id);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLiftSuspension'));
       if (message) showToast(message, 'error');
     }
-  }, [selectedUser, t, showToast, loadSuspensions]);
+  }, [selectedUser, t, showToast, loadSuspensions, liftSuspension]);
 
   const handleSendCommunication = async () => {
     if (!selectedUser) return;
     setIsSubmitting(true);
     try {
-      await sendCommunication(selectedUser.id, sendFormData);
+      await sendCommunication({
+        userId: selectedUser.id,
+        communicationData: sendFormData,
+      }).unwrap();
       showToast(t('admin.communicationSentSuccess'), 'success');
       setShowSendModal(false);
       setSendFormData(INITIAL_SEND_FORM);

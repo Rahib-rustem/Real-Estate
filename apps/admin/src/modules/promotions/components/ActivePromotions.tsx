@@ -1,5 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getAllPromotions, deactivatePromotion, refundPromotion, extendPromotion, renewPromotion, PromotionWithListing } from '@/lib/api';
+import {
+  useGetAllPromotionsQuery,
+  useDeactivatePromotionMutation,
+  useRefundPromotionMutation,
+  useExtendPromotionMutation,
+  useRenewPromotionMutation,
+  type PromotionWithListing,
+} from '@/api/promotionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -10,15 +17,20 @@ import { formatDateOnly } from '@/shared/utils/date';
 export function ActivePromotions() {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const [promotions, setPromotions] = useState<PromotionWithListing[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState({
     status: '',
     type: '',
   });
+  const { data, isLoading: loading, error: queryError, refetch } = useGetAllPromotionsQuery({
+    page,
+    limit: pageSize,
+    status: filters.status || undefined,
+    type: filters.type || undefined,
+  });
+  const promotions = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const error = queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null;
 
   // Refund modal state
   const [showRefundModal, setShowRefundModal] = useState(false);
@@ -43,30 +55,13 @@ export function ActivePromotions() {
 
 
   useEffect(() => {
-    fetchPromotions();
-  }, [page, filters, pageSize]);
-  useEffect(() => {
     setPage(1);
   }, [filters.status, filters.type]);
 
-  const fetchPromotions = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getAllPromotions({
-        page,
-        limit: pageSize,
-        ...filters,
-      });
-      setPromotions(response.data);
-      setTotal(response.total);
-    } catch (error) {
-      setError(getApiErrorMessage(error, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const [deactivatePromotion] = useDeactivatePromotionMutation();
+  const [refundPromotion] = useRefundPromotionMutation();
+  const [extendPromotion] = useExtendPromotionMutation();
+  const [renewPromotion] = useRenewPromotionMutation();
 
   const getStatusBadgeVariant = (status: string): 'success' | 'error' | 'gray' => {
     if (status === 'active') return 'success';
@@ -91,10 +86,10 @@ export function ActivePromotions() {
   const confirmDeactivate = async () => {
     if (!deactivatingPromotionId) return;
     try {
-      await deactivatePromotion(deactivatingPromotionId);
+      await deactivatePromotion(deactivatingPromotionId).unwrap();
       setShowDeactivateModal(false);
       setDeactivatingPromotionId(null);
-      fetchPromotions();
+      refetch();
     } catch (error) {
       console.error('Error deactivating promotion:', error);
       alert(t('admin.failedToDeactivatePromotion'));
@@ -112,15 +107,15 @@ export function ActivePromotions() {
 
     try {
       setRefunding(true);
-      const result = await refundPromotion(
-        refundingPromotion.id,
-        refundForm.refundType,
-        refundForm.reason,
-      );
-      showToast(`Promosiya uğurla geri qaytarıldı: ${result.refund.amount} AZN`, 'success');
+      const result = await refundPromotion({
+        promotionId: refundingPromotion.id,
+        refundType: refundForm.refundType,
+        reason: refundForm.reason,
+      }).unwrap();
+      showToast(`Promosiya uğurla geri qaytarıldı: ${(result.refund as { amount?: number })?.amount ?? 0} AZN`, 'success');
       setShowRefundModal(false);
       setRefundingPromotion(null);
-      fetchPromotions();
+      refetch();
     } catch (error) {
       showToast(getApiErrorMessage(error, 'Geri qaytarma zamanı xəta baş verdi'), 'error');
     } finally {
@@ -139,11 +134,11 @@ export function ActivePromotions() {
 
     try {
       setExtending(true);
-      await extendPromotion(extendingPromotion.id, extendDays);
+      await extendPromotion({ promotionId: extendingPromotion.id, additionalDays: extendDays }).unwrap();
       showToast(`Promosiya ${extendDays} gün uzadıldı`, 'success');
       setShowExtendModal(false);
       setExtendingPromotion(null);
-      fetchPromotions();
+      refetch();
     } catch (error) {
       showToast(getApiErrorMessage(error, 'Promosiya uzadıla bilmədi'), 'error');
     } finally {
@@ -162,11 +157,11 @@ export function ActivePromotions() {
 
     try {
       setRenewing(true);
-      await renewPromotion(renewingPromotion.id, renewDays);
+      await renewPromotion({ promotionId: renewingPromotion.id, durationDays: renewDays }).unwrap();
       showToast(`Promosiya ${renewDays} gün müddətinə yeniləndi`, 'success');
       setShowRenewModal(false);
       setRenewingPromotion(null);
-      fetchPromotions();
+      refetch();
     } catch (error) {
       showToast(getApiErrorMessage(error, 'Promosiya yenilənə bilmədi'), 'error');
     } finally {
@@ -181,8 +176,8 @@ export function ActivePromotions() {
       label: t('admin.listing'),
       render: (_, promotion) => (
         <div>
-          <div className="font-medium text-sm text-gray-900">{promotion.listing?.title || t('admin.nA')}</div>
-          <div className="text-xs text-gray-500">{promotion.listing?.price} AZN</div>
+          <div className="font-medium text-sm text-gray-900">{(promotion.listing as { title?: string })?.title || t('admin.nA')}</div>
+          <div className="text-xs text-gray-500">{(promotion.listing as { price?: number })?.price ?? 0} AZN</div>
         </div>
       ),
     },
@@ -191,8 +186,8 @@ export function ActivePromotions() {
       label: t('admin.user'),
       render: (_, promotion) => (
         <div>
-          <div className="text-sm text-gray-900">{promotion.listing?.owner?.profileData?.firstName || t('admin.nA')}</div>
-          <div className="text-xs text-gray-500">{promotion.listing?.owner?.mobileNumber}</div>
+          <div className="text-sm text-gray-900">{(promotion.listing?.owner as { profileData?: { firstName?: string }; mobileNumber?: string })?.profileData?.firstName ?? t('admin.nA')}</div>
+          <div className="text-xs text-gray-500">{(promotion.listing?.owner as { mobileNumber?: string })?.mobileNumber ?? ''}</div>
         </div>
       ),
     },
@@ -335,7 +330,7 @@ export function ActivePromotions() {
         data={promotions}
         loading={loading}
         error={error}
-        onRetry={fetchPromotions}
+        onRetry={refetch}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}
@@ -386,10 +381,10 @@ export function ActivePromotions() {
             <div className="bg-gray-50 rounded-lg p-4">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <span className="text-gray-500">Elan:</span>
-                <span className="font-medium">{refundingPromotion.listing?.title || 'N/A'}</span>
+                <span className="font-medium">{(refundingPromotion.listing as { title?: string })?.title ?? 'N/A'}</span>
                 <span className="text-gray-500">Promosiya növü:</span>
                 <Badge variant={getTypeBadgeVariant(refundingPromotion.type)}>
-                  {refundingPromotion.type}
+                  {String(refundingPromotion.type)}
                 </Badge>
                 <span className="text-gray-500">Başlama tarixi:</span>
                 <span>{formatDateOnly(refundingPromotion.startAt)}</span>
@@ -468,10 +463,10 @@ export function ActivePromotions() {
             <div className="bg-gray-50 rounded-lg p-4">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <span className="text-gray-500">Elan:</span>
-                <span className="font-medium">{extendingPromotion.listing?.title || 'N/A'}</span>
+                <span className="font-medium">{(extendingPromotion.listing as { title?: string })?.title ?? 'N/A'}</span>
                 <span className="text-gray-500">Promosiya növü:</span>
                 <Badge variant={getTypeBadgeVariant(extendingPromotion.type)}>
-                  {extendingPromotion.type}
+                  {String(extendingPromotion.type)}
                 </Badge>
                 <span className="text-gray-500">Hazırki bitmə tarixi:</span>
                 <span>{formatDateOnly(extendingPromotion.endAt)}</span>
@@ -534,10 +529,10 @@ export function ActivePromotions() {
             <div className="bg-gray-50 rounded-lg p-4">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <span className="text-gray-500">Elan:</span>
-                <span className="font-medium">{renewingPromotion.listing?.title || 'N/A'}</span>
+                <span className="font-medium">{(renewingPromotion.listing as { title?: string })?.title ?? 'N/A'}</span>
                 <span className="text-gray-500">Promosiya növü:</span>
                 <Badge variant={getTypeBadgeVariant(renewingPromotion.type)}>
-                  {renewingPromotion.type}
+                  {String(renewingPromotion.type)}
                 </Badge>
                 <span className="text-gray-500">Status:</span>
                 <Badge variant="error">Bitmiş</Badge>

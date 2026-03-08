@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import {
@@ -19,13 +19,13 @@ import {
   RejectIcon,
   RefreshIcon,
 } from '@/shared/components';
-import type { BusinessApplication } from '@/lib/api';
+import type { BusinessApplication } from '@/api';
 import {
-  getBusinessApplications,
-  approveBusinessApplication,
-  rejectBusinessApplication,
-  sendNoteToApplicant,
-} from '@/lib/api';
+  useGetBusinessApplicationsQuery,
+  useApproveBusinessApplicationMutation,
+  useRejectBusinessApplicationMutation,
+  useSendNoteToApplicantMutation,
+} from '@/api';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { formatDate, formatDateOnly } from '@/shared/utils/date';
@@ -66,9 +66,6 @@ function statusBadgeVariant(v: string): 'warning' | 'success' | 'error' {
 export function BusinessApplicationsView() {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const [applications, setApplications] = useState<BusinessApplication[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('pending');
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [selectedApp, setSelectedApp] = useState<BusinessApplication | null>(null);
@@ -87,25 +84,18 @@ export function BusinessApplicationsView() {
 
   const approveModal = useConfirmModal();
 
-  useEffect(() => {
-    loadApplications();
-  }, [statusFilter]);
+  const status = statusFilter === 'all' ? undefined : statusFilter;
+  const {
+    data: applications = [],
+    isLoading: loading,
+    error: queryError,
+    refetch,
+  } = useGetBusinessApplicationsQuery(status);
+  const [approveApplication] = useApproveBusinessApplicationMutation();
+  const [rejectApplication] = useRejectBusinessApplicationMutation();
+  const [sendNote] = useSendNoteToApplicantMutation();
 
-  async function loadApplications() {
-    try {
-      setLoading(true);
-      setError(null);
-      const status = statusFilter === 'all' ? undefined : statusFilter;
-      const data = await getBusinessApplications(status);
-      setApplications(data);
-    } catch (err: any) {
-      const msg = getApiErrorMessage(err, 'Xəta baş verdi');
-      setError(msg);
-      showToast(msg, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }
+  const error = queryError ? getApiErrorMessage(queryError, 'Xəta baş verdi') : null;
 
   function openDetail(app: BusinessApplication) {
     setSelectedApp(app);
@@ -139,13 +129,12 @@ export function BusinessApplicationsView() {
     if (!selectedApp || !note) return;
     try {
       setSendingNote(true);
-      const updated = await sendNoteToApplicant(selectedApp.id, note);
+      const updated = await sendNote({ id: selectedApp.id, note }).unwrap();
       showToast('Qeyd müraciətçiyə göndərildi', 'success');
       setSelectedApp(updated);
       setQeydAutoSelected('');
       setQeydCustom('');
-      await loadApplications();
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, 'Qeyd göndərilə bilmədi'), 'error');
     } finally {
       setSendingNote(false);
@@ -155,12 +144,11 @@ export function BusinessApplicationsView() {
   async function handleApprove(id: string) {
     try {
       setProcessingId(id);
-      await approveBusinessApplication(id);
+      await approveApplication({ id }).unwrap();
       showToast('Müraciət təsdiqləndi', 'success');
       approveModal.close();
       setSelectedApp(null);
-      await loadApplications();
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, 'Xəta baş verdi'), 'error');
     } finally {
       setProcessingId(null);
@@ -178,13 +166,12 @@ export function BusinessApplicationsView() {
     if (rejectSource === 'custom' && !rejectCustom.trim()) return;
     try {
       setProcessingId(selectedApp.id);
-      await rejectBusinessApplication(selectedApp.id, reason);
+      await rejectApplication({ id: selectedApp.id, rejectReason: reason }).unwrap();
       showToast('Müraciət rədd edildi', 'success');
       setRejectModalOpen(false);
       setSelectedApp(null);
       setRejectCustom('');
-      await loadApplications();
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, 'Xəta baş verdi'), 'error');
     } finally {
       setProcessingId(null);
@@ -275,7 +262,7 @@ export function BusinessApplicationsView() {
             variant="secondary"
             size="sm"
             icon={<RefreshIcon className="w-4 h-4" />}
-            onClick={loadApplications}
+            onClick={() => refetch()}
           >
             {t('common.refresh')}
           </Button>
@@ -291,7 +278,7 @@ export function BusinessApplicationsView() {
         data={applications}
         loading={loading}
         error={error}
-        onRetry={loadApplications}
+        onRetry={() => refetch()}
         rowKey={(row) => row.id}
         onRowClick={openDetail}
         searchable

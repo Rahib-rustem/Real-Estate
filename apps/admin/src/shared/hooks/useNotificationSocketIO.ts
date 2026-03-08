@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import type { Notification } from '@/shared/components/NotificationDropdown';
-import * as api from '@/lib/api';
+import { store } from '@/store';
+import { notificationsApi } from '@/api';
 import { getAuthToken } from '@/shared/utils/authToken';
 
 export interface UseNotificationSocketIOOptions {
@@ -365,7 +366,7 @@ export function useNotificationSocketIO({
         socket.emit('mark_read', { notificationId });
       } else {
         // Fallback to API
-        api.markNotificationAsRead(notificationId).catch((err) => {
+        store.dispatch(notificationsApi.endpoints.markNotificationAsRead.initiate(notificationId)).catch((err) => {
           console.error('Error marking notification as read:', err);
         });
       }
@@ -378,7 +379,7 @@ export function useNotificationSocketIO({
       socket.emit('mark_all_read', {});
     } else {
       // Fallback to API
-      api.markAllNotificationsAsRead().catch((err) => {
+      store.dispatch(notificationsApi.endpoints.markAllNotificationsAsRead.initiate()).catch((err) => {
         console.error('Error marking all notifications as read:', err);
       });
     }

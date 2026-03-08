@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/shared/contexts/AuthContext';
-import { getAdminUserWithRole } from '@/lib/api';
+import { useLazyGetAdminUserWithRoleQuery } from '@/api/adminUsersApi';
 
 export function usePermissions() {
   const { user, isAdmin, isSuperAdmin } = useAuth();
   const [permissions, setPermissions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchAdminUser] = useLazyGetAdminUserWithRoleQuery();
 
   useEffect(() => {
     let isMounted = true; // Track if component is still mounted
@@ -35,7 +36,8 @@ export function usePermissions() {
       try {
         // For non-super admins, fetch their permissions
         // IMPORTANT: This now uses direct API call (not cached) to ensure fresh data on refresh
-        const adminUser = await getAdminUserWithRole(user.id);
+        const result = await fetchAdminUser(user.id);
+        const adminUser = result.data;
         
         if (!isMounted) {
           return;
@@ -78,7 +80,7 @@ export function usePermissions() {
     return () => {
       isMounted = false;
     };
-  }, [user, isAdmin, isSuperAdmin]);
+  }, [user, isAdmin, isSuperAdmin, fetchAdminUser]);
 
   const hasPermission = (permission: string): boolean => {
     if (isSuperAdmin) return true; // Super admin has all permissions

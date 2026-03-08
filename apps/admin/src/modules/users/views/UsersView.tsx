@@ -1,7 +1,15 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { User } from '@apartments/shared';
-import * as api from '@/lib/api';
+import {
+  useGetAllUsersQuery,
+  useLazyGetAllUsersQuery,
+  useUpdatePublicUserMutation,
+  useDeletePublicUserMutation,
+  useBulkDeleteUsersMutation,
+  useTrustUserMutation,
+  useUntrustUserMutation,
+} from '@/api/usersApi';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Alert, Skeleton, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon, SaveIcon, DownloadIcon } from '@/shared/components';
@@ -13,8 +21,6 @@ import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 export function UsersView() {
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
   const autoOpenHandled = useRef(false);
@@ -32,8 +38,22 @@ export function UsersView() {
     setSearch: setSearchTerm,
     debouncedSearch,
   } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
-  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  const { data: usersResponse, isLoading: loading, refetch: refetchUsers } = useGetAllUsersQuery({
+    page,
+    limit,
+    search: debouncedSearch || undefined,
+  });
+  const [fetchUsersBySearch] = useLazyGetAllUsersQuery();
+  const users = usersResponse?.data || [];
+  const total = usersResponse?.total ?? 0;
+
+  const [updatePublicUser] = useUpdatePublicUserMutation();
+  const [deletePublicUser] = useDeletePublicUserMutation();
+  const [bulkDeleteUsers, { isLoading: bulkDeleting }] = useBulkDeleteUsersMutation();
+  const [trustUser] = useTrustUserMutation();
+  const [untrustUser] = useUntrustUserMutation();
+
   const [exporting, setExporting] = useState(false);
   const [trustUpdating, setTrustUpdating] = useState<string | null>(null); // User ID being updated
   const [editFormData, setEditFormData] = useState<{
@@ -50,10 +70,6 @@ export function UsersView() {
     isVerified: false,
   });
 
-  useEffect(() => {
-    loadUsers();
-  }, [page, debouncedSearch, limit]);
-
   // Auto-open edit modal when navigating with ?userId= query param (from notifications)
   useEffect(() => {
     const targetUserId = searchParams.get('userId');
@@ -66,52 +82,18 @@ export function UsersView() {
     if (found) {
       handleEdit(found);
     } else {
-      // User not on current page — fetch all users searching by ID
-      api.getAllUsers({ page: 1, limit: 1, search: targetUserId }).then((response) => {
-        const fetched = Array.isArray(response) ? response : (response.data || []);
-        const user = fetched.find((u: User) => u.id === targetUserId);
-        if (user) {
-          handleEdit(user);
-        }
-      }).catch(() => {
-        // silently ignore — user may have been deleted
-      });
+      // User not on current page — fetch users searching by ID
+      fetchUsersBySearch({ page: 1, limit: 1, search: targetUserId })
+        .then((result) => {
+          const fetched = result.data?.data || [];
+          const user = fetched.find((u: User) => u.id === targetUserId);
+          if (user) handleEdit(user);
+        })
+        .catch(() => {
+          // silently ignore — user may have been deleted
+        });
     }
-  }, [loading, users, searchParams]);
-
-  const loadUsers = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await api.getAllUsers({ page, limit, search: debouncedSearch || undefined });
-      // Handle both array and paginated response formats
-      let usersData = [];
-      let totalCount = 0;
-      if (Array.isArray(response)) {
-        // If response is directly an array
-        usersData = response;
-        totalCount = response.length;
-      } else if (response && response.data) {
-        // If response has data property (paginated)
-        usersData = Array.isArray(response.data) ? response.data : [];
-        totalCount = response.total || usersData.length;
-      } else if (response && typeof response === 'object') {
-        // If response is an object, try to convert to array
-        usersData = Object.values(response).filter(item => item && typeof item === 'object' && item.id);
-        totalCount = usersData.length;
-      }
-      
-      setUsers(usersData);
-      setTotal(totalCount);
-    } catch (err: any) {
-      const errorMessage = getApiErrorMessage(err, t('errors.generic'));
-      setError(errorMessage);
-      showToast(errorMessage, 'error');
-      console.error('Error loading users:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [loading, users, searchParams, fetchUsersBySearch]);
 
   function handleSelectAll() {
     if (selectedIds.size === users.length) {
@@ -142,17 +124,14 @@ export function UsersView() {
   async function confirmBulkDelete() {
     if (selectedIds.size === 0) return;
     try {
-      setBulkDeleting(true);
-      await api.bulkDeleteUsers(Array.from(selectedIds));
+      await bulkDeleteUsers(Array.from(selectedIds)).unwrap();
       showToast(t('admin.usersDeleted', { count: selectedIds.size }), 'success');
       setSelectedIds(new Set());
       bulkDeleteModal.close();
-      await loadUsers();
-    } catch (err: any) {
+      refetchUsers();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
-    } finally {
-      setBulkDeleting(false);
     }
   }
 
@@ -182,15 +161,18 @@ export function UsersView() {
 
     setError(null);
     try {
-      await api.updatePublicUser(selectedUser.id, {
-        profileData: {
-          firstName: editFormData.firstName,
-          lastName: editFormData.lastName,
-          email: editFormData.email,
+      await updatePublicUser({
+        userId: selectedUser.id,
+        updateData: {
+          profileData: {
+            firstName: editFormData.firstName,
+            lastName: editFormData.lastName,
+            email: editFormData.email,
+          },
+          userType: editFormData.userType,
+          isVerified: editFormData.isVerified,
         },
-        userType: editFormData.userType,
-        isVerified: editFormData.isVerified,
-      });
+      }).unwrap();
 
       showToast(t('admin.userUpdated'), 'success');
       setShowEditModal(false);
@@ -198,8 +180,8 @@ export function UsersView() {
         searchParams.delete('userId');
         setSearchParams(searchParams, { replace: true });
       }
-      loadUsers();
-    } catch (err: any) {
+      refetchUsers();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
     }
@@ -216,11 +198,11 @@ export function UsersView() {
 
     setError(null);
     try {
-      await api.deletePublicUser(selectedUser.id);
+      await deletePublicUser(selectedUser.id).unwrap();
       showToast(t('admin.userDeleted'), 'success');
       deleteModal.close();
-      loadUsers();
-    } catch (err: any) {
+      refetchUsers();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       setError(errorMessage);
     }
@@ -234,15 +216,15 @@ export function UsersView() {
       setTrustUpdating(user.id);
 
       if (isTrusted) {
-        await api.untrustUser(user.id);
+        await untrustUser(user.id).unwrap();
         showToast(t('admin.userUntrusted'), 'success');
       } else {
-        await api.trustUser(user.id);
+        await trustUser(user.id).unwrap();
         showToast(t('admin.userTrusted'), 'success');
       }
 
-      loadUsers();
-    } catch (err: any) {
+      refetchUsers();
+    } catch (err: unknown) {
       const errorMessage = getApiErrorMessage(err, t('errors.generic'));
       showToast(errorMessage, 'error');
     } finally {
@@ -268,19 +250,23 @@ export function UsersView() {
       const allUsers: User[] = [];
       let currentPage = 1;
       let hasMore = true;
-      
+
       while (hasMore) {
-        const response = await api.getAllUsers({ page: currentPage, limit: 100, search: debouncedSearch || undefined });
-        const pageUsers = Array.isArray(response) ? response : (response.data || []);
+        const result = await fetchUsersBySearch({
+          page: currentPage,
+          limit: 100,
+          search: debouncedSearch || undefined,
+        });
+        const pageUsers = result.data?.data || [];
         allUsers.push(...pageUsers);
         hasMore = pageUsers.length === 100;
         currentPage++;
       }
-      
+
       const filename = `users-${new Date().toISOString().split('T')[0]}`;
       downloadCSV(allUsers, exportColumns, filename);
       showToast(t('admin.usersExportSuccess', { count: allUsers.length }), 'success');
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {
       setExporting(false);
@@ -456,7 +442,7 @@ export function UsersView() {
             placeholder={t('common.search')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && (setPage(1), loadUsers())}
+            onKeyPress={(e) => e.key === 'Enter' && (setPage(1), refetchUsers())}
               icon={<SearchIcon className="w-5 h-5" />}
           />
         </div>
@@ -466,7 +452,7 @@ export function UsersView() {
             icon={<RefreshIcon className="w-4 h-4" />}
           onClick={() => {
             setPage(1);
-            loadUsers();
+            refetchUsers();
           }}
         >
           {t('common.update')}
@@ -501,7 +487,7 @@ export function UsersView() {
         data={users}
         loading={loading}
         error={error}
-        onRetry={loadUsers}
+        onRetry={refetchUsers}
         filterable={true}
         searchable={true}
         searchPlaceholder={t('common.search')}

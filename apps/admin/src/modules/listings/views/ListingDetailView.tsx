@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { getListingById, approveListing, rejectListing } from '@/lib/api';
-import { ListingResponse, ListingStatus } from '@apartments/shared';
+import { useGetListingByIdQuery, useApproveListingMutation, useRejectListingMutation } from '@/api';
+import { ListingStatus } from '@apartments/shared';
 import { usePermissions } from '@/shared/hooks/usePermissions';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -15,19 +15,14 @@ export function ListingDetailView() {
   const { t } = useI18n();
   const { hasPermission } = usePermissions();
   const { showToast } = useToast();
-  const [listing, setListing] = useState<ListingResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [approving, setApproving] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
 
-  useEffect(() => {
-    if (id) {
-      loadListing();
-    }
-  }, [id]);
+  const { data: listing, isLoading: loading, error: queryError, refetch } = useGetListingByIdQuery(id!, { skip: !id });
+  const [approveListing, { isLoading: approving }] = useApproveListingMutation();
+  const [rejectListing, { isLoading: rejecting }] = useRejectListingMutation();
+
+  const error = queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null;
 
   useEffect(() => {
     // Handle action from query params
@@ -39,22 +34,6 @@ export function ListingDetailView() {
     }
   }, [searchParams, listing]);
 
-  const loadListing = async () => {
-    if (!id) return;
-    
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await getListingById(id);
-      setListing(data);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleApprove = async () => {
     if (!listing || !id) return;
 
@@ -64,16 +43,12 @@ export function ListingDetailView() {
     }
 
     try {
-      setApproving(true);
-      await approveListing(id);
+      await approveListing({ id }).unwrap();
       showToast(t('listings.listingApproved'), 'success');
-      await loadListing();
-      // Remove action from URL
+      refetch();
       navigate(`/listings/${id}`, { replace: true });
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
-    } finally {
-      setApproving(false);
     }
   };
 
@@ -89,18 +64,14 @@ export function ListingDetailView() {
     }
 
     try {
-      setRejecting(true);
-      await rejectListing(id, rejectionReason);
+      await rejectListing({ id, reason: rejectionReason }).unwrap();
       showToast(t('listings.listingRejected'), 'success');
       setShowRejectModal(false);
       setRejectionReason('');
-      await loadListing();
-      // Remove action from URL
+      refetch();
       navigate(`/listings/${id}`, { replace: true });
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
-    } finally {
-      setRejecting(false);
     }
   };
 

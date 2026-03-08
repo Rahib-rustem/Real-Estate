@@ -1,5 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
-import { getPaymentWebhookEvents, replayPaymentWebhookEvent, type PaymentWebhookEvent } from '@/lib/api';
+import { useState, useMemo } from 'react';
+import {
+  useGetPaymentWebhookEventsQuery,
+  useReplayPaymentWebhookEventMutation,
+  type PaymentWebhookEvent,
+} from '@/api/transactionsApi';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button, Badge, Card, DataTable, Select, Input, type Column } from '@/shared/components';
@@ -8,42 +12,26 @@ import { formatAzDateOnly } from './utils';
 
 export function WebhookLogsTab() {
   const { t } = useI18n();
-  const [items, setItems] = useState<PaymentWebhookEvent[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
-  const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState({
     provider: '',
     status: '',
     eventType: '',
     eventId: '',
   });
+  const [replayWebhook] = useReplayPaymentWebhookEventMutation();
 
-  useEffect(() => {
-    fetchData();
-  }, [page, pageSize, filters.provider, filters.status, filters.eventType, filters.eventId]);
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getPaymentWebhookEvents({
-        page,
-        limit: pageSize,
-        provider: filters.provider || undefined,
-        status: filters.status || undefined,
-        eventType: filters.eventType || undefined,
-        eventId: filters.eventId || undefined,
-      });
-      setItems(response.data);
-      setTotal(response.total);
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t('errors.generic')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data, isLoading: loading, error: queryError, refetch } = useGetPaymentWebhookEventsQuery({
+    page,
+    limit: pageSize,
+    provider: filters.provider || undefined,
+    status: filters.status || undefined,
+    eventType: filters.eventType || undefined,
+    eventId: filters.eventId || undefined,
+  });
+  const items = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const error = queryError ? getApiErrorMessage(queryError, t('errors.generic')) : null;
 
   const columns: Column<PaymentWebhookEvent>[] = useMemo(() => [
     {
@@ -95,8 +83,8 @@ export function WebhookLogsTab() {
           variant="ghost"
           size="sm"
           onClick={async () => {
-            await replayPaymentWebhookEvent(item.id);
-            fetchData();
+            await replayWebhook(item.id).unwrap();
+            refetch();
           }}
         >
           Replay
@@ -150,7 +138,7 @@ export function WebhookLogsTab() {
           data={items}
           loading={loading}
           error={error || undefined}
-          onRetry={fetchData}
+          onRetry={refetch}
           emptyTitle={t('admin.noDataFound')}
           emptyDescription={t('admin.noWebhookLogs')}
           pagination={{

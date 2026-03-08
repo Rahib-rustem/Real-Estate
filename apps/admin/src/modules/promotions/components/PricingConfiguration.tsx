@@ -1,32 +1,20 @@
-import { useState, useEffect } from 'react';
-import { getPromotionPricing, updatePromotionPricing, PromotionPricing } from '@/lib/api';
+import { useState } from 'react';
+import {
+  useGetPromotionPricingQuery,
+  useUpdatePromotionPricingMutation,
+  type PromotionPricing,
+} from '@/api/promotionsApi';
 import { LanguageTabs, LanguageInputField, Language } from '@/shared/components/LanguageTabs';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button, Card, Skeleton, Input, EditIcon, SaveIcon, CancelIcon } from '@/shared/components';
 
 export function PricingConfiguration() {
   const { t } = useI18n();
-  const [pricing, setPricing] = useState<PromotionPricing[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: pricing = [], isLoading: loading, refetch } = useGetPromotionPricingQuery();
+  const [updatePricing] = useUpdatePromotionPricingMutation();
   const [editingType, setEditingType] = useState<string | null>(null);
   const [editedPricing, setEditedPricing] = useState<Partial<PromotionPricing>>({});
   const [activeLanguage, setActiveLanguage] = useState<Language>('az');
-
-  useEffect(() => {
-    fetchPricing();
-  }, []);
-
-  const fetchPricing = async () => {
-    try {
-      setLoading(true);
-      const data = await getPromotionPricing();
-      setPricing(data);
-    } catch (error) {
-      console.error('Error fetching pricing:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleEdit = (pricingItem: PromotionPricing) => {
     setEditingType(pricingItem.type);
@@ -37,10 +25,10 @@ export function PricingConfiguration() {
     if (!editingType) return;
 
     try {
-      await updatePromotionPricing(editingType, editedPricing);
+      await updatePricing({ type: editingType, pricing: editedPricing }).unwrap();
       setEditingType(null);
       setEditedPricing({});
-      fetchPricing();
+      refetch();
     } catch (error) {
       console.error('Error updating pricing:', error);
       alert(t('admin.failedToUpdatePricing'));
