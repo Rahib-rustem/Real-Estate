@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { Agency } from '@apartments/shared';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Card, CardHeader, CardContent, ConfirmModal, EmptyState, Skeleton, Alert } from '../../../shared/components';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { PageHeader, Card, CardHeader, CardContent, ConfirmModal, EmptyState, Skeleton, Alert } from '@/shared/components';
 import {
   getAgencies,
   createAgency,
@@ -19,8 +19,8 @@ import {
   getAgencyPendingRequests,
   CreateAgencyDto,
   UpdateAgencyDto,
-} from '../../../lib/api';
-import { AgencyFormModal, MembersModal, AgencyCard, AgencyDetailModal } from '../components';
+} from '@/lib/api';
+import { AgencyFormModal, MembersModal, AgencyCard, AgencyDetailModal } from '@/modules/agencies/components';
 
 export function AgenciesView() {
   const { t } = useI18n();

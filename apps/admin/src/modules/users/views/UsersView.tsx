@@ -1,14 +1,14 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { User } from '@apartments/shared';
-import * as api from '../../../lib/api';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Alert, Skeleton, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon, SaveIcon, DownloadIcon } from '../../../shared/components';
-import { downloadCSV, type ExportColumn } from '../../../shared/utils/export';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
+import * as api from '@/lib/api';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Alert, Skeleton, type Column, EditIcon, DeleteIcon, SearchIcon, RefreshIcon, SaveIcon, DownloadIcon } from '@/shared/components';
+import { downloadCSV, type ExportColumn } from '@/shared/utils/export';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 
 export function UsersView() {
   const { t } = useI18n();

@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import * as api from '../../../lib/api';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { ConfirmModal, Button, DataTable, PageHeader, Badge, Card, Input, Checkbox, ApproveIcon, DeleteIcon, RefreshIcon } from '../../../shared/components';
-import type { Column } from '../../../shared/components/DataTable';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import * as api from '@/lib/api';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { ConfirmModal, Button, DataTable, PageHeader, Badge, Card, Input, Checkbox, ApproveIcon, DeleteIcon, RefreshIcon } from '@/shared/components';
+import type { Column } from '@/shared/components/DataTable';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
 
 interface NewsletterSubscriber {
   id: string;

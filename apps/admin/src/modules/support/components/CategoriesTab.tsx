@@ -5,10 +5,10 @@ import {
   updateTicketCategory,
   deleteTicketCategory,
   TicketCategory,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import {
   Button,
   Badge,
@@ -22,7 +22,7 @@ import {
   CheckIcon,
   EditIcon,
   DeleteIcon,
-} from '../../../shared/components';
+} from '@/shared/components';
 
 export function CategoriesTab() {
   const { t } = useI18n();

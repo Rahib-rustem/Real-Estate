@@ -16,15 +16,15 @@ import {
   TicketCategory,
   TicketStatistics,
   ResponseTemplate,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { formatDate, formatDateOnly } from '../../../shared/utils/date';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, SkeletonCard, Input, Tabs, CheckIcon } from '../../../shared/components';
-import { StatCard } from '../../promotions/components/StatCard';
-import { CategoriesTab } from '../components/CategoriesTab';
-import { TemplatesTab } from '../components/TemplatesTab';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { formatDate, formatDateOnly } from '@/shared/utils/date';
+import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, SkeletonCard, Input, Tabs, CheckIcon } from '@/shared/components';
+import { StatCard } from '@/modules/promotions/components/StatCard';
+import { CategoriesTab } from '@/modules/support/components/CategoriesTab';
+import { TemplatesTab } from '@/modules/support/components/TemplatesTab';
 
 const TICKETS_PER_PAGE = 20;
 const AUTO_REFRESH_INTERVAL = 30000; // 30 seconds

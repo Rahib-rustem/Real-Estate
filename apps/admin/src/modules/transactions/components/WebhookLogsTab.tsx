@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getPaymentWebhookEvents, replayPaymentWebhookEvent, type PaymentWebhookEvent } from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Button, Badge, Card, DataTable, Select, Input, type Column } from '../../../shared/components';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
+import { getPaymentWebhookEvents, replayPaymentWebhookEvent, type PaymentWebhookEvent } from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Button, Badge, Card, DataTable, Select, Input, type Column } from '@/shared/components';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
 import { formatAzDateOnly } from './utils';
 
 export function WebhookLogsTab() {

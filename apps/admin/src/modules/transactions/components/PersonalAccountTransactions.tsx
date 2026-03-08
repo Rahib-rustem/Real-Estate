@@ -3,12 +3,12 @@ import {
   getAdminPersonalAccountTransactions,
   getAdminPersonalAccountStats,
   type PersonalAccountTransaction,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Badge, Card, DataTable, Select, Input, type Column } from '../../../shared/components';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-import { StatCard } from '../../promotions/components/StatCard';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Badge, Card, DataTable, Select, Input, type Column } from '@/shared/components';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
+import { StatCard } from '@/modules/promotions/components/StatCard';
 import { formatAzDateOnly, normalizeAmount } from './utils';
 
 export function PersonalAccountTransactions() {

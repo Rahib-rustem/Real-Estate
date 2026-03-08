@@ -8,8 +8,8 @@ import { Input } from './Input';
 import { Select } from './Select';
 import { Alert } from './Alert';
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon, SettingsIcon, SaveIcon } from './icons';
-import { useI18n } from '../contexts/I18nContext';
-import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 
 export interface Column<T> {
   key: string;

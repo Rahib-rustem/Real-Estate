@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
-import { getModerationQueue, approveListing, rejectListing, getValidationHistory, ValidationHistoryItem } from '../../../lib/api';
+import { getModerationQueue, approveListing, rejectListing, getValidationHistory, ValidationHistoryItem } from '@/lib/api';
 import { ListingResponse, ListingStatus, PropertyCategory, MediaType } from '@apartments/shared';
-import { usePermissions } from '../../../shared/hooks/usePermissions';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, Skeleton, ApproveIcon, RejectIcon, ViewIcon, ChevronLeftIcon, ChevronRightIcon } from '../../../shared/components';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { ListingDetailModal } from '../components';
+import { usePermissions } from '@/shared/hooks/usePermissions';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { PageHeader, Button, Badge, Card, CardHeader, CardContent, ConfirmModal, Select, EmptyState, Modal, Input, Alert, Skeleton, ApproveIcon, RejectIcon, ViewIcon, ChevronLeftIcon, ChevronRightIcon } from '@/shared/components';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { ListingDetailModal } from '@/modules/moderation/components';
 
 export function ModerationQueueView() {
   const { t } = useI18n();

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useI18n } from '../shared/contexts/I18nContext';
-import { getNotification } from '../lib/api';
-import { PageHeader, Button, Card, Skeleton } from '../shared/components';
-import type { Notification } from '../lib/api';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { getNotification } from '@/lib/api';
+import { PageHeader, Button, Card, Skeleton } from '@/shared/components';
+import type { Notification } from '@/lib/api';
 
 export function SystemErrorDetail() {
   const { id } = useParams<{ id: string }>();

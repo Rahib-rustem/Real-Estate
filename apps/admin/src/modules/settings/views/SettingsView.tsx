@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { getAdminSettings, updateAdminSettings, type AdminSettingsPayload } from '../../../lib/api';
-import { prepareSettingsBrandingImages } from '../../../shared/utils/prepareEntityImages';
-import { PageHeader, Card, CardHeader, CardTitle, CardContent, Tabs, Input, Select, Checkbox, Button, ImageUpload, Alert, Skeleton } from '../../../shared/components';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { getAdminSettings, updateAdminSettings, type AdminSettingsPayload } from '@/lib/api';
+import { prepareSettingsBrandingImages } from '@/shared/utils/prepareEntityImages';
+import { PageHeader, Card, CardHeader, CardTitle, CardContent, Tabs, Input, Select, Checkbox, Button, ImageUpload, Alert, Skeleton } from '@/shared/components';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
 
 type SettingsTab = 'general' | 'branding' | 'notifications' | 'security' | 'business';
 

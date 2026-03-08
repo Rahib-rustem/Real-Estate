@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getAuditLogs } from '../../../lib/api';
+import { getAuditLogs } from '@/lib/api';
 import { AuditLog } from '@apartments/shared';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, DataTable, Card, Badge, Input, Select, Button, Skeleton, type Column, SearchIcon, DownloadIcon, XIcon } from '../../../shared/components';
-import { downloadCSV, type ExportColumn } from '../../../shared/utils/export';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
-import { formatDate } from '../../../shared/utils/date';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { PageHeader, DataTable, Card, Badge, Input, Select, Button, Skeleton, type Column, SearchIcon, DownloadIcon, XIcon } from '@/shared/components';
+import { downloadCSV, type ExportColumn } from '@/shared/utils/export';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
+import { formatDate } from '@/shared/utils/date';
 
 export function AuditLogsView() {
   const { t } = useI18n();

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ListingType } from '@apartments/shared';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { createTaxonomyItem, deleteTaxonomyItem, getTaxonomyItems, updateTaxonomyItem } from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { createTaxonomyItem, deleteTaxonomyItem, getTaxonomyItems, updateTaxonomyItem } from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import {
   PageHeader,
   Card,
@@ -24,7 +24,7 @@ import {
   EditIcon,
   DeleteIcon,
   PlusIcon,
-} from '../../../shared/components';
+} from '@/shared/components';
 
 type TaxonomyTab = 'propertyTypes' | 'propertyCategories' | 'amenities' | 'features';
 

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getPendingListingsCount } from '../lib/api';
+import { getPendingListingsCount } from '@/lib/api';
 
 export function usePendingCount() {
   const [count, setCount] = useState(0);

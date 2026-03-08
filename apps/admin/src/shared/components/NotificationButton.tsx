@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useI18n } from '../contexts/I18nContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button } from './Button';
 import { NotificationDropdown, type Notification } from './NotificationDropdown';
 import { BellIcon } from './icons';
-import { useNotificationSocketIO } from '../hooks/useNotificationSocketIO';
+import { useNotificationSocketIO } from '@/shared/hooks/useNotificationSocketIO';
 import { ErrorBoundary } from './ErrorBoundary';
-import { usePermissions } from '../hooks/usePermissions';
-import { useAuth } from '../contexts/AuthContext';
-import * as api from '../../lib/api';
-import { getApiErrorMessage } from '../utils/apiError';
+import { usePermissions } from '@/shared/hooks/usePermissions';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import * as api from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
 
 // Mapping of notification categories/modules to permissions
 const CATEGORY_PERMISSION_MAP: Record<string, string[]> = {

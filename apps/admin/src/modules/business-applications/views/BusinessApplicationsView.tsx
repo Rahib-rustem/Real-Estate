@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import {
   PageHeader,
   Button,
@@ -18,17 +18,17 @@ import {
   ApproveIcon,
   RejectIcon,
   RefreshIcon,
-} from '../../../shared/components';
-import type { BusinessApplication } from '../../../lib/api';
+} from '@/shared/components';
+import type { BusinessApplication } from '@/lib/api';
 import {
   getBusinessApplications,
   approveBusinessApplication,
   rejectBusinessApplication,
   sendNoteToApplicant,
-} from '../../../lib/api';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { formatDate, formatDateOnly } from '../../../shared/utils/date';
+} from '@/lib/api';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { formatDate, formatDateOnly } from '@/shared/utils/date';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 

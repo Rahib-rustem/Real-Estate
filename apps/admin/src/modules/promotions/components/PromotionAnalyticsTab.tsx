@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getPromotionAnalytics, getPromotionAggregateStats, PromotionAnalytics } from '../../../lib/api';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Card, EmptyState, Skeleton, Button, RefreshIcon } from '../../../shared/components';
+import { getPromotionAnalytics, getPromotionAggregateStats, PromotionAnalytics } from '@/lib/api';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Card, EmptyState, Skeleton, Button, RefreshIcon } from '@/shared/components';
 import { StatCard } from './StatCard';
 
 // Simple bar chart component

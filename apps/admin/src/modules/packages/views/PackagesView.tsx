@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
 import {
   PageHeader,
   Card,
@@ -20,11 +20,11 @@ import {
   DeleteIcon,
   RefreshIcon,
   SaveIcon,
-} from '../../../shared/components';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { formatDateOnly } from '../../../shared/utils/date';
-import * as api from '../../../lib/api';
+} from '@/shared/components';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { formatDateOnly } from '@/shared/utils/date';
+import * as api from '@/lib/api';
 
 type Package = api.Package;
 type UserPackage = api.UserPackage;

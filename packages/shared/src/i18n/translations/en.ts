@@ -1078,6 +1078,8 @@ export const en = {
       loadingTrends: 'Loading trends...',
       loadingAnalytics: 'Loading analytics...',
       noComparisonData: 'No comparison data available',
+      noTrendsData: 'No trends data available',
+      noAnalyticsData: 'No analytics data available',
       noPopularListings: 'No popular listings found',
       noPaymentMethods: 'No payment method data available',
       dataFor: 'Data for',

@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getAllPromotions, deactivatePromotion, refundPromotion, extendPromotion, renewPromotion, PromotionWithListing } from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { Button, Badge, Card, DataTable, ConfirmModal, Modal, Select, Input, type Column, XIcon, ViewIcon, RefundIcon, ClockIcon, PlusIcon } from '../../../shared/components';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-import { formatDateOnly } from '../../../shared/utils/date';
+import { getAllPromotions, deactivatePromotion, refundPromotion, extendPromotion, renewPromotion, PromotionWithListing } from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { Button, Badge, Card, DataTable, ConfirmModal, Modal, Select, Input, type Column, XIcon, ViewIcon, RefundIcon, ClockIcon, PlusIcon } from '@/shared/components';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
+import { formatDateOnly } from '@/shared/utils/date';
 
 export function ActivePromotions() {
   const { t } = useI18n();

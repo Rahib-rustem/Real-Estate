@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from '../contexts/AuthContext';
-import { getAdminUserWithRole } from '../lib/api';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import { getAdminUserWithRole } from '@/lib/api';
 
 export function usePermissions() {
   const { user, isAdmin, isSuperAdmin } = useAuth();

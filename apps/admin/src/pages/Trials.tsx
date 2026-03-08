@@ -1,5 +1,5 @@
-import { TrialsView } from '../modules/trials';
-import { useI18n } from '../shared/contexts/I18nContext';
+import { TrialsView } from '@/modules/trials';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 export function Trials() {
   const { t } = useI18n();

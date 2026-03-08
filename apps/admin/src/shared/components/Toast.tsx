@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Button } from './Button';
-import { useI18n } from '../contexts/I18nContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 

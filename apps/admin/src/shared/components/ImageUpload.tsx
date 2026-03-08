@@ -3,8 +3,8 @@ import { Button } from './Button';
 import { Input } from './Input';
 import { SegmentedControl, type SegmentedControlOption } from './SegmentedControl';
 import { DeleteIcon } from './icons/DeleteIcon';
-import { useI18n } from '../contexts/I18nContext';
-import { useToast } from '../contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
 
 /** Image item: platform URL (string) or pending upload (File) or external URL (string) */
 export type ImageItem = string | File;

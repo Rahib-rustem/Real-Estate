@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from './Button';
 import { Card } from './Card';
 import { Input } from './Input';
-import { useI18n } from '../contexts/I18nContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface DateRangePickerProps {
   startDate: string;

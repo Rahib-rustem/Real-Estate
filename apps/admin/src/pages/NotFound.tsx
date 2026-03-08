@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import { useI18n } from '../shared/contexts/I18nContext';
-import { Button, Card } from '../shared/components';
-import { HomeIcon, ArrowLeftIcon } from '../shared/components/icons';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Button, Card } from '@/shared/components';
+import { HomeIcon, ArrowLeftIcon } from '@/shared/components/icons';
 
 export function NotFound() {
   const navigate = useNavigate();

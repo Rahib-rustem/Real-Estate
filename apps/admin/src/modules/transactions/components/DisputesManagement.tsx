@@ -5,12 +5,12 @@ import {
   updateDisputeNotes,
   resolveDispute,
   type TransactionDispute,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Button, Badge, Card, DataTable, Select, Input, Modal, Checkbox, type Column, ViewIcon, CheckIcon, SaveIcon } from '../../../shared/components';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-import { formatDate, formatDateOnly } from '../../../shared/utils/date';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Button, Badge, Card, DataTable, Select, Input, Modal, Checkbox, type Column, ViewIcon, CheckIcon, SaveIcon } from '@/shared/components';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
+import { formatDate, formatDateOnly } from '@/shared/utils/date';
 
 function DisputeModal({
   dispute,

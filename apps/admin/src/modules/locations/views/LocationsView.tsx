@@ -18,14 +18,14 @@ import {
   City,
   District,
   Township,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { usePermissions } from '../../../shared/hooks/usePermissions';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { GooglePlacesAutocomplete } from '../../../shared/components/GooglePlacesAutocomplete';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, Modal, Tabs, EditIcon, DeleteIcon, PlusIcon } from '../../../shared/components';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { usePermissions } from '@/shared/hooks/usePermissions';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { GooglePlacesAutocomplete } from '@/shared/components/GooglePlacesAutocomplete';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { PageHeader, Button, Card, DataTable, ConfirmModal, Input, Select, Modal, Tabs, EditIcon, DeleteIcon, PlusIcon } from '@/shared/components';
 
 export function LocationsView() {
   const { t } = useI18n();

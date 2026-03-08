@@ -1078,6 +1078,8 @@ export const ru = {
       loadingTrends: 'Загрузка трендов...',
       loadingAnalytics: 'Загрузка аналитики...',
       noComparisonData: 'Нет данных для сравнения',
+      noTrendsData: 'Нет данных о трендах',
+      noAnalyticsData: 'Нет данных аналитики',
       noPopularListings: 'Популярные объявления не найдены',
       noPaymentMethods: 'Нет данных о способах оплаты',
       dataFor: 'Данные за',

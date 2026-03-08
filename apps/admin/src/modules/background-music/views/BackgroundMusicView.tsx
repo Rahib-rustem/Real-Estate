@@ -9,9 +9,9 @@ import {
   Input,
   Select,
   Alert,
-} from '../../../shared/components';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
+} from '@/shared/components';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import {
   getBackgroundMusicTracks,
   uploadBackgroundMusic,
@@ -22,7 +22,7 @@ import {
   importBackgroundMusicFromUrl,
   getBackgroundMusicStreamBlobUrl,
   BackgroundMusicTrack,
-} from '../../../lib/api';
+} from '@/lib/api';
 
 const CATEGORY_BADGE_VARIANT: Record<string, 'primary' | 'success' | 'warning' | 'info' | 'gray' | 'error'> = {
   MILLI: 'primary',

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { getPromotionPricing, updatePromotionPricing, PromotionPricing } from '../../../lib/api';
-import { LanguageTabs, LanguageInputField, Language } from '../../../shared/components/LanguageTabs';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Button, Card, Skeleton, Input, EditIcon, SaveIcon, CancelIcon } from '../../../shared/components';
+import { getPromotionPricing, updatePromotionPricing, PromotionPricing } from '@/lib/api';
+import { LanguageTabs, LanguageInputField, Language } from '@/shared/components/LanguageTabs';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Button, Card, Skeleton, Input, EditIcon, SaveIcon, CancelIcon } from '@/shared/components';
 
 export function PricingConfiguration() {
   const { t } = useI18n();

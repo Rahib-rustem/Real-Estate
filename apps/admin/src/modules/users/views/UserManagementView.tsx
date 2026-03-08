@@ -17,13 +17,13 @@ import {
   SuspensionType,
   SuspensionReason,
   CommunicationType,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { formatDateOnly } from '../../../shared/utils/date';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { usePagedQuery } from '../../../shared/hooks';
-import { PageHeader, Button, Badge, Card, CardTitle, DataTable, Select, Input, Modal, ConfirmModal, Tabs, AddIcon, CheckIcon, type Column } from '../../../shared/components';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { formatDateOnly } from '@/shared/utils/date';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { usePagedQuery } from '@/shared/hooks';
+import { PageHeader, Button, Badge, Card, CardTitle, DataTable, Select, Input, Modal, ConfirmModal, Tabs, AddIcon, CheckIcon, type Column } from '@/shared/components';
 
 const PAGE_SIZE = 20;
 

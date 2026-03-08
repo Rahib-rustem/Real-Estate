@@ -2,7 +2,7 @@ import React from 'react';
 import { Button } from './Button';
 import { Badge } from './Badge';
 import { useRoutePermission } from './ProtectedRoute';
-import { useI18n } from '../contexts/I18nContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface PageHeaderProps {
   title: string;

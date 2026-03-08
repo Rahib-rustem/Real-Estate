@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useI18n } from '../shared/contexts/I18nContext';
-import { useAuth } from '../shared/contexts/AuthContext';
-import { useSidebarPendingCounts } from '../shared/hooks/useSidebarPendingCounts';
-import { usePermissions } from '../shared/hooks/usePermissions';
-import { getStatistics, Statistics } from '../lib/api';
-import { getModerationQueue } from '../lib/api';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import { useSidebarPendingCounts } from '@/shared/hooks/useSidebarPendingCounts';
+import { usePermissions } from '@/shared/hooks/usePermissions';
+import { getStatistics, Statistics } from '@/lib/api';
+import { getModerationQueue } from '@/lib/api';
 import { ListingResponse } from '@apartments/shared';
-import { Button, Skeleton } from '../shared/components';
+import { Button, Skeleton } from '@/shared/components';
 
 const KPI_CONFIG = [
   {

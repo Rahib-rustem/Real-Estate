@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Tabs } from '../../../shared/components';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { PageHeader, Tabs } from '@/shared/components';
 import {
   TransactionsList,
   TransactionsAnalytics,
@@ -9,7 +9,7 @@ import {
   PersonalAccountTransactions,
   PaymentIntentsTab,
   WebhookLogsTab,
-} from '../components';
+} from '@/modules/transactions/components';
 
 type TabType = 'list' | 'analytics' | 'refunds' | 'disputes' | 'personal_account' | 'payment_intents' | 'webhooks';
 

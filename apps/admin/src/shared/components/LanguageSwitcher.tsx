@@ -1,4 +1,4 @@
-import { useI18n } from '../contexts/I18nContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { supportedLanguages, Language } from '@apartments/shared';
 import { Select } from './Select';
 

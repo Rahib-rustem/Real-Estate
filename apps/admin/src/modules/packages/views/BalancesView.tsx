@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
 import {
   PageHeader,
   Card,
@@ -17,10 +17,10 @@ import {
   type Column,
   RefreshIcon,
   SaveIcon,
-} from '../../../shared/components';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { formatDateOnly } from '../../../shared/utils/date';
-import * as api from '../../../lib/api';
+} from '@/shared/components';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { formatDateOnly } from '@/shared/utils/date';
+import * as api from '@/lib/api';
 
 type ServiceBalance = api.ServiceBalance;
 type ListingBalance = api.ListingBalance;

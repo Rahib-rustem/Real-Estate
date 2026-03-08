@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getPromotionRefunds, PromotionRefund } from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Badge, DataTable, type Column } from '../../../shared/components';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-import { formatDateOnly } from '../../../shared/utils/date';
+import { getPromotionRefunds, PromotionRefund } from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Badge, DataTable, type Column } from '@/shared/components';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
+import { formatDateOnly } from '@/shared/utils/date';
 
 export function RefundHistory() {
   const { t } = useI18n();

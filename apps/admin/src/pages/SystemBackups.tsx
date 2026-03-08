@@ -1,5 +1,5 @@
-import { useI18n } from '../shared/contexts/I18nContext';
-import { AllNotificationsView } from '../modules/notifications';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { AllNotificationsView } from '@/modules/notifications';
 
 export function SystemBackups() {
   const { t } = useI18n();

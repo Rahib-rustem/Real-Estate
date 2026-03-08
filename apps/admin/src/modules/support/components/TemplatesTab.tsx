@@ -7,10 +7,10 @@ import {
   getAllTicketCategories,
   ResponseTemplate,
   TicketCategory,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import {
   Button,
   Card,
@@ -24,7 +24,7 @@ import {
   CheckIcon,
   EditIcon,
   DeleteIcon,
-} from '../../../shared/components';
+} from '@/shared/components';
 
 export function TemplatesTab() {
   const { t } = useI18n();

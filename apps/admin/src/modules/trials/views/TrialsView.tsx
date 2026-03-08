@@ -6,12 +6,12 @@ import {
   addTrialQuota,
   TrialEntity,
   TrialStats,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { formatDateOnly } from '../../../shared/utils/date';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { formatDateOnly } from '@/shared/utils/date';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
 import {
   Button,
   Card,
@@ -23,8 +23,8 @@ import {
   Skeleton,
   RefreshIcon,
   type Column,
-} from '../../../shared/components';
-import { StatCard } from '../../promotions/components/StatCard';
+} from '@/shared/components';
+import { StatCard } from '@/modules/promotions/components/StatCard';
 
 export function TrialsView() {
   const { t } = useI18n();

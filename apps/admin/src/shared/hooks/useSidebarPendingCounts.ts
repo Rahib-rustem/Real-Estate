@@ -4,7 +4,7 @@ import {
   getBusinessApplicationsPendingCount,
   getSupportTicketsPendingCount,
   getPendingUserPackagesCount,
-} from '../../lib/api';
+} from '@/lib/api';
 
 export interface SidebarPendingCounts {
   moderationQueue: number;

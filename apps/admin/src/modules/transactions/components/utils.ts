@@ -1,4 +1,4 @@
-export { formatDateOnly as formatAzDateOnly } from '../../../shared/utils/date';
+export { formatDateOnly as formatAzDateOnly } from '@/shared/utils/date';
 
 export function normalizeAmount(amount: number | string): number {
   if (typeof amount === 'number') return amount;

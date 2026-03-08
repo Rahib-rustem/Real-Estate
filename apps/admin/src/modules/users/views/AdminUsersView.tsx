@@ -12,13 +12,13 @@ import {
   Role,
   Permission,
   CreateAdminUserWithRoleDto,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useAuth } from '../../../shared/contexts/AuthContext';
-import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, Checkbox, Radio, Alert, Skeleton, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '../../../shared/components';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import { DataTable, PageHeader, Button, Badge, ConfirmModal, Input, Select, Modal, Checkbox, Radio, Alert, Skeleton, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon } from '@/shared/components';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 
 export function AdminUsersView() {
   const { t } = useI18n();

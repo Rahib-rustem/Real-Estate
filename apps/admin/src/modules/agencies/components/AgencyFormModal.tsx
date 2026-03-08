@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Agency } from '@apartments/shared';
-import type { CreateAgencyDto, UpdateAgencyDto, BusinessApplication } from '../../../lib/api';
-import { getUnlinkedApplications, linkApplicationToEntity, setEntityStatus } from '../../../lib/api';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { Modal, Input, Button, Checkbox, SaveIcon, Select, ImageUpload } from '../../../shared/components';
-import { prepareAgencyImages } from '../../../shared/utils/prepareEntityImages';
-import type { ImageItem } from '../../../shared/components/ImageUpload';
+import type { CreateAgencyDto, UpdateAgencyDto, BusinessApplication } from '@/lib/api';
+import { getUnlinkedApplications, linkApplicationToEntity, setEntityStatus } from '@/lib/api';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { Modal, Input, Button, Checkbox, SaveIcon, Select, ImageUpload } from '@/shared/components';
+import { prepareAgencyImages } from '@/shared/utils/prepareEntityImages';
+import type { ImageItem } from '@/shared/components/ImageUpload';
 
 interface AgencyFormModalProps {
   agency: Agency | null;

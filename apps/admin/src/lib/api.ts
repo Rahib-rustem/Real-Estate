@@ -1,6 +1,6 @@
 import axios, { AxiosRequestConfig } from 'axios';
 import { ListingResponse, ListingStatus, AuditLog, AuthResponse, User, Agency, CreateListingDto, UpdateListingDto, ListingFilters, PaginatedResponse } from '@apartments/shared';
-import { logApiEvent, trackAdminAction } from '../utils/observability';
+import { logApiEvent, trackAdminAction } from '@/utils/observability';
 
 // Re-export types that are used by components
 export type { User } from '@apartments/shared';

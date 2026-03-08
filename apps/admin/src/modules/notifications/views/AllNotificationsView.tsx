@@ -4,9 +4,9 @@ import {
   getNotifications,
   markNotificationAsRead,
   markAllNotificationsAsRead,
-} from "../../../lib/api";
-import { useI18n } from "../../../shared/contexts/I18nContext";
-import { useToast } from "../../../shared/contexts/ToastContext";
+} from "@/lib/api";
+import { useI18n } from "@/shared/contexts/I18nContext";
+import { useToast } from "@/shared/contexts/ToastContext";
 import {
   PageHeader,
   Button,
@@ -17,10 +17,10 @@ import {
   SegmentedControl,
   type SegmentedControlOption,
   type Notification,
-} from "../../../shared/components";
-import { CheckIcon } from "../../../shared/components/icons";
-import { getApiErrorMessage } from "../../../shared/utils/apiError";
-import { resolveNotificationTarget } from "../../../shared/utils/notificationLinks";
+} from "@/shared/components";
+import { CheckIcon } from "@/shared/components/icons";
+import { getApiErrorMessage } from "@/shared/utils/apiError";
+import { resolveNotificationTarget } from "@/shared/utils/notificationLinks";
 
 export interface AllNotificationsViewProps {
   /** When provided, fetch notifications with these filters (e.g. for /system/errors, /system/backup) */

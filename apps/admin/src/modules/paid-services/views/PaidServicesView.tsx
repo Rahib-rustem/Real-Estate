@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Card, CardContent } from '../../../shared/components';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Card, CardContent } from '@/shared/components';
 
 interface ServiceQuota {
   used: number;

@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { getListingById, approveListing, rejectListing } from '../../../lib/api';
+import { getListingById, approveListing, rejectListing } from '@/lib/api';
 import { ListingResponse, ListingStatus } from '@apartments/shared';
-import { usePermissions } from '../../../shared/hooks/usePermissions';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, Input, Modal, Alert, Skeleton, ApproveIcon, RejectIcon, ArrowLeftIcon } from '../../../shared/components';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { usePermissions } from '@/shared/hooks/usePermissions';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { PageHeader, Button, Badge, Card, Input, Modal, Alert, Skeleton, ApproveIcon, RejectIcon, ArrowLeftIcon } from '@/shared/components';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
 
 export function ListingDetailView() {
   const { id } = useParams<{ id: string }>();

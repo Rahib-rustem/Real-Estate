@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { getAllTransactions, processRefund, type Transaction } from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Button, Badge, Card, DataTable, Select, Input, Modal, SegmentedControl, type Column, RefreshIcon, DownloadIcon } from '../../../shared/components';
-import { downloadCSV, type ExportColumn } from '../../../shared/utils/export';
-import { formatDate, formatDateOnly } from '../../../shared/utils/date';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
+import { getAllTransactions, processRefund, type Transaction } from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Button, Badge, Card, DataTable, Select, Input, Modal, SegmentedControl, type Column, RefreshIcon, DownloadIcon } from '@/shared/components';
+import { downloadCSV, type ExportColumn } from '@/shared/utils/export';
+import { formatDate, formatDateOnly } from '@/shared/utils/date';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 
 function RefundModal({
   transaction,

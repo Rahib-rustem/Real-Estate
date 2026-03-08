@@ -20,13 +20,13 @@ import {
   Banner,
   EmailTemplate,
   SMSTemplate,
-} from '../../../lib/api';
-import { LanguageTabs, LanguageInputField, Language } from '../../../shared/components/LanguageTabs';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, Modal, Input, Tabs, Checkbox, Alert, type Column, EditIcon, DeleteIcon, PlusIcon } from '../../../shared/components';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
-import { generateSlug, validateSlug, isSlugUnique, suggestUniqueSlug } from '../../../shared/utils/slugGenerator';
+} from '@/lib/api';
+import { LanguageTabs, LanguageInputField, Language } from '@/shared/components/LanguageTabs';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { PageHeader, Button, Badge, Card, DataTable, ConfirmModal, Select, Modal, Input, Tabs, Checkbox, Alert, type Column, EditIcon, DeleteIcon, PlusIcon } from '@/shared/components';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { generateSlug, validateSlug, isSlugUnique, suggestUniqueSlug } from '@/shared/utils/slugGenerator';
 
 type TabType = 'pages' | 'banners' | 'email' | 'sms';
 

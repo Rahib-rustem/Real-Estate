@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
-import { ToastContainer, Toast, ToastType } from '../components/Toast';
+import { ToastContainer, Toast, ToastType } from '@/shared/components/Toast';
 
 interface ToastContextType {
   showToast: (message: string, type: ToastType) => void;

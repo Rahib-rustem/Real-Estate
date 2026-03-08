@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import type { Notification } from '../components/NotificationDropdown';
-import * as api from '../../lib/api';
-import { getAuthToken } from '../utils/authToken';
+import type { Notification } from '@/shared/components/NotificationDropdown';
+import * as api from '@/lib/api';
+import { getAuthToken } from '@/shared/utils/authToken';
 
 export interface UseNotificationSocketIOOptions {
   enabled?: boolean;

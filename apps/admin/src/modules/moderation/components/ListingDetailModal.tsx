@@ -1,8 +1,8 @@
 import { useState, useCallback, useEffect } from 'react';
 import { ListingResponse, ListingStatus, PropertyCategory, MediaType } from '@apartments/shared';
-import { Modal, Button, Badge, Input, ApproveIcon, RejectIcon } from '../../../shared/components';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { formatDateOnly } from '../../../shared/utils/date';
+import { Modal, Button, Badge, Input, ApproveIcon, RejectIcon } from '@/shared/components';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { formatDateOnly } from '@/shared/utils/date';
 
 interface ListingDetailModalProps {
   listing: ListingResponse | null;

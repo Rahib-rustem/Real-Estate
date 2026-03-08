@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getAllPromotions, deactivatePromotion, PromotionWithListing } from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { Button, Card, EmptyState, Skeleton, Badge, Select, ConfirmModal, ViewIcon, XIcon, RefreshIcon } from '../../../shared/components';
-import { formatDateOnly } from '../../../shared/utils/date';
+import { getAllPromotions, deactivatePromotion, PromotionWithListing } from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { Button, Card, EmptyState, Skeleton, Badge, Select, ConfirmModal, ViewIcon, XIcon, RefreshIcon } from '@/shared/components';
+import { formatDateOnly } from '@/shared/utils/date';
 
 export function FeaturedManagement() {
   const { t } = useI18n();

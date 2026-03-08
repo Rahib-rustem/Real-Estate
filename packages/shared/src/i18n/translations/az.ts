@@ -1113,6 +1113,8 @@ export const az = {
       loadingTrends: 'Tendensiyalar yüklənir...',
       loadingAnalytics: 'Analitika yüklənir...',
       noComparisonData: 'Müqayisə məlumatı mövcud deyil',
+      noTrendsData: 'Trend məlumatı mövcud deyil',
+      noAnalyticsData: 'Analitika məlumatı mövcud deyil',
       noPopularListings: 'Populyar elan tapılmadı',
       noPaymentMethods: 'Ödəniş üsulları haqqında məlumat yoxdur',
       dataFor: 'Məlumatlar üçün',

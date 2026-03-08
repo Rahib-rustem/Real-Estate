@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart, Bar, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { getStatistics, Statistics as StatisticsData, getAdvancedStatistics, AdvancedStatistics, exportStatistics } from '../../../lib/api';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useAuth } from '../../../shared/contexts/AuthContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { usePermissions } from '../../../shared/hooks/usePermissions';
-import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton, DateRangePicker, Button, DownloadIcon, Tabs, EmptyState, RefreshIcon } from '../../../shared/components';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { getStatistics, Statistics as StatisticsData, getAdvancedStatistics, AdvancedStatistics, exportStatistics } from '@/lib/api';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { usePermissions } from '@/shared/hooks/usePermissions';
+import { PageHeader, Card, CardHeader, CardTitle, CardContent, Skeleton, DateRangePicker, Button, DownloadIcon, Tabs, EmptyState, RefreshIcon } from '@/shared/components';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
 
 // Shared chart styling for consistency
 const TOOLTIP_STYLE = { borderRadius: 8, border: '1px solid #e5e7eb', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', zIndex: 50 };
@@ -405,7 +405,7 @@ export function StatisticsView() {
 
       {/* Trends Tab */}
       {viewMode === 'trends' && (
-        <TrendsView statistics={statistics} advancedStats={advancedStats} t={t} />
+        <TrendsView statistics={statistics} advancedStats={advancedStats} advancedStatsLoading={advancedStatsLoading} t={t} />
       )}
 
       {/* Comparison Tab */}
@@ -415,7 +415,7 @@ export function StatisticsView() {
 
       {/* Analytics Tab */}
       {viewMode === 'analytics' && (
-        <AnalyticsView advancedStats={advancedStats} t={t} />
+        <AnalyticsView advancedStats={advancedStats} advancedStatsLoading={advancedStatsLoading} t={t} />
       )}
     </div>
   );
@@ -795,7 +795,24 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
 }
 
 // Trends View Component
-function TrendsView({ advancedStats, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; t: any }) {
+function TrendsView({ advancedStats, advancedStatsLoading, t }: { statistics: StatisticsData; advancedStats: AdvancedStatistics | null; advancedStatsLoading: boolean; t: any }) {
+  if (advancedStatsLoading && !advancedStats) {
+    return (
+      <div className="space-y-6">
+        {[1, 2].map((i) => (
+          <Card key={i}>
+            <CardHeader>
+              <Skeleton variant="text" width="40%" height={24} />
+            </CardHeader>
+            <CardContent>
+              <Skeleton variant="rectangular" width="100%" height={300} />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {advancedStats ? (
@@ -866,9 +883,11 @@ function TrendsView({ advancedStats, t }: { statistics: StatisticsData; advanced
       ) : (
         <Card>
           <CardContent>
-            <div className="text-center py-12 text-gray-500">
-              {t('admin.statisticsPage.loadingTrends')}
-            </div>
+            <EmptyState
+              title={t('common.noData')}
+              description={t('admin.statisticsPage.noTrendsData')}
+              size="md"
+            />
           </CardContent>
         </Card>
       )}
@@ -1006,14 +1025,33 @@ function ComparisonView({ advancedStats, advancedStatsLoading, dateRange, t }: {
 }
 
 // Analytics View Component
-function AnalyticsView({ advancedStats, t }: { advancedStats: AdvancedStatistics | null; t: any }) {
+function AnalyticsView({ advancedStats, advancedStatsLoading, t }: { advancedStats: AdvancedStatistics | null; advancedStatsLoading: boolean; t: any }) {
+  if (advancedStatsLoading && !advancedStats) {
+    return (
+      <div className="space-y-6">
+        {[1, 2, 3].map((i) => (
+          <Card key={i}>
+            <CardHeader>
+              <Skeleton variant="text" width="50%" height={24} />
+            </CardHeader>
+            <CardContent>
+              <Skeleton variant="rectangular" width="100%" height={200} />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
   if (!advancedStats) {
     return (
       <Card>
         <CardContent>
-          <div className="text-center py-12 text-gray-500">
-            {t('admin.statisticsPage.loadingAnalytics')}
-          </div>
+          <EmptyState
+            title={t('common.noData')}
+            description={t('admin.statisticsPage.noAnalyticsData')}
+            size="md"
+          />
         </CardContent>
       </Card>
     );

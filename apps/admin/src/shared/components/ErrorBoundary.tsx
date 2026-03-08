@@ -1,6 +1,6 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
-import { ErrorPage } from '../../pages/ErrorPage';
-import { logErrorGroup } from '../utils/observability';
+import { ErrorPage } from '@/pages/ErrorPage';
+import { logErrorGroup } from '@/shared/utils/observability';
 
 interface Props {
   children: ReactNode;

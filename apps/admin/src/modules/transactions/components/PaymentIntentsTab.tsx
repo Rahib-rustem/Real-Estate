@@ -4,11 +4,11 @@ import {
   getPaymentWebhookEvents,
   type PaymentIntentRecord,
   type PaymentWebhookEvent,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Button, Badge, Card, DataTable, Select, Input, Modal, type Column } from '../../../shared/components';
-import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Button, Badge, Card, DataTable, Select, Input, Modal, type Column } from '@/shared/components';
+import { usePagedQuery } from '@/shared/hooks/usePagedQuery';
 import { formatAzDateOnly, normalizeAmount } from './utils';
 
 export function PaymentIntentsTab() {

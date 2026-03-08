@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { getTransactionAnalytics, type TransactionAnalytics } from '../../../lib/api';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { Card, Input, EmptyState, Skeleton } from '../../../shared/components';
-import { StatCard } from '../../promotions/components/StatCard';
+import { getTransactionAnalytics, type TransactionAnalytics } from '@/lib/api';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { Card, Input, EmptyState, Skeleton } from '@/shared/components';
+import { StatCard } from '@/modules/promotions/components/StatCard';
 
 export function TransactionsAnalytics() {
   const { t } = useI18n();

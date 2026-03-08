@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { User } from '@apartments/shared';
-import * as api from '../../lib/api';
+import * as api from '@/lib/api';
 
 interface AuthContextType {
   user: User | null;

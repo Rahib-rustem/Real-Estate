@@ -12,15 +12,15 @@ import {
   UpdateResidentialComplexDto,
   ResidentialComplex,
   BusinessApplication,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { ImageUpload, type ImageItem } from '../../../shared/components/ImageUpload';
-import { prepareResidentialComplexImages } from '../../../shared/utils/prepareEntityImages';
-import { LanguageTabs, LanguageInputField, Language } from '../../../shared/components/LanguageTabs';
-import { PageHeader, Button, Badge, DataTable, ConfirmModal, Select, Modal, Input, Accordion, type AccordionItem, Checkbox, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon, ChevronDownIcon, ChevronUpIcon } from '../../../shared/components';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { ImageUpload, type ImageItem } from '@/shared/components/ImageUpload';
+import { prepareResidentialComplexImages } from '@/shared/utils/prepareEntityImages';
+import { LanguageTabs, LanguageInputField, Language } from '@/shared/components/LanguageTabs';
+import { PageHeader, Button, Badge, DataTable, ConfirmModal, Select, Modal, Input, Accordion, type AccordionItem, Checkbox, type Column, EditIcon, DeleteIcon, PlusIcon, SaveIcon, ChevronDownIcon, ChevronUpIcon } from '@/shared/components';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 
 export function ResidentialComplexesView() {
   const { t } = useI18n();

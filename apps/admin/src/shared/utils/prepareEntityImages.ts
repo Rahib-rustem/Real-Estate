@@ -1,4 +1,4 @@
-import * as api from '../../lib/api';
+import * as api from '@/lib/api';
 
 /** Image item can be a platform URL (string) or pending upload (File) or external URL (string starting with http) */
 export type ImageItem = string | File;

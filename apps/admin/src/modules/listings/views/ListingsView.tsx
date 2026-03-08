@@ -7,7 +7,7 @@ import {
   bulkDeleteListings,
   approveListing,
   rejectListing,
-} from '../../../lib/api';
+} from '@/lib/api';
 import {
   ListingResponse,
   CreateListingDto,
@@ -16,13 +16,13 @@ import {
   ListingType,
   PropertyCategory,
 } from '@apartments/shared';
-import { usePermissions, usePagedQuery, useConfirmModal } from '../../../shared/hooks';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useAuth } from '../../../shared/contexts/AuthContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Skeleton, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon, SettingsIcon, FilterIcon } from '../../../shared/components';
-import { downloadCSV, type ExportColumn } from '../../../shared/utils/export';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { usePermissions, usePagedQuery, useConfirmModal } from '@/shared/hooks';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Skeleton, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon, SettingsIcon, FilterIcon } from '@/shared/components';
+import { downloadCSV, type ExportColumn } from '@/shared/utils/export';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
 
 export function ListingsView() {
   const { t } = useI18n();

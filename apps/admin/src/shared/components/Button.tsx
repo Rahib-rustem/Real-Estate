@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { Tooltip } from './Tooltip';
-import { cn } from '../utils/className';
+import { cn } from '@/shared/utils/className';
 
 export type ButtonVariant = 'primary' | 'success' | 'danger' | 'secondary' | 'ghost';
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';

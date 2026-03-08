@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useI18n } from '../contexts/I18nContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button } from './Button';
 import { Skeleton } from './Skeleton';
 import { EmptyState } from './EmptyState';
 import { XIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon } from './icons';
-import { resolveNotificationTarget } from '../utils/notificationLinks';
+import { resolveNotificationTarget } from '@/shared/utils/notificationLinks';
 import { NotificationCardItem } from './NotificationCardItem';
 
 export interface Notification {

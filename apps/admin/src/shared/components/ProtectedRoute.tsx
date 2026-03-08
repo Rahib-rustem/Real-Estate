@@ -1,8 +1,8 @@
 import { createContext, useContext } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import { usePermissions } from '../hooks/usePermissions';
-import { useI18n } from '../contexts/I18nContext';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import { usePermissions } from '@/shared/hooks/usePermissions';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 /**
  * Minimal placeholder shown only during auth/permission checks.

@@ -10,14 +10,14 @@ import {
   Role,
   Permission,
   CreateRoleDto,
-} from '../../../lib/api';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Card, Input, Skeleton, Modal, Checkbox, Alert, EditIcon, DeleteIcon, PlusIcon, SaveIcon, ConfirmModal } from '../../../shared/components';
-import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
-import { getAllSystemPermissions } from '../../../shared/utils/permissions';
-import { translatePermission } from '../../../shared/utils/translatePermission';
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { PageHeader, Button, Card, Input, Skeleton, Modal, Checkbox, Alert, EditIcon, DeleteIcon, PlusIcon, SaveIcon, ConfirmModal } from '@/shared/components';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { getAllSystemPermissions } from '@/shared/utils/permissions';
+import { translatePermission } from '@/shared/utils/translatePermission';
 
 /**
  * Convert snake_case or kebab-case module name to translation key

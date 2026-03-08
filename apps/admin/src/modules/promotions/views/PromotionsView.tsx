@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Tabs } from '../../../shared/components';
-import { ActivePromotions, PromotionAnalyticsTab, PricingConfiguration, FeaturedManagement, RefundHistory } from '../components';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { PageHeader, Tabs } from '@/shared/components';
+import { ActivePromotions, PromotionAnalyticsTab, PricingConfiguration, FeaturedManagement, RefundHistory } from '@/modules/promotions/components';
 
 type TabType = 'active' | 'analytics' | 'pricing' | 'featured' | 'refunds';
 

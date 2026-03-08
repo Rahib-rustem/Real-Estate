@@ -1,7 +1,7 @@
 import { Agency } from '@apartments/shared';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { usePermissions } from '../../../shared/hooks/usePermissions';
-import { Card, CardHeader, CardTitle, CardContent, Badge, Button, ViewIcon, UsersIcon, EditIcon, DeleteIcon } from '../../../shared/components';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { usePermissions } from '@/shared/hooks/usePermissions';
+import { Card, CardHeader, CardTitle, CardContent, Badge, Button, ViewIcon, UsersIcon, EditIcon, DeleteIcon } from '@/shared/components';
 
 interface AgencyCardProps {
   agency: Agency;

@@ -1,7 +1,7 @@
 import React, { useId, useRef } from 'react';
 import { Button } from './Button';
-import { useI18n } from '../contexts/I18nContext';
-import { useModalA11y } from '../hooks/useModalA11y';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useModalA11y } from '@/shared/hooks/useModalA11y';
 
 export type ModalType = 'approve' | 'delete' | 'warning' | 'info';
 

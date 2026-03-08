@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Agency, User } from '@apartments/shared';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { useToast } from '../../../shared/contexts/ToastContext';
-import { getApiErrorMessage } from '../../../shared/utils/apiError';
-import { Modal, Card, Input, Button, Tabs, Alert, ApproveIcon } from '../../../shared/components';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { useToast } from '@/shared/contexts/ToastContext';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import { Modal, Card, Input, Button, Tabs, Alert, ApproveIcon } from '@/shared/components';
 
 interface MembersModalProps {
   agency: Agency;

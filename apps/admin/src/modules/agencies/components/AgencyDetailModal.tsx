@@ -1,7 +1,7 @@
 import { Agency } from '@apartments/shared';
-import { useI18n } from '../../../shared/contexts/I18nContext';
-import { usePermissions } from '../../../shared/hooks/usePermissions';
-import { Modal, Button, EditIcon } from '../../../shared/components';
+import { useI18n } from '@/shared/contexts/I18nContext';
+import { usePermissions } from '@/shared/hooks/usePermissions';
+import { Modal, Button, EditIcon } from '@/shared/components';
 
 interface AgencyDetailModalProps {
   agency: Agency;
