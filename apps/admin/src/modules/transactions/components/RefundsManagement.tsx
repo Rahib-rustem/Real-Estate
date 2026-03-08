@@ -4,16 +4,7 @@ import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { Badge, Card, DataTable, Select, type Column } from '../../../shared/components';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-
-function formatDate(date: string) {
-  return new Date(date).toLocaleString('az-AZ', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+import { formatDateOnly } from '../../../shared/utils/date';
 
 export function RefundsManagement() {
   const { t } = useI18n();
@@ -53,7 +44,7 @@ export function RefundsManagement() {
     {
       key: 'createdAt',
       label: t('common.date'),
-      render: (_, refund) => <div className="text-sm text-gray-900">{formatDate(refund.createdAt)}</div>,
+      render: (_, refund) => <div className="text-sm text-gray-900">{formatDateOnly(refund.createdAt)}</div>,
       sortable: true,
     },
     {

@@ -19,6 +19,7 @@ import {
   SaveIcon,
 } from '../../../shared/components';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { formatDateOnly } from '../../../shared/utils/date';
 import * as api from '../../../lib/api';
 
 type ServiceBalance = api.ServiceBalance;
@@ -165,7 +166,7 @@ export function BalancesView() {
       {
         key: 'lastUpdated',
         label: 'Son yenilənmə',
-        render: (_, b) => new Date(b.lastUpdated).toLocaleDateString('az-AZ'),
+        render: (_, b) => formatDateOnly(b.lastUpdated),
       },
       {
         key: 'actions',
@@ -213,7 +214,7 @@ export function BalancesView() {
       {
         key: 'lastUpdated',
         label: 'Son yenilənmə',
-        render: (_, b) => new Date(b.lastUpdated).toLocaleDateString('az-AZ'),
+        render: (_, b) => formatDateOnly(b.lastUpdated),
       },
       {
         key: 'actions',
@@ -237,7 +238,7 @@ export function BalancesView() {
       {
         key: 'createdAt',
         label: 'Tarix',
-        render: (_, a) => new Date(a.createdAt).toLocaleString('az-AZ'),
+        render: (_, a) => formatDateOnly(a.createdAt),
       },
       {
         key: 'balanceType',

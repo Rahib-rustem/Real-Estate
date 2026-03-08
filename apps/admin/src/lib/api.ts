@@ -1957,10 +1957,13 @@ export interface UserStatistics {
   totalTransactions: number;
   totalRevenue: number;
   activePromotions: number;
-  accountAge: string;
+  accountAge: string | { days: number; createdAt: string };
   lastLoginAt: string | null;
+  lastActive?: string | null;
   suspensionCount: number;
   isCurrentlySuspended: boolean;
+  listings?: { total: number; active: number; pending: number; rejected: number };
+  transactions?: { total: number; completed: number; revenue: number };
 }
 
 export async function getUserStatistics(userId: string): Promise<UserStatistics> {

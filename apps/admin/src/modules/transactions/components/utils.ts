@@ -1,12 +1,4 @@
-export function formatAzDateTime(value: string) {
-  return new Date(value).toLocaleString('az-AZ', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+export { formatDateOnly as formatAzDateOnly } from '../../../shared/utils/date';
 
 export function normalizeAmount(amount: number | string): number {
   if (typeof amount === 'number') return amount;

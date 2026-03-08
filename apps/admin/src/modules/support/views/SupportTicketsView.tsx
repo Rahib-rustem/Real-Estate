@@ -20,6 +20,7 @@ import {
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
+import { formatDate, formatDateOnly } from '../../../shared/utils/date';
 import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, Select, EmptyState, Skeleton, SkeletonCard, Input, Tabs, CheckIcon } from '../../../shared/components';
 import { StatCard } from '../../promotions/components/StatCard';
 import { CategoriesTab } from '../components/CategoriesTab';
@@ -306,15 +307,6 @@ export function SupportTicketsView() {
     return variants[priority] || 'gray';
   };
 
-  const formatDate = (date: string) => {
-    return new Date(date).toLocaleString('az-AZ', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
 
   const hasUnreadMessages = (ticket: SupportTicket): boolean => {
     return !!(ticket as any).unreadCount && (ticket as any).unreadCount > 0;
@@ -446,7 +438,7 @@ export function SupportTicketsView() {
                           )}
                         </div>
                         <div className="flex items-center justify-between">
-                          <p className="text-xs text-gray-500">{formatDate(ticket.createdAt)}</p>
+                          <p className="text-xs text-gray-500">{formatDateOnly(ticket.createdAt)}</p>
                           {ticket.customer && (
                             <p className="text-xs text-gray-400 truncate max-w-[120px]">
                               {ticket.customer.profileData?.firstName || ticket.customer.mobileNumber}

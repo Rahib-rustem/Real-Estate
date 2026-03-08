@@ -9,7 +9,7 @@ import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { Button, Badge, Card, DataTable, Select, Input, Modal, type Column } from '../../../shared/components';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-import { formatAzDateTime, normalizeAmount } from './utils';
+import { formatAzDateOnly, normalizeAmount } from './utils';
 
 export function PaymentIntentsTab() {
   const { t } = useI18n();
@@ -80,7 +80,7 @@ export function PaymentIntentsTab() {
     {
       key: 'createdAt',
       label: t('common.date'),
-      render: (_, item) => <div className="text-sm text-gray-900">{formatAzDateTime(item.createdAt)}</div>,
+      render: (_, item) => <div className="text-sm text-gray-900">{formatAzDateOnly(item.createdAt)}</div>,
       sortable: true,
     },
     {

@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { ListingResponse, ListingStatus, PropertyCategory, MediaType } from '@apartments/shared';
 import { Modal, Button, Badge, Input, ApproveIcon, RejectIcon } from '../../../shared/components';
 import { useI18n } from '../../../shared/contexts/I18nContext';
+import { formatDateOnly } from '../../../shared/utils/date';
 
 interface ListingDetailModalProps {
   listing: ListingResponse | null;
@@ -678,14 +679,14 @@ export function ListingDetailModal({
                   <CalendarIcon /> Yaradılıb
                 </span>
                 <span className="font-medium text-gray-900">
-                  {new Date(listing.createdAt).toLocaleDateString('az-AZ')}
+                  {formatDateOnly(listing.createdAt)}
                 </span>
               </div>
               {listing.expiresAt && (
                 <div className="flex justify-between items-center py-1 border-b border-gray-100">
                   <span className="text-gray-500">Bitmə tarixi</span>
                   <span className="font-medium text-gray-900">
-                    {new Date(listing.expiresAt).toLocaleDateString('az-AZ')}
+                    {formatDateOnly(listing.expiresAt)}
                   </span>
                 </div>
               )}

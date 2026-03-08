@@ -4,7 +4,7 @@ import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { Button, Badge, Card, DataTable, Select, Input, type Column } from '../../../shared/components';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-import { formatAzDateTime } from './utils';
+import { formatAzDateOnly } from './utils';
 
 export function WebhookLogsTab() {
   const { t } = useI18n();
@@ -49,7 +49,7 @@ export function WebhookLogsTab() {
     {
       key: 'createdAt',
       label: t('common.date'),
-      render: (_, item) => <div className="text-sm text-gray-900">{formatAzDateTime(item.createdAt)}</div>,
+      render: (_, item) => <div className="text-sm text-gray-900">{formatAzDateOnly(item.createdAt)}</div>,
       sortable: true,
     },
     {

@@ -5,6 +5,7 @@ import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { Button, Badge, Card, DataTable, ConfirmModal, Modal, Select, Input, type Column, XIcon, ViewIcon, RefundIcon, ClockIcon, PlusIcon } from '../../../shared/components';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
+import { formatDateOnly } from '../../../shared/utils/date';
 
 export function ActivePromotions() {
   const { t } = useI18n();
@@ -66,15 +67,6 @@ export function ActivePromotions() {
     }
   };
 
-  const formatDate = (date: string) => {
-    return new Date(date).toLocaleString('az-AZ', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
 
   const getStatusBadgeVariant = (status: string): 'success' | 'error' | 'gray' => {
     if (status === 'active') return 'success';
@@ -225,8 +217,8 @@ export function ActivePromotions() {
       label: t('admin.dates'),
       render: (_, promotion) => (
         <div className="text-sm">
-          <div className="text-gray-900">{formatDate(promotion.startAt)}</div>
-          <div className="text-xs text-gray-500">{t('common.to')} {formatDate(promotion.endAt)}</div>
+          <div className="text-gray-900">{formatDateOnly(promotion.startAt)}</div>
+          <div className="text-xs text-gray-500">{t('common.to')} {formatDateOnly(promotion.endAt)}</div>
         </div>
       ),
     },
@@ -305,7 +297,7 @@ export function ActivePromotions() {
         </div>
       ),
     },
-  ], [t, formatDate, getTypeBadgeVariant, getStatusBadgeVariant, handleDeactivate, handleOpenRefundModal, handleOpenExtendModal, handleOpenRenewModal]);
+  ], [t, formatDateOnly, getTypeBadgeVariant, getStatusBadgeVariant, handleDeactivate, handleOpenRefundModal, handleOpenExtendModal, handleOpenRenewModal]);
 
   return (
     <div className="space-y-4">
@@ -400,9 +392,9 @@ export function ActivePromotions() {
                   {refundingPromotion.type}
                 </Badge>
                 <span className="text-gray-500">Başlama tarixi:</span>
-                <span>{formatDate(refundingPromotion.startAt)}</span>
+                <span>{formatDateOnly(refundingPromotion.startAt)}</span>
                 <span className="text-gray-500">Bitmə tarixi:</span>
-                <span>{formatDate(refundingPromotion.endAt)}</span>
+                <span>{formatDateOnly(refundingPromotion.endAt)}</span>
                 <span className="text-gray-500">Ödənilib:</span>
                 <span className="font-medium">{refundingPromotion.meta?.budget || 0} AZN</span>
               </div>
@@ -482,7 +474,7 @@ export function ActivePromotions() {
                   {extendingPromotion.type}
                 </Badge>
                 <span className="text-gray-500">Hazırki bitmə tarixi:</span>
-                <span>{formatDate(extendingPromotion.endAt)}</span>
+                <span>{formatDateOnly(extendingPromotion.endAt)}</span>
               </div>
             </div>
           )}
@@ -499,7 +491,7 @@ export function ActivePromotions() {
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
             <p className="text-sm text-blue-800">
               <strong>Yeni bitmə tarixi:</strong>{' '}
-              {extendingPromotion && formatDate(
+              {extendingPromotion && formatDateOnly(
                 new Date(new Date(extendingPromotion.endAt).getTime() + extendDays * 24 * 60 * 60 * 1000).toISOString()
               )}
             </p>

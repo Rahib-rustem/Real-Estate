@@ -4,6 +4,7 @@ import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { Button, Card, EmptyState, Skeleton, Badge, Select, ConfirmModal, ViewIcon, XIcon, RefreshIcon } from '../../../shared/components';
+import { formatDateOnly } from '../../../shared/utils/date';
 
 export function FeaturedManagement() {
   const { t } = useI18n();
@@ -101,10 +102,7 @@ export function FeaturedManagement() {
   };
 
   const formatDate = (date: string) => {
-    return new Date(date).toLocaleDateString('az-AZ', {
-      month: 'short',
-      day: 'numeric',
-    });
+    return formatDateOnly(date);
   };
 
   const getDaysRemaining = (endAt: string) => {

@@ -9,7 +9,7 @@ import { useI18n } from '../../../shared/contexts/I18nContext';
 import { Badge, Card, DataTable, Select, Input, type Column } from '../../../shared/components';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
 import { StatCard } from '../../promotions/components/StatCard';
-import { formatAzDateTime, normalizeAmount } from './utils';
+import { formatAzDateOnly, normalizeAmount } from './utils';
 
 export function PersonalAccountTransactions() {
   const { t } = useI18n();
@@ -63,7 +63,7 @@ export function PersonalAccountTransactions() {
       key: 'createdAt',
       label: t('common.date'),
       render: (_, txn) => (
-        <div className="text-sm text-gray-900">{formatAzDateTime(txn.createdAt)}</div>
+        <div className="text-sm text-gray-900">{formatAzDateOnly(txn.createdAt)}</div>
       ),
       sortable: true,
     },

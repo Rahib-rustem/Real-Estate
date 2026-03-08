@@ -10,16 +10,7 @@ import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { Button, Badge, Card, DataTable, Select, Input, Modal, Checkbox, type Column, ViewIcon, CheckIcon, SaveIcon } from '../../../shared/components';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
-
-function formatDate(date: string) {
-  return new Date(date).toLocaleString('az-AZ', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+import { formatDate, formatDateOnly } from '../../../shared/utils/date';
 
 function DisputeModal({
   dispute,
@@ -222,7 +213,7 @@ function DisputeModal({
             <div className="text-sm text-green-800">{dispute.resolutionNotes}</div>
             {dispute.resolvedAt && (
               <div className="text-xs text-green-600 mt-2">
-                {t('admin.resolvedOn')} {new Date(dispute.resolvedAt).toLocaleString('az-AZ')}
+                {t('admin.resolvedOn')} {formatDate(dispute.resolvedAt)}
               </div>
             )}
           </Card>
@@ -286,7 +277,7 @@ export function DisputesManagement() {
     {
       key: 'createdAt',
       label: t('common.date'),
-      render: (_, dispute) => <div className="text-sm text-gray-900">{formatDate(dispute.createdAt)}</div>,
+      render: (_, dispute) => <div className="text-sm text-gray-900">{formatDateOnly(dispute.createdAt)}</div>,
       sortable: true,
     },
     {

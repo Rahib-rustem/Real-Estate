@@ -4,6 +4,7 @@ import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { Badge, DataTable, type Column } from '../../../shared/components';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
+import { formatDateOnly } from '../../../shared/utils/date';
 
 export function RefundHistory() {
   const { t } = useI18n();
@@ -34,15 +35,6 @@ export function RefundHistory() {
     }
   };
 
-  const formatDate = (date: string) => {
-    return new Date(date).toLocaleString('az-AZ', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
 
   const getStatusBadgeVariant = (status: string): 'success' | 'warning' | 'error' => {
     if (status === 'completed') return 'success';
@@ -118,10 +110,10 @@ export function RefundHistory() {
       label: 'Tarix',
       render: (_, refund) => (
         <div className="text-sm">
-          <div className="text-gray-900">{formatDate(refund.createdAt)}</div>
+          <div className="text-gray-900">{formatDateOnly(refund.createdAt)}</div>
           {refund.completedAt && (
             <div className="text-xs text-gray-500">
-              Tamamlandı: {formatDate(refund.completedAt)}
+              Tamamlandı: {formatDateOnly(refund.completedAt)}
             </div>
           )}
         </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   getAllUsers,
   getUserActivityLogs,
@@ -19,32 +19,57 @@ import {
   CommunicationType,
 } from '../../../lib/api';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { formatDateOnly } from '../../../shared/utils/date';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useI18n } from '../../../shared/contexts/I18nContext';
-import { PageHeader, Button, Badge, Card, CardHeader, CardTitle, CardContent, DataTable, Select, Input, Modal, Tabs, SearchIcon, AddIcon, CheckIcon } from '../../../shared/components';
-import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
+import { usePagedQuery } from '../../../shared/hooks';
+import { PageHeader, Button, Badge, Card, CardTitle, DataTable, Select, Input, Modal, ConfirmModal, Tabs, AddIcon, CheckIcon, type Column } from '../../../shared/components';
+
+const PAGE_SIZE = 20;
+
+const INITIAL_SUSPEND_FORM = {
+  suspensionType: SuspensionType.TEMPORARY,
+  reason: SuspensionReason.OTHER,
+  reasonDetails: '',
+  endsAt: '',
+};
+
+const INITIAL_SEND_FORM = {
+  type: CommunicationType.EMAIL,
+  subject: '',
+  message: '',
+};
+
+function getUserDisplayName(user: User): string {
+  return user.profileData?.firstName && user.profileData?.lastName
+    ? `${user.profileData.firstName} ${user.profileData.lastName}`
+    : user.mobileNumber;
+}
+
+function getActivityBadgeVariant(type: string): 'success' | 'error' | 'info' | 'gray' {
+  if (type.includes('CREATED') || type.includes('APPROVED')) return 'success';
+  if (type.includes('DELETED') || type.includes('REJECTED') || type.includes('SUSPENDED')) return 'error';
+  if (type.includes('UPDATED')) return 'info';
+  return 'gray';
+}
 
 export function UserManagementView() {
   const { t } = useI18n();
-  const [activeTab, setActiveTab] = useState<'activity' | 'suspensions' | 'communications'>('activity');
   const { showToast } = useToast();
+  const [activeTab, setActiveTab] = useState<'activity' | 'suspensions' | 'communications'>('activity');
 
-  // User search and selection
+  // Server-side user search
+  const { page: usersPage, setPage: setUsersPage, search: userSearch, setSearch: setUserSearch, debouncedSearch } = usePagedQuery({ initialPageSize: PAGE_SIZE });
   const [users, setUsers] = useState<User[]>([]);
+  const [usersTotal, setUsersTotal] = useState(0);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const debouncedSearchQuery = useDebouncedValue(searchQuery, 300);
-  const [showUserSearch, setShowUserSearch] = useState(true);
   const [loadingUsers, setLoadingUsers] = useState(false);
 
   // Activity logs
   const [activityLogs, setActivityLogs] = useState<UserActivityLog[]>([]);
-  const [activityPage] = useState(1);
-  const [activityFilters, setActivityFilters] = useState<{
-    activityType?: ActivityType;
-    startDate?: string;
-    endDate?: string;
-  }>({});
+  const [activityTotal, setActivityTotal] = useState(0);
+  const [activityPage, setActivityPage] = useState(1);
+  const [activityFilters, setActivityFilters] = useState<{ activityType?: ActivityType }>({});
   const [loadingActivity, setLoadingActivity] = useState(false);
   const [activityError, setActivityError] = useState<string | null>(null);
 
@@ -53,84 +78,84 @@ export function UserManagementView() {
   const [loadingSuspensions, setLoadingSuspensions] = useState(false);
   const [suspensionsError, setSuspensionsError] = useState<string | null>(null);
   const [showSuspendModal, setShowSuspendModal] = useState(false);
-  const [suspendFormData, setSuspendFormData] = useState({
-    suspensionType: SuspensionType.TEMPORARY,
-    reason: SuspensionReason.OTHER,
-    reasonDetails: '',
-    endsAt: '',
-  });
+  const [showSuspendConfirm, setShowSuspendConfirm] = useState(false);
+  const [suspendFormData, setSuspendFormData] = useState(INITIAL_SUSPEND_FORM);
 
   // Communications
   const [communications, setCommunications] = useState<UserCommunication[]>([]);
-  const [communicationsPage] = useState(1);
+  const [communicationsTotal, setCommunicationsTotal] = useState(0);
+  const [communicationsPage, setCommunicationsPage] = useState(1);
   const [loadingCommunications, setLoadingCommunications] = useState(false);
   const [communicationsError, setCommunicationsError] = useState<string | null>(null);
   const [showSendModal, setShowSendModal] = useState(false);
-  const [sendFormData, setSendFormData] = useState({
-    type: CommunicationType.EMAIL,
-    subject: '',
-    message: '',
-  });
+  const [sendFormData, setSendFormData] = useState(INITIAL_SEND_FORM);
 
-  // User statistics
+  // User statistics + submission state
   const [userStats, setUserStats] = useState<UserStatistics | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Load users for search
-  useEffect(() => {
-    if (showUserSearch) {
-      loadUsers();
+  // Cache loaded tabs per user
+  const loadedTabsRef = useRef<Set<string>>(new Set());
+
+  // Localized enum labels
+  const activityTypeLabels = useMemo<Record<string, string>>(() => {
+    const entries = Object.values(ActivityType).map(
+      (type) => [type, t(`admin.activity${type}`)] as const,
+    );
+    return Object.fromEntries(entries);
+  }, [t]);
+
+  const suspensionReasonLabels = useMemo<Record<string, string>>(() => {
+    const entries = Object.values(SuspensionReason).map(
+      (reason) => [reason, t(`admin.suspensionReason${reason}`)] as const,
+    );
+    return Object.fromEntries(entries);
+  }, [t]);
+
+  const getActivityLabel = (type: string) => activityTypeLabels[type] || type.replace(/_/g, ' ');
+  const getSuspensionReasonLabel = (reason: string) => suspensionReasonLabels[reason] || reason.replace(/_/g, ' ');
+
+  // Form validation
+  const isSuspendFormValid = useMemo(() => {
+    if (!suspendFormData.reasonDetails.trim()) return false;
+    if (suspendFormData.suspensionType === SuspensionType.TEMPORARY) {
+      if (!suspendFormData.endsAt) return false;
+      if (new Date(suspendFormData.endsAt) <= new Date()) return false;
     }
-  }, [debouncedSearchQuery]);
+    return true;
+  }, [suspendFormData]);
 
-  const loadUsers = async () => {
+  const isSendFormValid = useMemo(() => {
+    if (!sendFormData.message.trim()) return false;
+    const needsSubject = sendFormData.type === CommunicationType.EMAIL || sendFormData.type === CommunicationType.IN_APP;
+    if (needsSubject && !sendFormData.subject.trim()) return false;
+    return true;
+  }, [sendFormData]);
+
+  // --- Data loading ---
+
+  const loadUsers = useCallback(async (page: number = 1, search?: string) => {
     setLoadingUsers(true);
     try {
-      const result = await getAllUsers({ search: debouncedSearchQuery, limit: 10 });
-      setUsers(result.data);
+      const result = await getAllUsers({ page, limit: PAGE_SIZE, search: search || undefined });
+      setUsers(result.data || []);
+      setUsersTotal(result.total || 0);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadUsers'));
-      if (message) {
-        showToast(message, 'error');
-      }
+      if (message) showToast(message, 'error');
     } finally {
       setLoadingUsers(false);
     }
-  };
+  }, [t, showToast]);
 
-  const selectUser = async (user: User) => {
-    setSelectedUser(user);
-    setShowUserSearch(false);
-
-    // Load user statistics
-    try {
-      const stats = await getUserStatistics(user.id);
-      setUserStats(stats);
-    } catch (error: any) {
-      const message = getApiErrorMessage(error, t('errors.generic'));
-      showToast(message, 'error');
-    }
-
-    // Load data based on active tab
-    if (activeTab === 'activity') {
-      loadActivityLogs(user.id);
-    } else if (activeTab === 'suspensions') {
-      loadSuspensions(user.id);
-    } else if (activeTab === 'communications') {
-      loadCommunications(user.id);
-    }
-  };
-
-  // Load activity logs
-  const loadActivityLogs = async (userId: string) => {
+  const loadActivityLogs = useCallback(async (userId: string, page: number = 1) => {
     setLoadingActivity(true);
     try {
       setActivityError(null);
-      const result = await getUserActivityLogs(userId, {
-        page: activityPage,
-        limit: 20,
-        ...activityFilters,
-      });
-      setActivityLogs(result.data);
+      const result = await getUserActivityLogs(userId, { page, limit: PAGE_SIZE, ...activityFilters });
+      setActivityLogs(result.data || []);
+      setActivityTotal(result.total || 0);
+      setActivityPage(page);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadActivityLogs'));
       setActivityError(message);
@@ -138,15 +163,14 @@ export function UserManagementView() {
     } finally {
       setLoadingActivity(false);
     }
-  };
+  }, [activityFilters, t, showToast]);
 
-  // Load suspensions
-  const loadSuspensions = async (userId: string) => {
+  const loadSuspensions = useCallback(async (userId: string) => {
     setLoadingSuspensions(true);
     try {
       setSuspensionsError(null);
       const result = await getUserSuspensions(userId, true);
-      setSuspensions(result);
+      setSuspensions(result || []);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadSuspensions'));
       setSuspensionsError(message);
@@ -154,18 +178,16 @@ export function UserManagementView() {
     } finally {
       setLoadingSuspensions(false);
     }
-  };
+  }, [t, showToast]);
 
-  // Load communications
-  const loadCommunications = async (userId: string) => {
+  const loadCommunications = useCallback(async (userId: string, page: number = 1) => {
     setLoadingCommunications(true);
     try {
       setCommunicationsError(null);
-      const result = await getUserCommunications(userId, {
-        page: communicationsPage,
-        limit: 20,
-      });
-      setCommunications(result.data);
+      const result = await getUserCommunications(userId, { page, limit: PAGE_SIZE });
+      setCommunications(result.data || []);
+      setCommunicationsTotal(result.total || 0);
+      setCommunicationsPage(page);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLoadCommunications'));
       setCommunicationsError(message);
@@ -173,12 +195,60 @@ export function UserManagementView() {
     } finally {
       setLoadingCommunications(false);
     }
+  }, [t, showToast]);
+
+  const loadTabData = useCallback((userId: string, tab: string, force = false) => {
+    if (!force && loadedTabsRef.current.has(tab)) return;
+    loadedTabsRef.current.add(tab);
+    if (tab === 'activity') loadActivityLogs(userId, 1);
+    else if (tab === 'suspensions') loadSuspensions(userId);
+    else if (tab === 'communications') loadCommunications(userId, 1);
+  }, [loadActivityLogs, loadSuspensions, loadCommunications]);
+
+  // --- Effects ---
+
+  useEffect(() => {
+    if (!selectedUser) loadUsers(usersPage, debouncedSearch);
+  }, [selectedUser, usersPage, debouncedSearch, loadUsers]);
+
+  // Re-fetch activity when filter changes
+  useEffect(() => {
+    if (selectedUser && activeTab === 'activity') {
+      loadActivityLogs(selectedUser.id, 1);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activityFilters]);
+
+  // Load tab data on tab switch (cached)
+  useEffect(() => {
+    if (selectedUser) loadTabData(selectedUser.id, activeTab);
+  }, [activeTab, selectedUser, loadTabData]);
+
+  // --- Handlers ---
+
+  const selectUser = async (user: User) => {
+    setSelectedUser(user);
+    loadedTabsRef.current = new Set();
+
+    try {
+      const stats = await getUserStatistics(user.id);
+      setUserStats(stats);
+    } catch (error: any) {
+      showToast(getApiErrorMessage(error, t('errors.generic')), 'error');
+    }
+
+    loadTabData(user.id, activeTab, true);
   };
 
-  // Handle suspend user
+  const deselectUser = () => {
+    setSelectedUser(null);
+    setUserStats(null);
+    loadedTabsRef.current = new Set();
+  };
+
   const handleSuspendUser = async () => {
     if (!selectedUser) return;
-
+    setIsSubmitting(true);
     try {
       await suspendUser(selectedUser.id, {
         suspensionType: suspendFormData.suspensionType,
@@ -187,106 +257,116 @@ export function UserManagementView() {
         endsAt: suspendFormData.endsAt || undefined,
       });
       showToast(t('admin.userSuspendedSuccess'), 'success');
+      setShowSuspendConfirm(false);
       setShowSuspendModal(false);
-      setSuspendFormData({
-        suspensionType: SuspensionType.TEMPORARY,
-        reason: SuspensionReason.OTHER,
-        reasonDetails: '',
-        endsAt: '',
-      });
+      setSuspendFormData(INITIAL_SUSPEND_FORM);
       loadSuspensions(selectedUser.id);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToSuspendUser'));
-      if (message) {
-        showToast(message, 'error');
-      }
+      if (message) showToast(message, 'error');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  // Handle lift suspension
-  const handleLiftSuspension = async (suspensionId: string) => {
+  const handleLiftSuspension = useCallback(async (suspensionId: string) => {
     if (!selectedUser) return;
-
     try {
       await liftSuspension(suspensionId, t('admin.manuallyLiftedByAdmin'));
       showToast(t('admin.suspensionLiftedSuccess'), 'success');
       loadSuspensions(selectedUser.id);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToLiftSuspension'));
-      if (message) {
-        showToast(message, 'error');
-      }
+      if (message) showToast(message, 'error');
     }
-  };
+  }, [selectedUser, t, showToast, loadSuspensions]);
 
-  // Handle send communication
   const handleSendCommunication = async () => {
     if (!selectedUser) return;
-
+    setIsSubmitting(true);
     try {
-      await sendCommunication(selectedUser.id, {
-        type: sendFormData.type,
-        subject: sendFormData.subject,
-        message: sendFormData.message,
-      });
+      await sendCommunication(selectedUser.id, sendFormData);
       showToast(t('admin.communicationSentSuccess'), 'success');
       setShowSendModal(false);
-      setSendFormData({
-        type: CommunicationType.EMAIL,
-        subject: '',
-        message: '',
-      });
-      loadCommunications(selectedUser.id);
+      setSendFormData(INITIAL_SEND_FORM);
+      loadCommunications(selectedUser.id, 1);
     } catch (error: any) {
       const message = getApiErrorMessage(error, t('admin.failedToSendCommunication'));
-      if (message) {
-        showToast(message, 'error');
-      }
+      if (message) showToast(message, 'error');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  // Load data when tab changes
-  useEffect(() => {
-    if (selectedUser) {
-      if (activeTab === 'activity') {
-        loadActivityLogs(selectedUser.id);
-      } else if (activeTab === 'suspensions') {
-        loadSuspensions(selectedUser.id);
-      } else if (activeTab === 'communications') {
-        loadCommunications(selectedUser.id);
-      }
-    }
-  }, [activeTab, activityPage, communicationsPage, activityFilters]);
+  // --- Stats ---
 
-  const formatDate = (date: string) => {
-    return new Date(date).toLocaleString('az-AZ', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
+  const statsItems = useMemo(() => {
+    if (!userStats) return null;
+    const totalListings = userStats.listings?.total ?? userStats.totalListings ?? 0;
+    const activeListings = userStats.listings?.active ?? userStats.activeListings ?? 0;
+    const totalTransactions = userStats.transactions?.total ?? userStats.totalTransactions ?? 0;
+    const activePromotions = userStats.activePromotions ?? 0;
+    const createdAt = typeof userStats.accountAge === 'object' && userStats.accountAge !== null
+      ? formatDateOnly(userStats.accountAge.createdAt)
+      : String(userStats.accountAge ?? '-');
+    const lastLogin = userStats.lastLoginAt || userStats.lastActive || null;
 
-  const activityColumns = useMemo(() => [
+    return [
+      { label: t('admin.totalListings'), value: totalListings, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+      { label: t('admin.activeListings'), value: activeListings, color: 'text-blue-600', bg: 'bg-blue-50' },
+      { label: t('admin.transactions'), value: totalTransactions, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+      { label: t('admin.activePromotions'), value: activePromotions, color: 'text-purple-600', bg: 'bg-purple-50' },
+      { label: t('admin.accountAge'), value: createdAt, color: 'text-orange-600', bg: 'bg-orange-50' },
+      { label: t('admin.lastLogin'), value: lastLogin ? formatDateOnly(lastLogin) : t('admin.never'), color: 'text-gray-600', bg: 'bg-gray-50' },
+    ];
+  }, [userStats, t]);
+
+  // --- Column definitions ---
+
+  const userColumns: Column<User>[] = useMemo(() => [
+    {
+      key: 'name',
+      label: t('common.name'),
+      render: (_: any, user: User) => (
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0">
+            {(user.profileData?.firstName?.[0] || user.mobileNumber[0]).toUpperCase()}
+          </div>
+          <div>
+            <div className="font-medium text-gray-900">{getUserDisplayName(user)}</div>
+            {user.profileData?.email && (
+              <div className="text-xs text-gray-500">{user.profileData.email}</div>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'mobileNumber',
+      label: t('common.phone'),
+      render: (_: any, user: User) => (
+        <span className="text-sm text-gray-600">{user.mobileNumber}</span>
+      ),
+    },
+    {
+      key: 'createdAt',
+      label: t('common.date'),
+      render: (_: any, user: User) => (
+        <span className="text-sm text-gray-500">{formatDateOnly(user.createdAt)}</span>
+      ),
+      sortable: true,
+    },
+  ], [t]);
+
+  const activityColumns: Column<UserActivityLog>[] = useMemo(() => [
     {
       key: 'activityType',
       label: t('admin.type'),
-      render: (_: any, log: UserActivityLog) => {
-        const variant =
-          log.activityType.includes('CREATED') || log.activityType.includes('APPROVED')
-            ? 'success'
-            : log.activityType.includes('DELETED') || log.activityType.includes('REJECTED')
-            ? 'error'
-            : log.activityType.includes('UPDATED')
-            ? 'info'
-            : 'gray';
-        return (
-          <Badge variant={variant as any}>
-            {log.activityType.replace(/_/g, ' ')}
-          </Badge>
-        );
-      },
+      render: (_: any, log: UserActivityLog) => (
+        <Badge variant={getActivityBadgeVariant(log.activityType)}>
+          {getActivityLabel(log.activityType)}
+        </Badge>
+      ),
       sortable: true,
     },
     {
@@ -300,7 +380,7 @@ export function UserManagementView() {
       key: 'createdAt',
       label: t('common.date'),
       render: (_: any, log: UserActivityLog) => (
-        <div className="text-sm text-gray-600">{formatDate(log.createdAt)}</div>
+        <div className="text-sm text-gray-600">{formatDateOnly(log.createdAt)}</div>
       ),
       sortable: true,
     },
@@ -311,23 +391,16 @@ export function UserManagementView() {
         <div className="text-sm text-gray-500">{log.ipAddress || '-'}</div>
       ),
     },
-  ], [t, formatDate]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [t, activityTypeLabels]);
 
-  const suspensionColumns = useMemo(() => [
+  const suspensionColumns: Column<UserSuspension>[] = useMemo(() => [
     {
       key: 'status',
       label: t('admin.status'),
-      render: (_: any, suspension: UserSuspension) => (
-        <Badge
-          variant={
-            !suspension.isActive
-              ? 'gray'
-              : suspension.suspensionType === SuspensionType.PERMANENT
-              ? 'error'
-              : 'warning'
-          }
-        >
-          {suspension.isActive ? t('admin.active') : t('admin.lifted')}
+      render: (_: any, s: UserSuspension) => (
+        <Badge variant={!s.isActive ? 'gray' : s.suspensionType === SuspensionType.PERMANENT ? 'error' : 'warning'}>
+          {s.isActive ? t('admin.active') : t('admin.lifted')}
         </Badge>
       ),
       sortable: true,
@@ -335,35 +408,29 @@ export function UserManagementView() {
     {
       key: 'suspensionType',
       label: t('admin.suspensionType'),
-      render: (_: any, suspension: UserSuspension) => (
-        <div className="text-sm font-medium">{suspension.suspensionType}</div>
+      render: (_: any, s: UserSuspension) => (
+        <div className="text-sm font-medium">{s.suspensionType}</div>
       ),
       sortable: true,
     },
     {
       key: 'reason',
       label: t('admin.reason'),
-      render: (_: any, suspension: UserSuspension) => (
+      render: (_: any, s: UserSuspension) => (
         <div>
-          <p className="text-sm text-gray-900 font-medium">
-            {suspension.reason.replace(/_/g, ' ')}
-          </p>
-          {suspension.reasonDetails && (
-            <p className="text-xs text-gray-600 mt-1">{suspension.reasonDetails}</p>
-          )}
+          <p className="text-sm text-gray-900 font-medium">{getSuspensionReasonLabel(s.reason)}</p>
+          {s.reasonDetails && <p className="text-xs text-gray-600 mt-1">{s.reasonDetails}</p>}
         </div>
       ),
     },
     {
       key: 'dates',
       label: t('common.date'),
-      render: (_: any, suspension: UserSuspension) => (
+      render: (_: any, s: UserSuspension) => (
         <div className="text-xs text-gray-500 space-y-1">
-          <div>{t('admin.created')}: {formatDate(suspension.createdAt)}</div>
-          {suspension.endsAt && <div>{t('admin.ends')}: {formatDate(suspension.endsAt)}</div>}
-          {suspension.liftedAt && (
-            <div>{t('admin.lifted')}: {formatDate(suspension.liftedAt)}</div>
-          )}
+          <div>{t('admin.created')}: {formatDateOnly(s.createdAt)}</div>
+          {s.endsAt && <div>{t('admin.ends')}: {formatDateOnly(s.endsAt)}</div>}
+          {s.liftedAt && <div>{t('admin.lifted')}: {formatDateOnly(s.liftedAt)}</div>}
         </div>
       ),
     },
@@ -371,182 +438,131 @@ export function UserManagementView() {
       key: 'actions',
       label: t('common.actions'),
       align: 'right' as const,
-      render: (_: any, suspension: UserSuspension) =>
-        suspension.isActive ? (
-          <Button
-            variant="success"
-            size="sm"
-            icon={<CheckIcon className="w-4 h-4" />}
-            onClick={() => handleLiftSuspension(suspension.id)}
-          >
+      render: (_: any, s: UserSuspension) =>
+        s.isActive ? (
+          <Button variant="success" size="sm" icon={<CheckIcon className="w-4 h-4" />} onClick={() => handleLiftSuspension(s.id)}>
             {t('admin.liftSuspension')}
           </Button>
         ) : null,
     },
-  ], [t, formatDate, handleLiftSuspension]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [t, handleLiftSuspension, suspensionReasonLabels]);
 
-  const communicationColumns = useMemo(() => [
+  const communicationColumns: Column<UserCommunication>[] = useMemo(() => [
     {
       key: 'type',
       label: t('admin.type'),
-      render: (_: any, comm: UserCommunication) => (
-        <Badge variant="gray">{comm.type}</Badge>
-      ),
+      render: (_: any, c: UserCommunication) => <Badge variant="gray">{c.type}</Badge>,
       sortable: true,
     },
     {
       key: 'status',
       label: t('admin.status'),
-      render: (_: any, comm: UserCommunication) => {
-        const variant =
-          comm.status === 'DELIVERED' || comm.status === 'READ'
-            ? 'success'
-            : comm.status === 'FAILED'
-            ? 'error'
-            : comm.status === 'SENT'
-            ? 'info'
-            : 'warning';
-        return <Badge variant={variant as any}>{comm.status}</Badge>;
+      render: (_: any, c: UserCommunication) => {
+        const variant = (c.status === 'DELIVERED' || c.status === 'READ') ? 'success'
+          : c.status === 'FAILED' ? 'error'
+          : c.status === 'SENT' ? 'info' : 'warning';
+        return <Badge variant={variant as any}>{c.status}</Badge>;
       },
       sortable: true,
     },
     {
       key: 'subject',
       label: t('admin.subject'),
-      render: (_: any, comm: UserCommunication) => (
+      render: (_: any, c: UserCommunication) => (
         <div>
-          {comm.subject && (
-            <h4 className="font-medium text-gray-900 mb-1">{comm.subject}</h4>
-          )}
-          <p className="text-sm text-gray-700">{comm.message}</p>
+          {c.subject && <h4 className="font-medium text-gray-900 mb-1">{c.subject}</h4>}
+          <p className="text-sm text-gray-700 line-clamp-2">{c.message}</p>
         </div>
       ),
     },
     {
       key: 'createdAt',
       label: t('common.date'),
-      render: (_: any, comm: UserCommunication) => (
-        <div className="text-sm text-gray-600">{formatDate(comm.createdAt)}</div>
+      render: (_: any, c: UserCommunication) => (
+        <div className="text-sm text-gray-600">{formatDateOnly(c.createdAt)}</div>
       ),
       sortable: true,
     },
-  ], [t, formatDate]);
+  ], [t]);
+
+  // --- Render ---
 
   return (
     <div className="py-6 pl-4 sm:pl-6 space-y-6">
       <PageHeader
         title={t('admin.userManagementTitle')}
         description={t('admin.userManagementDescription')}
-        action={
-          selectedUser
-            ? {
-                label: t('admin.changeUser'),
-                onClick: () => {
-                  setSelectedUser(null);
-                  setShowUserSearch(true);
-                  setUserStats(null);
-                },
-                variant: 'secondary',
-              }
-            : undefined
-        }
+        action={selectedUser ? { label: t('admin.changeUser'), onClick: deselectUser, variant: 'secondary' } : undefined}
       />
 
-      {/* User Search/Selection */}
-      {showUserSearch ? (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold mb-4">{t('admin.selectUser')}</h2>
-          <Input
-            type="text"
-            placeholder={t('admin.searchByNameOrMobile')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            icon={<SearchIcon className="w-4 h-4" />}
+      {/* User Search */}
+      {!selectedUser ? (
+        <Card>
+          <CardTitle className="mb-4">{t('admin.selectUser')}</CardTitle>
+          <div className="mb-4">
+            <Input
+              type="text"
+              value={userSearch}
+              onChange={(e) => setUserSearch(e.target.value)}
+              placeholder={t('admin.searchUsers')}
+            />
+          </div>
+          <DataTable
+            columns={userColumns}
+            data={users}
+            loading={loadingUsers}
+            onRowClick={selectUser}
+            rowClassName={() => 'cursor-pointer hover:bg-indigo-50'}
+            pagination={{ page: usersPage, pageSize: PAGE_SIZE, total: usersTotal, onPageChange: setUsersPage }}
+            emptyTitle={t('admin.noUsersFound')}
+            emptyDescription={t('admin.noUsersFoundDescription')}
+            rowKey={(user) => user.id}
           />
-          {loadingUsers ? (
-            <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2">
-              {users.map((user) => (
-                <Card key={user.id} padding="none">
-                  <Button
-                    variant="ghost"
-                    onClick={() => selectUser(user)}
-                    className="w-full justify-between text-left h-auto px-4 py-4"
-                  >
-                    <div className="flex items-center justify-between w-full">
-                      <div>
-                        <div className="font-medium">
-                          {user.profileData?.firstName && user.profileData?.lastName
-                            ? `${user.profileData.firstName} ${user.profileData.lastName}`
-                            : user.mobileNumber}
-                        </div>
-                        <div className="text-sm text-gray-500">{user.mobileNumber}</div>
-                        {user.profileData?.email && (
-                          <div className="text-sm text-gray-500">{user.profileData.email}</div>
-                        )}
-                      </div>
-                      <svg
-                        className="w-5 h-5 text-gray-400"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </div>
-                  </Button>
-                </Card>
-              ))}
-              {users.length === 0 && searchQuery && (
-                <div className="text-center py-8 text-gray-500">{t('admin.noUsersFound')}</div>
-              )}
-            </div>
-          )}
-        </div>
-      ) : selectedUser ? (
+        </Card>
+      ) : (
         <>
-          {/* Selected User Info + Stats */}
-          <div className="bg-gradient-to-r from-indigo-50 to-indigo-50 rounded-xl border border-blue-100 p-6">
-            <div className="flex items-start justify-between">
+          {/* User Profile Header */}
+          <div className="bg-white rounded-xl border border-gray-200 p-5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="flex items-center space-x-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center">
-                  <span className="text-2xl font-bold text-white">
-                    {selectedUser.profileData?.firstName?.[0] || selectedUser.mobileNumber[0]}
+                <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <span className="text-lg font-bold text-white">
+                    {(selectedUser.profileData?.firstName?.[0] || selectedUser.mobileNumber[0]).toUpperCase()}
                   </span>
                 </div>
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    {selectedUser.profileData?.firstName && selectedUser.profileData?.lastName
-                      ? `${selectedUser.profileData.firstName} ${selectedUser.profileData.lastName}`
-                      : selectedUser.mobileNumber}
-                  </h2>
-                  <p className="text-gray-600">{selectedUser.mobileNumber}</p>
-                  {selectedUser.profileData?.email && (
-                    <p className="text-gray-600">{selectedUser.profileData.email}</p>
-                  )}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-lg font-semibold text-gray-900">{getUserDisplayName(selectedUser)}</h2>
+                    {userStats?.isCurrentlySuspended && (
+                      <Badge variant="error">{t('admin.currentlySuspended')}</Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 text-sm text-gray-500 mt-0.5">
+                    <span>{selectedUser.mobileNumber}</span>
+                    {selectedUser.profileData?.email && (
+                      <>
+                        <span className="text-gray-300">|</span>
+                        <span>{selectedUser.profileData.email}</span>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
-              {userStats && (
-                <div className="grid grid-cols-3 gap-4">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-indigo-600">{userStats.totalListings}</div>
-                    <div className="text-xs text-gray-600">{t('admin.totalListings')}</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-green-600">{userStats.totalTransactions}</div>
-                    <div className="text-xs text-gray-600">{t('admin.transactions')}</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-purple-600">₼{userStats.totalRevenue}</div>
-                    <div className="text-xs text-gray-600">{t('admin.revenue')}</div>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
+
+          {/* Stats Cards */}
+          {statsItems && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {statsItems.map((stat) => (
+                <div key={stat.label} className={`${stat.bg} rounded-lg px-4 py-3 border border-gray-100`}>
+                  <div className={`text-lg font-semibold ${stat.color} truncate`}>{stat.value}</div>
+                  <div className="text-xs text-gray-500 mt-0.5">{stat.label}</div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Tabs */}
           <Tabs
@@ -556,145 +572,93 @@ export function UserManagementView() {
               { id: 'communications', label: t('admin.communications') },
             ]}
             activeTab={activeTab}
-            onChange={(tabId) => setActiveTab(tabId as 'activity' | 'suspensions' | 'communications')}
+            onChange={(tabId) => setActiveTab(tabId as typeof activeTab)}
           />
 
-          {/* Tab Content */}
+          {/* Activity Logs */}
           {activeTab === 'activity' && (
-            <Card padding="none">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>{t('admin.activityLogs')}</CardTitle>
-                  <Select
-                    value={activityFilters.activityType || ''}
-                    onChange={(e) =>
-                      setActivityFilters({
-                        ...activityFilters,
-                        activityType: e.target.value as ActivityType | undefined,
-                      })
-                    }
-                    className="w-48"
-                    options={[
-                      { value: '', label: t('admin.allTypes') },
-                      ...Object.values(ActivityType).map((type) => ({
-                        value: type,
-                        label: type.replace(/_/g, ' '),
-                      })),
-                    ]}
-                  />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <DataTable
-                  columns={activityColumns}
-                  data={activityLogs}
-                  loading={loadingActivity}
-                  error={activityError}
-                  onRetry={() => selectedUser && loadActivityLogs(selectedUser.id)}
-                  filterable={true}
-                  searchable={true}
-                  searchPlaceholder={t('common.search')}
-                  enableSavedViews={true}
-                  viewStorageKey="admin-user-activity"
-                  virtualize={true}
-                  showLastUpdated={true}
-                  emptyTitle={t('admin.noActivityLogs')}
-                  emptyDescription={t('admin.noActivityLogsDescription')}
+            <Card>
+              <div className="flex items-center justify-between mb-4">
+                <CardTitle>{t('admin.activityLogs')}</CardTitle>
+                <Select
+                  value={activityFilters.activityType || ''}
+                  onChange={(e) => setActivityFilters({ activityType: (e.target.value || undefined) as ActivityType | undefined })}
+                  className="w-48"
+                  options={[
+                    { value: '', label: t('admin.allTypes') },
+                    ...Object.values(ActivityType).map((type) => ({ value: type, label: getActivityLabel(type) })),
+                  ]}
                 />
-              </CardContent>
+              </div>
+              <DataTable
+                columns={activityColumns}
+                data={activityLogs}
+                loading={loadingActivity}
+                error={activityError}
+                onRetry={() => { loadedTabsRef.current.delete('activity'); loadTabData(selectedUser.id, 'activity', true); }}
+                pagination={{ page: activityPage, pageSize: PAGE_SIZE, total: activityTotal, onPageChange: (p) => loadActivityLogs(selectedUser.id, p) }}
+                emptyTitle={t('admin.noActivityLogs')}
+                emptyDescription={t('admin.noActivityLogsDescription')}
+                rowKey={(log) => log.id}
+              />
             </Card>
           )}
 
+          {/* Suspensions */}
           {activeTab === 'suspensions' && (
-            <Card padding="none">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>{t('admin.userSuspensions')}</CardTitle>
-                  <Button
-                    variant="primary"
-                    icon={<AddIcon className="w-4 h-4" />}
-                    onClick={() => setShowSuspendModal(true)}
-                  >
-                    {t('admin.suspendUser')}
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <DataTable
-                  columns={suspensionColumns}
-                  data={suspensions}
-                  loading={loadingSuspensions}
-                  error={suspensionsError}
-                  onRetry={() => selectedUser && loadSuspensions(selectedUser.id)}
-                  filterable={true}
-                  searchable={true}
-                  searchPlaceholder={t('common.search')}
-                  enableSavedViews={true}
-                  viewStorageKey="admin-user-suspensions"
-                  virtualize={true}
-                  showLastUpdated={true}
-                  emptyTitle={t('admin.noSuspensions')}
-                  emptyDescription={t('admin.noSuspensionsDescription')}
-                />
-              </CardContent>
+            <Card>
+              <div className="flex items-center justify-between mb-4">
+                <CardTitle>{t('admin.userSuspensions')}</CardTitle>
+                <Button variant="primary" icon={<AddIcon className="w-4 h-4" />} onClick={() => setShowSuspendModal(true)}>
+                  {t('admin.suspendUser')}
+                </Button>
+              </div>
+              <DataTable
+                columns={suspensionColumns}
+                data={suspensions}
+                loading={loadingSuspensions}
+                error={suspensionsError}
+                onRetry={() => { loadedTabsRef.current.delete('suspensions'); loadTabData(selectedUser.id, 'suspensions', true); }}
+                emptyTitle={t('admin.noSuspensions')}
+                emptyDescription={t('admin.noSuspensionsDescription')}
+                rowKey={(s) => s.id}
+              />
             </Card>
           )}
 
+          {/* Communications */}
           {activeTab === 'communications' && (
-            <Card padding="none">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>{t('admin.communications')}</CardTitle>
-                  <Button
-                    variant="primary"
-                    icon={<AddIcon className="w-4 h-4" />}
-                    onClick={() => setShowSendModal(true)}
-                  >
-                    {t('admin.sendMessage')}
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <DataTable
-                  columns={communicationColumns}
-                  data={communications}
-                  loading={loadingCommunications}
-                  error={communicationsError}
-                  onRetry={() => selectedUser && loadCommunications(selectedUser.id)}
-                  filterable={true}
-                  searchable={true}
-                  searchPlaceholder={t('common.search')}
-                  enableSavedViews={true}
-                  viewStorageKey="admin-user-communications"
-                  virtualize={true}
-                  showLastUpdated={true}
-                  emptyTitle={t('admin.noCommunications')}
-                  emptyDescription={t('admin.noCommunicationsDescription')}
-                />
-              </CardContent>
+            <Card>
+              <div className="flex items-center justify-between mb-4">
+                <CardTitle>{t('admin.communications')}</CardTitle>
+                <Button variant="primary" icon={<AddIcon className="w-4 h-4" />} onClick={() => setShowSendModal(true)}>
+                  {t('admin.sendMessage')}
+                </Button>
+              </div>
+              <DataTable
+                columns={communicationColumns}
+                data={communications}
+                loading={loadingCommunications}
+                error={communicationsError}
+                onRetry={() => { loadedTabsRef.current.delete('communications'); loadTabData(selectedUser.id, 'communications', true); }}
+                pagination={{ page: communicationsPage, pageSize: PAGE_SIZE, total: communicationsTotal, onPageChange: (p) => loadCommunications(selectedUser.id, p) }}
+                emptyTitle={t('admin.noCommunications')}
+                emptyDescription={t('admin.noCommunicationsDescription')}
+                rowKey={(c) => c.id}
+              />
             </Card>
           )}
         </>
-      ) : null}
+      )}
 
       {/* Suspend Modal */}
       {showSuspendModal && (
-        <Modal
-          isOpen={showSuspendModal}
-          onClose={() => setShowSuspendModal(false)}
-          title={t('admin.suspendUser')}
-          size="md"
-        >
+        <Modal isOpen onClose={() => !isSubmitting && setShowSuspendModal(false)} title={t('admin.suspendUser')} size="md">
           <div className="space-y-4">
             <Select
               label={t('admin.suspensionType')}
               value={suspendFormData.suspensionType}
-              onChange={(e) =>
-                setSuspendFormData({
-                  ...suspendFormData,
-                  suspensionType: e.target.value as SuspensionType,
-                })
-              }
+              onChange={(e) => setSuspendFormData({ ...suspendFormData, suspensionType: e.target.value as SuspensionType })}
               options={[
                 { value: SuspensionType.TEMPORARY, label: t('admin.temporary') },
                 { value: SuspensionType.PERMANENT, label: t('admin.permanent') },
@@ -703,24 +667,14 @@ export function UserManagementView() {
             <Select
               label={t('admin.reason')}
               value={suspendFormData.reason}
-              onChange={(e) =>
-                setSuspendFormData({
-                  ...suspendFormData,
-                  reason: e.target.value as SuspensionReason,
-                })
-              }
-              options={Object.values(SuspensionReason).map((reason) => ({
-                value: reason,
-                label: reason.replace(/_/g, ' '),
-              }))}
+              onChange={(e) => setSuspendFormData({ ...suspendFormData, reason: e.target.value as SuspensionReason })}
+              options={Object.values(SuspensionReason).map((reason) => ({ value: reason, label: getSuspensionReasonLabel(reason) }))}
             />
             <Input
               label={t('admin.reasonDetails')}
               type="textarea"
               value={suspendFormData.reasonDetails}
-              onChange={(e) =>
-                setSuspendFormData({ ...suspendFormData, reasonDetails: e.target.value })
-              }
+              onChange={(e) => setSuspendFormData({ ...suspendFormData, reasonDetails: e.target.value })}
               rows={3}
               placeholder={t('admin.additionalNotes') + '...'}
             />
@@ -729,24 +683,14 @@ export function UserManagementView() {
                 label={t('admin.endsAt')}
                 type="datetime-local"
                 value={suspendFormData.endsAt}
-                onChange={(e) =>
-                  setSuspendFormData({ ...suspendFormData, endsAt: e.target.value })
-                }
+                onChange={(e) => setSuspendFormData({ ...suspendFormData, endsAt: e.target.value })}
               />
             )}
             <div className="flex space-x-3 pt-4">
-              <Button
-                variant="ghost"
-                className="flex-1"
-                onClick={() => setShowSuspendModal(false)}
-              >
+              <Button variant="ghost" className="flex-1" onClick={() => setShowSuspendModal(false)} disabled={isSubmitting}>
                 {t('common.cancel')}
               </Button>
-              <Button
-                variant="danger"
-                className="flex-1"
-                onClick={handleSuspendUser}
-              >
+              <Button variant="primary" className="flex-1" disabled={!isSuspendFormValid} onClick={() => setShowSuspendConfirm(true)}>
                 {t('admin.suspend')}
               </Button>
             </div>
@@ -754,21 +698,34 @@ export function UserManagementView() {
         </Modal>
       )}
 
+      {/* Suspend Confirmation */}
+      {showSuspendConfirm && selectedUser && (
+        <ConfirmModal
+          isOpen={showSuspendConfirm}
+          onClose={() => !isSubmitting && setShowSuspendConfirm(false)}
+          onConfirm={handleSuspendUser}
+          type="warning"
+          title={t('admin.suspendUser')}
+          message={t('admin.confirmSuspension')}
+          isLoading={isSubmitting}
+          details={
+            <div className="text-sm text-gray-600 space-y-1 mt-2">
+              <p><strong>{t('common.name')}:</strong> {getUserDisplayName(selectedUser)}</p>
+              <p><strong>{t('admin.reason')}:</strong> {getSuspensionReasonLabel(suspendFormData.reason)}</p>
+              <p><strong>{t('admin.suspensionType')}:</strong> {suspendFormData.suspensionType}</p>
+            </div>
+          }
+        />
+      )}
+
       {/* Send Communication Modal */}
       {showSendModal && (
-        <Modal
-          isOpen={showSendModal}
-          onClose={() => setShowSendModal(false)}
-          title={t('admin.sendMessage')}
-          size="md"
-        >
+        <Modal isOpen onClose={() => !isSubmitting && setShowSendModal(false)} title={t('admin.sendMessage')} size="md">
           <div className="space-y-4">
             <Select
               label={t('admin.type')}
               value={sendFormData.type}
-              onChange={(e) =>
-                setSendFormData({ ...sendFormData, type: e.target.value as CommunicationType })
-              }
+              onChange={(e) => setSendFormData({ ...sendFormData, type: e.target.value as CommunicationType })}
               options={[
                 { value: CommunicationType.EMAIL, label: t('common.email') },
                 { value: CommunicationType.SMS, label: t('admin.sms') },
@@ -776,8 +733,7 @@ export function UserManagementView() {
                 { value: CommunicationType.PUSH, label: t('admin.pushNotification') },
               ]}
             />
-            {(sendFormData.type === CommunicationType.EMAIL ||
-              sendFormData.type === CommunicationType.IN_APP) && (
+            {(sendFormData.type === CommunicationType.EMAIL || sendFormData.type === CommunicationType.IN_APP) && (
               <Input
                 label={t('common.subject')}
                 type="text"
@@ -795,18 +751,10 @@ export function UserManagementView() {
               placeholder={t('admin.yourMessage')}
             />
             <div className="flex space-x-3 pt-4">
-              <Button
-                variant="ghost"
-                className="flex-1"
-                onClick={() => setShowSendModal(false)}
-              >
+              <Button variant="ghost" className="flex-1" onClick={() => setShowSendModal(false)} disabled={isSubmitting}>
                 {t('common.cancel')}
               </Button>
-              <Button
-                variant="primary"
-                className="flex-1"
-                onClick={handleSendCommunication}
-              >
+              <Button variant="primary" className="flex-1" onClick={handleSendCommunication} disabled={!isSendFormValid} isLoading={isSubmitting}>
                 {t('admin.send')}
               </Button>
             </div>

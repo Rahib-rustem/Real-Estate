@@ -7,6 +7,7 @@ import { downloadCSV, type ExportColumn } from '../../../shared/utils/export';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
+import { formatDate } from '../../../shared/utils/date';
 
 export function AuditLogsView() {
   const { t } = useI18n();
@@ -170,17 +171,9 @@ export function AuditLogsView() {
     }
   }
 
-  // Format date/time for display
   const formatDateTime = (date: Date | string | undefined): string => {
     if (!date) return '-';
-    const d = typeof date === 'string' ? new Date(date) : date;
-    return d.toLocaleString('az-AZ', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return formatDate(date);
   };
 
   // Format relative time (e.g., "2 minutes ago")

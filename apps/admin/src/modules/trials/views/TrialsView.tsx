@@ -8,6 +8,7 @@ import {
   TrialStats,
 } from '../../../lib/api';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { formatDateOnly } from '../../../shared/utils/date';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import {
@@ -147,11 +148,7 @@ export function TrialsView() {
 
   const formatDate = (date: string | null) => {
     if (!date) return '-';
-    return new Date(date).toLocaleDateString('az-AZ', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+    return formatDateOnly(date);
   };
 
   const columns: Column<TrialEntity>[] = useMemo(

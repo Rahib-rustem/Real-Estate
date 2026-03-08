@@ -159,7 +159,7 @@ export const Button = React.memo(React.forwardRef<HTMLButtonElement, ButtonProps
       {isLoading ? (
         <>
           {spinner}
-          {!showIconOnly && children && <span>{loadingText || 'Loading...'}</span>}
+          {!showIconOnly && children && <span>{loadingText || children}</span>}
         </>
       ) : (
         <>

@@ -23,6 +23,7 @@ import {
 } from '../../../shared/components';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { formatDateOnly } from '../../../shared/utils/date';
 import * as api from '../../../lib/api';
 
 type Package = api.Package;
@@ -385,12 +386,12 @@ export function PackagesView() {
       {
         key: 'startDate',
         label: 'Başlama',
-        render: (_, up) => new Date(up.startDate).toLocaleDateString('az-AZ'),
+        render: (_, up) => formatDateOnly(up.startDate),
       },
       {
         key: 'endDate',
         label: 'Bitmə',
-        render: (_, up) => new Date(up.endDate).toLocaleDateString('az-AZ'),
+        render: (_, up) => formatDateOnly(up.endDate),
       },
       {
         key: 'status',

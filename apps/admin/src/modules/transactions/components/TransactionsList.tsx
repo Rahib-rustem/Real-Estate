@@ -5,18 +5,9 @@ import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { Button, Badge, Card, DataTable, Select, Input, Modal, SegmentedControl, type Column, RefreshIcon, DownloadIcon } from '../../../shared/components';
 import { downloadCSV, type ExportColumn } from '../../../shared/utils/export';
+import { formatDate, formatDateOnly } from '../../../shared/utils/date';
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
-
-function formatDate(date: string) {
-  return new Date(date).toLocaleString('az-AZ', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 function RefundModal({
   transaction,
@@ -252,7 +243,7 @@ export function TransactionsList() {
       key: 'createdAt',
       label: t('common.date'),
       render: (_, transaction) => (
-        <div className="text-sm text-gray-900">{formatDate(transaction.createdAt)}</div>
+        <div className="text-sm text-gray-900">{formatDateOnly(transaction.createdAt)}</div>
       ),
       sortable: true,
     },

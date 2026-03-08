@@ -279,7 +279,7 @@ export function UsersView() {
       
       const filename = `users-${new Date().toISOString().split('T')[0]}`;
       downloadCSV(allUsers, exportColumns, filename);
-      showToast(t('admin.exportSuccess', { count: allUsers.length, defaultValue: `${allUsers.length} users exported` }), 'success');
+      showToast(t('admin.usersExportSuccess', { count: allUsers.length }), 'success');
     } catch (err: any) {
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
     } finally {

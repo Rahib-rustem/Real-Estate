@@ -360,7 +360,7 @@ export function AdminUsersView() {
           <div className="ml-4">
             <div className="text-sm font-medium text-gray-900">
               {admin.profileData?.firstName && admin.profileData?.lastName
-                ? `${admin.profileData.firstName} ${admin.profileData.lastName}`
+                ? `${admin.profileData?.firstName} ${admin.profileData?.lastName}`
                 : admin.mobileNumber}
             </div>
             {admin.profileData?.email && (

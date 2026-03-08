@@ -28,6 +28,7 @@ import {
 } from '../../../lib/api';
 import { useConfirmModal } from '../../../shared/hooks/useConfirmModal';
 import { getApiErrorMessage } from '../../../shared/utils/apiError';
+import { formatDate, formatDateOnly } from '../../../shared/utils/date';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
@@ -234,7 +235,7 @@ export function BusinessApplicationsView() {
       {
         key: 'createdAt',
         label: 'Tarix',
-        render: (v) => new Date(v).toLocaleDateString('az-AZ'),
+        render: (v) => formatDateOnly(v),
       },
       {
         key: 'adminNotes',
@@ -353,7 +354,7 @@ export function BusinessApplicationsView() {
               <div>
                 <span className="text-gray-500 block mb-0.5">{t('businessApplications.date')}</span>
                 <p className="font-medium text-gray-900">
-                  {new Date(selectedApp.createdAt).toLocaleString('az-AZ')}
+                  {formatDate(selectedApp.createdAt)}
                 </p>
               </div>
               {selectedApp.adminNotes && (
@@ -370,7 +371,7 @@ export function BusinessApplicationsView() {
                     {t('businessApplications.applicantNote')}
                     {selectedApp.applicantNoteAt && (
                       <span className="ml-2 text-xs text-gray-400">
-                        ({new Date(selectedApp.applicantNoteAt).toLocaleString('az-AZ')})
+                        ({formatDate(selectedApp.applicantNoteAt)})
                       </span>
                     )}
                   </span>
