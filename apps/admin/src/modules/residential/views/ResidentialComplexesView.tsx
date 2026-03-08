@@ -1324,6 +1324,24 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
     },
   ];
 
+  /** Coerce value to number for API; omit if invalid/empty */
+  const toNumber = (v: unknown): number | undefined => {
+    if (v === '' || v === null || v === undefined) return undefined;
+    const n = Number(v);
+    return isNaN(n) ? undefined : n;
+  };
+
+  /** Parse totalFloors: supports "27", "27-30" (takes first), or number */
+  const parseTotalFloors = (v: string | number | undefined): number | undefined => {
+    if (v === '' || v === null || v === undefined) return undefined;
+    if (typeof v === 'number') return isNaN(v) ? undefined : v;
+    const s = String(v).trim();
+    if (!s) return undefined;
+    const first = s.includes('-') ? s.split('-')[0].trim() : s;
+    const n = Number(first);
+    return isNaN(n) ? undefined : n;
+  };
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setIsSubmitting(true);
@@ -1344,8 +1362,13 @@ function ComplexModal({ complex, onClose, onSubmit, title }: ComplexModalProps) 
         coverImageUrl: resolved.coverImageUrl || (resolved.images?.length > 0 ? resolved.images[0] : ''),
         images: resolved.images,
         logoUrl: resolved.logoUrl,
-        totalFloors: typeof formData.totalFloors === 'string' ? formData.totalFloors : formData.totalFloors.toString(),
         apartmentTypes: resolved.apartmentTypes.filter((plan) => plan.bedrooms > 0),
+        // API expects numbers; coerce from form (inputs may be strings)
+        lat: toNumber(formData.lat) ?? 0,
+        lng: toNumber(formData.lng) ?? 0,
+        totalFloors: parseTotalFloors(formData.totalFloors),
+        priceRangeMin: toNumber(formData.priceRangeMin) ?? 0,
+        priceRangeMax: toNumber(formData.priceRangeMax) ?? 0,
       };
 
       await onSubmit(submitData);
