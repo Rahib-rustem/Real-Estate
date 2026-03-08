@@ -13,6 +13,11 @@ export function StatCard({ title, value, icon, color }: StatCardProps) {
     green: 'bg-green-50 text-green-600',
     purple: 'bg-purple-50 text-purple-600',
     yellow: 'bg-yellow-50 text-yellow-600',
+    red: 'bg-red-50 text-red-600',
+    orange: 'bg-orange-50 text-orange-600',
+    cyan: 'bg-cyan-50 text-cyan-600',
+    indigo: 'bg-indigo-50 text-indigo-600',
+    gray: 'bg-gray-100 text-gray-600',
   };
 
   return (

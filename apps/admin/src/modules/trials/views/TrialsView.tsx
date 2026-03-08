@@ -11,6 +11,7 @@ import { getApiErrorMessage } from '../../../shared/utils/apiError';
 import { formatDateOnly } from '../../../shared/utils/date';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
+import { usePagedQuery } from '../../../shared/hooks/usePagedQuery';
 import {
   Button,
   Card,
@@ -29,6 +30,7 @@ export function TrialsView() {
   const { t } = useI18n();
   const { showToast } = useToast();
   const [trials, setTrials] = useState<TrialEntity[]>([]);
+  const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<TrialStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +38,8 @@ export function TrialsView() {
     type: '' as '' | 'agency' | 'residential_complex',
     status: '' as '' | 'not_started' | 'active' | 'expired' | 'converted',
   });
+
+  const { page, setPage, pageSize, setPageSize } = usePagedQuery({ initialPageSize: 10 });
 
   // Extend trial modal
   const [showExtendModal, setShowExtendModal] = useState(false);
@@ -51,7 +55,7 @@ export function TrialsView() {
 
   useEffect(() => {
     fetchData();
-  }, [filters]);
+  }, [filters, page, pageSize]);
 
   const fetchData = async () => {
     try {
@@ -61,11 +65,13 @@ export function TrialsView() {
         getAllTrials({
           type: filters.type || undefined,
           status: filters.status || undefined,
-          limit: 100,
+          page,
+          limit: pageSize,
         }),
         getTrialStats(),
       ]);
       setTrials(trialsData.data);
+      setTotal(trialsData.total);
       setStats(statsData);
     } catch (err) {
       const msg = getApiErrorMessage(err, t('trials.loadError'));
@@ -122,6 +128,13 @@ export function TrialsView() {
     }
   };
 
+  const statusLabels: Record<string, string> = {
+    active: t('trials.statusActive'),
+    expired: t('trials.statusExpired'),
+    converted: t('trials.statusConverted'),
+    not_started: t('trials.statusNotStarted'),
+  };
+
   const getStatusBadge = (status: string) => {
     const variants: Record<string, 'success' | 'warning' | 'error' | 'gray' | 'primary'> = {
       active: 'success',
@@ -129,19 +142,13 @@ export function TrialsView() {
       converted: 'primary',
       not_started: 'gray',
     };
-    const labels: Record<string, string> = {
-      active: 'Aktiv',
-      expired: 'Bitmiş',
-      converted: 'Paketə keçdi',
-      not_started: 'Başlamayıb',
-    };
-    return <Badge variant={variants[status] || 'gray'}>{labels[status] || status}</Badge>;
+    return <Badge variant={variants[status] || 'gray'}>{statusLabels[status] || status}</Badge>;
   };
 
   const getTypeBadge = (type: string) => {
     return (
       <Badge variant={type === 'agency' ? 'info' : 'warning'}>
-        {type === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi'}
+        {type === 'agency' ? t('trials.typeAgency') : t('trials.typeResidentialComplex')}
       </Badge>
     );
   };
@@ -155,7 +162,7 @@ export function TrialsView() {
     () => [
       {
         key: 'name',
-        label: 'Ad',
+        label: t('trials.columnName'),
         render: (_, trial) => (
           <div>
             <div className="font-medium text-gray-900">{trial.name}</div>
@@ -165,27 +172,27 @@ export function TrialsView() {
       },
       {
         key: 'type',
-        label: 'Növ',
+        label: t('trials.columnType'),
         render: (_, trial) => getTypeBadge(trial.type),
       },
       {
         key: 'status',
-        label: 'Status',
+        label: t('trials.columnStatus'),
         render: (_, trial) => getStatusBadge(trial.trialStatus),
       },
       {
         key: 'dates',
-        label: 'Tarixlər',
+        label: t('trials.columnDates'),
         render: (_, trial) => (
           <div className="text-sm">
-            <div>Başlama: {formatDate(trial.trialStartAt)}</div>
-            <div>Bitmə: {formatDate(trial.trialEndAt)}</div>
+            <div>{t('trials.startDate')}: {formatDate(trial.trialStartAt)}</div>
+            <div>{t('trials.endDate')}: {formatDate(trial.trialEndAt)}</div>
           </div>
         ),
       },
       {
         key: 'daysRemaining',
-        label: 'Qalan gün',
+        label: t('trials.columnDaysRemaining'),
         render: (_, trial) => {
           if (trial.trialStatus !== 'active' || trial.daysRemaining === null) {
             return <span className="text-gray-400">-</span>;
@@ -193,14 +200,14 @@ export function TrialsView() {
           const isUrgent = trial.daysRemaining <= 3;
           return (
             <Badge variant={isUrgent ? 'warning' : 'success'}>
-              {trial.daysRemaining} gün
+              {trial.daysRemaining} {t('trials.days')}
             </Badge>
           );
         },
       },
       {
         key: 'quota',
-        label: 'Kvota',
+        label: t('trials.columnQuota'),
         render: (_, trial) => (
           <div className="text-sm">
             <span className="font-medium">{trial.usedListings}</span>
@@ -211,16 +218,16 @@ export function TrialsView() {
       },
       {
         key: 'hasPackage',
-        label: 'Paket',
+        label: t('trials.columnPackage'),
         render: (_, trial) => (
           <Badge variant={trial.hasActivePackage ? 'success' : 'gray'}>
-            {trial.hasActivePackage ? 'Var' : 'Yoxdur'}
+            {trial.hasActivePackage ? t('trials.packageYes') : t('trials.packageNo')}
           </Badge>
         ),
       },
       {
         key: 'actions',
-        label: 'Əməliyyatlar',
+        label: t('trials.columnActions'),
         render: (_, trial) => (
           <div className="flex gap-2">
             {trial.trialStatus === 'active' && (
@@ -233,7 +240,7 @@ export function TrialsView() {
                     setShowExtendModal(true);
                   }}
                 >
-                  Uzat
+                  {t('trials.extendAction')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -243,7 +250,7 @@ export function TrialsView() {
                     setShowQuotaModal(true);
                   }}
                 >
-                  +Kvota
+                  {t('trials.addQuotaAction')}
                 </Button>
               </>
             )}
@@ -256,21 +263,22 @@ export function TrialsView() {
                   setShowExtendModal(true);
                 }}
               >
-                Yenidən Başlat
+                {t('trials.restartAction')}
               </Button>
             )}
           </div>
         ),
       },
     ],
-    [],
+    [t],
   );
 
   if (loading && !trials.length) {
     return (
       <div className="space-y-6">
+
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
             <Skeleton key={i} variant="rectangular" height={100} />
           ))}
         </div>
@@ -283,19 +291,19 @@ export function TrialsView() {
     <div className="space-y-6">
       {/* Statistics Cards */}
       {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
-          <StatCard title="Ümumi Sınaq" value={stats.totalTrials.toString()} icon="📊" color="blue" />
-          <StatCard title="Aktiv" value={stats.activeTrials.toString()} icon="✅" color="green" />
-          <StatCard title="Bitmiş" value={stats.expiredTrials.toString()} icon="⏰" color="gray" />
-          <StatCard title="Paketə Keçdi" value={stats.convertedTrials.toString()} icon="💳" color="purple" />
-          <StatCard title="Başlamayıb" value={stats.notStartedTrials.toString()} icon="⏸️" color="orange" />
-          <StatCard title="Konversiya" value={`${stats.conversionRate}%`} icon="📈" color="cyan" />
-          <StatCard title="Ort. Müddət" value={`${stats.avgTrialDuration} gün`} icon="📅" color="indigo" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <StatCard title={t('trials.statTotal')} value={stats.totalTrials.toString()} icon="Σ" color="blue" />
+          <StatCard title={t('trials.statusActive')} value={stats.activeTrials.toString()} icon="✓" color="green" />
+          <StatCard title={t('trials.statusExpired')} value={stats.expiredTrials.toString()} icon="✕" color="gray" />
+          <StatCard title={t('trials.statusConverted')} value={stats.convertedTrials.toString()} icon="↗" color="purple" />
+          <StatCard title={t('trials.statusNotStarted')} value={stats.notStartedTrials.toString()} icon="◌" color="orange" />
+          <StatCard title={t('trials.statConversion')} value={`${stats.conversionRate}%`} icon="%" color="cyan" />
+          <StatCard title={t('trials.statAvgDuration')} value={`${stats.avgTrialDuration} ${t('trials.days')}`} icon="⌀" color="indigo" />
           <StatCard
-            title="3 gündə bitəcək"
+            title={t('trials.statExpiringSoon')}
             value={stats.expiringIn3Days.toString()}
-            icon="⚠️"
-            color={stats.expiringIn3Days > 0 ? 'red' : 'green'}
+            icon="!"
+            color={stats.expiringIn3Days > 0 ? 'red' : 'yellow'}
           />
         </div>
       )}
@@ -305,23 +313,29 @@ export function TrialsView() {
         <div className="flex flex-wrap items-center gap-4">
           <Select
             value={filters.type}
-            onChange={(e) => setFilters({ ...filters, type: e.target.value as typeof filters.type })}
+            onChange={(e) => {
+              setFilters({ ...filters, type: e.target.value as typeof filters.type });
+              setPage(1);
+            }}
             options={[
-              { value: '', label: 'Bütün növlər' },
-              { value: 'agency', label: 'Agentliklər' },
-              { value: 'residential_complex', label: 'Yaşayış Kompleksləri' },
+              { value: '', label: t('trials.allTypes') },
+              { value: 'agency', label: t('trials.agencies') },
+              { value: 'residential_complex', label: t('trials.residentialComplexes') },
             ]}
             className="w-48"
           />
           <Select
             value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value as typeof filters.status })}
+            onChange={(e) => {
+              setFilters({ ...filters, status: e.target.value as typeof filters.status });
+              setPage(1);
+            }}
             options={[
-              { value: '', label: 'Bütün statuslar' },
-              { value: 'active', label: 'Aktiv' },
-              { value: 'expired', label: 'Bitmiş' },
-              { value: 'converted', label: 'Paketə keçdi' },
-              { value: 'not_started', label: 'Başlamayıb' },
+              { value: '', label: t('trials.allStatuses') },
+              { value: 'active', label: t('trials.statusActive') },
+              { value: 'expired', label: t('trials.statusExpired') },
+              { value: 'converted', label: t('trials.statusConverted') },
+              { value: 'not_started', label: t('trials.statusNotStarted') },
             ]}
             className="w-48"
           />
@@ -338,7 +352,7 @@ export function TrialsView() {
       </Card>
 
       {/* Trials Table */}
-      {trials.length === 0 ? (
+      {trials.length === 0 && !loading ? (
         <EmptyState
           title={t('trials.noTrialsFound')}
           description={t('trials.noTrialsFiltered')}
@@ -350,8 +364,16 @@ export function TrialsView() {
           loading={loading}
           error={error}
           onRetry={fetchData}
-          searchable={true}
-          searchPlaceholder={t('trials.searchByName')}
+          pagination={{
+            page,
+            pageSize,
+            total,
+            onPageChange: setPage,
+            onPageSizeChange: (nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            },
+          }}
           emptyTitle={t('trials.noTrialsFound')}
           emptyDescription={t('trials.noTrialsFiltered')}
         />
@@ -360,7 +382,7 @@ export function TrialsView() {
       {/* Info Card */}
       <Card padding="md" className="bg-blue-50 border-blue-200">
         <div className="flex items-start gap-3">
-          <div className="text-2xl">💡</div>
+          <div className="text-lg text-blue-600 font-bold mt-0.5">i</div>
           <div>
             <h4 className="font-semibold text-blue-800">{t('trials.trialSystemAbout')}</h4>
             <ul className="mt-2 text-sm text-blue-700 space-y-1 list-disc list-inside">
