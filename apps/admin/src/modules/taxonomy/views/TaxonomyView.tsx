@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ListingType, PropertyCategory } from '@apartments/shared';
+import { ListingType } from '@apartments/shared';
 import { useI18n } from '../../../shared/contexts/I18nContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { createTaxonomyItem, deleteTaxonomyItem, getTaxonomyItems, updateTaxonomyItem } from '../../../lib/api';
@@ -41,11 +41,13 @@ const buildSystemItems = (t: (key: string) => string) => ({
     { id: 'type-rent', name: t('listings.rent'), key: ListingType.RENT, status: 'active' as const },
   ],
   propertyCategories: [
-    { id: 'cat-apartments', name: t('listings.apartments'), key: PropertyCategory.APARTMENTS, status: 'active' as const },
-    { id: 'cat-houses', name: t('listings.houses'), key: PropertyCategory.HOUSES, status: 'active' as const },
-    { id: 'cat-new', name: t('listings.newConstruction'), key: PropertyCategory.NEW_CONSTRUCTION, status: 'active' as const },
-    { id: 'cat-commercial', name: t('listings.commercial'), key: PropertyCategory.COMMERCIAL, status: 'active' as const },
-    { id: 'cat-land', name: t('listings.land'), key: PropertyCategory.LAND, status: 'active' as const },
+    { id: 'cat-new', name: t('listings.categoryNewConstruction'), key: 'new_construction', status: 'active' as const },
+    { id: 'cat-old', name: t('listings.categoryOldConstruction'), key: 'apartments', status: 'active' as const },
+    { id: 'cat-houses', name: t('listings.categoryHouses'), key: 'houses', status: 'active' as const },
+    { id: 'cat-office', name: t('listings.office'), key: 'commercial:office', status: 'active' as const },
+    { id: 'cat-garage', name: t('listings.garage'), key: 'commercial:garage', status: 'active' as const },
+    { id: 'cat-land', name: t('listings.categoryLand'), key: 'land', status: 'active' as const },
+    { id: 'cat-object', name: t('listings.categoryObject'), key: 'commercial:object', status: 'active' as const },
   ],
 });
 

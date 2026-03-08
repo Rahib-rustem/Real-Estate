@@ -213,7 +213,7 @@ export function ModerationQueueView() {
       } else if (propertyDetails.commercialType === 'office') {
         return t('listings.office'); // Ofis
       } else if (propertyDetails.commercialType === 'object') {
-        return 'Obyekt'; // Obyekt
+        return t('listings.categoryObject');
       }
     }
     
@@ -222,7 +222,7 @@ export function ModerationQueueView() {
       if (propertyDetails.buildingType === 'new') {
         return t('listings.categoryNewConstruction'); // Yeni tikili
       } else if (propertyDetails.buildingType === 'old') {
-        return 'Köhnə tikili'; // Köhnə tikili
+        return t('listings.categoryOldConstruction');
       }
     }
     
@@ -367,7 +367,7 @@ export function ModerationQueueView() {
                 {/* Click overlay */}
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                   <span className="text-white text-sm font-medium opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 px-3 py-1.5 rounded-full">
-                    Ətraflı bax
+                    {t('common.viewDetails')}
                   </span>
                 </div>
               </div>
@@ -381,7 +381,7 @@ export function ModerationQueueView() {
                     {listing.title}
                   </span>
                   <Badge variant={getStatusBadgeVariant(listing.status)}>
-                    {listing.status}
+                    {t(`listings.${listing.status}`)}
                   </Badge>
                 </div>
               </CardHeader>
@@ -480,9 +480,9 @@ export function ModerationQueueView() {
                     onClick={() => openDetailModal(listing)}
                     className="flex-1"
                     responsive
-                    tooltip="Elanın bütün detallarını göstər"
+                    tooltip={t('common.viewDetails')}
                   >
-                    Ətraflı
+                    {t('common.details')}
                   </Button>
                   <Button
                     variant="secondary"
@@ -492,7 +492,7 @@ export function ModerationQueueView() {
                     responsive
                     tooltip={t('admin.viewValidationHistory')}
                   >
-                    Tarixçə
+                    {t('common.history')}
                   </Button>
                 </div>
 

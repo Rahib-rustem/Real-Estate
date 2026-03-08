@@ -224,7 +224,7 @@ export function StatisticsView() {
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
-      showToast(t('admin.statisticsPage.exportSuccess') || `Statistics exported as ${format.toUpperCase()}`, 'success');
+      showToast(t('admin.statisticsPage.exportSuccess'), 'success');
     } catch (err: any) {
       console.error('Error exporting statistics:', err);
       showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
@@ -274,7 +274,7 @@ export function StatisticsView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader
           title={t('admin.statistics')}
-          description={t('admin.statisticsDescription') || t('admin.dashboard')}
+          description={t('admin.statisticsDescription')}
         />
         <div className="flex flex-wrap items-center gap-3">
           <Button
@@ -284,7 +284,7 @@ export function StatisticsView() {
             onClick={() => loadStatistics()}
             disabled={loading}
             iconOnly
-            tooltip={t('common.refresh') || 'Refresh'}
+            tooltip={t('common.refresh')}
           />
           <DateRangePicker
             startDate={dateRange.startDate}
@@ -297,7 +297,7 @@ export function StatisticsView() {
             icon={<DownloadIcon className="w-4 h-4" />}
             onClick={() => handleExport('csv')}
             disabled={exporting}
-            tooltip={t('admin.exportCSV') || 'Export as CSV'}
+            tooltip={t('admin.exportCSV')}
           >
             CSV
           </Button>
@@ -307,7 +307,7 @@ export function StatisticsView() {
             icon={<DownloadIcon className="w-4 h-4" />}
             onClick={() => handleExport('pdf')}
             disabled={exporting}
-            tooltip={t('admin.exportPDF') || 'Export as PDF'}
+            tooltip={t('admin.exportPDF')}
           >
             PDF
           </Button>
@@ -317,11 +317,11 @@ export function StatisticsView() {
       {/* Date range & last updated */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-gray-500">
         <span>
-          {t('admin.statisticsPage.dataFor') || 'Data for'}: {dateRange.startDate} — {dateRange.endDate}
+          {t('admin.statisticsPage.dataFor')}: {dateRange.startDate} — {dateRange.endDate}
         </span>
         {lastUpdated && (
           <span>
-            {t('admin.statisticsPage.lastUpdated') || 'Last updated'}: {lastUpdated.toLocaleTimeString()}
+            {t('admin.statisticsPage.lastUpdated')}: {lastUpdated.toLocaleTimeString()}
           </span>
         )}
       </div>
@@ -365,7 +365,7 @@ export function StatisticsView() {
         {hasModulePermission('businessApplications') && statistics.businessApplications && (
           <Link to="/business-applications" className="block">
             <Card hover className="p-4">
-              <p className="text-sm font-medium text-gray-600">{t('admin.statisticsPage.businessApplications') || 'Biznes müraciətləri'}</p>
+              <p className="text-sm font-medium text-gray-600">{t('admin.statisticsPage.businessApplications')}</p>
               <p className="text-2xl font-bold text-amber-600 mt-1">{statistics.businessApplications.pending.toLocaleString()}</p>
               <p className="text-xs text-gray-500 mt-1">{t('listings.pending')}</p>
             </Card>
@@ -376,7 +376,7 @@ export function StatisticsView() {
             <Card hover className="p-4">
               <p className="text-sm font-medium text-gray-600">{t('admin.supportTickets')}</p>
               <p className="text-2xl font-bold text-blue-600 mt-1">{(statistics.supportTickets.open + statistics.supportTickets.inProgress).toLocaleString()}</p>
-              <p className="text-xs text-gray-500 mt-1">{t('admin.statisticsPage.open') || 'Açıq'}</p>
+              <p className="text-xs text-gray-500 mt-1">{t('admin.statisticsPage.open')}</p>
             </Card>
           </Link>
         )}
@@ -385,7 +385,7 @@ export function StatisticsView() {
             <Card hover className="p-4">
               <p className="text-sm font-medium text-gray-600">{t('admin.transactions')}</p>
               <p className="text-2xl font-bold text-emerald-600 mt-1">{Math.round(statistics.transactions.totalRevenue ?? 0).toLocaleString()} AZN</p>
-              <p className="text-xs text-gray-500 mt-1">{t('admin.statisticsPage.totalRevenue') || 'Ümumi gəlir'}</p>
+              <p className="text-xs text-gray-500 mt-1">{t('admin.statisticsPage.totalRevenue')}</p>
             </Card>
           </Link>
         )}
@@ -526,7 +526,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
       ? [
           {
             id: 'businessApplications',
-            title: t('admin.statisticsPage.businessApplications') || 'Biznes müraciətləri',
+            title: t('admin.statisticsPage.businessApplications'),
             link: '/business-applications',
             icon: (
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -554,7 +554,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
               </svg>
             ),
-            stats: [{ label: t('admin.totalResidentialComplexes') || 'Cəmi komplekslər', value: statistics.residentialComplexes.total, color: 'bg-indigo-500' }],
+            stats: [{ label: t('admin.totalResidentialComplexes'), value: statistics.residentialComplexes.total, color: 'bg-indigo-500' }],
             chartData: null,
             chartType: null,
           },
@@ -594,9 +594,9 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
               </svg>
             ),
             stats: [
-              { label: t('admin.statisticsPage.totalTransactions') || 'Cəmi tranzaksiyalar', value: statistics.transactions.total, color: 'bg-indigo-500' },
+              { label: t('admin.statisticsPage.totalTransactions'), value: statistics.transactions.total, color: 'bg-indigo-500' },
               { label: t('admin.statisticsPage.completed'), value: statistics.transactions.completed, color: 'bg-green-500' },
-              { label: `${t('admin.statisticsPage.totalRevenue') || 'Ümumi gəlir'} (AZN)`, value: Math.round(statistics.transactions.totalRevenue), color: 'bg-purple-500' },
+              { label: `${t('admin.statisticsPage.totalRevenue')} (AZN)`, value: Math.round(statistics.transactions.totalRevenue), color: 'bg-purple-500' },
             ],
             chartData: null,
             chartType: null,
@@ -614,7 +614,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
               </svg>
             ),
-            stats: [{ label: t('admin.statisticsPage.subscribers') || 'Abunəçilər', value: statistics.newsletterSubscribers.total, color: 'bg-indigo-500' }],
+            stats: [{ label: t('admin.statisticsPage.subscribers'), value: statistics.newsletterSubscribers.total, color: 'bg-indigo-500' }],
             chartData: null,
             chartType: null,
           },
@@ -632,8 +632,8 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
               </svg>
             ),
             stats: [
-              { label: t('admin.statisticsPage.activeSubscriptions') || 'Aktiv abunəliklər', value: statistics.packages.activeSubscriptions, color: 'bg-green-500' },
-              { label: t('admin.statisticsPage.pendingSubscriptions') || 'Gözləyən abunəliklər', value: statistics.packages.pendingSubscriptions, color: 'bg-yellow-500' },
+              { label: t('admin.statisticsPage.activeSubscriptions'), value: statistics.packages.activeSubscriptions, color: 'bg-green-500' },
+              { label: t('admin.statisticsPage.pendingSubscriptions'), value: statistics.packages.pendingSubscriptions, color: 'bg-yellow-500' },
             ],
             chartData: null,
             chartType: null,
@@ -651,7 +651,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
               </svg>
             ),
-            stats: [{ label: t('admin.statisticsPage.activePromotions') || 'Aktiv promosiyalar', value: statistics.promotions.active, color: 'bg-purple-500' }],
+            stats: [{ label: t('admin.statisticsPage.activePromotions'), value: statistics.promotions.active, color: 'bg-purple-500' }],
             chartData: null,
             chartType: null,
           },
@@ -661,7 +661,7 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
       ? [
           {
             id: 'trials',
-            title: t('admin.statisticsPage.trials') || 'Sınaq İdarəetməsi',
+            title: t('admin.statisticsPage.trials'),
             link: '/trials',
             icon: (
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -669,10 +669,10 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
               </svg>
             ),
             stats: [
-              { label: t('admin.statisticsPage.totalTrials') || 'Cəmi sınaqlar', value: statistics.trials.total, color: 'bg-indigo-500' },
+              { label: t('admin.statisticsPage.totalTrials'), value: statistics.trials.total, color: 'bg-indigo-500' },
               { label: t('admin.active'), value: statistics.trials.active, color: 'bg-green-500' },
-              { label: t('admin.statisticsPage.expired') || 'Bitmiş', value: statistics.trials.expired, color: 'bg-gray-500' },
-              { label: t('admin.statisticsPage.converted') || 'Çevrilmiş', value: statistics.trials.converted, color: 'bg-purple-500' },
+              { label: t('admin.statisticsPage.expired'), value: statistics.trials.expired, color: 'bg-gray-500' },
+              { label: t('admin.statisticsPage.converted'), value: statistics.trials.converted, color: 'bg-purple-500' },
             ],
             chartData: null,
             chartType: null,
@@ -692,8 +692,8 @@ function OverviewView({ statistics, t, hasModulePermission }: { statistics: Stat
               </svg>
             ),
             stats: [
-              { label: t('admin.statisticsPage.cities') || 'Şəhərlər', value: statistics.locations.cities, color: 'bg-indigo-500' },
-              { label: t('admin.statisticsPage.districts') || 'Rayonlar', value: statistics.locations.districts, color: 'bg-purple-500' },
+              { label: t('admin.statisticsPage.cities'), value: statistics.locations.cities, color: 'bg-indigo-500' },
+              { label: t('admin.statisticsPage.districts'), value: statistics.locations.districts, color: 'bg-purple-500' },
             ],
             chartData: null,
             chartType: null,

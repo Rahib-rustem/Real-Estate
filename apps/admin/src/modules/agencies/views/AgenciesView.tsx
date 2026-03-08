@@ -179,8 +179,7 @@ export function AgenciesView() {
       />
 
       <Alert variant="info">
-        Agentliklər yalnız biznes müraciətinin admin tərəfindən təsdiqlənməsindən sonra yaradılır.
-        Yeni agentlik üçün əvvəlcə “Biznes müraciətləri” səhifəsindən müraciəti təsdiqləyin.
+        {t('agencies.creationInfo')}
       </Alert>
 
       {error && <Alert variant="error">{error}</Alert>}
