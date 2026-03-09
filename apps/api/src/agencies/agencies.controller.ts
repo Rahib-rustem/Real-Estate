@@ -13,6 +13,7 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AgenciesService, CreateAgencyDto, UpdateAgencyDto } from './agencies.service';
 import { AdminSendJoinRequestDto } from './dto/agencies.dto';
+import { CacheInvalidationService } from '../common/caching/cache-invalidation.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../admin/guards/permission.guard';
@@ -25,7 +26,10 @@ import { Request as ExpressRequest } from 'express';
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
 @ApiBearerAuth()
 export class AgenciesController {
-  constructor(private readonly agenciesService: AgenciesService) {}
+  constructor(
+    private readonly agenciesService: AgenciesService,
+    private readonly cacheInvalidationService: CacheInvalidationService,
+  ) {}
 
   @Post()
   @RequirePermission('agencies.create')
@@ -35,7 +39,9 @@ export class AgenciesController {
     @CurrentUser() user: AdminUser,
     @Request() request: ExpressRequest,
   ) {
-    return this.agenciesService.create(dto, user.id, request);
+    const result = await this.agenciesService.create(dto, user.id, request);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Get()
@@ -90,7 +96,9 @@ export class AgenciesController {
     @CurrentUser() user: AdminUser,
     @Request() request: ExpressRequest,
   ) {
-    return this.agenciesService.update(id, dto, user.id, request);
+    const result = await this.agenciesService.update(id, dto, user.id, request);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Delete(':id')
@@ -102,6 +110,7 @@ export class AgenciesController {
     @Request() request: ExpressRequest,
   ) {
     await this.agenciesService.delete(id, user.id, request);
+    await this.cacheInvalidationService.invalidate();
     return { message: 'Agency deleted successfully' };
   }
 

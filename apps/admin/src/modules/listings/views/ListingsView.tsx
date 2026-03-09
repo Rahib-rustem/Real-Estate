@@ -17,13 +17,67 @@ import {
   ListingType,
   PropertyCategory,
 } from '@apartments/shared';
-import { usePermissions, usePagedQuery, useConfirmModal } from '@/shared/hooks';
+import { usePermissions, usePagedQuery, useConfirmModal, useFieldErrors } from '@/shared/hooks';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { DataTable, PageHeader, Button, Badge, Card, ConfirmModal, Input, Select, Modal, Checkbox, Skeleton, type Column, EditIcon, DeleteIcon, RefreshIcon, PlusIcon, SaveIcon, ApproveIcon, RejectIcon, DownloadIcon, SettingsIcon, FilterIcon } from '@/shared/components';
 import { downloadCSV, type ExportColumn } from '@/shared/utils/export';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
+
+interface ListingFormData {
+  title?: string;
+  description?: string;
+  price?: number;
+  listingType?: ListingType;
+  propertyCategory?: PropertyCategory;
+  ownerType?: 'owner' | 'agent' | 'residential_complex';
+  address?: { city?: string; street?: string; district?: string };
+  // Property details
+  roomCount?: number;
+  area?: number;
+  landAreaSot?: number;
+  floor?: number;
+  totalFloors?: number;
+  renovationStatus?: 'renovated' | 'not_renovated';
+  hasTitleDeed?: boolean;
+  hasMortgage?: boolean;
+  rentalType?: 'long_term' | 'daily';
+  officeType?: 'business_center' | 'house_apartment' | 'villa';
+  commercialType?: 'office' | 'garage' | 'object';
+  buildingType?: 'new' | 'old';
+  // Contact & additional
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  additionalInfo?: string;
+}
+
+const defaultFormData: ListingFormData = {
+  title: '',
+  description: '',
+  price: 0,
+  listingType: ListingType.SALE,
+  propertyCategory: PropertyCategory.APARTMENTS,
+  ownerType: 'owner',
+  address: { city: '', street: '', district: '' },
+  roomCount: undefined,
+  area: undefined,
+  landAreaSot: undefined,
+  floor: undefined,
+  totalFloors: undefined,
+  renovationStatus: undefined,
+  hasTitleDeed: false,
+  hasMortgage: false,
+  rentalType: undefined,
+  officeType: undefined,
+  commercialType: undefined,
+  buildingType: undefined,
+  contactName: '',
+  contactEmail: '',
+  contactPhone: '',
+  additionalInfo: '',
+};
 
 export function ListingsView() {
   const { t } = useI18n();
@@ -60,19 +114,8 @@ export function ListingsView() {
   const [exporting, setExporting] = useState(false);
 
   // Form state
-  const [formData, setFormData] = useState<Partial<CreateListingDto>>({
-    title: '',
-    description: '',
-    price: 0,
-    listingType: ListingType.SALE,
-    propertyCategory: PropertyCategory.APARTMENTS,
-    ownerType: 'owner',
-    address: {
-      city: '',
-      street: '',
-      district: '',
-    },
-  });
+  const [formData, setFormData] = useState<ListingFormData>({ ...defaultFormData });
+  const { fieldErrors, setFieldErrors, clearFieldError, clearAll, handleApiError } = useFieldErrors(t);
 
   const filters = useMemo(
     () => ({
@@ -114,25 +157,26 @@ export function ListingsView() {
     setPage(1);
   }, [selectedStatus]);
 
+  function updateField(field: string, value: unknown) {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    clearFieldError(field);
+  }
+
+  function updateAddressField(field: string, value: string) {
+    setFormData(prev => ({ ...prev, address: { ...prev.address, [field]: value } }));
+    clearFieldError(`address.${field}`);
+  }
+
   function handleCreate() {
-    setFormData({
-      title: '',
-      description: '',
-      price: 0,
-      listingType: ListingType.SALE,
-      propertyCategory: PropertyCategory.APARTMENTS,
-      ownerType: 'owner',
-      address: {
-        city: '',
-        street: '',
-        district: '',
-      },
-    });
+    setFormData({ ...defaultFormData });
+    clearAll();
     setShowCreateModal(true);
   }
 
   function handleEdit(listing: ListingResponse) {
     setEditingListing(listing);
+    clearAll();
+    const pd = (listing.propertyDetails || {}) as Record<string, unknown>;
     setFormData({
       title: listing.title,
       description: listing.description,
@@ -145,27 +189,56 @@ export function ListingsView() {
         street: listing.address.street,
         district: listing.address.district,
       },
+      roomCount: pd.roomCount as number | undefined,
+      area: pd.area as number | undefined,
+      landAreaSot: pd.landAreaSot as number | undefined,
+      floor: pd.floor as number | undefined,
+      totalFloors: pd.totalFloors as number | undefined,
+      renovationStatus: pd.renovationStatus as 'renovated' | 'not_renovated' | undefined,
+      hasTitleDeed: pd.hasTitleDeed as boolean | undefined,
+      hasMortgage: pd.hasMortgage as boolean | undefined,
+      rentalType: pd.rentalType as 'long_term' | 'daily' | undefined,
+      officeType: pd.officeType as 'business_center' | 'house_apartment' | 'villa' | undefined,
+      commercialType: pd.commercialType as 'office' | 'garage' | 'object' | undefined,
+      buildingType: pd.buildingType as 'new' | 'old' | undefined,
+      contactName: (pd.contactName as string) || '',
+      contactEmail: (pd.contactEmail as string) || '',
+      contactPhone: (pd.contactPhone as string) || '',
+      additionalInfo: (pd.additionalInfo as string) || '',
     });
     setShowEditModal(true);
   }
 
   async function handleSubmitCreate() {
+    // Client-side required field validation
+    const errors: Record<string, string> = {};
+    if (!formData.title) errors.title = t('errors.required');
+    if (!formData.price || formData.price <= 0) errors.price = t('errors.minValue', { min: '1' });
+    if (!formData.address?.city) errors['address.city'] = t('errors.required');
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+
     try {
-      if (!formData.title || !formData.price || !formData.address?.city) {
-        showToast(t('errors.required'), 'warning');
-        return;
-      }
       await createListing(formData as CreateListingDto).unwrap();
       showToast(t('listings.listingCreated'), 'success');
       setShowCreateModal(false);
-      refetch();
     } catch (err: unknown) {
-      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
+      handleApiError(err, showToast, t('errors.generic'));
     }
   }
 
   async function handleSubmitUpdate() {
     if (!editingListing) return;
+    const errors: Record<string, string> = {};
+    if (!formData.title) errors.title = t('errors.required');
+    if (!formData.price || formData.price <= 0) errors.price = t('errors.minValue', { min: '1' });
+    if (!formData.address?.city) errors['address.city'] = t('errors.required');
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
     try {
       await updateListing({ id: editingListing.id, data: formData as UpdateListingDto }).unwrap();
       showToast(t('listings.listingUpdated'), 'success');
@@ -173,7 +246,7 @@ export function ListingsView() {
       setEditingListing(null);
       refetch();
     } catch (err: unknown) {
-      showToast(getApiErrorMessage(err, t('errors.generic')), 'error');
+      handleApiError(err, showToast, t('errors.generic'));
     }
   }
 
@@ -404,6 +477,224 @@ export function ListingsView() {
     } finally {
       setBulkCategoryChanging(false);
     }
+  }
+
+  const isGarageOrLand = formData.propertyCategory === PropertyCategory.LAND ||
+    (formData.propertyCategory === PropertyCategory.COMMERCIAL && formData.commercialType === 'garage');
+  const isLand = formData.propertyCategory === PropertyCategory.LAND;
+  const isHouseOrLand = formData.propertyCategory === PropertyCategory.HOUSES || formData.propertyCategory === PropertyCategory.LAND;
+  const isApartmentOrNew = formData.propertyCategory === PropertyCategory.APARTMENTS || formData.propertyCategory === PropertyCategory.NEW_CONSTRUCTION;
+  const isCommercial = formData.propertyCategory === PropertyCategory.COMMERCIAL;
+  const isSale = formData.listingType === ListingType.SALE;
+  const isRent = formData.listingType === ListingType.RENT;
+
+  function renderPropertyDetailsFields() {
+    return (
+      <>
+        {/* Property Details Section */}
+        <div className="border-t border-gray-200 pt-4 mt-2">
+          <h4 className="text-sm font-semibold text-gray-700 mb-3">{t('listings.propertyDetails')}</h4>
+
+          {/* Commercial type selector */}
+          {isCommercial && (
+            <div className="mb-3">
+              <Select
+                label={t('listings.commercialType')}
+                value={formData.commercialType || ''}
+                onChange={(e) => updateField('commercialType', e.target.value as 'office' | 'garage' | 'object' || undefined)}
+                options={[
+                  { value: '', label: '—' },
+                  { value: 'office', label: t('listings.office') },
+                  { value: 'garage', label: t('listings.garage') },
+                  { value: 'object', label: t('listings.categoryObject') },
+                ]}
+                error={fieldErrors.commercialType}
+              />
+            </div>
+          )}
+
+          {/* Office type (only if commercial + office) */}
+          {isCommercial && formData.commercialType === 'office' && (
+            <div className="mb-3">
+              <Select
+                label={t('listings.officeType')}
+                value={formData.officeType || ''}
+                onChange={(e) => updateField('officeType', e.target.value as 'business_center' | 'house_apartment' | 'villa' || undefined)}
+                options={[
+                  { value: '', label: '—' },
+                  { value: 'business_center', label: t('listings.businessCenter') },
+                  { value: 'house_apartment', label: t('listings.houseApartment') },
+                  { value: 'villa', label: t('listings.villa') },
+                ]}
+                error={fieldErrors.officeType}
+              />
+            </div>
+          )}
+
+          {/* Building type for apartments */}
+          {isApartmentOrNew && (
+            <div className="mb-3">
+              <Select
+                label={t('listings.buildingType')}
+                value={formData.buildingType || ''}
+                onChange={(e) => updateField('buildingType', e.target.value as 'new' | 'old' || undefined)}
+                options={[
+                  { value: '', label: '—' },
+                  { value: 'new', label: t('listings.categoryNewConstruction') },
+                  { value: 'old', label: t('listings.categoryOldConstruction') },
+                ]}
+                error={fieldErrors.buildingType}
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-4">
+            {/* Room count - all except garage & land */}
+            {!isGarageOrLand && (
+              <Input
+                label={t('common.rooms')}
+                type="number"
+                value={formData.roomCount ?? ''}
+                onChange={(e) => updateField('roomCount', e.target.value ? parseInt(e.target.value) : undefined)}
+                error={fieldErrors.roomCount}
+              />
+            )}
+
+            {/* Area - all except land */}
+            {!isLand && (
+              <Input
+                label={t('listings.areaM2')}
+                type="number"
+                value={formData.area ?? ''}
+                onChange={(e) => updateField('area', e.target.value ? parseFloat(e.target.value) : undefined)}
+                error={fieldErrors.area}
+              />
+            )}
+
+            {/* Land area - houses & land */}
+            {isHouseOrLand && (
+              <Input
+                label={t('listings.areaSot')}
+                type="number"
+                value={formData.landAreaSot ?? ''}
+                onChange={(e) => updateField('landAreaSot', e.target.value ? parseFloat(e.target.value) : undefined)}
+                error={fieldErrors.landAreaSot}
+              />
+            )}
+
+            {/* Floor & total floors - apartments & new construction */}
+            {isApartmentOrNew && (
+              <>
+                <Input
+                  label={t('common.floor')}
+                  type="number"
+                  value={formData.floor ?? ''}
+                  onChange={(e) => updateField('floor', e.target.value ? parseInt(e.target.value) : undefined)}
+                  error={fieldErrors.floor}
+                />
+                <Input
+                  label={t('common.totalFloors')}
+                  type="number"
+                  value={formData.totalFloors ?? ''}
+                  onChange={(e) => updateField('totalFloors', e.target.value ? parseInt(e.target.value) : undefined)}
+                  error={fieldErrors.totalFloors}
+                />
+              </>
+            )}
+          </div>
+
+          {/* Renovation status - all except garage & land */}
+          {!isGarageOrLand && (
+            <div className="mt-3">
+              <Select
+                label={t('listings.renovation')}
+                value={formData.renovationStatus || ''}
+                onChange={(e) => updateField('renovationStatus', e.target.value as 'renovated' | 'not_renovated' || undefined)}
+                options={[
+                  { value: '', label: '—' },
+                  { value: 'renovated', label: t('listings.renovated') },
+                  { value: 'not_renovated', label: t('listings.notRenovated') },
+                ]}
+                error={fieldErrors.renovationStatus}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Sale/Rent specific fields */}
+        <div className="border-t border-gray-200 pt-4 mt-2">
+          {isSale && (
+            <div className="flex gap-6">
+              <Checkbox
+                checked={formData.hasTitleDeed || false}
+                onChange={(e) => updateField('hasTitleDeed', e.target.checked)}
+                label={t('listings.hasTitleDeed')}
+                error={fieldErrors.hasTitleDeed}
+              />
+              <Checkbox
+                checked={formData.hasMortgage || false}
+                onChange={(e) => updateField('hasMortgage', e.target.checked)}
+                label={t('listings.hasMortgage')}
+                error={fieldErrors.hasMortgage}
+              />
+            </div>
+          )}
+          {isRent && (
+            <Select
+              label={t('listings.rentalPeriod')}
+              value={formData.rentalType || ''}
+              onChange={(e) => updateField('rentalType', e.target.value as 'long_term' | 'daily' || undefined)}
+              options={[
+                { value: '', label: '—' },
+                { value: 'long_term', label: t('listings.longTerm') },
+                { value: 'daily', label: t('listings.daily') },
+              ]}
+              error={fieldErrors.rentalType}
+            />
+          )}
+        </div>
+
+        {/* Contact & Additional Info Section */}
+        <div className="border-t border-gray-200 pt-4 mt-2">
+          <h4 className="text-sm font-semibold text-gray-700 mb-3">{t('listings.contactInfo')}</h4>
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label={t('listings.contactName')}
+              type="text"
+              value={formData.contactName || ''}
+              onChange={(e) => updateField('contactName', e.target.value)}
+              error={fieldErrors.contactName}
+            />
+            <Input
+              label={t('listings.contactPhone')}
+              type="text"
+              value={formData.contactPhone || ''}
+              onChange={(e) => updateField('contactPhone', e.target.value)}
+              error={fieldErrors.contactPhone}
+            />
+          </div>
+          <div className="mt-3">
+            <Input
+              label={t('listings.contactEmail')}
+              type="email"
+              value={formData.contactEmail || ''}
+              onChange={(e) => updateField('contactEmail', e.target.value)}
+              error={fieldErrors.contactEmail}
+            />
+          </div>
+          <div className="mt-3">
+            <Input
+              label={t('listings.additionalInfo')}
+              type="textarea"
+              value={formData.additionalInfo || ''}
+              onChange={(e) => updateField('additionalInfo', e.target.value)}
+              error={fieldErrors.additionalInfo}
+              rows={3}
+            />
+          </div>
+        </div>
+      </>
+    );
   }
 
   const getStatusBadgeVariant = (status: ListingStatus): 'primary' | 'success' | 'error' | 'warning' | 'gray' => {
@@ -874,7 +1165,7 @@ export function ListingsView() {
       {showCreateModal && (
         <Modal
           isOpen={showCreateModal}
-          onClose={() => setShowCreateModal(false)}
+          onClose={() => { setShowCreateModal(false); clearAll(); }}
           title={t('listings.createListing')}
           size="lg"
         >
@@ -883,13 +1174,15 @@ export function ListingsView() {
               label={`${t('listings.title')} *`}
                   type="text"
                   value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  onChange={(e) => updateField('title', e.target.value)}
+                  error={fieldErrors.title}
             />
             <Input
               label={t('common.description')}
               type="textarea"
                   value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  onChange={(e) => updateField('description', e.target.value)}
+                  error={fieldErrors.description}
                   rows={4}
                 />
               <div className="grid grid-cols-2 gap-4">
@@ -897,22 +1190,24 @@ export function ListingsView() {
                 label={`${t('common.price')} *`}
                     type="number"
                     value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+                    onChange={(e) => updateField('price', parseFloat(e.target.value) || 0)}
+                    error={fieldErrors.price}
               />
               <Select
                 label={t('listings.type')}
                     value={formData.listingType}
-                    onChange={(e) => setFormData({ ...formData, listingType: e.target.value as ListingType })}
+                    onChange={(e) => updateField('listingType', e.target.value as ListingType)}
                 options={[
                   { value: ListingType.SALE, label: t('listings.sale') },
                   { value: ListingType.RENT, label: t('listings.rent') },
                 ]}
+                error={fieldErrors.listingType}
               />
                 </div>
             <Select
               label={t('listings.category')}
                   value={formData.propertyCategory}
-                  onChange={(e) => setFormData({ ...formData, propertyCategory: e.target.value as PropertyCategory })}
+                  onChange={(e) => updateField('propertyCategory', e.target.value as PropertyCategory)}
               options={[
                 { value: PropertyCategory.APARTMENTS, label: t('listings.categoryApartments') },
                 { value: PropertyCategory.HOUSES, label: t('listings.categoryHouses') },
@@ -920,36 +1215,42 @@ export function ListingsView() {
                 { value: PropertyCategory.COMMERCIAL, label: t('listings.categoryCommercial') },
                 { value: PropertyCategory.LAND, label: t('listings.categoryLand') },
               ]}
+              error={fieldErrors.propertyCategory}
+            />
+            <Select
+              label={t('listings.owner')}
+                  value={formData.ownerType || 'owner'}
+                  onChange={(e) => updateField('ownerType', e.target.value)}
+              options={[
+                { value: 'owner', label: t('listings.owner') },
+                { value: 'agent', label: t('listings.agent') },
+              ]}
+              error={fieldErrors.ownerType}
             />
             <Input
               label={`${t('common.city')} *`}
                   type="text"
                   value={formData.address?.city || ''}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    address: { ...formData.address, city: e.target.value },
-                  })}
+                  onChange={(e) => updateAddressField('city', e.target.value)}
+                  error={fieldErrors['address.city']}
                 />
               <div className="grid grid-cols-2 gap-4">
               <Input
                 label={t('listings.street')}
                     type="text"
                     value={formData.address?.street || ''}
-                    onChange={(e) => setFormData({
-                      ...formData,
-                      address: { ...formData.address, street: e.target.value },
-                    })}
+                    onChange={(e) => updateAddressField('street', e.target.value)}
+                    error={fieldErrors['address.street']}
               />
               <Input
                 label={t('common.district')}
                     type="text"
                     value={formData.address?.district || ''}
-                    onChange={(e) => setFormData({
-                      ...formData,
-                      address: { ...formData.address, district: e.target.value },
-                    })}
+                    onChange={(e) => updateAddressField('district', e.target.value)}
+                    error={fieldErrors['address.district'] || fieldErrors.district}
                   />
                 </div>
+            {renderPropertyDetailsFields()}
             <div className="flex justify-end space-x-3 pt-4">
               <Button
                 variant="ghost"
@@ -976,6 +1277,7 @@ export function ListingsView() {
           onClose={() => {
             setShowEditModal(false);
             setEditingListing(null);
+            clearAll();
           }}
           title={t('listings.editListing')}
           size="lg"
@@ -985,13 +1287,15 @@ export function ListingsView() {
               label={`${t('listings.title')} *`}
                   type="text"
                   value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  onChange={(e) => updateField('title', e.target.value)}
+                  error={fieldErrors.title}
             />
             <Input
               label={t('common.description')}
               type="textarea"
                   value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  onChange={(e) => updateField('description', e.target.value)}
+                  error={fieldErrors.description}
                   rows={4}
                 />
               <div className="grid grid-cols-2 gap-4">
@@ -999,22 +1303,24 @@ export function ListingsView() {
                 label={`${t('common.price')} *`}
                     type="number"
                     value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+                    onChange={(e) => updateField('price', parseFloat(e.target.value) || 0)}
+                    error={fieldErrors.price}
               />
               <Select
                 label={t('listings.type')}
                     value={formData.listingType}
-                    onChange={(e) => setFormData({ ...formData, listingType: e.target.value as ListingType })}
+                    onChange={(e) => updateField('listingType', e.target.value as ListingType)}
                 options={[
                   { value: ListingType.SALE, label: t('listings.sale') },
                   { value: ListingType.RENT, label: t('listings.rent') },
                 ]}
+                error={fieldErrors.listingType}
               />
                 </div>
             <Select
               label={t('listings.category')}
                   value={formData.propertyCategory}
-                  onChange={(e) => setFormData({ ...formData, propertyCategory: e.target.value as PropertyCategory })}
+                  onChange={(e) => updateField('propertyCategory', e.target.value as PropertyCategory)}
               options={[
                 { value: PropertyCategory.APARTMENTS, label: t('listings.categoryApartments') },
                 { value: PropertyCategory.HOUSES, label: t('listings.categoryHouses') },
@@ -1022,36 +1328,42 @@ export function ListingsView() {
                 { value: PropertyCategory.COMMERCIAL, label: t('listings.categoryCommercial') },
                 { value: PropertyCategory.LAND, label: t('listings.categoryLand') },
               ]}
+              error={fieldErrors.propertyCategory}
+            />
+            <Select
+              label={t('listings.owner')}
+                  value={formData.ownerType || 'owner'}
+                  onChange={(e) => updateField('ownerType', e.target.value)}
+              options={[
+                { value: 'owner', label: t('listings.owner') },
+                { value: 'agent', label: t('listings.agent') },
+              ]}
+              error={fieldErrors.ownerType}
             />
             <Input
               label={`${t('common.city')} *`}
                   type="text"
                   value={formData.address?.city || ''}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    address: { ...formData.address, city: e.target.value },
-                  })}
+                  onChange={(e) => updateAddressField('city', e.target.value)}
+                  error={fieldErrors['address.city']}
                 />
               <div className="grid grid-cols-2 gap-4">
               <Input
                 label={t('listings.street')}
                     type="text"
                     value={formData.address?.street || ''}
-                    onChange={(e) => setFormData({
-                      ...formData,
-                      address: { ...formData.address, street: e.target.value },
-                    })}
+                    onChange={(e) => updateAddressField('street', e.target.value)}
+                    error={fieldErrors['address.street']}
               />
               <Input
                 label={t('common.district')}
                     type="text"
                     value={formData.address?.district || ''}
-                    onChange={(e) => setFormData({
-                      ...formData,
-                      address: { ...formData.address, district: e.target.value },
-                    })}
+                    onChange={(e) => updateAddressField('district', e.target.value)}
+                    error={fieldErrors['address.district'] || fieldErrors.district}
                   />
                 </div>
+            {renderPropertyDetailsFields()}
             <div className="flex justify-end space-x-3 pt-4">
               <Button
                 variant="ghost"

@@ -1,4 +1,5 @@
 export { useConfirmModal } from './useConfirmModal';
+export { useFieldErrors } from './useFieldErrors';
 export { useDebouncedValue } from './useDebouncedValue';
 export { useModalA11y } from './useModalA11y';
 export { useNotificationSocketIO } from './useNotificationSocketIO';

@@ -323,6 +323,25 @@ export interface UpdateListingDto {
   ownerType?: 'owner' | 'agent' | 'residential_complex'; // Elanın sahibi, vasitəçi, or Yaşayış kompleksi
   address?: Partial<Omit<Address, 'id' | 'listingId'>>;
   residentialComplexId?: string | null; // Can set or remove kompleks association
+  // Property details
+  roomCount?: number;
+  area?: number;
+  landAreaSot?: number;
+  floor?: number;
+  totalFloors?: number;
+  renovationStatus?: 'renovated' | 'not_renovated';
+  hasTitleDeed?: boolean;
+  hasMortgage?: boolean;
+  rentalType?: 'long_term' | 'daily';
+  officeType?: 'business_center' | 'house_apartment' | 'villa';
+  commercialType?: 'office' | 'garage' | 'object';
+  buildingType?: 'new' | 'old';
+  // Contact & additional info
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  additionalInfo?: string;
+  district?: string;
 }
 
 export interface ListingResponse extends Listing {

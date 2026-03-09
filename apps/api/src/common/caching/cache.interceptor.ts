@@ -28,6 +28,12 @@ export class CacheInterceptor implements NestInterceptor {
       return next.handle();
     }
 
+    // Skip cache for authenticated requests (admin panel needs fresh data)
+    const authHeader = request.headers?.authorization;
+    if (authHeader) {
+      return next.handle();
+    }
+
     // Generate cache key
     const key = cacheKey || this.generateCacheKey(request);
 

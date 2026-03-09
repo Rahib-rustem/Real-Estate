@@ -31,6 +31,7 @@ import {
   BulkDeleteIdsDto,
 } from './dto/admin.dto';
 import { ListingValidationService } from '../listings/services/listing-validation.service';
+import { ListingsCacheService } from '../listings/services/listings-cache.service';
 
 @ApiTags('admin')
 @Controller('admin')
@@ -40,6 +41,7 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly validationService: ListingValidationService,
+    private readonly listingsCacheService: ListingsCacheService,
   ) {}
 
   @Get('me/is-admin')
@@ -177,7 +179,9 @@ export class AdminController {
     @CurrentUser() user: Customer | AdminUser,
     @Body('comment') comment?: string,
   ) {
-    return this.adminService.approveListing(id, user.id, comment);
+    const result = await this.adminService.approveListing(id, user.id, comment);
+    await this.listingsCacheService.invalidate();
+    return result;
   }
 
   @Post('listings/:id/reject')
@@ -189,7 +193,9 @@ export class AdminController {
     @CurrentUser() user: Customer | AdminUser,
     @Body('reason') reason: string,
   ) {
-    return this.adminService.rejectListing(id, user.id, reason);
+    const result = await this.adminService.rejectListing(id, user.id, reason);
+    await this.listingsCacheService.invalidate();
+    return result;
   }
 
   @Post('listings/bulk-delete')
@@ -200,7 +206,9 @@ export class AdminController {
     @CurrentUser() user: Customer | AdminUser,
     @Body() body: BulkDeleteIdsDto,
   ) {
-    return this.adminService.bulkDeleteListings(body.ids, user.id);
+    const result = await this.adminService.bulkDeleteListings(body.ids, user.id);
+    await this.listingsCacheService.invalidate();
+    return result;
   }
 
   @Get('audit-logs')

@@ -28,6 +28,7 @@ import {
   UpgradePackageDto,
 } from './dto';
 import { Public } from '../auth/decorators/public.decorator';
+import { Cache } from '../common/caching/cache.decorator';
 
 @ApiTags('packages')
 @Controller('packages')
@@ -42,6 +43,7 @@ export class PackagesController {
 
   @Get()
   @Public()
+  @Cache(86400000) // 24 hours
   @ApiOperation({ summary: 'Get all available packages (public)' })
   @ApiQuery({ name: 'type', required: false, enum: PackageType })
   async findAll(@Query('type') type?: PackageType) {
@@ -50,6 +52,7 @@ export class PackagesController {
 
   @Get(':id')
   @Public()
+  @Cache(86400000) // 24 hours
   @ApiOperation({ summary: 'Get package by ID (public)' })
   async findOne(@Param('id') id: string) {
     return this.packagesService.findOne(id);

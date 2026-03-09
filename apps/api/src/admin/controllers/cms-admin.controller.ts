@@ -11,6 +11,7 @@ import {
   Request,
 } from '@nestjs/common';
 import { CmsAdminService } from '../services/cms-admin.service';
+import { CacheInvalidationService } from '../../common/caching/cache-invalidation.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../guards/admin.guard';
 import { PermissionGuard, RequirePermission } from '../guards/permission.guard';
@@ -29,7 +30,10 @@ import {
 @Controller('admin/cms')
 @UseGuards(JwtAuthGuard, AdminGuard, PermissionGuard)
 export class CmsAdminController {
-  constructor(private readonly cmsService: CmsAdminService) {}
+  constructor(
+    private readonly cmsService: CmsAdminService,
+    private readonly cacheInvalidationService: CacheInvalidationService,
+  ) {}
 
   // ==================== CMS PAGES ====================
 
@@ -58,19 +62,25 @@ export class CmsAdminController {
   @Post('pages')
   @RequirePermission('cms.write')
   async createPage(@Request() req, @Body() pageData: CreatePageDto) {
-    return this.cmsService.createPage(req.user.id, pageData);
+    const result = await this.cmsService.createPage(req.user.id, pageData);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Patch('pages/:id')
   @RequirePermission('cms.write')
   async updatePage(@Request() req, @Param('id') id: string, @Body() updateData: UpdatePageDto) {
-    return this.cmsService.updatePage(id, updateData as Record<string, unknown>, req.user.id);
+    const result = await this.cmsService.updatePage(id, updateData as Record<string, unknown>, req.user.id);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Delete('pages/:id')
   @RequirePermission('cms.delete')
   async deletePage(@Request() req, @Param('id') id: string) {
-    return this.cmsService.deletePage(id, req.user.id);
+    const result = await this.cmsService.deletePage(id, req.user.id);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Post('pages/:id/views')
@@ -110,19 +120,25 @@ export class CmsAdminController {
   @Post('banners')
   @RequirePermission('cms.write')
   async createBanner(@Request() req, @Body() bannerData: CreateBannerDto) {
-    return this.cmsService.createBanner(req.user.id, bannerData);
+    const result = await this.cmsService.createBanner(req.user.id, bannerData);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Patch('banners/:id')
   @RequirePermission('cms.write')
   async updateBanner(@Request() req, @Param('id') id: string, @Body() updateData: UpdateBannerDto) {
-    return this.cmsService.updateBanner(id, updateData as Record<string, unknown>, req.user.id);
+    const result = await this.cmsService.updateBanner(id, updateData as Record<string, unknown>, req.user.id);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Delete('banners/:id')
   @RequirePermission('cms.delete')
   async deleteBanner(@Request() req, @Param('id') id: string) {
-    return this.cmsService.deleteBanner(id, req.user.id);
+    const result = await this.cmsService.deleteBanner(id, req.user.id);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Post('banners/:id/click')

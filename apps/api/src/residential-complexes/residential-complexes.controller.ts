@@ -19,6 +19,8 @@ import {
   UpdateComplexStatusDto,
 } from './dto/residential-complexes.dto';
 import { Public } from '../auth/decorators/public.decorator';
+import { Cache } from '../common/caching/cache.decorator';
+import { CacheInvalidationService } from '../common/caching/cache-invalidation.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
 
@@ -29,6 +31,7 @@ export class ResidentialComplexesController {
 
   @Get()
   @Public()
+  @Cache(43200000) // 12 hours
   @ApiOperation({ summary: 'Get all residential complexes (public)' })
   async findAll() {
     return this.residentialComplexesService.findAll(true);
@@ -36,6 +39,7 @@ export class ResidentialComplexesController {
 
   @Get('featured')
   @Public()
+  @Cache(43200000) // 12 hours
   @ApiOperation({
     summary: 'Get featured residential complexes (public), random order, dynamic count',
   })
@@ -52,6 +56,7 @@ export class ResidentialComplexesController {
 
   @Get(':id')
   @Public()
+  @Cache(43200000) // 12 hours
   @ApiOperation({ summary: 'Get residential complex by ID (public)' })
   async findOne(@Param('id') id: string) {
     return this.residentialComplexesService.findOne(id);
@@ -59,6 +64,7 @@ export class ResidentialComplexesController {
 
   @Get(':id/listings')
   @Public()
+  @Cache(300000) // 5 minutes (listings change more often)
   @ApiOperation({ summary: 'Get all listings from a residential complex (public)' })
   async getComplexListings(@Param('id') id: string) {
     const listings = await this.residentialComplexesService.getComplexListings(id);
@@ -79,7 +85,10 @@ export class ResidentialComplexesController {
 @UseGuards(JwtAuthGuard, AdminGuard)
 @ApiBearerAuth()
 export class AdminResidentialComplexesController {
-  constructor(private readonly residentialComplexesService: ResidentialComplexesService) {}
+  constructor(
+    private readonly residentialComplexesService: ResidentialComplexesService,
+    private readonly cacheInvalidationService: CacheInvalidationService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Get all residential complexes (admin)' })
@@ -92,26 +101,33 @@ export class AdminResidentialComplexesController {
   @Post()
   @ApiOperation({ summary: 'Create residential complex (admin)' })
   async create(@Request() req, @Body() data: CreateResidentialComplexDto) {
-    return this.residentialComplexesService.create(data, req.user?.id);
+    const result = await this.residentialComplexesService.create(data, req.user?.id);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update residential complex (admin)' })
   async update(@Request() req, @Param('id') id: string, @Body() data: UpdateResidentialComplexDto) {
-    return this.residentialComplexesService.update(id, data, req.user?.id);
+    const result = await this.residentialComplexesService.update(id, data, req.user?.id);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete residential complex (admin)' })
   async delete(@Request() req, @Param('id') id: string) {
     await this.residentialComplexesService.delete(id, req.user?.id);
+    await this.cacheInvalidationService.invalidate();
     return { message: 'Complex deleted successfully' };
   }
 
   @Patch(':id/feature')
   @ApiOperation({ summary: 'Toggle featured status (admin)' })
   async toggleFeatured(@Request() req, @Param('id') id: string) {
-    return this.residentialComplexesService.toggleFeatured(id, req.user?.id);
+    const result = await this.residentialComplexesService.toggleFeatured(id, req.user?.id);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 
   @Patch(':id/status')
@@ -121,6 +137,8 @@ export class AdminResidentialComplexesController {
     @Param('id') id: string,
     @Body() body: UpdateComplexStatusDto,
   ) {
-    return this.residentialComplexesService.updateStatus(id, body.status, req.user?.id);
+    const result = await this.residentialComplexesService.updateStatus(id, body.status, req.user?.id);
+    await this.cacheInvalidationService.invalidate();
+    return result;
   }
 }

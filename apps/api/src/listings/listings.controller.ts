@@ -9,10 +9,7 @@ import {
   Param,
   Query,
   UseGuards,
-  Inject,
 } from '@nestjs/common';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import type { RedisCacheStore } from '../common/types/cache.types';
 import {
   ApiTags,
   ApiOperation,
@@ -65,39 +62,11 @@ export class ListingsController {
     private readonly autoBoostService: AutoBoostService,
     private readonly listingPaymentService: ListingPaymentService,
     private readonly listingsCacheService: ListingsCacheService,
-    @Inject(CACHE_MANAGER) private readonly cacheManager: RedisCacheStore,
   ) {}
 
   /** Clear homepage promotion caches so changes appear immediately */
   private async invalidatePromotionCaches(): Promise<void> {
-    try {
-      // Access Redis client for pattern-based key deletion
-      const store = this.cacheManager.store;
-      if (store?.client) {
-        const patterns = [
-          'cache:GET:*/listings/featured*',
-          'cache:GET:*/listings/vip*',
-          'cache:GET:*/listings/premium*',
-        ];
-        for (const pattern of patterns) {
-          const keys: string[] = await store.client.keys(pattern);
-          if (keys.length > 0) {
-            await store.client.del(keys);
-          }
-        }
-      } else {
-        // In-memory fallback: delete known key combinations
-        const prefixes = ['/api/listings/featured', '/api/listings/vip', '/api/listings/premium'];
-        const queryVariants = ['{}', '{"limit":"12"}'];
-        for (const prefix of prefixes) {
-          for (const q of queryVariants) {
-            await this.cacheManager.del(`cache:GET:${prefix}:${q}:{}:`);
-          }
-        }
-      }
-    } catch (err) {
-      // Non-critical — cache will expire naturally in 5 min
-    }
+    await this.listingsCacheService.invalidate();
   }
 
   @Get()
@@ -326,7 +295,9 @@ export class ListingsController {
     @CurrentUser() user: Customer | AdminUser,
     @Body() dto: CreateListingDtoClass,
   ): Promise<ListingResponse> {
-    return this.listingsService.create(user.id, dto);
+    const result = await this.listingsService.create(user.id, dto);
+    await this.listingsCacheService.invalidate();
+    return result;
   }
 
   @Put(':id')
@@ -347,7 +318,9 @@ export class ListingsController {
     @CurrentUser() user: Customer | AdminUser,
     @Body() dto: UpdateListingDtoClass,
   ): Promise<ListingResponse> {
-    return this.listingsService.update(id, user.id, dto);
+    const result = await this.listingsService.update(id, user.id, dto);
+    await this.listingsCacheService.invalidate();
+    return result;
   }
 
   @Post(':id/submit')

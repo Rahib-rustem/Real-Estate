@@ -71,7 +71,7 @@ export class CreateListingDtoClass implements CreateListingDto {
 
   @ApiProperty()
   @IsNumber()
-  @Min(0)
+  @Min(1, { message: 'Qiymət 0-dan böyük olmalıdır' })
   price: number;
 
   @ApiProperty({ enum: ListingType, enumName: 'ListingType' })
@@ -83,12 +83,20 @@ export class CreateListingDtoClass implements CreateListingDto {
   @IsOptional()
   propertyCategory?: PropertyCategory;
 
-  @ApiProperty({ enum: ['owner', 'agent', 'residential_complex'], enumName: 'OwnerType', required: false, description: 'Elanın sahibi (owner), vasitəçi (agent), or Yaşayış kompleksi' })
+  @ApiProperty({
+    enum: ['owner', 'agent', 'residential_complex'],
+    enumName: 'OwnerType',
+    required: false,
+    description: 'Elanın sahibi (owner), vasitəçi (agent), or Yaşayış kompleksi',
+  })
   @IsEnum(['owner', 'agent', 'residential_complex'])
   @IsOptional()
   ownerType?: 'owner' | 'agent' | 'residential_complex';
 
-  @ApiProperty({ required: false, description: 'When creating as Yaşayış kompleksi, set to complex entity id' })
+  @ApiProperty({
+    required: false,
+    description: 'When creating as Yaşayış kompleksi, set to complex entity id',
+  })
   @IsOptional()
   @IsString()
   residentialComplexId?: string;

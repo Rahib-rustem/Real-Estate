@@ -1984,9 +1984,9 @@ export class ListingsService {
     }
 
     // Update listing fields
-    if (dto.title) listing.title = dto.title;
-    if (dto.description) listing.description = dto.description;
-    if (dto.price) listing.price = dto.price;
+    if (dto.title !== undefined) listing.title = dto.title;
+    if (dto.description !== undefined) listing.description = dto.description;
+    if (dto.price !== undefined) listing.price = dto.price;
     if (dto.propertyCategory !== undefined) listing.propertyCategory = dto.propertyCategory;
     if (dto.ownerType !== undefined) listing.ownerType = dto.ownerType;
 
@@ -2016,6 +2016,41 @@ export class ListingsService {
       Object.assign(listing.address, dto.address);
       await this.addressesRepository.save(listing.address);
     }
+
+    // Update address district from root-level field (frontend sends it at root)
+    if (dto.district && listing.address) {
+      listing.address.district = dto.district;
+      await this.addressesRepository.save(listing.address);
+    }
+
+    // Extract and merge property details
+    const propertyDetailsUpdates: Partial<PropertyDetails> = {};
+    if (dto.roomCount !== undefined) propertyDetailsUpdates.roomCount = dto.roomCount;
+    if (dto.area !== undefined) propertyDetailsUpdates.area = dto.area;
+    if (dto.landAreaSot !== undefined) propertyDetailsUpdates.landAreaSot = dto.landAreaSot;
+    if (dto.floor !== undefined) propertyDetailsUpdates.floor = dto.floor;
+    if (dto.totalFloors !== undefined) propertyDetailsUpdates.totalFloors = dto.totalFloors;
+    if (dto.renovationStatus !== undefined) propertyDetailsUpdates.renovationStatus = dto.renovationStatus;
+    if (dto.hasTitleDeed !== undefined) propertyDetailsUpdates.hasTitleDeed = dto.hasTitleDeed;
+    if (dto.hasMortgage !== undefined) propertyDetailsUpdates.hasMortgage = dto.hasMortgage;
+    if (dto.rentalType !== undefined) propertyDetailsUpdates.rentalType = dto.rentalType;
+    if (dto.officeType !== undefined) propertyDetailsUpdates.officeType = dto.officeType;
+    if (dto.commercialType !== undefined) propertyDetailsUpdates.commercialType = dto.commercialType;
+    if (dto.buildingType !== undefined) propertyDetailsUpdates.buildingType = dto.buildingType;
+    if (dto.contactName !== undefined) propertyDetailsUpdates.contactName = dto.contactName;
+    if (dto.contactEmail !== undefined) propertyDetailsUpdates.contactEmail = dto.contactEmail;
+    if (dto.contactPhone !== undefined) propertyDetailsUpdates.contactPhone = dto.contactPhone;
+    if (dto.additionalInfo !== undefined) propertyDetailsUpdates.additionalInfo = dto.additionalInfo;
+
+    if (Object.keys(propertyDetailsUpdates).length > 0) {
+      listing.propertyDetails = {
+        ...((listing.propertyDetails as Partial<PropertyDetails>) || {}),
+        ...propertyDetailsUpdates,
+      };
+    }
+
+    // Update listingType if provided
+    if (dto.listingType !== undefined) listing.listingType = dto.listingType;
 
     const updated = await this.listingsRepository.save(listing);
 

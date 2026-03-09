@@ -22,6 +22,7 @@ export class PublicAgenciesController {
 
   @Get()
   @Public()
+  @Cache(43200000) // 12 hours
   @ApiOperation({ summary: 'Get all active agencies (public)' })
   async findAll() {
     return this.agenciesService.findAll(false); // Only active agencies
@@ -29,6 +30,7 @@ export class PublicAgenciesController {
 
   @Get('top')
   @Public()
+  @Cache(43200000) // 12 hours
   @ApiOperation({ summary: 'Get top agencies by listing count (public)' })
   async getTopAgencies() {
     return this.agenciesService.getTopAgencies(12);
@@ -81,6 +83,7 @@ export class PublicAgenciesController {
 
   @Get(':id')
   @Public()
+  @Cache(43200000) // 12 hours
   @ApiOperation({ summary: 'Get agency by ID (public)' })
   async findOne(@Param('id') id: string) {
     // Validate UUID format - reject non-UUID ids like 'my', 'top', etc.
