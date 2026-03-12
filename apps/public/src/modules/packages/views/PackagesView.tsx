@@ -91,8 +91,8 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
 
   return (
     <div className="space-y-6">
-      {/* Active Package Status */}
-      {activePackage && (
+      {/* Active Package Status - only when status is active */}
+      {activePackage?.status === 'active' && (
         <div>
           <h2 className="text-xl font-bold text-gray-900 mb-4">Aktiv Paket</h2>
           <PackageStatus userPackage={activePackage} />
@@ -100,7 +100,7 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
       )}
 
       {/* Pending Packages (purchased but waiting for activation) */}
-      {pendingPackages.length > 0 && !activePackage && (
+      {pendingPackages.length > 0 && activePackage?.status !== 'active' && (
         <div>
           <h2 className="text-xl font-bold text-gray-900 mb-4">Gözləyən Paketlər</h2>
           <Alert variant="warning" className="mb-4">

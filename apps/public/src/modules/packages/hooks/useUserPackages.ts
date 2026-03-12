@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getMyPackages, getActivePackage, UserPackage } from '@/shared/libs/api';
+import { getMyPackages, getCurrentPackage, UserPackage } from '@/shared/libs/api';
 
 export function useUserPackages(
   entityType?: 'residential_complex' | 'agency' | 'individual_agent',
   entityId?: string
 ) {
   const [packages, setPackages] = useState<UserPackage[]>([]);
-  const [activePackage, setActivePackage] = useState<UserPackage | null>(null);
+  const [currentPackage, setCurrentPackage] = useState<UserPackage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,14 +21,14 @@ export function useUserPackages(
     try {
       setLoading(true);
       setError(null);
-      
-      const [allPackages, active] = await Promise.all([
+      // getCurrentPackage returns active OR pending - correct for cabinet display
+      const [allPackages, current] = await Promise.all([
         getMyPackages(entityType, entityId),
-        getActivePackage(entityType, entityId),
+        getCurrentPackage(entityType, entityId),
       ]);
-      
+
       setPackages(allPackages);
-      setActivePackage(active);
+      setCurrentPackage(current);
     } catch (err: any) {
       setError(err.message || 'Failed to load packages');
       console.error('Error loading user packages:', err);
@@ -41,5 +41,5 @@ export function useUserPackages(
     loadPackages();
   }, [entityType, entityId]);
 
-  return { packages, activePackage, loading, error, refresh: loadPackages };
+  return { packages, activePackage: currentPackage, loading, error, refresh: loadPackages };
 }

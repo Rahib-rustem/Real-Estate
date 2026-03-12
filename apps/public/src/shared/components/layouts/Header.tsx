@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { isLoggedIn, getCurrentUser, logout } from '@/shared/libs/api';
+import { isLoggedIn, getCurrentUser, logout, getMyBusinessApplications } from '@/shared/libs/api';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button } from '@/design-system';
 import {
@@ -38,6 +38,7 @@ export function Header() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hasApprovedBusiness, setHasApprovedBusiness] = useState(false);
 
   const checkAuthStatus = () => {
     setLoggedIn(isLoggedIn());
@@ -57,6 +58,20 @@ export function Header() {
       window.removeEventListener('authStateChanged', handleAuthChange);
     };
   }, []);
+
+  // Paketlər link: only when user has approved business application
+  useEffect(() => {
+    if (!loggedIn) {
+      setHasApprovedBusiness(false);
+      return;
+    }
+    getMyBusinessApplications()
+      .then((apps) => {
+        const approved = apps.some((a) => a.status === 'approved');
+        setHasApprovedBusiness(approved);
+      })
+      .catch(() => setHasApprovedBusiness(false));
+  }, [loggedIn]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -250,13 +265,15 @@ export function Header() {
             >
               {t('agencies.listingsLabel') || 'Agentliklər'}
             </Link>
-            <Link
-              href="/packages"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-4 py-3 rounded-xl text-body-md font-medium text-gray-700 hover:bg-gray-50"
-            >
-              {t('packages.upgradePackage') || 'Paketlər'}
-            </Link>
+            {hasApprovedBusiness && (
+              <Link
+                href="/packages"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-4 py-3 rounded-xl text-body-md font-medium text-gray-700 hover:bg-gray-50"
+              >
+                {t('packages.upgradePackage') || 'Paketlər'}
+              </Link>
+            )}
           </div>
         </nav>
       </div>

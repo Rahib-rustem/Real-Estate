@@ -191,7 +191,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
         <div className="p-6">
           {activeTab === 'packages' && (
             <div className="space-y-4">
-              {activePackage ? (
+              {activePackage?.status === 'active' ? (
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Aktiv Paket</h3>
                   <PackageStatus
@@ -199,7 +199,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                     onUpgradeClick={() => setShowUpgradeModal(true)}
                   />
                 </div>
-              ) : userPackages.filter(p => p.status === 'pending').length > 0 ? (
+              ) : (activePackage?.status === 'pending' || userPackages.filter(p => p.status === 'pending').length > 0) ? (
                 <div className="space-y-6">
                   <Alert variant="warning">
                     <div className="font-medium">Paketiniz aktivləşdirilməyi gözləyir</div>
@@ -494,8 +494,8 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
         />
       )}
 
-      {/* Package Upgrade Modal */}
-      {activePackage && (
+      {/* Package Upgrade Modal - only when user has active package */}
+      {activePackage?.status === 'active' && (
         <PackageUpgradeModal
           isOpen={showUpgradeModal}
           onClose={() => setShowUpgradeModal(false)}

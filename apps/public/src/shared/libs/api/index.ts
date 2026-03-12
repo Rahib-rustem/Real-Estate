@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios from "axios";
 import {
   ListingResponse,
   PaginatedResponse,
@@ -8,18 +8,18 @@ import {
   MediaType,
   MediaUploadResponse,
   CompleteMediaUploadDto,
-} from '@/lib/apartments-shared';
+} from "@/lib/apartments-shared";
 
 // Re-export types used by consumers
 export type { ListingResponse };
-import { requestCache } from './request-cache';
+import { requestCache } from "./request-cache";
 
 // Safe JSON parse - prevents "Unexpected end of JSON input" during build when API returns empty body
 function safeParseJson(data: unknown): unknown {
-  if (data == null || data === '') return {};
-  if (typeof data !== 'string') return data;
+  if (data == null || data === "") return {};
+  if (typeof data !== "string") return data;
   const trimmed = String(data).trim();
-  if (trimmed === '') return {};
+  if (trimmed === "") return {};
   try {
     return JSON.parse(data as string);
   } catch {
@@ -30,11 +30,14 @@ function safeParseJson(data: unknown): unknown {
 // In browser use relative /api/v1 so Next.js rewrites proxy to backend (avoids CORS/preflight).
 const api = axios.create({
   baseURL:
-    typeof window !== 'undefined'
-      ? '/api/v1'
-      : (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002').replace(/\/api\/?.*$/, '') + '/api/v1',
+    typeof window !== "undefined"
+      ? "/api/v1"
+      : (process.env.NEXT_PUBLIC_API_URL || "http://localhost:9002").replace(
+          /\/api\/?.*$/,
+          "",
+        ) + "/api/v1",
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
   },
   timeout: 30000, // 30 seconds - increased for slow API responses
   // Enable HTTP keep-alive for connection reuse
@@ -44,217 +47,300 @@ const api = axios.create({
 });
 
 // Add auth token to requests
-api.interceptors.request.use((config) => {
-  // FormData: must NOT set Content-Type - browser sets multipart/form-data with boundary.
-  // Default Content-Type: application/json breaks file upload parsing on server.
-  if (config.data instanceof FormData) {
-    delete (config.headers as Record<string, unknown>)['Content-Type'];
-  }
+api.interceptors.request.use(
+  (config) => {
+    // FormData: must NOT set Content-Type - browser sets multipart/form-data with boundary.
+    // Default Content-Type: application/json breaks file upload parsing on server.
+    if (config.data instanceof FormData) {
+      delete (config.headers as Record<string, unknown>)["Content-Type"];
+    }
 
-  if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('authToken');
-    // Only add token if it exists and is not 'undefined' or 'null' string
-    if (token && token !== 'undefined' && token !== 'null' && token.trim() !== '') {
-      config.headers.Authorization = `Bearer ${token}`;
-      // Log token info in dev for debugging
-      if (process.env.NODE_ENV === 'development') {
-        console.log(`[API] 🔐 Adding auth token (length: ${token.length}) to ${config.method?.toUpperCase()} ${config.url}`);
-      }
-    } else {
-      // No valid token
-      if (process.env.NODE_ENV === 'development') {
-        console.warn(`[API] 🔓 No valid token for ${config.method?.toUpperCase()} ${config.url}`, {
-          tokenExists: !!token,
-          tokenValue: token ? `"${token.substring(0, 20)}..."` : 'null'
-        });
-      }
-      if (token && (token === 'undefined' || token === 'null')) {
-        // Clean up invalid token
-        console.warn('[API] Invalid token found, removing from localStorage');
-        localStorage.removeItem('authToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
+    if (typeof window !== "undefined") {
+      const token = localStorage.getItem("authToken");
+      // Only add token if it exists and is not 'undefined' or 'null' string
+      if (
+        token &&
+        token !== "undefined" &&
+        token !== "null" &&
+        token.trim() !== ""
+      ) {
+        config.headers.Authorization = `Bearer ${token}`;
+        // Log token info in dev for debugging
+        if (process.env.NODE_ENV === "development") {
+          console.log(
+            `[API] 🔐 Adding auth token (length: ${token.length}) to ${config.method?.toUpperCase()} ${config.url}`,
+          );
+        }
+      } else {
+        // No valid token
+        if (process.env.NODE_ENV === "development") {
+          console.warn(
+            `[API] 🔓 No valid token for ${config.method?.toUpperCase()} ${config.url}`,
+            {
+              tokenExists: !!token,
+              tokenValue: token ? `"${token.substring(0, 20)}..."` : "null",
+            },
+          );
+        }
+        if (token && (token === "undefined" || token === "null")) {
+          // Clean up invalid token
+          console.warn("[API] Invalid token found, removing from localStorage");
+          localStorage.removeItem("authToken");
+          localStorage.removeItem("refreshToken");
+          localStorage.removeItem("user");
+        }
       }
     }
-  }
 
-  // Log request for debugging (only in dev)
-  if (process.env.NODE_ENV === 'development') {
-    const hasAuth = config.headers.Authorization ? '🔐' : '🔓';
-    console.log(`[API] ${hasAuth} ${config.method?.toUpperCase()} ${config.url}`, config.params || '');
-  }
-  return config;
-}, (error) => {
-  console.error('[API] Request error:', error);
-  return Promise.reject(error);
-});
+    // Log request for debugging (only in dev)
+    if (process.env.NODE_ENV === "development") {
+      const hasAuth = config.headers.Authorization ? "🔐" : "🔓";
+      console.log(
+        `[API] ${hasAuth} ${config.method?.toUpperCase()} ${config.url}`,
+        config.params || "",
+      );
+    }
+    return config;
+  },
+  (error) => {
+    console.error("[API] Request error:", error);
+    return Promise.reject(error);
+  },
+);
 
 // Add response interceptor to handle errors
 api.interceptors.response.use(
   (response) => {
     // Log successful responses in development
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`[API] ✅ ${response.config.method?.toUpperCase()} ${response.config.url} - ${response.status}`);
+    if (process.env.NODE_ENV === "development") {
+      console.log(
+        `[API] ✅ ${response.config.method?.toUpperCase()} ${response.config.url} - ${response.status}`,
+      );
     }
     return response;
   },
   (error) => {
-    const config = error.config as (typeof error.config & { __retryCount?: number });
-    const method = config?.method?.toUpperCase() || 'GET';
-    const isNetworkError = error.message === 'Network Error' || !error.response;
-    const shouldRetry = isNetworkError && method === 'GET';
+    const config = error.config as typeof error.config & {
+      __retryCount?: number;
+    };
+    const method = config?.method?.toUpperCase() || "GET";
+    const isNetworkError = error.message === "Network Error" || !error.response;
+    const shouldRetry = isNetworkError && method === "GET";
 
     if (config && shouldRetry) {
       config.__retryCount = config.__retryCount || 0;
       if (config.__retryCount < 1) {
         config.__retryCount += 1;
-        return new Promise((resolve) => setTimeout(resolve, 800)).then(() => api.request(config));
+        return new Promise((resolve) => setTimeout(resolve, 800)).then(() =>
+          api.request(config),
+        );
       }
     }
 
-    const url = error.config?.url || 'unknown';
-    const baseUrl = api.defaults.baseURL?.replace('/api', '') || 'http://localhost:9002';
+    const url = error.config?.url || "unknown";
+    const baseUrl =
+      api.defaults.baseURL?.replace("/api", "") || "http://localhost:9002";
     const fullUrl = `${api.defaults.baseURL}${url}`;
-    
+
     // Handle aborted requests (timeout or cancellation)
-    if (error.code === 'ECONNABORTED' || error.name === 'AbortError' || error.message === 'canceled') {
+    if (
+      error.code === "ECONNABORTED" ||
+      error.name === "AbortError" ||
+      error.message === "canceled"
+    ) {
       console.error(`[API] ⏱️ Request aborted/timeout: ${method} ${fullUrl}`);
-      return Promise.reject(new Error(`Request timeout: API server at ${baseUrl} is not responding. Please ensure the API server is running.`));
+      return Promise.reject(
+        new Error(
+          `Request timeout: API server at ${baseUrl} is not responding. Please ensure the API server is running.`,
+        ),
+      );
     }
-    
-    if (error.code === 'ECONNABORTED') {
+
+    if (error.code === "ECONNABORTED") {
       console.error(`[API] ⏱️ Request timeout: ${method} ${fullUrl}`);
-      console.error('[API] Base URL:', api.defaults.baseURL);
-      console.error('[API] Full URL:', fullUrl);
-      console.error('[API] ⚠️ This usually means:');
-      console.error('  1. API server is not running');
-      console.error('  2. Database connection is hanging');
-      console.error('  3. Network connectivity issues');
+      console.error("[API] Base URL:", api.defaults.baseURL);
+      console.error("[API] Full URL:", fullUrl);
+      console.error("[API] ⚠️ This usually means:");
+      console.error("  1. API server is not running");
+      console.error("  2. Database connection is hanging");
+      console.error("  3. Network connectivity issues");
       console.error(`[API] 🔍 Please check: ${baseUrl}/api/docs`);
       console.error(`[API] 🔍 Or verify API is running: ${baseUrl}`);
-      console.error('[API] 💡 To start the API server, run: cd apps/api && npm run start:dev');
-      return Promise.reject(new Error(`Request timeout: API server at ${baseUrl} is not responding. Please ensure the API server is running.`));
+      console.error(
+        "[API] 💡 To start the API server, run: cd apps/api && npm run start:dev",
+      );
+      return Promise.reject(
+        new Error(
+          `Request timeout: API server at ${baseUrl} is not responding. Please ensure the API server is running.`,
+        ),
+      );
     }
-    
-    if (error.message === 'Network Error' || !error.response) {
+
+    if (error.message === "Network Error" || !error.response) {
       // Check if it's a connection refused error
-      if (error.code === 'ECONNREFUSED' || error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+      if (
+        error.code === "ECONNREFUSED" ||
+        error.message.includes("Failed to fetch") ||
+        error.message.includes("NetworkError")
+      ) {
         console.error(`[API] 🌐 Connection refused: ${method} ${fullUrl}`);
-        console.error('[API] Base URL:', api.defaults.baseURL);
-        console.error('[API] Full URL:', fullUrl);
-        console.error('[API] ⚠️ The API server is not running or not accessible');
+        console.error("[API] Base URL:", api.defaults.baseURL);
+        console.error("[API] Full URL:", fullUrl);
+        console.error(
+          "[API] ⚠️ The API server is not running or not accessible",
+        );
         console.error(`[API] 🔍 Expected API URL: ${baseUrl}`);
-        console.error('[API] 💡 To start the API server, run: cd apps/api && npm run start:dev');
-        return Promise.reject(new Error(`Cannot connect to API server at ${baseUrl}. Please ensure the API server is running.`));
+        console.error(
+          "[API] 💡 To start the API server, run: cd apps/api && npm run start:dev",
+        );
+        return Promise.reject(
+          new Error(
+            `Cannot connect to API server at ${baseUrl}. Please ensure the API server is running.`,
+          ),
+        );
       }
-      
+
       console.error(`[API] 🌐 Network error: ${method} ${fullUrl}`);
-      console.error('[API] Base URL:', api.defaults.baseURL);
-      console.error('[API] Full URL:', fullUrl);
-      console.error('[API] ⚠️ This can mean: (1) API server is not running, (2) CORS blocking the request – ensure the API allows your app origin (e.g. CORS_ORIGIN_DEV in apps/api .env)');
+      console.error("[API] Base URL:", api.defaults.baseURL);
+      console.error("[API] Full URL:", fullUrl);
+      console.error(
+        "[API] ⚠️ This can mean: (1) API server is not running, (2) CORS blocking the request – ensure the API allows your app origin (e.g. CORS_ORIGIN_DEV in apps/api .env)",
+      );
       console.error(`[API] 🔍 Verify API is running: ${baseUrl}/api/docs`);
-      console.error('[API] 💡 Start API: cd apps/api && npm run start:dev');
-      return Promise.reject(new Error(`Network error: Cannot reach API at ${baseUrl}. Check the API is running and CORS allows your app origin (see console).`));
+      console.error("[API] 💡 Start API: cd apps/api && npm run start:dev");
+      return Promise.reject(
+        new Error(
+          `Network error: Cannot reach API at ${baseUrl}. Check the API is running and CORS allows your app origin (see console).`,
+        ),
+      );
     }
-    
+
     // Handle 401 Unauthorized
     if (error.response?.status === 401) {
-      const url = error.config?.url || 'unknown';
-      const method = error.config?.method?.toUpperCase() || 'GET';
+      const url = error.config?.url || "unknown";
+      const method = error.config?.method?.toUpperCase() || "GET";
       console.warn(`[API] 401 Unauthorized for ${method} ${url}`);
-      
+
       // Only clear auth if it's not an auth endpoint (to avoid clearing during OTP verification)
       // Also don't clear for /users/me if we just logged in (might be a new user setup issue)
       // Don't clear for /auth/otp/verify - OTP errors are expected and shouldn't clear existing auth
-      const isAuthEndpoint = url.includes('/auth/');
-      const isOtpVerifyEndpoint = url.includes('/auth/otp/verify');
-      const isUserMeEndpoint = url.includes('/users/me');
+      const isAuthEndpoint = url.includes("/auth/");
+      const isOtpVerifyEndpoint = url.includes("/auth/otp/verify");
+      const isUserMeEndpoint = url.includes("/users/me");
       const shouldClearAuth = !isAuthEndpoint && !isUserMeEndpoint;
-      
+
       // Special handling for OTP verify endpoint - never clear auth on 401
       // This endpoint returns 401 for expired/wrong OTP, but user might already be logged in
       if (isOtpVerifyEndpoint) {
-        console.warn(`[API] 401 for /auth/otp/verify - OTP expired/wrong, but not clearing existing auth`);
+        console.warn(
+          `[API] 401 for /auth/otp/verify - OTP expired/wrong, but not clearing existing auth`,
+        );
         return Promise.reject(error);
       }
-      
-      if (shouldClearAuth && typeof window !== 'undefined') {
-        const token = localStorage.getItem('authToken');
-        console.warn(`[API] Clearing auth data due to 401. Token was: ${token ? `present (length: ${token.length})` : 'missing'}`);
-        localStorage.removeItem('authToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
+
+      if (shouldClearAuth && typeof window !== "undefined") {
+        const token = localStorage.getItem("authToken");
+        console.warn(
+          `[API] Clearing auth data due to 401. Token was: ${token ? `present (length: ${token.length})` : "missing"}`,
+        );
+        localStorage.removeItem("authToken");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
       } else if (isUserMeEndpoint) {
-        console.warn(`[API] 401 for /users/me - might be new user, keeping token`);
+        console.warn(
+          `[API] 401 for /users/me - might be new user, keeping token`,
+        );
       }
     }
-    
+
     // Log other errors
     if (error.response) {
-      console.error(`[API] ❌ ${method} ${fullUrl} - ${error.response.status}:`, error.response.data);
+      console.error(
+        `[API] ❌ ${method} ${fullUrl} - ${error.response.status}:`,
+        error.response.data,
+      );
     } else {
       console.error(`[API] ❌ ${method} ${fullUrl}:`, error.message);
-      console.error('[API] Error code:', error.code);
-      console.error('[API] Error stack:', error.stack);
+      console.error("[API] Error code:", error.code);
+      console.error("[API] Error stack:", error.stack);
     }
-    
+
     return Promise.reject(error);
-  }
+  },
 );
 
 export async function getListings(
   filters?: ListingFilters,
 ): Promise<PaginatedResponse<ListingResponse>> {
   // Use cached request for deduplication
-  return requestCache.getOrCreatePromise(
-    '/listings',
-    filters,
-    async () => {
-      const response = await api.get('/listings', { params: filters });
-      const data = response.data as PaginatedResponse<ListingResponse> | Record<string, unknown>;
-      return Array.isArray(data?.data)
-        ? (data as PaginatedResponse<ListingResponse>)
-        : { data: [], total: 0, page: 1, limit: 0, totalPages: 0 };
-    }
-  );
+  return requestCache.getOrCreatePromise("/listings", filters, async () => {
+    const response = await api.get("/listings", { params: filters });
+    const data = response.data as
+      | PaginatedResponse<ListingResponse>
+      | Record<string, unknown>;
+    return Array.isArray(data?.data)
+      ? (data as PaginatedResponse<ListingResponse>)
+      : { data: [], total: 0, page: 1, limit: 0, totalPages: 0 };
+  });
 }
 
-export async function getListing(id: string, skipViewCount: boolean = false): Promise<ListingResponse> {
+export async function getListing(
+  id: string,
+  skipViewCount: boolean = false,
+): Promise<ListingResponse> {
   const response = await api.get<ListingResponse>(`/listings/${id}`, {
-    params: skipViewCount ? { skipViewCount: 'true' } : undefined,
+    params: skipViewCount ? { skipViewCount: "true" } : undefined,
   });
   if (response.status === 404 || !response.data?.id) {
-    const err = new Error('Listing not found') as Error & { response?: { status: number } };
+    const err = new Error("Listing not found") as Error & {
+      response?: { status: number };
+    };
     err.response = { status: response.status };
     throw err;
   }
   return response.data;
 }
 
-export async function createListing(dto: CreateListingDto): Promise<ListingResponse> {
+export async function createListing(
+  dto: CreateListingDto,
+): Promise<ListingResponse> {
   // Verify token is available before making request
-  if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('authToken');
-    if (!token || token === 'undefined' || token === 'null' || token.trim() === '') {
-      console.error('[createListing] No valid token found in localStorage');
-      const error: any = new Error('Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.');
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("authToken");
+    if (
+      !token ||
+      token === "undefined" ||
+      token === "null" ||
+      token.trim() === ""
+    ) {
+      console.error("[createListing] No valid token found in localStorage");
+      const error: any = new Error(
+        "Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.",
+      );
       error.response = {
-        data: { message: 'Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.', messageAz: 'Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.' },
+        data: {
+          message:
+            "Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.",
+          messageAz:
+            "Autentifikasiya tokeni tapılmadı. Zəhmət olmasa yenidən giriş edin.",
+        },
         status: 401,
-        statusText: 'Unauthorized',
+        statusText: "Unauthorized",
       };
       throw error;
     }
-    console.log('[createListing] Token found, making authenticated request');
+    console.log("[createListing] Token found, making authenticated request");
   }
-  
-  const response = await api.post('/listings', dto);
-  
+
+  const response = await api.post("/listings", dto);
+
   // Check if the response is an error (4xx or 5xx)
   // Since validateStatus allows < 500, we need to manually check for error statuses
   if (response.status >= 400) {
     // Create an error object that matches axios error structure
-    const error: any = new Error(response.data?.message || 'Failed to create listing');
+    const error: any = new Error(
+      response.data?.message || "Failed to create listing",
+    );
     error.response = {
       data: response.data,
       status: response.status,
@@ -262,7 +348,7 @@ export async function createListing(dto: CreateListingDto): Promise<ListingRespo
     };
     throw error;
   }
-  
+
   const listing = response.data;
 
   // Note: Listings are created with final status (PENDING/PUBLISHED/REJECTED) based on validation and user tier
@@ -275,7 +361,13 @@ export async function createListing(dto: CreateListingDto): Promise<ListingRespo
 // Listing Payment API functions (bina.az model)
 export interface ListingPaymentCheck {
   requiresPayment: boolean;
-  reason: 'free_listing' | 'agency_package' | 'individual_agent_package' | 'trial' | 'payment_required' | 'blocked';
+  reason:
+    | "free_listing"
+    | "agency_package"
+    | "individual_agent_package"
+    | "trial"
+    | "payment_required"
+    | "blocked";
   price?: number;
   canPayFromBalance?: boolean;
   currentBalance?: number;
@@ -291,11 +383,15 @@ export interface ListingPaymentCheck {
 }
 
 /** Event dispatched after listing creation to refresh balance/quota displays */
-export const REFRESH_BALANCE_EVENT = 'refreshBalance';
+export const REFRESH_BALANCE_EVENT = "refreshBalance";
 
 export interface ListingPaymentResult {
   success: boolean;
-  paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'direct_payment';
+  paymentMethod:
+    | "free"
+    | "personal_balance"
+    | "agency_package"
+    | "direct_payment";
   amountPaid?: number;
   transactionId?: string;
 }
@@ -317,39 +413,53 @@ export interface ListingPricing {
 }
 
 export async function checkListingPaymentStatus(): Promise<ListingPaymentCheck> {
-  const response = await api.get<ListingPaymentCheck>('/listings/my/listing-payment-status', {
-    params: { _t: Date.now() }, // Cache-bust to ensure fresh data after listing creation
-  });
+  const response = await api.get<ListingPaymentCheck>(
+    "/listings/my/listing-payment-status",
+    {
+      params: { _t: Date.now() }, // Cache-bust to ensure fresh data after listing creation
+    },
+  );
   if (response.status >= 400) {
-    throw new Error((response.data as any)?.message || 'Failed to check payment status');
+    throw new Error(
+      (response.data as any)?.message || "Failed to check payment status",
+    );
   }
   return response.data;
 }
 
 export async function getListingPaymentStats(): Promise<ListingPaymentStats> {
-  const response = await api.get<ListingPaymentStats>('/listings/my/listing-payment-stats');
+  const response = await api.get<ListingPaymentStats>(
+    "/listings/my/listing-payment-stats",
+  );
   if (response.status >= 400) {
-    throw new Error((response.data as any)?.message || 'Failed to get payment stats');
+    throw new Error(
+      (response.data as any)?.message || "Failed to get payment stats",
+    );
   }
   return response.data;
 }
 
 export async function getListingPricing(): Promise<ListingPricing> {
-  const response = await api.get<ListingPricing>('/listings/listing-pricing');
+  const response = await api.get<ListingPricing>("/listings/listing-pricing");
   if (response.status >= 400) {
-    throw new Error((response.data as any)?.message || 'Failed to get pricing');
+    throw new Error((response.data as any)?.message || "Failed to get pricing");
   }
   return response.data;
 }
 
 export async function processListingPayment(
-  paymentMethod: 'free' | 'personal_balance' | 'agency_package',
+  paymentMethod: "free" | "personal_balance" | "agency_package",
 ): Promise<ListingPaymentResult> {
-  const response = await api.post<ListingPaymentResult>('/listings/my/process-listing-payment', {
-    paymentMethod,
-  });
+  const response = await api.post<ListingPaymentResult>(
+    "/listings/my/process-listing-payment",
+    {
+      paymentMethod,
+    },
+  );
   if (response.status >= 400) {
-    const error: any = new Error((response.data as any)?.message || 'Payment processing failed');
+    const error: any = new Error(
+      (response.data as any)?.message || "Payment processing failed",
+    );
     error.response = response;
     throw error;
   }
@@ -382,14 +492,10 @@ export interface Township {
 }
 
 export async function getAllCities(): Promise<City[]> {
-  return requestCache.getOrCreatePromise(
-    '/locations/cities',
-    {},
-    async () => {
-      const response = await api.get('/locations/cities');
-      return response.data;
-    }
-  );
+  return requestCache.getOrCreatePromise("/locations/cities", {}, async () => {
+    const response = await api.get("/locations/cities");
+    return response.data;
+  });
 }
 
 export async function getDistrictsByCity(cityId: string): Promise<District[]> {
@@ -399,18 +505,22 @@ export async function getDistrictsByCity(cityId: string): Promise<District[]> {
     async () => {
       const response = await api.get(`/locations/cities/${cityId}/districts`);
       return response.data;
-    }
+    },
   );
 }
 
-export async function getTownshipsByDistrict(districtId: string): Promise<Township[]> {
+export async function getTownshipsByDistrict(
+  districtId: string,
+): Promise<Township[]> {
   return requestCache.getOrCreatePromise(
     `/locations/districts/${districtId}/townships`,
     {},
     async () => {
-      const response = await api.get(`/locations/districts/${districtId}/townships`);
+      const response = await api.get(
+        `/locations/districts/${districtId}/townships`,
+      );
       return response.data;
-    }
+    },
   );
 }
 
@@ -421,7 +531,7 @@ export async function getTownshipsByCity(cityId: string): Promise<Township[]> {
     async () => {
       const response = await api.get(`/locations/cities/${cityId}/townships`);
       return response.data;
-    }
+    },
   );
 }
 
@@ -441,47 +551,51 @@ export interface Landmark {
 
 export async function getAllMetroStations(): Promise<MetroStation[]> {
   return requestCache.getOrCreatePromise(
-    '/locations/metro-stations',
+    "/locations/metro-stations",
     {},
     async () => {
-      const response = await api.get('/locations/metro-stations');
+      const response = await api.get("/locations/metro-stations");
       return response.data;
-    }
+    },
   );
 }
 
 export async function getAllLandmarks(): Promise<Landmark[]> {
   return requestCache.getOrCreatePromise(
-    '/locations/landmarks',
+    "/locations/landmarks",
     {},
     async () => {
-      const response = await api.get('/locations/landmarks');
+      const response = await api.get("/locations/landmarks");
       return response.data;
-    }
+    },
   );
 }
 
-export async function cityHasDistrictsOrTownships(cityId: string): Promise<boolean> {
+export async function cityHasDistrictsOrTownships(
+  cityId: string,
+): Promise<boolean> {
   const response = await api.get(`/locations/cities/${cityId}/has-locations`);
   return response.data.hasLocations;
 }
 
 // Auth functions
-export async function requestOtp(mobileNumber: string): Promise<{ message: string; otp?: string }> {
-  const response = await api.post('/auth/otp/request', { mobileNumber });
+export async function requestOtp(
+  mobileNumber: string,
+): Promise<{ message: string; otp?: string }> {
+  const response = await api.post("/auth/otp/request", { mobileNumber });
   return response.data;
 }
 
 export async function verifyOtp(
   mobileNumber: string,
   code: string,
-  userType?: 'owner' | 'agent',
+  userType?: "owner" | "agent",
   firstName?: string,
   lastName?: string,
   email?: string,
 ): Promise<AuthResponse> {
   try {
-    const response = await api.post('/auth/otp/verify', {
+    const response = await api.post("/auth/otp/verify", {
       mobileNumber,
       code,
       userType,
@@ -493,73 +607,82 @@ export async function verifyOtp(
 
     // Only store tokens if we have valid data
     if (authData.accessToken && authData.user) {
-      if (typeof window !== 'undefined') {
+      if (typeof window !== "undefined") {
         // Validate token before saving
-        if (authData.accessToken && authData.accessToken !== 'undefined' && authData.accessToken !== 'null') {
-          localStorage.setItem('authToken', authData.accessToken);
-          localStorage.setItem('refreshToken', authData.refreshToken || '');
-          localStorage.setItem('user', JSON.stringify(authData.user));
-          
+        if (
+          authData.accessToken &&
+          authData.accessToken !== "undefined" &&
+          authData.accessToken !== "null"
+        ) {
+          localStorage.setItem("authToken", authData.accessToken);
+          localStorage.setItem("refreshToken", authData.refreshToken || "");
+          localStorage.setItem("user", JSON.stringify(authData.user));
+
           // Verify it was saved correctly
-          const savedToken = localStorage.getItem('authToken');
+          const savedToken = localStorage.getItem("authToken");
           if (!savedToken || savedToken !== authData.accessToken) {
-            console.error('[verifyOtp] Failed to save token to localStorage');
-            throw new Error('Failed to save authentication token');
+            console.error("[verifyOtp] Failed to save token to localStorage");
+            throw new Error("Failed to save authentication token");
           }
-          console.log('[verifyOtp] Token saved successfully');
-          
+          console.log("[verifyOtp] Token saved successfully");
+
           // Dispatch custom event to notify components (like Header) of auth state change
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event('authStateChanged'));
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("authStateChanged"));
           }
         } else {
-          console.error('[verifyOtp] Invalid token received from server');
-          throw new Error('Invalid authentication token received');
+          console.error("[verifyOtp] Invalid token received from server");
+          throw new Error("Invalid authentication token received");
         }
       }
     } else {
       // Invalid response - clear any existing auth data
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('authToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("authToken");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
       }
-      throw new Error('Invalid authentication response: missing token or user data');
+      throw new Error(
+        "Invalid authentication response: missing token or user data",
+      );
     }
 
     return authData;
   } catch (error: any) {
     // On error, clear any partial/invalid localStorage data
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('authToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("authToken");
+      localStorage.removeItem("refreshToken");
+      localStorage.removeItem("user");
     }
     throw error;
   }
 }
 
 export function logout(): void {
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("refreshToken");
+    localStorage.removeItem("user");
+
     // Dispatch custom event to notify components (like Header) of auth state change
-    window.dispatchEvent(new Event('authStateChanged'));
+    window.dispatchEvent(new Event("authStateChanged"));
   }
 }
 
 export function isLoggedIn(): boolean {
-  if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('authToken');
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("authToken");
     // Check if token exists and is not 'undefined' string
-    if (!token || token === 'undefined' || token === 'null') {
+    if (!token || token === "undefined" || token === "null") {
       // Clean up invalid localStorage entries
-      if (localStorage.getItem('user') || localStorage.getItem('refreshToken')) {
-        localStorage.removeItem('authToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
+      if (
+        localStorage.getItem("user") ||
+        localStorage.getItem("refreshToken")
+      ) {
+        localStorage.removeItem("authToken");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
       }
       return false;
     }
@@ -569,8 +692,8 @@ export function isLoggedIn(): boolean {
 }
 
 export function getCurrentUser() {
-  if (typeof window !== 'undefined') {
-    const userStr = localStorage.getItem('user');
+  if (typeof window !== "undefined") {
+    const userStr = localStorage.getItem("user");
     if (userStr) {
       try {
         return JSON.parse(userStr);
@@ -582,31 +705,51 @@ export function getCurrentUser() {
   return null;
 }
 
-export async function getMyListings(filters?: { page?: number; limit?: number; status?: string }): Promise<PaginatedResponse<ListingResponse>> {
-  const response = await api.get('/listings/my/listings', { params: filters });
+export async function getMyListings(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+}): Promise<PaginatedResponse<ListingResponse>> {
+  const response = await api.get("/listings/my/listings", { params: filters });
   return response.data;
 }
 
 /** Pay for a PAYMENT_PENDING listing (deduct balance and publish). */
-export async function payForListing(listingId: string): Promise<ListingResponse> {
+export async function payForListing(
+  listingId: string,
+): Promise<ListingResponse> {
   const response = await api.post(`/listings/${listingId}/pay`);
   if (response.status >= 400) {
-    const message = response.data?.messageAz || response.data?.message || 'Ödəniş həyata keçirilə bilmədi';
+    const message =
+      response.data?.messageAz ||
+      response.data?.message ||
+      "Ödəniş həyata keçirilə bilmədi";
     throw new Error(message);
   }
   return response.data;
 }
 
 // Media upload functions
-export async function generateUploadUrl(listingId: string, type: MediaType, mimeType: string): Promise<MediaUploadResponse> {
-  const response = await api.post('/media/upload-url', { listingId, type, mimeType });
+export async function generateUploadUrl(
+  listingId: string,
+  type: MediaType,
+  mimeType: string,
+): Promise<MediaUploadResponse> {
+  const response = await api.post("/media/upload-url", {
+    listingId,
+    type,
+    mimeType,
+  });
   return response.data;
 }
 
-export async function uploadFileToS3(uploadUrl: string, file: File): Promise<void> {
+export async function uploadFileToS3(
+  uploadUrl: string,
+  file: File,
+): Promise<void> {
   await axios.put(uploadUrl, file, {
     headers: {
-      'Content-Type': file.type,
+      "Content-Type": file.type,
     },
   });
 }
@@ -621,29 +764,37 @@ export async function uploadImageViaApi(
   isPrimary: boolean,
 ): Promise<{ mediaId: string }> {
   const formData = new FormData();
-  formData.append('file', file);
-  formData.append('listingId', listingId);
-  formData.append('isPrimary', String(isPrimary));
+  formData.append("file", file);
+  formData.append("listingId", listingId);
+  formData.append("isPrimary", String(isPrimary));
 
-  const response = await api.post('/media/upload', formData, {
+  const response = await api.post("/media/upload", formData, {
     timeout: 60000,
   });
 
   if (response.status >= 400) {
-    const msg = (response.data as any)?.messageAz || (response.data as any)?.message || 'Upload failed';
+    const msg =
+      (response.data as any)?.messageAz ||
+      (response.data as any)?.message ||
+      "Upload failed";
     throw new Error(msg);
   }
   return response.data;
 }
 
-export async function completeMediaUpload(dto: CompleteMediaUploadDto): Promise<void> {
-  console.log('[Frontend] Calling completeMediaUpload:', dto);
+export async function completeMediaUpload(
+  dto: CompleteMediaUploadDto,
+): Promise<void> {
+  console.log("[Frontend] Calling completeMediaUpload:", dto);
   try {
-    const response = await api.post('/media/complete', dto);
-    console.log('[Frontend] completeMediaUpload succeeded:', response.data);
+    const response = await api.post("/media/complete", dto);
+    console.log("[Frontend] completeMediaUpload succeeded:", response.data);
     return response.data;
   } catch (error: any) {
-    console.error('[Frontend] completeMediaUpload failed:', error?.response?.data || error);
+    console.error(
+      "[Frontend] completeMediaUpload failed:",
+      error?.response?.data || error,
+    );
     throw error;
   }
 }
@@ -686,7 +837,7 @@ export interface VideoEditsPayload {
   crop?: { x: number; y: number; width: number; height: number };
   overlayElements?: {
     id: string;
-    type: 'text' | 'drawing' | 'icon' | 'emoji';
+    type: "text" | "drawing" | "icon" | "emoji";
     x: number;
     y: number;
     text?: string;
@@ -729,9 +880,9 @@ export async function createTusUpload(
     `filename ${base64EncodeUtf8(file.name)}`,
   ];
 
-  const metadataHeader = metadataItems.join(',');
+  const metadataHeader = metadataItems.join(",");
 
-  console.log('[TUS] Creating upload:', {
+  console.log("[TUS] Creating upload:", {
     listingId,
     mediaType,
     mimeType: file.type,
@@ -742,30 +893,43 @@ export async function createTusUpload(
 
   // Send videoEdits in the POST body (not header) to avoid 431 header-too-large errors
   const response = await api.post(
-    '/media/tus',
+    "/media/tus",
     videoEdits ? { videoEdits } : undefined,
     {
       headers: {
-        'Content-Type': 'application/json',
-        'Tus-Resumable': '1.0.0',
-        'Upload-Length': file.size.toString(),
-        'Upload-Metadata': metadataHeader,
+        "Content-Type": "application/json",
+        "Tus-Resumable": "1.0.0",
+        "Upload-Length": file.size.toString(),
+        "Upload-Metadata": metadataHeader,
       },
     },
   );
 
   if (response.status !== 201) {
-    const errMsg = (response.data as any)?.error || response.statusText || 'TUS create failed';
+    const errMsg =
+      (response.data as any)?.error ||
+      response.statusText ||
+      "TUS create failed";
     throw new Error(errMsg);
   }
 
-  const data = response.data as { uploadId?: string; uploadUrl?: string; mediaId?: string };
-  const uploadId = data?.uploadId ?? (data?.uploadUrl ? data.uploadUrl.split('/').pop() : null);
-  if (!uploadId || uploadId === 'undefined') {
-    throw new Error('TUS create did not return uploadId');
+  const data = response.data as {
+    uploadId?: string;
+    uploadUrl?: string;
+    mediaId?: string;
+  };
+  const uploadId =
+    data?.uploadId ??
+    (data?.uploadUrl ? data.uploadUrl.split("/").pop() : null);
+  if (!uploadId || uploadId === "undefined") {
+    throw new Error("TUS create did not return uploadId");
   }
 
-  return { uploadId, uploadUrl: data.uploadUrl || `/api/v1/media/tus/${uploadId}`, mediaId: data.mediaId || uploadId };
+  return {
+    uploadId,
+    uploadUrl: data.uploadUrl || `/api/v1/media/tus/${uploadId}`,
+    mediaId: data.mediaId || uploadId,
+  };
 }
 
 /**
@@ -782,10 +946,15 @@ export async function uploadVideoWithTus(
   const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB chunks
 
   // Create upload with video edits
-  const result = await createTusUpload(listingId, file, MediaType.VIDEO, videoEdits);
+  const result = await createTusUpload(
+    listingId,
+    file,
+    MediaType.VIDEO,
+    videoEdits,
+  );
   const { uploadId, mediaId } = result;
   if (!uploadId) {
-    throw new Error('TUS create failed: no uploadId returned');
+    throw new Error("TUS create failed: no uploadId returned");
   }
   console.log(`[TUS] Created upload: ${uploadId}, mediaId: ${mediaId}`);
 
@@ -793,31 +962,36 @@ export async function uploadVideoWithTus(
 
   while (offset < file.size) {
     if (signal?.aborted) {
-      throw new Error('Upload cancelled');
+      throw new Error("Upload cancelled");
     }
 
     const chunk = file.slice(offset, offset + CHUNK_SIZE);
     const chunkBuffer = await chunk.arrayBuffer();
 
-    const response = await fetch(`${api.defaults.baseURL}/media/tus/${uploadId}`, {
-      method: 'PATCH',
-      headers: {
-        'Authorization': `Bearer ${localStorage.getItem('authToken')}`,
-        'Tus-Resumable': '1.0.0',
-        'Upload-Offset': offset.toString(),
-        'Content-Type': 'application/offset+octet-stream',
+    const response = await fetch(
+      `${api.defaults.baseURL}/media/tus/${uploadId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+          "Tus-Resumable": "1.0.0",
+          "Upload-Offset": offset.toString(),
+          "Content-Type": "application/offset+octet-stream",
+        },
+        body: chunkBuffer,
+        signal,
       },
-      body: chunkBuffer,
-      signal,
-    });
+    );
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.error || 'Upload failed');
+      throw new Error(error.error || "Upload failed");
     }
 
-    const newOffset = response.headers.get('Upload-Offset');
-    offset = newOffset ? parseInt(newOffset, 10) : offset + chunkBuffer.byteLength;
+    const newOffset = response.headers.get("Upload-Offset");
+    offset = newOffset
+      ? parseInt(newOffset, 10)
+      : offset + chunkBuffer.byteLength;
 
     onProgress?.({
       bytesUploaded: offset,
@@ -838,15 +1012,25 @@ export async function uploadVideoWithTus(
 export async function getBackgroundMusicOptions(
   count = 6,
   category?: string,
-): Promise<{ tracks: { id: string; url: string; name: string; durationSeconds: number | null; category: string }[] }> {
+): Promise<{
+  tracks: {
+    id: string;
+    url: string;
+    name: string;
+    durationSeconds: number | null;
+    category: string;
+  }[];
+}> {
   const params: any = { count };
   if (category) params.category = category;
-  const response = await api.get('/media/background-music/options', { params });
+  const response = await api.get("/media/background-music/options", { params });
   return response.data;
 }
 
-export async function getBackgroundMusicCategories(): Promise<{ categories: { category: string; count: number }[] }> {
-  const response = await api.get('/media/background-music/categories');
+export async function getBackgroundMusicCategories(): Promise<{
+  categories: { category: string; count: number }[];
+}> {
+  const response = await api.get("/media/background-music/categories");
   return response.data;
 }
 
@@ -856,7 +1040,7 @@ export async function getBackgroundMusicCategories(): Promise<{ categories: { ca
 export async function cancelTusUpload(uploadId: string): Promise<void> {
   await api.delete(`/media/tus/${uploadId}`, {
     headers: {
-      'Tus-Resumable': '1.0.0',
+      "Tus-Resumable": "1.0.0",
     },
   });
 }
@@ -867,7 +1051,7 @@ export async function updateProfile(profileData: {
   lastName?: string;
   email?: string;
 }): Promise<any> {
-  const response = await api.put('/users/me/profile', profileData);
+  const response = await api.put("/users/me/profile", profileData);
   return response.data;
 }
 
@@ -884,11 +1068,13 @@ export interface ListingNotification {
   sortDate?: number; // Timestamp for sorting notifications
 }
 
-export async function getListingNotifications(): Promise<ListingNotification[]> {
+export async function getListingNotifications(): Promise<
+  ListingNotification[]
+> {
   // Get user's listings that were recently approved or rejected
   // Increase limit and don't filter by status to get all listings
-  const response = await api.get('/listings/my/listings', {
-    params: { page: 1, limit: 100 } // API max is 100, use that to get all recent listings
+  const response = await api.get("/listings/my/listings", {
+    params: { page: 1, limit: 100 }, // API max is 100, use that to get all recent listings
   });
   const listings = response.data.data || [];
 
@@ -903,12 +1089,14 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
 
   for (const listing of listings) {
     const status = listing.status;
-    
-    if (status === 'rejected') {
+
+    if (status === "rejected") {
       // Include rejected listings from the last 30 days (sync or async rejections)
       const createdAt = new Date(listing.createdAt);
-      const updatedAt = listing.updatedAt ? new Date(listing.updatedAt) : createdAt;
-      
+      const updatedAt = listing.updatedAt
+        ? new Date(listing.updatedAt)
+        : createdAt;
+
       if (createdAt > thirtyDaysAgo || updatedAt > thirtyDaysAgo) {
         rejectedListings.push({
           id: listing.id,
@@ -916,15 +1104,16 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
           title: listing.title,
           status: listing.status,
           publishedAt: listing.publishedAt,
-          rejectionReason: listing.rejectionReason || listing.rejection_reason || null,
+          rejectionReason:
+            listing.rejectionReason || listing.rejection_reason || null,
           updatedAt: listing.updatedAt || listing.createdAt,
           createdAt: listing.createdAt,
-          sortDate: listing.updatedAt 
+          sortDate: listing.updatedAt
             ? new Date(listing.updatedAt).getTime()
             : new Date(listing.createdAt).getTime(),
         });
       }
-    } else if (status === 'approved' || status === 'published') {
+    } else if (status === "approved" || status === "published") {
       // Include ALL published/approved listings
       approvedListings.push({
         id: listing.id,
@@ -933,29 +1122,30 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
         status: listing.status,
         publishedAt: listing.publishedAt,
         rejectionReason: null,
-        updatedAt: listing.publishedAt || listing.updatedAt || listing.createdAt,
+        updatedAt:
+          listing.publishedAt || listing.updatedAt || listing.createdAt,
         createdAt: listing.createdAt,
-        sortDate: listing.publishedAt 
+        sortDate: listing.publishedAt
           ? new Date(listing.publishedAt).getTime()
-          : listing.updatedAt 
+          : listing.updatedAt
             ? new Date(listing.updatedAt).getTime()
             : new Date(listing.createdAt).getTime(),
       });
-    } else if (status === 'payment_pending') {
+    } else if (status === "payment_pending") {
       // Approved but awaiting payment - show in notifications with link to cabinet Ödəniş gözləyir
       const updatedAt = listing.updatedAt || listing.createdAt;
       pendingListings.push({
         id: listing.id,
         listingId: listing.id,
         title: listing.title,
-        status: 'payment_pending',
+        status: "payment_pending",
         publishedAt: null,
         rejectionReason: null,
         updatedAt,
         createdAt: listing.createdAt,
         sortDate: new Date(updatedAt).getTime(),
       });
-    } else if (status === 'pending') {
+    } else if (status === "pending") {
       // Include pending listings from the last 30 days
       const createdAt = new Date(listing.createdAt);
       if (createdAt > thirtyDaysAgo) {
@@ -975,7 +1165,11 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
   }
 
   // Combine all notifications (payment_pending is in pendingListings with status 'payment_pending')
-  const allNotifications = [...rejectedListings, ...approvedListings, ...pendingListings];
+  const allNotifications = [
+    ...rejectedListings,
+    ...approvedListings,
+    ...pendingListings,
+  ];
 
   // Sort by most recent first, regardless of status
   // The last action (success or error) should always appear at the top
@@ -986,17 +1180,19 @@ export async function getListingNotifications(): Promise<ListingNotification[]> 
   });
 }
 
-export function getUnreadNotificationsCount(notifications: ListingNotification[]): number {
+export function getUnreadNotificationsCount(
+  notifications: ListingNotification[],
+): number {
   // Check localStorage for last viewed timestamp
-  if (typeof window === 'undefined') return 0;
+  if (typeof window === "undefined") return 0;
 
-  const lastViewed = localStorage.getItem('notificationsLastViewed');
+  const lastViewed = localStorage.getItem("notificationsLastViewed");
   const lastViewedTime = lastViewed ? new Date(lastViewed) : new Date(0);
 
   // Count notifications that were created/updated after last viewed
   // Use updatedAt for comparison, but also check createdAt for very recent listings
   // This ensures newly created and immediately published listings are counted as unread
-  return notifications.filter(n => {
+  return notifications.filter((n) => {
     const updatedAt = new Date(n.updatedAt);
     const createdAt = new Date(n.createdAt);
     // Consider unread if either updatedAt or createdAt is after lastViewedTime
@@ -1005,30 +1201,32 @@ export function getUnreadNotificationsCount(notifications: ListingNotification[]
 }
 
 export function markNotificationsAsViewed(): void {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('notificationsLastViewed', new Date().toISOString());
+  if (typeof window !== "undefined") {
+    localStorage.setItem("notificationsLastViewed", new Date().toISOString());
   }
 }
 
 // Join request functions for agents
 export async function getMyJoinRequests(): Promise<any[]> {
-  console.log('[API] getMyJoinRequests called');
-  console.log('[API] Auth token exists:', !!localStorage.getItem('authToken'));
-  
+  console.log("[API] getMyJoinRequests called");
+  console.log("[API] Auth token exists:", !!localStorage.getItem("authToken"));
+
   try {
-    const response = await api.get('/users/me/join-requests');
-    console.log('[API] ✅ Response status:', response.status);
-    console.log('[API] ✅ Response data:', response.data);
+    const response = await api.get("/users/me/join-requests");
+    console.log("[API] ✅ Response status:", response.status);
+    console.log("[API] ✅ Response data:", response.data);
     return response.data;
   } catch (error: any) {
-    console.error('[API] ❌ Error in getMyJoinRequests:', error);
-    console.error('[API] Error response:', error.response);
+    console.error("[API] ❌ Error in getMyJoinRequests:", error);
+    console.error("[API] Error response:", error.response);
     throw error;
   }
 }
 
 export async function approveJoinRequest(requestId: string): Promise<any> {
-  const response = await api.post(`/users/me/join-requests/${requestId}/approve`);
+  const response = await api.post(
+    `/users/me/join-requests/${requestId}/approve`,
+  );
   return response.data;
 }
 
@@ -1037,13 +1235,13 @@ export async function rejectJoinRequest(requestId: string): Promise<void> {
 }
 
 export async function getMyAgency(): Promise<any | null> {
-  const response = await api.get('/users/me/agency');
+  const response = await api.get("/users/me/agency");
   return response.data;
 }
 
 export async function getMyComplex(): Promise<any | null> {
   try {
-    const response = await api.get('/business/my-complex');
+    const response = await api.get("/business/my-complex");
     return response.data;
   } catch (error: any) {
     if (error.response?.status === 404) {
@@ -1056,53 +1254,63 @@ export async function getMyComplex(): Promise<any | null> {
 // Get current user data from backend (to refresh localStorage)
 export async function getCurrentUserFromApi(): Promise<any> {
   // Verify token exists before making request
-  if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('authToken');
-    if (!token || token === 'undefined' || token === 'null') {
-      console.warn('[getCurrentUserFromApi] No token available, skipping API call');
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("authToken");
+    if (!token || token === "undefined" || token === "null") {
+      console.warn(
+        "[getCurrentUserFromApi] No token available, skipping API call",
+      );
       return null;
     }
   }
-  
+
   try {
-    const response = await api.get('/users/me');
+    const response = await api.get("/users/me");
     const userData = response.data;
-    
+
     // Verify token is still there after API call (in case interceptor cleared it)
-    if (typeof window !== 'undefined') {
-      const tokenAfterCall = localStorage.getItem('authToken');
-      if (!tokenAfterCall || tokenAfterCall === 'undefined' || tokenAfterCall === 'null') {
-        console.error('[getCurrentUserFromApi] Token was cleared during API call! This should not happen.');
+    if (typeof window !== "undefined") {
+      const tokenAfterCall = localStorage.getItem("authToken");
+      if (
+        !tokenAfterCall ||
+        tokenAfterCall === "undefined" ||
+        tokenAfterCall === "null"
+      ) {
+        console.error(
+          "[getCurrentUserFromApi] Token was cleared during API call! This should not happen.",
+        );
         // Don't update user if token was lost
         return null;
       }
     }
-    
+
     // Update localStorage with fresh data
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
       const currentUser = getCurrentUser();
       const updatedUser = {
         ...currentUser,
         ...userData,
-        userType: userData.userType || 'owner', // Ensure userType is set
+        userType: userData.userType || "owner", // Ensure userType is set
       };
-      localStorage.setItem('user', JSON.stringify(updatedUser));
-      
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+
       // Dispatch custom event to notify components (like Header) of auth state change
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event('authStateChanged'));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("authStateChanged"));
       }
     }
-    
+
     return userData;
   } catch (error: any) {
     // If we get 401, check if token is still there
     if (error.response?.status === 401) {
-      console.warn('[getCurrentUserFromApi] Got 401, but this might be expected for new users');
+      console.warn(
+        "[getCurrentUserFromApi] Got 401, but this might be expected for new users",
+      );
       // Don't clear token here - let the caller handle it
       // The response interceptor will handle clearing if needed
     }
-    console.error('[getCurrentUserFromApi] Error fetching user:', error);
+    console.error("[getCurrentUserFromApi] Error fetching user:", error);
     throw error;
   }
 }
@@ -1112,8 +1320,13 @@ export async function getAgency(agencyId: string): Promise<any> {
   return response.data;
 }
 
-export async function getAgencyListings(agencyId: string, filters?: ListingFilters): Promise<PaginatedResponse<ListingResponse>> {
-  const response = await api.get(`/agencies/${agencyId}/listings`, { params: filters });
+export async function getAgencyListings(
+  agencyId: string,
+  filters?: ListingFilters,
+): Promise<PaginatedResponse<ListingResponse>> {
+  const response = await api.get(`/agencies/${agencyId}/listings`, {
+    params: filters,
+  });
   return response.data;
 }
 
@@ -1128,9 +1341,9 @@ export interface PromotionPricing {
 }
 
 export interface PromotionType {
-  HIGHLIGHT: 'HIGHLIGHT';
-  FEATURED: 'FEATURED';
-  TOP_PLACEMENT: 'TOP_PLACEMENT';
+  HIGHLIGHT: "HIGHLIGHT";
+  FEATURED: "FEATURED";
+  TOP_PLACEMENT: "TOP_PLACEMENT";
 }
 
 export interface Promotion {
@@ -1170,8 +1383,10 @@ export interface PaymentIntentResponse {
 }
 
 // Get promotion pricing
-export async function getPromotionPricing(): Promise<Record<string, PromotionPricing>> {
-  const response = await api.get('/listings/promotions/pricing');
+export async function getPromotionPricing(): Promise<
+  Record<string, PromotionPricing>
+> {
+  const response = await api.get("/listings/promotions/pricing");
   return response.data;
 }
 
@@ -1180,36 +1395,49 @@ export async function createPromotionPayment(
   listingId: string,
   promotionType: string,
   options?: {
-    paymentMethod?: 'bank_card' | 'portmanat' | 'personal_balance';
+    paymentMethod?: "bank_card" | "portmanat" | "personal_balance";
   },
-): Promise<PaymentIntentResponse & { paidWithServiceBalance?: boolean; paidWithPersonalBalance?: boolean; promotion?: any }> {
+): Promise<
+  PaymentIntentResponse & {
+    paidWithServiceBalance?: boolean;
+    paidWithPersonalBalance?: boolean;
+    promotion?: any;
+  }
+> {
   const normalizedType =
-    promotionType === 'HIGHLIGHT'
-      ? 'highlight'
-      : promotionType === 'FEATURED'
-        ? 'featured'
-        : promotionType === 'TOP_PLACEMENT'
-          ? 'top_placement'
+    promotionType === "HIGHLIGHT"
+      ? "highlight"
+      : promotionType === "FEATURED"
+        ? "featured"
+        : promotionType === "TOP_PLACEMENT"
+          ? "top_placement"
           : promotionType;
   const response = await api.post(`/listings/${listingId}/promote`, {
     type: normalizedType,
     paymentMethod: options?.paymentMethod,
   });
   if (response.status >= 400) {
-    const message = response.data?.messageAz || response.data?.message || 'Promosyon üçün ödəniş mümkün olmadı';
+    const message =
+      response.data?.messageAz ||
+      response.data?.message ||
+      "Promosyon üçün ödəniş mümkün olmadı";
     throw new Error(message);
   }
   return response.data;
 }
 
 // Get user's transaction history
-export async function getMyTransactions(signal?: AbortSignal): Promise<Transaction[]> {
-  const response = await api.get('/listings/my/transactions', { signal });
+export async function getMyTransactions(
+  signal?: AbortSignal,
+): Promise<Transaction[]> {
+  const response = await api.get("/listings/my/transactions", { signal });
   return response.data;
 }
 
 // Get active promotions for a listing
-export async function getListingPromotions(listingId: string): Promise<Promotion[]> {
+export async function getListingPromotions(
+  listingId: string,
+): Promise<Promotion[]> {
   const response = await api.get(`/listings/${listingId}/promotions`);
   return response.data;
 }
@@ -1230,36 +1458,46 @@ export function recordPromotionClick(promotionId: string): void {
 }
 
 // Get featured/promoted listings for homepage
-export async function getFeaturedListings(limit: number = 12): Promise<ListingResponse[]> {
+export async function getFeaturedListings(
+  limit: number = 12,
+): Promise<ListingResponse[]> {
   return requestCache.getOrCreatePromise(
-    '/listings/featured',
+    "/listings/featured",
     { limit },
     async () => {
-      const response = await api.get('/listings/featured', { params: { limit } });
+      const response = await api.get("/listings/featured", {
+        params: { limit },
+      });
       return response.data;
-    }
+    },
   );
 }
 
-export async function getVIPListings(limit: number = 12): Promise<ListingResponse[]> {
+export async function getVIPListings(
+  limit: number = 12,
+): Promise<ListingResponse[]> {
   return requestCache.getOrCreatePromise(
-    '/listings/vip',
+    "/listings/vip",
     { limit },
     async () => {
-      const response = await api.get('/listings/vip', { params: { limit } });
+      const response = await api.get("/listings/vip", { params: { limit } });
       return response.data;
-    }
+    },
   );
 }
 
-export async function getPremiumListings(limit: number = 12): Promise<ListingResponse[]> {
+export async function getPremiumListings(
+  limit: number = 12,
+): Promise<ListingResponse[]> {
   return requestCache.getOrCreatePromise(
-    '/listings/premium',
+    "/listings/premium",
     { limit },
     async () => {
-      const response = await api.get('/listings/premium', { params: { limit } });
+      const response = await api.get("/listings/premium", {
+        params: { limit },
+      });
       return response.data;
-    }
+    },
   );
 }
 
@@ -1279,19 +1517,21 @@ export interface TopAgency {
 
 // Get top agencies by listing count
 export async function getTopAgencies(limit: number = 12): Promise<TopAgency[]> {
-  const response = await api.get('/agencies/top', { params: { limit } });
+  const response = await api.get("/agencies/top", { params: { limit } });
   return response.data;
 }
 
 // Get all active agencies
 export async function getAllAgencies(): Promise<TopAgency[]> {
-  const response = await api.get('/agencies');
+  const response = await api.get("/agencies");
   return Array.isArray(response.data) ? response.data : [];
 }
 
 // Get all listings from all agency members
-export async function getAllAgencyListings(): Promise<PaginatedResponse<ListingResponse>> {
-  const response = await api.get('/agencies/listings/all');
+export async function getAllAgencyListings(): Promise<
+  PaginatedResponse<ListingResponse>
+> {
+  const response = await api.get("/agencies/listings/all");
   return response.data;
 }
 
@@ -1346,7 +1586,7 @@ export interface ResidentialComplex {
   apartmentTypes?: ApartmentType[];
   finishType?: string;
   completionYear?: number;
-  status: 'active' | 'inactive' | 'upcoming' | 'completed';
+  status: "active" | "inactive" | "upcoming" | "completed";
   amenities?: string[];
   features?: string[];
   priceRangeMin?: number;
@@ -1367,26 +1607,35 @@ export interface ResidentialComplex {
 
 // Get all residential complexes
 export async function getResidentialComplexes(): Promise<ResidentialComplex[]> {
-  const response = await api.get('/residential-complexes');
+  const response = await api.get("/residential-complexes");
   return Array.isArray(response.data) ? response.data : [];
 }
 
 // Get featured residential complexes (dynamic count, random order; optional cap)
-export async function getFeaturedResidentialComplexes(limit?: number): Promise<ResidentialComplex[]> {
-  const response = await api.get<ResidentialComplex[]>('/residential-complexes/featured', {
-    params: limit != null ? { limit } : {},
-  });
+export async function getFeaturedResidentialComplexes(
+  limit?: number,
+): Promise<ResidentialComplex[]> {
+  const response = await api.get<ResidentialComplex[]>(
+    "/residential-complexes/featured",
+    {
+      params: limit != null ? { limit } : {},
+    },
+  );
   return response.data;
 }
 
 // Get single residential complex
-export async function getResidentialComplex(id: string): Promise<ResidentialComplex> {
+export async function getResidentialComplex(
+  id: string,
+): Promise<ResidentialComplex> {
   const response = await api.get(`/residential-complexes/${id}`);
   return response.data;
 }
 
 // Get listings from a residential complex
-export async function getResidentialComplexListings(id: string): Promise<PaginatedResponse<ListingResponse>> {
+export async function getResidentialComplexListings(
+  id: string,
+): Promise<PaginatedResponse<ListingResponse>> {
   const response = await api.get(`/residential-complexes/${id}/listings`);
   return response.data;
 }
@@ -1404,51 +1653,67 @@ export interface ContactResponse {
   ticketNumber: string;
 }
 
-export async function submitContactForm(data: ContactFormData): Promise<ContactResponse> {
-  const response = await api.post('/contact', data);
+export async function submitContactForm(
+  data: ContactFormData,
+): Promise<ContactResponse> {
+  const response = await api.post("/contact", data);
   return response.data;
 }
 
 // Health check function to verify API server is running
-export async function checkApiHealth(): Promise<{ status: 'ok' | 'error'; message: string }> {
+export async function checkApiHealth(): Promise<{
+  status: "ok" | "error";
+  message: string;
+}> {
   try {
-    const baseUrl = api.defaults.baseURL?.replace('/api', '') || 'http://localhost:9002';
+    const baseUrl =
+      api.defaults.baseURL?.replace("/api", "") || "http://localhost:9002";
     // Try to access a simple endpoint (Swagger docs endpoint)
     const response = await axios.get(`${baseUrl}/api/docs`, {
       timeout: 5000,
       validateStatus: () => true, // Accept any status code
     });
-    
-    if (response.status === 200 || response.status === 301 || response.status === 302) {
-      return { status: 'ok', message: 'API server is running' };
+
+    if (
+      response.status === 200 ||
+      response.status === 301 ||
+      response.status === 302
+    ) {
+      return { status: "ok", message: "API server is running" };
     }
-    
-    return { status: 'error', message: `API server returned status ${response.status}` };
+
+    return {
+      status: "error",
+      message: `API server returned status ${response.status}`,
+    };
   } catch (error: any) {
-    const baseUrl = api.defaults.baseURL?.replace('/api', '') || 'http://localhost:9002';
-    if (error.code === 'ECONNREFUSED') {
-      console.error('[API Health] ❌ Connection refused');
+    const baseUrl =
+      api.defaults.baseURL?.replace("/api", "") || "http://localhost:9002";
+    if (error.code === "ECONNREFUSED") {
+      console.error("[API Health] ❌ Connection refused");
       console.error(`[API Health] Expected API URL: ${baseUrl}`);
-      console.error('[API Health] 💡 To start the API server, run: cd apps/api && npm run start:dev');
-      return { 
-        status: 'error', 
-        message: `Cannot connect to API server at ${baseUrl}. Please ensure the API server is running. Run: cd apps/api && npm run start:dev` 
+      console.error(
+        "[API Health] 💡 To start the API server, run: cd apps/api && npm run start:dev",
+      );
+      return {
+        status: "error",
+        message: `Cannot connect to API server at ${baseUrl}. Please ensure the API server is running. Run: cd apps/api && npm run start:dev`,
       };
     }
-    
-    if (error.code === 'ECONNABORTED') {
-      console.error('[API Health] ⏱️ Connection timeout');
+
+    if (error.code === "ECONNABORTED") {
+      console.error("[API Health] ⏱️ Connection timeout");
       console.error(`[API Health] Expected API URL: ${baseUrl}`);
-      return { 
-        status: 'error', 
-        message: `API server at ${baseUrl} is not responding. It may be down or the database connection is hanging.` 
+      return {
+        status: "error",
+        message: `API server at ${baseUrl} is not responding. It may be down or the database connection is hanging.`,
       };
     }
-    
-    console.error('[API Health] ❌ Health check failed:', error.message);
-    return { 
-      status: 'error', 
-      message: `API health check failed: ${error.message}` 
+
+    console.error("[API Health] ❌ Health check failed:", error.message);
+    return {
+      status: "error",
+      message: `API health check failed: ${error.message}`,
     };
   }
 }
@@ -1464,13 +1729,16 @@ export interface NewsletterSubscriber {
   updatedAt: string;
 }
 
-export async function subscribeNewsletter(email: string, source?: string): Promise<NewsletterSubscriber> {
-  const response = await api.post('/newsletter/subscribe', { email, source });
+export async function subscribeNewsletter(
+  email: string,
+  source?: string,
+): Promise<NewsletterSubscriber> {
+  const response = await api.post("/newsletter/subscribe", { email, source });
   return response.data;
 }
 
 export async function unsubscribeNewsletter(token: string): Promise<void> {
-  await api.post('/newsletter/unsubscribe', { token });
+  await api.post("/newsletter/unsubscribe", { token });
 }
 
 export async function verifyNewsletterEmail(token: string): Promise<void> {
@@ -1511,10 +1779,10 @@ export async function getCMSPageBySlug(slug: string): Promise<CMSPage> {
 // Get all published CMS pages (for sitemap)
 export async function getAllPublishedCMSPages(): Promise<CMSPage[]> {
   try {
-    const response = await api.get('/cms/pages');
+    const response = await api.get("/cms/pages");
     return response.data || [];
   } catch (error) {
-    console.warn('Could not fetch CMS pages for sitemap:', error);
+    console.warn("Could not fetch CMS pages for sitemap:", error);
     return [];
   }
 }
@@ -1522,8 +1790,8 @@ export async function getAllPublishedCMSPages(): Promise<CMSPage[]> {
 // Package functions
 export interface Package {
   id: string;
-  type: 'residential_complex' | 'agency';
-  tier: 'basic' | 'silver' | 'gold' | 'platinum';
+  type: "residential_complex" | "agency";
+  tier: "basic" | "silver" | "gold" | "platinum";
   name: string;
   nameAz: string;
   price: string;
@@ -1544,11 +1812,11 @@ export interface UserPackage {
   userId: string;
   packageId: string;
   package?: Package;
-  entityType: 'residential_complex' | 'agency';
+  entityType: "residential_complex" | "agency";
   entityId: string;
   startDate: string;
   endDate: string;
-  status: 'pending' | 'active' | 'expired' | 'cancelled';
+  status: "pending" | "active" | "expired" | "cancelled";
   serviceBalanceInitial: string;
   listingBalanceInitial?: number;
   paymentRef?: string;
@@ -1563,7 +1831,7 @@ export interface UserPackage {
 export interface ServiceBalance {
   id: string;
   userId: string;
-  entityType: 'residential_complex' | 'agency';
+  entityType: "residential_complex" | "agency";
   entityId: string;
   balance: string;
   lastUpdated: string;
@@ -1582,8 +1850,10 @@ export interface ListingBalance {
 }
 
 // Get all packages (public)
-export async function getPackages(type?: 'residential_complex' | 'agency' | 'individual_agent'): Promise<Package[]> {
-  const response = await api.get('/packages', { params: type ? { type } : {} });
+export async function getPackages(
+  type?: "residential_complex" | "agency" | "individual_agent",
+): Promise<Package[]> {
+  const response = await api.get("/packages", { params: type ? { type } : {} });
   return response.data;
 }
 
@@ -1596,13 +1866,16 @@ export async function getPackageById(id: string): Promise<Package> {
 // Purchase package (authenticated)
 export async function purchasePackage(data: {
   packageId: string;
-  entityType: 'residential_complex' | 'agency' | 'individual_agent';
+  entityType: "residential_complex" | "agency" | "individual_agent";
   entityId: string;
   paymentRef?: string;
 }): Promise<UserPackage> {
-  const response = await api.post('/packages/purchase', data);
+  const response = await api.post("/packages/purchase", data);
   if (response.status >= 400) {
-    const message = response.data?.messageAz || response.data?.message || 'Paket alışı uğursuz oldu';
+    const message =
+      response.data?.messageAz ||
+      response.data?.message ||
+      "Paket alışı uğursuz oldu";
     throw new Error(message);
   }
   return response.data;
@@ -1610,22 +1883,40 @@ export async function purchasePackage(data: {
 
 // Get user's packages (authenticated)
 export async function getMyPackages(
-  entityType?: 'residential_complex' | 'agency' | 'individual_agent',
-  entityId?: string
+  entityType?: "residential_complex" | "agency" | "individual_agent",
+  entityId?: string,
 ): Promise<UserPackage[]> {
-  const response = await api.get('/packages/my-packages/all', {
+  const response = await api.get("/packages/my-packages/all", {
     params: { entityType, entityId },
   });
   return response.data;
 }
 
-// Get active package (authenticated)
+// Get active package (authenticated) - ACTIVE status only
 export async function getActivePackage(
-  entityType: 'residential_complex' | 'agency' | 'individual_agent',
-  entityId: string
+  entityType: "residential_complex" | "agency" | "individual_agent",
+  entityId: string,
 ): Promise<UserPackage | null> {
   try {
-    const response = await api.get('/packages/my-packages/active', {
+    const response = await api.get("/packages/my-packages/active", {
+      params: { entityType, entityId },
+    });
+    return response.data;
+  } catch (error: any) {
+    if (error.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+// Get current package for cabinet (active OR pending) - shows what user sees in Paketlər tab
+export async function getCurrentPackage(
+  entityType: "residential_complex" | "agency" | "individual_agent",
+  entityId: string,
+): Promise<UserPackage | null> {
+  try {
+    const response = await api.get("/packages/my-packages/current", {
       params: { entityType, entityId },
     });
     return response.data;
@@ -1640,11 +1931,14 @@ export async function getActivePackage(
 // Toggle auto-renewal for a package (authenticated)
 export async function togglePackageAutoRenewal(
   packageId: string,
-  autoRenew: boolean
+  autoRenew: boolean,
 ): Promise<UserPackage> {
-  const response = await api.patch(`/packages/my-packages/${packageId}/auto-renew`, {
-    autoRenew,
-  });
+  const response = await api.patch(
+    `/packages/my-packages/${packageId}/auto-renew`,
+    {
+      autoRenew,
+    },
+  );
   return response.data;
 }
 
@@ -1673,22 +1967,30 @@ export interface PackageUpgradeOptions {
 
 // Get upgrade options for a package (authenticated)
 export async function getPackageUpgradeOptions(
-  packageId: string
+  packageId: string,
 ): Promise<PackageUpgradeOptions> {
-  const response = await api.get(`/packages/my-packages/${packageId}/upgrade-options`);
+  const response = await api.get(
+    `/packages/my-packages/${packageId}/upgrade-options`,
+  );
   return response.data;
 }
 
 // Upgrade package to a higher tier (authenticated)
 export async function upgradePackage(
   currentPackageId: string,
-  newPackageId: string
+  newPackageId: string,
 ): Promise<UserPackage> {
-  const response = await api.post(`/packages/my-packages/${currentPackageId}/upgrade`, {
-    newPackageId,
-  });
+  const response = await api.post(
+    `/packages/my-packages/${currentPackageId}/upgrade`,
+    {
+      newPackageId,
+    },
+  );
   if (response.status >= 400) {
-    const message = response.data?.messageAz || response.data?.message || 'Paket yüksəltmə alınmadı';
+    const message =
+      response.data?.messageAz ||
+      response.data?.message ||
+      "Paket yüksəltmə alınmadı";
     throw new Error(message);
   }
   return response.data;
@@ -1696,17 +1998,20 @@ export async function upgradePackage(
 
 // Top up service balance directly (deducts from personal account)
 export async function topUpServiceBalance(
-  entityType: 'residential_complex' | 'agency',
+  entityType: "residential_complex" | "agency",
   entityId: string,
-  amount: number
+  amount: number,
 ): Promise<ServiceBalance> {
-  const response = await api.post('/packages/balance/service/top-up', {
+  const response = await api.post("/packages/balance/service/top-up", {
     entityType,
     entityId,
     amount,
   });
   if (response.status >= 400) {
-    const message = response.data?.messageAz || response.data?.message || 'Balans artırıla bilmədi';
+    const message =
+      response.data?.messageAz ||
+      response.data?.message ||
+      "Balans artırıla bilmədi";
     throw new Error(message);
   }
   return response.data;
@@ -1714,18 +2019,20 @@ export async function topUpServiceBalance(
 
 // Get service balance (authenticated)
 export async function getServiceBalance(
-  entityType: 'residential_complex' | 'agency',
-  entityId: string
+  entityType: "residential_complex" | "agency",
+  entityId: string,
 ): Promise<ServiceBalance> {
-  const response = await api.get('/packages/balance/service', {
+  const response = await api.get("/packages/balance/service", {
     params: { entityType, entityId },
   });
   return response.data;
 }
 
 // Get listing balance (authenticated, for agencies)
-export async function getListingBalance(agencyId: string): Promise<ListingBalance> {
-  const response = await api.get('/packages/balance/listing', {
+export async function getListingBalance(
+  agencyId: string,
+): Promise<ListingBalance> {
+  const response = await api.get("/packages/balance/listing", {
     params: { agencyId },
   });
   return response.data;
@@ -1737,13 +2044,15 @@ export interface ListingQuotaStatus {
   used: number;
   remaining: number;
   percentUsed: number;
-  warningLevel: 'normal' | 'warning' | 'critical' | 'exhausted' | 'unlimited';
+  warningLevel: "normal" | "warning" | "critical" | "exhausted" | "unlimited";
   message?: string;
   messageAz?: string;
 }
 
-export async function getListingQuotaStatus(agencyId: string): Promise<ListingQuotaStatus> {
-  const response = await api.get('/packages/balance/listing/status', {
+export async function getListingQuotaStatus(
+  agencyId: string,
+): Promise<ListingQuotaStatus> {
+  const response = await api.get("/packages/balance/listing/status", {
     params: { agencyId },
   });
   return response.data;
@@ -1756,7 +2065,7 @@ export interface IndividualAgentListingQuota {
   remaining: number;
 }
 export async function getIndividualAgentListingQuota(): Promise<IndividualAgentListingQuota> {
-  const response = await api.get('/packages/balance/listing/individual-agent', {
+  const response = await api.get("/packages/balance/listing/individual-agent", {
     params: { _t: Date.now() }, // Cache-bust to ensure fresh data after listing creation
   });
   return response.data;
@@ -1775,10 +2084,10 @@ export interface PersonalAccount {
 export interface PersonalAccountTransaction {
   id: string;
   userId: string;
-  type: 'top_up' | 'purchase' | 'refund';
+  type: "top_up" | "purchase" | "refund";
   amount: string;
-  status: 'pending' | 'completed' | 'failed' | 'cancelled';
-  paymentMethod?: 'bank_card' | 'terminal' | 'portmanat';
+  status: "pending" | "completed" | "failed" | "cancelled";
+  paymentMethod?: "bank_card" | "terminal" | "portmanat";
   paymentRef?: string;
   description?: string;
   relatedEntityType?: string;
@@ -1789,10 +2098,13 @@ export interface PersonalAccountTransaction {
 }
 
 // Get personal account balance (authenticated)
-export async function getPersonalAccountBalance(): Promise<{ balance: number; lastUpdated: string }> {
-  const response = await api.get('/personal-account/balance');
+export async function getPersonalAccountBalance(): Promise<{
+  balance: number;
+  lastUpdated: string;
+}> {
+  const response = await api.get("/personal-account/balance");
   if (response.status >= 400) {
-    const msg = (response.data as any)?.message || 'Balans yüklənə bilmədi';
+    const msg = (response.data as any)?.message || "Balans yüklənə bilmədi";
     throw new Error(msg);
   }
   return response.data;
@@ -1801,12 +2113,12 @@ export async function getPersonalAccountBalance(): Promise<{ balance: number; la
 // Top up personal account (authenticated)
 export async function topUpPersonalAccount(data: {
   amount: number;
-  paymentMethod: 'bank_card' | 'terminal' | 'portmanat';
+  paymentMethod: "bank_card" | "terminal" | "portmanat";
   paymentRef?: string;
 }): Promise<PersonalAccountTransaction> {
-  const response = await api.post('/personal-account/top-up', data);
+  const response = await api.post("/personal-account/top-up", data);
   if (response.status >= 400) {
-    const msg = (response.data as any)?.message || 'Balans artırıla bilmədi';
+    const msg = (response.data as any)?.message || "Balans artırıla bilmədi";
     throw new Error(msg);
   }
   return response.data;
@@ -1816,7 +2128,7 @@ export async function topUpPersonalAccount(data: {
 // Returns a paymentUrl to redirect the user to the bank's hosted payment page
 export async function createPersonalAccountTopUpIntent(data: {
   amount: number;
-  paymentMethod: 'bank_card' | 'terminal' | 'portmanat';
+  paymentMethod: "bank_card" | "terminal" | "portmanat";
 }): Promise<{
   transaction: PersonalAccountTransaction;
   paymentUrl: string;
@@ -1824,9 +2136,10 @@ export async function createPersonalAccountTopUpIntent(data: {
   orderSecret: string;
   paymentProvider: string;
 }> {
-  const response = await api.post('/personal-account/top-up/intent', data);
+  const response = await api.post("/personal-account/top-up/intent", data);
   if (response.status >= 400) {
-    const msg = (response.data as any)?.message || 'Ödəniş intenti yaradıla bilmədi';
+    const msg =
+      (response.data as any)?.message || "Ödəniş intenti yaradıla bilmədi";
     throw new Error(msg);
   }
   return response.data;
@@ -1835,19 +2148,26 @@ export async function createPersonalAccountTopUpIntent(data: {
 // Get personal account transactions (authenticated)
 export async function getPersonalAccountTransactions(
   filters?: {
-    type?: 'top_up' | 'purchase' | 'refund';
+    type?: "top_up" | "purchase" | "refund";
     limit?: number;
     offset?: number;
   },
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<{ transactions: PersonalAccountTransaction[]; total: number }> {
-  const response = await api.get('/personal-account/transactions', { params: filters, signal });
+  const response = await api.get("/personal-account/transactions", {
+    params: filters,
+    signal,
+  });
   return response.data;
 }
 
 // Complete transaction (authenticated, after payment confirmation)
-export async function completePersonalAccountTransaction(transactionId: string): Promise<PersonalAccountTransaction> {
-  const response = await api.post(`/personal-account/transactions/${transactionId}/complete`);
+export async function completePersonalAccountTransaction(
+  transactionId: string,
+): Promise<PersonalAccountTransaction> {
+  const response = await api.post(
+    `/personal-account/transactions/${transactionId}/complete`,
+  );
   return response.data;
 }
 
@@ -1872,8 +2192,12 @@ export interface TransactionReceipt {
 }
 
 // Get receipt for a transaction (authenticated)
-export async function getTransactionReceipt(transactionId: string): Promise<TransactionReceipt> {
-  const response = await api.get(`/personal-account/transactions/${transactionId}/receipt`);
+export async function getTransactionReceipt(
+  transactionId: string,
+): Promise<TransactionReceipt> {
+  const response = await api.get(
+    `/personal-account/transactions/${transactionId}/receipt`,
+  );
   return response.data;
 }
 
@@ -1883,9 +2207,10 @@ export interface BusinessApplication {
   name: string;
   mobileNumber: string;
   email: string;
-  serviceType: 'agency' | 'residential_complex' | 'individual_agent';
+  serviceType: "agency" | "residential_complex" | "individual_agent";
   companyName?: string; // Optional for individual_agent (Fərdi agent)
-  status: 'pending' | 'approved' | 'rejected';
+  status: "pending" | "approved" | "rejected";
+  entityId?: string; // Set after admin approval: agency/complex id or userId for individual_agent
   createdAt: string;
   updatedAt: string;
 }
@@ -1895,28 +2220,32 @@ export async function submitBusinessApplication(data: {
   name: string;
   mobileNumber: string;
   email: string;
-  serviceType: 'agency' | 'residential_complex' | 'individual_agent';
+  serviceType: "agency" | "residential_complex" | "individual_agent";
   companyName?: string; // Optional for individual_agent (Fərdi agent)
 }): Promise<BusinessApplication> {
-  const response = await api.post('/business/apply', data);
+  const response = await api.post("/business/apply", data);
   if (response.status >= 400) {
     const msg = response.data?.message;
-    const err = Array.isArray(msg) ? msg.join('. ') : msg || 'Müraciət göndərilə bilmədi';
+    const err = Array.isArray(msg)
+      ? msg.join(". ")
+      : msg || "Müraciət göndərilə bilmədi";
     throw new Error(err);
   }
   return response.data;
 }
 
 // Get current user's business applications
-export async function getMyBusinessApplications(): Promise<BusinessApplication[]> {
-  const response = await api.get('/business/my-applications');
+export async function getMyBusinessApplications(): Promise<
+  BusinessApplication[]
+> {
+  const response = await api.get("/business/my-applications");
   return response.data;
 }
 
 // Get approved Fərdi agent application for current user (if any)
 export async function getMyIndividualAgent(): Promise<BusinessApplication | null> {
   try {
-    const response = await api.get('/business/my-individual-agent');
+    const response = await api.get("/business/my-individual-agent");
     return response.data ?? null;
   } catch (e: any) {
     if (e?.response?.status === 404) return null;
@@ -1926,15 +2255,18 @@ export async function getMyIndividualAgent(): Promise<BusinessApplication | null
 
 // Get business dashboard (entity, package, balances)
 export async function getBusinessDashboard(): Promise<any> {
-  const response = await api.get('/business/dashboard');
+  const response = await api.get("/business/dashboard");
   return response.data;
 }
 
 // Publish agency page
 export async function publishMyAgency(): Promise<any> {
-  const response = await api.patch('/business/my-agency/publish');
+  const response = await api.patch("/business/my-agency/publish");
   if (response.status >= 400) {
-    const message = response.data?.messageAz || response.data?.message || 'Dərc etmək mümkün olmadı';
+    const message =
+      response.data?.messageAz ||
+      response.data?.message ||
+      "Dərc etmək mümkün olmadı";
     throw new Error(message);
   }
   return response.data;
@@ -1942,9 +2274,12 @@ export async function publishMyAgency(): Promise<any> {
 
 // Publish complex page
 export async function publishMyComplex(): Promise<any> {
-  const response = await api.patch('/business/my-complex/publish');
+  const response = await api.patch("/business/my-complex/publish");
   if (response.status >= 400) {
-    const message = response.data?.messageAz || response.data?.message || 'Dərc etmək mümkün olmadı';
+    const message =
+      response.data?.messageAz ||
+      response.data?.message ||
+      "Dərc etmək mümkün olmadı";
     throw new Error(message);
   }
   return response.data;
@@ -1952,28 +2287,31 @@ export async function publishMyComplex(): Promise<any> {
 
 // Unpublish agency page
 export async function unpublishMyAgency(): Promise<any> {
-  const response = await api.patch('/business/my-agency/unpublish');
+  const response = await api.patch("/business/my-agency/unpublish");
   return response.data;
 }
 
 // Unpublish complex page
 export async function unpublishMyComplex(): Promise<any> {
-  const response = await api.patch('/business/my-complex/unpublish');
+  const response = await api.patch("/business/my-complex/unpublish");
   return response.data;
 }
 
 // Get entity status history (publish/unpublish events)
 export interface EntityStatusEvent {
   id: string;
-  action: 'published' | 'unpublished';
-  actorType: 'admin' | 'customer' | 'system';
+  action: "published" | "unpublished";
+  actorType: "admin" | "customer" | "system";
   actorName: string;
   createdAt: string;
   changes?: any;
 }
 
-export async function getEntityStatusHistory(): Promise<{ events: EntityStatusEvent[]; total: number }> {
-  const response = await api.get('/business/my-entity/status-history');
+export async function getEntityStatusHistory(): Promise<{
+  events: EntityStatusEvent[];
+  total: number;
+}> {
+  const response = await api.get("/business/my-entity/status-history");
   return response.data;
 }
 
@@ -1997,13 +2335,24 @@ export interface UserPromotion extends Promotion {
 }
 
 // Get user's promotions across all listings
-export async function getMyPromotions(status?: 'active' | 'inactive' | 'expired'): Promise<UserPromotion[]> {
-  const response = await api.get('/listings/my/promotions', { params: status ? { status } : {} });
+export async function getMyPromotions(
+  status?: "active" | "inactive" | "expired",
+): Promise<UserPromotion[]> {
+  const response = await api.get("/listings/my/promotions", {
+    params: status ? { status } : {},
+  });
   // Add daysRemaining calculation
   const promotions = response.data || [];
   return promotions.map((p: UserPromotion) => ({
     ...p,
-    daysRemaining: p.endAt ? Math.max(0, Math.ceil((new Date(p.endAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 0,
+    daysRemaining: p.endAt
+      ? Math.max(
+          0,
+          Math.ceil(
+            (new Date(p.endAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+          ),
+        )
+      : 0,
   }));
 }
 
@@ -2015,7 +2364,9 @@ export interface PromotionPricingWithDiscount {
   finalPrice: number;
 }
 
-export async function getPromotionPricingForListing(listingId: string): Promise<PromotionPricingWithDiscount[]> {
+export async function getPromotionPricingForListing(
+  listingId: string,
+): Promise<PromotionPricingWithDiscount[]> {
   const response = await api.get(`/listings/${listingId}/promotions/pricing`);
   return response.data;
 }
@@ -2024,10 +2375,19 @@ export async function getPromotionPricingForListing(listingId: string): Promise<
 export async function renewPromotion(
   listingId: string,
   type: string,
-): Promise<{ promotion?: Promotion; paidWithServiceBalance?: boolean; transactionId?: string }> {
-  const response = await api.post(`/listings/${listingId}/promotions/renew`, { type });
+): Promise<{
+  promotion?: Promotion;
+  paidWithServiceBalance?: boolean;
+  transactionId?: string;
+}> {
+  const response = await api.post(`/listings/${listingId}/promotions/renew`, {
+    type,
+  });
   if (response.status >= 400) {
-    const message = response.data?.messageAz || response.data?.message || 'Promosyon yenilənə bilmədi';
+    const message =
+      response.data?.messageAz ||
+      response.data?.message ||
+      "Promosyon yenilənə bilmədi";
     throw new Error(message);
   }
   return response.data;
@@ -2042,20 +2402,27 @@ export interface PromotionAnalytics {
   totalImpressions: number;
   totalClicks: number;
   averageCTR: number;
-  byType: Record<string, { count: number; impressions: number; clicks: number; spent: number }>;
-  recentPerformance: Array<{ date: string; impressions: number; clicks: number }>;
+  byType: Record<
+    string,
+    { count: number; impressions: number; clicks: number; spent: number }
+  >;
+  recentPerformance: Array<{
+    date: string;
+    impressions: number;
+    clicks: number;
+  }>;
 }
 
 // Get promotion analytics
 export async function getMyPromotionAnalytics(): Promise<PromotionAnalytics> {
-  const response = await api.get('/listings/promotions/my/analytics');
+  const response = await api.get("/listings/promotions/my/analytics");
   return response.data;
 }
 
 // Bulk promotion types
 export interface BulkPromotionItem {
   listingId: string;
-  type: 'highlight' | 'featured' | 'top_placement';
+  type: "highlight" | "featured" | "top_placement";
 }
 
 export interface BulkPromotionPriceResult {
@@ -2084,28 +2451,33 @@ export interface BulkPromotionResult {
 export async function calculateBulkPromotionPrice(
   items: BulkPromotionItem[],
 ): Promise<BulkPromotionPriceResult> {
-  const response = await api.post('/listings/promotions/bulk-calculate', { items });
+  const response = await api.post("/listings/promotions/bulk-calculate", {
+    items,
+  });
   return response.data;
 }
 
 // Purchase promotions in bulk
 export async function bulkPurchasePromotions(
   items: BulkPromotionItem[],
-  paymentSource: 'service_balance' | 'personal_balance',
+  paymentSource: "service_balance" | "personal_balance",
 ): Promise<BulkPromotionResult> {
-  const response = await api.post('/listings/promotions/bulk-purchase', {
+  const response = await api.post("/listings/promotions/bulk-purchase", {
     items,
     paymentSource,
   });
   if (response.status >= 400) {
-    const message = response.data?.messageAz || response.data?.message || 'Toplu promosyon alışı uğursuz oldu';
+    const message =
+      response.data?.messageAz ||
+      response.data?.message ||
+      "Toplu promosyon alışı uğursuz oldu";
     throw new Error(message);
   }
   return response.data;
 }
 
 // Scheduled promotion types (extends Promotion with optional meta override)
-export interface ScheduledPromotion extends Omit<Promotion, 'meta'> {
+export interface ScheduledPromotion extends Omit<Promotion, "meta"> {
   meta?: {
     budget?: number;
     impressions?: number;
@@ -2120,11 +2492,11 @@ export interface ScheduledPromotion extends Omit<Promotion, 'meta'> {
 // Schedule a promotion to start at a future date
 export async function schedulePromotion(
   listingId: string,
-  type: 'highlight' | 'featured' | 'top_placement',
+  type: "highlight" | "featured" | "top_placement",
   scheduledStartDate: Date,
-  paymentMethod?: 'service_balance' | 'personal_balance' | 'bank_card',
+  paymentMethod?: "service_balance" | "personal_balance" | "bank_card",
 ): Promise<ScheduledPromotion | PaymentIntentResponse> {
-  const response = await api.post('/listings/promotions/schedule', {
+  const response = await api.post("/listings/promotions/schedule", {
     listingId,
     type,
     scheduledStartDate: scheduledStartDate.toISOString(),
@@ -2134,8 +2506,10 @@ export async function schedulePromotion(
 }
 
 // Get all scheduled promotions for the current user
-export async function getMyScheduledPromotions(): Promise<ScheduledPromotion[]> {
-  const response = await api.get('/listings/promotions/my/scheduled');
+export async function getMyScheduledPromotions(): Promise<
+  ScheduledPromotion[]
+> {
+  const response = await api.get("/listings/promotions/my/scheduled");
   return response.data;
 }
 
@@ -2143,16 +2517,22 @@ export async function getMyScheduledPromotions(): Promise<ScheduledPromotion[]> 
 export async function cancelScheduledPromotion(
   promotionId: string,
 ): Promise<{ success: boolean; message: string }> {
-  const response = await api.delete(`/listings/promotions/scheduled/${promotionId}`);
+  const response = await api.delete(
+    `/listings/promotions/scheduled/${promotionId}`,
+  );
   return response.data;
 }
 
 // Get my listings (for promotion selection)
 export async function getMyListingsForPromotion(): Promise<ListingResponse[]> {
-  const response = await api.get('/listings/my');
+  const response = await api.get("/listings/my/listings", {
+    params: { limit: 500, page: 1 },
+  });
   // Filter to only published listings
   const listings = response.data?.data || response.data || [];
-  return listings.filter((l: ListingResponse) => l.status === 'published');
+  return Array.isArray(listings)
+    ? listings.filter((l: ListingResponse) => l.status === "published")
+    : [];
 }
 
 // ============================================
@@ -2180,8 +2560,8 @@ export interface AgencyJoinRequest {
   id: string;
   agencyId: string;
   customerId: string;
-  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
-  requestType: 'invitation' | 'request';
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  requestType: "invitation" | "request";
   message?: string;
   createdAt: string;
   agency?: {
@@ -2205,19 +2585,25 @@ export interface AgencyJoinRequest {
 
 // Get my agency (as owner)
 export async function getMyOwnedAgency(): Promise<any | null> {
-  const response = await api.get('/agencies/my');
+  const response = await api.get("/agencies/my");
   return response.data;
 }
 
 // Get members of my agency
 export async function getMyAgencyMembers(): Promise<AgencyMember[]> {
-  const response = await api.get('/agencies/my/members');
+  const response = await api.get("/agencies/my/members");
   return response.data;
 }
 
 // Invite user to my agency by phone number
-export async function inviteUserToAgency(mobileNumber: string, message?: string): Promise<AgencyJoinRequest> {
-  const response = await api.post('/agencies/my/members/invite', { mobileNumber, message });
+export async function inviteUserToAgency(
+  mobileNumber: string,
+  message?: string,
+): Promise<AgencyJoinRequest> {
+  const response = await api.post("/agencies/my/members/invite", {
+    mobileNumber,
+    message,
+  });
   return response.data;
 }
 
@@ -2227,8 +2613,10 @@ export async function removeMemberFromAgency(memberId: string): Promise<void> {
 }
 
 // Get pending invitations sent by my agency
-export async function getMyAgencyPendingInvites(): Promise<AgencyJoinRequest[]> {
-  const response = await api.get('/agencies/my/pending-invites');
+export async function getMyAgencyPendingInvites(): Promise<
+  AgencyJoinRequest[]
+> {
+  const response = await api.get("/agencies/my/pending-invites");
   return response.data;
 }
 
@@ -2239,18 +2627,24 @@ export async function cancelAgencyInvite(inviteId: string): Promise<void> {
 
 // Get join requests from users wanting to join my agency
 export async function getMyAgencyJoinRequests(): Promise<AgencyJoinRequest[]> {
-  const response = await api.get('/agencies/my/join-requests');
+  const response = await api.get("/agencies/my/join-requests");
   return response.data;
 }
 
 // Approve a user's join request
-export async function approveAgencyJoinRequest(requestId: string): Promise<AgencyMember> {
-  const response = await api.post(`/agencies/my/join-requests/${requestId}/approve`);
+export async function approveAgencyJoinRequest(
+  requestId: string,
+): Promise<AgencyMember> {
+  const response = await api.post(
+    `/agencies/my/join-requests/${requestId}/approve`,
+  );
   return response.data;
 }
 
 // Reject a user's join request
-export async function rejectAgencyJoinRequest(requestId: string): Promise<void> {
+export async function rejectAgencyJoinRequest(
+  requestId: string,
+): Promise<void> {
   await api.post(`/agencies/my/join-requests/${requestId}/reject`);
 }
 
@@ -2269,44 +2663,61 @@ export interface AvailableAgency {
 }
 
 // Get available agencies to join
-export async function getAvailableAgencies(search?: string): Promise<AvailableAgency[]> {
-  const response = await api.get('/users/me/agency-requests/available-agencies', {
-    params: search ? { search } : {},
-  });
+export async function getAvailableAgencies(
+  search?: string,
+): Promise<AvailableAgency[]> {
+  const response = await api.get(
+    "/users/me/agency-requests/available-agencies",
+    {
+      params: search ? { search } : {},
+    },
+  );
   return response.data;
 }
 
 // Request to join an agency
-export async function requestToJoinAgency(agencyId: string, message?: string): Promise<AgencyJoinRequest> {
-  const response = await api.post('/users/me/agency-requests', { agencyId, message });
+export async function requestToJoinAgency(
+  agencyId: string,
+  message?: string,
+): Promise<AgencyJoinRequest> {
+  const response = await api.post("/users/me/agency-requests", {
+    agencyId,
+    message,
+  });
   return response.data;
 }
 
 // Get my pending requests to join agencies (as a user)
 export async function getMyPendingJoinRequests(): Promise<AgencyJoinRequest[]> {
-  const response = await api.get('/users/me/agency-requests/my-requests');
+  const response = await api.get("/users/me/agency-requests/my-requests");
   return response.data;
 }
 
 // Cancel my join request
-export async function cancelMyAgencyJoinRequest(requestId: string): Promise<void> {
+export async function cancelMyAgencyJoinRequest(
+  requestId: string,
+): Promise<void> {
   await api.delete(`/users/me/agency-requests/${requestId}`);
 }
 
 // Leave current agency
 export async function leaveAgency(): Promise<void> {
-  await api.post('/users/me/agency-requests/leave');
+  await api.post("/users/me/agency-requests/leave");
 }
 
 // Get pending invitations from agencies (for user to accept/reject)
 export async function getMyAgencyInvitations(): Promise<AgencyJoinRequest[]> {
-  const response = await api.get('/users/me/join-requests');
+  const response = await api.get("/users/me/join-requests");
   return response.data;
 }
 
 // Accept invitation from agency
-export async function acceptAgencyInvitation(requestId: string): Promise<AgencyMember> {
-  const response = await api.post(`/users/me/join-requests/${requestId}/approve`);
+export async function acceptAgencyInvitation(
+  requestId: string,
+): Promise<AgencyMember> {
+  const response = await api.post(
+    `/users/me/join-requests/${requestId}/approve`,
+  );
   return response.data;
 }
 

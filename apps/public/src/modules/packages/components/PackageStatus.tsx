@@ -46,7 +46,11 @@ const RefreshIcon = () => (
 export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick }: PackageStatusProps) {
   const { showToast } = useToast();
   const [isToggling, setIsToggling] = useState(false);
-  const [autoRenew, setAutoRenew] = useState(userPackage.autoRenew || false);
+  const [autoRenew, setAutoRenew] = useState(userPackage?.autoRenew ?? false);
+
+  if (!userPackage) {
+    return null;
+  }
 
   const handleToggleAutoRenewal = async () => {
     try {
@@ -72,15 +76,23 @@ export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick
     active: { label: 'Aktiv', color: 'bg-green-100 text-green-800', icon: CheckCircleIcon },
     expired: { label: 'Bitmiş', color: 'bg-red-100 text-red-800', icon: XCircleIcon },
     cancelled: { label: 'Ləğv edilib', color: 'bg-gray-100 text-gray-800', icon: XCircleIcon },
-  };
+  } as const;
 
-  const config = statusConfig[userPackage.status];
+  const status = userPackage?.status?.toLowerCase?.() ?? 'pending';
+  const config = statusConfig[status as keyof typeof statusConfig] ?? statusConfig.pending;
   const Icon = config.icon;
 
-  const startDate = new Date(userPackage.startDate);
-  const endDate = new Date(userPackage.endDate);
+  const startDate = userPackage?.startDate ? new Date(userPackage.startDate) : null;
+  const endDate = userPackage?.endDate ? new Date(userPackage.endDate) : null;
+  const startDateValid = startDate && !isNaN(startDate.getTime());
+  const endDateValid = endDate && !isNaN(endDate.getTime());
   const now = new Date();
-  const daysRemaining = Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  const daysRemaining = endDateValid
+    ? Math.ceil((endDate!.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    : 0;
+
+  const formatDate = (d: Date | null, valid: boolean) =>
+    valid && d ? d.toLocaleDateString('az-AZ') : '—';
 
   return (
     <Card className="p-6">
@@ -99,16 +111,12 @@ export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick
       <div className="space-y-3">
         <div className="flex items-center justify-between text-sm">
           <span className="text-gray-600">Başlama tarixi:</span>
-          <span className="font-medium text-gray-900">
-            {startDate.toLocaleDateString('az-AZ')}
-          </span>
+          <span className="font-medium text-gray-900">{formatDate(startDate, startDateValid)}</span>
         </div>
 
         <div className="flex items-center justify-between text-sm">
           <span className="text-gray-600">Bitmə tarixi:</span>
-          <span className="font-medium text-gray-900">
-            {endDate.toLocaleDateString('az-AZ')}
-          </span>
+          <span className="font-medium text-gray-900">{formatDate(endDate, endDateValid)}</span>
         </div>
 
         {userPackage.status === 'active' && daysRemaining > 0 && (
@@ -123,7 +131,10 @@ export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick
             <div className="flex items-center justify-between text-sm">
               <span className="text-gray-600">Xidmət balansı:</span>
               <span className="font-medium text-gray-900">
-                {parseFloat(userPackage.serviceBalanceInitial).toFixed(2)} ₼
+                {userPackage.serviceBalanceInitial != null
+                  ? parseFloat(String(userPackage.serviceBalanceInitial)).toFixed(2)
+                  : '0.00'}{' '}
+                ₼
               </span>
             </div>
 

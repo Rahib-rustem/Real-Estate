@@ -90,7 +90,7 @@ export class PackagesController {
   @Get('my-packages/active')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get active package for entity' })
+  @ApiOperation({ summary: 'Get active package for entity (ACTIVE status only)' })
   @ApiQuery({ name: 'entityType', required: true, enum: PackageType })
   @ApiQuery({ name: 'entityId', required: true })
   async getActivePackage(
@@ -99,6 +99,24 @@ export class PackagesController {
     @Query('entityId') entityId: string,
   ) {
     return this.userPackageService.getActivePackage(user.id, entityType, entityId);
+  }
+
+  @Get('my-packages/current')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get current package for cabinet (active OR pending)',
+    description:
+      'Returns the package to display in cabinet: active package if exists, otherwise most recent pending package.',
+  })
+  @ApiQuery({ name: 'entityType', required: true, enum: PackageType })
+  @ApiQuery({ name: 'entityId', required: true })
+  async getCurrentPackage(
+    @CurrentUser() user: Customer,
+    @Query('entityType') entityType: PackageType,
+    @Query('entityId') entityId: string,
+  ) {
+    return this.userPackageService.getCurrentPackage(user.id, entityType, entityId);
   }
 
   @Get('balance/service')

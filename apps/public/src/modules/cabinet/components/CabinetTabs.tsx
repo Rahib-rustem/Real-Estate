@@ -10,10 +10,11 @@ interface CabinetTabsProps {
   setActiveTab: Dispatch<SetStateAction<CabinetTab>>;
   isAgent: boolean;
   joinRequestsCount: number;
-  hasBusinessAccess?: boolean; // Has approved business application or is agent
+  /** Show Packages tab only when user has business entity (agency, complex, or individual_agent). Per docs: not before business request approved. */
+  hasBusinessEntity?: boolean;
 }
 
-export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCount, hasBusinessAccess = false }: CabinetTabsProps) {
+export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCount, hasBusinessEntity = false }: CabinetTabsProps) {
   const { t } = useI18n();
 
   return (
@@ -47,7 +48,7 @@ export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCoun
           >
             {t('cabinet.myListings')}
           </button>
-          {hasBusinessAccess && (
+          {hasBusinessEntity && (
             <button
               onClick={() => setActiveTab('packages')}
               className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors ${

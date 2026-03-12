@@ -2,7 +2,7 @@
 
 import { useState, useEffect, type SetStateAction } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, getMyIndividualAgent, payForListing, getBusinessDashboard } from '@/shared/libs/api';
+import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, payForListing } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
 import { PackagesAndPromotionsView, TopUpModal, usePersonalAccount, TrialStatusBanner } from '@/modules/packages';
@@ -114,35 +114,37 @@ export default function CabinetPage() {
         };
         setUser(updatedUser);
         
-        // Check business access and get entity info using dashboard API
+        // Packages tab: ONLY when user sent business request AND admin approved (per BUSINESS_FLOWS.md)
+        // Source of truth: getMyBusinessApplications — approved application only
         try {
-          // Get business dashboard - this returns entity info if user has one
-          const dashboard = await getBusinessDashboard();
-          console.log('[Cabinet] Business dashboard:', dashboard);
+          const applications = await getMyBusinessApplications().catch(() => []);
+          const approved = applications.find((app) => app.status === 'approved');
 
-          if (dashboard?.entity) {
-            const entityType = dashboard.entity.type === 'agency' ? 'agency' : 'residential_complex';
-            setBusinessEntity({ type: entityType, id: dashboard.entity.id });
-            setHasBusinessAccess(true);
-            console.log('[Cabinet] Found business entity:', entityType, dashboard.entity.id);
-          } else {
-            // No agency/complex: check if user is approved Fərdi agent
-            const individualAgentApp = await getMyIndividualAgent().catch(() => null);
-            if (individualAgentApp) {
-              setBusinessEntity({ type: 'individual_agent', id: updatedUser.id });
+          if (approved?.entityId && approved?.serviceType) {
+            const entityType =
+              approved.serviceType === 'agency'
+                ? 'agency'
+                : approved.serviceType === 'residential_complex'
+                  ? 'residential_complex'
+                  : 'individual_agent';
+            const entityId = approved.entityId; // agency/complex id or userId for individual_agent
+            if (entityId) {
+              setBusinessEntity({ type: entityType, id: entityId });
               setHasBusinessAccess(true);
-              console.log('[Cabinet] Fərdi agent detected');
+              console.log('[Cabinet] Approved business application:', entityType, entityId);
             } else {
-              const businessApplications = await getMyBusinessApplications();
-              const approvedApplication = businessApplications.find((app) => app.status === 'approved');
-              setHasBusinessAccess(freshUserData.userType === 'agent' || !!approvedApplication);
-              console.log('[Cabinet] No entity, hasBusinessAccess:', freshUserData.userType === 'agent' || !!approvedApplication);
+              setBusinessEntity(null);
+              setHasBusinessAccess(false);
             }
+          } else {
+            setBusinessEntity(null);
+            setHasBusinessAccess(false);
+            console.log('[Cabinet] No approved business application');
           }
         } catch (err) {
-          console.warn('[Cabinet] Error checking business dashboard:', err);
-          // Default: agents have access
-          setHasBusinessAccess(freshUserData.userType === 'agent');
+          console.warn('[Cabinet] Error checking business applications:', err);
+          setBusinessEntity(null);
+          setHasBusinessAccess(false);
         }
 
         // Load join requests and agency info for ALL users
@@ -215,7 +217,7 @@ export default function CabinetPage() {
           setActiveTab={setActiveTabWithUrl}
           isAgent={user?.userType === 'agent'}
           joinRequestsCount={joinRequests.length}
-          hasBusinessAccess={hasBusinessAccess}
+          hasBusinessEntity={!!businessEntity}
         />
 
         {/* Tab Content */}

@@ -18,28 +18,32 @@ interface PackageCardProps {
 }
 
 export function PackageCard({ pkg, isSelected, onSelect, showPurchaseButton = true }: PackageCardProps) {
-  const tierColors = {
+  if (!pkg) return null;
+  const tierColors: Record<string, string> = {
     basic: 'border-gray-300 bg-gray-50',
     silver: 'border-gray-400 bg-gray-100',
     gold: 'border-yellow-400 bg-yellow-50',
     platinum: 'border-purple-400 bg-purple-50',
+    trial: 'border-green-300 bg-green-50',
   };
 
-  const tierBadges = {
+  const tierBadges: Record<string, { label: string; color: string }> = {
     basic: { label: 'Əsas', color: 'bg-gray-500' },
     silver: { label: 'Gümüş', color: 'bg-gray-600' },
     gold: { label: 'Qızıl', color: 'bg-yellow-500' },
     platinum: { label: 'Platin', color: 'bg-purple-500' },
+    trial: { label: 'Pulsuz Sınaq', color: 'bg-green-500' },
   };
 
-  const badge = tierBadges[pkg.tier];
+  const tier = pkg?.tier?.toLowerCase?.() ?? 'basic';
+  const badge = tierBadges[tier] ?? tierBadges.basic;
 
   return (
     <Card
       className={`relative border-2 transition-all h-full flex flex-col ${
         isSelected
           ? 'border-blue-500 shadow-lg scale-105'
-          : tierColors[pkg.tier as keyof typeof tierColors]
+          : tierColors[tier] ?? tierColors.basic
       }`}
     >
       {isSelected && (
@@ -56,7 +60,7 @@ export function PackageCard({ pkg, isSelected, onSelect, showPurchaseButton = tr
 
         <div className="mb-4">
           <div className="text-2xl font-bold text-gray-900 mb-1">
-            {parseFloat(pkg.price).toFixed(2)} ₼
+            {(parseFloat(String(pkg.price ?? 0)) || 0).toFixed(2)} ₼
           </div>
           <div className="text-xs text-gray-600">{pkg.durationDays} gün</div>
         </div>
@@ -65,7 +69,7 @@ export function PackageCard({ pkg, isSelected, onSelect, showPurchaseButton = tr
           <div className="flex items-center justify-between text-xs">
             <span className="text-gray-600">Xidmət balansı:</span>
             <span className="font-semibold text-gray-900">
-              {parseFloat(pkg.serviceBalance).toFixed(2)} ₼
+              {(parseFloat(String(pkg.serviceBalance ?? 0)) || 0).toFixed(2)} ₼
             </span>
           </div>
 

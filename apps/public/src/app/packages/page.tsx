@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { isLoggedIn, getMyAgency, getMyComplex } from '@/shared/libs/api';
-import { PackagesView } from '@/modules/packages';
+import { isLoggedIn, getMyBusinessApplications } from '@/shared/libs/api';
+import { PackagesView, PackagesAndPromotionsView } from '@/modules/packages';
 import { Alert, Button, Loading } from '@/design-system';
 import Link from 'next/link';
 
@@ -16,13 +16,13 @@ const ArrowLeftIcon = () => (
 
 export default function PackagesPage() {
   const router = useRouter();
-  const [entityType, setEntityType] = useState<'residential_complex' | 'agency' | null>(null);
+  const [entityType, setEntityType] = useState<'residential_complex' | 'agency' | 'individual_agent' | null>(null);
   const [entityId, setEntityId] = useState<string | null>(null);
   const [entityName, setEntityName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasNoEntity, setHasNoEntity] = useState(false);
 
-  // Check if user is logged in and fetch their entity
+  // Check if user is logged in and fetch their entity (same logic as cabinet)
   useEffect(() => {
     async function loadUserEntity() {
       if (typeof window === 'undefined') return;
@@ -35,27 +35,30 @@ export default function PackagesPage() {
       try {
         setLoading(true);
 
-        // Try to get user's agency first
-        const agency = await getMyAgency();
-        if (agency && agency.id) {
-          setEntityType('agency');
-          setEntityId(agency.id);
-          setEntityName(agency.name);
+        // Per BUSINESS_FLOWS: packages ONLY when user sent business request AND admin approved
+        // Source of truth: getMyBusinessApplications — approved application only
+        const applications = await getMyBusinessApplications().catch(() => []);
+        const approved = applications.find((app) => app.status === 'approved');
+
+        if (approved?.entityId && approved?.serviceType) {
+          const entityType =
+            approved.serviceType === 'agency'
+              ? 'agency'
+              : approved.serviceType === 'residential_complex'
+                ? 'residential_complex'
+                : 'individual_agent';
+          setEntityType(entityType);
+          setEntityId(approved.entityId);
+          setEntityName(
+            approved.serviceType === 'individual_agent'
+              ? 'Fərdi agent'
+              : approved.companyName || (entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi'),
+          );
           setLoading(false);
           return;
         }
 
-        // If no agency, try to get user's complex
-        const complex = await getMyComplex();
-        if (complex && complex.id) {
-          setEntityType('residential_complex');
-          setEntityId(complex.id);
-          setEntityName(complex.name);
-          setLoading(false);
-          return;
-        }
-
-        // User has no agency or complex
+        // User has no approved business application
         setHasNoEntity(true);
       } catch (error) {
         console.error('Error loading user entity:', error);
@@ -96,9 +99,9 @@ export default function PackagesPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Biznes Hesabı Yoxdur</h1>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">Biznes müraciətiniz yoxdur</h1>
             <p className="text-gray-600 mb-6">
-              Paket almaq üçün əvvəlcə agentlik və ya yaşayış kompleksi üçün müraciət etməlisiniz.
+              Paket almaq üçün əvvəlcə agentlik, yaşayış kompleksi və ya fərdi agent üçün müraciət etməlisiniz.
             </p>
             <Link href="/business/apply">
               <Button variant="primary">
@@ -127,18 +130,29 @@ export default function PackagesPage() {
           <h1 className="text-3xl font-bold text-gray-900">Paketlər</h1>
           {entityName && (
             <p className="text-gray-600 mt-2">
-              {entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi'}: <strong>{entityName}</strong>
+              {entityType === 'agency'
+                ? 'Agentlik'
+                : entityType === 'individual_agent'
+                  ? 'Fərdi agent'
+                  : 'Yaşayış Kompleksi'}: <strong>{entityName}</strong>
             </p>
           )}
         </div>
 
-        {/* Packages View */}
+        {/* Packages View - use PackagesAndPromotionsView for individual_agent (has quota display) */}
         {entityType && entityId ? (
-          <PackagesView
-            entityType={entityType}
-            entityId={entityId}
-            entityName={entityName || undefined}
-          />
+          entityType === 'individual_agent' ? (
+            <PackagesAndPromotionsView
+              entityType={entityType}
+              entityId={entityId}
+            />
+          ) : (
+            <PackagesView
+              entityType={entityType}
+              entityId={entityId}
+              entityName={entityName || undefined}
+            />
+          )
         ) : (
           <Alert variant="error">
             Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.
