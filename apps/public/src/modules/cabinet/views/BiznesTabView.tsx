@@ -12,6 +12,7 @@ import {
   unpublishMyComplex,
   getPackages,
   getMyOwnedAgency,
+  activateTrial,
   type BusinessApplication,
 } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -113,6 +114,11 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
   const [ownedAgency, setOwnedAgency] = useState<OwnedAgency | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<{
+    show: boolean;
+    messageAz: string;
+    hasTrialAvailable: boolean;
+  } | null>(null);
 
   useEffect(() => {
     loadData();
@@ -153,11 +159,58 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
       showToast('Səhifəniz uğurla dərc olundu!', 'success');
       await loadData();
     } catch (err: any) {
+      const errorData = err?.response?.data;
+      const errorCode = errorData?.code || err?.code;
+
+      if (errorCode === 'NO_PACKAGE') {
+        const hasTrialAvailable = errorData?.hasTrialAvailable || err?.hasTrialAvailable;
+        if (hasTrialAvailable) {
+          setPublishError({
+            show: true,
+            messageAz: errorData?.messageAz || 'Səhifənizi dərc etmək üçün paket aktivləşdirməlisiniz. Pulsuz sınaq paketimiz mövcuddur — heç bir ödəniş və ya kart məlumatı tələb olunmur.',
+            hasTrialAvailable: true,
+          });
+        } else {
+          setPublishError({
+            show: true,
+            messageAz: errorData?.messageAz || 'Paketinizin müddəti bitib. Yeni paket seçin.',
+            hasTrialAvailable: false,
+          });
+        }
+      } else {
+        const apiMessage =
+          errorData?.messageAz ||
+          errorData?.message ||
+          err?.message ||
+          'Dərc etmək mümkün olmadı';
+        showToast(apiMessage, 'error');
+      }
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function handleActivateTrialAndPublish() {
+    if (!entity) return;
+    try {
+      setPublishing(true);
+      await activateTrial(entity.type, entity.id);
+      showToast('Sınaq paketi aktivləşdirildi!', 'success');
+      // Now try publishing again
+      if (entity.type === 'agency') {
+        await publishMyAgency();
+      } else {
+        await publishMyComplex();
+      }
+      showToast('Səhifəniz uğurla dərc olundu!', 'success');
+      setPublishError(null);
+      await loadData();
+    } catch (err: any) {
       const apiMessage =
         err?.response?.data?.messageAz ||
         err?.response?.data?.message ||
         err?.message ||
-        'Dərc etmək mümkün olmadı';
+        'Xəta baş verdi';
       showToast(apiMessage, 'error');
     } finally {
       setPublishing(false);
@@ -270,6 +323,35 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
               <p className="text-sm">
                 Səhifəniz admin tərəfindən dayandırılıb. Əlavə məlumat üçün dəstək xidməti ilə əlaqə saxlayın.
               </p>
+            </Alert>
+          )}
+
+          {publishError?.show && (
+            <Alert variant="warning" className="mb-6">
+              <p className="text-sm mb-3">{publishError.messageAz}</p>
+              <div className="flex flex-wrap gap-2">
+                {publishError.hasTrialAvailable && (
+                  <button
+                    onClick={handleActivateTrialAndPublish}
+                    disabled={publishing}
+                    className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50"
+                  >
+                    {publishing ? 'Gözləyin...' : 'Sınaq aktivləşdir'}
+                  </button>
+                )}
+                <Link
+                  href="/packages"
+                  className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  Paketlərə bax
+                </Link>
+                <button
+                  onClick={() => setPublishError(null)}
+                  className="px-4 py-2 text-gray-600 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
+                >
+                  Bağla
+                </button>
+              </div>
             </Alert>
           )}
 

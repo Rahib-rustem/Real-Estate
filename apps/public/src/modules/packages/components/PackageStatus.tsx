@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { UserPackage, togglePackageAutoRenewal } from '@/shared/libs/api';
+import { UserPackage, togglePackageAutoRenewal, cancelPendingPackage } from '@/shared/libs/api';
 import { Card, Badge, Button } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
 // Using simple SVG icons instead of lucide-react
@@ -34,6 +34,7 @@ interface PackageStatusProps {
   userPackage: UserPackage;
   onAutoRenewalChange?: () => void;
   onUpgradeClick?: () => void;
+  onCancelled?: () => void;
 }
 
 // Refresh icon
@@ -43,9 +44,10 @@ const RefreshIcon = () => (
   </svg>
 );
 
-export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick }: PackageStatusProps) {
+export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick, onCancelled }: PackageStatusProps) {
   const { showToast } = useToast();
   const [isToggling, setIsToggling] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   const [autoRenew, setAutoRenew] = useState(userPackage?.autoRenew ?? false);
 
   if (!userPackage) {
@@ -204,6 +206,32 @@ export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick
               className="w-full"
             >
               Paketi Yüksəlt
+            </Button>
+          </div>
+        )}
+
+        {/* Cancel button - only show for pending packages */}
+        {userPackage.status === 'pending' && (
+          <div className="pt-3 border-t border-gray-200">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isCancelling}
+              onClick={async () => {
+                try {
+                  setIsCancelling(true);
+                  await cancelPendingPackage(userPackage.id);
+                  showToast('Paket ləğv edildi. Məbləğ şəxsi hesabınıza qaytarıldı.', 'success');
+                  onCancelled?.();
+                } catch (error: any) {
+                  showToast(error.message || 'Ləğv etmək mümkün olmadı', 'error');
+                } finally {
+                  setIsCancelling(false);
+                }
+              }}
+              className="w-full text-red-600 border-red-200 hover:bg-red-50"
+            >
+              {isCancelling ? 'Ləğv edilir...' : 'Paketi ləğv et'}
             </Button>
           </div>
         )}

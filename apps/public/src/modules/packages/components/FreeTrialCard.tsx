@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { checkListingPaymentStatus, type ListingPaymentCheck, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
+import { checkListingPaymentStatus, activateTrial, type ListingPaymentCheck, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
 import { Card } from '@/design-system';
+import { useToast } from '@/shared/contexts/ToastContext';
 
 const CheckIcon = () => (
   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -22,9 +23,16 @@ const GiftIcon = () => (
   </svg>
 );
 
-export function FreeTrialCard() {
+interface FreeTrialCardProps {
+  entityType?: 'agency' | 'residential_complex' | 'individual_agent';
+  entityId?: string;
+}
+
+export function FreeTrialCard({ entityType, entityId }: FreeTrialCardProps = {}) {
+  const { showToast } = useToast();
   const [status, setStatus] = useState<ListingPaymentCheck | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activating, setActivating] = useState(false);
 
   useEffect(() => {
     loadStatus();
@@ -195,15 +203,35 @@ export function FreeTrialCard() {
           {(isTrial || isIndividualAgent) ? 'Aktivdir' : 'Aktiv deyil'}
         </div>
 
-        {!isTrial && (
+        {!isTrial && !isIndividualAgent && (
           <div className="mt-3">
             {isBlocked ? (
               <div className="text-xs text-red-600 text-center">
                 {status?.blockedReasonAz || 'Pulsuz sınaq hazırda mövcud deyil'}
               </div>
+            ) : entityType && entityId ? (
+              <button
+                onClick={async () => {
+                  try {
+                    setActivating(true);
+                    await activateTrial(entityType, entityId);
+                    showToast('Sınaq paketi uğurla aktivləşdirildi!', 'success');
+                    await loadStatus();
+                    window.dispatchEvent(new Event(REFRESH_BALANCE_EVENT));
+                  } catch (err: any) {
+                    showToast(err?.response?.data?.message || err?.message || 'Sınaq aktivləşdirilə bilmədi', 'error');
+                  } finally {
+                    setActivating(false);
+                  }
+                }}
+                disabled={activating}
+                className="w-full py-2 px-4 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {activating ? 'Gözləyin...' : 'Sınaq paketini aktivləşdir'}
+              </button>
             ) : (
-              <div className="text-xs text-gray-600 text-center">
-                Sınaq avtomatik başlayacaq.
+              <div className="text-xs text-gray-500 text-center">
+                Pulsuz sınaq — heç bir ödəniş və ya kart məlumatı tələb olunmur
               </div>
             )}
           </div>

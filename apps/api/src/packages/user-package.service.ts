@@ -119,8 +119,33 @@ export class UserPackageService {
       );
     }
 
+    // Prevent duplicate pending package purchases
+    const existingPending = await this.userPackageRepository.find({
+      where: {
+        userId,
+        entityType,
+        entityId,
+        status: UserPackageStatus.PENDING,
+      },
+      relations: ['package'],
+    });
+
+    if (existingPending.length > 0) {
+      const sameTier = existingPending.find((p) => p.packageId === packageId);
+      if (sameTier) {
+        throw new BadRequestException('Bu paketiniz artıq mövcuddur');
+      }
+      const existingName =
+        existingPending[0].package?.nameAz || existingPending[0].package?.name || 'Paket';
+      throw new BadRequestException(
+        `Sizin artıq gözləyən paketiniz var (${existingName}). Əvvəlcə onu ləğv edin və ya bitməsini gözləyin.`,
+      );
+    }
+
     // Check for active package and handle stacking
+    // Note: Trial is stored on Agency/ResidentialComplex, NOT as UserPackage. getActivePackage returns null when only trial is active.
     const activePackage = await this.getActivePackage(userId, entityType, entityId);
+    const trialEndAt = await this.getEntityTrialEndAt(entityType, entityId);
 
     const now = new Date();
     const endDate = new Date();
@@ -129,8 +154,13 @@ export class UserPackageService {
     // Calculate start date based on stacking rules
     let startDate = now;
     if (activePackage && activePackage.status === UserPackageStatus.ACTIVE) {
-      // If active package exists, new package starts when current one ends
+      // If active UserPackage exists, new package starts when current one ends
       startDate = activePackage.endDate;
+      endDate.setTime(startDate.getTime());
+      endDate.setDate(endDate.getDate() + selectedDuration);
+    } else if (trialEndAt && trialEndAt > now) {
+      // Trial is active (stored on entity, not UserPackage). Purchased package should be PENDING until trial ends.
+      startDate = trialEndAt;
       endDate.setTime(startDate.getTime());
       endDate.setDate(endDate.getDate() + selectedDuration);
     }
@@ -191,6 +221,44 @@ export class UserPackageService {
     await this.activatePackage(saved.id);
 
     return saved;
+  }
+
+  /**
+   * Get trial end date if entity has active trial. Trial is stored on Agency/ResidentialComplex, not as UserPackage.
+   * Returns null if no trial or trial expired.
+   */
+  async getEntityTrialEndAt(entityType: PackageType, entityId: string): Promise<Date | null> {
+    if (entityType === PackageType.INDIVIDUAL_AGENT) return null;
+
+    const now = new Date();
+    if (entityType === PackageType.AGENCY) {
+      const agency = await this.agencyRepository.findOne({
+        where: { id: entityId },
+        select: ['id', 'trialStartAt', 'trialEndAt', 'trialIsActive'],
+      });
+      if (
+        agency?.trialStartAt &&
+        agency?.trialEndAt &&
+        agency.trialIsActive === true &&
+        agency.trialEndAt > now
+      ) {
+        return agency.trialEndAt;
+      }
+    } else if (entityType === PackageType.RESIDENTIAL_COMPLEX) {
+      const complex = await this.residentialComplexRepository.findOne({
+        where: { id: entityId },
+        select: ['id', 'trialStartAt', 'trialEndAt', 'trialIsActive'],
+      });
+      if (
+        complex?.trialStartAt &&
+        complex?.trialEndAt &&
+        complex.trialIsActive === true &&
+        complex.trialEndAt > now
+      ) {
+        return complex.trialEndAt;
+      }
+    }
+    return null;
   }
 
   /**
@@ -469,21 +537,22 @@ export class UserPackageService {
    * Activate all pending packages for an entity when its page is published
    */
   async activatePendingPackagesForEntity(entityType: PackageType, entityId: string): Promise<void> {
+    const now = new Date();
     const pendingPackages = await this.userPackageRepository.find({
       where: {
         entityType,
         entityId,
         status: UserPackageStatus.PENDING,
       },
+      order: { startDate: 'ASC', createdAt: 'ASC' },
     });
 
-    for (const pkg of pendingPackages) {
-      await this.activatePackage(pkg.id, true); // Skip page check since we know it's published
-    }
-
-    if (pendingPackages.length > 0) {
+    // Only activate the first package whose startDate has passed
+    const eligible = pendingPackages.find((pkg) => pkg.startDate <= now);
+    if (eligible) {
+      await this.activatePackage(eligible.id, true); // Skip page check since we know it's published
       this.logger.log(
-        `Activated ${pendingPackages.length} pending packages for ${entityType}/${entityId}`,
+        `Activated first eligible pending package ${eligible.id} for ${entityType}/${entityId} (${pendingPackages.length} total pending)`,
       );
     }
   }
@@ -797,6 +866,56 @@ export class UserPackageService {
   }
 
   /**
+   * Cancel a pending package and refund to personal account
+   */
+  async cancelPendingPackage(userId: string, userPackageId: string): Promise<UserPackage> {
+    const userPackage = await this.userPackageRepository.findOne({
+      where: { id: userPackageId, userId },
+      relations: ['package'],
+    });
+
+    if (!userPackage) {
+      throw new NotFoundException('Paket tapılmadı');
+    }
+
+    if (userPackage.status !== UserPackageStatus.PENDING) {
+      throw new BadRequestException('Yalnız gözləyən paketlər ləğv edilə bilər');
+    }
+
+    // Calculate the price that was paid (same logic as purchasePackage)
+    const pkg = userPackage.package;
+    const isTrial = pkg?.tier === PackageTier.TRIAL;
+    const totalDays = Math.ceil(
+      (new Date(userPackage.endDate).getTime() - new Date(userPackage.startDate).getTime()) /
+        (1000 * 60 * 60 * 24),
+    );
+    const durationMultiplier = isTrial ? 1 : totalDays / 30;
+    const refundAmount = pkg ? Math.round(Number(pkg.price) * durationMultiplier * 100) / 100 : 0;
+
+    // Refund to personal account
+    if (refundAmount > 0) {
+      await this.personalAccountService.refund(
+        userId,
+        refundAmount,
+        `Paket ləğvi qaytarması: ${pkg?.nameAz || pkg?.name || 'Paket'}`,
+        userPackage.entityType,
+        userPackage.entityId,
+      );
+    }
+
+    // Mark as cancelled
+    userPackage.status = UserPackageStatus.CANCELLED;
+    userPackage.expiredAt = new Date();
+    await this.userPackageRepository.save(userPackage);
+
+    this.logger.log(
+      `Pending package ${userPackageId} cancelled. Refunded ${refundAmount} AZN to user ${userId}`,
+    );
+
+    return userPackage;
+  }
+
+  /**
    * Cron job - expire packages that have ended
    * Runs every 5 minutes
    * Also handles auto-renewal for packages with autoRenew enabled
@@ -819,6 +938,22 @@ export class UserPackageService {
       for (const userPackage of expiredPackages) {
         // Check if auto-renewal is enabled
         if (userPackage.autoRenew && userPackage.package) {
+          // Skip auto-renew if there's already a pending package (user bought a replacement)
+          const existingPending = await this.userPackageRepository.findOne({
+            where: {
+              userId: userPackage.userId,
+              entityType: userPackage.entityType,
+              entityId: userPackage.entityId,
+              status: UserPackageStatus.PENDING,
+            },
+          });
+
+          if (existingPending) {
+            this.logger.log(
+              `Auto-renew skipped for package ${userPackage.id}: pending package ${existingPending.id} exists`,
+            );
+            // Fall through to normal expiration — the pending package will activate via cron
+          } else {
           try {
             // Attempt auto-renewal by purchasing the same package
             await this.purchasePackage(
@@ -877,9 +1012,10 @@ export class UserPackageService {
               }
             }
           }
+          } // end else (no existingPending)
         }
 
-        // Normal expiration (no auto-renew or auto-renew failed)
+        // Normal expiration (no auto-renew or auto-renew failed, or pending package exists)
         userPackage.status = UserPackageStatus.EXPIRED;
         userPackage.expiredAt = now;
 
@@ -897,6 +1033,31 @@ export class UserPackageService {
         }
 
         await this.userPackageRepository.save(userPackage);
+
+        // Start grace period on entity if no other active package exists
+        const otherActive = await this.getActivePackage(
+          userPackage.userId,
+          userPackage.entityType,
+          userPackage.entityId,
+        );
+        if (!otherActive) {
+          const gracePeriodEnd = new Date();
+          gracePeriodEnd.setDate(gracePeriodEnd.getDate() + 3);
+
+          if (userPackage.entityType === PackageType.AGENCY) {
+            await this.agencyRepository.update(userPackage.entityId, {
+              trialGracePeriodEndAt: gracePeriodEnd,
+            });
+          } else if (userPackage.entityType === PackageType.RESIDENTIAL_COMPLEX) {
+            await this.residentialComplexRepository.update(userPackage.entityId, {
+              trialGracePeriodEndAt: gracePeriodEnd,
+            });
+          }
+
+          this.logger.log(
+            `Grace period set until ${gracePeriodEnd.toISOString()} for ${userPackage.entityType}/${userPackage.entityId}`,
+          );
+        }
 
         this.logger.log(`Package ${userPackage.id} expired and balances reset`);
       }

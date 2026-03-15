@@ -145,7 +145,7 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
           <div className="flex gap-6 pb-2 snap-x snap-mandatory items-stretch">
             {/* Free Trial Card - First in list */}
             <div className="min-w-[200px] sm:min-w-[230px] md:min-w-[250px] snap-start h-[700px]">
-              <FreeTrialCard />
+              <FreeTrialCard entityType={entityType} entityId={entityId} />
             </div>
             {packages.map((pkg) => (
               <div key={pkg.id} className="min-w-[200px] sm:min-w-[230px] md:min-w-[250px] snap-start h-[700px]">

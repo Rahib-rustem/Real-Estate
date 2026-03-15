@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { UserPackage, Package, purchasePackage, type ListingResponse, type UserPromotion } from '@/shared/libs/api';
+import { useState, useEffect } from 'react';
+import { UserPackage, Package, purchasePackage, checkListingPaymentStatus, REFRESH_BALANCE_EVENT, type ListingResponse, type UserPromotion, type ListingPaymentCheck } from '@/shared/libs/api';
 import { useUserPackages, useServiceBalance, useListingBalance, useListingQuotaStatus, useIndividualAgentQuota, usePackages } from '../hooks';
 import { useMyPromotions, useMyListingsForPromotion, usePromotionActions, usePromotionAnalytics, useScheduledPromotions } from '../hooks/usePromotions';
 import { BalanceDisplay, PackageStatus, PackageCard, ListingQuotaWarning, PromotionAnalyticsDashboard, PackageUpgradeModal, ScheduledPromotionCard, FreeTrialCard } from '../components';
@@ -59,6 +59,26 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
   const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
+  const [paymentStatus, setPaymentStatus] = useState<ListingPaymentCheck | null>(null);
+
+  // Same source as Cabinet tab: trial is active when reason === 'trial'
+  const isTrialActive = paymentStatus?.reason === 'trial' && (entityType === 'agency' || entityType === 'residential_complex');
+
+  const loadPaymentStatus = () => {
+    if (entityType === 'agency' || entityType === 'residential_complex') {
+      checkListingPaymentStatus().then(setPaymentStatus).catch(() => setPaymentStatus(null));
+    }
+  };
+
+  useEffect(() => {
+    loadPaymentStatus();
+  }, [entityType]);
+
+  useEffect(() => {
+    const handler = () => loadPaymentStatus();
+    window.addEventListener(REFRESH_BALANCE_EVENT, handler);
+    return () => window.removeEventListener(REFRESH_BALANCE_EVENT, handler);
+  }, [entityType]);
 
   // Promotion state
   const [showPromotionModal, setShowPromotionModal] = useState(false);
@@ -191,7 +211,42 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
         <div className="p-6">
           {activeTab === 'packages' && (
             <div className="space-y-4">
-              {activePackage?.status === 'active' ? (
+              {isTrialActive ? (
+                <div className="space-y-6">
+                  <div className="p-4 bg-primary-50 border border-primary-200 rounded-lg">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Aktiv Plan</h3>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-primary-600 text-body-lg">&#9203;</span>
+                      <span className="font-medium text-primary-800">Trial aktivdir</span>
+                    </div>
+                    <p className="text-sm text-primary-700">
+                      Trial ilə {paymentStatus?.trialRemaining ?? 0} elan qalıb.
+                      {paymentStatus?.trialEndsAt && (
+                        <span className="block mt-1">
+                          Trial bitmə tarixi: {new Date(paymentStatus.trialEndsAt).toLocaleDateString('az-AZ', {
+                            day: '2-digit',
+                            month: 'long',
+                            year: 'numeric',
+                          })}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  {userPackages.filter(p => p.status === 'pending').length > 0 && (
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">Gözləyən Paketlər</h3>
+                      <p className="text-sm text-gray-600 mb-3">
+                        Trial bitəndən sonra aşağıdakı paketlər avtomatik aktivləşəcək.
+                      </p>
+                      <div className="space-y-3">
+                        {userPackages.filter(p => p.status === 'pending').map((pkg) => (
+                          <PackageStatus key={pkg.id} userPackage={pkg} onCancelled={refreshUserPackages} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : activePackage?.status === 'active' ? (
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Aktiv Paket</h3>
                   <PackageStatus
@@ -213,7 +268,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                     <h3 className="text-lg font-semibold text-gray-900 mb-4">Gözləyən Paketlər</h3>
                     <div className="space-y-3">
                       {userPackages.filter(p => p.status === 'pending').map((pkg) => (
-                        <PackageStatus key={pkg.id} userPackage={pkg} />
+                        <PackageStatus key={pkg.id} userPackage={pkg} onCancelled={refreshUserPackages} />
                       ))}
                     </div>
                   </div>
@@ -245,7 +300,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                         <div className="flex gap-4 pb-2 snap-x snap-mandatory items-stretch">
                           {/* Free Trial Card - First in list */}
                           <div className="min-w-[200px] sm:min-w-[230px] md:min-w-[250px] snap-start h-[700px]">
-                            <FreeTrialCard />
+                            <FreeTrialCard entityType={entityType} entityId={entityId} />
                           </div>
                           {availablePackages.map((pkg) => (
                             <div key={pkg.id} className="min-w-[200px] sm:min-w-[230px] md:min-w-[250px] snap-start h-[700px]">
@@ -282,9 +337,9 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Paket tarixçəsi</h3>
                   <div className="space-y-3">
                     {userPackages
-                      .filter(pkg => pkg.id !== activePackage?.id) // Don't duplicate active package
+                      .filter(pkg => pkg.id !== activePackage?.id && pkg.status !== 'pending') // Don't duplicate active or pending packages
                       .map((pkg) => (
-                        <PackageStatus key={pkg.id} userPackage={pkg} />
+                        <PackageStatus key={pkg.id} userPackage={pkg} onCancelled={refreshUserPackages} />
                       ))}
                   </div>
                 </div>

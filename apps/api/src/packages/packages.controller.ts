@@ -181,6 +181,17 @@ export class PackagesController {
     return this.userPackageService.toggleAutoRenewal(user.id, packageId, dto.autoRenew);
   }
 
+  @Post('my-packages/:id/cancel')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Cancel a pending package and refund to personal account' })
+  async cancelPendingPackage(
+    @CurrentUser() user: Customer,
+    @Param('id') packageId: string,
+  ) {
+    return this.userPackageService.cancelPendingPackage(user.id, packageId);
+  }
+
   @Post('balance/service/top-up')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

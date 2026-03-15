@@ -1942,6 +1942,16 @@ export async function togglePackageAutoRenewal(
   return response.data;
 }
 
+// Cancel a pending package (refund to personal account)
+export async function cancelPendingPackage(
+  packageId: string,
+): Promise<UserPackage> {
+  const response = await api.post(
+    `/packages/my-packages/${packageId}/cancel`,
+  );
+  return response.data;
+}
+
 // Package upgrade types
 export interface ProRatedCredit {
   daysRemaining: number;
@@ -2259,15 +2269,31 @@ export async function getBusinessDashboard(): Promise<any> {
   return response.data;
 }
 
+// Activate free trial for an entity
+export async function activateTrial(
+  entityType: string,
+  entityId: string
+): Promise<any> {
+  const response = await api.post("/business/activate-trial", {
+    entityType,
+    entityId,
+  });
+  return response.data;
+}
+
 // Publish agency page
 export async function publishMyAgency(): Promise<any> {
   const response = await api.patch("/business/my-agency/publish");
   if (response.status >= 400) {
-    const message =
-      response.data?.messageAz ||
-      response.data?.message ||
-      "Dərc etmək mümkün olmadı";
-    throw new Error(message);
+    const errorData = response.data;
+    const err: any = new Error(
+      errorData?.messageAz || errorData?.message || "Dərc etmək mümkün olmadı"
+    );
+    err.code = errorData?.code;
+    err.hasTrialAvailable = errorData?.hasTrialAvailable;
+    err.hasPendingPackage = errorData?.hasPendingPackage;
+    err.response = { data: errorData };
+    throw err;
   }
   return response.data;
 }
@@ -2276,11 +2302,15 @@ export async function publishMyAgency(): Promise<any> {
 export async function publishMyComplex(): Promise<any> {
   const response = await api.patch("/business/my-complex/publish");
   if (response.status >= 400) {
-    const message =
-      response.data?.messageAz ||
-      response.data?.message ||
-      "Dərc etmək mümkün olmadı";
-    throw new Error(message);
+    const errorData = response.data;
+    const err: any = new Error(
+      errorData?.messageAz || errorData?.message || "Dərc etmək mümkün olmadı"
+    );
+    err.code = errorData?.code;
+    err.hasTrialAvailable = errorData?.hasTrialAvailable;
+    err.hasPendingPackage = errorData?.hasPendingPackage;
+    err.response = { data: errorData };
+    throw err;
   }
   return response.data;
 }

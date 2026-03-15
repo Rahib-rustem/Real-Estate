@@ -90,6 +90,55 @@ export class BusinessApplicationsController {
     return this.businessApplicationsService.updateComplex(complex.id, dto, customer.id);
   }
 
+  @Post('activate-trial')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Explicitly activate free trial for an entity' })
+  async activateTrial(
+    @CurrentUser() customer: Customer,
+    @Body() body: { entityType: 'agency' | 'residential_complex'; entityId: string },
+  ) {
+    const { entityType, entityId } = body;
+
+    if (!entityType || !entityId) {
+      throw new BadRequestException('entityType və entityId tələb olunur');
+    }
+
+    // Verify ownership
+    if (entityType === 'agency') {
+      const agency = await this.businessApplicationsService.getMyAgency(customer.id);
+      if (!agency || agency.id !== entityId) {
+        throw new BadRequestException('Bu agentliyə girişiniz yoxdur');
+      }
+    } else if (entityType === 'residential_complex') {
+      const complex = await this.businessApplicationsService.getMyComplex(customer.id);
+      if (!complex || complex.id !== entityId) {
+        throw new BadRequestException('Bu kompleksə girişiniz yoxdur');
+      }
+    } else {
+      throw new BadRequestException('Yalnız agentlik və ya yaşayış kompleksi üçün sınaq aktivləşdirilə bilər');
+    }
+
+    const trial = await this.businessApplicationsService.ensureTrialOnPublish(entityType, entityId);
+
+    if (!trial.trialEnabled) {
+      throw new BadRequestException('Pulsuz sınaq hazırda deaktivdir');
+    }
+
+    if (trial.trialExpired) {
+      throw new BadRequestException('Sınaq müddəti artıq bitib');
+    }
+
+    return {
+      message: trial.trialStarted
+        ? 'Sınaq paketi uğurla aktivləşdirildi!'
+        : 'Sınaq paketi artıq aktivdir',
+      trialActive: trial.trialActive,
+      trialEndAt: trial.trialEndAt,
+      trialListingQuota: trial.trialListingQuota,
+    };
+  }
+
   @Patch('my-agency/publish')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -100,7 +149,7 @@ export class BusinessApplicationsController {
       throw new NotFoundException('Agentlik tapılmadı');
     }
 
-    // Require a package purchase or positive service balance before publish
+    // Check if user has a package, active trial, or positive balance
     const currentPackage = await this.userPackageService.getCurrentPackage(
       customer.id,
       PackageType.AGENCY,
@@ -111,24 +160,34 @@ export class BusinessApplicationsController {
       PackageType.AGENCY,
       agency.id,
     );
-    let canPublish = !!currentPackage || (serviceBalance && Number(serviceBalance.balance) > 0);
+    const trialEndAt = await this.userPackageService.getEntityTrialEndAt(
+      PackageType.AGENCY,
+      agency.id,
+    );
+    const hasActiveTrial = !!trialEndAt;
+    const hasPendingPackage = currentPackage?.status === 'pending';
+    const canPublish =
+      !!currentPackage ||
+      hasActiveTrial ||
+      (serviceBalance && Number(serviceBalance.balance) > 0);
+
     if (!canPublish) {
-      const trial = await this.businessApplicationsService.ensureTrialOnPublish(
-        'agency',
-        agency.id,
-      );
-      if (trial.trialActive) {
-        canPublish = true;
-      } else if (trial.trialExpired) {
-        throw new BadRequestException(
-          'Sınaq müddəti bitib. Agentlik səhifəsini dərc etmək üçün paket alın',
-        );
-      }
-    }
-    if (!canPublish) {
-      throw new BadRequestException(
-        'Agentlik səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın',
-      );
+      // Check if trial was never used (no trialStartAt on entity)
+      const agencyEntity = await this.businessApplicationsService.getMyAgency(customer.id);
+      const hasTrialAvailable = agencyEntity && !(agencyEntity as any).trialStartAt;
+
+      const response: any = {
+        statusCode: 400,
+        code: 'NO_PACKAGE',
+        message: 'Agentlik səhifəsini dərc etmək üçün paket və ya sınaq aktivləşdirməlisiniz',
+        messageAz: hasTrialAvailable
+          ? 'Səhifənizi dərc etmək üçün paket aktivləşdirməlisiniz. Pulsuz sınaq paketimiz mövcuddur — heç bir ödəniş və ya kart məlumatı tələb olunmur.'
+          : 'Paketinizin müddəti bitib. Yeni paket seçin.',
+        hasTrialAvailable: !!hasTrialAvailable,
+        hasPendingPackage: false,
+      };
+
+      throw new BadRequestException(response);
     }
 
     // Set agency as active (published) using new flow
@@ -150,7 +209,7 @@ export class BusinessApplicationsController {
       throw new NotFoundException('Yaşayış kompleksi tapılmadı');
     }
 
-    // Require a package purchase or positive service balance before publish
+    // Check if user has a package, active trial, or positive balance
     const currentPackage = await this.userPackageService.getCurrentPackage(
       customer.id,
       PackageType.RESIDENTIAL_COMPLEX,
@@ -161,24 +220,33 @@ export class BusinessApplicationsController {
       PackageType.RESIDENTIAL_COMPLEX,
       complex.id,
     );
-    let canPublish = !!currentPackage || (serviceBalance && Number(serviceBalance.balance) > 0);
+    const trialEndAt = await this.userPackageService.getEntityTrialEndAt(
+      PackageType.RESIDENTIAL_COMPLEX,
+      complex.id,
+    );
+    const hasActiveTrial = !!trialEndAt;
+    const hasPendingPackage = currentPackage?.status === 'pending';
+    const canPublish =
+      !!currentPackage ||
+      hasActiveTrial ||
+      (serviceBalance && Number(serviceBalance.balance) > 0);
+
     if (!canPublish) {
-      const trial = await this.businessApplicationsService.ensureTrialOnPublish(
-        'residential_complex',
-        complex.id,
-      );
-      if (trial.trialActive) {
-        canPublish = true;
-      } else if (trial.trialExpired) {
-        throw new BadRequestException(
-          'Sınaq müddəti bitib. Kompleks səhifəsini dərc etmək üçün paket alın',
-        );
-      }
-    }
-    if (!canPublish) {
-      throw new BadRequestException(
-        'Kompleks səhifəsini dərc etmək üçün paket alın və ya balansınızı artırın',
-      );
+      const complexEntity = await this.businessApplicationsService.getMyComplex(customer.id);
+      const hasTrialAvailable = complexEntity && !(complexEntity as any).trialStartAt;
+
+      const response: any = {
+        statusCode: 400,
+        code: 'NO_PACKAGE',
+        message: 'Kompleks səhifəsini dərc etmək üçün paket və ya sınaq aktivləşdirməlisiniz',
+        messageAz: hasTrialAvailable
+          ? 'Səhifənizi dərc etmək üçün paket aktivləşdirməlisiniz. Pulsuz sınaq paketimiz mövcuddur — heç bir ödəniş və ya kart məlumatı tələb olunmur.'
+          : 'Paketinizin müddəti bitib. Yeni paket seçin.',
+        hasTrialAvailable: !!hasTrialAvailable,
+        hasPendingPackage: false,
+      };
+
+      throw new BadRequestException(response);
     }
 
     // Set complex as active (published) using new flow
