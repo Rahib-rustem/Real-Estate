@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Select, Card, Alert, type SelectOption } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
+import { getApiErrorMessage } from '@apartments/shared';
 import { submitBusinessApplication } from '@/shared/libs/api';
 
 // SVG Icons
@@ -117,8 +118,9 @@ export default function BusinessApplyPage() {
         router.push('/cabinet?tab=biznes');
       }, 2000);
     } catch (err: any) {
-      setError(err.message || 'Müraciət göndərilərkən xəta baş verdi');
-      showToast(err.message || 'Müraciət göndərilərkən xəta baş verdi', 'error');
+      const msg = getApiErrorMessage(err, 'Müraciət göndərilərkən xəta baş verdi');
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }

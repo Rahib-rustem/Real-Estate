@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { EmailIcon } from './icons/EmailIcon';
+import { getApiErrorMessage } from '@apartments/shared';
 import { subscribeNewsletter } from '@/shared/libs/api';
 import { Input, Button } from '@/design-system';
 
@@ -24,7 +25,7 @@ export function NewsletterForm() {
       setTimeout(() => setStatus('idle'), 3000);
     } catch (error: any) {
       setStatus('error');
-      const message = error?.response?.data?.message || error?.message || 'Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.';
+      const message = getApiErrorMessage(error, 'Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.');
       setErrorMessage(message);
       setTimeout(() => {
         setStatus('idle');

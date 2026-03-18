@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { getApiErrorMessage } from '@apartments/shared';
 import { verifyNewsletterEmail } from '@/shared/libs/api';
 
 export default function NewsletterVerifyPage() {
@@ -28,7 +29,7 @@ export default function NewsletterVerifyPage() {
         }, 3000);
       } catch (error: any) {
         setStatus('error');
-        const errorMsg = error?.response?.data?.message || 'Təsdiqləmə zamanı xəta baş verdi';
+        const errorMsg = getApiErrorMessage(error, 'Təsdiqləmə zamanı xəta baş verdi');
         if (errorMsg.includes('already verified')) {
           setMessage('Bu e-poçt ünvanı artıq təsdiqlənmişdir.');
         } else if (errorMsg.includes('Invalid')) {

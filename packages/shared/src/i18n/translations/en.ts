@@ -1450,6 +1450,9 @@ export const en = {
     agency: 'Agency',
     rejected: 'Rejected',
     addToFavorites: 'Add to favorites',
+    roomsSuffix: 'rooms',
+    areaSuffix: 'm²',
+    floorSuffix: 'floor',
   },
   complexes: {
     title: 'Residential complexes',

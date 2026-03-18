@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { getApiErrorMessage } from '@/lib/apartments-shared';
 import { UserPackage, Package, purchasePackage, checkListingPaymentStatus, REFRESH_BALANCE_EVENT, type ListingResponse, type UserPromotion, type ListingPaymentCheck } from '@/shared/libs/api';
 import { useUserPackages, useServiceBalance, useListingBalance, useListingQuotaStatus, useIndividualAgentQuota, usePackages } from '../hooks';
 import { useMyPromotions, useMyListingsForPromotion, usePromotionActions, usePromotionAnalytics, useScheduledPromotions } from '../hooks/usePromotions';
@@ -105,8 +106,8 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
       setSelectedPackage(null);
       if (refreshUserPackages) await refreshUserPackages();
       if (entityType === 'individual_agent' && refreshIndividualAgentQuota) await refreshIndividualAgentQuota();
-    } catch (error: any) {
-      showToast(error.message || 'Paket satın alınarkən xəta baş verdi', 'error');
+    } catch (error: unknown) {
+      showToast(getApiErrorMessage(error, 'Paket satın alınarkən xəta baş verdi'), 'error');
     } finally {
       setPurchasing(false);
     }
@@ -122,8 +123,8 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
       await renewPromotionAction(promotion.listing.id, promotion.type);
       showToast('Promosiya uğurla yeniləndi!', 'success');
       refreshPromotions();
-    } catch (error: any) {
-      showToast(error.message || 'Promosiya yenilənə bilmədi', 'error');
+    } catch (error: unknown) {
+      showToast(getApiErrorMessage(error, 'Promosiya yenilənə bilmədi'), 'error');
     }
   };
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
+import { getPromotionDisplay } from '@apartments/shared';
 
 interface PromotionBadgeProps {
   type: 'top_placement' | 'featured' | 'highlight';

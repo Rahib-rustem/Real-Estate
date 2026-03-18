@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { getApiErrorMessage } from '@apartments/shared';
 import { Card, Badge, Button } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
 import type { ScheduledPromotion } from '@/shared/libs/api';
 import { cancelScheduledPromotion } from '@/shared/libs/api';
-import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
+import { getPromotionDisplay } from '@apartments/shared';
 
 interface ScheduledPromotionCardProps {
   promotion: ScheduledPromotion;
@@ -34,7 +35,7 @@ export function ScheduledPromotionCard({ promotion, onCancelled }: ScheduledProm
       showToast('Planlaşdırılmış promosiya ləğv edildi və ödəniş geri qaytarıldı', 'success');
       onCancelled?.();
     } catch (err: any) {
-      showToast(err.message || 'Promosiya ləğv edilə bilmədi', 'error');
+      showToast(getApiErrorMessage(err, 'Promosiya ləğv edilə bilmədi'), 'error');
     } finally {
       setCancelling(false);
     }

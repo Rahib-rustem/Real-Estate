@@ -1,5 +1,9 @@
 import axios from "axios";
 import {
+  createApiClient,
+  getApiBaseUrl,
+} from "@apartments/api-client";
+import {
   ListingResponse,
   PaginatedResponse,
   ListingFilters,
@@ -14,85 +18,25 @@ import {
 export type { ListingResponse };
 import { requestCache } from "./request-cache";
 
-// Safe JSON parse - prevents "Unexpected end of JSON input" during build when API returns empty body
-function safeParseJson(data: unknown): unknown {
-  if (data == null || data === "") return {};
-  if (typeof data !== "string") return data;
-  const trimmed = String(data).trim();
-  if (trimmed === "") return {};
-  try {
-    return JSON.parse(data as string);
-  } catch {
-    return {};
-  }
-}
-
-// In browser use relative /api/v1 so Next.js rewrites proxy to backend (avoids CORS/preflight).
-const api = axios.create({
-  baseURL:
-    typeof window !== "undefined"
-      ? "/api/v1"
-      : (process.env.NEXT_PUBLIC_API_URL || "http://localhost:9002").replace(
-          /\/api\/?.*$/,
-          "",
-        ) + "/api/v1",
-  headers: {
-    "Content-Type": "application/json",
-  },
-  timeout: 30000, // 30 seconds - increased for slow API responses
-  // Enable HTTP keep-alive for connection reuse
-  maxRedirects: 5,
-  validateStatus: (status) => status < 500, // Don't throw on 4xx errors
-  transformResponse: [(data) => safeParseJson(data)],
+// Use shared API client (auth, base config). Retry disabled - we use custom error handling below.
+const api = createApiClient({
+  baseURL: getApiBaseUrl(),
+  timeout: 30000,
+  retryOnNetworkError: true,
 });
 
-// Add auth token to requests
+// Add dev logging and invalid token cleanup (app-specific; auth from api-client)
 api.interceptors.request.use(
   (config) => {
-    // FormData: must NOT set Content-Type - browser sets multipart/form-data with boundary.
-    // Default Content-Type: application/json breaks file upload parsing on server.
-    if (config.data instanceof FormData) {
-      delete (config.headers as Record<string, unknown>)["Content-Type"];
-    }
-
     if (typeof window !== "undefined") {
       const token = localStorage.getItem("authToken");
-      // Only add token if it exists and is not 'undefined' or 'null' string
-      if (
-        token &&
-        token !== "undefined" &&
-        token !== "null" &&
-        token.trim() !== ""
-      ) {
-        config.headers.Authorization = `Bearer ${token}`;
-        // Log token info in dev for debugging
-        if (process.env.NODE_ENV === "development") {
-          console.log(
-            `[API] 🔐 Adding auth token (length: ${token.length}) to ${config.method?.toUpperCase()} ${config.url}`,
-          );
-        }
-      } else {
-        // No valid token
-        if (process.env.NODE_ENV === "development") {
-          console.warn(
-            `[API] 🔓 No valid token for ${config.method?.toUpperCase()} ${config.url}`,
-            {
-              tokenExists: !!token,
-              tokenValue: token ? `"${token.substring(0, 20)}..."` : "null",
-            },
-          );
-        }
-        if (token && (token === "undefined" || token === "null")) {
-          // Clean up invalid token
-          console.warn("[API] Invalid token found, removing from localStorage");
-          localStorage.removeItem("authToken");
-          localStorage.removeItem("refreshToken");
-          localStorage.removeItem("user");
-        }
+      if (token && (token === "undefined" || token === "null")) {
+        console.warn("[API] Invalid token found, removing from localStorage");
+        localStorage.removeItem("authToken");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
       }
     }
-
-    // Log request for debugging (only in dev)
     if (process.env.NODE_ENV === "development") {
       const hasAuth = config.headers.Authorization ? "🔐" : "🔓";
       console.log(
@@ -120,23 +64,8 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    const config = error.config as typeof error.config & {
-      __retryCount?: number;
-    };
-    const method = config?.method?.toUpperCase() || "GET";
-    const isNetworkError = error.message === "Network Error" || !error.response;
-    const shouldRetry = isNetworkError && method === "GET";
-
-    if (config && shouldRetry) {
-      config.__retryCount = config.__retryCount || 0;
-      if (config.__retryCount < 1) {
-        config.__retryCount += 1;
-        return new Promise((resolve) => setTimeout(resolve, 800)).then(() =>
-          api.request(config),
-        );
-      }
-    }
-
+    // Retry is handled by @apartments/api-client
+    const method = error.config?.method?.toUpperCase() || "GET";
     const url = error.config?.url || "unknown";
     const baseUrl =
       api.defaults.baseURL?.replace("/api", "") || "http://localhost:9002";

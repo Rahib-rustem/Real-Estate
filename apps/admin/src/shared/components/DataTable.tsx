@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Skeleton } from './Skeleton';
-import { EmptyState } from './EmptyState';
+import { EmptyState } from '@apartments/ui';
 import { Button } from './Button';
 import { Card } from './Card';
 import { Checkbox } from './Checkbox';

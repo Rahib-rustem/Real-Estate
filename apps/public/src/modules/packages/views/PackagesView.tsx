@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { getApiErrorMessage } from '@/lib/apartments-shared';
 import { Package, purchasePackage } from '@/shared/libs/api';
 import { usePackages, useUserPackages, useServiceBalance, useListingBalance } from '../hooks';
 import { PackageCard, BalanceDisplay, PackageStatus, CurrentPlanCard, FreeTrialCard } from '../components';
@@ -59,8 +60,8 @@ export function PackagesView({ entityType, entityId, entityName }: PackagesViewP
       setTimeout(() => {
         router.push('/cabinet?tab=packages');
       }, 1500);
-    } catch (error: any) {
-      showToast(error.message || 'Paket satın alınarkən xəta baş verdi', 'error');
+    } catch (error: unknown) {
+      showToast(getApiErrorMessage(error, 'Paket satın alınarkən xəta baş verdi'), 'error');
     } finally {
       setPurchasing(false);
     }

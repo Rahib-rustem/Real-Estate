@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { getApiErrorMessage } from '@/lib/apartments-shared';
 import { checkListingPaymentStatus, activateTrial, type ListingPaymentCheck, REFRESH_BALANCE_EVENT } from '@/shared/libs/api';
 import { Card } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -218,8 +219,8 @@ export function FreeTrialCard({ entityType, entityId }: FreeTrialCardProps = {})
                     showToast('Sınaq paketi uğurla aktivləşdirildi!', 'success');
                     await loadStatus();
                     window.dispatchEvent(new Event(REFRESH_BALANCE_EVENT));
-                  } catch (err: any) {
-                    showToast(err?.response?.data?.message || err?.message || 'Sınaq aktivləşdirilə bilmədi', 'error');
+                  } catch (err: unknown) {
+                    showToast(getApiErrorMessage(err, 'Sınaq aktivləşdirilə bilmədi'), 'error');
                   } finally {
                     setActivating(false);
                   }

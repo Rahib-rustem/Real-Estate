@@ -7,6 +7,8 @@ module.exports = {
     "./src/shared/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/modules/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/store/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/design-system/**/*.{js,ts,jsx,tsx,mdx}",
+    "../../packages/design-system/src/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {

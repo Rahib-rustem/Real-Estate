@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getApiErrorMessage } from '@apartments/shared';
 import { Modal, ModalHeader, Button, Alert, Loading } from '@/design-system';
 import { usePackageUpgrade } from '../hooks/usePackages';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -35,7 +36,7 @@ export function PackageUpgradeModal({
       onSuccess?.(newPackage);
       onClose();
     } catch (err: any) {
-      setUpgradeError(err.message);
+      setUpgradeError(getApiErrorMessage(err, 'Paket yüksəltmə xətası'));
     }
   };
 

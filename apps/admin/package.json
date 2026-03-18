@@ -11,7 +11,9 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
+    "@apartments/api-client": "*",
     "@apartments/shared": "*",
+    "@apartments/ui": "*",
     "@reduxjs/toolkit": "^2.11.2",
     "axios": "^1.6.2",
     "react": "^18.2.0",

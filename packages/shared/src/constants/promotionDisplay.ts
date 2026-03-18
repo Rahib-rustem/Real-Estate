@@ -1,6 +1,6 @@
 /**
  * Single source of truth for promotion type display (bina.az order).
- * Use this everywhere: listing cards (PromotionBadge), cabinet "my listings",
+ * Use everywhere: listing cards (PromotionBadge), cabinet "my listings",
  * active/scheduled promotion cards, promotion purchase modal.
  *
  * bina.az: İrəli çək 3 AZN, VIP et 5 AZN, Premium 7 AZN

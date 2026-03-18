@@ -1450,6 +1450,9 @@ export const ru = {
     agency: 'Агентство',
     rejected: 'Отклонено',
     addToFavorites: 'Добавить в избранное',
+    roomsSuffix: 'комн.',
+    areaSuffix: 'м²',
+    floorSuffix: 'эт.',
   },
   complexes: {
     title: 'Жилые комплексы',

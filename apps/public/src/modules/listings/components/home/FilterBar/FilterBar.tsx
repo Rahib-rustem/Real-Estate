@@ -172,7 +172,7 @@ export function FilterBar({
               variant={viewMode === 'map' ? 'primary' : 'outline'}
               size="md"
               type="button"
-              onClick={(e) => {
+              onClick={(e: React.MouseEvent) => {
                 e.preventDefault();
                 e.stopPropagation();
                 handleMapClick();

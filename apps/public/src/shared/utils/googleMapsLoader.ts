@@ -2,7 +2,7 @@ let loadPromise: Promise<void> | null = null;
 
 declare global {
   interface Window {
-    google: any;
+    google?: any;
     googleMapsScriptLoaded?: boolean;
   }
 }

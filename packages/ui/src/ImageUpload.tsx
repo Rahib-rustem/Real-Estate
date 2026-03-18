@@ -1,83 +1,25 @@
 import { forwardRef, useState, useCallback, useRef, HTMLAttributes } from 'react';
-import { cn } from '@/design-system/utils';
-import { Button } from '../Button';
+import { cn } from './cn.js';
 
 /**
  * ImageUpload Component
  *
  * Drag-and-drop image upload with preview and validation.
- *
- * @example
- * <ImageUpload
- *   onUpload={(files) => handleUpload(files)}
- *   maxFiles={5}
- *   maxSize={5 * 1024 * 1024}
- *   accept={['image/jpeg', 'image/png']}
- * />
+ * Self-contained, no external component dependencies.
  */
 
 export interface ImageUploadProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onUpload'> {
-  /**
-   * Callback when files are selected
-   */
   onUpload?: (files: File[]) => void;
-
-  /**
-   * Callback when files are removed
-   */
   onRemove?: (index: number) => void;
-
-  /**
-   * Maximum number of files
-   * @default 1
-   */
   maxFiles?: number;
-
-  /**
-   * Maximum file size in bytes
-   * @default 10MB
-   */
   maxSize?: number;
-
-  /**
-   * Accepted file types
-   * @default ['image/*']
-   */
   accept?: string[];
-
-  /**
-   * Initial preview URLs
-   */
   initialPreviews?: string[];
-
-  /**
-   * Show file names
-   */
   showFileName?: boolean;
-
-  /**
-   * Custom placeholder text
-   */
   placeholder?: string;
-
-  /**
-   * Disabled state
-   */
   disabled?: boolean;
-
-  /**
-   * Error message
-   */
   error?: string;
-
-  /**
-   * Loading state
-   */
   isLoading?: boolean;
-
-  /**
-   * Aspect ratio for preview (e.g., '16/9', '4/3', '1/1')
-   */
   aspectRatio?: string;
 }
 
@@ -119,16 +61,13 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
         if (maxSize && file.size > maxSize) {
           return `File "${file.name}" is too large. Max size is ${(maxSize / 1024 / 1024).toFixed(1)}MB`;
         }
-
         const isAccepted = accept.some((type) => {
           if (type === 'image/*') return file.type.startsWith('image/');
           return file.type === type;
         });
-
         if (!isAccepted) {
           return `File "${file.name}" is not an accepted format`;
         }
-
         return null;
       },
       [maxSize, accept]
@@ -137,26 +76,21 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
     const handleFiles = useCallback(
       (files: FileList | null) => {
         if (!files || disabled || isLoading) return;
-
         const fileArray = Array.from(files);
         const remainingSlots = maxFiles - previews.length;
-
         if (remainingSlots <= 0) {
           setUploadError(`Maximum ${maxFiles} file(s) allowed`);
           return;
         }
-
         const filesToProcess = fileArray.slice(0, remainingSlots);
         const newPreviews: PreviewFile[] = [];
         const validFiles: File[] = [];
-
         for (const file of filesToProcess) {
-          const error = validateFile(file);
-          if (error) {
-            setUploadError(error);
+          const err = validateFile(file);
+          if (err) {
+            setUploadError(err);
             return;
           }
-
           const reader = new FileReader();
           reader.onload = () => {
             newPreviews.push({
@@ -164,7 +98,6 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
               preview: reader.result as string,
               name: file.name,
             });
-
             if (newPreviews.length === filesToProcess.length) {
               setPreviews((prev) => [...prev, ...newPreviews]);
               validFiles.push(...filesToProcess);
@@ -200,10 +133,7 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
     const handleInputChange = useCallback(
       (e: React.ChangeEvent<HTMLInputElement>) => {
         handleFiles(e.target.files);
-        // Reset input so same file can be selected again
-        if (inputRef.current) {
-          inputRef.current.value = '';
-        }
+        if (inputRef.current) inputRef.current.value = '';
       },
       [handleFiles]
     );
@@ -217,9 +147,7 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
     );
 
     const openFileDialog = () => {
-      if (!disabled && !isLoading) {
-        inputRef.current?.click();
-      }
+      if (!disabled && !isLoading) inputRef.current?.click();
     };
 
     const displayError = error || uploadError;
@@ -227,7 +155,6 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
 
     return (
       <div ref={ref} className={cn('w-full', className)} {...props}>
-        {/* Previews Grid */}
         {previews.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mb-4">
             {previews.map((preview, index) => (
@@ -251,7 +178,7 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
                     aria-label="Remove image"
                   >
                     <svg
-                      className="w-5 h-5 text-error-600"
+                      className="w-5 h-5 text-red-600"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -275,7 +202,6 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
           </div>
         )}
 
-        {/* Drop Zone */}
         {canAddMore && (
           <div
             onClick={openFileDialog}
@@ -286,11 +212,9 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
               'relative border-2 border-dashed rounded-lg p-8',
               'flex flex-col items-center justify-center text-center',
               'cursor-pointer transition-colors',
-              isDragging
-                ? 'border-primary-500 bg-primary-50'
-                : 'border-gray-300 hover:border-gray-400',
+              isDragging ? 'border-blue-500 bg-blue-50' : 'border-gray-300 hover:border-gray-400',
               disabled && 'opacity-50 cursor-not-allowed',
-              displayError && 'border-error-500'
+              displayError && 'border-red-500'
             )}
           >
             <input
@@ -302,11 +226,10 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
               onChange={handleInputChange}
               disabled={disabled || isLoading}
             />
-
             {isLoading ? (
               <div className="flex flex-col items-center">
                 <svg
-                  className="animate-spin h-10 w-10 text-primary-600 mb-4"
+                  className="animate-spin h-10 w-10 text-blue-600 mb-4"
                   fill="none"
                   viewBox="0 0 24 24"
                 >
@@ -343,9 +266,7 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
                 </svg>
                 <p className="text-gray-600 mb-2">{placeholder}</p>
                 <p className="text-sm text-gray-500">
-                  {accept.includes('image/*')
-                    ? 'PNG, JPG, GIF, WebP'
-                    : accept.join(', ')}
+                  {accept.includes('image/*') ? 'PNG, JPG, GIF, WebP' : accept.join(', ')}
                   {' up to '}
                   {(maxSize / 1024 / 1024).toFixed(0)}MB
                 </p>
@@ -359,9 +280,8 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
           </div>
         )}
 
-        {/* Error Message */}
         {displayError && (
-          <p className="mt-2 text-sm text-error-600">{displayError}</p>
+          <p className="mt-2 text-sm text-red-600">{displayError}</p>
         )}
       </div>
     );

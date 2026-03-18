@@ -4,7 +4,6 @@
 // export * from './api';
 // export * from './routes';
 export * from './transactions';
-export * from './promotionDisplay';
 
 // Empty export to make this a valid module
 export {};

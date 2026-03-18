@@ -2,6 +2,7 @@
 
 import { useState, useEffect, type SetStateAction } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { getApiErrorMessage } from '@apartments/shared';
 import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, payForListing } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
@@ -254,7 +255,7 @@ export default function CabinetPage() {
                 await payForListing(listingId);
                 showToast('Ödəniş uğurla tamamlandı. Elanınız saytda dərc olundu.', 'success');
               } catch (err: any) {
-                const msg = err?.response?.data?.message || err?.message || 'Ödəniş zamanı xəta baş verdi.';
+                const msg = getApiErrorMessage(err, 'Ödəniş zamanı xəta baş verdi.');
                 showToast(msg, 'error');
                 throw err;
               }

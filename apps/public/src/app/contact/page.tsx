@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { getApiErrorMessage } from '@apartments/shared';
 import { submitContactForm, isLoggedIn, getCurrentUser } from '@/shared/libs/api';
 import { Input, Select, TextArea, Button, Alert } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
@@ -64,9 +65,7 @@ export default function ContactPage() {
         throw new Error('Unexpected response format');
       }
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message 
-        || err.message 
-        || t('contact.sendError');
+      const errorMessage = getApiErrorMessage(err, t('contact.sendError'));
       setError(errorMessage);
       setSubmitted(false);
     } finally {

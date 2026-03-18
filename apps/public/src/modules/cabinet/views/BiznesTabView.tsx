@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button, Card, Alert, Skeleton } from '@/design-system';
+import { getApiErrorMessage } from '@/lib/apartments-shared';
 import {
   getMyBusinessApplications,
   getBusinessDashboard,
@@ -205,13 +206,8 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
       showToast('Səhifəniz uğurla dərc olundu!', 'success');
       setPublishError(null);
       await loadData();
-    } catch (err: any) {
-      const apiMessage =
-        err?.response?.data?.messageAz ||
-        err?.response?.data?.message ||
-        err?.message ||
-        'Xəta baş verdi';
-      showToast(apiMessage, 'error');
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, 'Xəta baş verdi'), 'error');
     } finally {
       setPublishing(false);
     }
@@ -228,8 +224,8 @@ export function BiznesTabView({ userType }: BiznesTabViewProps) {
       }
       showToast('Səhifəniz deaktiv edildi', 'success');
       await loadData();
-    } catch (err: any) {
-      showToast(err.message || 'Deaktiv etmək mümkün olmadı', 'error');
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err, 'Deaktiv etmək mümkün olmadı'), 'error');
     } finally {
       setPublishing(false);
     }

@@ -13,6 +13,7 @@ import {
   Card,
   type SelectOption,
 } from '@/design-system';
+import { getApiErrorMessage } from '@apartments/shared';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { createPersonalAccountTopUpIntent } from '@/shared/libs/api';
 
@@ -100,7 +101,7 @@ export function TopUpModal({
       setPaymentMethod('bank_card');
       onClose();
     } catch (err: any) {
-      const msg = err?.message || 'Balans artırılarkən xəta baş verdi';
+      const msg = getApiErrorMessage(err, 'Balans artırılarkən xəta baş verdi');
       setError(msg);
       showToast(msg, 'error');
     } finally {

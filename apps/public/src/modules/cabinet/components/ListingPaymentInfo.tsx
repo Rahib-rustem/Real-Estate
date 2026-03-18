@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/design-system';
+import { getApiErrorMessage } from '@apartments/shared';
 import {
   checkListingPaymentStatus,
   getListingPaymentStats,
@@ -42,7 +43,7 @@ export function ListingPaymentInfo({ onAddBalance }: ListingPaymentInfoProps) {
       setStats(statsData);
     } catch (err: any) {
       console.error('[ListingPaymentInfo] Error loading data:', err);
-      setError(err.message || 'Məlumat yüklənə bilmədi');
+      setError(getApiErrorMessage(err, 'Məlumat yüklənə bilmədi'));
     } finally {
       setLoading(false);
     }

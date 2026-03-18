@@ -98,6 +98,7 @@ realestate/
 ### Operations & Services
 
 - **[Paid Services](./PAID_SERVICES.md)** - External services audit: pricing, hardcoded vs dynamic, recommendations
+- **[Reusability & Best Practices Audit](./REUSABILITY_AND_BEST_PRACTICES_AUDIT.md)** - Code reuse, duplicates, libraries, professional approaches
 
 ### API Documentation
 

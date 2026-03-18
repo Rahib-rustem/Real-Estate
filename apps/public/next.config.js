@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Transpile workspace packages for proper resolution
+  transpilePackages: ['@apartments/ui', '@apartments/shared', '@apartments/api-client', '@apartments/design-system'],
+
   // Disable StrictMode in development to prevent duplicate requests/renders
   reactStrictMode: process.env.NODE_ENV === 'production',
 
@@ -11,6 +14,16 @@ const nextConfig = {
   
   // Webpack configuration to prevent source map issues
   webpack: (config, { dev, isServer }) => {
+    const path = require('path');
+    const root = path.resolve(__dirname, '../..');
+    // Resolve workspace packages (Next.js may not resolve them from monorepo root)
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      '@apartments/ui': path.join(root, 'packages/ui'),
+      '@apartments/shared': path.join(root, 'packages/shared'),
+      '@apartments/api-client': path.join(root, 'packages/api-client'),
+      '@apartments/design-system': path.join(root, 'packages/design-system'),
+    };
     if (dev && !isServer) {
       // Completely disable source maps in development browser
       config.devtool = false;
@@ -79,14 +92,8 @@ const nextConfig = {
     ],
   },
 
-  // Enable SWC minification (faster than Terser)
-  swcMinify: true,
-
-  // Performance optimizations
-  experimental: {
-    // Optimize server components
-    serverComponentsExternalPackages: [],
-  },
+  // Performance optimizations (serverComponentsExternalPackages moved to serverExternalPackages in Next 15)
+  serverExternalPackages: [],
   
   // Output configuration for better performance
   output: 'standalone', // Optimize for production builds

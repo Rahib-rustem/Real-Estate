@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { getApiErrorMessage } from '@apartments/shared';
 import {
   DataTable,
   Button,
@@ -180,7 +181,7 @@ export function TransactionsTable({
         }
       }
     } catch (err: any) {
-      showToast(err.message || 'Qəbz yüklənə bilmədi', 'error');
+      showToast(getApiErrorMessage(err, 'Qəbz yüklənə bilmədi'), 'error');
     } finally {
       setDownloadingReceiptId(null);
     }

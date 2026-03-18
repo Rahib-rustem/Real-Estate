@@ -622,6 +622,37 @@ export interface PromotionPricing {
   descriptionAz: string;
 }
 
+// Validation schemas (Zod, aligned with API DTOs)
+export {
+  addressSchema,
+  createListingSchema,
+  updateListingSchema,
+  type CreateListingInput,
+  type UpdateListingInput,
+} from './validation/index.js';
+
+// Promotion display config (icons, labels, colors)
+export {
+  getPromotionDisplay,
+  PROMOTION_DISPLAY,
+  type PromotionTypeKey,
+  type PromotionDisplay,
+} from './constants/promotionDisplay.js';
+
+// Utils exports (apiError, format, formatTimeAgo)
+export {
+  getApiErrorMessage,
+  parseFieldErrors,
+  humanizeValidationMessage,
+  formatDate,
+  formatDateOnly,
+  formatPrice,
+  formatTimeAgo,
+  DEFAULT_CURRENCY,
+  CURRENCY_SYMBOL,
+} from './utils/index.js';
+export type { FormatTimeAgoLabels } from './utils/index.js';
+
 // i18n exports
 export * from './i18n/index.js';
 export type { Language, TranslationKey } from './i18n/index.js';

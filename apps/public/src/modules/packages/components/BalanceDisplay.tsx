@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getApiErrorMessage } from '@apartments/shared';
 import { ServiceBalance, ListingBalance, topUpServiceBalance } from '@/shared/libs/api';
 import { Card, Loading, Button, Modal, ModalHeader, ModalBody, ModalFooter } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -66,7 +67,7 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
       setTopUpAmount(10);
       onBalanceUpdated?.();
     } catch (error: any) {
-      showToast(error.message || 'Xəta baş verdi', 'error');
+      showToast(getApiErrorMessage(error, 'Xəta baş verdi'), 'error');
     } finally {
       setIsTopUpLoading(false);
     }

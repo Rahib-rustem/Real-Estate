@@ -1,4 +1,5 @@
-import axios, { AxiosRequestConfig } from 'axios';
+import { AxiosRequestConfig } from 'axios';
+import { createApiClient } from '@apartments/api-client';
 import { ListingResponse, ListingStatus, AuditLog, AuthResponse, User, Agency, CreateListingDto, UpdateListingDto, ListingFilters, PaginatedResponse } from '@apartments/shared';
 import { logApiEvent, trackAdminAction } from '@/utils/observability';
 
@@ -85,12 +86,9 @@ export async function getUnreadNotificationCount(categories?: string[]): Promise
   return response.data.count;
 }
 
-const api = axios.create({
+const api = createApiClient({
   baseURL: '/api/v1',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  timeout: 30000, // 30 seconds - increased for slow API responses
+  timeout: 30000,
 });
 
 const requestCache = new Map<string, { timestamp: number; response: any }>();

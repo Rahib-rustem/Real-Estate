@@ -3,7 +3,7 @@ export { Button, type ButtonVariant, type ButtonSize } from './Button';
 export { Tooltip, type TooltipProps } from './Tooltip';
 export { ConfirmModal, type ModalType } from './ConfirmModal';
 export { Modal } from './Modal';
-export { EmptyState } from './EmptyState';
+export { EmptyState, EmptyStateIcons } from '@apartments/ui';
 export { Skeleton, SkeletonTable, SkeletonCard } from './Skeleton';
 export { DataTable, type Column } from './DataTable';
 export { Card, CardHeader, CardTitle, CardContent, CardFooter } from './Card';

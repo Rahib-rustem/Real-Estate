@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getApiErrorMessage } from '@/lib/apartments-shared';
 import { UserPackage, togglePackageAutoRenewal, cancelPendingPackage } from '@/shared/libs/api';
 import { Card, Badge, Button } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
@@ -67,8 +68,8 @@ export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick
         'success'
       );
       onAutoRenewalChange?.();
-    } catch (error: any) {
-      showToast(error.message || 'Xəta baş verdi', 'error');
+    } catch (error: unknown) {
+      showToast(getApiErrorMessage(error, 'Xəta baş verdi'), 'error');
     } finally {
       setIsToggling(false);
     }
@@ -93,7 +94,7 @@ export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick
     ? Math.ceil((endDate!.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
     : 0;
 
-  const formatDate = (d: Date | null, valid: boolean) =>
+  const formatDateLocal = (d: Date | null, valid: boolean | null) =>
     valid && d ? d.toLocaleDateString('az-AZ') : '—';
 
   return (
@@ -113,12 +114,12 @@ export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick
       <div className="space-y-3">
         <div className="flex items-center justify-between text-sm">
           <span className="text-gray-600">Başlama tarixi:</span>
-          <span className="font-medium text-gray-900">{formatDate(startDate, startDateValid)}</span>
+          <span className="font-medium text-gray-900">{formatDateLocal(startDate, startDateValid)}</span>
         </div>
 
         <div className="flex items-center justify-between text-sm">
           <span className="text-gray-600">Bitmə tarixi:</span>
-          <span className="font-medium text-gray-900">{formatDate(endDate, endDateValid)}</span>
+          <span className="font-medium text-gray-900">{formatDateLocal(endDate, endDateValid)}</span>
         </div>
 
         {userPackage.status === 'active' && daysRemaining > 0 && (
@@ -224,7 +225,7 @@ export function PackageStatus({ userPackage, onAutoRenewalChange, onUpgradeClick
                   showToast('Paket ləğv edildi. Məbləğ şəxsi hesabınıza qaytarıldı.', 'success');
                   onCancelled?.();
                 } catch (error: any) {
-                  showToast(error.message || 'Ləğv etmək mümkün olmadı', 'error');
+                  showToast(getApiErrorMessage(error, 'Ləğv etmək mümkün olmadı'), 'error');
                 } finally {
                   setIsCancelling(false);
                 }

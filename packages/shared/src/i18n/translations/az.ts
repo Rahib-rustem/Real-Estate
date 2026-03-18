@@ -1682,6 +1682,9 @@ export const az = {
     agency: 'Agentlik',
     rejected: 'Rədd edildi',
     addToFavorites: 'Favoritə əlavə et',
+    roomsSuffix: 'otaqlı',
+    areaSuffix: 'm²',
+    floorSuffix: 'mərtəbə',
   },
   complexes: {
     title: 'Yaşayış kompleksləri',

@@ -14,6 +14,7 @@ import {
   type SelectOption,
 } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
+import { getApiErrorMessage } from '@apartments/shared';
 import {
   getPromotionPricingForListing,
   createPromotionPayment,
@@ -23,7 +24,7 @@ import {
 import type { ListingResponse } from '@/lib/apartments-shared';
 import { useServiceBalance } from '../hooks';
 import { usePersonalAccount } from '../hooks/usePersonalAccount';
-import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
+import { getPromotionDisplay } from '@apartments/shared';
 
 // bina.az order: İrəli çək 3, VIP et 5, Premium 7 AZN
 const PROMOTION_TYPES = [
@@ -184,7 +185,7 @@ export function PromotionPurchaseModal({
         }
       }
     } catch (err: any) {
-      const msg = err.response?.data?.messageAz || err.response?.data?.message || err.message || 'Promosiya alına bilmədi';
+      const msg = getApiErrorMessage(err, 'Promosiya alına bilmədi');
       showToast(msg, 'error');
     } finally {
       setPurchasing(false);

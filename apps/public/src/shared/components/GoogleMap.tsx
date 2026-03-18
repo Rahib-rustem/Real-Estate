@@ -14,7 +14,7 @@ interface GoogleMapProps {
 
 declare global {
   interface Window {
-    google: any;
+    google?: any;
     googleMapsScriptLoaded?: boolean;
   }
 }

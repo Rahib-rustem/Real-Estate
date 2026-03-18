@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { getApiErrorMessage } from '@apartments/shared';
 import { createPromotionPayment } from '@/shared/libs/api';
 import { usePersonalAccount } from '@/modules/packages/hooks/usePersonalAccount';
-import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
+import { getPromotionDisplay } from '@apartments/shared';
 
 interface PromotionPlan {
   id: string;
@@ -158,7 +159,7 @@ function PromotionModalInner({
       }
     } catch (err: any) {
       console.error('Payment error:', err);
-      setError(err.response?.data?.message || 'Ödəniş zamanı xəta baş verdi');
+      setError(getApiErrorMessage(err, 'Ödəniş zamanı xəta baş verdi'));
     } finally {
       setIsLoading(false);
     }

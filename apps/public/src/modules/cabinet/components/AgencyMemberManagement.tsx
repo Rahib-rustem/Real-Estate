@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { getApiErrorMessage } from '@apartments/shared';
 import {
   getMyAgencyMembers,
   inviteUserToAgency,
@@ -49,7 +50,7 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
       setJoinRequests(requestsData);
     } catch (err: any) {
       console.error('Error loading member data:', err);
-      showToast(err.message || 'Məlumatları yükləmək mümkün olmadı', 'error');
+      showToast(getApiErrorMessage(err, 'Məlumatları yükləmək mümkün olmadı'), 'error');
     } finally {
       setLoading(false);
     }
@@ -69,7 +70,7 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
       setInviteMessage('');
       await loadData();
     } catch (err: any) {
-      showToast(err.response?.data?.message || err.message || 'Dəvət göndərmək mümkün olmadı', 'error');
+      showToast(getApiErrorMessage(err, 'Dəvət göndərmək mümkün olmadı'), 'error');
     } finally {
       setInviting(false);
     }
@@ -83,7 +84,7 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
       showToast('Üzv silindi', 'success');
       await loadData();
     } catch (err: any) {
-      showToast(err.response?.data?.message || err.message || 'Üzvü silmək mümkün olmadı', 'error');
+      showToast(getApiErrorMessage(err, 'Üzvü silmək mümkün olmadı'), 'error');
     }
   }
 
@@ -93,7 +94,7 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
       showToast('Dəvət ləğv edildi', 'success');
       await loadData();
     } catch (err: any) {
-      showToast(err.response?.data?.message || err.message || 'Dəvəti ləğv etmək mümkün olmadı', 'error');
+      showToast(getApiErrorMessage(err, 'Dəvəti ləğv etmək mümkün olmadı'), 'error');
     }
   }
 
@@ -103,7 +104,7 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
       showToast('Müraciət qəbul edildi', 'success');
       await loadData();
     } catch (err: any) {
-      showToast(err.response?.data?.message || err.message || 'Müraciəti qəbul etmək mümkün olmadı', 'error');
+      showToast(getApiErrorMessage(err, 'Müraciəti qəbul etmək mümkün olmadı'), 'error');
     }
   }
 
@@ -113,7 +114,7 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
       showToast('Müraciət rədd edildi', 'success');
       await loadData();
     } catch (err: any) {
-      showToast(err.response?.data?.message || err.message || 'Müraciəti rədd etmək mümkün olmadı', 'error');
+      showToast(getApiErrorMessage(err, 'Müraciəti rədd etmək mümkün olmadı'), 'error');
     }
   }
 

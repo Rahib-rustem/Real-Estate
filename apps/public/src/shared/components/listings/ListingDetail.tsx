@@ -9,7 +9,7 @@ import { useI18n } from '@/shared/contexts/I18nContext';
 import { ListingResponse, ListingType, PropertyCategory, ListingStatus } from '@/lib/apartments-shared';
 import { getListings, getCurrentUser } from '@/shared/libs/api';
 import { PromoteButton } from './PromoteButton';
-import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
+import { getPromotionDisplay } from '@apartments/shared';
 
 const PromotionModal = dynamic(() => import('../modals/PromotionModal').then(mod => mod.PromotionModal), {
   ssr: false,

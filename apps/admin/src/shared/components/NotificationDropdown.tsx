@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button } from './Button';
 import { Skeleton } from './Skeleton';
-import { EmptyState } from './EmptyState';
+import { EmptyState } from '@apartments/ui';
 import { XIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon } from './icons';
 import { resolveNotificationTarget } from '@/shared/utils/notificationLinks';
 import { NotificationCardItem } from './NotificationCardItem';

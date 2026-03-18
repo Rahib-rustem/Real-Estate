@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getApiErrorMessage } from '@apartments/shared';
 import { Alert, Button, Input } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
 
@@ -58,7 +59,7 @@ export function ProfileTabView({ user }: ProfileTabViewProps) {
         setIsEditing(false);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Profil yenilənərkən xəta baş verdi');
+      setError(getApiErrorMessage(err, 'Profil yenilənərkən xəta baş verdi'));
     } finally {
       setLoading(false);
     }

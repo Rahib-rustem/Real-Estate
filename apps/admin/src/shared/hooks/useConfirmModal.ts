@@ -1,10 +1,4 @@
-import { useCallback, useState } from 'react';
-
-export function useConfirmModal(initialOpen: boolean = false) {
-  const [isOpen, setIsOpen] = useState(initialOpen);
-
-  const open = useCallback(() => setIsOpen(true), []);
-  const close = useCallback(() => setIsOpen(false), []);
-
-  return { isOpen, open, close, setIsOpen };
-}
+/**
+ * Re-export from @apartments/ui for consistent useConfirmModal across the platform.
+ */
+export { useConfirmModal } from '@apartments/ui';

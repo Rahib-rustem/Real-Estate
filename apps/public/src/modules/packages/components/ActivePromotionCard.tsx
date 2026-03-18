@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Badge, Button } from '@/design-system';
 import type { UserPromotion } from '@/shared/libs/api';
-import { getPromotionDisplay } from '@/shared/constants/promotionDisplay';
+import { getPromotionDisplay } from '@apartments/shared';
 
 const STATUS_CONFIG: Record<string, { label: string; variant: 'success' | 'warning' | 'error' | 'default' }> = {
   active: { label: 'Aktiv', variant: 'success' },
