@@ -1,11 +1,16 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
-import { isLoggedIn, getCurrentUser, logout, getMyBusinessApplications } from '@/shared/libs/api';
-import { useI18n } from '@/shared/contexts/I18nContext';
-import { Button } from '@/design-system';
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter, usePathname } from "next/navigation";
+import {
+  isLoggedIn,
+  getCurrentUser,
+  logout,
+  getMyBusinessApplications,
+} from "@/shared/libs/api";
+import { useI18n } from "@/shared/contexts/I18nContext";
+import { Button } from "@/design-system";
 import {
   Dropdown,
   DropdownTrigger,
@@ -13,9 +18,9 @@ import {
   DropdownItem,
   DropdownLinkItem,
   DropdownDivider,
-} from '@/design-system';
-import { LanguageSwitcher } from './LanguageSwitcher';
-import { NotificationBell } from './NotificationBell';
+} from "@/design-system";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { NotificationBell } from "./NotificationBell";
 import {
   PlusIcon,
   HeartIcon,
@@ -23,12 +28,12 @@ import {
   BuildingIcon,
   MenuIcon,
   CloseIcon,
-} from './HeaderIcons';
+} from "./HeaderIcons";
 
 const navLinks = [
-  { href: '/', labelKey: 'nav.sale' },
-  { href: '/baki/kiraye/menziller', labelKey: 'nav.rent' },
-  { href: '/complexes', labelKey: 'nav.newConstruction' },
+  { href: "/", labelKey: "nav.sale" },
+  { href: "/baki/kiraye/menziller", labelKey: "nav.rent" },
+  { href: "/complexes", labelKey: "nav.newConstruction" },
 ] as const;
 
 export function Header() {
@@ -48,14 +53,14 @@ export function Header() {
   useEffect(() => {
     checkAuthStatus();
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'authToken' || e.key === 'user') checkAuthStatus();
+      if (e.key === "authToken" || e.key === "user") checkAuthStatus();
     };
     const handleAuthChange = () => checkAuthStatus();
-    window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('authStateChanged', handleAuthChange);
+    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener("authStateChanged", handleAuthChange);
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('authStateChanged', handleAuthChange);
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener("authStateChanged", handleAuthChange);
     };
   }, []);
 
@@ -67,7 +72,7 @@ export function Header() {
     }
     getMyBusinessApplications()
       .then((apps) => {
-        const approved = apps.some((a) => a.status === 'approved');
+        const approved = apps.some((a) => a.status === "approved");
         setHasApprovedBusiness(approved);
       })
       .catch(() => setHasApprovedBusiness(false));
@@ -79,12 +84,12 @@ export function Header() {
 
   useEffect(() => {
     if (mobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
+      document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     }
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     };
   }, [mobileMenuOpen]);
 
@@ -92,11 +97,11 @@ export function Header() {
     logout();
     setLoggedIn(false);
     setUser(null);
-    router.push('/');
+    router.push("/");
   };
 
   const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
+    if (href === "/") return pathname === "/";
     return pathname.startsWith(href);
   };
 
@@ -120,15 +125,18 @@ export function Header() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1" aria-label="Əsas menyu">
+          <nav
+            className="hidden md:flex items-center gap-1"
+            aria-label="Əsas menyu"
+          >
             {navLinks.map(({ href, labelKey }) => (
               <Link
                 key={href}
                 href={href}
                 className={`px-4 py-2 rounded-lg text-body-md font-medium transition-colors ${
                   isActive(href)
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-600 hover:text-primary-600 hover:bg-gray-50'
+                    ? "text-primary-600 bg-primary-50"
+                    : "text-gray-600 hover:text-primary-600 hover:bg-gray-50"
                 }`}
               >
                 {t(labelKey)}
@@ -143,8 +151,8 @@ export function Header() {
               href="/favorites"
               variant="ghost"
               size="md"
-              aria-label={t('favorites.ariaLabel')}
-              title={t('favorites.ariaLabel')}
+              aria-label={t("favorites.ariaLabel")}
+              title={t("favorites.ariaLabel")}
               className="text-gray-600 hover:text-primary-600"
             >
               <HeartIcon />
@@ -157,10 +165,12 @@ export function Header() {
               variant="success"
               size="md"
               leftIcon={<PlusIcon />}
-              aria-label={t('listings.createListing') || 'Yeni elan'}
+              aria-label={t("listings.createListing") || "Yeni elan"}
               className="font-semibold shadow-sm"
             >
-              <span className="hidden sm:inline">{t('listings.createListing') || 'Yeni elan'}</span>
+              <span className="hidden sm:inline">
+                {t("listings.createListing") || "Yeni elan"}
+              </span>
             </Button>
 
             {loggedIn ? (
@@ -175,24 +185,28 @@ export function Header() {
                     <UserIcon />
                   </Button>
                 </DropdownTrigger>
-                <DropdownMenu align="end" side="bottom" className="min-w-[240px] py-2">
+                <DropdownMenu
+                  align="end"
+                  side="bottom"
+                  className="min-w-[240px] py-2"
+                >
                   <div className="px-4 py-3 border-b border-gray-100">
                     <p className="text-body-sm font-semibold text-gray-900 truncate">
-                      {user?.profileData?.firstName && user?.profileData?.lastName
+                      {user?.profileData?.firstName &&
+                      user?.profileData?.lastName
                         ? `${user.profileData.firstName} ${user.profileData.lastName}`
                         : user?.mobileNumber}
                     </p>
-                    <p className="text-body-xs text-gray-500 mt-0.5 truncate">{user?.mobileNumber}</p>
+                    <p className="text-body-xs text-gray-500 mt-0.5 truncate">
+                      {user?.mobileNumber}
+                    </p>
                   </div>
                   <div className="py-1">
                     <DropdownLinkItem href="/cabinet">
-                      {t('profile.myProfile')}
-                    </DropdownLinkItem>
-                    <DropdownLinkItem href="/cabinet?tab=listings">
-                      {t('cabinet.myListings')}
+                      {t("profile.myProfile")}
                     </DropdownLinkItem>
                     <DropdownLinkItem href="/account">
-                      {t('profile.profile') || 'Hesab'}
+                      {t("profile.profile")}
                     </DropdownLinkItem>
                   </div>
                   <DropdownDivider />
@@ -202,14 +216,19 @@ export function Header() {
                       onClick={handleLogout}
                       className="font-medium"
                     >
-                      {t('auth.logout')}
+                      {t("auth.logout")}
                     </DropdownItem>
                   </div>
                 </DropdownMenu>
               </Dropdown>
             ) : (
-              <Button href="/login" variant="outline" size="md" className="font-medium">
-                {t('auth.login') || 'Giriş'}
+              <Button
+                href="/login"
+                variant="outline"
+                size="md"
+                className="font-medium"
+              >
+                {t("auth.login") || "Giriş"}
               </Button>
             )}
 
@@ -218,7 +237,7 @@ export function Header() {
               variant="ghost"
               size="md"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label={mobileMenuOpen ? 'Menyunu bağla' : 'Menyunu aç'}
+              aria-label={mobileMenuOpen ? "Menyunu bağla" : "Menyunu aç"}
               className="md:hidden text-gray-600 p-2"
             >
               {mobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
@@ -239,7 +258,7 @@ export function Header() {
       {/* Mobile menu panel */}
       <div
         className={`fixed top-16 left-0 right-0 z-50 md:hidden bg-white border-b border-gray-200 shadow-xl transition-transform duration-200 ${
-          mobileMenuOpen ? 'translate-y-0' : '-translate-y-full'
+          mobileMenuOpen ? "translate-y-0" : "-translate-y-full"
         }`}
       >
         <nav className="px-4 py-4 space-y-1" aria-label="Mobil menyu">
@@ -250,8 +269,8 @@ export function Header() {
               onClick={() => setMobileMenuOpen(false)}
               className={`block px-4 py-3 rounded-xl text-body-md font-medium transition-colors ${
                 isActive(href)
-                  ? 'text-primary-600 bg-primary-50'
-                  : 'text-gray-700 hover:bg-gray-50'
+                  ? "text-primary-600 bg-primary-50"
+                  : "text-gray-700 hover:bg-gray-50"
               }`}
             >
               {t(labelKey)}
@@ -263,7 +282,7 @@ export function Header() {
               onClick={() => setMobileMenuOpen(false)}
               className="block px-4 py-3 rounded-xl text-body-md font-medium text-gray-700 hover:bg-gray-50"
             >
-              {t('agencies.listingsLabel') || 'Agentliklər'}
+              {t("agencies.listingsLabel") || "Agentliklər"}
             </Link>
             {hasApprovedBusiness && (
               <Link
@@ -271,7 +290,7 @@ export function Header() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-4 py-3 rounded-xl text-body-md font-medium text-gray-700 hover:bg-gray-50"
               >
-                {t('packages.upgradePackage') || 'Paketlər'}
+                {t("packages.upgradePackage") || "Paketlər"}
               </Link>
             )}
           </div>

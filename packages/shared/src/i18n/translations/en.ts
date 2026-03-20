@@ -1126,6 +1126,7 @@ export const en = {
   },
   profile: {
     title: 'Profile',
+    profile: 'Account',
     editProfile: 'Edit Profile',
     myProfile: 'My Profile',
     updateProfile: 'Update Profile',

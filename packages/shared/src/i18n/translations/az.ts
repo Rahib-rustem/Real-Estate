@@ -1358,6 +1358,7 @@ export const az = {
   },
   profile: {
     title: 'Profil',
+    profile: 'Hesab',
     editProfile: 'Profili redaktə et',
     myProfile: 'Mənim profilim',
     updateProfile: 'Profili yenilə',

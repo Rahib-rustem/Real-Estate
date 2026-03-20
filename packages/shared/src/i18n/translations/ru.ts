@@ -1126,6 +1126,7 @@ export const ru = {
   },
   profile: {
     title: 'Профиль',
+    profile: 'Аккаунт',
     editProfile: 'Редактировать профиль',
     myProfile: 'Мой профиль',
     updateProfile: 'Обновить профиль',

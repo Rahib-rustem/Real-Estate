@@ -49,7 +49,7 @@ export function useHomeEffects(
     initialLoadRequestIdRef.current = requestId;
     
     const currentFilter = initialFilterRef.current || filter;
-    previousFilterRef.current = JSON.stringify(currentFilter);
+    previousFilterRef.current = JSON.stringify({ filter: currentFilter, listingTypeFilter });
     
     loadListingsRef.current(1, false)
       .then(() => {
@@ -61,10 +61,10 @@ export function useHomeEffects(
       .catch(() => {
         isInitialLoadInProgressRef.current = false;
       });
-  }, [urlParsed, filter, listingsLoadedRef, loadListingsRef]);
+  }, [urlParsed, filter, listingTypeFilter, listingsLoadedRef, loadListingsRef]);
   
   // Debounced API call when filters change (after initial load)
-  // EXACT SAME LOGIC as in HomeView
+  // Include listingTypeFilter so Kirayə/Alış switch triggers reload
   useEffect(() => {
     if (!listingsLoadedRef.current || !urlParsed) return;
     if (!initialLoadTriggeredRef.current) return;
@@ -73,12 +73,12 @@ export function useHomeEffects(
       return;
     }
     
-    const currentFilterString = JSON.stringify(filter);
-    if (previousFilterRef.current === currentFilterString) {
+    const currentStateString = JSON.stringify({ filter, listingTypeFilter });
+    if (previousFilterRef.current === currentStateString) {
       return;
     }
     
-    previousFilterRef.current = currentFilterString;
+    previousFilterRef.current = currentStateString;
     
     if (debounceTimeoutRef.current) {
       clearTimeout(debounceTimeoutRef.current);
@@ -95,6 +95,6 @@ export function useHomeEffects(
         clearTimeout(debounceTimeoutRef.current);
       }
     };
-  }, [filter, loadListings, urlParsed, listingsLoadedRef, isModalClosingRef]);
+  }, [filter, listingTypeFilter, loadListings, urlParsed, listingsLoadedRef, isModalClosingRef]);
 }
 
