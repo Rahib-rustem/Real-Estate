@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { FilterState } from '../types';
+import { Button, Input } from '@/design-system';
 import { City, District, Township, getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';
 
 interface CityModalProps {
@@ -99,7 +100,9 @@ export const CityModal = ({
         {/* Header - Fixed */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
           <h2 className="text-xl font-bold text-primary-900">Şəhər</h2>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
             onClick={() => {
               setShowCityModal(false);
               setCitySearch('');
@@ -107,19 +110,19 @@ export const CityModal = ({
             className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg"
           >
             ✕
-          </button>
+          </Button>
         </div>
 
         {/* Body - Scrollable */}
         <div className="flex-1 overflow-y-auto p-6">
           {/* Search bar */}
           <div className="mb-6">
-          <input
+          <Input
             type="text"
             placeholder="Şəhəri qeyd edin"
             value={citySearch}
             onChange={(e) => setCitySearch(e.target.value)}
-            className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
+            className="w-full px-4 py-3"
           />
         </div>
 
@@ -134,10 +137,12 @@ export const CityModal = ({
                 if (!city) return null;
                 const isSelected = selectedCities.length > 0 && selectedCities[0].id === city.id;
                 return (
-                  <button
+                  <Button
                     key={city.id}
+                    type="button"
+                    variant="outline"
                     onClick={() => handleCitySelect(city)}
-                    className={`text-left px-4 py-3 rounded-lg border flex items-center gap-3 ${
+                    className={`text-left px-4 py-3 rounded-lg border flex items-center gap-3 h-auto ${
                       isSelected ? 'border-primary-900 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
                     }`}
                   >
@@ -147,7 +152,7 @@ export const CityModal = ({
                       {isSelected && <div className="w-3 h-3 rounded-full bg-primary-900" />}
                     </div>
                     <span className={isSelected ? 'font-semibold text-primary-900' : 'text-primary-800'}>{city.name}</span>
-                  </button>
+                  </Button>
                 );
               })}
           </div>
@@ -162,10 +167,12 @@ export const CityModal = ({
               .map((city) => {
                 const isSelected = selectedCities.length > 0 && selectedCities[0].id === city.id;
                 return (
-                  <button
+                  <Button
                     key={city.id}
+                    type="button"
+                    variant="outline"
                     onClick={() => handleCitySelect(city)}
-                    className={`text-left px-3 py-2 rounded-lg border flex items-center gap-2 ${
+                    className={`text-left px-3 py-2 rounded-lg border flex items-center gap-2 h-auto ${
                       isSelected ? 'border-primary-900 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
                     }`}
                   >
@@ -175,7 +182,7 @@ export const CityModal = ({
                       {isSelected && <div className="w-2 h-2 rounded-full bg-primary-900" />}
                     </div>
                     <span className={`text-sm ${isSelected ? 'font-semibold text-primary-900' : 'text-primary-800'}`}>{city.name}</span>
-                  </button>
+                  </Button>
                 );
               })}
           </div>
@@ -184,7 +191,9 @@ export const CityModal = ({
 
         {/* Footer - Fixed */}
         <div className="flex justify-between p-6 border-t border-gray-200 flex-shrink-0">
-          <button
+          <Button
+            type="button"
+            variant="secondary"
             onClick={() => {
               // Reset to empty selection (no default Bakı)
               setSelectedCities([]);
@@ -193,8 +202,10 @@ export const CityModal = ({
             className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold text-primary-800"
           >
             Sıfırla
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
             onClick={() => {
               // Since city selection happens on click, this button just closes the modal
               // If a city is selected, it's already handled in the onClick handler
@@ -211,7 +222,7 @@ export const CityModal = ({
             className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800"
           >
             Hazırdır
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { getApiErrorMessage } from '@apartments/shared';
+import { Button } from '@/design-system';
 import { createPromotionPayment } from '@/shared/libs/api';
 import { usePersonalAccount } from '@/modules/packages/hooks/usePersonalAccount';
 import { getPromotionDisplay } from '@apartments/shared';
@@ -195,14 +196,16 @@ function PromotionModalInner({
               <h2 className="text-2xl font-bold text-gray-900">
                 {selectedConfig?.title || 'Elanı irəli çək'}
               </h2>
-              <button
+              <Button
+                variant="ghost"
+                size="md"
                 onClick={onClose}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 hover:text-gray-600 p-0"
               >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -224,8 +227,9 @@ function PromotionModalInner({
                 const borderClass = isSelected ? 'border-gray-900 shadow-sm' : 'border-gray-200';
 
                 return (
-                  <button
+                  <Button
                     key={key}
+                    variant={isSelected ? 'primary' : 'outline'}
                     onClick={() => setSelectedType(key)}
                     className={`w-full text-left p-4 border rounded-xl transition-all ${borderClass} ${promo.accent}`}
                   >
@@ -247,7 +251,7 @@ function PromotionModalInner({
                         </div>
                       )}
                     </div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -283,8 +287,9 @@ function PromotionModalInner({
                   </div>
                   <div className="space-y-2">
                     {selectedConfig.plans.map(plan => (
-                      <button
+                      <Button
                         key={plan.id}
+                        variant={selectedPlanId === plan.id ? 'primary' : 'outline'}
                         onClick={() => setSelectedPlanId(plan.id)}
                         className={`w-full flex items-center justify-between rounded-lg border px-4 py-3 text-left transition-all ${
                           selectedPlanId === plan.id
@@ -306,7 +311,7 @@ function PromotionModalInner({
                             {formatPrice(plan.price)} AZN
                           </div>
                         </div>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -323,8 +328,9 @@ function PromotionModalInner({
                       },
                       { id: 'portmanat', label: 'Portmanat' },
                     ].map(method => (
-                      <button
+                      <Button
                         key={method.id}
+                        variant={paymentMethod === method.id ? 'primary' : 'outline'}
                         onClick={() => setPaymentMethod(method.id as typeof paymentMethod)}
                         className={`rounded-lg border px-3 py-2 text-sm font-medium transition-all ${
                           paymentMethod === method.id
@@ -333,7 +339,7 @@ function PromotionModalInner({
                         }`}
                       >
                         {method.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                   <p className="text-xs text-gray-500 mt-2">
@@ -350,20 +356,23 @@ function PromotionModalInner({
 
           {/* Footer */}
           <div className="px-6 py-4 border-t border-gray-200 flex gap-3 justify-end">
-            <button
+            <Button
+              variant="outline"
               onClick={onClose}
-              className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50"
+              className="px-4 py-2"
               disabled={isLoading}
             >
               Ləğv et
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
               onClick={handlePromote}
               disabled={!selectedType || !selectedPlanId || isLoading}
-              className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-black disabled:bg-gray-300 disabled:cursor-not-allowed"
+              isLoading={isLoading}
+              className="px-6 py-2 bg-gray-900 text-white hover:bg-black"
             >
               {isLoading ? 'Gözləyin...' : 'Ödə'}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

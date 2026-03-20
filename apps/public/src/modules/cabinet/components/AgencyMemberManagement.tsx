@@ -15,6 +15,7 @@ import {
   type AgencyJoinRequest,
 } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
+import { Button, Input } from '@/design-system';
 import { OptimizedImage } from '@/shared/components/OptimizedImage';
 
 interface AgencyMemberManagementProps {
@@ -157,7 +158,9 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
 
       {/* Tabs */}
       <div className="flex border-b border-gray-200 mb-4">
-        <button
+        <Button
+          type="button"
+          variant="ghost"
           onClick={() => setActiveTab('members')}
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'members'
@@ -166,8 +169,10 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
           }`}
         >
           Üzvlər ({members.length})
-        </button>
-        <button
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
           onClick={() => setActiveTab('invites')}
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'invites'
@@ -176,8 +181,10 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
           }`}
         >
           Göndərilən Dəvətlər ({pendingInvites.length})
-        </button>
-        <button
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
           onClick={() => setActiveTab('requests')}
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors relative ${
             activeTab === 'requests'
@@ -191,7 +198,7 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
               {joinRequests.length}
             </span>
           )}
-        </button>
+        </Button>
       </div>
 
       {/* Members Tab */}
@@ -201,27 +208,29 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
           <div className="p-4 bg-gray-50 rounded-lg">
             <h4 className="text-sm font-medium text-gray-700 mb-3">Yeni üzv dəvət et</h4>
             <div className="flex flex-col sm:flex-row gap-3">
-              <input
+              <Input
                 type="tel"
                 value={invitePhone}
                 onChange={(e) => setInvitePhone(e.target.value)}
                 placeholder="Telefon nömrəsi (məs: 0501234567)"
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="flex-1"
               />
-              <input
+              <Input
                 type="text"
                 value={inviteMessage}
                 onChange={(e) => setInviteMessage(e.target.value)}
                 placeholder="Mesaj (istəyə görə)"
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="flex-1"
               />
-              <button
+              <Button
+                type="button"
+                variant="primary"
                 onClick={handleInvite}
                 disabled={inviting || !invitePhone.trim()}
                 className="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
               >
                 {inviting ? 'Göndərilir...' : 'Dəvət et'}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -255,7 +264,9 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
                       <p className="text-sm text-gray-500">{member.customer?.mobileNumber}</p>
                     </div>
                   </div>
-                  <button
+                  <Button
+                    type="button"
+                    variant="ghost"
                     onClick={() => handleRemoveMember(member.id)}
                     className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                     title="Üzvü sil"
@@ -263,7 +274,7 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -296,12 +307,14 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
                     )}
                   </div>
                 </div>
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
                   onClick={() => handleCancelInvite(invite.id)}
                   className="px-3 py-1 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                 >
                   Ləğv et
-                </button>
+                </Button>
               </div>
             ))
           )}
@@ -337,18 +350,22 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <button
+                  <Button
+                    type="button"
+                    variant="success"
                     onClick={() => handleApproveRequest(request.id)}
                     className="px-3 py-1 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
                   >
                     Qəbul et
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
                     onClick={() => handleRejectRequest(request.id)}
                     className="px-3 py-1 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                   >
                     Rədd et
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))

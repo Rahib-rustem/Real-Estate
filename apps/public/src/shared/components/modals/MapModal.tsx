@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { GoogleMap } from '../GoogleMap';
+import { Button } from '@/design-system';
 
 interface MapModalProps {
   isOpen: boolean;
@@ -86,9 +87,11 @@ export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) 
               <p className="text-sm text-gray-600 mt-1">{address}</p>
             )}
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="md"
             onClick={onClose}
-            className="ml-4 p-2 hover:bg-gray-100 rounded-full transition-colors"
+            className="ml-4 p-2 hover:bg-gray-100 rounded-full transition-colors min-w-0 h-auto"
             aria-label="Bağla"
           >
             <svg
@@ -104,7 +107,7 @@ export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) 
                 d="M6 18L18 6M6 6l12 12"
               />
             </svg>
-          </button>
+          </Button>
         </div>
 
         {/* Map */}

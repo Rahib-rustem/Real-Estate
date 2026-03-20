@@ -1,6 +1,7 @@
 'use client';
 
 import type { Dispatch, SetStateAction } from 'react';
+import { Button } from '@/design-system';
 import { useI18n } from '@/shared/contexts/I18nContext';
 
 export type CabinetTab = 'cabinet' | 'listings' | 'packages' | 'biznes' | 'profile';
@@ -21,9 +22,11 @@ export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCoun
     <div className="bg-white rounded-lg shadow-sm mb-6">
       <div className="border-b border-gray-200">
         <nav className="flex -mb-px" aria-label={t('cabinet.personalCabinet')}>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
             onClick={() => setActiveTab('cabinet')}
-            className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors relative ${
+            className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors relative rounded-none ${
               activeTab === 'cabinet'
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -36,10 +39,12 @@ export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCoun
                 {joinRequestsCount}
               </span>
             )}
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
             onClick={() => setActiveTab('listings')}
-            className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors ${
+            className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors rounded-none ${
               activeTab === 'listings'
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -47,11 +52,13 @@ export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCoun
             aria-current={activeTab === 'listings' ? 'page' : undefined}
           >
             {t('cabinet.myListings')}
-          </button>
+          </Button>
           {hasBusinessEntity && (
-            <button
+            <Button
+              type="button"
+              variant="ghost"
               onClick={() => setActiveTab('packages')}
-              className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors ${
+              className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors rounded-none ${
                 activeTab === 'packages'
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -59,11 +66,13 @@ export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCoun
               aria-current={activeTab === 'packages' ? 'page' : undefined}
             >
               {t('cabinet.packages')}
-            </button>
+            </Button>
           )}
-          <button
+          <Button
+            type="button"
+            variant="ghost"
             onClick={() => setActiveTab('biznes')}
-            className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors ${
+            className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors rounded-none ${
               activeTab === 'biznes'
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -71,10 +80,12 @@ export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCoun
             aria-current={activeTab === 'biznes' ? 'page' : undefined}
           >
             {t('cabinet.business')}
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
             onClick={() => setActiveTab('profile')}
-            className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors ${
+            className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors rounded-none ${
               activeTab === 'profile'
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -82,7 +93,7 @@ export function CabinetTabs({ activeTab, setActiveTab, isAgent, joinRequestsCoun
             aria-current={activeTab === 'profile' ? 'page' : undefined}
           >
             {t('cabinet.profile')}
-          </button>
+          </Button>
         </nav>
       </div>
     </div>

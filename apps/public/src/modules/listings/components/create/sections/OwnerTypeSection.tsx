@@ -19,9 +19,11 @@ const SelectionCard = ({
   description: string;
   onClick: () => void;
 }) => (
-  <button
+  <Button
+    type="button"
+    variant="outline"
     onClick={onClick}
-    className="group p-8 border-2 border-gray-200 rounded-xl hover:border-primary-600 hover:bg-primary-50 transition-all duration-200 text-center focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+    className="group p-8 border-2 border-gray-200 rounded-xl hover:border-primary-600 hover:bg-primary-50 transition-all duration-200 text-center h-auto flex flex-col items-center justify-center"
   >
     <div className="text-5xl mb-4 group-hover:scale-110 transition-transform duration-200">
       {icon}
@@ -30,7 +32,7 @@ const SelectionCard = ({
       {title}
     </div>
     <div className="text-sm text-gray-600 mt-2">{description}</div>
-  </button>
+  </Button>
 );
 
 export function OwnerTypeSection({ onBack, onSelect }: OwnerTypeSectionProps) {

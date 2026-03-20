@@ -124,7 +124,9 @@ export const AdvancedFilters = ({
         {/* Header - Fixed */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
           <h2 className="text-xl font-bold text-primary-900">Ətraflı axtarış</h2>
-          <button 
+          <Button
+            type="button"
+            variant="ghost"
             onClick={() => {
               // Notify parent that modal is closing to prevent API calls
               if (onModalClose) {
@@ -136,7 +138,7 @@ export const AdvancedFilters = ({
             aria-label="Close modal"
           >
             ✕
-          </button>
+          </Button>
         </div>
 
         {/* Body - Scrollable */}
@@ -296,7 +298,9 @@ export const AdvancedFilters = ({
           <div>
             <label className="block text-sm font-semibold text-primary-800 mb-2">Alqı-satqı növü</label>
             <div className="flex gap-2">
-              <button
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => {
                   setFilter((p) => ({ ...p, listingType: 'sale' }));
                   setListingTypeFilter('sale');
@@ -306,8 +310,10 @@ export const AdvancedFilters = ({
                 }`}
               >
                 Alış
-              </button>
-              <button
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => {
                   setFilter((p) => ({ ...p, listingType: 'rent' }));
                   setListingTypeFilter('rent');
@@ -317,7 +323,7 @@ export const AdvancedFilters = ({
                 }`}
               >
                 Kirayə
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -337,8 +343,10 @@ export const AdvancedFilters = ({
                 const isSelected = filter.propertyCategory === item.value && 
                   (item.commercialType === null ? filter.commercialType === null : filter.commercialType === item.commercialType);
                 return (
-                  <button
+                  <Button
                     key={item.label}
+                    type="button"
+                    variant="outline"
                     onClick={() => setFilter((p) => ({ 
                       ...p, 
                       propertyCategory: item.value, 
@@ -351,7 +359,7 @@ export const AdvancedFilters = ({
                     }`}
                   >
                     {item.label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -362,30 +370,36 @@ export const AdvancedFilters = ({
             <div>
               <label className="block text-sm font-semibold text-primary-800 mb-2">Tikilinin növü</label>
               <div className="flex gap-2">
-                <button
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => setFilter((p) => ({ ...p, officeType: p.officeType === 'business_center' ? null : 'business_center' }))}
                   className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
                     filter.officeType === 'business_center' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
                   Biznes mərkəzi
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => setFilter((p) => ({ ...p, officeType: p.officeType === 'house_apartment' ? null : 'house_apartment' }))}
                   className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
                     filter.officeType === 'house_apartment' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
                   Ev / Mənzil
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => setFilter((p) => ({ ...p, officeType: p.officeType === 'villa' ? null : 'villa' }))}
                   className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
                     filter.officeType === 'villa' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
                   Villa
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -450,8 +464,10 @@ export const AdvancedFilters = ({
                 {ROOM_OPTIONS.map((r) => {
                   const isSelected = filter.rooms?.includes(r) || false;
                   return (
-                    <button
+                    <Button
                       key={r}
+                      type="button"
+                      variant="outline"
                       onClick={() => {
                         setFilter((p) => {
                           const currentRooms: (number | '5+')[] = p.rooms || [];
@@ -466,10 +482,12 @@ export const AdvancedFilters = ({
                       }`}
                     >
                       {r}
-                    </button>
+                    </Button>
                   );
                 })}
-                <button
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => {
                     setFilter((p) => {
                       const currentRooms: (number | '5+')[] = p.rooms || [];
@@ -485,7 +503,7 @@ export const AdvancedFilters = ({
                   }`}
                 >
                   5+
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -495,30 +513,36 @@ export const AdvancedFilters = ({
             <div>
               <label className="block text-sm font-semibold text-primary-800 mb-2">Təmir</label>
               <div className="flex gap-2">
-                <button
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => setFilter((p) => ({ ...p, renovation: 'any' }))}
                   className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
                     filter.renovation === 'any' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
                   Fərqi yoxdur
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => setFilter((p) => ({ ...p, renovation: 'renovated' }))}
                   className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
                     filter.renovation === 'renovated' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
                   Təmirli
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => setFilter((p) => ({ ...p, renovation: 'not_renovated' }))}
                   className={`flex-1 px-4 py-2 rounded-lg border font-semibold ${
                     filter.renovation === 'not_renovated' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
                   Təmirsiz
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -753,7 +777,9 @@ export const AdvancedFilters = ({
 
         {/* Footer - Fixed */}
         <div className="flex justify-between p-6 border-t border-gray-200 flex-shrink-0">
-          <button
+          <Button
+            type="button"
+            variant="secondary"
             onClick={() => {
               setListingTypeFilter(null);
               setFilter(() => ({
@@ -794,8 +820,10 @@ export const AdvancedFilters = ({
             className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold"
           >
             Sıfırla
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
             onClick={() => {
               // Notify parent that modal is closing to prevent API calls
               if (onModalClose) {
@@ -813,7 +841,7 @@ export const AdvancedFilters = ({
             ) : (
               'Elanları göstər'
             )}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

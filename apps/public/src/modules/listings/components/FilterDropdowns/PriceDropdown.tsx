@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { FilterState } from '../../types';
+import { Button, Input } from '@/design-system';
 import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
 import { filterDropdownTrigger, filterDropdownPanel } from './filterDesignTokens';
 
@@ -69,18 +70,22 @@ export const PriceDropdown = ({
 
   return (
     <div className="relative z-[120]">
-      <button
+      <Button
+        type="button"
+        variant="outline"
         onClick={() => {
           setShowPrice(!showPrice);
           setShowRooms(false);
         }}
         className={filterDropdownTrigger}
+        rightIcon={
+          <span className={`text-gray-500 transition-transform duration-200 ${showPrice ? 'rotate-180' : ''}`}>
+            <ChevronDownIcon />
+          </span>
+        }
       >
         <span className="truncate">Qiymət, ₼</span>
-        <span className={`ml-2 flex-shrink-0 text-gray-500 transition-transform duration-200 ${showPrice ? 'rotate-180' : ''}`}>
-          <ChevronDownIcon />
-        </span>
-      </button>
+      </Button>
       {showPrice && (
         <>
           <div
@@ -92,19 +97,19 @@ export const PriceDropdown = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex gap-2">
-              <input
+              <Input
                 type="number"
                 placeholder="min."
-                value={localMinPrice ?? ''}
+                value={localMinPrice !== undefined ? String(localMinPrice) : ''}
                 onChange={(e) => setLocalMinPrice(e.target.value ? Number(e.target.value) : undefined)}
-                className="w-24 px-3 py-2 border rounded-lg"
+                className="w-24 px-3 py-2"
               />
-              <input
+              <Input
                 type="number"
                 placeholder="maks."
-                value={localMaxPrice ?? ''}
+                value={localMaxPrice !== undefined ? String(localMaxPrice) : ''}
                 onChange={(e) => setLocalMaxPrice(e.target.value ? Number(e.target.value) : undefined)}
-                className="w-24 px-3 py-2 border rounded-lg"
+                className="w-24 px-3 py-2"
               />
             </div>
           </div>

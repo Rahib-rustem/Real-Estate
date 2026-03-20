@@ -3,6 +3,7 @@
 import { useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Input, Button } from '@/design-system';
 
 export function RegisterForm() {
   const router = useRouter();
@@ -68,94 +69,73 @@ export function RegisterForm() {
 
             {/* Mobile Number Field */}
             <div>
-              <label htmlFor="mobileNumber" className="block text-sm font-medium text-primary-900 mb-2">
-                Mobil nömrə *
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <Input
+                id="mobileNumber"
+                name="mobileNumber"
+                type="tel"
+                required
+                value={mobileNumber}
+                onChange={(e) => setMobileNumber(e.target.value)}
+                placeholder="+994501234567"
+                label="Mobil nömrə *"
+                leftElement={
                   <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
                   </svg>
-                </div>
-                <input
-                  id="mobileNumber"
-                  name="mobileNumber"
-                  type="tel"
-                  required
-                  value={mobileNumber}
-                  onChange={(e) => setMobileNumber(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-green focus:border-transparent"
-                  placeholder="+994501234567"
-                />
-              </div>
+                }
+              />
             </div>
 
             {/* First Name Field (Optional) */}
             <div>
-              <label htmlFor="firstName" className="block text-sm font-medium text-primary-900 mb-2">
-                Ad (İstəyə bağlı)
-              </label>
-              <input
+              <Input
                 id="firstName"
                 name="firstName"
                 type="text"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="block w-full px-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-green focus:border-transparent"
                 placeholder="Adınız"
+                label="Ad (İstəyə bağlı)"
               />
             </div>
 
             {/* Last Name Field (Optional) */}
             <div>
-              <label htmlFor="lastName" className="block text-sm font-medium text-primary-900 mb-2">
-                Soyad (İstəyə bağlı)
-              </label>
-              <input
+              <Input
                 id="lastName"
                 name="lastName"
                 type="text"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                className="block w-full px-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-green focus:border-transparent"
                 placeholder="Soyadınız"
+                label="Soyad (İstəyə bağlı)"
               />
             </div>
 
             {/* Password Field (Optional - not used in OTP flow but kept for UI consistency) */}
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-primary-900 mb-2">
-                Şifrə (İstəyə bağlı)
-              </label>
-              <input
+              <Input
                 id="password"
                 name="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="block w-full px-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-green focus:border-transparent"
                 placeholder="Şifrəniz"
+                label="Şifrə (İstəyə bağlı)"
               />
             </div>
 
             {/* Submit Button */}
-            <button
+            <Button
               type="submit"
+              variant="primary"
               disabled={loading}
-              className="w-full flex justify-center items-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-base font-semibold text-white bg-accent-green hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent-green disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+              isLoading={loading}
+              fullWidth
+              className="py-3 bg-accent-green hover:bg-green-600 focus:ring-accent-green"
             >
-              {loading ? (
-                <>
-                  <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Gözləyin...
-                </>
-              ) : (
-                'Qeydiyyatdan keç'
-              )}
-            </button>
+              {loading ? 'Gözləyin...' : 'Qeydiyyatdan keç'}
+            </Button>
           </form>
 
           {/* Login Link */}

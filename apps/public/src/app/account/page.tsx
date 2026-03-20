@@ -7,7 +7,7 @@ import { getMyListings, getCurrentUser, isLoggedIn } from '@/shared/libs/api';
 import { ListingResponse, ListingStatus, PropertyCategory } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
 import { OptimizedImage } from '@/shared/components/OptimizedImage';
-import { Skeleton } from '@/design-system';
+import { Button, Skeleton } from '@/design-system';
 import { Container } from '@/design-system/layouts';
 
 export default function AccountPage() {
@@ -171,9 +171,9 @@ export default function AccountPage() {
                   </span>
                 )}
               </div>
-              <button className="w-full px-4 py-2 bg-white text-primary-900 rounded-lg hover:bg-gray-50 transition-colors font-semibold border border-gray-200">
+              <Button variant="outline" fullWidth className="font-semibold">
                 {totalListings} təklif
-              </button>
+              </Button>
             </div>
 
             {/* Center - Agency Info */}
@@ -214,12 +214,12 @@ export default function AccountPage() {
 
             {/* Right Side - Contact */}
             <div className="flex-shrink-0">
-              <button className="w-full px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-semibold flex items-center justify-center gap-2 mb-4">
+              <Button variant="primary" fullWidth className="mb-4">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                 </svg>
                 Nömrəni göstər
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -230,150 +230,121 @@ export default function AccountPage() {
             <h2 className="text-2xl font-bold text-primary-900">
               {listingTypeFilter === 'rent' ? 'Kirayə' : listingTypeFilter === 'sale' ? 'Satış' : 'Mənim elanlarım'}
             </h2>
-            <Link
-              href="/create"
-              className="inline-flex items-center px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-            >
+            <Button href="/create" variant="primary" size="md">
               + Yeni elan
-            </Link>
+            </Button>
           </div>
 
           {/* Category Filter Buttons */}
           <div className="flex gap-2 flex-wrap mb-4">
-              <button
+              <Button
+                type="button"
+                variant={categoryFilter === 'all' ? 'primary' : 'outline'}
+                size="md"
                 onClick={() => setCategoryFilter('all')}
-                className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                  categoryFilter === 'all'
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-                }`}
               >
                 Bütün bölmələr
-              </button>
-            <button
+              </Button>
+            <Button
+              type="button"
+              variant={listingTypeFilter === 'rent' ? 'primary' : 'outline'}
+              size="md"
               onClick={() => setListingTypeFilter(listingTypeFilter === 'rent' ? 'all' : 'rent')}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                listingTypeFilter === 'rent'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-              }`}
             >
               Kirayə
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={listingTypeFilter === 'sale' ? 'primary' : 'outline'}
+              size="md"
               onClick={() => setListingTypeFilter(listingTypeFilter === 'sale' ? 'all' : 'sale')}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                listingTypeFilter === 'sale'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-              }`}
             >
               Satış
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.NEW_CONSTRUCTION ? 'primary' : 'outline'}
+              size="md"
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.NEW_CONSTRUCTION ? 'all' : PropertyCategory.NEW_CONSTRUCTION)}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                categoryFilter === PropertyCategory.NEW_CONSTRUCTION
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-              }`}
             >
               Yeni tikililər
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.APARTMENTS ? 'primary' : 'outline'}
+              size="md"
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.APARTMENTS ? 'all' : PropertyCategory.APARTMENTS)}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                categoryFilter === PropertyCategory.APARTMENTS
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-              }`}
             >
               Köhnə tikililər
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.HOUSES ? 'primary' : 'outline'}
+              size="md"
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.HOUSES ? 'all' : PropertyCategory.HOUSES)}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                categoryFilter === PropertyCategory.HOUSES
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-              }`}
             >
               Həyət evləri/Bağ evləri
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.COMMERCIAL ? 'primary' : 'outline'}
+              size="md"
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.COMMERCIAL ? 'all' : PropertyCategory.COMMERCIAL)}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                categoryFilter === PropertyCategory.COMMERCIAL
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-              }`}
             >
               Ofislər
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.COMMERCIAL ? 'primary' : 'outline'}
+              size="md"
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.COMMERCIAL ? 'all' : PropertyCategory.COMMERCIAL)}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                categoryFilter === PropertyCategory.COMMERCIAL
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-              }`}
             >
               Obyektlər
-            </button>
+            </Button>
           </div>
 
           {/* Status Filter */}
           <div className="flex gap-2 flex-wrap">
-            <button
+            <Button
+              type="button"
+              variant={statusFilter === 'all' ? 'primary' : 'secondary'}
+              size="md"
               onClick={() => setStatusFilter('all')}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                statusFilter === 'all'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
             >
               Hamısı
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={statusFilter === 'published' ? 'primary' : 'secondary'}
+              size="md"
               onClick={() => setStatusFilter('published')}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                statusFilter === 'published'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
             >
               Yayımlanıb
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={statusFilter === 'pending' ? 'primary' : 'secondary'}
+              size="md"
               onClick={() => setStatusFilter('pending')}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                statusFilter === 'pending'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
             >
               Gözləyir
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={statusFilter === 'draft' ? 'primary' : 'secondary'}
+              size="md"
               onClick={() => setStatusFilter('draft')}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                statusFilter === 'draft'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
             >
               Qaralama
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={statusFilter === 'rejected' ? 'primary' : 'secondary'}
+              size="md"
               onClick={() => setStatusFilter('rejected')}
-              className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                statusFilter === 'rejected'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
             >
               Rədd edildi
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -399,12 +370,9 @@ export default function AccountPage() {
           ) : displayedListings.length === 0 ? (
             <div className="text-center py-12">
               <p className="text-gray-600 mb-4">Hələ heç bir elan yoxdur</p>
-              <Link
-                href="/create"
-                className="inline-flex items-center px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-              >
+              <Button href="/create" variant="primary" size="md">
                 + Yeni elan yarat
-              </Link>
+              </Button>
             </div>
           ) : (
             <>

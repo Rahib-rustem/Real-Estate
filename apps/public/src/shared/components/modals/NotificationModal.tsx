@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Button } from '@/design-system';
 
 export type NotificationType = 'success' | 'error' | 'warning' | 'info';
 
@@ -103,15 +104,18 @@ export function NotificationModal({
               {modalTitle}
             </h2>
           </div>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-gray-600 hover:bg-white/50 rounded-lg transition-colors"
+            className="p-2 text-gray-400 hover:text-gray-600 hover:bg-white/50"
             aria-label="Close modal"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </button>
+          </Button>
         </div>
 
         {/* Body - Scrollable */}
@@ -123,20 +127,13 @@ export function NotificationModal({
 
         {/* Footer - Fixed */}
         <div className="flex justify-end p-6 border-t border-gray-200 flex-shrink-0">
-          <button
+          <Button
+            variant={type === 'success' ? 'success' : type === 'error' ? 'danger' : 'primary'}
+            size="md"
             onClick={onClose}
-            className={`px-6 py-3 font-semibold rounded-lg transition-colors ${
-              type === 'success'
-                ? 'bg-green-600 text-white hover:bg-green-700'
-                : type === 'error'
-                ? 'bg-red-600 text-white hover:bg-red-700'
-                : type === 'warning'
-                ? 'bg-yellow-600 text-white hover:bg-yellow-700'
-                : 'bg-blue-600 text-white hover:bg-blue-700'
-            }`}
           >
             {confirmText}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { FilterState } from '../types';
 import { PropertyCategory } from '@/lib/apartments-shared';
+import { Button } from '@/design-system';
 import { PROPERTY_CATEGORY_OPTIONS } from '../constants';
 import { City } from '@/shared/libs/api';
 
@@ -139,8 +140,10 @@ export const FilterChips = ({
                     </svg>
                     {categoryLabel}
                   </span>
-                  <button
-                    onClick={(e) => {
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(e: React.MouseEvent) => {
                       e.stopPropagation();
                       handleRemoveFilter((p) => ({ 
                         ...p, 
@@ -150,13 +153,13 @@ export const FilterChips = ({
                         officeType: null,
                       }));
                     }}
-                    className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                    className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                     aria-label="Remove category"
                   >
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                     </svg>
-                  </button>
+                  </Button>
                 </div>
               );
             }
@@ -183,20 +186,22 @@ export const FilterChips = ({
                   </svg>
                   {city}
                 </span>
-                <button
-                  onClick={(e) => {
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e: React.MouseEvent) => {
                     e.stopPropagation();
                     const updated = filter.cities?.filter((c) => c !== city) || [];
                     setSelectedCities(selectedCities.filter((c) => c.name !== city));
                     handleRemoveFilter((p) => ({ ...p, cities: updated.length > 0 ? updated : [] }));
                   }}
-                  className="ml-0.5 hover:bg-gray-100 rounded-full p-0.5 transition-colors duration-150"
+                  className="ml-0.5 hover:bg-gray-100 rounded-full p-0.5 min-w-0 h-auto"
                   aria-label={`Remove ${city}`}
                 >
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                </button>
+                </Button>
               </div>
             ))}
           {/* Room count */}
@@ -211,19 +216,21 @@ export const FilterChips = ({
                 </svg>
                 {room === '5+' ? '5+' : `${room} otaqlı`}
               </span>
-              <button
-                onClick={(e) => {
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   const updated = filter.rooms?.filter((r) => r !== room) || [];
                   handleRemoveFilter((p) => ({ ...p, rooms: updated.length > 0 ? updated : undefined }));
                 }}
-                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                 aria-label={`Remove ${room} rooms`}
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
-              </button>
+              </Button>
             </div>
           ))}
 
@@ -240,18 +247,20 @@ export const FilterChips = ({
                   ? `${formatPrice(filter.minPrice)}+`
                   : `-${formatPrice(filter.maxPrice!)}`}
               </span>
-              <button
-                onClick={(e) => {
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   handleRemoveFilter((p) => ({ ...p, minPrice: undefined, maxPrice: undefined }));
                 }}
-                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                 aria-label="Remove price filter"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
-              </button>
+              </Button>
             </div>
           )}
 
@@ -268,8 +277,10 @@ export const FilterChips = ({
                 </svg>
                 {location}
               </span>
-              <button
-                onClick={(e) => {
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   const updated = filter.district?.split(', ').filter((l) => l !== location && l.trim() !== '') || [];
                   if (showLocation) {
@@ -277,13 +288,13 @@ export const FilterChips = ({
                   }
                   handleRemoveFilter((p) => ({ ...p, district: updated.length > 0 ? updated.join(', ') : undefined }));
                 }}
-                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                 aria-label={`Remove ${location}`}
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
-              </button>
+              </Button>
             </div>
           ))}
 
@@ -296,18 +307,20 @@ export const FilterChips = ({
                 </svg>
                 Çıxarış var
               </span>
-              <button
-                onClick={(e) => {
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   handleRemoveFilter((p) => ({ ...p, hasTitleDeed: false }));
                 }}
-                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                 aria-label="Remove title deed filter"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
-              </button>
+              </Button>
             </div>
           )}
 
@@ -319,18 +332,20 @@ export const FilterChips = ({
                 </svg>
                 İpoteka var
               </span>
-              <button
-                onClick={(e) => {
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   handleRemoveFilter((p) => ({ ...p, hasMortgage: false }));
                 }}
-                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                 aria-label="Remove mortgage filter"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
-              </button>
+              </Button>
             </div>
           )}
 
@@ -342,18 +357,20 @@ export const FilterChips = ({
                 </svg>
                 {filter.renovation === 'renovated' ? 'Təmirli' : 'Təmirsiz'}
               </span>
-              <button
-                onClick={(e) => {
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   handleRemoveFilter((p) => ({ ...p, renovation: 'any' }));
                 }}
-                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                 aria-label="Remove renovation filter"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
-              </button>
+              </Button>
             </div>
           )}
 
@@ -365,18 +382,20 @@ export const FilterChips = ({
                 </svg>
                 Yalnız tikinti şirkətləri
               </span>
-              <button
-                onClick={(e) => {
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   handleRemoveFilter((p) => ({ ...p, onlyDevelopers: false }));
                 }}
-                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                 aria-label="Remove developers filter"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
-              </button>
+              </Button>
             </div>
           )}
           {/* Selected metro stations */}
@@ -394,19 +413,21 @@ export const FilterChips = ({
                   </svg>
                   Metro: {metro.name}
                 </span>
-                <button
-                  onClick={(e) => {
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e: React.MouseEvent) => {
                     e.stopPropagation();
                     const updated = filter.metroStationIds?.filter((id) => id !== metroId) || [];
                     handleRemoveFilter((p) => ({ ...p, metroStationIds: updated.length > 0 ? updated : undefined }));
                   }}
-                  className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                  className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                   aria-label={`Remove ${metro.name}`}
                 >
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                </button>
+                </Button>
               </div>
             );
           })}
@@ -427,19 +448,21 @@ export const FilterChips = ({
                   </svg>
                   Nişangah: {landmark.name}
                 </span>
-                <button
-                  onClick={(e) => {
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e: React.MouseEvent) => {
                     e.stopPropagation();
                     const updated = filter.landmarkIds?.filter((id) => id !== landmarkId) || [];
                     handleRemoveFilter((p) => ({ ...p, landmarkIds: updated.length > 0 ? updated : undefined }));
                   }}
-                  className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                  className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                   aria-label={`Remove ${landmark.name}`}
                 >
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                </button>
+                </Button>
               </div>
             );
           })}
@@ -453,18 +476,20 @@ export const FilterChips = ({
                 </svg>
                 Elan: {filter.listingId}
               </span>
-              <button
-                onClick={(e) => {
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   handleRemoveFilter((p) => ({ ...p, listingId: undefined }));
                 }}
-                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 transition-colors duration-150"
+                className="ml-0.5 hover:bg-white/20 rounded-full p-0.5 min-w-0 h-auto"
                 aria-label="Remove listing ID"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
-              </button>
+              </Button>
             </div>
           )}
         </div>

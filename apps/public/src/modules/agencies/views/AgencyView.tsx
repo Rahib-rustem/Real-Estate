@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useAgency } from '../hooks/useAgency';
+import { Button } from '@/design-system';
 import { AgencyPageClient } from '../components/AgencyPageClient';
 import { AgencySkeleton } from '../components/AgencySkeleton';
 import { useI18n } from '@/shared/contexts/I18nContext';
@@ -32,12 +33,13 @@ export default function AgencyView({ initialAgency, initialListings = [] }: Agen
           {agencyId && (
             <p className="text-sm text-gray-500 mb-4">ID: {agencyId}</p>
           )}
-          <button
+          <Button
+            variant="primary"
             onClick={() => router.push('/')}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="px-4 py-2"
           >
             {t('favorites.goHome')}
-          </button>
+          </Button>
         </div>
       </div>
     );

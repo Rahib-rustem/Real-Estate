@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { FilterState } from '../../types';
+import { Button } from '@/design-system';
 import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
 import { filterDropdownTrigger, filterDropdownPanel } from './filterDesignTokens';
 import { ROOM_OPTIONS } from '../../constants';
@@ -58,18 +59,22 @@ export const RoomsDropdown = ({
 
   return (
     <div className="relative z-[120]">
-      <button
+      <Button
+        type="button"
+        variant="outline"
         onClick={() => {
           setShowRooms(!showRooms);
           setShowPrice(false);
         }}
         className={filterDropdownTrigger}
+        rightIcon={
+          <span className={`text-gray-500 transition-transform duration-200 ${showRooms ? 'rotate-180' : ''}`}>
+            <ChevronDownIcon />
+          </span>
+        }
       >
         <span className="truncate">Otaq sayı</span>
-        <span className={`ml-2 flex-shrink-0 text-gray-500 transition-transform duration-200 ${showRooms ? 'rotate-180' : ''}`}>
-          <ChevronDownIcon />
-        </span>
-      </button>
+      </Button>
       {showRooms && (
         <>
           <div
@@ -83,21 +88,25 @@ export const RoomsDropdown = ({
             {ROOM_OPTIONS.map((r) => {
               const isSelected = localRooms.includes(r);
               return (
-                <button
+                <Button
                   key={r}
+                  type="button"
+                  variant="outline"
                   onClick={() => toggleRoom(r)}
                   className={`w-12 h-12 rounded-full border ${isSelected ? 'bg-primary-900 text-white' : 'bg-gray-100 text-primary-900'}`}
                 >
                   {r}
-                </button>
+                </Button>
               );
             })}
-            <button
+            <Button
+              type="button"
+              variant="outline"
               onClick={() => toggleRoom('5+')}
               className={`w-12 h-12 rounded-full border ${localRooms.includes('5+') ? 'bg-primary-900 text-white' : 'bg-gray-100 text-primary-900'}`}
             >
               5+
-            </button>
+            </Button>
           </div>
         </>
       )}

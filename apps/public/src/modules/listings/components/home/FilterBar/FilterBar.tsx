@@ -126,12 +126,13 @@ export function FilterBar({
             updateUrl={updateUrl}
           />
           
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={onLocationClick}
-            className={`${filterInputBase} flex-1 min-w-[200px] justify-between gap-2 flex-nowrap overflow-hidden`}
+            className={`${filterInputBase} flex-1 min-w-[200px] gap-2 flex-nowrap overflow-hidden [&>span]:flex [&>span]:w-full [&>span]:min-w-0 [&>span]:items-center [&>span]:justify-between`}
           >
-            <span className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+            <span className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden shrink">
               <LocationIcon />
               {filter.district ? (
                 <span className="text-body-sm text-gray-700 truncate">
@@ -142,11 +143,11 @@ export function FilterBar({
               )}
             </span>
             {filter.cities && filter.cities.length > 0 ? (
-              <span className="text-body-sm font-medium text-primary-600 shrink-0 truncate max-w-[120px]">{filter.cities[0]}</span>
+              <span className="text-body-sm font-medium text-primary-600 shrink-0 truncate max-w-[120px] whitespace-nowrap">{filter.cities[0]}</span>
             ) : (
-              <span className="text-body-sm text-gray-400 shrink-0 truncate max-w-[100px]">{t('filter.anyCity')}</span>
+              <span className="text-body-sm text-gray-400 shrink-0 truncate max-w-[100px] whitespace-nowrap">{t('filter.anyCity')}</span>
             )}
-          </button>
+          </Button>
           
           <Button
             variant="outline"

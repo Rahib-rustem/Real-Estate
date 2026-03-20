@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getApiErrorMessage } from '@apartments/shared';
 import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, payForListing } from '@/shared/libs/api';
 import { useToast } from '@/shared/contexts/ToastContext';
+import { Button } from '@/design-system';
 import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
 import { PackagesAndPromotionsView, TopUpModal, usePersonalAccount, TrialStatusBanner } from '@/modules/packages';
 
@@ -283,12 +284,13 @@ export default function CabinetPage() {
                   <p className="text-gray-600 mb-6">
                     Paketlər bölməsindən istifadə etmək üçün biznes səhifəsi yaratmalısınız.
                   </p>
-                  <button
+                  <Button
+                    variant="primary"
+                    size="lg"
                     onClick={() => setActiveTab('biznes')}
-                    className="px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors"
                   >
                     Biznes üçün müraciət et
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}

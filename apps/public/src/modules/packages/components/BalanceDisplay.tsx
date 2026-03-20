@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { getApiErrorMessage } from '@apartments/shared';
 import { ServiceBalance, ListingBalance, topUpServiceBalance } from '@/shared/libs/api';
-import { Card, Loading, Button, Modal, ModalHeader, ModalBody, ModalFooter } from '@/design-system';
+import { Card, Loading, Button, Input, Modal, ModalHeader, ModalBody, ModalFooter } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { usePersonalAccount } from '../hooks/usePersonalAccount';
 
@@ -220,8 +220,10 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
             </label>
             <div className="flex flex-wrap gap-2 mb-3">
               {[5, 10, 20, 50, 100].map((amount) => (
-                <button
+                <Button
                   key={amount}
+                  type="button"
+                  variant="outline"
                   onClick={() => setTopUpAmount(amount)}
                   disabled={amount > personalBalance}
                   className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -233,16 +235,16 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
                   }`}
                 >
                   {amount} ₼
-                </button>
+                </Button>
               ))}
             </div>
-            <input
+            <Input
               type="number"
-              min="1"
+              min={1}
               max={personalBalance}
-              value={topUpAmount}
+              value={String(topUpAmount)}
               onChange={(e) => setTopUpAmount(Math.min(Number(e.target.value), personalBalance))}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full"
             />
           </div>
 

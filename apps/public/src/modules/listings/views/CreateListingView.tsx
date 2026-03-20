@@ -156,8 +156,9 @@ export default function CreateListingView() {
         {currentStep === 4 && (
           <form onSubmit={handleFormSubmit} noValidate className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8 md:p-10">
             {!isResidentialComplexCreation && (
-              <button
+              <Button
                 type="button"
+                variant="link"
                 onClick={() => setCurrentStep(listingType === ListingType.SALE ? 3 : 2)}
                 className="mb-6 text-blue-600 hover:text-blue-800 flex items-center gap-2 font-medium transition-colors"
               >
@@ -165,7 +166,7 @@ export default function CreateListingView() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
                 Geri
-              </button>
+              </Button>
             )}
 
             <h2 className="text-3xl font-bold text-gray-900 mb-2">Yeni elan</h2>

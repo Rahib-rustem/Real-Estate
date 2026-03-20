@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PropertyCategory } from '@/lib/apartments-shared';
+import { Button } from '@/design-system';
 
 interface PropertyType {
   label: string;
@@ -47,8 +48,9 @@ export function PropertyCategoryFilter() {
               (type.value !== null && selectedCategory === type.value);
             
             return (
-              <button
+              <Button
                 key={type.label}
+                variant={isActive ? 'primary' : 'outline'}
                 onClick={() => handleCategoryClick(type.value)}
                 className={`px-4 py-2 rounded-full font-medium whitespace-nowrap transition-all ${
                   isActive
@@ -57,7 +59,7 @@ export function PropertyCategoryFilter() {
                 }`}
               >
                 {type.label}
-              </button>
+              </Button>
             );
           })}
         </div>

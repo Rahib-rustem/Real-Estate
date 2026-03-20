@@ -2,7 +2,7 @@ import { GooglePlacesAutocomplete } from '@/shared/components/GooglePlacesAutoco
 import { GoogleMap } from '@/shared/components/GoogleMap';
 import type { City, District, Township } from '@/shared/libs/api';
 import type { CreateListingFormData } from '../../../types';
-import { Select } from '@/design-system';
+import { Button, Select } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
 
 interface LocationSectionProps {
@@ -197,22 +197,24 @@ export function LocationSection({
             Xəritədə yerləşmə seçin
           </label>
           {!showMap && (
-            <button
+            <Button
               type="button"
+              variant="link"
               onClick={() => setShowMap(true)}
               className="text-sm text-blue-600 hover:text-blue-700 font-medium transition-colors"
             >
               Xəritəni aç
-            </button>
+            </Button>
           )}
           {showMap && (
-            <button
+            <Button
               type="button"
+              variant="link"
               onClick={() => setShowMap(false)}
               className="text-sm text-gray-600 hover:text-gray-700 font-medium transition-colors"
             >
               Xəritəni bağla
-            </button>
+            </Button>
           )}
         </div>
         {showMap ? (

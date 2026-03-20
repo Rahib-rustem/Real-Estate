@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ListingResponse, PropertyCategory } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
 import { OptimizedImage } from '@/shared/components/OptimizedImage';
+import { Button } from '@/design-system';
 import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface AgencyProfileProps {
@@ -133,12 +134,12 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
 
             {/* Right Side - Contact */}
             <div className="flex-shrink-0">
-              <button className="w-full px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-semibold flex items-center justify-center gap-2 mb-4">
+              <Button type="button" variant="success" className="w-full px-6 py-3 flex items-center justify-center gap-2 mb-4">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                 </svg>
                 Nömrəni göstər
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -161,7 +162,9 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
 
           {/* Category Filter Buttons */}
           <div className="flex gap-2 flex-wrap mb-4">
-            <button
+            <Button
+              type="button"
+              variant={categoryFilter === 'all' ? 'primary' : 'outline'}
               onClick={() => setCategoryFilter('all')}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                 categoryFilter === 'all'
@@ -170,8 +173,10 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
               }`}
             >
               Bütün bölmələr
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={listingTypeFilter === 'rent' ? 'primary' : 'outline'}
               onClick={() => setListingTypeFilter(listingTypeFilter === 'rent' ? 'all' : 'rent')}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                 listingTypeFilter === 'rent'
@@ -180,8 +185,10 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
               }`}
             >
               Kirayə
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={listingTypeFilter === 'sale' ? 'primary' : 'outline'}
               onClick={() => setListingTypeFilter(listingTypeFilter === 'sale' ? 'all' : 'sale')}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                 listingTypeFilter === 'sale'
@@ -190,8 +197,10 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
               }`}
             >
               Satış
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.NEW_CONSTRUCTION ? 'primary' : 'outline'}
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.NEW_CONSTRUCTION ? 'all' : PropertyCategory.NEW_CONSTRUCTION)}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                 categoryFilter === PropertyCategory.NEW_CONSTRUCTION
@@ -200,8 +209,10 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
               }`}
             >
               Yeni tikililər
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.APARTMENTS ? 'primary' : 'outline'}
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.APARTMENTS ? 'all' : PropertyCategory.APARTMENTS)}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                 categoryFilter === PropertyCategory.APARTMENTS
@@ -210,8 +221,10 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
               }`}
             >
               Köhnə tikililər
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.HOUSES ? 'primary' : 'outline'}
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.HOUSES ? 'all' : PropertyCategory.HOUSES)}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                 categoryFilter === PropertyCategory.HOUSES
@@ -220,8 +233,10 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
               }`}
             >
               Həyət evləri/Bağ evləri
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.COMMERCIAL ? 'primary' : 'outline'}
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.COMMERCIAL ? 'all' : PropertyCategory.COMMERCIAL)}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                 categoryFilter === PropertyCategory.COMMERCIAL
@@ -230,8 +245,10 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
               }`}
             >
               Ofislər
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={categoryFilter === PropertyCategory.LAND ? 'primary' : 'outline'}
               onClick={() => setCategoryFilter(categoryFilter === PropertyCategory.LAND ? 'all' : PropertyCategory.LAND)}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                 categoryFilter === PropertyCategory.LAND
@@ -240,7 +257,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
               }`}
             >
               Torpaq
-            </button>
+            </Button>
           </div>
         </div>
 

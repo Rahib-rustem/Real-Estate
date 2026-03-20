@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ListingCard, ListingCardSkeleton } from '@/shared/components/listings';
+import { Button } from '@/design-system';
 import { ListingResponse } from '@/lib/apartments-shared';
 import { useI18n } from '@/shared/contexts/I18nContext';
 
@@ -137,13 +138,15 @@ export const ListingGrid = ({
           {/* Load More Button */}
           <div className="flex flex-col items-center justify-center gap-4 py-8">
             {hasMore && (
-              <button
+              <Button
+                variant="primary"
                 onClick={onLoadMore}
                 disabled={loadingMore}
-                className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                isLoading={loadingMore}
+                className="px-6 py-3"
               >
                 {loadingMore ? t('common.loadingMore') : t('common.loadMore')}
-              </button>
+              </Button>
             )}
             {!hasMore && displayListings.length > 0 && (
               <div className="text-center text-primary-600 py-4">

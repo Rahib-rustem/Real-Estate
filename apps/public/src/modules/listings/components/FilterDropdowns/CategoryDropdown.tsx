@@ -1,6 +1,7 @@
 'use client';
 
 import { PropertyCategory } from '@/lib/apartments-shared';
+import { Button } from '@/design-system';
 import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
 import { FilterState } from '../../types';
 import { filterDropdownTrigger, filterDropdownPanel } from './filterDesignTokens';
@@ -46,7 +47,9 @@ export const CategoryDropdown = ({
 
   return (
     <div className="relative z-[120]">
-      <button
+      <Button
+        type="button"
+        variant="outline"
         onClick={() => {
           setShowCategory(!showCategory);
           setShowListingType(false);
@@ -54,19 +57,21 @@ export const CategoryDropdown = ({
           setShowPrice(false);
         }}
         className={filterDropdownTrigger}
+        rightIcon={
+          <span className={`text-gray-500 transition-transform duration-200 ${showCategory ? 'rotate-180' : ''}`}>
+            <ChevronDownIcon />
+          </span>
+        }
       >
         <span className="truncate">{getCategoryLabel()}</span>
-        <span className={`ml-2 flex-shrink-0 text-gray-500 transition-transform duration-200 ${showCategory ? 'rotate-180' : ''}`}>
-          <ChevronDownIcon />
-        </span>
-      </button>
+      </Button>
       {showCategory && (
         <>
           <div
             className="fixed inset-0 z-[115]"
             onClick={() => setShowCategory(false)}
           />
-          <div className={`${filterDropdownPanel} w-64 left-0 p-3`}>
+          <div className={`${filterDropdownPanel} w-64 left-0 p-2 flex flex-col`}>
             {PROPERTY_CATEGORY_OPTIONS.map((item) => {
               // Check if this option is selected
               // bina.az style: Mənzil is main, Yeni tikili and Köhnə tikili are sub-items
@@ -84,8 +89,10 @@ export const CategoryDropdown = ({
               }
 
               return (
-                <button
+                <Button
                   key={`${item.label}-${item.value || 'null'}-${item.commercialType || ''}`}
+                  type="button"
+                  variant="ghost"
                   onClick={() => {
                     // bina.az style: Mənzil (null) shows both, sub-items show specific categories
                     const newFilter: FilterState = {
@@ -95,20 +102,13 @@ export const CategoryDropdown = ({
                       buildingType: null, // Remove buildingType - not needed with bina.az style
                       officeType: null,
                     };
-                    console.log('[CategoryDropdown] Selected category:', item.label, {
-                      propertyCategory: newFilter.propertyCategory,
-                      commercialType: newFilter.commercialType,
-                      itemValue: item.value,
-                      itemCommercialType: item.commercialType
-                    });
                     setFilter(() => newFilter);
                     setShowCategory(false);
-                    // Update URL immediately when category is selected
                     updateUrl(newFilter, listingTypeFilter);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 flex items-center gap-2 ${
+                  className={`w-full justify-start text-left px-3 py-2 rounded-lg hover:bg-gray-50 flex items-center gap-2 ${
                     isSelected ? 'text-primary-900 font-semibold' : 'text-primary-800'
-                  } ${isSub ? 'pl-8' : ''}`}
+                  } ${isSub ? 'pl-8' : ''} [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span]:w-full [&>span]:min-w-0 [&>span]:justify-start`}
                 >
                   <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
                     isSelected ? 'border-primary-900' : 'border-gray-300'
@@ -117,9 +117,8 @@ export const CategoryDropdown = ({
                       <div className="w-2 h-2 rounded-full bg-primary-900" />
                     )}
                   </div>
-                  {isSub && <span className="text-gray-400 text-xs">•</span>}
-                  <span>{item.label}</span>
-                </button>
+                  <span className="truncate">{item.label}</span>
+                </Button>
               );
             })}
           </div>

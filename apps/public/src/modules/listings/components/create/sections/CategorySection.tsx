@@ -17,9 +17,11 @@ const CategoryOption = ({
   label: string;
   onClick: () => void;
 }) => (
-  <button
+  <Button
+    type="button"
+    variant="outline"
     onClick={onClick}
-    className="group p-6 border-2 border-gray-200 rounded-xl hover:border-primary-600 hover:bg-primary-50 transition-all duration-200 text-center focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+    className="group p-6 border-2 border-gray-200 rounded-xl hover:border-primary-600 hover:bg-primary-50 transition-all duration-200 text-center h-auto flex flex-col items-center justify-center"
   >
     <div className="text-4xl mb-3 group-hover:scale-110 transition-transform duration-200">
       {icon}
@@ -27,7 +29,7 @@ const CategoryOption = ({
     <div className="font-semibold text-gray-900 group-hover:text-primary-700">
       {label}
     </div>
-  </button>
+  </Button>
 );
 
 export function CategorySection({ onBack, onSelect }: CategorySectionProps) {

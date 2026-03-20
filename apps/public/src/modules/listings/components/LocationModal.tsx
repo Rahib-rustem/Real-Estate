@@ -146,7 +146,9 @@ export const LocationModal = ({
           <h2 className="text-xl font-bold text-primary-900">
             {isBaku ? t('location.districtMetroLandmark') : t('location.district')}
           </h2>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
             onClick={() => {
               setShowLocation(false);
               setLocationSearch('');
@@ -154,7 +156,7 @@ export const LocationModal = ({
             className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg"
           >
             ✕
-          </button>
+          </Button>
         </div>
 
         {/* Body - Scrollable */}
@@ -170,7 +172,9 @@ export const LocationModal = ({
                   className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-900 text-white rounded-lg text-sm font-medium"
                 >
                   <span>{location}</span>
-                  <button
+                  <Button
+                    type="button"
+                    variant="ghost"
                     onClick={() => {
                       const updated = selectedLocations.filter((l) => l !== location);
                       setSelectedLocations(updated);
@@ -185,7 +189,7 @@ export const LocationModal = ({
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -194,7 +198,9 @@ export const LocationModal = ({
 
         {/* City selector and tabs */}
         <div className="mb-4 flex items-center gap-2">
-          <button
+          <Button
+            type="button"
+            variant="outline"
             onClick={() => {
               if (filter.cities && filter.cities.length > 0) {
                 const selectedCityObjects = cities.filter((c) => filter.cities.includes(c.name));
@@ -210,7 +216,7 @@ export const LocationModal = ({
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
-          </button>
+          </Button>
           <div className="flex gap-2 flex-1">
             {(() => {
               // Count districts and townships separately
@@ -235,7 +241,9 @@ export const LocationModal = ({
 
               return (
                 <>
-                  <button
+                  <Button
+                    type="button"
+                    variant="outline"
                     onClick={() => setLocationTab('rayon')}
                     className={`px-4 py-2 rounded-lg border font-semibold ${
                       locationTab === 'rayon' 
@@ -244,26 +252,30 @@ export const LocationModal = ({
                     }`}
                   >
                     {t('location.district')}{rayonCount > 0 ? ` (${rayonCount})` : ''}
-                  </button>
+                  </Button>
                   {/* Only show Metro and Nişangah tabs for Bakı */}
                   {isBaku && (
                     <>
-                      <button
+                      <Button
+                        type="button"
+                        variant="outline"
                         onClick={() => setLocationTab('metro')}
                         className={`px-4 py-2 rounded-lg border font-semibold ${
                           locationTab === 'metro' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                         }`}
                       >
                         {t('location.metro')}{metroCount > 0 ? ` (${metroCount})` : ''}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
                         onClick={() => setLocationTab('nisangah')}
                         className={`px-4 py-2 rounded-lg border font-semibold ${
                           locationTab === 'nisangah' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                         }`}
                       >
                         {t('location.landmark')}{nisangahCount > 0 ? ` (${nisangahCount})` : ''}
-                      </button>
+                      </Button>
                     </>
                   )}
                 </>
@@ -415,7 +427,9 @@ export const LocationModal = ({
                           return (
                             <div key={`group-${group.district.id}-${groupIdx}`} className="mb-4">
                               {/* District/Region Header with Checkbox */}
-                              <button
+                              <Button
+                                type="button"
+                                variant="ghost"
                                 onClick={() => {
                                   if (allTownshipsSelected || districtIsSelected) {
                                     // Deselect district and all its townships
@@ -447,11 +461,9 @@ export const LocationModal = ({
                                   allTownshipsSelected || districtIsSelected ? 'bg-primary-50' : ''
                                 }`}
                               >
-                                <input
-                                  type="checkbox"
+                                <Checkbox
                                   checked={allTownshipsSelected || districtIsSelected}
                                   onChange={() => {}}
-                                  className="w-4 h-4 text-primary-900 border-gray-300 rounded focus:ring-primary-500"
                                 />
                                 <span>{group.district.name}</span>
                                 {someTownshipsSelected && !allTownshipsSelected && (
@@ -459,7 +471,7 @@ export const LocationModal = ({
                                     ({filteredTownships.filter((t) => selectedLocations.includes(t.name)).length}/{filteredTownships.length})
                                   </span>
                                 )}
-                              </button>
+                              </Button>
                               
                               {/* Townships under this district */}
                               {filteredTownships.length > 0 ? (
@@ -467,8 +479,10 @@ export const LocationModal = ({
                                   {filteredTownships.map((township) => {
                                     const isSelected = selectedLocations.includes(township.name);
                                     return (
-                                      <button
+                                      <Button
                                         key={`township-${township.id}`}
+                                        type="button"
+                                        variant="outline"
                                         onClick={() => {
                                           if (isSelected) {
                                             // Remove township and check if we should also remove district
@@ -505,7 +519,7 @@ export const LocationModal = ({
                                           />
                                           <span>{township.name}</span>
                                         </div>
-                                      </button>
+                                      </Button>
                                     );
                                   })}
                                 </div>
@@ -513,7 +527,9 @@ export const LocationModal = ({
                                 // If no townships but district matches search, show district as selectable
                                 locationSearch &&
                                 group.district.name.toLowerCase().includes(locationSearch.toLowerCase()) && (
-                                  <button
+                                  <Button
+                                    type="button"
+                                    variant="outline"
                                     onClick={() => {
                                       const isSelected = selectedLocations.includes(group.district.name);
                                       if (isSelected) {
@@ -535,7 +551,7 @@ export const LocationModal = ({
                                       />
                                       <span>{group.district.name}</span>
                                     </div>
-                                  </button>
+                                  </Button>
                                 )
                               )}
                             </div>
@@ -556,8 +572,10 @@ export const LocationModal = ({
                 .map((station) => {
                   const isSelected = selectedMetroIds.includes(station.id);
                   return (
-                    <button
+                    <Button
                       key={station.id}
+                      type="button"
+                      variant="outline"
                       onClick={() => {
                         if (isSelected) {
                           setSelectedMetroIds(selectedMetroIds.filter((id) => id !== station.id));
@@ -576,7 +594,7 @@ export const LocationModal = ({
                         />
                         {station.name}
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
             </div>
@@ -589,8 +607,10 @@ export const LocationModal = ({
                 .map((landmark) => {
                   const isSelected = selectedLandmarkIds.includes(landmark.id);
                   return (
-                    <button
+                    <Button
                       key={landmark.id}
+                      type="button"
+                      variant="outline"
                       onClick={() => {
                         if (isSelected) {
                           setSelectedLandmarkIds(selectedLandmarkIds.filter((id) => id !== landmark.id));
@@ -609,7 +629,7 @@ export const LocationModal = ({
                         />
                         {landmark.name}
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
             </div>
@@ -619,7 +639,9 @@ export const LocationModal = ({
 
         {/* Footer - Fixed */}
         <div className="flex justify-between p-6 border-t border-gray-200 flex-shrink-0">
-          <button
+          <Button
+            type="button"
+            variant="secondary"
             onClick={() => {
               setSelectedLocations([]);
               setSelectedMetroIds([]);
@@ -635,8 +657,10 @@ export const LocationModal = ({
             className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold"
           >
             Sıfırla
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
             onClick={() => {
               // Separate districts/townships (names) from metro/landmarks (IDs)
               const districtNames = selectedLocations.length > 0 ? selectedLocations : [];
@@ -653,7 +677,7 @@ export const LocationModal = ({
             className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg"
           >
             {t('location.addToSearch')}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

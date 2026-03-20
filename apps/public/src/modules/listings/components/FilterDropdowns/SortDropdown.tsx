@@ -1,6 +1,7 @@
 'use client';
 
 import { FilterState } from '../../types';
+import { Button } from '@/design-system';
 
 interface SortDropdownProps {
   filter: FilterState;
@@ -51,7 +52,9 @@ export const SortDropdown = ({
 
   return (
     <div className="relative z-[100]">
-      <button
+      <Button
+        type="button"
+        variant="outline"
         onClick={() => {
           setShowSort(!showSort);
           setShowListingType?.(false);
@@ -59,7 +62,7 @@ export const SortDropdown = ({
           setShowRooms?.(false);
           setShowPrice?.(false);
         }}
-        className="group px-4 py-3 rounded-xl border-2 border-gray-200 bg-white font-semibold flex items-center gap-2 hover:border-primary-400 hover:bg-primary-50 transition-all duration-200 shadow-sm hover:shadow-md min-w-[180px] justify-between"
+        className="group px-4 py-3 rounded-xl border-2 border-gray-200 bg-white font-semibold flex items-center gap-2 hover:border-primary-400 hover:bg-primary-50 transition-all duration-200 shadow-sm hover:shadow-md min-w-[180px] justify-between shrink-0 flex-nowrap whitespace-nowrap"
       >
         <span className="flex items-center gap-2 text-primary-900">
           <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -70,7 +73,7 @@ export const SortDropdown = ({
         <svg className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${showSort ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
-      </button>
+      </Button>
       {showSort && (
         <>
           <div
@@ -83,8 +86,10 @@ export const SortDropdown = ({
                 filter.sortBy === option.sortBy && filter.sortOrder === option.sortOrder;
 
               return (
-                <button
+                <Button
                   key={index}
+                  type="button"
+                  variant="ghost"
                   onClick={() => {
                     setFilter((prev) => {
                       const newFilter = {
@@ -120,7 +125,7 @@ export const SortDropdown = ({
                     )}
                   </div>
                   <span className="text-sm">{option.label}</span>
-                </button>
+                </Button>
               );
             })}
           </div>

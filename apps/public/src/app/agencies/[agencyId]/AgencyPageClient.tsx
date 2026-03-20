@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { Button } from '@/design-system';
 import { ListingCard } from '@/shared/components/listings';
 import { ListingResponse, ListingType, PropertyCategory } from '@/lib/apartments-shared';
 
@@ -121,24 +122,26 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
                         <span>{agency.workingHours}</span>
                       </div>
                     )}
-                    <button className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">
+                    <Button variant="primary" size="sm" className="mt-4">
                       {initialListings.length} təklif
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
 
               {/* Right Panel - Contact & Location */}
               <div className="md:w-64 space-y-4">
-                <button
+                <Button
+                  variant="success"
+                  fullWidth
+                  size="lg"
                   onClick={() => setShowPhone(!showPhone)}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                   </svg>
                   <span>{showPhone ? (agency.phone || 'Nömrə yoxdur') : 'Nömrəni göstər'}</span>
-                </button>
+                </Button>
                 {agency.address && (
                   <div className="flex items-start gap-2 text-sm text-gray-700">
                     <svg className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -156,56 +159,46 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
         {/* Property Type Navigation/Filters */}
         <div className="bg-white rounded-lg shadow-sm p-4 mb-6">
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button
+              type="button"
+              variant={selectedFilter === 'all' ? 'success' : 'secondary'}
+              size="sm"
               onClick={() => setSelectedFilter('all')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                selectedFilter === 'all'
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
             >
               Bütün bölmələr
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={selectedFilter === ListingType.RENT ? 'success' : 'secondary'}
+              size="sm"
               onClick={() => setSelectedFilter(ListingType.RENT)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                selectedFilter === ListingType.RENT
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
             >
               Kirayə
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={selectedFilter === ListingType.SALE ? 'success' : 'secondary'}
+              size="sm"
               onClick={() => setSelectedFilter(ListingType.SALE)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                selectedFilter === ListingType.SALE
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
             >
               Satış
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={selectedFilter === PropertyCategory.NEW_CONSTRUCTION ? 'success' : 'secondary'}
+              size="sm"
               onClick={() => setSelectedFilter(PropertyCategory.NEW_CONSTRUCTION)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                selectedFilter === PropertyCategory.NEW_CONSTRUCTION
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
             >
               Yeni tikililər
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={selectedFilter === PropertyCategory.HOUSES ? 'success' : 'secondary'}
+              size="sm"
               onClick={() => setSelectedFilter(PropertyCategory.HOUSES)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                selectedFilter === PropertyCategory.HOUSES
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
             >
               Həyət evləri/Bağ evləri
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -215,9 +208,9 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-bold text-gray-900">Satış</h2>
-                <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">
+                <Button variant="link" size="sm" className="text-sm">
                   Bütün {saleListings.length} təklifə baxmaq
-                </button>
+                </Button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {saleListings.map((listing) => (
@@ -233,9 +226,9 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-bold text-gray-900">Kirayə</h2>
-                <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">
+                <Button variant="link" size="sm" className="text-sm">
                   Bütün {rentListings.length} təklifə baxmaq
-                </button>
+                </Button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {rentListings.map((listing) => (
