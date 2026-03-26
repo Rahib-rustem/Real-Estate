@@ -68,7 +68,7 @@ export const ListingGrid = ({
     <main className={containerClasses}>
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-lg mb-6">
-          Elanlar yüklənərkən xəta baş verdi
+          {t('cabinet.loadListingsError')}
         </div>
       )}
 
@@ -101,7 +101,7 @@ export const ListingGrid = ({
             <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            İlk elanı əlavə et
+            {t('listings.addFirstListing')}
           </Link>
         </div>
       ) : (

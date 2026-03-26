@@ -4,6 +4,7 @@ import { formatPhoneNumber } from '../../../utils/phoneFormatter';
 import { Button, Input } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
 import { cn } from '@/design-system/utils';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface ContactSectionProps {
   loggedIn: boolean;
@@ -32,6 +33,7 @@ export function ContactSection({
   hideOwnerType = false,
   agencyName,
 }: ContactSectionProps) {
+  const { t } = useI18n();
   const clearFieldError = (field: string) => {
     if (setFieldErrors) {
       setFieldErrors((prev) => {
@@ -74,14 +76,14 @@ export function ContactSection({
   return (
     <div>
       <h3 className="text-lg font-bold text-gray-900 mb-6">
-        Əlaqə məlumatları <span className="text-error-500">*</span>
+        {t('listings.contactInfo')} <span className="text-error-500">*</span>
       </h3>
 
       {/* Owner Type Selection - hidden for Yaşayış kompleksi (listing is always from the complex) */}
       {!hideOwnerType && (
         <div className="mb-6">
           <label className="block text-sm font-semibold text-gray-700 mb-3">
-            Kimdir? <span className="text-error-500">*</span>
+            {t('listings.whoIs')} <span className="text-error-500">*</span>
           </label>
           <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
             <Button
@@ -98,7 +100,7 @@ export function ContactSection({
                   : "text-gray-700 hover:bg-white hover:text-gray-900"
               )}
             >
-              Elanın sahibi
+              {t('listings.listingOwner')}
             </Button>
             <Button
               type="button"
@@ -114,7 +116,7 @@ export function ContactSection({
                   : "text-gray-700 hover:bg-white hover:text-gray-900"
               )}
             >
-              Mən vasitəçiyəm
+              {t('listings.iAmAgent')}
             </Button>
           </div>
         </div>
@@ -124,7 +126,7 @@ export function ContactSection({
         {/* Name Field */}
         <div data-field-error="contactName">
           <Input
-            label="Ad"
+            label={t('listings.contactName')}
             required
             value={displayName}
             onChange={(e) => {
@@ -135,7 +137,7 @@ export function ContactSection({
             error={fieldErrors.contactName}
             helperText={
               !fieldErrors.contactName && isNameReadOnly
-                ? 'Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür'
+                ? t('listings.profileFieldHint')
                 : undefined
             }
           />
@@ -144,7 +146,7 @@ export function ContactSection({
         {/* Email Field */}
         <div data-field-error="contactEmail">
           <Input
-            label="E-mail"
+            label={t('common.email')}
             type="email"
             required
             value={displayEmail}
@@ -156,7 +158,7 @@ export function ContactSection({
             error={fieldErrors.contactEmail}
             helperText={
               !fieldErrors.contactEmail && isEmailReadOnly
-                ? 'Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür'
+                ? t('listings.profileFieldHint')
                 : undefined
             }
           />
@@ -165,7 +167,7 @@ export function ContactSection({
         {/* Phone Field */}
         <div data-field-error="contactPhone">
           <Input
-            label="Telefon nömrəsi"
+            label={t('common.phone')}
             type="tel"
             required
             value={displayPhone}
@@ -185,7 +187,7 @@ export function ContactSection({
             error={fieldErrors.contactPhone}
             helperText={
               !fieldErrors.contactPhone && isPhoneReadOnly
-                ? 'Giriş etdiyiniz üçün bu sahə profil məlumatlarınızdan götürülür'
+                ? t('listings.profileFieldHint')
                 : undefined
             }
           />
@@ -195,10 +197,10 @@ export function ContactSection({
         {agencyName && (
           <div data-field-error="agencyName">
             <Input
-              label="Agentlik"
+              label={t('listings.agency')}
               value={agencyName}
               disabled
-              helperText="Agentlik məlumatları hesabınızdan götürülür"
+              helperText={t('listings.agencyFromProfile')}
             />
           </div>
         )}

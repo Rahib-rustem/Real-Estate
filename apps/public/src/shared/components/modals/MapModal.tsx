@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { GoogleMap } from '../GoogleMap';
 import { Button } from '@/design-system';
 
@@ -13,6 +14,7 @@ interface MapModalProps {
 }
 
 export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) {
+  const { t } = useI18n();
   const [isMounted, setIsMounted] = useState(false);
   const [mapKey, setMapKey] = useState(0); // Key to force remount
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -82,7 +84,7 @@ export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) 
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200">
           <div className="flex-1">
-            <h2 className="text-lg font-semibold text-gray-900">Xəritədə yerləşmə</h2>
+            <h2 className="text-lg font-semibold text-gray-900">{t('map.locationOnMap')}</h2>
             {address && (
               <p className="text-sm text-gray-600 mt-1">{address}</p>
             )}
@@ -92,7 +94,7 @@ export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) 
             size="md"
             onClick={onClose}
             className="ml-4 p-2 hover:bg-gray-100 rounded-full transition-colors min-w-0 h-auto"
-            aria-label="Bağla"
+            aria-label={t('common.close')}
           >
             <svg
               className="w-6 h-6 text-gray-600"
@@ -141,7 +143,7 @@ export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) 
         <div className="p-4 border-t border-gray-200 bg-gray-50 rounded-b-xl">
           <div className="flex items-center justify-between text-sm">
             <div className="text-gray-600">
-              <span className="font-medium">Koordinatlar:</span>{' '}
+              <span className="font-medium">{t('map.coordinates')}</span>{' '}
               <span className="font-mono">{latNum.toFixed(6)}, {lngNum.toFixed(6)}</span>
             </div>
             <a
@@ -150,7 +152,7 @@ export function MapModal({ isOpen, onClose, lat, lng, address }: MapModalProps) 
               rel="noopener noreferrer"
               className="text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
             >
-              Google Maps-də aç
+              {t('map.openInGoogleMaps')}
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
               </svg>

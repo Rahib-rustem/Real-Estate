@@ -10,6 +10,7 @@ import { ActivePromotionCard } from '../components/ActivePromotionCard';
 import { PromotionPurchaseModal } from '../components/PromotionPurchaseModal';
 import { Button, Alert, Loading, Modal, ModalHeader, ModalBody, ModalFooter, EmptyState, EmptyStateIcons } from '@/design-system';
 import { useToast } from '@/shared/contexts/ToastContext';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { OptimizedImage } from '@/shared/components/OptimizedImage';
 
 interface PackagesAndPromotionsViewProps {
@@ -31,6 +32,7 @@ const ShoppingCartIcon = () => (
 );
 
 export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndPromotionsViewProps) {
+  const { t } = useI18n();
   const { showToast } = useToast();
   const { packages: userPackages, activePackage, loading: userPackagesLoading, refresh: refreshUserPackages } = useUserPackages(
     entityType,
@@ -115,7 +117,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
 
   const handlePromotionRenew = async (promotion: UserPromotion) => {
     if (!promotion.listing?.id) {
-      showToast('Elan tapılmadı', 'error');
+      showToast(t('listings.noListings'), 'error');
       return;
     }
 

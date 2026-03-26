@@ -3,9 +3,11 @@
 import { useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { Input, Button } from '@/design-system';
 
 export function RegisterForm() {
+  const { t } = useI18n();
   const router = useRouter();
   const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
@@ -46,10 +48,10 @@ export function RegisterForm() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
               </svg>
             </div>
-            <span className="text-2xl font-bold text-primary-900">Daşınmaz Əmlak</span>
+            <span className="text-2xl font-bold text-primary-900">{t('common.siteName')}</span>
           </Link>
-          <h2 className="text-3xl font-bold text-primary-900">Qeydiyyat</h2>
-          <p className="mt-2 text-primary-600">Yeni hesab yaratmaq üçün məlumatlarınızı daxil edin</p>
+          <h2 className="text-3xl font-bold text-primary-900">{t('auth.register')}</h2>
+          <p className="mt-2 text-primary-600">{t('auth.registerSubtitle')}</p>
         </div>
 
         {/* Register Form */}
@@ -64,7 +66,7 @@ export function RegisterForm() {
 
             {/* Info Message */}
             <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg text-sm">
-              <p>Qeydiyyat üçün OTP ilə giriş səhifəsinə yönləndiriləcəksiniz.</p>
+              <p>{t('auth.registerOtpRedirect')}</p>
             </div>
 
             {/* Mobile Number Field */}
@@ -77,7 +79,7 @@ export function RegisterForm() {
                 value={mobileNumber}
                 onChange={(e) => setMobileNumber(e.target.value)}
                 placeholder="+994501234567"
-                label="Mobil nömrə *"
+                label={t('auth.mobileRequired')}
                 leftElement={
                   <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -94,8 +96,8 @@ export function RegisterForm() {
                 type="text"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                placeholder="Adınız"
-                label="Ad (İstəyə bağlı)"
+                placeholder={t('auth.firstNamePlaceholder')}
+                label={t('auth.firstNameOptional')}
               />
             </div>
 
@@ -107,8 +109,8 @@ export function RegisterForm() {
                 type="text"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                placeholder="Soyadınız"
-                label="Soyad (İstəyə bağlı)"
+                placeholder={t('auth.lastNamePlaceholder')}
+                label={t('auth.lastNameOptional')}
               />
             </div>
 
@@ -120,8 +122,8 @@ export function RegisterForm() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Şifrəniz"
-                label="Şifrə (İstəyə bağlı)"
+                placeholder={t('auth.passwordPlaceholderUser')}
+                label={t('auth.passwordOptional')}
               />
             </div>
 
@@ -134,16 +136,16 @@ export function RegisterForm() {
               fullWidth
               className="py-3 bg-accent-green hover:bg-green-600 focus:ring-accent-green"
             >
-              {loading ? 'Gözləyin...' : 'Qeydiyyatdan keç'}
+              {loading ? t('auth.wait') : t('auth.submitRegister')}
             </Button>
           </form>
 
           {/* Login Link */}
           <div className="mt-6 text-center">
             <p className="text-sm text-primary-600">
-              Artıq hesabınız var?{' '}
+              {t('auth.alreadyHaveAccount')}{' '}
               <Link href="/login" className="font-semibold text-primary-900 hover:text-primary-700 transition-colors">
-                Daxil ol
+                {t('auth.login')}
               </Link>
             </p>
           </div>
@@ -152,7 +154,7 @@ export function RegisterForm() {
         {/* Back to Home */}
         <div className="text-center">
           <Link href="/" className="text-sm text-primary-600 hover:text-primary-900 transition-colors">
-            Ana səhifəyə qayıt
+            {t('common.goHome')}
           </Link>
         </div>
       </div>

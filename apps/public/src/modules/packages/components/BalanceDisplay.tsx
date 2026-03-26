@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { getApiErrorMessage } from '@apartments/shared';
 import { ServiceBalance, ListingBalance, topUpServiceBalance } from '@/shared/libs/api';
 import { Card, Loading, Button, Input, Modal, ModalHeader, ModalBody, ModalFooter } from '@/design-system';
@@ -45,6 +46,7 @@ interface BalanceDisplayProps {
 }
 
 export function BalanceDisplay({ serviceBalance, listingBalance, individualAgentQuota, loading, entityType, entityId, onBalanceUpdated }: BalanceDisplayProps) {
+  const { t } = useI18n();
   const { showToast } = useToast();
   const { account } = usePersonalAccount();
   const [showTopUpModal, setShowTopUpModal] = useState(false);
@@ -62,12 +64,12 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
     try {
       setIsTopUpLoading(true);
       await topUpServiceBalance(entityType, entityId, topUpAmount);
-      showToast(`Xidmət balansı ${topUpAmount} AZN artırıldı`, 'success');
+      showToast(t('cabinet.topUpSuccess').replace('{{amount}}', String(topUpAmount)), 'success');
       setShowTopUpModal(false);
       setTopUpAmount(10);
       onBalanceUpdated?.();
     } catch (error: any) {
-      showToast(getApiErrorMessage(error, 'Xəta baş verdi'), 'error');
+      showToast(getApiErrorMessage(error, t('common.error')), 'error');
     } finally {
       setIsTopUpLoading(false);
     }
@@ -98,16 +100,16 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
                 <FileTextIcon />
               </div>
               <div>
-                <h3 className="text-sm font-medium text-gray-600">Elan kvotası</h3>
-                <p className="text-xs text-gray-500">Fərdi agent paketindən</p>
+                <h3 className="text-sm font-medium text-gray-600">{t('cabinet.listingQuota')}</h3>
+                <p className="text-xs text-gray-500">{t('cabinet.fromIndividualPackage')}</p>
               </div>
             </div>
           </div>
           <div className="text-3xl font-bold text-gray-900 mb-2">
-            {individualAgentQuota.remaining} qaldı
+            {individualAgentQuota.remaining} {t('cabinet.remaining')}
           </div>
           <p className="text-xs text-gray-500 mt-2">
-            {individualAgentQuota.used} / {individualAgentQuota.quota} elan istifadə olunub
+            {individualAgentQuota.used} / {individualAgentQuota.quota} {t('cabinet.listingsUsed')}
           </p>
           {individualAgentQuota.quota > 0 && (
             <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
@@ -134,8 +136,8 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
                 <WalletIcon />
               </div>
               <div>
-                <h3 className="text-sm font-medium text-gray-600">Xidmət balansı</h3>
-                <p className="text-xs text-gray-500">Promosiyalar üçün</p>
+                <h3 className="text-sm font-medium text-gray-600">{t('cabinet.serviceBalance')}</h3>
+                <p className="text-xs text-gray-500">{t('cabinet.forPromotions')}</p>
               </div>
             </div>
             {canTopUp && (
@@ -146,7 +148,7 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
                 className="text-xs"
                 leftIcon={<PlusIcon />}
               >
-                Artır
+                {t('cabinet.increase')}
               </Button>
             )}
           </div>
@@ -155,7 +157,7 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
           </div>
           {serviceBalance && (
             <p className="text-xs text-gray-500 mt-2">
-              Son yenilənmə: {new Date(serviceBalance.lastUpdated).toLocaleDateString('az-AZ')}
+              {t('cabinet.lastUpdated')} {new Date(serviceBalance.lastUpdated).toLocaleDateString('az-AZ')}
             </p>
           )}
         </Card>
@@ -169,8 +171,8 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
                 <FileTextIcon />
               </div>
               <div>
-                <h3 className="text-sm font-medium text-gray-600">Elan kvotası</h3>
-                <p className="text-xs text-gray-500">Pulsuz elanlar üçün</p>
+                <h3 className="text-sm font-medium text-gray-600">{t('cabinet.listingQuota')}</h3>
+                <p className="text-xs text-gray-500">{t('cabinet.forFreeListings')}</p>
               </div>
             </div>
           </div>
@@ -190,7 +192,7 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
                 </div>
               )}
               <p className="text-xs text-gray-500 mt-2">
-                {listingBalance.used || 0} elan istifadə olunub
+                {listingBalance.used || 0} {t('cabinet.listingsUsed')}
               </p>
             </>
           ) : (
@@ -207,16 +209,16 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
         className="w-full max-w-md"
         showCloseButton
       >
-        <ModalHeader>Xidmət balansını artır</ModalHeader>
+        <ModalHeader>{t('cabinet.topUpServiceBalance')}</ModalHeader>
         <ModalBody className="space-y-4">
           <div className="p-4 bg-blue-50 rounded-lg">
-            <p className="text-sm text-gray-600 mb-2">Şəxsi hesab balansınız:</p>
+            <p className="text-sm text-gray-600 mb-2">{t('cabinet.personalBalance')}</p>
             <p className="text-2xl font-bold text-blue-600">{personalBalance.toFixed(2)} ₼</p>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Artırılacaq məbləğ (AZN)
+              {t('cabinet.amountToTopUp')}
             </label>
             <div className="flex flex-wrap gap-2 mb-3">
               {[5, 10, 20, 50, 100].map((amount) => (
@@ -250,7 +252,7 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
 
           {topUpAmount > personalBalance && (
             <p className="text-sm text-red-600">
-              Kifayət qədər balans yoxdur. Əvvəlcə şəxsi hesabınızı artırın.
+              {t('cabinet.insufficientBalance')}
             </p>
           )}
         </ModalBody>
@@ -260,14 +262,14 @@ export function BalanceDisplay({ serviceBalance, listingBalance, individualAgent
             onClick={() => setShowTopUpModal(false)}
             disabled={isTopUpLoading}
           >
-            Ləğv et
+            {t('common.cancel')}
           </Button>
           <Button
             variant="primary"
             onClick={handleTopUp}
             disabled={isTopUpLoading || topUpAmount <= 0 || topUpAmount > personalBalance}
           >
-            {isTopUpLoading ? 'Gözləyin...' : `${topUpAmount} ₼ artır`}
+            {isTopUpLoading ? t('auth.wait') : `${topUpAmount} ₼ ${t('cabinet.increase')}`}
           </Button>
         </ModalFooter>
       </Modal>

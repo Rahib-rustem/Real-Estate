@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { getApiErrorMessage } from '@apartments/shared';
 import { Button } from '@/design-system';
 import { verifyNewsletterEmail } from '@/shared/libs/api';
 
 export default function NewsletterVerifyPage() {
+  const { t } = useI18n();
   const params = useParams();
   const router = useRouter();
   const token = params?.token as string;
@@ -16,7 +18,7 @@ export default function NewsletterVerifyPage() {
   useEffect(() => {
     if (!token) {
       setStatus('error');
-      setMessage('Təsdiqləmə linki tapılmadı');
+      setMessage(t('newsletter.linkNotFound'));
       return;
     }
 
@@ -24,17 +26,17 @@ export default function NewsletterVerifyPage() {
       try {
         await verifyNewsletterEmail(token);
         setStatus('success');
-        setMessage('E-poçt ünvanınız uğurla təsdiqləndi! Artıq xəbərlərə abunəsiniz.');
+        setMessage(t('newsletter.verifiedSuccess'));
         setTimeout(() => {
           router.push('/');
         }, 3000);
       } catch (error: any) {
         setStatus('error');
-        const errorMsg = getApiErrorMessage(error, 'Təsdiqləmə zamanı xəta baş verdi');
+        const errorMsg = getApiErrorMessage(error, t('newsletter.verifyError'));
         if (errorMsg.includes('already verified')) {
-          setMessage('Bu e-poçt ünvanı artıq təsdiqlənmişdir.');
+          setMessage(t('newsletter.alreadyVerified'));
         } else if (errorMsg.includes('Invalid')) {
-          setMessage('Təsdiqləmə linki etibarsızdır və ya müddəti bitib. Zəhmət olmasa yeni abunə sorğusu göndərin.');
+          setMessage(t('newsletter.linkInvalid'));
         } else {
           setMessage(errorMsg);
         }
@@ -42,7 +44,7 @@ export default function NewsletterVerifyPage() {
     };
 
     verify();
-  }, [token, router]);
+  }, [token, router, t]);
 
   return (
     <div className="min-h-screen bg-warm flex items-center justify-center px-4">
@@ -62,9 +64,9 @@ export default function NewsletterVerifyPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Təsdiqləndi!</h1>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('newsletter.verified')}</h1>
             <p className="text-gray-600 mb-4">{message}</p>
-            <p className="text-sm text-gray-500">Səhifə 3 saniyə ərzində yönləndiriləcək...</p>
+            <p className="text-sm text-gray-500">{t('newsletter.redirecting')}</p>
           </>
         )}
 
@@ -75,10 +77,10 @@ export default function NewsletterVerifyPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Xəta</h1>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('common.error')}</h1>
             <p className="text-gray-600 mb-4">{message}</p>
             <Button variant="primary" size="md" onClick={() => router.push('/')}>
-              Ana səhifəyə qayıt
+              {t('common.goHome')}
             </Button>
           </>
         )}

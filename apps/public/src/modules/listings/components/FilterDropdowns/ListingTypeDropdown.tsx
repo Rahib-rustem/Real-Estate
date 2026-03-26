@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { FilterState } from '../../types';
 import { Button } from '@/design-system';
 import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
@@ -30,6 +31,7 @@ export const ListingTypeDropdown = ({
   setShowPrice,
   updateUrl,
 }: ListingTypeDropdownProps) => {
+  const { t } = useI18n();
   return (
     <div className="relative z-[120]">
       <Button
@@ -48,7 +50,7 @@ export const ListingTypeDropdown = ({
           </span>
         }
       >
-        <span className="truncate">{filter.listingType === 'sale' ? 'Alış' : 'Kirayə'}</span>
+        <span className="truncate">{filter.listingType === 'sale' ? t('nav.sale') : t('nav.rent')}</span>
       </Button>
       {showListingType && (
         <>
@@ -69,7 +71,7 @@ export const ListingTypeDropdown = ({
                 updateUrl(newFilter, 'sale');
               }}
             >
-              Alış
+              {t('nav.sale')}
             </Button>
             <Button
               type="button"
@@ -83,7 +85,7 @@ export const ListingTypeDropdown = ({
                 updateUrl(newFilter, 'rent');
               }}
             >
-              Kirayə
+              {t('nav.rent')}
             </Button>
           </div>
         </>

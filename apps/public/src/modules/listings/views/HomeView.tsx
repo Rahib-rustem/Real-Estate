@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { PropertyCategory } from "@/lib/apartments-shared";
 import { getDistrictsByCity, getTownshipsByCity } from "@/shared/libs/api";
 import { useUrlSync, useLocations } from "../hooks";
+import { useI18n } from "@/shared/contexts/I18nContext";
 import {
   useHomeFilters,
   useHomeUI,
@@ -37,6 +38,7 @@ const FilteredRegularSection = lazy(() =>
 const MapSearchView = lazy(() => import("../components/map/MapSearchView"));
 
 export default function HomeView() {
+  const { t } = useI18n();
   const pathname = usePathname();
 
   // Refs for effects
@@ -201,7 +203,7 @@ export default function HomeView() {
           <Suspense
             fallback={
               <div className="flex h-[calc(100vh-120px)] items-center justify-center bg-gray-100">
-                <div className="text-sm text-gray-400">Xəritə yüklənir...</div>
+                <div className="text-sm text-gray-400">{t("map.loading")}</div>
               </div>
             }
           >

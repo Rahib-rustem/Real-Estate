@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { ListingType } from '@/lib/apartments-shared';
 import { useCreateListing, useLocationData } from '../hooks/create';
 import { Button } from '@/design-system';
@@ -21,6 +22,7 @@ import { OtpModal } from '../components/create';
 import type { Step } from '../types';
 
 export default function CreateListingView() {
+  const { t } = useI18n();
   const router = useRouter();
   const {
     currentStep,
@@ -165,17 +167,17 @@ export default function CreateListingView() {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
-                Geri
+                {t('common.back')}
               </Button>
             )}
 
-            <h2 className="text-3xl font-bold text-gray-900 mb-2">Yeni elan</h2>
-            <p className="text-gray-600 mb-8">Bütün məlumatları doldurun və elanınızı yerləşdirin</p>
+            <h2 className="text-3xl font-bold text-gray-900 mb-2">{t('listings.newListing')}</h2>
+            <p className="text-gray-600 mb-8">{t('listings.createDescription')}</p>
 
             {/* Listing Type Display */}
             <div className="mb-8">
               <label className="block text-sm font-semibold text-gray-700 mb-3">
-                Elan növü <span className="text-red-500">*</span>
+                {t('listings.listingType')} <span className="text-red-500">*</span>
               </label>
               <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
                 <Button
@@ -189,7 +191,7 @@ export default function CreateListingView() {
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Satıram
+                  {t('listings.selling')}
                 </Button>
                 <Button
                   type="button"
@@ -202,7 +204,7 @@ export default function CreateListingView() {
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Kirayə verirəm
+                  {t('listings.renting')}
                 </Button>
               </div>
             </div>
@@ -327,7 +329,7 @@ export default function CreateListingView() {
                   className="px-8 py-3"
                   size="lg"
                 >
-                  Ləğv et
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   type="submit"
@@ -337,7 +339,7 @@ export default function CreateListingView() {
                   className="flex-1 px-8 py-3"
                   size="lg"
                 >
-                  {loading ? 'Yüklənir...' : 'Davam etmək'}
+                  {loading ? t('common.loading') : t('listings.continue')}
                 </Button>
               </div>
             </div>

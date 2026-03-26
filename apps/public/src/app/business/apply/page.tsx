@@ -7,6 +7,7 @@ import { Button, Input, Select, Card, Alert, type SelectOption } from '@/design-
 import { useToast } from '@/shared/contexts/ToastContext';
 import { getApiErrorMessage } from '@apartments/shared';
 import { submitBusinessApplication } from '@/shared/libs/api';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 // SVG Icons
 const BuildingIcon = () => (
@@ -27,15 +28,15 @@ const CheckIcon = () => (
   </svg>
 );
 
-const SERVICE_TYPE_OPTIONS: SelectOption[] = [
-  { value: 'agency', label: 'Agentlik' },
-  { value: 'residential_complex', label: 'Yaşayış Kompleksi' },
-  { value: 'individual_agent', label: 'Fərdi agent (Vasitəçi)' },
-];
-
 export default function BusinessApplyPage() {
+  const { t } = useI18n();
   const router = useRouter();
   const { showToast } = useToast();
+  const SERVICE_TYPE_OPTIONS: SelectOption[] = [
+    { value: 'agency', label: t('business.agency') },
+    { value: 'residential_complex', label: t('business.residentialComplex') },
+    { value: 'individual_agent', label: t('business.individualAgent') },
+  ];
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState<{
@@ -58,37 +59,37 @@ export default function BusinessApplyPage() {
 
     // Validation
     if (!formData.name.trim()) {
-      setError('Ad və soyad daxil edilməlidir');
+      setError(t('business.nameRequired'));
       return;
     }
     if (!formData.mobileNumber.trim()) {
-      setError('Mobil nömrə daxil edilməlidir');
+      setError(t('business.mobileRequired'));
       return;
     }
     if (!formData.email.trim()) {
-      setError('E-poçt ünvanı daxil edilməlidir');
+      setError(t('business.emailRequired'));
       return;
     }
     if (!formData.serviceType) {
-      setError('Xidmət növü seçilməlidir');
+      setError(t('business.serviceTypeRequired'));
       return;
     }
     if (formData.serviceType !== 'individual_agent' && !formData.companyName.trim()) {
-      setError('Şirkət adı daxil edilməlidir');
+      setError(t('business.companyNameRequired'));
       return;
     }
 
     // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(formData.email)) {
-      setError('Düzgün e-poçt ünvanı daxil edin');
+      setError(t('business.validEmail'));
       return;
     }
 
     // Mobile number validation (should be digits)
     const mobileRegex = /^[0-9+\-\s()]+$/;
     if (!mobileRegex.test(formData.mobileNumber)) {
-      setError('Düzgün mobil nömrə daxil edin');
+      setError(t('business.validMobile'));
       return;
     }
 
@@ -102,7 +103,7 @@ export default function BusinessApplyPage() {
         companyName: formData.serviceType === 'individual_agent' ? undefined : formData.companyName,
       });
       
-      showToast('Müraciətiniz uğurla göndərildi! Tezliklə sizinlə əlaqə saxlayacağıq.', 'success');
+      showToast(t('business.submitSuccess'), 'success');
       
       // Reset form
       setFormData({
@@ -118,7 +119,7 @@ export default function BusinessApplyPage() {
         router.push('/cabinet?tab=biznes');
       }, 2000);
     } catch (err: any) {
-      const msg = getApiErrorMessage(err, 'Müraciət göndərilərkən xəta baş verdi');
+      const msg = getApiErrorMessage(err, t('business.submitError'));
       setError(msg);
       showToast(msg, 'error');
     } finally {
@@ -132,22 +133,21 @@ export default function BusinessApplyPage() {
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-gray-900 mb-4">
-            Biznes üçün müraciət
+            {t('business.applyTitle')}
           </h1>
           <p className="text-xl text-gray-600">
-            Agentlik və ya Yaşayış Kompleksi səhifəsi yaratmaq üçün müraciət edin
+            {t('business.applySubtitle')}
           </p>
         </div>
 
         {/* Info Section */}
         <Card className="p-6 mb-8">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">
-            Biznes səhifəsi nədir?
+            {t('business.whatIsTitle')}
           </h2>
           <div className="space-y-4 text-gray-700">
             <p>
-              Biznes səhifəsi - bu, kommersiya fəaliyyəti ilə məşğul olan istifadəçilər üçün özəl olaraq hazırlanmış səhifədir. 
-              Siz Agentlik və ya Yaşayış Kompleksi səhifəsi yarada bilərsiniz.
+              {t('business.whatIsDescription')}
             </p>
             
             <div className="grid md:grid-cols-2 gap-6 mt-6">
@@ -157,25 +157,25 @@ export default function BusinessApplyPage() {
                     <BuildingIcon />
                   </div>
                   <h3 className="text-lg font-semibold text-gray-900">
-                    Yaşayış Kompleksi
+                    {t('business.residentialComplex')}
                   </h3>
                 </div>
                 <ul className="space-y-2 text-sm">
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>Brendləşdirilmiş səhifə</span>
+                    <span>{t('business.brandedPage')}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>&ldquo;Kompleks&rdquo; nişanı elanlarda</span>
+                    <span>{t('business.complexTag')}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>Axtarış nəticələrində xüsusi sətir</span>
+                    <span>{t('business.specialSearchRow')}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>Paketlər və xidmətlər</span>
+                    <span>{t('business.packagesAndServices')}</span>
                   </li>
                 </ul>
               </div>
@@ -186,25 +186,25 @@ export default function BusinessApplyPage() {
                     <BriefcaseIcon />
                   </div>
                   <h3 className="text-lg font-semibold text-gray-900">
-                    Agentlik
+                    {t('business.agency')}
                   </h3>
                 </div>
                 <ul className="space-y-2 text-sm">
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>Brendləşdirilmiş səhifə</span>
+                    <span>{t('business.brandedPage')}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>&ldquo;Agentlik&rdquo; nişanı elanlarda</span>
+                    <span>{t('business.agencyTag')}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>Elan balansı və kvotası</span>
+                    <span>{t('business.listingBalanceQuota')}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckIcon />
-                    <span>Paketlər və xidmətlər</span>
+                    <span>{t('business.packagesAndServices')}</span>
                   </li>
                 </ul>
               </div>
@@ -212,8 +212,7 @@ export default function BusinessApplyPage() {
 
             <div className="mt-6 p-4 bg-yellow-50 border-l-4 border-yellow-400 rounded">
               <p className="text-sm text-gray-700">
-                <strong>Qeyd:</strong> Müraciətiniz göndərildikdən sonra satış şöbəsi sizinlə əlaqə saxlayacaq və 
-                səhifənizin yaradılması prosesini başladacaq. Təxmini müddət: 1-3 iş günü.
+                <strong>{t('business.note')}</strong> {t('business.noteText')}
               </p>
             </div>
           </div>
@@ -222,7 +221,7 @@ export default function BusinessApplyPage() {
         {/* Application Form */}
         <Card className="p-6">
           <h2 className="text-2xl font-bold text-gray-900 mb-6">
-            Müraciət forması
+            {t('business.applicationForm')}
           </h2>
 
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -232,13 +231,13 @@ export default function BusinessApplyPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Ad və soyad <span className="text-red-500">*</span>
+                {t('business.nameLabel')} <span className="text-red-500">*</span>
               </label>
               <Input
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Ad və soyadınızı daxil edin"
+                placeholder={t('business.namePlaceholder')}
                 required
                 className="w-full"
               />
@@ -246,13 +245,13 @@ export default function BusinessApplyPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Mobil nömrə <span className="text-red-500">*</span>
+                {t('business.mobileLabel')} <span className="text-red-500">*</span>
               </label>
               <Input
                 type="tel"
                 value={formData.mobileNumber}
                 onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
-                placeholder="+994 XX XXX XX XX"
+                placeholder={t('business.mobilePlaceholder')}
                 required
                 className="w-full"
               />
@@ -260,13 +259,13 @@ export default function BusinessApplyPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                E-poçt ünvanı <span className="text-red-500">*</span>
+                {t('business.emailLabel')} <span className="text-red-500">*</span>
               </label>
               <Input
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="misal@email.com"
+                placeholder={t('business.emailPlaceholder')}
                 required
                 className="w-full"
               />
@@ -274,7 +273,7 @@ export default function BusinessApplyPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Xidmət növü <span className="text-red-500">*</span>
+                {t('business.serviceTypeLabel')} <span className="text-red-500">*</span>
               </label>
               <Select
                 value={formData.serviceType}
@@ -286,7 +285,7 @@ export default function BusinessApplyPage() {
                   })
                 }
                 options={SERVICE_TYPE_OPTIONS}
-                placeholder="Xidmət növünü seçin"
+                placeholder={t('business.serviceTypePlaceholder')}
                 required
                 className="w-full"
               />
@@ -295,13 +294,13 @@ export default function BusinessApplyPage() {
             {formData.serviceType !== 'individual_agent' && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Şirkət adı <span className="text-red-500">*</span>
+                  {t('business.companyNameLabel')} <span className="text-red-500">*</span>
                 </label>
                 <Input
                   type="text"
                   value={formData.companyName}
                   onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
-                  placeholder="Şirkətinizin adını daxil edin"
+                  placeholder={t('business.companyNamePlaceholder')}
                   required
                   className="w-full"
                 />
@@ -315,7 +314,7 @@ export default function BusinessApplyPage() {
                 disabled={loading}
                 className="flex-1"
               >
-                {loading ? 'Göndərilir...' : 'Müraciət göndər'}
+                {loading ? t('business.sending') : t('business.submitButton')}
               </Button>
               <Button
                 type="button"
@@ -323,13 +322,13 @@ export default function BusinessApplyPage() {
                 onClick={() => router.back()}
                 disabled={loading}
               >
-                Geri
+                {t('business.back')}
               </Button>
             </div>
 
             <p className="text-xs text-gray-500 text-center">
-              Müraciət göndərməklə siz <Link href="/terms" className="text-blue-600 hover:underline">İstifadəçi razılaşması</Link> və{' '}
-              <Link href="/privacy" className="text-blue-600 hover:underline">Məxfilik siyasəti</Link> ilə razılaşırsınız.
+              {t('business.termsNote')} <Link href="/terms" className="text-blue-600 hover:underline">{t('business.termsLink')}</Link> {t('business.and')}{' '}
+              <Link href="/privacy" className="text-blue-600 hover:underline">{t('business.privacyLink')}</Link> {t('business.termsSuffix')}
             </p>
           </form>
         </Card>

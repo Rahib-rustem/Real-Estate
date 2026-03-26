@@ -3,6 +3,7 @@ import type { CreateListingFormData, RentalType } from '../../../types';
 import { Button, Input, TextArea, Checkbox } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
 import { cn } from '@/design-system/utils';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface PriceSectionProps {
   listingType: ListingType;
@@ -25,6 +26,7 @@ export function PriceSection({
   fieldErrors = {},
   setFieldErrors,
 }: PriceSectionProps) {
+  const { t } = useI18n();
   const clearFieldError = (field: string) => {
     if (setFieldErrors) {
       setFieldErrors((prev) => {
@@ -39,19 +41,19 @@ export function PriceSection({
 
   return (
     <div>
-      <h3 className="text-lg font-bold text-gray-900 mb-6">Qiymət və məlumat *</h3>
+      <h3 className="text-lg font-bold text-gray-900 mb-6">{t('listings.priceAndInfo')} *</h3>
       <Stack gap={6}>
         {/* Additional Information */}
         <TextArea
-          label="Əlavə məlumat"
+          label={t('listings.additionalInfo')}
           rows={6}
           maxLength={3000}
           value={formData.additionalInfo || ''}
           onChange={(e) =>
             setFormData((prev) => ({ ...prev, additionalInfo: e.target.value }))
           }
-          placeholder="Daşınmaz əmlak barədə ətraflı məlumatı qeyd edin. Telefon nömrənizi, e-mail və şirkət şərtlərini qeyd etməyin."
-          helperText={`${characterCount} simvol qalıb`}
+          placeholder={t('listings.additionalInfoPlaceholder')}
+          helperText={t('listings.charsRemaining').replace('{{count}}', String(characterCount))}
         />
 
         {/* Price Section */}
@@ -60,7 +62,7 @@ export function PriceSection({
           {listingType === ListingType.RENT && (
             <div data-field-error="rentalType" className="mb-4">
               <label className="block text-sm font-semibold text-gray-700 mb-3">
-                Kirayə müddəti <span className="text-error-500">*</span>
+                {t('listings.rentalPeriod')} <span className="text-error-500">*</span>
               </label>
               <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
                 <Button
@@ -78,7 +80,7 @@ export function PriceSection({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Uzunmüddətli
+                  {t('listings.longTerm')}
                 </Button>
                 <Button
                   type="button"
@@ -95,7 +97,7 @@ export function PriceSection({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Günlük
+                  {t('listings.daily')}
                 </Button>
               </div>
               {fieldErrors.rentalType && (
@@ -110,7 +112,7 @@ export function PriceSection({
               type="number"
               min={0}
               step={0.01}
-              label="Qiymət"
+              label={t('common.price')}
               required
               value={formData.price?.toString() || ''}
               onChange={(e) => {
@@ -130,14 +132,14 @@ export function PriceSection({
           {listingType === ListingType.SALE && (
             <div className="mt-6 flex flex-wrap gap-6">
               <Checkbox
-                label="Çıxarış var"
+                label={t('listings.hasTitleDeed')}
                 checked={formData.hasTitleDeed || false}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, hasTitleDeed: e.target.checked }))
                 }
               />
               <Checkbox
-                label="İpoteka var"
+                label={t('listings.hasMortgage')}
                 checked={formData.hasMortgage || false}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, hasMortgage: e.target.checked }))

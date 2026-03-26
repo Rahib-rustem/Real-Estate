@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { getApiErrorMessage } from '@apartments/shared';
 import { Alert, Button, Input } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface ProfileTabViewProps {
   user: any;
 }
 
 export function ProfileTabView({ user }: ProfileTabViewProps) {
+  const { t } = useI18n();
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export function ProfileTabView({ user }: ProfileTabViewProps) {
         setIsEditing(false);
       }
     } catch (err: any) {
-      setError(getApiErrorMessage(err, 'Profil yenilənərkən xəta baş verdi'));
+      setError(getApiErrorMessage(err, t('cabinet.profileUpdateError')));
     } finally {
       setLoading(false);
     }
@@ -68,13 +70,13 @@ export function ProfileTabView({ user }: ProfileTabViewProps) {
   return (
     <div className="bg-white rounded-lg shadow-sm p-6">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-bold text-gray-900">Şəxsi məlumatlar</h2>
+        <h2 className="text-xl font-bold text-gray-900">{t('cabinet.personalInfo')}</h2>
         {!isEditing && (
           <Button
             variant="primary"
             onClick={() => setIsEditing(true)}
           >
-            Düzəliş et
+            {t('cabinet.edit')}
           </Button>
         )}
       </div>
@@ -82,28 +84,28 @@ export function ProfileTabView({ user }: ProfileTabViewProps) {
       {!isEditing ? (
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Adınız:</label>
-            <p className="text-gray-900">{formData.firstName || 'Yoxdur'}</p>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('cabinet.yourName')}:</label>
+            <p className="text-gray-900">{formData.firstName || t('cabinet.notAvailable')}</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">E-poçt ünvanı:</label>
-            <p className="text-gray-900">{formData.email || 'Yoxdur'}</p>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.email')}:</label>
+            <p className="text-gray-900">{formData.email || t('cabinet.notAvailable')}</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Telefon 1:</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.phone')}:</label>
             <p className="text-gray-900">{formData.phone}</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Şifrə:</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('auth.password')}:</label>
             <p className="text-gray-900">**************</p>
           </div>
         </div>
       ) : (
         <form onSubmit={handleSave} className="space-y-6">
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Profilə düzəliş et</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('cabinet.editProfile')}</h3>
             <p className="text-sm text-gray-600 mb-6">
-              Düzəliş etmək istədiyiniz xanaları doldurun. Dəyişmək istəmədiyiniz xanaları boş saxlayın.
+              {t('cabinet.editProfileHint')}
             </p>
 
             {error && (
@@ -114,35 +116,35 @@ export function ProfileTabView({ user }: ProfileTabViewProps) {
 
             {success && (
               <Alert variant="success" className="mb-4">
-                Profil uğurla yeniləndi!
+                {t('cabinet.profileUpdateSuccess')}
               </Alert>
             )}
 
             <Stack gap={4}>
               <Input
-                label="Adınız"
+                label={t('cabinet.yourName')}
                 type="text"
                 value={formData.firstName}
                 onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                placeholder="Adınız"
+                placeholder={t('cabinet.profileNamePlaceholder')}
               />
 
               <Input
-                label="E-poçt ünvanı"
+                label={t('common.email')}
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="E-poçt ünvanı"
+                placeholder={t('common.emailPlaceholder')}
               />
 
               <Input
-                label="Telefon nömrəsi"
+                label={t('common.phone')}
                 type="tel"
                 value={formData.phone}
                 readOnly
                 disabled
-                placeholder="Telefon nömrəsi"
-                helperText="Telefon nömrəsi dəyişdirilə bilməz"
+                placeholder={t('common.phone')}
+                helperText={t('cabinet.phoneCannotChange')}
               />
 
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -151,10 +153,9 @@ export function ProfileTabView({ user }: ProfileTabViewProps) {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   <div>
-                    <p className="text-sm font-medium text-blue-800">Təhlükəsiz giriş</p>
+                    <p className="text-sm font-medium text-blue-800">{t('cabinet.secureLogin')}</p>
                     <p className="text-sm text-blue-700 mt-1">
-                      Hesabınıza giriş üçün telefon nömrənizə göndərilən OTP kod istifadə olunur.
-                      Şifrə tələb olunmur - bu daha təhlükəsiz və rahat üsuldur.
+                      {t('cabinet.secureLoginHint')}
                     </p>
                   </div>
                 </div>
@@ -176,7 +177,7 @@ export function ProfileTabView({ user }: ProfileTabViewProps) {
                   });
                 }}
               >
-                Ləğv et
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
@@ -184,7 +185,7 @@ export function ProfileTabView({ user }: ProfileTabViewProps) {
                 disabled={loading}
                 isLoading={loading}
               >
-                {loading ? 'Gözləyin...' : 'Dəyiş'}
+                {loading ? t('cabinet.wait') : t('cabinet.save')}
               </Button>
             </div>
           </div>

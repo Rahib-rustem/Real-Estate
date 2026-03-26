@@ -30,21 +30,20 @@ const formatPrice = (price: number): string => {
     .replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + '₼';
 };
 
-// Helper function to get property category name in Azerbaijani
-const getCategoryName = (category?: PropertyCategory, commercialType?: string): string => {
+// Helper to get property category translation key
+const getCategoryKey = (category?: PropertyCategory, commercialType?: string): string => {
   if (category === PropertyCategory.COMMERCIAL) {
-    if (commercialType === 'garage') return 'Qaraj';
-    if (commercialType === 'object') return 'Obyekt';
-    return 'Ofis';
+    if (commercialType === 'garage') return 'filter.garage';
+    if (commercialType === 'object') return 'filter.object';
+    return 'filter.office';
   }
-
-  const categoryNames: Record<string, string> = {
-    [PropertyCategory.APARTMENTS]: 'Mənzil',
-    [PropertyCategory.HOUSES]: 'Həyət evi/Bağ evi',
-    [PropertyCategory.NEW_CONSTRUCTION]: 'Yeni tikili',
-    [PropertyCategory.LAND]: 'Torpaq',
+  const keys: Record<string, string> = {
+    [PropertyCategory.APARTMENTS]: 'filter.apartment',
+    [PropertyCategory.HOUSES]: 'filter.houseGarden',
+    [PropertyCategory.NEW_CONSTRUCTION]: 'filter.newConstruction',
+    [PropertyCategory.LAND]: 'filter.land',
   };
-  return categoryNames[category || ''] || 'Mənzil';
+  return keys[category || ''] || 'filter.apartment';
 };
 
 // Helper function to format date (converts to local timezone)
@@ -173,16 +172,14 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   const listingTypeText = currentListing.listingType === ListingType.SALE ? 'Satış' : 'Kirayə';
   
   // Build breadcrumb category text
+  const roomsPart = propertyDetails.roomCount ? t('filter.roomsWithCount').replace('{{count}}', String(propertyDetails.roomCount)) : '';
   const categoryText = currentListing.propertyCategory === PropertyCategory.HOUSES
-    ? `${propertyDetails.roomCount || ''} otaqlı həyət evi/bağ evi`.trim()
+    ? `${roomsPart} ${t('filter.houseGarden')}`.trim()
     : currentListing.propertyCategory === PropertyCategory.NEW_CONSTRUCTION
-    ? `${propertyDetails.roomCount || ''} otaqlı yeni tikili`.trim()
+    ? `${roomsPart} ${t('filter.newConstruction')}`.trim()
     : currentListing.propertyCategory === PropertyCategory.APARTMENTS
-    ? `${propertyDetails.roomCount || ''} otaqlı köhnə tikili`.trim()
-    : `${propertyDetails.roomCount || ''} otaqlı ${getCategoryName(
-        currentListing.propertyCategory,
-        (propertyDetails as any).commercialType,
-      )}`.trim();
+    ? `${roomsPart} ${t('filter.oldConstruction')}`.trim()
+    : `${roomsPart} ${t(getCategoryKey(currentListing.propertyCategory, (propertyDetails as any).commercialType))}`.trim();
 
   // Build title (safe: address may be null for removed/invalid listings)
   const titleText = currentListing.listingType === ListingType.SALE ? 'Satılır' : 'Kirayə verilir';
@@ -317,7 +314,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                   <tr>
                     <td className="px-6 py-4 text-sm font-medium text-gray-900 w-1/3">{t('listingDetail.category')}</td>
                     <td className="px-6 py-4 text-sm text-gray-700">
-                      {getCategoryName(currentListing.propertyCategory, (propertyDetails as any).commercialType)}
+                      {t(getCategoryKey(currentListing.propertyCategory, (propertyDetails as any).commercialType))}
                     </td>
                   </tr>
                   {currentListing.propertyCategory === PropertyCategory.HOUSES && propertyDetails.landAreaSot && (

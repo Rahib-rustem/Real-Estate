@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { FilterState } from '../../types';
 import { Button } from '@/design-system';
 import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
@@ -26,6 +27,7 @@ export const RoomsDropdown = ({
   setShowPrice,
   updateUrl,
 }: RoomsDropdownProps) => {
+  const { t } = useI18n();
   // Local state for room selections to allow multiple clicks before applying
   const [localRooms, setLocalRooms] = useState<(number | '5+')[]>(filter.rooms || []);
 
@@ -73,7 +75,7 @@ export const RoomsDropdown = ({
           </span>
         }
       >
-        <span className="truncate">Otaq sayı</span>
+        <span className="truncate">{t('filter.roomsCount')}</span>
       </Button>
       {showRooms && (
         <>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { PropertyCategory } from '@/lib/apartments-shared';
 import { FilterState } from '../types';
 import { ROOM_OPTIONS } from '../constants';
@@ -55,6 +56,7 @@ export const AdvancedFilters = ({
   loadListings,
   loading = false,
 }: AdvancedFiltersProps) => {
+  const { t } = useI18n();
   const [modalCount, setModalCount] = useState(totalCount);
   const countFetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isFetchingCountRef = useRef(false);
@@ -123,7 +125,7 @@ export const AdvancedFilters = ({
       >
         {/* Header - Fixed */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
-          <h2 className="text-xl font-bold text-primary-900">Ətraflı axtarış</h2>
+          <h2 className="text-xl font-bold text-primary-900">{t('filter.advancedSearch')}</h2>
           <Button
             type="button"
             variant="ghost"
@@ -257,7 +259,7 @@ export const AdvancedFilters = ({
                     
                     // If no locations selected, show default text
                     if (locationNames.length === 0) {
-                      return <span className="text-gray-400 truncate min-w-0">Rayon, metro, nişangah</span>;
+                      return <span className="text-gray-400 truncate min-w-0">{t('filter.districtPlaceholder')}</span>;
                     }
                     
                     // Show selected locations (districts, townships, metro, landmarks)
@@ -269,7 +271,7 @@ export const AdvancedFilters = ({
                   
                   // If no city selected, show "İstənilən şəhər" on right
                   if (cityNames.length === 0) {
-                    return <span className="text-gray-400 ml-auto shrink-0 truncate max-w-[100px]">İstənilən şəhər</span>;
+                    return <span className="text-gray-400 ml-auto shrink-0 truncate max-w-[100px]">{t('filter.anyCity')}</span>;
                   }
                   
                   // Show selected city name on right (not clickable - entire div is clickable)
@@ -288,7 +290,7 @@ export const AdvancedFilters = ({
                   if (nonBakuCities.length > 0) {
                     return <span className="text-gray-700 ml-auto shrink-0 truncate max-w-[120px]">{nonBakuCities.join(', ')}</span>;
                   }
-                  return <span className="text-gray-400 ml-auto shrink-0 truncate max-w-[100px]">İstənilən şəhər</span>;
+                  return <span className="text-gray-400 ml-auto shrink-0 truncate max-w-[100px]">{t('filter.anyCity')}</span>;
                 })()}
               </div>
             </div>
@@ -296,7 +298,7 @@ export const AdvancedFilters = ({
 
           {/* Alqı-satqı növü */}
           <div>
-            <label className="block text-sm font-semibold text-primary-800 mb-2">Alqı-satqı növü</label>
+            <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.operationType')}</label>
             <div className="flex gap-2">
               <Button
                 type="button"
@@ -309,7 +311,7 @@ export const AdvancedFilters = ({
                   filter.listingType === 'sale' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                 }`}
               >
-                Alış
+                {t('nav.sale')}
               </Button>
               <Button
                 type="button"
@@ -322,29 +324,29 @@ export const AdvancedFilters = ({
                   filter.listingType === 'rent' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                 }`}
               >
-                Kirayə
+                {t('nav.rent')}
               </Button>
             </div>
           </div>
 
           {/* Əmlakın növü - bina.az style: Yeni tikili and Köhnə tikili are separate categories */}
           <div>
-            <label className="block text-sm font-semibold text-primary-800 mb-2">Əmlakın növü</label>
+            <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.propertyType')}</label>
             <div className="flex flex-wrap gap-2">
               {[
-                { label: 'Yeni tikili', value: PropertyCategory.NEW_CONSTRUCTION, commercialType: null },
-                { label: 'Köhnə tikili', value: PropertyCategory.APARTMENTS, commercialType: null },
-                { label: 'Həyət evi/Bağ evi', value: PropertyCategory.HOUSES, commercialType: null },
-                { label: 'Ofis', value: PropertyCategory.COMMERCIAL, commercialType: 'office' as const },
-                { label: 'Qaraj', value: PropertyCategory.COMMERCIAL, commercialType: 'garage' as const },
-                { label: 'Torpaq', value: PropertyCategory.LAND, commercialType: null },
-                { label: 'Obyekt', value: PropertyCategory.COMMERCIAL, commercialType: 'object' as const },
+                { tKey: 'filter.newConstruction', value: PropertyCategory.NEW_CONSTRUCTION, commercialType: null },
+                { tKey: 'filter.oldConstruction', value: PropertyCategory.APARTMENTS, commercialType: null },
+                { tKey: 'filter.houseGarden', value: PropertyCategory.HOUSES, commercialType: null },
+                { tKey: 'filter.office', value: PropertyCategory.COMMERCIAL, commercialType: 'office' as const },
+                { tKey: 'filter.garage', value: PropertyCategory.COMMERCIAL, commercialType: 'garage' as const },
+                { tKey: 'filter.land', value: PropertyCategory.LAND, commercialType: null },
+                { tKey: 'filter.object', value: PropertyCategory.COMMERCIAL, commercialType: 'object' as const },
               ].map((item) => {
                 const isSelected = filter.propertyCategory === item.value && 
                   (item.commercialType === null ? filter.commercialType === null : filter.commercialType === item.commercialType);
                 return (
                   <Button
-                    key={item.label}
+                    key={item.tKey}
                     type="button"
                     variant="outline"
                     onClick={() => setFilter((p) => ({ 
@@ -358,7 +360,7 @@ export const AdvancedFilters = ({
                       isSelected ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                     }`}
                   >
-                    {item.label}
+                    {t(item.tKey)}
                   </Button>
                 );
               })}
@@ -368,7 +370,7 @@ export const AdvancedFilters = ({
           {/* Ofis növü - Only for Ofis */}
           {filter.commercialType === 'office' && (
             <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Tikilinin növü</label>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.buildingType')}</label>
               <div className="flex gap-2">
                 <Button
                   type="button"
@@ -378,7 +380,7 @@ export const AdvancedFilters = ({
                     filter.officeType === 'business_center' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
-                  Biznes mərkəzi
+                  {t('filter.businessCenter')}
                 </Button>
                 <Button
                   type="button"
@@ -388,7 +390,7 @@ export const AdvancedFilters = ({
                     filter.officeType === 'house_apartment' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
-                  Ev / Mənzil
+                  {t('filter.houseApartment')}
                 </Button>
                 <Button
                   type="button"
@@ -398,7 +400,7 @@ export const AdvancedFilters = ({
                     filter.officeType === 'villa' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
-                  Villa
+                  {t('filter.villa')}
                 </Button>
               </div>
             </div>
@@ -406,18 +408,18 @@ export const AdvancedFilters = ({
 
           {/* Qiymət */}
           <div>
-            <label className="block text-sm font-semibold text-primary-800 mb-2">Qiymət, ₼</label>
+            <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.priceLabel')}</label>
             <div className="flex gap-2">
               <Input
                 type="number"
-                placeholder="min."
+                placeholder={t('filter.min')}
                 value={filter.minPrice?.toString() || ''}
                 onChange={(e) => setFilter((p) => ({ ...p, minPrice: e.target.value ? Number(e.target.value) : undefined }))}
                 containerClassName="flex-1"
               />
               <Input
                 type="number"
-                placeholder="maks."
+                placeholder={t('filter.max')}
                 value={filter.maxPrice?.toString() || ''}
                 onChange={(e) => setFilter((p) => ({ ...p, maxPrice: e.target.value ? Number(e.target.value) : undefined }))}
                 containerClassName="flex-1"
@@ -437,7 +439,7 @@ export const AdvancedFilters = ({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Çıxarış var
+                  {t('listingDetail.hasTitleDeed')}
                 </Button>
                 <Button
                   type="button"
@@ -450,7 +452,7 @@ export const AdvancedFilters = ({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  İpoteka var
+                  {t('listingDetail.hasMortgage')}
                 </Button>
               </div>
             )}
@@ -459,7 +461,7 @@ export const AdvancedFilters = ({
           {/* Otaq sayı - Not for Qaraj, Torpaq, and Obyekt */}
           {filter.commercialType !== 'garage' && filter.propertyCategory !== PropertyCategory.LAND && filter.commercialType !== 'object' && (
             <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Otaq sayı</label>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.roomsCount')}</label>
               <div className="flex gap-2">
                 {ROOM_OPTIONS.map((r) => {
                   const isSelected = filter.rooms?.includes(r) || false;
@@ -511,7 +513,7 @@ export const AdvancedFilters = ({
           {/* Təmir - Not for Qaraj and Torpaq */}
           {filter.commercialType !== 'garage' && filter.propertyCategory !== PropertyCategory.LAND && (
             <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Təmir</label>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.renovation')}</label>
               <div className="flex gap-2">
                 <Button
                   type="button"
@@ -521,7 +523,7 @@ export const AdvancedFilters = ({
                     filter.renovation === 'any' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
-                  Fərqi yoxdur
+                  {t('filter.noPreference')}
                 </Button>
                 <Button
                   type="button"
@@ -531,7 +533,7 @@ export const AdvancedFilters = ({
                     filter.renovation === 'renovated' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
-                  Təmirli
+                  {t('filter.renovated')}
                 </Button>
                 <Button
                   type="button"
@@ -541,7 +543,7 @@ export const AdvancedFilters = ({
                     filter.renovation === 'not_renovated' ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
-                  Təmirsiz
+                  {t('filter.notRenovated')}
                 </Button>
               </div>
             </div>
@@ -550,7 +552,7 @@ export const AdvancedFilters = ({
           {/* Kirayə növü - Only for rent */}
           {filter.listingType === 'rent' && (
             <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Kirayə növü</label>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.rentalType')}</label>
               <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
                 <Button
                   type="button"
@@ -563,7 +565,7 @@ export const AdvancedFilters = ({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Günlük
+                  {t('filter.daily')}
                 </Button>
                 <Button
                   type="button"
@@ -576,7 +578,7 @@ export const AdvancedFilters = ({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Uzunmüddətli
+                  {t('filter.longTerm')}
                 </Button>
               </div>
             </div>
@@ -585,18 +587,18 @@ export const AdvancedFilters = ({
           {/* Sahə (m²) - Not for Torpaq */}
           {filter.propertyCategory !== PropertyCategory.LAND && (
             <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Sahə (m²)</label>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.areaM2')}</label>
               <div className="flex gap-2">
                 <Input
                   type="number"
-                  placeholder="min."
+                  placeholder={t('filter.min')}
                   value={filter.minArea?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, minArea: e.target.value ? Number(e.target.value) : undefined }))}
                   containerClassName="flex-1"
                 />
                 <Input
                   type="number"
-                  placeholder="maks."
+                  placeholder={t('filter.max')}
                   value={filter.maxArea?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, maxArea: e.target.value ? Number(e.target.value) : undefined }))}
                   containerClassName="flex-1"
@@ -608,18 +610,18 @@ export const AdvancedFilters = ({
           {/* Sahə (sot) - Only for Torpaq */}
           {filter.propertyCategory === PropertyCategory.LAND && (
             <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Sahə (sot)</label>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.areaSot')}</label>
               <div className="flex gap-2">
                 <Input
                   type="number"
-                  placeholder="min."
+                  placeholder={t('filter.min')}
                   value={filter.minLandAreaSot?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, minLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
                   containerClassName="flex-1"
                 />
                 <Input
                   type="number"
-                  placeholder="maks."
+                  placeholder={t('filter.max')}
                   value={filter.maxLandAreaSot?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, maxLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
                   containerClassName="flex-1"
@@ -631,18 +633,18 @@ export const AdvancedFilters = ({
           {/* Torpağın sahəsi (sot) - Only for Həyət evi/Bağ evi */}
           {filter.propertyCategory === PropertyCategory.HOUSES && (
             <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Torpağın sahəsi, sot</label>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.landAreaSot')}</label>
               <div className="flex gap-2">
                 <Input
                   type="number"
-                  placeholder="min."
+                  placeholder={t('filter.min')}
                   value={filter.minLandAreaSot?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, minLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
                   containerClassName="flex-1"
                 />
                 <Input
                   type="number"
-                  placeholder="maks."
+                  placeholder={t('filter.max')}
                   value={filter.maxLandAreaSot?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, maxLandAreaSot: e.target.value ? Number(e.target.value) : undefined }))}
                   containerClassName="flex-1"
@@ -654,18 +656,18 @@ export const AdvancedFilters = ({
           {/* Mərtəbə - Only for Mənzil */}
           {filter.propertyCategory === PropertyCategory.APARTMENTS && (
             <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Mərtəbə</label>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.floor')}</label>
               <div className="flex gap-2 mb-2">
                 <Input
                   type="number"
-                  placeholder="min."
+                  placeholder={t('filter.min')}
                   value={filter.minFloor?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, minFloor: e.target.value ? Number(e.target.value) : undefined }))}
                   containerClassName="flex-1"
                 />
                 <Input
                   type="number"
-                  placeholder="maks."
+                  placeholder={t('filter.max')}
                   value={filter.maxFloor?.toString() || ''}
                   onChange={(e) => setFilter((p) => ({ ...p, maxFloor: e.target.value ? Number(e.target.value) : undefined }))}
                   containerClassName="flex-1"
@@ -690,14 +692,13 @@ export const AdvancedFilters = ({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  1-ci olmasın
+                  {t('filter.excludeFirstFloor')}
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   onClick={() => {
                     setFilter((p) => {
-                      // If "Yalnız ən üst" is selected, don't allow "Ən üst olmasın"
                       if (p.onlyTopFloor) return p;
                       return { ...p, excludeTopFloor: !p.excludeTopFloor };
                     });
@@ -710,7 +711,7 @@ export const AdvancedFilters = ({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Ən üst olmasın
+                  {t('filter.excludeTopFloor')}
                 </Button>
                 <Button
                   type="button"
@@ -718,7 +719,6 @@ export const AdvancedFilters = ({
                   onClick={() => {
                     setFilter((p) => {
                       const newOnlyTopFloor = !p.onlyTopFloor;
-                      // If "Yalnız ən üst" is selected, remove "1-ci olmasın" and "Ən üst olmasın"
                       return {
                         ...p,
                         onlyTopFloor: newOnlyTopFloor,
@@ -734,7 +734,7 @@ export const AdvancedFilters = ({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Yalnız ən üst
+                  {t('filter.onlyTopFloor')}
                 </Button>
               </div>
             </div>
@@ -743,7 +743,7 @@ export const AdvancedFilters = ({
           {/* Satıcı - Only for sale: Mənzil, Ofis, Qaraj, Obyekt */}
           {filter.listingType === 'sale' && filter.propertyCategory !== PropertyCategory.HOUSES && filter.propertyCategory !== PropertyCategory.LAND && (
             <div>
-              <label className="block text-sm font-semibold text-primary-800 mb-2">Satıcı</label>
+              <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.seller')}</label>
               <div className="inline-flex rounded-lg border-2 border-gray-200 bg-gray-50 p-1 gap-1">
                 <Button
                   type="button"
@@ -756,18 +756,18 @@ export const AdvancedFilters = ({
                       : "text-gray-700 hover:bg-white hover:text-gray-900"
                   )}
                 >
-                  Yalnız tikinti şirkətləri
+                  {t('filter.onlyDevelopers')}
                 </Button>
               </div>
             </div>
           )}
 
-          {/* Elanın nömrəsi */}
+          {/* Listing number */}
           <div>
             <Input
-              label="Elanın nömrəsi"
+              label={t('filter.listingNumber')}
               type="text"
-              placeholder="123456"
+              placeholder={t('filter.listingNumberPlaceholder')}
               value={filter.listingId || ''}
               onChange={(e) => setFilter((p) => ({ ...p, listingId: e.target.value || undefined }))}
             />
@@ -819,7 +819,7 @@ export const AdvancedFilters = ({
             }}
             className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold"
           >
-            Sıfırla
+            {t('filter.reset')}
           </Button>
           <Button
             type="button"
@@ -835,11 +835,11 @@ export const AdvancedFilters = ({
             className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? (
-              'Yüklənir...'
+              t('common.loading')
             ) : modalCount > 0 ? (
-              `${modalCount} elanı göstər`
+              t('filter.showListingsCount').replace('{{count}}', String(modalCount))
             ) : (
-              'Elanları göstər'
+              t('filter.showListings')
             )}
           </Button>
         </div>

@@ -3,6 +3,7 @@
 import { PropertyCategory } from '@/lib/apartments-shared';
 import { Button } from '@/design-system';
 import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { FilterState } from '../../types';
 import { filterDropdownTrigger, filterDropdownPanel } from './filterDesignTokens';
 import { PROPERTY_CATEGORY_OPTIONS } from '../../constants';
@@ -30,19 +31,17 @@ export const CategoryDropdown = ({
   setShowPrice,
   updateUrl,
 }: CategoryDropdownProps) => {
+  const { t } = useI18n();
   const getCategoryLabel = () => {
-    // bina.az style: Mənzil is main, Yeni tikili and Köhnə tikili are sub-items
-    if (filter.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) return 'Yeni tikili';
-    if (filter.propertyCategory === PropertyCategory.APARTMENTS) return 'Köhnə tikili';
-    if (filter.propertyCategory === PropertyCategory.HOUSES) return 'Həyət evi/bağ evi';
-    if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'office') return 'Ofis';
-    if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'garage') return 'Qaraj';
-    if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'object') return 'Obyekt';
-    if (filter.propertyCategory === PropertyCategory.COMMERCIAL) return 'Ofis';
-    if (filter.propertyCategory === PropertyCategory.LAND) return 'Torpaq';
-
-    // Default: Mənzil (shows both old and new apartments)
-    return 'Mənzil';
+    if (filter.propertyCategory === PropertyCategory.NEW_CONSTRUCTION) return t('filter.newConstruction');
+    if (filter.propertyCategory === PropertyCategory.APARTMENTS) return t('filter.oldConstruction');
+    if (filter.propertyCategory === PropertyCategory.HOUSES) return t('filter.houseGarden');
+    if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'office') return t('filter.office');
+    if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'garage') return t('filter.garage');
+    if (filter.propertyCategory === PropertyCategory.COMMERCIAL && filter.commercialType === 'object') return t('filter.object');
+    if (filter.propertyCategory === PropertyCategory.COMMERCIAL) return t('filter.office');
+    if (filter.propertyCategory === PropertyCategory.LAND) return t('filter.land');
+    return t('filter.apartment');
   };
 
   return (
@@ -117,7 +116,7 @@ export const CategoryDropdown = ({
                       <div className="w-2 h-2 rounded-full bg-primary-900" />
                     )}
                   </div>
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{t(item.labelKey)}</span>
                 </Button>
               );
             })}

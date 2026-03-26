@@ -1,3 +1,4 @@
+import { useI18n } from '@/shared/contexts/I18nContext';
 import type { OwnerType } from '../../../types';
 import { Card, CardBody, Button } from '@/design-system';
 import { Stack } from '@/design-system/layouts';
@@ -36,6 +37,7 @@ const SelectionCard = ({
 );
 
 export function OwnerTypeSection({ onBack, onSelect }: OwnerTypeSectionProps) {
+  const { t } = useI18n();
   return (
     <Card variant="elevated" className="shadow-xl">
       <CardBody className="p-8 md:p-10">
@@ -45,25 +47,25 @@ export function OwnerTypeSection({ onBack, onSelect }: OwnerTypeSectionProps) {
             onClick={onBack}
             className="self-start"
           >
-            ← Geri
+            ← {t('common.back')}
           </Button>
 
           <div className="text-center">
-            <h2 className="text-3xl font-bold text-gray-900">Elanın sahibi</h2>
-            <p className="text-gray-600 mt-2">Elanı kimin adından yerləşdirirsiniz?</p>
+            <h2 className="text-3xl font-bold text-gray-900">{t('listings.listingOwner')}</h2>
+            <p className="text-gray-600 mt-2">{t('listings.ownerQuestion')}</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
             <SelectionCard
               icon="👤"
-              title="Elanın sahibi"
-              description="Mən əmlakın sahibiyəm"
+              title={t('listings.listingOwner')}
+              description={t('listings.iAmOwner')}
               onClick={() => onSelect('owner')}
             />
             <SelectionCard
               icon="🤝"
-              title="Mən vasitəçiyəm"
-              description="Mən vasitəçiyəm"
+              title={t('listings.iAmAgent')}
+              description={t('listings.iAmAgent')}
               onClick={() => onSelect('agent')}
             />
           </div>

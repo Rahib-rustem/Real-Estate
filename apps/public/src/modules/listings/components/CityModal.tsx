@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { FilterState } from '../types';
 import { Button, Input } from '@/design-system';
 import { City, District, Township, getDistrictsByCity, getTownshipsByCity } from '@/shared/libs/api';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface CityModalProps {
   showCityModal: boolean;
@@ -36,6 +37,7 @@ export const CityModal = ({
   setDistricts,
   setTownships,
 }: CityModalProps) => {
+  const { t } = useI18n();
   const [citySearch, setCitySearch] = useState('');
 
   if (!showCityModal) return null;
@@ -119,7 +121,7 @@ export const CityModal = ({
           <div className="mb-6">
           <Input
             type="text"
-            placeholder="Şəhəri qeyd edin"
+            placeholder={t('location.cityPlaceholder')}
             value={citySearch}
             onChange={(e) => setCitySearch(e.target.value)}
             className="w-full px-4 py-3"
@@ -128,7 +130,7 @@ export const CityModal = ({
 
         {/* Popular cities */}
         <div className="mb-6">
-          <h3 className="text-lg font-bold text-primary-900 mb-4">Populyar</h3>
+          <h3 className="text-lg font-bold text-primary-900 mb-4">{t('location.popular')}</h3>
           <div className="grid grid-cols-3 gap-3">
             {['Bakı', 'Xırdalan', 'Sumqayıt', 'Qəbələ', 'Qusar', 'Gəncə', 'Quba', 'Şamaxı', 'İsmayıllı', 'Xaçmaz']
               .filter((cityName) => !citySearch || cityName.toLowerCase().includes(citySearch.toLowerCase()))
@@ -160,7 +162,7 @@ export const CityModal = ({
 
         {/* All cities */}
         <div className="mb-6">
-          <h3 className="text-lg font-bold text-primary-900 mb-4">Bütün şəhərlər</h3>
+          <h3 className="text-lg font-bold text-primary-900 mb-4">{t('location.allCities')}</h3>
           <div className="grid grid-cols-5 gap-3">
             {cities
               .filter((city) => !citySearch || city.name.toLowerCase().includes(citySearch.toLowerCase()))
@@ -201,7 +203,7 @@ export const CityModal = ({
             }}
             className="px-6 py-3 rounded-lg border bg-gray-100 font-semibold text-primary-800"
           >
-            Sıfırla
+            {t('filter.reset')}
           </Button>
           <Button
             type="button"
@@ -221,7 +223,7 @@ export const CityModal = ({
             }}
             className="px-6 py-3 bg-primary-900 text-white font-semibold rounded-lg hover:bg-primary-800"
           >
-            Hazırdır
+            {t('common.ready')}
           </Button>
         </div>
       </div>

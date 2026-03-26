@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { Button } from '@/design-system';
 import { ListingCard } from '@/shared/components/listings';
 import { ListingResponse, ListingType, PropertyCategory } from '@/lib/apartments-shared';
@@ -12,6 +13,7 @@ interface AgencyPageClientProps {
 }
 
 export function AgencyPageClient({ agency, initialListings }: AgencyPageClientProps) {
+  const { t } = useI18n();
   const [selectedFilter, setSelectedFilter] = useState<'all' | ListingType | PropertyCategory>('all');
   const [showPhone, setShowPhone] = useState(false);
 
@@ -87,7 +89,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                       <h1 className="text-2xl font-bold text-gray-900">
-                        {agency.name} daşınmaz əmlak agentliyi
+                        {agency.name} {t('cabinet.realEstateAgency')}
                       </h1>
                       <span className="text-sm text-gray-500">7073 baxış</span>
                     </div>
@@ -103,7 +105,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
                       </div>
                     )}
                     <Button variant="primary" size="sm" className="mt-4">
-                      {initialListings.length} təklif
+                      {t('agencies.listingsCount').replace('{{count}}', String(initialListings.length))}
                     </Button>
                   </div>
                 </div>
@@ -120,7 +122,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                   </svg>
-                  <span>{showPhone ? (agency.phone || 'Nömrə yoxdur') : 'Nömrəni göstər'}</span>
+                    <span>{showPhone ? (agency.phone || t('agencies.noPhone')) : t('agencies.showPhone')}</span>
                 </Button>
                 {agency.address && (
                   <div className="flex items-start gap-2 text-sm text-gray-700">
@@ -145,7 +147,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
               size="sm"
               onClick={() => setSelectedFilter('all')}
             >
-              Bütün bölmələr
+              {t('agencies.allSections')}
             </Button>
             <Button
               type="button"
@@ -153,7 +155,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
               size="sm"
               onClick={() => setSelectedFilter(ListingType.RENT)}
             >
-              Kirayə
+              {t('nav.rent')}
             </Button>
             <Button
               type="button"
@@ -169,7 +171,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
               size="sm"
               onClick={() => setSelectedFilter(PropertyCategory.NEW_CONSTRUCTION)}
             >
-              Yeni tikililər
+              {t('agencies.newConstructions')}
             </Button>
             <Button
               type="button"
@@ -177,7 +179,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
               size="sm"
               onClick={() => setSelectedFilter(PropertyCategory.HOUSES)}
             >
-              Həyət evləri/Bağ evləri
+              {t('agencies.housesGardens')}
             </Button>
           </div>
         </div>
@@ -187,9 +189,9 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
           saleListings.length > 0 && (
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold text-gray-900">Satış</h2>
+                <h2 className="text-xl font-bold text-gray-900">{t('listings.sale')}</h2>
                 <Button variant="link" size="sm" className="text-sm">
-                  Bütün {saleListings.length} təklifə baxmaq
+                  {t('agencies.viewAllOffers').replace('{{count}}', String(saleListings.length))}
                 </Button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -205,9 +207,9 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
           rentListings.length > 0 && (
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold text-gray-900">Kirayə</h2>
+                <h2 className="text-xl font-bold text-gray-900">{t('nav.rent')}</h2>
                 <Button variant="link" size="sm" className="text-sm">
-                  Bütün {rentListings.length} təklifə baxmaq
+                  {t('agencies.viewAllOffers').replace('{{count}}', String(rentListings.length))}
                 </Button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -221,7 +223,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
 
         {filteredListings.length === 0 && (
           <div className="bg-white rounded-lg shadow-sm p-12 text-center">
-            <p className="text-gray-600">Bu agentlikdən hələ elan yoxdur.</p>
+            <p className="text-gray-600">{t('agencies.noListings')}</p>
           </div>
         )}
       </div>

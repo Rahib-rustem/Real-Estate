@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import Link from 'next/link';
 import { getListings } from '@/shared/libs/api';
 import { ListingResponse, ListingFilters, PromotionType } from '@/lib/apartments-shared';
@@ -23,6 +24,7 @@ interface FilteredVIPSectionProps {
  * Responsive grid: xs 2, sm 3, md 4, lg 4
  */
 export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSectionProps) {
+  const { t } = useI18n();
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const { setVipSectionListingIds } = useVIPSectionContext();
@@ -152,13 +154,13 @@ export function FilteredVIPSection({ filter, listingTypeFilter }: FilteredVIPSec
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-row items-center justify-between gap-3 mb-3">
           <h2 className="text-lg sm:text-xl font-normal text-gray-900 min-w-0 truncate">
-            VIP Elanlar
+            {t('listings.vipListings')}
           </h2>
           <Link
             href={`/items/vipped${viewMoreParams.toString() ? `?${viewMoreParams.toString()}` : ''}`}
             className="flex-shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-vip-text hover:text-vip-start font-semibold text-sm transition-colors"
           >
-            Daha çox
+            {t('common.seeMore')}
             <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>

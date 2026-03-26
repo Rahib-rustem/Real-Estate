@@ -1,6 +1,7 @@
 import { PropertyCategory } from '@/lib/apartments-shared';
 import type { CreateListingFormData } from '../../../types';
 import { Select } from '@/design-system';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface PropertyTypeSectionProps {
   selectedCategoryDisplay: string | null;
@@ -19,60 +20,58 @@ export function PropertyTypeSection({
   setSelectedCategory,
   setSelectedCategoryDisplay,
 }: PropertyTypeSectionProps) {
+  const { t } = useI18n();
   const propertyTypeOptions = [
-    { value: '', label: 'Seçin' },
-    { value: 'Yeni tikili', label: 'Yeni tikili' },
-    { value: 'Köhnə tikili', label: 'Köhnə tikili' },
-    { value: 'Həyət evi/Bağ evi', label: 'Həyət evi/Bağ evi' },
-    { value: 'Ofis', label: 'Ofis' },
-    { value: 'Qaraj', label: 'Qaraj' },
-    { value: 'Obyekt', label: 'Obyekt' },
-    { value: 'Torpaq', label: 'Torpaq' },
+    { value: '', label: t('common.select') },
+    { value: 'new_construction', label: t('filter.newConstruction') },
+    { value: 'old_construction', label: t('filter.oldConstruction') },
+    { value: 'house_garden', label: t('filter.houseGarden') },
+    { value: 'office', label: t('filter.office') },
+    { value: 'garage', label: t('filter.garage') },
+    { value: 'object', label: t('filter.object') },
+    { value: 'land', label: t('filter.land') },
   ];
+
+  const valueToCategory = (value: string): { category: PropertyCategory; displayKey: string } | null => {
+    switch (value) {
+      case 'new_construction': return { category: PropertyCategory.NEW_CONSTRUCTION, displayKey: 'filter.newConstruction' };
+      case 'old_construction': return { category: PropertyCategory.APARTMENTS, displayKey: 'filter.oldConstruction' };
+      case 'house_garden': return { category: PropertyCategory.HOUSES, displayKey: 'filter.houseGarden' };
+      case 'office': return { category: PropertyCategory.COMMERCIAL, displayKey: 'filter.office' };
+      case 'garage': return { category: PropertyCategory.COMMERCIAL, displayKey: 'filter.garage' };
+      case 'object': return { category: PropertyCategory.COMMERCIAL, displayKey: 'filter.object' };
+      case 'land': return { category: PropertyCategory.LAND, displayKey: 'filter.land' };
+      default: return null;
+    }
+  };
+
+  const selectedValue = (() => {
+    const keys = ['new_construction', 'old_construction', 'house_garden', 'office', 'garage', 'object', 'land'] as const;
+    if (selectedCategoryDisplay && keys.includes(selectedCategoryDisplay as any)) return selectedCategoryDisplay;
+    for (const key of keys) {
+      const m = valueToCategory(key);
+      if (m && (selectedCategory === m.category || formData.propertyCategory === m.category)) return key;
+    }
+    return '';
+  })();
 
   return (
     <div>
       <Select
-        label="Əmlakın növü"
+        label={t('filter.propertyType')}
         required
-        placeholder="Əmlak növünü seçin"
-        value={selectedCategoryDisplay || formData.propertyCategory || selectedCategory || ''}
+        placeholder={t('filter.selectPropertyType')}
+        value={selectedValue}
         onChange={(e) => {
           const value = e.target.value;
-          // Map display names back to categories
-          let category: PropertyCategory;
-          let displayName: string;
-          
-          if (value === 'Yeni tikili') {
-            category = PropertyCategory.NEW_CONSTRUCTION;
-            displayName = 'Yeni tikili';
-          } else if (value === 'Köhnə tikili') {
-            category = PropertyCategory.APARTMENTS;
-            displayName = 'Köhnə tikili';
-          } else if (value === 'Həyət evi/Bağ evi') {
-            category = PropertyCategory.HOUSES;
-            displayName = 'Həyət evi/Bağ evi';
-          } else if (value === 'Ofis') {
-            category = PropertyCategory.COMMERCIAL;
-            displayName = 'Ofis';
-          } else if (value === 'Qaraj') {
-            category = PropertyCategory.COMMERCIAL;
-            displayName = 'Qaraj';
-          } else if (value === 'Obyekt') {
-            category = PropertyCategory.COMMERCIAL;
-            displayName = 'Obyekt';
-          } else if (value === 'Torpaq') {
-            category = PropertyCategory.LAND;
-            displayName = 'Torpaq';
-          } else {
-            return;
-          }
-          
+          const mapped = valueToCategory(value);
+          if (!mapped) return;
+          const { category } = mapped;
           const commercialType =
             category === PropertyCategory.COMMERCIAL
-              ? displayName === 'Qaraj'
+              ? value === 'garage'
                 ? 'garage'
-                : displayName === 'Obyekt'
+                : value === 'object'
                   ? 'object'
                   : 'office'
               : undefined;
@@ -83,7 +82,7 @@ export function PropertyTypeSection({
             commercialType,
           }));
           setSelectedCategory(category);
-          setSelectedCategoryDisplay(displayName);
+          setSelectedCategoryDisplay(value);
         }}
         options={propertyTypeOptions}
       />

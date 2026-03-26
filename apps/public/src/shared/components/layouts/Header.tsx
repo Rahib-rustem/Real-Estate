@@ -113,21 +113,21 @@ export function Header() {
           <Link
             href="/"
             className="flex items-center gap-3 flex-shrink-0 group"
-            aria-label="Ana səhifə"
+            aria-label={t("common.goHome")}
           >
             <div className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center shadow-sm group-hover:bg-primary-700 transition-colors text-white">
               <BuildingIcon />
               <span className="sr-only">Logo</span>
             </div>
             <span className="text-h3 font-semibold text-gray-900 hidden sm:block">
-              Daşınmaz Əmlak
+              {t("common.siteName")}
             </span>
           </Link>
 
           {/* Desktop Navigation */}
           <nav
             className="hidden md:flex items-center gap-1"
-            aria-label="Əsas menyu"
+            aria-label={t("common.mainContent")}
           >
             {navLinks.map(({ href, labelKey }) => (
               <Link
@@ -179,7 +179,7 @@ export function Header() {
                   <Button
                     variant="ghost"
                     size="md"
-                    aria-label="İstifadəçi menyusu"
+                    aria-label={t("common.profile")}
                     className="text-gray-600 hover:text-primary-600 rounded-full p-2"
                   >
                     <UserIcon />
@@ -237,7 +237,7 @@ export function Header() {
               variant="ghost"
               size="md"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label={mobileMenuOpen ? "Menyunu bağla" : "Menyunu aç"}
+              aria-label={mobileMenuOpen ? t("common.closeMenu") : t("common.openMenu")}
               className="md:hidden text-gray-600 p-2"
             >
               {mobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
@@ -261,7 +261,7 @@ export function Header() {
           mobileMenuOpen ? "translate-y-0" : "-translate-y-full"
         }`}
       >
-        <nav className="px-4 py-4 space-y-1" aria-label="Mobil menyu">
+        <nav className="px-4 py-4 space-y-1" aria-label={t("nav.mobileMenu")}>
           {navLinks.map(({ href, labelKey }) => (
             <Link
               key={href}

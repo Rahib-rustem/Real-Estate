@@ -5,11 +5,13 @@ import { EmailIcon } from './icons/EmailIcon';
 import { getApiErrorMessage } from '@apartments/shared';
 import { subscribeNewsletter } from '@/shared/libs/api';
 import { Input, Button } from '@/design-system';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 type NewsletterStatus = 'idle' | 'loading' | 'success' | 'error';
 
 export function NewsletterForm() {
   const [email, setEmail] = useState('');
+  const { t } = useI18n();
   const [status, setStatus] = useState<NewsletterStatus>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
 
@@ -37,13 +39,13 @@ export function NewsletterForm() {
   const getButtonText = () => {
     switch (status) {
       case 'loading':
-        return 'Göndərilir...';
+        return t('footer.subscribing');
       case 'success':
         return '✓';
       case 'error':
         return '✕';
       default:
-        return 'Abunə ol';
+        return t('footer.subscribe');
     }
   };
 
@@ -82,12 +84,12 @@ export function NewsletterForm() {
             </div>
             {status === 'success' && (
               <p className="text-green-400 text-xs font-medium animate-pulse">
-                Təşəkkürlər! Təsdiqləmə linki e-poçt ünvanınıza göndərildi. Zəhmət olmasa e-poçtunuzu yoxlayın.
+                {t('footer.subscribeSuccess')}
               </p>
             )}
             {status === 'error' && (
               <p className="text-red-400 text-xs font-medium animate-pulse">
-                {errorMessage || 'Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.'}
+                {errorMessage || t('footer.subscribeError')}
               </p>
             )}
           </form>

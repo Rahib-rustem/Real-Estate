@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { SocialMediaLinks } from './SocialMediaLinks';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 export function FooterCompanyInfo() {
+  const { t } = useI18n();
   return (
     <div className="col-span-1 md:col-span-2 lg:col-span-2 space-y-6">
       {/* Logo */}
@@ -17,13 +19,13 @@ export function FooterCompanyInfo() {
           </svg>
         </div>
         <span className="text-2xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
-          Daşınmaz Əmlak
+          {t('footer.siteName')}
         </span>
       </Link>
 
       {/* Description */}
       <p className="text-gray-400 text-sm leading-relaxed max-w-md">
-        Azərbaycanın ən böyük daşınmaz əmlak platforması. Mənzil, ev, torpaq və kommersiya obyektləri.
+        {t('footer.siteDescription')}
       </p>
 
       {/* Social Media Links */}

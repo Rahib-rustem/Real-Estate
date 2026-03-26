@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { getListings } from '@/shared/libs/api';
 import { Button } from '@/design-system';
 import { ListingResponse, ListingFilters } from '@/lib/apartments-shared';
@@ -50,6 +51,7 @@ const SORT_OPTIONS: SortOption[] = [
  * Includes sort options: Tarix (Date), Sahə (Area), Qiymət (Price) - ascending/descending
  */
 export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRegularSectionProps) {
+  const { t } = useI18n();
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -172,7 +174,7 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
     return (
       <section className="py-2 sm:py-3 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-gray-600 text-center py-8">Elan tapılmadı</p>
+          <p className="text-gray-600 text-center py-8">{t('listings.noListingsFound')}</p>
         </div>
       </section>
     );

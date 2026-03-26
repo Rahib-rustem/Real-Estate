@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { getPremiumListings } from '@/shared/libs/api';
 import { ListingResponse } from '@/lib/apartments-shared';
 import { ListingCard } from '@/shared/components/listings';
@@ -11,6 +12,7 @@ import { ListingCard } from '@/shared/components/listings';
  * Responsive grid: xs 1, sm 3, md 4, lg 4.
  */
 export function PremiumListings() {
+  const { t } = useI18n();
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const loadedRef = useRef(false);
@@ -61,7 +63,7 @@ export function PremiumListings() {
     return (
       <section className="py-4 sm:py-5 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-gray-600 text-center py-8">Elan tapılmadı</p>
+          <p className="text-gray-600 text-center py-8">{t('listings.noListings')}</p>
         </div>
       </section>
     );
@@ -72,7 +74,7 @@ export function PremiumListings() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-row items-center justify-between gap-3 mb-4 sm:mb-5">
           <h2 className="text-lg sm:text-xl font-normal text-gray-900 min-w-0 truncate">
-            Premium Elanlar
+            {t('listings.premiumListings')}
           </h2>
         </div>
 

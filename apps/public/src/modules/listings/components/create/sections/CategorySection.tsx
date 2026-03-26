@@ -1,10 +1,11 @@
 import { PropertyCategory } from '@/lib/apartments-shared';
 import { Card, CardBody, Button } from '@/design-system';
 import { Stack, Grid } from '@/design-system/layouts';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface CategorySectionProps {
   onBack: () => void;
-  onSelect: (category: PropertyCategory, displayName: string) => void;
+  onSelect: (category: PropertyCategory, displayKey: string) => void;
 }
 
 // Category Option Component
@@ -33,14 +34,15 @@ const CategoryOption = ({
 );
 
 export function CategorySection({ onBack, onSelect }: CategorySectionProps) {
+  const { t } = useI18n();
   const categories = [
-    { icon: '🏗️', label: 'Yeni tikili', category: PropertyCategory.NEW_CONSTRUCTION },
-    { icon: '🏢', label: 'Köhnə tikili', category: PropertyCategory.APARTMENTS },
-    { icon: '🏡', label: 'Həyət evi/Bağ evi', category: PropertyCategory.HOUSES },
-    { icon: '🏢', label: 'Ofis', category: PropertyCategory.COMMERCIAL, displayName: 'Ofis' },
-    { icon: '🚗', label: 'Qaraj', category: PropertyCategory.COMMERCIAL, displayName: 'Qaraj' },
-    { icon: '🏬', label: 'Obyekt', category: PropertyCategory.COMMERCIAL, displayName: 'Obyekt' },
-    { icon: '🌾', label: 'Torpaq', category: PropertyCategory.LAND },
+    { icon: '🏗️', labelKey: 'filter.newConstruction', category: PropertyCategory.NEW_CONSTRUCTION, displayKey: 'new_construction' },
+    { icon: '🏢', labelKey: 'filter.oldConstruction', category: PropertyCategory.APARTMENTS, displayKey: 'old_construction' },
+    { icon: '🏡', labelKey: 'filter.houseGarden', category: PropertyCategory.HOUSES, displayKey: 'house_garden' },
+    { icon: '🏢', labelKey: 'filter.office', category: PropertyCategory.COMMERCIAL, displayKey: 'office' },
+    { icon: '🚗', labelKey: 'filter.garage', category: PropertyCategory.COMMERCIAL, displayKey: 'garage' },
+    { icon: '🏬', labelKey: 'filter.object', category: PropertyCategory.COMMERCIAL, displayKey: 'object' },
+    { icon: '🌾', labelKey: 'filter.land', category: PropertyCategory.LAND, displayKey: 'land' },
   ];
 
   return (
@@ -52,25 +54,25 @@ export function CategorySection({ onBack, onSelect }: CategorySectionProps) {
             onClick={onBack}
             className="self-start"
           >
-            ← Geri
+            ← {t('common.back')}
           </Button>
 
           <div className="text-center">
             <h2 className="text-3xl font-bold text-gray-900">
-              Əmlakın növünü seçin
+              {t('filter.selectPropertyType')}
             </h2>
             <p className="text-gray-600 mt-2">
-              Yerləşdirmək istədiyiniz əmlak növünü seçin
+              {t('listings.selectPropertyCategoryHint')}
             </p>
           </div>
 
           <Grid cols={3} gap={4}>
             {categories.map((cat) => (
               <CategoryOption
-                key={cat.displayName || cat.label}
+                key={cat.displayKey}
                 icon={cat.icon}
-                label={cat.label}
-                onClick={() => onSelect(cat.category, cat.displayName || cat.label)}
+                label={t(cat.labelKey)}
+                onClick={() => onSelect(cat.category, cat.displayKey)}
               />
             ))}
           </Grid>

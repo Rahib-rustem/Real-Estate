@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { Button } from '@/design-system';
 import { ListingCard } from '@/shared/components/listings';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { ListingResponse, ListingType, PropertyCategory } from '@/lib/apartments-shared';
 
 interface AgencyPageClientProps {
@@ -12,6 +13,7 @@ interface AgencyPageClientProps {
 }
 
 export function AgencyPageClient({ agency, initialListings }: AgencyPageClientProps) {
+  const { t } = useI18n();
   const [selectedFilter, setSelectedFilter] = useState<'all' | ListingType | PropertyCategory>('all');
   const [showPhone, setShowPhone] = useState(false);
 
@@ -71,10 +73,10 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
           )}
           {/* Services text overlay */}
           <div className="absolute bottom-4 right-4 md:bottom-6 md:right-6 text-white text-sm md:text-base space-y-1">
-            <div>Mənzillərin və evlərin satışı / icarəsi</div>
-            <div>Yatırım / investisiya / hüqüq üzrə məsləhətləşmə və müşayiət</div>
-            <div>Gəlirli daşınmaz əmlak</div>
-            <div>0% komissiya alıcılar üçün</div>
+            <div>{t('agencies.bannerSaleRent')}</div>
+            <div>{t('agencies.bannerConsulting')}</div>
+            <div>{t('agencies.bannerProfitable')}</div>
+            <div>{t('agencies.bannerNoCommission')}</div>
           </div>
         </div>
       )}

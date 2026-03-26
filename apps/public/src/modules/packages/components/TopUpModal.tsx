@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import {
   Modal,
   ModalHeader,
@@ -25,12 +26,6 @@ interface TopUpModalProps {
   onSuccess?: () => void;
 }
 
-const PAYMENT_METHODS: SelectOption[] = [
-  { value: 'bank_card', label: 'Bank kartı' },
-  { value: 'terminal', label: 'Terminallarda ödəniş' },
-  { value: 'portmanat', label: 'Portmanat' },
-];
-
 export function TopUpModal({
   isOpen,
   onClose,
@@ -38,7 +33,13 @@ export function TopUpModal({
   onTopUp,
   onSuccess,
 }: TopUpModalProps) {
+  const { t } = useI18n();
   const { showToast } = useToast();
+  const paymentMethods: SelectOption[] = [
+    { value: 'bank_card', label: t('packages.bankCard') },
+    { value: 'terminal', label: t('packages.terminalPayment') },
+    { value: 'portmanat', label: t('packages.portmanat') },
+  ];
   const [amount, setAmount] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<string>('bank_card');
   const [loading, setLoading] = useState(false);
@@ -51,17 +52,17 @@ export function TopUpModal({
     const amountNum = parseFloat(amount);
 
     if (!amount || isNaN(amountNum) || amountNum <= 0) {
-      setError('Zəhmət olmasa düzgün məbləğ daxil edin');
+      setError(t('packages.enterValidAmount'));
       return;
     }
 
     if (amountNum < 1) {
-      setError('Minimum məbləğ 1 AZN-dir');
+      setError(t('packages.minAmount'));
       return;
     }
 
     if (amountNum > 10000) {
-      setError('Maksimum məbləğ 10,000 AZN-dir');
+      setError(t('packages.maxAmount'));
       return;
     }
 
@@ -79,13 +80,13 @@ export function TopUpModal({
           // Redirect user to the bank's hosted payment page
           // After payment, the bank redirects back to our /payment-callback
           // which verifies and redirects to /cabinet/balance?success=true
-          showToast('Ödəniş səhifəsinə yönləndirilirsiniz...', 'info');
+          showToast(t('packages.redirectingToPayment'), 'info');
           window.location.href = result.paymentUrl;
           return;
         }
 
         // Mock provider — no redirect needed, payment auto-completes
-        showToast('Balans uğurla artırıldı!', 'success');
+        showToast(t('packages.topUpSuccessToast'), 'success');
         onSuccess?.();
         setAmount('');
         setPaymentMethod('bank_card');
@@ -101,7 +102,7 @@ export function TopUpModal({
       setPaymentMethod('bank_card');
       onClose();
     } catch (err: any) {
-      const msg = getApiErrorMessage(err, 'Balans artırılarkən xəta baş verdi');
+      const msg = getApiErrorMessage(err, t('packages.topUpError'));
       setError(msg);
       showToast(msg, 'error');
     } finally {
@@ -120,11 +121,11 @@ export function TopUpModal({
       showCloseButton
       className="w-full max-w-md max-h-[80vh]"
     >
-      <ModalHeader>Şəxsi hesabın balansını artır</ModalHeader>
+      <ModalHeader>{t('packages.topUpPersonalBalance')}</ModalHeader>
       <ModalBody className="flex-none">
         <form id="top-up-form" onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Artırılacaq məbləğ, AZN"
+            label={t('packages.amountLabel')}
             type="number"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
@@ -151,10 +152,10 @@ export function TopUpModal({
           </div>
 
           <Select
-            label="Ödəniş üsulunu seç"
+            label={t('packages.selectPaymentMethod')}
             value={paymentMethod}
             onChange={(e) => setPaymentMethod(e.target.value)}
-            options={PAYMENT_METHODS}
+            options={paymentMethods}
             required
             containerClassName="w-full"
           />
@@ -168,11 +169,11 @@ export function TopUpModal({
 
           <Card padding="sm">
             <div className="flex justify-between text-sm mb-2">
-              <span className="text-gray-600">Cari balans</span>
+              <span className="text-gray-600">{t('packages.currentBalance')}</span>
               <span className="font-semibold text-gray-900">{currentBalance.toFixed(2)} ₼</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-gray-600">Yeni balans</span>
+              <span className="text-gray-600">{t('packages.newBalance')}</span>
               <span className="font-semibold text-green-600">{newBalance.toFixed(2)} ₼</span>
             </div>
           </Card>
@@ -185,10 +186,10 @@ export function TopUpModal({
       </ModalBody>
       <ModalFooter>
         <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
-          Ləğv et
+          {t('common.cancel')}
         </Button>
         <Button type="submit" variant="primary" disabled={loading || !amount} form="top-up-form">
-          {loading ? 'Gözləyin...' : 'Balansı artır'}
+          {loading ? t('auth.wait') : t('cabinet.topUpBalance')}
         </Button>
       </ModalFooter>
     </Modal>

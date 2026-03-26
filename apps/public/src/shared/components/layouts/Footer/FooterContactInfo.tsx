@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import { PhoneIcon } from './icons/PhoneIcon';
 import { EmailIcon } from './icons/EmailIcon';
 import { LocationIcon } from './icons/LocationIcon';
 import { NewsletterForm } from './NewsletterForm';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface ContactItemProps {
   icon: React.ReactNode;
@@ -27,13 +27,14 @@ function ContactItem({ icon, label, children }: ContactItemProps) {
 }
 
 export function FooterContactInfo() {
+  const { t } = useI18n();
   return (
     <div className="border-b border-gray-800/50 pb-10 mb-10">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-6">
         {/* Phone */}
         <ContactItem
           icon={<PhoneIcon />}
-          label="Telefon"
+          label={t('footer.phone')}
         >
           <a
             href="tel:+994125269494"
@@ -46,7 +47,7 @@ export function FooterContactInfo() {
         {/* Email */}
         <ContactItem
           icon={<EmailIcon />}
-          label="E-mail"
+          label={t('footer.email')}
         >
           <a
             href="mailto:info@apartments.az"
@@ -59,14 +60,14 @@ export function FooterContactInfo() {
         {/* Address & Hours */}
         <ContactItem
           icon={<LocationIcon />}
-          label="Ünvan"
+          label={t('footer.address')}
         >
-          <p className="text-lg font-semibold text-white mb-2">Bakı, Azərbaycan</p>
+          <p className="text-lg font-semibold text-white mb-2">{t('footer.addressValue')}</p>
           <div className="flex items-center gap-2 text-sm text-gray-400">
             <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <span>İş saatları: B.e - Ş. 09:00 - 18:00</span>
+            <span>{t('footer.workingHours')}</span>
           </div>
         </ContactItem>
 

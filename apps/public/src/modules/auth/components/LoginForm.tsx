@@ -3,6 +3,7 @@
 import { useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { requestOtp, verifyOtp } from '@/shared/libs/api';
 import {
   Button,
@@ -35,6 +36,7 @@ const BuildingIcon = () => (
 );
 
 export function LoginForm() {
+  const { t } = useI18n();
   const router = useRouter();
   const [mobileNumber, setMobileNumber] = useState('');
   const [otp, setOtp] = useState('');
@@ -112,19 +114,19 @@ export function LoginForm() {
               <div className="w-12 h-12 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg shadow-primary-600/30">
                 <BuildingIcon />
               </div>
-              <span className="text-2xl font-bold text-gray-900">Apartments.az</span>
+              <span className="text-2xl font-bold text-gray-900">{t('common.siteName')}</span>
             </Link>
-            <h1 className="text-3xl font-bold text-gray-900">Daxil ol</h1>
+            <h1 className="text-3xl font-bold text-gray-900">{t('auth.login')}</h1>
             <p className="mt-2 text-gray-600">
-              Hesabınıza daxil olmaq üçün məlumatlarınızı daxil edin
+              {t('auth.loginSubtitleUser')}
             </p>
           </div>
 
           {/* Steps Indicator */}
           <div className="px-4">
             <Stepper activeStep={step === 'mobile' ? 0 : 1}>
-              <Stepper.Step label="Mobil nömrə" description="Nömrənizi daxil edin" />
-              <Stepper.Step label="OTP Təsdiq" description="Kodu daxil edin" />
+              <Stepper.Step label={t('auth.mobileStep')} description={t('auth.mobileStepDesc')} />
+              <Stepper.Step label={t('auth.otpStep')} description={t('auth.otpStepDesc')} />
             </Stepper>
           </div>
 
@@ -143,7 +145,7 @@ export function LoginForm() {
 
                     {/* Mobile Number Field */}
                     <PhoneInput
-                      label="Mobil nömrə"
+                      label={t('auth.mobileNumber')}
                       value={mobileNumber}
                       onChange={setMobileNumber}
                       placeholder="(XX) XXX-XX-XX"
@@ -159,7 +161,7 @@ export function LoginForm() {
                       fullWidth
                       isLoading={loading}
                     >
-                      {loading ? 'Gözləyin...' : 'OTP göndər'}
+                      {loading ? t('auth.wait') : t('auth.sendOtp')}
                     </Button>
                   </Stack>
                 </form>
@@ -177,11 +179,11 @@ export function LoginForm() {
                     <Alert variant="success">
                       <div>
                         <p className="text-sm">
-                          OTP kodu <strong>+994{mobileNumber}</strong> nömrəsinə göndərildi.
+                          {t('auth.otpSentTo').replace('{{number}}', mobileNumber.startsWith('+994') ? mobileNumber : `+994${mobileNumber}`)}
                         </p>
                         {receivedOtp && (
                           <div className="mt-3 pt-3 border-t border-success-300">
-                            <p className="text-xs text-success-600 mb-1">Development rejimi - OTP kodu:</p>
+                            <p className="text-xs text-success-600 mb-1">{t('auth.devModeOtp')}</p>
                             <p className="text-2xl font-bold text-success-800 tracking-widest text-center">
                               {receivedOtp}
                             </p>
@@ -192,7 +194,7 @@ export function LoginForm() {
 
                     {/* OTP Field */}
                     <Input
-                      label="OTP Kodu"
+                      label={t('auth.otpCode')}
                       type="text"
                       value={otp}
                       onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
@@ -211,7 +213,7 @@ export function LoginForm() {
                       fullWidth
                       isLoading={loading}
                     >
-                      {loading ? 'Gözləyin...' : 'Daxil ol'}
+                      {loading ? t('auth.wait') : t('auth.login')}
                     </Button>
 
                     {/* Back Button */}
@@ -221,7 +223,7 @@ export function LoginForm() {
                       fullWidth
                       onClick={handleBack}
                     >
-                      ← Mobil nömrəni dəyiş
+                      ← {t('auth.changeMobile')}
                     </Button>
                   </Stack>
                 </form>
@@ -235,7 +237,7 @@ export function LoginForm() {
               href="/"
               className="text-sm text-gray-600 hover:text-primary-600 transition-colors"
             >
-              Ana səhifəyə qayıt
+              {t('common.goHome')}
             </Link>
           </div>
         </Stack>

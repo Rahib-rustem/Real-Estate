@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { FilterState } from '../../types';
 import { Button, Input } from '@/design-system';
 import { ChevronDownIcon } from '@/shared/components/layouts/HeaderIcons';
@@ -25,6 +26,7 @@ export const PriceDropdown = ({
   setShowRooms,
   updateUrl,
 }: PriceDropdownProps) => {
+  const { t } = useI18n();
   // Local state for price inputs to ensure we have the latest values
   const [localMinPrice, setLocalMinPrice] = useState<number | undefined>(filter.minPrice);
   const [localMaxPrice, setLocalMaxPrice] = useState<number | undefined>(filter.maxPrice);
@@ -84,7 +86,7 @@ export const PriceDropdown = ({
           </span>
         }
       >
-        <span className="truncate">Qiymət, ₼</span>
+        <span className="truncate">{t('filter.price')}</span>
       </Button>
       {showPrice && (
         <>
@@ -99,14 +101,14 @@ export const PriceDropdown = ({
             <div className="flex gap-2">
               <Input
                 type="number"
-                placeholder="min."
+                placeholder={t('filter.min')}
                 value={localMinPrice !== undefined ? String(localMinPrice) : ''}
                 onChange={(e) => setLocalMinPrice(e.target.value ? Number(e.target.value) : undefined)}
                 className="w-24 px-3 py-2"
               />
               <Input
                 type="number"
-                placeholder="maks."
+                placeholder={t('filter.max')}
                 value={localMaxPrice !== undefined ? String(localMaxPrice) : ''}
                 onChange={(e) => setLocalMaxPrice(e.target.value ? Number(e.target.value) : undefined)}
                 className="w-24 px-3 py-2"

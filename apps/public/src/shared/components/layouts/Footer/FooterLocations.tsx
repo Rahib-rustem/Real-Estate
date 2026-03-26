@@ -2,15 +2,17 @@
 
 import Link from 'next/link';
 import { bakuDistricts, majorCities } from '@/shared/data/footerLocations';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface FooterLocationsProps {
   type: 'districts' | 'cities';
 }
 
 export function FooterLocations({ type }: FooterLocationsProps) {
+  const { t } = useI18n();
   const locations = type === 'districts' ? bakuDistricts : majorCities;
-  const title = type === 'districts' ? 'Bakının rayonları' : 'Bütün Azərbaycan';
-  const ariaLabel = type === 'districts' ? 'Baku districts' : 'Major cities';
+  const title = type === 'districts' ? t('footer.bakuDistricts') : t('footer.allAzerbaijan');
+  const ariaLabel = type === 'districts' ? t('footer.bakuDistricts') : t('footer.allAzerbaijan');
 
   return (
     <div>

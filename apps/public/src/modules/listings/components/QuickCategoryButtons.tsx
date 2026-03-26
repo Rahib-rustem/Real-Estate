@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/shared/contexts/I18nContext";
 import { Button } from "@/design-system";
 import { PropertyCategory } from "@/lib/apartments-shared";
 
@@ -17,6 +18,7 @@ export function QuickCategoryButtons({
   currentCommercialType,
   currentCity,
 }: QuickCategoryButtonsProps) {
+  const { t } = useI18n();
   const router = useRouter();
 
   const citySlug = currentCity
@@ -66,7 +68,7 @@ export function QuickCategoryButtons({
   const iconClass = "w-4 h-4 shrink-0";
   const categories = [
     {
-      label: "Yeni tikili",
+      tKey: "filter.newConstruction",
       icon: (
         <svg
           className={iconClass}
@@ -86,7 +88,7 @@ export function QuickCategoryButtons({
       onClick: () => handleCategoryClick(PropertyCategory.NEW_CONSTRUCTION),
     },
     {
-      label: "Köhnə tikili",
+      tKey: "filter.oldConstruction",
       icon: (
         <svg
           className={iconClass}
@@ -106,7 +108,7 @@ export function QuickCategoryButtons({
       onClick: () => handleCategoryClick(PropertyCategory.APARTMENTS),
     },
     {
-      label: "Həyət evi/Bağ evi",
+      tKey: "filter.houseGarden",
       icon: (
         <svg
           className={iconClass}
@@ -131,7 +133,7 @@ export function QuickCategoryButtons({
       onClick: () => handleCategoryClick(PropertyCategory.HOUSES),
     },
     {
-      label: "Ofis",
+      tKey: "filter.office",
       icon: (
         <svg
           className={iconClass}
@@ -154,7 +156,7 @@ export function QuickCategoryButtons({
         handleCategoryClick(PropertyCategory.COMMERCIAL, null, "office"),
     },
     {
-      label: "Qaraj",
+      tKey: "filter.garage",
       icon: (
         <svg
           className={iconClass}
@@ -177,7 +179,7 @@ export function QuickCategoryButtons({
         handleCategoryClick(PropertyCategory.COMMERCIAL, null, "garage"),
     },
     {
-      label: "Torpaq",
+      tKey: "filter.land",
       icon: (
         <svg
           className={iconClass}
@@ -197,7 +199,7 @@ export function QuickCategoryButtons({
       onClick: () => handleCategoryClick(PropertyCategory.LAND),
     },
     {
-      label: "Obyekt",
+      tKey: "filter.object",
       icon: (
         <svg
           className={iconClass}
@@ -227,7 +229,7 @@ export function QuickCategoryButtons({
         <div className="flex flex-wrap gap-2">
           {categories.map((category) => (
             <Button
-              key={category.label}
+              key={category.tKey}
               type="button"
               variant={category.isActive ? "primary" : "outline"}
               size="md"
@@ -245,7 +247,7 @@ export function QuickCategoryButtons({
               }
               className="shrink-0 flex-nowrap whitespace-nowrap"
             >
-              {category.label}
+              {t(category.tKey)}
             </Button>
           ))}
         </div>

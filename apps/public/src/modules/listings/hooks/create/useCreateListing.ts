@@ -166,7 +166,7 @@ export function useCreateListing() {
                 setResidentialComplexId(dashboard.entity.id);
                 setListingType(ListingType.SALE);
                 setSelectedCategory(PropertyCategory.NEW_CONSTRUCTION);
-                setSelectedCategoryDisplay('Yeni tikili');
+                setSelectedCategoryDisplay('new_construction');
                 setOwnerType('residential_complex');
                 setFormData((prev) => ({
                   ...prev,
@@ -253,12 +253,12 @@ export function useCreateListing() {
     }
   }, [showOtpModal, mobileNumber, otpRequested]);
 
-  // Helper functions
-  const isSimplifiedForm = selectedCategoryDisplay === 'Qaraj' || selectedCategoryDisplay === 'Torpaq' || selectedCategory === PropertyCategory.LAND;
-  const isLandForm = selectedCategoryDisplay === 'Torpaq' || selectedCategory === PropertyCategory.LAND;
-  const isHouseForm = selectedCategoryDisplay === 'Həyət evi/Bağ evi' || selectedCategory === PropertyCategory.HOUSES;
-  const isOfficeForm = selectedCategoryDisplay === 'Ofis';
-  const isObjectForm = selectedCategoryDisplay === 'Obyekt';
+  // Helper functions - selectedCategoryDisplay now stores keys: new_construction, old_construction, house_garden, office, garage, object, land
+  const isSimplifiedForm = selectedCategoryDisplay === 'garage' || selectedCategoryDisplay === 'land' || selectedCategory === PropertyCategory.LAND;
+  const isLandForm = selectedCategoryDisplay === 'land' || selectedCategory === PropertyCategory.LAND;
+  const isHouseForm = selectedCategoryDisplay === 'house_garden' || selectedCategory === PropertyCategory.HOUSES;
+  const isOfficeForm = selectedCategoryDisplay === 'office';
+  const isObjectForm = selectedCategoryDisplay === 'object';
 
   // Step handlers
   const handleListingTypeSelect = (type: ListingType) => {
@@ -267,14 +267,14 @@ export function useCreateListing() {
     setCurrentStep(2);
   };
 
-  const handleCategorySelect = (category: PropertyCategory, displayName: string) => {
+  const handleCategorySelect = (category: PropertyCategory, displayKey: string) => {
     setSelectedCategory(category);
-    setSelectedCategoryDisplay(displayName);
+    setSelectedCategoryDisplay(displayKey);
     const commercialType =
       category === PropertyCategory.COMMERCIAL
-        ? displayName === 'Qaraj'
+        ? displayKey === 'garage'
           ? 'garage'
-          : displayName === 'Obyekt'
+          : displayKey === 'object'
             ? 'object'
             : 'office'
         : undefined;

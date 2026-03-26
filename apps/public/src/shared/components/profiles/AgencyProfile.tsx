@@ -138,7 +138,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                 </svg>
-                Nömrəni göstər
+                {t('agencies.showPhone')}
               </Button>
             </div>
           </div>
@@ -148,14 +148,14 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
         <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-2xl font-bold text-gray-900">
-              {listingTypeFilter === 'rent' ? 'Kirayə' : listingTypeFilter === 'sale' ? 'Satış' : 'Bütün elanlar'}
+              {listingTypeFilter === 'rent' ? t('nav.rent') : listingTypeFilter === 'sale' ? t('listings.sale') : t('listings.allListings')}
             </h2>
             {filteredListings.length > 0 && (
               <Link
                 href={`/agency/${owner.id}`}
                 className="text-sm text-blue-600 hover:text-blue-700 font-medium"
               >
-                Bütün {totalListings} təklifə baxmaq
+                {t('agencies.viewAllOffers').replace('{{count}}', String(totalListings))}
               </Link>
             )}
           </div>
@@ -172,7 +172,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                   : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Bütün bölmələr
+              {t('agencies.allSections')}
             </Button>
             <Button
               type="button"
@@ -184,7 +184,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                   : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Kirayə
+              {t('nav.rent')}
             </Button>
             <Button
               type="button"
@@ -196,7 +196,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                   : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Satış
+              {t('listings.sale')}
             </Button>
             <Button
               type="button"
@@ -208,7 +208,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                   : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Yeni tikililər
+              {t('nav.newConstruction')}
             </Button>
             <Button
               type="button"
@@ -220,7 +220,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                   : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Köhnə tikililər
+              {t('agencies.oldConstructions')}
             </Button>
             <Button
               type="button"
@@ -232,7 +232,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                   : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Həyət evləri/Bağ evləri
+              {t('agencies.housesGardens')}
             </Button>
             <Button
               type="button"
@@ -244,7 +244,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                   : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Ofislər
+              {t('agencies.offices')}
             </Button>
             <Button
               type="button"
@@ -256,7 +256,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
                   : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Torpaq
+              {t('filter.land')}
             </Button>
           </div>
         </div>
@@ -265,7 +265,7 @@ export function AgencyProfile({ owner, listings }: AgencyProfileProps) {
         <div className="bg-white rounded-2xl shadow-lg p-6">
           {filteredListings.length === 0 ? (
             <div className="text-center py-12">
-              <p className="text-gray-600">Bu agentlikdən hələ heç bir elan yoxdur</p>
+              <p className="text-gray-600">{t('agencies.noListings')}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

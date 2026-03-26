@@ -1,3 +1,4 @@
+import { useI18n } from '@/shared/contexts/I18nContext';
 import { GooglePlacesAutocomplete } from '@/shared/components/GooglePlacesAutocomplete';
 import { GoogleMap } from '@/shared/components/GoogleMap';
 import type { City, District, Township } from '@/shared/libs/api';
@@ -44,6 +45,7 @@ export function LocationSection({
   fieldErrors = {},
   setFieldErrors,
 }: LocationSectionProps) {
+  const { t } = useI18n();
   const clearFieldError = (field: string) => {
     if (setFieldErrors) {
       setFieldErrors((prev) => {
@@ -55,12 +57,12 @@ export function LocationSection({
   };
   return (
     <div>
-      <h3 className="text-lg font-bold text-gray-900 mb-6">Yerləşmə *</h3>
+      <h3 className="text-lg font-bold text-gray-900 mb-6">{t('filter.location')} *</h3>
       <Stack gap={4}>
         {/* City */}
         <div data-field-error="address.city">
         <Select
-          label="Şəhər"
+          label={t('common.city')}
           required
           value={selectedCityId}
           onChange={(e) => {
@@ -74,7 +76,7 @@ export function LocationSection({
             }));
           }}
           options={[
-            { value: '', label: 'Seçin' },
+            { value: '', label: t('common.select') },
             ...cities.map((city) => ({
               value: city.id,
               label: city.name,
@@ -88,7 +90,7 @@ export function LocationSection({
       {districts.length > 0 && (
         <div data-field-error="district">
           <Select
-            label="Rayon"
+            label={t('common.district')}
             required
             value={selectedDistrictId}
             onChange={(e) => {
@@ -102,7 +104,7 @@ export function LocationSection({
               }));
             }}
             options={[
-              { value: '', label: 'Seçin' },
+              { value: '', label: t('common.select') },
               ...districts.map((district) => ({
                 value: district.id,
                 label: district.name,
@@ -117,7 +119,7 @@ export function LocationSection({
       {selectedDistrictId && townships.length > 0 && (
         <div data-field-error="township">
           <Select
-            label="Qəsəbə"
+            label={t('common.township')}
             required
             value={selectedTownshipId}
             onChange={(e) => {
@@ -131,7 +133,7 @@ export function LocationSection({
               }));
             }}
             options={[
-              { value: '', label: 'Seçin' },
+              { value: '', label: t('common.select') },
               ...townships.map((township) => ({
                 value: township.id,
                 label: township.name,
@@ -145,7 +147,7 @@ export function LocationSection({
       {/* Address */}
       <div data-field-error="address.street">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          Ünvan (dəqiq yerləşmə) <span className="text-red-500">*</span>
+          {t('listings.addressExact')} <span className="text-red-500">*</span>
         </label>
         <div className="relative">
           <GooglePlacesAutocomplete
@@ -171,7 +173,7 @@ export function LocationSection({
             setSelectedLocation({ lat: place.lat, lng: place.lng });
             setShowMap(true);
           }}
-          placeholder="Ünvan axtarın və ya əl ilə daxil edin"
+          placeholder={t('listings.addressSearchPlaceholder')}
           className="mb-2"
         />
         </div>
@@ -185,7 +187,7 @@ export function LocationSection({
         )}
         {!fieldErrors['address.street'] && (
           <p className="text-xs text-gray-500 mt-1.5">
-            Google autocomplete istifadə edin və ya ünvanı əl ilə daxil edin
+            {t('listings.addressHint')}
           </p>
         )}
       </div>
@@ -203,7 +205,7 @@ export function LocationSection({
               onClick={() => setShowMap(true)}
               className="text-sm text-blue-600 hover:text-blue-700 font-medium transition-colors"
             >
-              Xəritəni aç
+              {t('listings.openMap')}
             </Button>
           )}
           {showMap && (
@@ -213,7 +215,7 @@ export function LocationSection({
               onClick={() => setShowMap(false)}
               className="text-sm text-gray-600 hover:text-gray-700 font-medium transition-colors"
             >
-              Xəritəni bağla
+              {t('listings.closeMap')}
             </Button>
           )}
         </div>
@@ -246,7 +248,7 @@ export function LocationSection({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
-              <p className="text-sm text-gray-500">Xəritədə yerləşmə seçmək üçün xəritəni açın</p>
+              <p className="text-sm text-gray-500">{t('map.openMapToSelectLocation')}</p>
             </div>
           </div>
         )}
