@@ -9,9 +9,13 @@ import {
   ListingFilters,
   CreateListingDto,
   AuthResponse,
+  OtpRequestResponse,
   MediaType,
   MediaUploadResponse,
   CompleteMediaUploadDto,
+  ListingStatus,
+  type Customer,
+  type Agency,
 } from "@/lib/apartments-shared";
 import {
   t as translateShared,
@@ -526,8 +530,10 @@ export async function cityHasDistrictsOrTownships(
 // Auth functions
 export async function requestOtp(
   mobileNumber: string,
-): Promise<{ message: string; otp?: string }> {
-  const response = await api.post("/auth/otp/request", { mobileNumber });
+): Promise<OtpRequestResponse> {
+  const response = await api.post<OtpRequestResponse>("/auth/otp/request", {
+    mobileNumber,
+  });
   return response.data;
 }
 
@@ -540,7 +546,7 @@ export async function verifyOtp(
   email?: string,
 ): Promise<AuthResponse> {
   try {
-    const response = await api.post("/auth/otp/verify", {
+    const response = await api.post<AuthResponse>("/auth/otp/verify", {
       mobileNumber,
       code,
       userType,
@@ -548,7 +554,7 @@ export async function verifyOtp(
       lastName,
       email,
     });
-    const authData: AuthResponse = response.data;
+    const authData = response.data;
 
     // Only store tokens if we have valid data
     if (authData.accessToken && authData.user) {
@@ -593,7 +599,7 @@ export async function verifyOtp(
     }
 
     return authData;
-  } catch (error: any) {
+  } catch (error: unknown) {
     // On error, clear any partial/invalid localStorage data
     if (typeof window !== "undefined") {
       localStorage.removeItem("authToken");
@@ -636,12 +642,12 @@ export function isLoggedIn(): boolean {
   return false;
 }
 
-export function getCurrentUser() {
+export function getCurrentUser(): Customer | null {
   if (typeof window !== "undefined") {
     const userStr = localStorage.getItem("user");
     if (userStr) {
       try {
-        return JSON.parse(userStr);
+        return JSON.parse(userStr) as Customer;
       } catch {
         return null;
       }
@@ -653,7 +659,7 @@ export function getCurrentUser() {
 export async function getMyListings(filters?: {
   page?: number;
   limit?: number;
-  status?: string;
+  status?: ListingStatus;
 }): Promise<PaginatedResponse<ListingResponse>> {
   const response = await api.get("/listings/my/listings", { params: filters });
   throwIfBadStatus(response, tApi("listingsLoadFailed"));
@@ -1199,12 +1205,12 @@ export async function getMyAgency(): Promise<any | null> {
   return response.data ?? null;
 }
 
-export async function getMyComplex(): Promise<any | null> {
+export async function getMyComplex(): Promise<ResidentialComplex | null> {
   try {
-    const response = await api.get("/business/my-complex");
+    const response = await api.get<ResidentialComplex>("/business/my-complex");
     return response.data;
-  } catch (error: any) {
-    if (error.response?.status === 404) {
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) {
       return null;
     }
     throw error;
@@ -1212,7 +1218,7 @@ export async function getMyComplex(): Promise<any | null> {
 }
 
 // Get current user data from backend (to refresh localStorage)
-export async function getCurrentUserFromApi(): Promise<any> {
+export async function getCurrentUserFromApi(): Promise<Customer | null> {
   // Verify token exists before making request
   if (typeof window !== "undefined") {
     const token = localStorage.getItem("authToken");
@@ -1227,7 +1233,7 @@ export async function getCurrentUserFromApi(): Promise<any> {
   try {
     const response = await api.get("/users/me");
     throwIfBadStatus(response, tApi("userProfileFailed"));
-    const userData = response.data;
+    const userData = response.data as Customer;
     if (!userData?.id) {
       return null;
     }
@@ -1252,10 +1258,10 @@ export async function getCurrentUserFromApi(): Promise<any> {
     if (typeof window !== "undefined") {
       const currentUser = getCurrentUser();
       const updatedUser = {
-        ...currentUser,
+        ...(currentUser ?? {}),
         ...userData,
         userType: userData.userType || "owner", // Ensure userType is set
-      };
+      } as Customer;
       localStorage.setItem("user", JSON.stringify(updatedUser));
 
       // Dispatch custom event to notify components (like Header) of auth state change
@@ -1265,9 +1271,9 @@ export async function getCurrentUserFromApi(): Promise<any> {
     }
 
     return userData;
-  } catch (error: any) {
+  } catch (error: unknown) {
     // If we get 401, check if token is still there
-    if (error.response?.status === 401) {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
       console.warn(
         "[getCurrentUserFromApi] Got 401, but this might be expected for new users",
       );
@@ -1279,8 +1285,17 @@ export async function getCurrentUserFromApi(): Promise<any> {
   }
 }
 
-export async function getAgency(agencyId: string): Promise<any> {
-  const response = await api.get(`/agencies/${agencyId}`);
+/** Public agency profile from GET /agencies/:id (superset of shared `Agency`) */
+export type AgencyPublicDetail = Agency & {
+  phone?: string;
+  listingCount?: number;
+  entityStatus?: string;
+};
+
+export async function getAgency(
+  agencyId: string,
+): Promise<AgencyPublicDetail> {
+  const response = await api.get<AgencyPublicDetail>(`/agencies/${agencyId}`);
   return response.data;
 }
 
@@ -1523,6 +1538,7 @@ export interface FinancingOption {
   description?: string;
 }
 
+/** Wire JSON shape for residential complex endpoints (ISO date strings, extended fields) */
 export interface ResidentialComplex {
   id: string;
   name: string;

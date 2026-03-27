@@ -94,7 +94,7 @@ export default function AccountPage() {
       draft: 'Qaralama',
       pending: 'Gözləyir',
       approved: 'Təsdiqləndi',
-      rejected: 'Rədd edildi',
+      rejected: 'İmtina edildi',
       published: 'Yayımlanıb',
       expired: 'Vaxtı bitib',
       archived: 'Arxivləndi',
@@ -343,7 +343,7 @@ export default function AccountPage() {
               size="md"
               onClick={() => setStatusFilter('rejected')}
             >
-              Rədd edildi
+              İmtina edildi
             </Button>
           </div>
         </div>

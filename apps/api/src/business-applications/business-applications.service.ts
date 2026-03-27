@@ -57,7 +57,7 @@ const DEFAULT_TRIAL_CONFIG: TrialConfig = {
 export class RejectBusinessApplicationDto {
   @ApiProperty()
   @IsString()
-  @IsNotEmpty({ message: 'Rədd səbəbi mütləq daxil edilməlidir' })
+  @IsNotEmpty({ message: 'İmtina səbəbi mütləq daxil edilməlidir' })
   rejectReason: string;
 }
 
@@ -488,7 +488,7 @@ export class BusinessApplicationsService {
 
   async reject(id: string, rejectReason: string, adminId?: string): Promise<BusinessApplication> {
     if (!rejectReason || !String(rejectReason).trim()) {
-      throw new BadRequestException('Rədd səbəbi mütləq daxil edilməlidir');
+      throw new BadRequestException('İmtina səbəbi mütləq daxil edilməlidir');
     }
 
     const application = await this.findOne(id);

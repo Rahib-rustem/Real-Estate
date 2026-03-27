@@ -287,7 +287,7 @@ loading: boolean                      // Initial load
 | `payment_pending` | Ödəniş tələb olunur | Amber | "Elanınız təsdiqləndi. Dərc üçün 3 AZN ödəyin." |
 | `pending` | Yoxlanışda | Yellow | — |
 | `approved` / `published` | Təsdiqləndi | Green | "Elanınız uğurla dərc edildi" |
-| `rejected` | Rədd edildi | Red | Rejection reason + fix recommendation |
+| `rejected` | İmtina edildi | Red | Rejection reason + fix recommendation |
 
 ### Rejection Fix Recommendations
 

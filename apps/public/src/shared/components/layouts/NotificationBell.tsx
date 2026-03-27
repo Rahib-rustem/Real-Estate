@@ -85,7 +85,7 @@ export function NotificationBell() {
       case 'published':
         return t('notifications.approved') || 'Təsdiqləndi';
       case 'rejected':
-        return t('notifications.rejected') || 'Rədd edildi';
+        return t('notifications.rejected') || 'İmtina edildi';
       default:
         return status;
     }
@@ -263,7 +263,7 @@ export function NotificationBell() {
                     {notification.status === 'rejected' && notification.rejectionReason && (
                       <div className="mt-2 p-2 bg-error-50 border border-error-100 rounded text-body-xs">
                         <p className="font-medium text-error-800 mb-1">
-                          {t('notifications.rejectionReason') || 'Rədd səbəbi:'}
+                          {t('notifications.rejectionReason') || 'İmtina səbəbi:'}
                         </p>
                         <p className="text-error-700 mb-2">
                           {notification.rejectionReason}

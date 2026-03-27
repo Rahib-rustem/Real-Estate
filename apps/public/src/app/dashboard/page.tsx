@@ -173,7 +173,7 @@ export default function DashboardPage() {
       pending: 'Gözləyir',
       payment_pending: 'Ödəniş gözləyir',
       approved: 'Təsdiqləndi',
-      rejected: 'Rədd edildi',
+      rejected: 'İmtina edildi',
       published: 'Yayımlanıb',
       expired: 'Vaxtı bitib',
       archived: 'Arxivləndi',

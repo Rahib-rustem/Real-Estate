@@ -445,8 +445,8 @@ export class AdminNotificationService {
     return this.createNotification({
       type: 'warning',
       category: 'listing',
-      title: 'Elan rədd edildi',
-      message: `"${listingTitle}" adlı elan rədd edildi. Səbəb: ${reason}`,
+      title: 'Elan imtina edildi',
+      message: `"${listingTitle}" adlı elan imtina edildi. Səbəb: ${reason}`,
       link: `/listings/${listingId}`,
       metadata: richMetadata,
     });

@@ -35,7 +35,7 @@ type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Gözləmədə',
   approved: 'Təsdiqlənib',
-  rejected: 'Rədd edilib',
+  rejected: 'İmtina edilib',
 };
 
 const SERVICE_TYPE_LABELS: Record<string, string> = {
@@ -56,7 +56,7 @@ const STATUS_FILTER_OPTIONS: SegmentedControlOption[] = [
   { value: 'pending', label: 'Gözləmədə' },
   { value: 'all', label: 'Hamısı' },
   { value: 'approved', label: 'Təsdiqlənib' },
-  { value: 'rejected', label: 'Rədd edilib' },
+  { value: 'rejected', label: 'İmtina edilib' },
 ];
 
 function statusBadgeVariant(v: string): 'warning' | 'success' | 'error' {
@@ -167,7 +167,7 @@ export function BusinessApplicationsView() {
     try {
       setProcessingId(selectedApp.id);
       await rejectApplication({ id: selectedApp.id, rejectReason: reason }).unwrap();
-      showToast('Müraciət rədd edildi', 'success');
+      showToast('Müraciət imtina edildi', 'success');
       setRejectModalOpen(false);
       setSelectedApp(null);
       setRejectCustom('');
@@ -463,7 +463,7 @@ export function BusinessApplicationsView() {
                     onClick={() => setRejectModalOpen(true)}
                     disabled={!!processingId}
                   >
-                    Rədd et
+                    İmtina et
                   </Button>
                   <Button
                     variant="secondary"
@@ -511,7 +511,7 @@ export function BusinessApplicationsView() {
           setRejectModalOpen(false);
           setRejectCustom('');
         }}
-        title="Müraciəti rədd et"
+        title="Müraciəti ləğv et"
         size="md"
         footer={
           <div className="flex justify-end gap-3">
@@ -531,13 +531,13 @@ export function BusinessApplicationsView() {
               onClick={handleReject}
               disabled={!rejectReasonValid || !!processingId}
             >
-              {processingId ? 'Gözləyin...' : 'Rədd et'}
+              {processingId ? 'Gözləyin...' : 'Müraciəti ləğv et'}
             </Button>
           </div>
         }
       >
         <p className="text-gray-700 mb-4">
-          Rədd etmək istədiyinizə əminsiniz? <strong>Səbəb mütləq daxil edilməlidir.</strong>
+          İmtina etmək istədiyinizə əminsiniz? <strong>Səbəb mütləq daxil edilməlidir.</strong>
         </p>
 
         <div className="space-y-4">
@@ -567,7 +567,7 @@ export function BusinessApplicationsView() {
               <div className="ml-6 mt-2">
                 <Input
                   type="textarea"
-                  label="Rədd səbəbi (mütləq)"
+                  label="İmtina səbəbi (mütləq)"
                   value={rejectCustom}
                   onChange={(e) => setRejectCustom(e.target.value)}
                   placeholder={t('businessApplications.rejectPlaceholder')}

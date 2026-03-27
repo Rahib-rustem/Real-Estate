@@ -279,11 +279,11 @@ export function OtpModal({
               type="button"
               variant="outline"
               onClick={onClose}
-              className="flex-1 !h-8 !px-2.5 !text-xs !py-0"
+              className="flex-1 !h-auto min-h-8 px-2.5 py-2 !text-xs leading-snug whitespace-normal"
               size="sm"
               leftIcon={
                 <svg
-                  className="w-3.5 h-3.5"
+                  className="w-3.5 h-3.5 shrink-0"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -305,10 +305,10 @@ export function OtpModal({
               onClick={handleResend}
               disabled={loading || !canResend}
               size="sm"
-              className="flex-1 !h-8 !px-2.5 !text-xs !py-0"
+              className="flex-1 !h-auto min-h-8 px-2.5 py-2 !text-xs leading-snug whitespace-normal"
               leftIcon={
                 <svg
-                  className="w-3.5 h-3.5"
+                  className="w-3.5 h-3.5 shrink-0"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -325,7 +325,12 @@ export function OtpModal({
               {canResend ? (
                 'Yenidən göndər'
               ) : (
-                `Yenidən göndər (${formatTime(resendCooldown)})`
+                <span className="flex flex-col items-center gap-0.5 text-center">
+                  <span>Yenidən göndər</span>
+                  <span className="text-[0.65rem] font-medium tabular-nums text-gray-600">
+                    {formatTime(resendCooldown)}
+                  </span>
+                </span>
               )}
             </Button>
           </div>

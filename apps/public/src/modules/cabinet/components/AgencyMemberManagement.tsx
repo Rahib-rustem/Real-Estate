@@ -112,10 +112,10 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
   async function handleRejectRequest(requestId: string) {
     try {
       await rejectAgencyJoinRequest(requestId);
-      showToast('Müraciət rədd edildi', 'success');
+      showToast('Müraciət imtina edildi', 'success');
       await loadData();
     } catch (err: any) {
-      showToast(getApiErrorMessage(err, 'Müraciəti rədd etmək mümkün olmadı'), 'error');
+      showToast(getApiErrorMessage(err, 'Müraciəti ləğv etmək mümkün olmadı'), 'error');
     }
   }
 
@@ -364,7 +364,7 @@ export function AgencyMemberManagement({ agencyId, agencyName }: AgencyMemberMan
                     onClick={() => handleRejectRequest(request.id)}
                     className="px-3 py-1 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                   >
-                    Rədd et
+                    Ləğv et
                   </Button>
                 </div>
               </div>

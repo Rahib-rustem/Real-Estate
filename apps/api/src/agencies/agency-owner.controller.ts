@@ -126,6 +126,6 @@ export class AgencyOwnerController {
     }
 
     await this.agenciesService.rejectUserJoinRequest(agency.id, requestId);
-    return { message: 'Müraciət rədd edildi' };
+    return { message: 'Müraciət imtina edildi' };
   }
 }

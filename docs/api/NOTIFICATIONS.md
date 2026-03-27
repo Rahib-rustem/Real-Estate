@@ -199,7 +199,7 @@ private async sendEmail(to: string, subject: string, html: string) {
 | # | Method | Trigger | Recipient | Content |
 |---|--------|---------|-----------|---------|
 | 1 | `sendBusinessApplicationApproved` | Admin approves application | Applicant | "Müraciətiniz təsdiqləndi" — includes entity type, next steps (edit profile, publish page) |
-| 2 | `sendBusinessApplicationRejected` | Admin rejects application | Applicant | "Müraciətiniz rədd edildi" — includes rejection reason, can reapply |
+| 2 | `sendBusinessApplicationRejected` | Admin rejects application | Applicant | "Müraciətiniz imtina edildi" — includes rejection reason, can reapply |
 | 3 | `sendBusinessApplicationNote` | Admin sends note | Applicant | "Müraciətinizə qeyd" — includes admin's note text, request for action |
 
 ### Listing Emails
@@ -207,7 +207,7 @@ private async sendEmail(to: string, subject: string, html: string) {
 | # | Method | Trigger | Recipient | Content |
 |---|--------|---------|-----------|---------|
 | 4 | `sendListingApproved` | Admin approves listing | Listing owner | "Elanınız təsdiqləndi" — listing title, link to view |
-| 5 | `sendListingRejected` | Admin rejects listing | Listing owner | "Elanınız rədd edildi" — rejection reason, can edit and resubmit |
+| 5 | `sendListingRejected` | Admin rejects listing | Listing owner | "Elanınız imtina edildi" — rejection reason, can edit and resubmit |
 | 6 | `sendListingPaymentRequired` | Listing approved but needs payment | Listing owner | "Ödəniş tələb olunur" — listing title, payment amount (3 AZN), link to pay |
 | 7 | `sendListingExpiring` | Cron: 3-day or 1-day warning | Listing owner | "Elanınızın müddəti bitir" — days remaining, renew link |
 | 8 | `sendListingExpired` | Cron: listing expired | Listing owner | "Elanınızın müddəti bitdi" — can republish |

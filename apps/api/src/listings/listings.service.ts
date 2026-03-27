@@ -766,7 +766,7 @@ export class ListingsService {
                   await this.personalAccountService.refund(
                     userId,
                     LISTING_PAYMENT_CONFIG.LISTING_PRICE,
-                    `Elan rədd edildi - geri qaytarma (${savedListing.id.substring(0, 8)}...)`,
+                    `Elan imtina edildi - geri qaytarma (${savedListing.id.substring(0, 8)}...)`,
                     'listing',
                     savedListing.id,
                   );
@@ -931,8 +931,8 @@ export class ListingsService {
         const notification = await this.adminNotificationService.createNotification({
           type: 'warning',
           category: 'moderation',
-          title: 'Elan avtomatik rədd edildi',
-          message: `"${savedListing.title || 'Başlıqsız elan'}" adlı elan avtomatik rədd edildi: ${rejectionReason}`,
+          title: 'Elan avtomatik imtina edildi',
+          message: `"${savedListing.title || 'Başlıqsız elan'}" adlı elan avtomatik imtina edildi: ${rejectionReason}`,
           link: `/listings/${savedListing.id}`,
           metadata: {
             listingId: savedListing.id,

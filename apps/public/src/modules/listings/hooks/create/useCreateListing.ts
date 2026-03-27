@@ -636,7 +636,7 @@ export function useCreateListing() {
       } else if (listing.status === 'rejected') {
         const rejectionReason = listing.rejectionReason || 'Naməlum səbəb';
         showToast(
-          `Elanınız rədd edildi: ${rejectionReason}`,
+          `Elanınız imtina edildi: ${rejectionReason}`,
           'error'
         );
       } else {

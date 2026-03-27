@@ -466,6 +466,12 @@ export interface AuthResponse {
   user: User;
 }
 
+/** Response from POST /auth/otp/request (dev may include `otp`) */
+export interface OtpRequestResponse {
+  message: string;
+  otp?: string;
+}
+
 // Media upload types
 export interface MediaUploadResponse {
   id: string;

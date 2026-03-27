@@ -118,10 +118,10 @@ Təşəkkürlər!`,
 
       const notification: EmailNotification = {
         to: application.email,
-        subject: `Müraciətiniz rədd edildi - ${application.companyName}`,
+        subject: `Müraciətiniz imtina edildi - ${application.companyName}`,
         body: `Hörmətli ${application.name},
 
-Təəssüf ki, "${application.companyName}" üçün müraciətiniz rədd edildi.
+Təəssüf ki, "${application.companyName}" üçün müraciətiniz imtina edildi.
 
 Səbəb: ${rejectReason}
 
@@ -130,9 +130,9 @@ Səbəb: ${rejectReason}
 Təşəkkürlər!`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2 style="color: #dc2626;">Müraciətiniz rədd edildi ❌</h2>
+            <h2 style="color: #dc2626;">Müraciətiniz imtina edildi ❌</h2>
             <p>Hörmətli <strong>${application.name}</strong>,</p>
-            <p>Təəssüf ki, "<strong>${application.companyName}</strong>" üçün müraciətiniz rədd edildi.</p>
+            <p>Təəssüf ki, "<strong>${application.companyName}</strong>" üçün müraciətiniz imtina edildi.</p>
             <div style="background: #fee2e2; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626;">
               <p><strong>Səbəb:</strong></p>
               <p>${rejectReason}</p>
@@ -281,10 +281,10 @@ Təşəkkürlər!`,
 
       const notification: EmailNotification = {
         to: email,
-        subject: 'Elanınız rədd edildi',
+        subject: 'Elanınız imtina edildi',
         body: `Hörmətli istifadəçi,
 
-Təəssüf ki, elanınız "${listing.title}" rədd edildi.
+Təəssüf ki, elanınız "${listing.title}" imtina edildi.
 
 Səbəb: ${reason}
 
@@ -295,9 +295,9 @@ Zəhmət olmasa elanınızı yenidən nəzərdən keçirin və düzəliş edər�
 Təşəkkürlər!`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2 style="color: #dc2626;">Elanınız rədd edildi ❌</h2>
+            <h2 style="color: #dc2626;">Elanınız imtina edildi ❌</h2>
             <p>Hörmətli istifadəçi,</p>
-            <p>Təəssüf ki, elanınız "<strong>${listing.title}</strong>" rədd edildi.</p>
+            <p>Təəssüf ki, elanınız "<strong>${listing.title}</strong>" imtina edildi.</p>
             <div style="background: #fee2e2; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626;">
               <p><strong>Səbəb:</strong> ${reason}</p>
             </div>
@@ -1261,7 +1261,7 @@ Təşəkkürlər!`,
   ): Promise<void> {
     try {
       const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
-      const statusText = approved ? 'təsdiqləndi' : 'rədd edildi';
+      const statusText = approved ? 'təsdiqləndi' : 'imtina edildi';
       const statusColor = approved ? '#16a34a' : '#dc2626';
       const statusBg = approved ? '#dcfce7' : '#fee2e2';
       const statusIcon = approved ? '✅' : '❌';

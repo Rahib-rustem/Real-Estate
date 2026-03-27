@@ -6,9 +6,10 @@ import { Button } from '@/design-system';
 import { ListingCard } from '@/shared/components/listings';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { ListingResponse, ListingType, PropertyCategory } from '@/lib/apartments-shared';
+import type { AgencyPublicDetail } from '@/shared/libs/api';
 
 interface AgencyPageClientProps {
-  agency: any;
+  agency: AgencyPublicDetail;
   initialListings: ListingResponse[];
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -36,12 +36,20 @@ const navLinks = [
   { href: "/complexes", labelKey: "nav.newConstruction" },
 ] as const;
 
+/** Matches ghost `size="md"` icon buttons — keeps layout stable when bell mounts */
+const HEADER_ACTION_ICON_SLOT =
+  "relative flex h-10 w-10 shrink-0 items-center justify-center";
+/** Fixed width: same for empty / guest / logged-in so toolbar never shifts */
+const HEADER_AUTH_SLOT =
+  "flex h-10 w-24 shrink-0 items-center justify-center";
+
 export function Header() {
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useI18n();
   const [loggedIn, setLoggedIn] = useState(false);
   const [user, setUser] = useState<any>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hasApprovedBusiness, setHasApprovedBusiness] = useState(false);
 
@@ -50,8 +58,12 @@ export function Header() {
     setUser(getCurrentUser());
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     checkAuthStatus();
+    setAuthReady(true);
+  }, []);
+
+  useEffect(() => {
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === "authToken" || e.key === "user") checkAuthStatus();
     };
@@ -158,7 +170,9 @@ export function Header() {
               <HeartIcon />
             </Button>
 
-            {loggedIn && <NotificationBell />}
+            <div className={HEADER_ACTION_ICON_SLOT}>
+              {authReady && loggedIn ? <NotificationBell /> : null}
+            </div>
 
             <Button
               href="/create"
@@ -173,64 +187,68 @@ export function Header() {
               </span>
             </Button>
 
-            {loggedIn ? (
-              <Dropdown>
-                <DropdownTrigger>
-                  <Button
-                    variant="ghost"
-                    size="md"
-                    aria-label={t("common.profile")}
-                    className="text-gray-600 hover:text-primary-600 rounded-full p-2"
-                  >
-                    <UserIcon />
-                  </Button>
-                </DropdownTrigger>
-                <DropdownMenu
-                  align="end"
-                  side="bottom"
-                  className="min-w-[240px] py-2"
-                >
-                  <div className="px-4 py-3 border-b border-gray-100">
-                    <p className="text-body-sm font-semibold text-gray-900 truncate">
-                      {user?.profileData?.firstName &&
-                      user?.profileData?.lastName
-                        ? `${user.profileData.firstName} ${user.profileData.lastName}`
-                        : user?.mobileNumber}
-                    </p>
-                    <p className="text-body-xs text-gray-500 mt-0.5 truncate">
-                      {user?.mobileNumber}
-                    </p>
-                  </div>
-                  <div className="py-1">
-                    <DropdownLinkItem href="/cabinet">
-                      {t("profile.myProfile")}
-                    </DropdownLinkItem>
-                    <DropdownLinkItem href="/account">
-                      {t("profile.profile")}
-                    </DropdownLinkItem>
-                  </div>
-                  <DropdownDivider />
-                  <div className="py-1">
-                    <DropdownItem
-                      variant="danger"
-                      onClick={handleLogout}
-                      className="font-medium"
+            <div className={HEADER_AUTH_SLOT}>
+              {authReady ? (
+                loggedIn ? (
+                  <Dropdown>
+                    <DropdownTrigger>
+                      <Button
+                        variant="ghost"
+                        size="md"
+                        aria-label={t("common.profile")}
+                        className="text-gray-600 hover:text-primary-600 rounded-full p-2"
+                      >
+                        <UserIcon />
+                      </Button>
+                    </DropdownTrigger>
+                    <DropdownMenu
+                      align="end"
+                      side="bottom"
+                      className="min-w-[240px] py-2"
                     >
-                      {t("auth.logout")}
-                    </DropdownItem>
-                  </div>
-                </DropdownMenu>
-              </Dropdown>
-            ) : (
-              <Button
-                href="/login"
-                variant="outline"
-                size="md"
-                className="font-medium"
-              >
-                {t("auth.login") || "Giriş"}
-              </Button>
-            )}
+                      <div className="px-4 py-3 border-b border-gray-100">
+                        <p className="text-body-sm font-semibold text-gray-900 truncate">
+                          {user?.profileData?.firstName &&
+                          user?.profileData?.lastName
+                            ? `${user.profileData.firstName} ${user.profileData.lastName}`
+                            : user?.mobileNumber}
+                        </p>
+                        <p className="text-body-xs text-gray-500 mt-0.5 truncate">
+                          {user?.mobileNumber}
+                        </p>
+                      </div>
+                      <div className="py-1">
+                        <DropdownLinkItem href="/cabinet">
+                          {t("profile.myProfile")}
+                        </DropdownLinkItem>
+                        <DropdownLinkItem href="/account">
+                          {t("profile.profile")}
+                        </DropdownLinkItem>
+                      </div>
+                      <DropdownDivider />
+                      <div className="py-1">
+                        <DropdownItem
+                          variant="danger"
+                          onClick={handleLogout}
+                          className="font-medium"
+                        >
+                          {t("auth.logout")}
+                        </DropdownItem>
+                      </div>
+                    </DropdownMenu>
+                  </Dropdown>
+                ) : (
+                  <Button
+                    href="/login"
+                    variant="outline"
+                    size="md"
+                    className="font-medium px-3 whitespace-nowrap"
+                  >
+                    {t("auth.login") || "Giriş"}
+                  </Button>
+                )
+              ) : null}
+            </div>
 
             {/* Mobile menu button */}
             <Button
