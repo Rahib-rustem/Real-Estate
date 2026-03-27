@@ -7,6 +7,7 @@ import {
   ValidationSeverity,
   PropertyCategory,
   MediaType,
+  ListingType,
 } from '@apartments/shared';
 import { ListingValidationEntity, Media } from '@apartments/database';
 import { CreateListingDtoClass } from '../dto/create-listing.dto';
@@ -14,6 +15,7 @@ import {
   TEXT_VALIDATION,
   PHOTO_REQUIREMENTS,
   PRICE_RANGES,
+  DAILY_RENT_PRICE_RANGE,
   PROPERTY_VALIDATION,
   PROHIBITED_KEYWORDS,
   VALIDATION_MESSAGES,
@@ -33,10 +35,7 @@ export class ListingValidationService {
   /**
    * Main validation method - runs all rule-based checks
    */
-  async validateListing(
-    dto: CreateListingDtoClass,
-    listingId?: string,
-  ): Promise<ValidationResult> {
+  async validateListing(dto: CreateListingDtoClass, listingId?: string): Promise<ValidationResult> {
     const errors: ValidationError[] = [];
     const warnings: ValidationError[] = [];
 
@@ -58,12 +57,12 @@ export class ListingValidationService {
     }
 
     // Determine severity
-    const hasCriticalErrors = errors.some(e => e.severity === ValidationSeverity.CRITICAL);
+    const hasCriticalErrors = errors.some((e) => e.severity === ValidationSeverity.CRITICAL);
     const severity = hasCriticalErrors
       ? ValidationSeverity.CRITICAL
       : warnings.length > 0
-      ? ValidationSeverity.WARNING
-      : null;
+        ? ValidationSeverity.WARNING
+        : null;
 
     // Calculate validation score (0.0 to 1.0)
     const score = this.calculateValidationScore(errors, warnings);
@@ -78,7 +77,9 @@ export class ListingValidationService {
       warningCount: warnings.length,
       severity,
       score: score?.toFixed(2),
-      criticalErrors: errors.filter(e => e.severity === ValidationSeverity.CRITICAL).map(e => e.field),
+      criticalErrors: errors
+        .filter((e) => e.severity === ValidationSeverity.CRITICAL)
+        .map((e) => e.field),
     });
 
     return {
@@ -211,7 +212,16 @@ export class ListingValidationService {
         return;
       }
 
-      // Category-specific price range
+      // Günlük kirayə — qiymət günlük AZN-dir; ümumi “mənzil minimumu” tətbiq olunmur
+      const isDailyRent = dto.listingType === ListingType.RENT && dto.rentalType === 'daily';
+      if (isDailyRent) {
+        if (dto.price < DAILY_RENT_PRICE_RANGE.min || dto.price > DAILY_RENT_PRICE_RANGE.max) {
+          warnings.push(VALIDATION_MESSAGES.PRICE_OUT_OF_RANGE);
+        }
+        return;
+      }
+
+      // Satış / uzunmüddətli kirayə: category-specific price range
       const category = dto.propertyCategory || PropertyCategory.ALL;
       const priceRange = PRICE_RANGES[category];
 
@@ -237,20 +247,14 @@ export class ListingValidationService {
 
     // Area validation
     if (dto.area !== undefined) {
-      if (
-        dto.area < PROPERTY_VALIDATION.AREA_MIN ||
-        dto.area > PROPERTY_VALIDATION.AREA_MAX
-      ) {
+      if (dto.area < PROPERTY_VALIDATION.AREA_MIN || dto.area > PROPERTY_VALIDATION.AREA_MAX) {
         warnings.push(VALIDATION_MESSAGES.INVALID_AREA);
       }
     }
 
     // Floor validation
     if (dto.floor !== undefined) {
-      if (
-        dto.floor < PROPERTY_VALIDATION.FLOOR_MIN ||
-        dto.floor > PROPERTY_VALIDATION.FLOOR_MAX
-      ) {
+      if (dto.floor < PROPERTY_VALIDATION.FLOOR_MIN || dto.floor > PROPERTY_VALIDATION.FLOOR_MAX) {
         warnings.push(VALIDATION_MESSAGES.INVALID_FLOOR);
       }
 
@@ -329,18 +333,16 @@ export class ListingValidationService {
       ...PROHIBITED_KEYWORDS.SCAM_INDICATORS,
       ...PROHIBITED_KEYWORDS.PROHIBITED_ITEMS,
     ];
-    return allProhibited.some(keyword => lowerText.includes(keyword.toLowerCase()));
+    return allProhibited.some((keyword) => lowerText.includes(keyword.toLowerCase()));
   }
 
   /**
    * Calculate validation score (0.0 to 1.0)
    */
-  private calculateValidationScore(
-    errors: ValidationError[],
-    warnings: ValidationError[],
-  ): number {
-    const criticalErrors = errors.filter(e => e.severity === ValidationSeverity.CRITICAL).length;
-    const warningCount = warnings.length + errors.filter(e => e.severity === ValidationSeverity.WARNING).length;
+  private calculateValidationScore(errors: ValidationError[], warnings: ValidationError[]): number {
+    const criticalErrors = errors.filter((e) => e.severity === ValidationSeverity.CRITICAL).length;
+    const warningCount =
+      warnings.length + errors.filter((e) => e.severity === ValidationSeverity.WARNING).length;
 
     // Start with perfect score
     let score = 1.0;

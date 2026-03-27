@@ -26,6 +26,18 @@ export function PropertyDetailsSection({
   fieldErrors = {},
   setFieldErrors,
 }: PropertyDetailsSectionProps) {
+  const parseOptionalInt = (raw: string): number | undefined => {
+    if (raw === '' || raw === '-') return undefined;
+    const n = Number.parseInt(raw, 10);
+    return Number.isNaN(n) ? undefined : n;
+  };
+
+  const parseOptionalFloat = (raw: string): number | undefined => {
+    if (raw === '' || raw === '-') return undefined;
+    const n = Number.parseFloat(raw);
+    return Number.isNaN(n) ? undefined : n;
+  };
+
   const clearFieldError = (field: string) => {
     if (setFieldErrors) {
       setFieldErrors((prev) => {
@@ -118,7 +130,7 @@ export function PropertyDetailsSection({
                   clearFieldError('roomCount');
                   setFormData((prev) => ({
                     ...prev,
-                    roomCount: parseInt(e.target.value) || undefined,
+                    roomCount: parseOptionalInt(e.target.value),
                   }));
                 }}
                 error={fieldErrors.roomCount}
@@ -140,7 +152,7 @@ export function PropertyDetailsSection({
                   clearFieldError('area');
                   setFormData((prev) => ({
                     ...prev,
-                    area: parseFloat(e.target.value) || undefined,
+                    area: parseOptionalFloat(e.target.value),
                   }));
                 }}
                 error={fieldErrors.area}
@@ -162,7 +174,7 @@ export function PropertyDetailsSection({
                   clearFieldError('landAreaSot');
                   setFormData((prev) => ({
                     ...prev,
-                    landAreaSot: parseFloat(e.target.value) || undefined,
+                    landAreaSot: parseOptionalFloat(e.target.value),
                   }));
                 }}
                 error={fieldErrors.landAreaSot}
@@ -205,7 +217,7 @@ export function PropertyDetailsSection({
                   clearFieldError('floor');
                   setFormData((prev) => ({
                     ...prev,
-                    floor: parseInt(e.target.value) || undefined,
+                    floor: parseOptionalInt(e.target.value),
                   }));
                 }}
                 error={fieldErrors.floor}
@@ -215,19 +227,21 @@ export function PropertyDetailsSection({
 
           {/* Total Floors - Hide for Garage, Land, Houses, Office, and Object */}
           {!isSimplifiedForm && !isHouseForm && !isOfficeForm && !isObjectForm && (
-            <div>
+            <div data-field-error="totalFloors">
               <Input
                 type="number"
                 min={0}
                 label="Mərtəbələrin sayı"
                 required
                 value={formData.totalFloors?.toString() || ''}
-                onChange={(e) =>
+                onChange={(e) => {
+                  clearFieldError('totalFloors');
                   setFormData((prev) => ({
                     ...prev,
-                    totalFloors: parseInt(e.target.value) || undefined,
-                  }))
-                }
+                    totalFloors: parseOptionalInt(e.target.value),
+                  }));
+                }}
+                error={fieldErrors.totalFloors}
               />
             </div>
           )}

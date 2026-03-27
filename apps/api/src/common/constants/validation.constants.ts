@@ -38,6 +38,9 @@ export const PHOTO_REQUIREMENTS = {
   [PropertyCategory.ALL]: { min: 1, max: 20 },
 };
 
+/** Per-day rent (AZN) — not comparable to sale / aylıq kirayə minima */
+export const DAILY_RENT_PRICE_RANGE = { min: 1, max: 500_000 };
+
 // Price Ranges by Category (in AZN)
 export const PRICE_RANGES = {
   [PropertyCategory.APARTMENTS]: { min: 10000, max: 10000000 },

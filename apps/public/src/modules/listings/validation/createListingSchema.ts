@@ -2,6 +2,13 @@ import { z } from 'zod';
 import { ListingType, PropertyCategory } from '@/lib/apartments-shared';
 import { validatePhoneFormat, normalizePhoneNumber } from '../utils/phoneFormatter';
 
+/** Mənzil / yeni tikili — same detail rules (room, area, floor) */
+function isApartmentLikeCategory(category: PropertyCategory | undefined): boolean {
+  return (
+    category === PropertyCategory.APARTMENTS || category === PropertyCategory.NEW_CONSTRUCTION
+  );
+}
+
 // Address schema
 const addressSchema = z.object({
   city: z.string().min(1, 'Şəhər seçilməlidir'),
@@ -93,9 +100,9 @@ export const createListingValidationSchema = (options: {
     // Validate required fields based on property category
     const category = data.propertyCategory;
 
-    // For apartments - require roomCount and area
-    if (category === PropertyCategory.APARTMENTS) {
-      if (!data.roomCount && data.roomCount !== 0) {
+    // For apartments & new construction — require roomCount and area
+    if (isApartmentLikeCategory(category)) {
+      if (data.roomCount === undefined || data.roomCount === null) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: 'Otaq sayı tələb olunur',
@@ -103,7 +110,7 @@ export const createListingValidationSchema = (options: {
         });
       }
 
-      if (!data.area || data.area <= 0) {
+      if (data.area === undefined || data.area === null || data.area <= 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: 'Sahə tələb olunur',
@@ -186,8 +193,8 @@ export const createListingValidationSchema = (options: {
       }
     }
 
-    // For apartments only - require floor info (houses don't have floor field)
-    if (category === PropertyCategory.APARTMENTS) {
+    // For apartments & new construction — require floor info (houses don't have floor field)
+    if (isApartmentLikeCategory(category)) {
       if (data.floor === undefined || data.floor === null) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -237,12 +244,17 @@ export const createListingValidationSchema = (options: {
       });
     }
 
-    // Validate price is reasonable
+    // Validate price is reasonable (günlük kirayə = AZN/gün, aşağı məbləğlər normaldır)
     if (data.price && data.price > 0) {
-      if (data.price < 100) {
+      const isDailyRent =
+        data.listingType === ListingType.RENT && data.rentalType === 'daily';
+      const minSanePrice = isDailyRent ? 1 : 100;
+      if (data.price < minSanePrice) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: 'Qiymət çox aşağıdır',
+          message: isDailyRent
+            ? 'Günlük kirayə üçün qiymət 1 ₼-dən az ola bilməz'
+            : 'Qiymət çox aşağıdır',
           path: ['price'],
         });
       }

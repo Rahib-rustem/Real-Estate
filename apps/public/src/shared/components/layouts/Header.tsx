@@ -36,9 +36,9 @@ const navLinks = [
   { href: "/complexes", labelKey: "nav.newConstruction" },
 ] as const;
 
-/** Matches ghost `size="md"` icon buttons — keeps layout stable when bell mounts */
+/** Matches ghost `size="md"` icon buttons; me-* gives the badge room before “Elan yarat” */
 const HEADER_ACTION_ICON_SLOT =
-  "relative flex h-10 w-10 shrink-0 items-center justify-center";
+  "relative flex h-10 w-10 shrink-0 items-center justify-center me-1.5 sm:me-2";
 /** Fixed width: same for empty / guest / logged-in so toolbar never shifts */
 const HEADER_AUTH_SLOT =
   "flex h-10 w-24 shrink-0 items-center justify-center";
