@@ -96,7 +96,7 @@ export function TopUpModal({
 
       // Non-card methods (terminal, portmanat)
       await onTopUp(amountNum, paymentMethod);
-      showToast('Balans uğurla artırıldı!', 'success');
+      showToast(t('packages.topUpSuccessToast'), 'success');
       onSuccess?.();
       setAmount('');
       setPaymentMethod('bank_card');
@@ -162,8 +162,7 @@ export function TopUpModal({
 
           {paymentMethod === 'bank_card' && (
             <Alert variant="info" className="text-sm">
-              «Balansı artır» düyməsini sıxdıqdan sonra siz bankın təhlükəsiz ödəniş
-              səhifəsinə yönləndiriləcəksiniz.
+              {t('packages.bankRedirectHint')}
             </Alert>
           )}
 
@@ -179,8 +178,7 @@ export function TopUpModal({
           </Card>
 
           <Alert variant="info" className="text-sm">
-            «Balansı artır» düyməsini sıxmaqla siz İstifadəçi razılaşmasını və Ofertanı qəbul
-            etdiyinizi təsdiqləmiş olursunuz.
+            {t('packages.termsAcceptHint')}
           </Alert>
         </form>
       </ModalBody>

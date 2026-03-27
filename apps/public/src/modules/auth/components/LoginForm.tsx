@@ -65,7 +65,7 @@ export function LoginForm() {
       if (err.response?.data?.messageAz || err.response?.data?.message) {
         setError(err.response.data.messageAz || err.response.data.message);
       } else {
-        setError('OTP göndərilməsində xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.');
+        setError(t('auth.otpSendError'));
       }
     } finally {
       setLoading(false);
@@ -86,11 +86,11 @@ export function LoginForm() {
       router.push('/');
     } catch (err: any) {
       if (err.response?.status === 401) {
-        setError('OTP yanlışdır və ya müddəti bitib');
+        setError(t('auth.otpInvalidOrExpired'));
       } else if (err.response?.data?.messageAz || err.response?.data?.message) {
         setError(err.response.data.messageAz || err.response.data.message);
       } else {
-        setError('Giriş zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.');
+        setError(t('auth.loginGenericError'));
       }
     } finally {
       setLoading(false);
@@ -150,7 +150,7 @@ export function LoginForm() {
                       onChange={setMobileNumber}
                       placeholder="(XX) XXX-XX-XX"
                       required
-                      error={error && !mobileNumber ? 'Mobil nömrə tələb olunur' : undefined}
+                      error={error && !mobileNumber ? t('auth.mobileRequiredField') : undefined}
                     />
 
                     {/* Submit Button */}

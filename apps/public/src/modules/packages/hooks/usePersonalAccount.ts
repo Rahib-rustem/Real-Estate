@@ -16,8 +16,14 @@ export function usePersonalAccount() {
         const data = await getPersonalAccountBalance();
         setAccount(data);
       } catch (err: any) {
-        setError(err.message || 'Balans yüklənə bilmədi');
-        console.error('Error loading personal account:', err);
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          setAccount(null);
+          setError(null);
+        } else {
+          setError(err.message || 'Balans yüklənə bilmədi');
+          console.error('Error loading personal account:', err);
+        }
       } finally {
         setLoading(false);
       }

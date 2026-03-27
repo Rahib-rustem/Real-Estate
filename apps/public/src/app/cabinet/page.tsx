@@ -8,10 +8,12 @@ import { useToast } from '@/shared/contexts/ToastContext';
 import { Button } from '@/design-system';
 import { CabinetTabs, CabinetSkeleton, CabinetTabView, ListingsTabView, ProfileTabView, BiznesTabView, CabinetTab, useListings, useTransactions, useAgentRequests } from '@/modules/cabinet';
 import { PackagesAndPromotionsView, TopUpModal, usePersonalAccount, TrialStatusBanner } from '@/modules/packages';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 export default function CabinetPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useI18n();
   const { showToast } = useToast();
   // Support ?tab=...&filter=... and ?my-listings=true&waiting-pay=true (notification link)
   const tabParam = searchParams.get('tab');
@@ -56,7 +58,7 @@ export default function CabinetPage() {
   useEffect(() => {
     const payment = searchParams.get('payment');
     if (payment === 'success') {
-      showToast('Ödəniş uğurla tamamlandı! Balansınız yeniləndi.', 'success');
+      showToast(t('cabinet.paymentSuccessToast'), 'success');
       refresh();
       // Clean up URL params
       const params = new URLSearchParams(searchParams.toString());
@@ -64,14 +66,14 @@ export default function CabinetPage() {
       params.delete('reason');
       router.replace(`/cabinet?${params.toString()}`, { scroll: false });
     } else if (payment === 'error') {
-      const reason = searchParams.get('reason') || 'Ödəniş zamanı xəta baş verdi';
+      const reason = searchParams.get('reason') || t('cabinet.paymentErrorFallback');
       showToast(decodeURIComponent(reason), 'error');
       const params = new URLSearchParams(searchParams.toString());
       params.delete('payment');
       params.delete('reason');
       router.replace(`/cabinet?${params.toString()}`, { scroll: false });
     }
-  }, [searchParams]);
+  }, [searchParams, t, showToast, refresh, router]);
 
   const handleTopUpFromPage = async (amount: number, paymentMethod: string) => {
     await topUp(amount, paymentMethod as 'bank_card' | 'terminal' | 'portmanat');
@@ -102,12 +104,17 @@ export default function CabinetPage() {
       try {
         console.log('[Cabinet] Refreshing user data from backend...');
         const freshUserData = await getCurrentUserFromApi();
+        if (!freshUserData?.id) {
+          console.warn('[Cabinet] No valid session from API; redirecting to login');
+          router.push('/login');
+          return;
+        }
         console.log('[Cabinet] Fresh user data from backend:', {
           id: freshUserData.id,
           mobileNumber: freshUserData.mobileNumber,
           userType: freshUserData.userType,
         });
-        
+
         // Update state with fresh data
         const updatedUser = {
           ...currentUser,
@@ -163,7 +170,11 @@ export default function CabinetPage() {
         return interval;
       } catch (err: any) {
         console.error('[Cabinet] Error refreshing user data:', err);
-        // Fallback to localStorage data
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          router.push('/login');
+          return;
+        }
         setUser(currentUser);
         loadListings();
       }
@@ -254,9 +265,9 @@ export default function CabinetPage() {
             onPayForListing={async (listingId) => {
               try {
                 await payForListing(listingId);
-                showToast('Ödəniş uğurla tamamlandı. Elanınız saytda dərc olundu.', 'success');
+                showToast(t('cabinet.payListingPublishedSuccess'), 'success');
               } catch (err: any) {
-                const msg = getApiErrorMessage(err, 'Ödəniş zamanı xəta baş verdi.');
+                const msg = getApiErrorMessage(err, t('cabinet.payListingErrorFallback'));
                 showToast(msg, 'error');
                 throw err;
               }
@@ -279,17 +290,17 @@ export default function CabinetPage() {
               <div className="bg-white rounded-lg shadow-sm p-8">
                 <div className="text-center">
                   <h2 className="text-xl font-bold text-gray-900 mb-4">
-                    Paketlər bölməsi mövcud deyil
+                    {t('cabinet.packagesTabUnavailableTitle')}
                   </h2>
                   <p className="text-gray-600 mb-6">
-                    Paketlər bölməsindən istifadə etmək üçün biznes səhifəsi yaratmalısınız.
+                    {t('cabinet.packagesTabUnavailableDescription')}
                   </p>
                   <Button
                     variant="primary"
                     size="lg"
                     onClick={() => setActiveTab('biznes')}
                   >
-                    Biznes üçün müraciət et
+                    {t('cabinet.applyForBusinessCta')}
                   </Button>
                 </div>
               </div>

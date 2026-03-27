@@ -32,7 +32,8 @@ const ShoppingCartIcon = () => (
 );
 
 export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndPromotionsViewProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const dateLocale = language === 'az' ? 'az-AZ' : language === 'ru' ? 'ru-RU' : 'en-GB';
   const { showToast } = useToast();
   const { packages: userPackages, activePackage, loading: userPackagesLoading, refresh: refreshUserPackages } = useUserPackages(
     entityType,
@@ -109,7 +110,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
       if (refreshUserPackages) await refreshUserPackages();
       if (entityType === 'individual_agent' && refreshIndividualAgentQuota) await refreshIndividualAgentQuota();
     } catch (error: unknown) {
-      showToast(getApiErrorMessage(error, 'Paket satın alınarkən xəta baş verdi'), 'error');
+      showToast(getApiErrorMessage(error, t('packages.packagePurchaseError')), 'error');
     } finally {
       setPurchasing(false);
     }
@@ -123,10 +124,10 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
 
     try {
       await renewPromotionAction(promotion.listing.id, promotion.type);
-      showToast('Promosiya uğurla yeniləndi!', 'success');
+      showToast(t('packages.promotionRenewSuccess'), 'success');
       refreshPromotions();
     } catch (error: unknown) {
-      showToast(getApiErrorMessage(error, 'Promosiya yenilənə bilmədi'), 'error');
+      showToast(getApiErrorMessage(error, t('packages.promotionRenewError')), 'error');
     }
   };
 
@@ -155,7 +156,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
       {/* Balances */}
       <div>
         <h2 className="text-xl font-bold text-gray-900 mb-4">
-          {entityType === 'individual_agent' ? 'Elan kvotası' : 'Balanslar'}
+          {entityType === 'individual_agent' ? t('packages.listingQuotaHeading') : t('packages.balancesHeading')}
         </h2>
         <BalanceDisplay
           serviceBalance={entityType === 'individual_agent' ? null : serviceBalance}
@@ -192,7 +193,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
             >
               <div className="flex items-center gap-2">
                 <PackageIcon />
-                Paketlər
+                {t('packages.tabPackagesLabel')}
               </div>
             </button>
             <button
@@ -205,7 +206,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
             >
               <div className="flex items-center gap-2">
                 <ShoppingCartIcon />
-                Yerləşdirmələr
+                {t('packages.tabPlacementsLabel')}
               </div>
             </button>
           </nav>
@@ -217,16 +218,20 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               {isTrialActive ? (
                 <div className="space-y-6">
                   <div className="p-4 bg-primary-50 border border-primary-200 rounded-lg">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Aktiv Plan</h3>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('packages.activePlan')}</h3>
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-primary-600 text-body-lg">&#9203;</span>
-                      <span className="font-medium text-primary-800">Trial aktivdir</span>
+                      <span className="font-medium text-primary-800">{t('packages.trialActiveLabel')}</span>
                     </div>
                     <p className="text-sm text-primary-700">
-                      Trial ilə {paymentStatus?.trialRemaining ?? 0} elan qalıb.
+                      {t('packages.trialListingsLeft').replace(
+                        '{{count}}',
+                        String(paymentStatus?.trialRemaining ?? 0),
+                      )}
                       {paymentStatus?.trialEndsAt && (
                         <span className="block mt-1">
-                          Trial bitmə tarixi: {new Date(paymentStatus.trialEndsAt).toLocaleDateString('az-AZ', {
+                          {t('packages.trialEndsOn')}{' '}
+                          {new Date(paymentStatus.trialEndsAt).toLocaleDateString(dateLocale, {
                             day: '2-digit',
                             month: 'long',
                             year: 'numeric',
@@ -237,9 +242,9 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                   </div>
                   {userPackages.filter(p => p.status === 'pending').length > 0 && (
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900 mb-4">Gözləyən Paketlər</h3>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('packages.pendingPackagesTitle')}</h3>
                       <p className="text-sm text-gray-600 mb-3">
-                        Trial bitəndən sonra aşağıdakı paketlər avtomatik aktivləşəcək.
+                        {t('packages.pendingPackagesAfterTrial')}
                       </p>
                       <div className="space-y-3">
                         {userPackages.filter(p => p.status === 'pending').map((pkg) => (
@@ -260,15 +265,18 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               ) : (activePackage?.status === 'pending' || userPackages.filter(p => p.status === 'pending').length > 0) ? (
                 <div className="space-y-6">
                   <Alert variant="warning">
-                    <div className="font-medium">Paketiniz aktivləşdirilməyi gözləyir</div>
+                    <div className="font-medium">{t('packages.packageAwaitingActivationTitle')}</div>
                     <div className="text-sm mt-1">
                       {entityType === 'individual_agent'
-                        ? 'Paketin aktivləşdirilməsi üçün gözləyin.'
-                        : `Paketin aktivləşdirilməsi üçün biznes səhifənizi (${entityType === 'agency' ? 'agentlik' : 'yaşayış kompleksi'}) dərc etməlisiniz.`}
+                        ? t('packages.packageAwaitingActivationIndividual')
+                        : t('packages.packageAwaitingActivationPublish').replace(
+                            '{{entity}}',
+                            t(entityType === 'agency' ? 'packages.entityTypeAgency' : 'packages.entityTypeComplex'),
+                          )}
                     </div>
                   </Alert>
                   <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Gözləyən Paketlər</h3>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('packages.pendingPackagesTitle')}</h3>
                     <div className="space-y-3">
                       {userPackages.filter(p => p.status === 'pending').map((pkg) => (
                         <PackageStatus key={pkg.id} userPackage={pkg} onCancelled={refreshUserPackages} />
@@ -281,9 +289,9 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                   {/* Show expired package warning only if user HAD a package before */}
                   {userPackages.some(p => p.status === 'expired' || p.status === 'cancelled') && (
                     <Alert variant="warning">
-                      <div className="font-medium">Paketinizin müddəti bitib</div>
+                      <div className="font-medium">{t('packages.packageExpiredTitle')}</div>
                       <div className="text-sm mt-1">
-                        Elan yerləşdirməyə davam etmək üçün yeni paket seçin.
+                        {t('packages.packageExpiredHint')}
                       </div>
                     </Alert>
                   )}
@@ -291,7 +299,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                   {/* Package Selection - Always visible for users without active package */}
                   <div>
                     <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-semibold text-gray-900">Mövcud Paketlər</h3>
+                      <h3 className="text-lg font-semibold text-gray-900">{t('packages.availablePackagesTitle')}</h3>
                     </div>
 
                     {packagesLoading ? (
@@ -326,7 +334,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                           leftIcon={<ShoppingCartIcon />}
                           className="whitespace-nowrap"
                         >
-                          Satın al
+                          {t('packages.buyButton')}
                         </Button>
                       </div>
                     )}
@@ -337,7 +345,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               {/* Show package history only if there are expired/cancelled packages or when there's an active package */}
               {(activePackage || userPackages.some(p => p.status === 'expired' || p.status === 'cancelled')) && userPackages.length > 0 && (
                 <div className="mt-6">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Paket tarixçəsi</h3>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('packages.packageHistoryTitle')}</h3>
                   <div className="space-y-3">
                     {userPackages
                       .filter(pkg => pkg.id !== activePackage?.id && pkg.status !== 'pending') // Don't duplicate active or pending packages
@@ -355,14 +363,14 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               {/* Purchase New Promotion Section */}
               <div className="border-b border-gray-200 pb-6">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-gray-900">Yeni Promosiya Al</h3>
+                  <h3 className="text-lg font-semibold text-gray-900">{t('packages.newPromotionSectionTitle')}</h3>
                 </div>
 
                 {listingsLoading ? (
                   <Loading />
                 ) : myListings.length === 0 ? (
                   <Alert variant="info">
-                    Promosiya almaq üçün əvvəlcə elan yerləşdirməlisiniz.
+                    {t('packages.promotionNeedListingFirst')}
                   </Alert>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -404,7 +412,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
 
                 {myListings.length > 6 && (
                   <p className="text-sm text-gray-500 mt-3">
-                    Daha çox elan görmək üçün &ldquo;Mənim elanlarım&rdquo; bölməsini ziyarət edin.
+                    {t('packages.visitMyListingsForMore')}
                   </p>
                 )}
               </div>
@@ -412,7 +420,8 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               {/* Active Promotions */}
               <div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                  Aktiv Promosiyalar {activePromotions.length > 0 && `(${activePromotions.length})`}
+                  {t('packages.activePromotionsTitle')}
+                  {activePromotions.length > 0 ? ` (${activePromotions.length})` : ''}
                 </h3>
 
                 {promotionsLoading ? (
@@ -420,8 +429,8 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
                 ) : activePromotions.length === 0 ? (
                   <EmptyState
                     icon={EmptyStateIcons.document}
-                    title="Aktiv promosiya yoxdur"
-                    description="Elanlarınızı promosiya edərək daha çox müştəri əldə edin."
+                    title={t('packages.noActivePromotionsTitle')}
+                    description={t('packages.noActivePromotionsDesc')}
                     size="sm"
                   />
                 ) : (
@@ -441,7 +450,10 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               {scheduledPromotions.length > 0 && (
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                    Planlaşdırılmış Promosiyalar ({scheduledPromotions.length})
+                    {t('packages.scheduledPromotionsTitle').replace(
+                      '{{count}}',
+                      String(scheduledPromotions.length),
+                    )}
                   </h3>
                   <div className="space-y-3">
                     {scheduledPromotions.map((promotion) => (
@@ -459,7 +471,10 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               {expiredPromotions.length > 0 && (
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                    Müddəti Bitmiş Promosiyalar ({expiredPromotions.length})
+                    {t('packages.expiredPromotionsTitle').replace(
+                      '{{count}}',
+                      String(expiredPromotions.length),
+                    )}
                   </h3>
                   <div className="space-y-3">
                     {expiredPromotions.slice(0, 5).map((promotion) => (
@@ -475,7 +490,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
 
               {/* Promotion Analytics Dashboard */}
               <div className="border-t border-gray-200 pt-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Promosiya Analitikası</h3>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('packages.promotionAnalyticsTitle')}</h3>
                 <PromotionAnalyticsDashboard
                   analytics={promotionAnalytics}
                   loading={analyticsLoading}
@@ -494,7 +509,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
         showCloseButton
         className="w-full max-w-2xl"
       >
-        <ModalHeader>Paket Satın Al</ModalHeader>
+        <ModalHeader>{t('packages.purchasePackageModalTitle')}</ModalHeader>
         <ModalBody className="space-y-4">
           {selectedPackage && (
             <>
@@ -514,7 +529,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
               </div>
 
               <Alert variant="info">
-                Ödəniş şəxsi hesab balansınızdan çıxılacaq.
+                {t('packages.paymentFromPersonalBalance')}
               </Alert>
             </>
           )}
@@ -525,14 +540,14 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
             onClick={() => setShowPurchaseModal(false)}
             disabled={purchasing}
           >
-            Ləğv et
+            {t('packages.modalCancel')}
           </Button>
           <Button
             variant="primary"
             onClick={handlePurchase}
             disabled={purchasing}
           >
-            {purchasing ? 'Gözləyin...' : 'Təsdiqlə'}
+            {purchasing ? t('packages.modalWaiting') : t('packages.modalConfirm')}
           </Button>
         </ModalFooter>
       </Modal>
@@ -559,7 +574,7 @@ export function PackagesAndPromotionsView({ entityType, entityId }: PackagesAndP
           onClose={() => setShowUpgradeModal(false)}
           currentPackageId={activePackage.id}
           onSuccess={() => {
-            showToast('Paket uğurla yüksəldildi!', 'success');
+            showToast(t('packages.packageUpgradeSuccess'), 'success');
             refreshUserPackages();
             refreshServiceBalance();
           }}

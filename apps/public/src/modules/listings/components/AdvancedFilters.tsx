@@ -137,7 +137,7 @@ export const AdvancedFilters = ({
               setShowFilters(false);
             }}
             className="p-2 text-primary-700 hover:bg-gray-100 rounded-lg"
-            aria-label="Close modal"
+            aria-label={t('common.close')}
           >
             ✕
           </Button>
@@ -146,9 +146,8 @@ export const AdvancedFilters = ({
         {/* Body - Scrollable */}
         <div className="flex-1 overflow-y-auto p-6">
           <div className="space-y-6">
-          {/* Yerləşmə */}
           <div>
-            <label className="block text-sm font-semibold text-primary-800 mb-2">Yerləşmə</label>
+            <label className="block text-sm font-semibold text-primary-800 mb-2">{t('filter.location')}</label>
             <div className="flex gap-2">
               <div
                 className="flex-1 px-4 py-3 border border-gray-300 rounded-xl bg-white min-h-[48px] flex items-center justify-between cursor-pointer"
@@ -504,7 +503,7 @@ export const AdvancedFilters = ({
                     filter.rooms?.includes('5+') ? 'bg-primary-900 text-white border-primary-900' : 'bg-white text-primary-800 border-gray-300'
                   }`}
                 >
-                  5+
+                  {t('filter.roomsFivePlus')}
                 </Button>
               </div>
             </div>

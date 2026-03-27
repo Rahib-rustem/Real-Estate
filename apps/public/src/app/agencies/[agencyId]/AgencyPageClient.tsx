@@ -14,6 +14,7 @@ interface AgencyPageClientProps {
 
 export function AgencyPageClient({ agency, initialListings }: AgencyPageClientProps) {
   const { t } = useI18n();
+  const demoViewCount = 7073;
   const [selectedFilter, setSelectedFilter] = useState<'all' | ListingType | PropertyCategory>('all');
   const [showPhone, setShowPhone] = useState(false);
 
@@ -45,9 +46,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
-              <span className="font-medium">
-                Önizləmə rejimi - Bu səhifə hələ dərc olunmayıb və yalnız sizə görünür
-              </span>
+              <span className="font-medium">{t('complexDetail.previewMode')}</span>
             </div>
           </div>
         </div>
@@ -109,9 +108,11 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                       <h1 className="text-2xl font-bold text-gray-900">
-                        {agency.name} daşınmaz əmlak agentliyi
+                        {agency.name} {t('agencies.realEstateAgencyKind')}
                       </h1>
-                      <span className="text-sm text-gray-500">7073 baxış</span>
+                      <span className="text-sm text-gray-500">
+                        {t('agencies.viewCountBadge').replace('{{count}}', String(demoViewCount))}
+                      </span>
                     </div>
                     {agency.description && (
                       <p className="text-gray-700 mb-4 text-sm">{agency.description}</p>
@@ -125,7 +126,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
                       </div>
                     )}
                     <Button variant="primary" size="sm" className="mt-4">
-                      {initialListings.length} təklif
+                      {t('agencies.listingsCount').replace('{{count}}', String(initialListings.length))}
                     </Button>
                   </div>
                 </div>
@@ -209,9 +210,9 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
           saleListings.length > 0 && (
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold text-gray-900">Satış</h2>
+                <h2 className="text-xl font-bold text-gray-900">{t('listings.sale')}</h2>
                 <Button variant="link" size="sm" className="text-sm">
-                  Bütün {saleListings.length} təklifə baxmaq
+                  {t('agencies.viewAllOffers').replace('{{count}}', String(saleListings.length))}
                 </Button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -227,9 +228,9 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
           rentListings.length > 0 && (
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold text-gray-900">Kirayə</h2>
+                <h2 className="text-xl font-bold text-gray-900">{t('listings.rent')}</h2>
                 <Button variant="link" size="sm" className="text-sm">
-                  Bütün {rentListings.length} təklifə baxmaq
+                  {t('agencies.viewAllOffers').replace('{{count}}', String(rentListings.length))}
                 </Button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -243,7 +244,7 @@ export function AgencyPageClient({ agency, initialListings }: AgencyPageClientPr
 
         {filteredListings.length === 0 && (
           <div className="bg-white rounded-lg shadow-sm p-12 text-center">
-            <p className="text-gray-600">Bu agentlikdən hələ elan yoxdur.</p>
+            <p className="text-gray-600">{t('agencies.noListings')}</p>
           </div>
         )}
       </div>

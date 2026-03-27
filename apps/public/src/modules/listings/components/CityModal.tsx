@@ -101,7 +101,7 @@ export const CityModal = ({
       <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
         {/* Header - Fixed */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
-          <h2 className="text-xl font-bold text-primary-900">Şəhər</h2>
+          <h2 className="text-xl font-bold text-primary-900">{t('location.modalTitle')}</h2>
           <Button
             type="button"
             variant="ghost"

@@ -196,7 +196,7 @@ export function LocationSection({
       <div>
         <div className="mb-3 flex items-center justify-between">
           <label className="block text-sm font-semibold text-gray-700">
-            Xəritədə yerləşmə seçin
+            {t('listings.selectLocationOnMap')}
           </label>
           {!showMap && (
             <Button

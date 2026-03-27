@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { getMyTransactions, getPersonalAccountTransactions, getEntityStatusHistory, Transaction, PersonalAccountTransaction, EntityStatusEvent } from '@/shared/libs/api';
 import type { CabinetTab } from '../components/CabinetTabs';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 export type TransactionFilter = 'all' | 'personal_account' | 'packages_promotions';
 
@@ -62,6 +63,7 @@ function isAborted(err: unknown): boolean {
 }
 
 export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilter) {
+  const { t } = useI18n();
   const [transactions, setTransactions] = useState<(Transaction | PersonalAccountTransaction)[]>([]);
   const [transactionsLoading, setTransactionsLoading] = useState(false);
   const [transactionsError, setTransactionsError] = useState<string>('');
@@ -81,7 +83,9 @@ export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilte
         try {
           const listingTransactions = await getMyTransactions(signal);
           if (signal.aborted || !mountedRef.current) return;
-          allTransactions.push(...listingTransactions);
+          if (Array.isArray(listingTransactions)) {
+            allTransactions.push(...listingTransactions);
+          }
         } catch (err) {
           if (isAborted(err)) return;
           console.warn('Error loading listing transactions:', err);
@@ -92,8 +96,10 @@ export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilte
         try {
           const statusHistory = await getEntityStatusHistory();
           if (signal.aborted || !mountedRef.current) return;
-          const statusTransactions = statusHistory.events.map(statusEventToTransaction);
-          allTransactions.push(...statusTransactions);
+          const events = statusHistory?.events;
+          if (Array.isArray(events)) {
+            allTransactions.push(...events.map(statusEventToTransaction));
+          }
         } catch (err) {
           if (isAborted(err)) return;
           console.warn('Error loading entity status history:', err);
@@ -104,7 +110,10 @@ export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilte
         try {
           const personalAccountData = await getPersonalAccountTransactions(undefined, signal);
           if (signal.aborted || !mountedRef.current) return;
-          allTransactions.push(...personalAccountData.transactions);
+          const pt = personalAccountData?.transactions;
+          if (Array.isArray(pt)) {
+            allTransactions.push(...pt);
+          }
         } catch (err) {
           if (isAborted(err)) return;
           console.warn('Error loading personal account transactions:', err);
@@ -138,7 +147,7 @@ export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilte
       console.error('Error loading transactions:', err);
       if (mountedRef.current && loadingForFilterRef.current === filterType) {
         setTransactions([]);
-        setTransactionsError('Əməliyyatlar yüklənmədi');
+        setTransactionsError(t('cabinet.transactionsLoadError'));
       }
     } finally {
       if (loadingForFilterRef.current === filterType) {
@@ -146,7 +155,7 @@ export function useTransactions(activeTab: CabinetTab, filter?: TransactionFilte
         if (mountedRef.current) setTransactionsLoading(false);
       }
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (activeTab !== 'cabinet') return;

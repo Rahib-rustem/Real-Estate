@@ -9,6 +9,7 @@ import { TransactionsTable } from '../components/TransactionsTable';
 import { ListingPaymentInfo } from '../components/ListingPaymentInfo';
 import { TopUpModal, usePersonalAccount } from '@/modules/packages';
 import type { TransactionFilter } from '../hooks/useTransactions';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface CabinetTabViewProps {
   stats: CabinetStats;
@@ -37,6 +38,8 @@ export function CabinetTabView({
   transactionFilter,
   setTransactionFilter,
 }: CabinetTabViewProps) {
+  const { t, language } = useI18n();
+  const dateLocale = language === 'az' ? 'az-AZ' : language === 'ru' ? 'ru-RU' : 'en-GB';
   const { account, loading: accountLoading, error: balanceError, topUp, refresh } = usePersonalAccount();
   const [showTopUpModal, setShowTopUpModal] = useState(false);
 
@@ -49,59 +52,59 @@ export function CabinetTabView({
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-lg shadow-sm p-6">
-        <h2 className="text-xl font-bold text-gray-900 mb-6">Statistika</h2>
+        <h2 className="text-xl font-bold text-gray-900 mb-6">{t('cabinet.statsHeading')}</h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-6 relative">
             <div className="flex items-center justify-between mb-2">
-              <div className="text-sm text-gray-600">Şəxsi hesab</div>
+              <div className="text-sm text-gray-600">{t('cabinet.personalAccountCard')}</div>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setShowTopUpModal(true)}
                 className="text-xs"
               >
-                Artır
+                {t('cabinet.addFundsShort')}
               </Button>
             </div>
             <div className="text-3xl font-bold text-gray-900">
               {accountLoading ? '...' : balanceError ? '—' : `₼${currentBalance.toFixed(2)}`}
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              {balanceError ? 'Balans yüklənə bilmədi' : 'Şəxsi hesab balansı'}
+              {balanceError ? t('cabinet.balanceCouldNotLoad') : t('cabinet.personalAccountBalanceCaption')}
             </p>
             {balanceError && (
               <Button variant="ghost" size="sm" onClick={() => refresh()} className="mt-1 text-xs">
-                Yenilə
+                {t('cabinet.refreshAction')}
               </Button>
             )}
           </div>
 
           <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-6">
-            <div className="text-sm text-gray-600 mb-2">Ödənişli elan balansı</div>
+            <div className="text-sm text-gray-600 mb-2">{t('cabinet.paidListingsBalanceCard')}</div>
             <div className="text-3xl font-bold text-gray-900">0</div>
-            <p className="text-xs text-gray-500 mt-2">Paket balansından istifadə olunur</p>
+            <p className="text-xs text-gray-500 mt-2">{t('cabinet.fromPackageBalanceCaption')}</p>
           </div>
 
           <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-6">
-            <div className="text-sm text-gray-600 mb-2">Elan statistikası</div>
+            <div className="text-sm text-gray-600 mb-2">{t('cabinet.listingStatsHeading')}</div>
             <div className="text-3xl font-bold text-gray-900">{stats.total}</div>
           </div>
         </div>
 
         <div className="border-t border-gray-200 pt-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Elan statistikası</h3>
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('cabinet.listingStatsHeading')}</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <span className="text-gray-700">Hazırda saytda</span>
+              <span className="text-gray-700">{t('cabinet.publishedOnSite')}</span>
               <span className="text-2xl font-bold text-green-600">{stats.published}</span>
             </div>
             <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <span className="text-gray-700">Qəbul olunmayan</span>
+              <span className="text-gray-700">{t('cabinet.rejected')}</span>
               <span className="text-2xl font-bold text-red-600">{stats.rejected}</span>
             </div>
             <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <span className="text-gray-700">Vaxtı bitmiş</span>
+              <span className="text-gray-700">{t('cabinet.expired')}</span>
               <span className="text-2xl font-bold text-orange-600">{stats.expired}</span>
             </div>
           </div>
@@ -116,10 +119,10 @@ export function CabinetTabView({
         {(joinRequests.length > 0 || myAgency) && (
           <div className="border-t border-gray-200 pt-6 mt-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Agentlik</h3>
+              <h3 className="text-lg font-semibold text-gray-900">{t('cabinet.agencySection')}</h3>
               {joinRequests.length > 0 && (
                 <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-medium animate-pulse">
-                  {joinRequests.length} yeni sorğu
+                  {t('cabinet.newJoinRequestsBadge').replace('{{count}}', String(joinRequests.length))}
                 </span>
               )}
             </div>
@@ -127,7 +130,7 @@ export function CabinetTabView({
             {joinRequests.length > 0 && (
               <div className="mb-6 space-y-3">
                 <h4 className="font-semibold text-gray-900 text-base">
-                  Agentlik sorğuları ({joinRequests.length})
+                  {t('cabinet.agencyRequestsWithCount').replace('{{count}}', String(joinRequests.length))}
                 </h4>
                 {joinRequests.map((request) => (
                   <div key={request.id} className="p-4 bg-gradient-to-r from-yellow-50 to-orange-50 border-2 border-yellow-300 rounded-lg shadow-sm">
@@ -145,7 +148,7 @@ export function CabinetTabView({
                           )}
                           <div className="font-bold text-gray-900 text-lg">{request.agency?.name}</div>
                           <span className="px-2 py-1 bg-yellow-200 text-yellow-800 rounded text-xs font-medium">
-                            Yeni sorğu
+                            {t('cabinet.newRequestBadge')}
                           </span>
                         </div>
                         {request.agency?.description && (
@@ -162,7 +165,8 @@ export function CabinetTabView({
                           </div>
                         )}
                         <div className="text-xs text-gray-500 mt-2">
-                          Göndərilib: {new Date(request.createdAt).toLocaleString('az-AZ', {
+                          {t('cabinet.sentOnPrefix')}{' '}
+                          {new Date(request.createdAt).toLocaleString(dateLocale, {
                             day: '2-digit',
                             month: 'short',
                             year: 'numeric',
@@ -173,7 +177,7 @@ export function CabinetTabView({
                         {/* Show info for non-agent users */}
                         {userType !== 'agent' && (
                           <div className="mt-3 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-700">
-                            💡 Qəbul etdikdə agent statusu alacaqsınız və agentlik adından elan yerləşdirə biləcəksiniz.
+                            💡 {t('cabinet.joinAgencyHint')}
                           </div>
                         )}
                       </div>
@@ -184,7 +188,7 @@ export function CabinetTabView({
                           onClick={() => onApproveJoinRequest(request.id)}
                           className="bg-emerald-600 text-white hover:bg-emerald-700 border border-emerald-700"
                         >
-                          {userType === 'agent' ? 'Qəbul et' : 'Qəbul et və Agent ol'}
+                          {userType === 'agent' ? t('cabinet.acceptRequest') : t('cabinet.acceptBecomeAgent')}
                         </Button>
                         <Button
                           variant="danger"
@@ -192,7 +196,7 @@ export function CabinetTabView({
                           onClick={() => onRejectJoinRequest(request.id)}
                           className="bg-red-600 text-white hover:bg-red-700 border border-red-700"
                         >
-                          Rədd et
+                          {t('cabinet.rejectRequest')}
                         </Button>
                       </div>
                     </div>
@@ -225,16 +229,14 @@ export function CabinetTabView({
                     </div>
                   </div>
                   <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">
-                    Agent
+                    {t('cabinet.agentRoleBadge')}
                   </span>
                 </div>
               </div>
             ) : joinRequests.length === 0 && userType === 'agent' && (
               <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
-                <p className="text-gray-600">Hələ heç bir agentliyə üzv deyilsiniz.</p>
-                <p className="text-sm text-gray-500 mt-1">
-                  Agentlik şirkətləri sizə sorğu göndərdikdə burada görünəcək.
-                </p>
+                <p className="text-gray-600">{t('cabinet.notAgencyMemberYet')}</p>
+                <p className="text-sm text-gray-500 mt-1">{t('cabinet.agencyInvitesAppearHere')}</p>
               </div>
             )}
           </div>

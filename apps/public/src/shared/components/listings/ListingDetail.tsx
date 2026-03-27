@@ -47,13 +47,13 @@ const getCategoryKey = (category?: PropertyCategory, commercialType?: string): s
 };
 
 // Helper function to format date (converts to local timezone)
-const formatDate = (date: Date | string): string => {
+const formatDate = (date: Date | string, t: (key: string) => string): string => {
   // Ensure we have a Date object and convert to local timezone
   const listingDate = typeof date === 'string' ? new Date(date) : date;
-  
+
   // Get current date in local timezone
   const now = new Date();
-  
+
   // Create date objects for comparison (local timezone)
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const listingDay = new Date(
@@ -64,17 +64,14 @@ const formatDate = (date: Date | string): string => {
 
   // Check if the listing was updated today (in local timezone)
   if (listingDay.getTime() === today.getTime()) {
-    // Get hours and minutes in local timezone
     const hours = listingDate.getHours().toString().padStart(2, '0');
     const minutes = listingDate.getMinutes().toString().padStart(2, '0');
-    return `bugün ${hours}:${minutes}`;
-  } else {
-    // Format as DD.MM.YYYY in local timezone
-    const day = listingDate.getDate().toString().padStart(2, '0');
-    const month = (listingDate.getMonth() + 1).toString().padStart(2, '0');
-    const year = listingDate.getFullYear();
-    return `${day}.${month}.${year}`;
+    return t('listingDetail.updatedToday').replace('{{time}}', `${hours}:${minutes}`);
   }
+  const day = listingDate.getDate().toString().padStart(2, '0');
+  const month = (listingDate.getMonth() + 1).toString().padStart(2, '0');
+  const year = listingDate.getFullYear();
+  return `${day}.${month}.${year}`;
 };
 
 export function ListingDetail({ listing }: ListingDetailProps) {
@@ -169,7 +166,8 @@ export function ListingDetail({ listing }: ListingDetailProps) {
   };
 
   // Get listing type text
-  const listingTypeText = currentListing.listingType === ListingType.SALE ? 'Satış' : 'Kirayə';
+  const listingTypeText =
+    currentListing.listingType === ListingType.SALE ? t('listings.sale') : t('listings.rent');
   
   // Build breadcrumb category text
   const roomsPart = propertyDetails.roomCount ? t('filter.roomsWithCount').replace('{{count}}', String(propertyDetails.roomCount)) : '';
@@ -182,7 +180,10 @@ export function ListingDetail({ listing }: ListingDetailProps) {
     : `${roomsPart} ${t(getCategoryKey(currentListing.propertyCategory, (propertyDetails as any).commercialType))}`.trim();
 
   // Build title (safe: address may be null for removed/invalid listings)
-  const titleText = currentListing.listingType === ListingType.SALE ? 'Satılır' : 'Kirayə verilir';
+  const titleText =
+    currentListing.listingType === ListingType.SALE
+      ? t('listingDetail.titleForSale')
+      : t('listingDetail.titleForRent');
   const districtPart = currentListing.address?.district ? `, ${currentListing.address.district}` : '';
   const title = `${titleText} ${categoryText} ${propertyDetails.area ? propertyDetails.area + ' m²' : ''}${districtPart}`.trim();
 
@@ -304,7 +305,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
             {/* Stats */}
             <div className="bg-white rounded-lg shadow-sm p-4 flex items-center justify-between text-sm text-gray-600">
               <span>{t('listingDetail.viewCount')}: {currentListing.viewCount?.toLocaleString('az-AZ') || '0'}</span>
-              <span>{t('listingDetail.updated')}: {formatDate(currentListing.updatedAt)}</span>
+              <span>{t('listingDetail.updated')}: {formatDate(currentListing.updatedAt, t)}</span>
             </div>
 
             {/* Property Details Table */}
@@ -760,7 +761,7 @@ export function ListingDetail({ listing }: ListingDetailProps) {
 
                 {/* Promotion Buttons - Same icons as everywhere (promotionDisplay): ⭐ İrəli çək, 💎 VIP, 👑 Premium */}
                 <div className="space-y-2 pt-4 border-t border-gray-200">
-                  <p className="text-sm font-semibold text-gray-700 mb-3">Elanı irəli çək</p>
+                  <p className="text-sm font-semibold text-gray-700 mb-3">{t('listingDetail.promoteListingHeading')}</p>
 
                   {/* İrəli çək (HIGHLIGHT) – 3 AZN, star icon */}
                   {(() => {
@@ -777,9 +778,11 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       >
                         <div className="flex items-center gap-2">
                           <span className="text-base" aria-hidden>{c.icon}</span>
-                          <span className="text-sm font-medium text-gray-900">{c.labelAz}</span>
+                          <span className="text-sm font-medium text-gray-900">{t('listingDetail.promotionHighlightName')}</span>
                         </div>
-                        <span className="text-xs text-gray-600">₼3-dən</span>
+                        <span className="text-xs text-gray-600">
+                          {t('listingDetail.promotionPriceFrom').replace('{{amount}}', '3')}
+                        </span>
                       </button>
                     );
                   })()}
@@ -799,9 +802,11 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       >
                         <div className="flex items-center gap-2">
                           <span className="text-base" aria-hidden>{c.icon}</span>
-                          <span className="text-sm font-medium text-gray-900">VIP Elan</span>
+                          <span className="text-sm font-medium text-gray-900">{t('listingDetail.promotionVipName')}</span>
                         </div>
-                        <span className="text-xs text-gray-600">₼5-dən</span>
+                        <span className="text-xs text-gray-600">
+                          {t('listingDetail.promotionPriceFrom').replace('{{amount}}', '5')}
+                        </span>
                       </button>
                     );
                   })()}
@@ -821,9 +826,11 @@ export function ListingDetail({ listing }: ListingDetailProps) {
                       >
                         <div className="flex items-center gap-2">
                           <span className="text-base" aria-hidden>{c.icon}</span>
-                          <span className="text-sm font-medium text-gray-900">Premium Elan</span>
+                          <span className="text-sm font-medium text-gray-900">{t('listingDetail.promotionPremiumName')}</span>
                         </div>
-                        <span className="text-xs text-gray-600">₼7-dən</span>
+                        <span className="text-xs text-gray-600">
+                          {t('listingDetail.promotionPriceFrom').replace('{{amount}}', '7')}
+                        </span>
                       </button>
                     );
                   })()}

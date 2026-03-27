@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { approveJoinRequest, rejectJoinRequest, getMyJoinRequests, getMyAgency } from '@/shared/libs/api';
 import type { NotificationType } from '@/shared/components/modals';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface UseAgentRequestsParams {
   user: any;
@@ -11,6 +12,7 @@ interface UseAgentRequestsParams {
 }
 
 export function useAgentRequests({ user, showToast, loadListings }: UseAgentRequestsParams) {
+  const { t } = useI18n();
   const [joinRequests, setJoinRequests] = useState<any[]>([]);
   const [myAgency, setMyAgency] = useState<any | null>(null);
 
@@ -42,11 +44,11 @@ export function useAgentRequests({ user, showToast, loadListings }: UseAgentRequ
   const loadAgentData = async (_freshUserData?: any) => {
     try {
       const data = await getMyJoinRequests();
-      const requestsArray = Array.isArray(data) ? data : (data ? [data] : []);
-      setJoinRequests(requestsArray);
+      // Never wrap non-arrays: 4xx bodies (e.g. { message: 'Unauthorized' }) are objects and must not become fake "requests".
+      setJoinRequests(Array.isArray(data) ? data : []);
 
       const agency = await getMyAgency();
-      setMyAgency(agency);
+      setMyAgency(agency && typeof agency === "object" && "id" in agency ? agency : null);
     } catch (err: any) {
       setJoinRequests([]);
       setMyAgency(null);
@@ -58,7 +60,7 @@ export function useAgentRequests({ user, showToast, loadListings }: UseAgentRequ
       await approveJoinRequest(requestId);
 
       // Show success message
-      showToast('Agentliyə qoşuldunuz! Səhifə yenilənir...', 'success');
+      showToast(t('cabinet.joinAgencySuccess'), 'success');
 
       // Reload all data after approval
       await Promise.all([
@@ -73,22 +75,22 @@ export function useAgentRequests({ user, showToast, loadListings }: UseAgentRequ
       }, 1000);
     } catch (err: any) {
       console.error('[useAgentRequests] Error approving request:', err);
-      const errorMessage = err.response?.data?.message || 'Sorğu qəbul edilərkən xəta baş verdi';
+      const errorMessage = err.response?.data?.message || t('cabinet.joinRequestApproveError');
       showToast(errorMessage, 'error');
     }
   };
 
   const handleRejectRequest = async (requestId: string) => {
-    if (!confirm('Bu sorğunu rədd etmək istədiyinizə əminsiniz?')) {
+    if (!confirm(t('cabinet.confirmRejectInvitation'))) {
       return;
     }
     try {
       await rejectJoinRequest(requestId);
       await loadJoinRequests();
-      showToast('Sorğu rədd edildi.', 'success');
+      showToast(t('cabinet.joinRequestRejected'), 'success');
     } catch (err: any) {
       console.error('[useAgentRequests] Error rejecting request:', err);
-      const errorMessage = err.response?.data?.message || 'Sorğu rədd edilərkən xəta baş verdi';
+      const errorMessage = err.response?.data?.message || t('cabinet.joinRequestRejectError');
       showToast(errorMessage, 'error');
     }
   };

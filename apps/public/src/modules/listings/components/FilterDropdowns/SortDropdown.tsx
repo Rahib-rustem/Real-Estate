@@ -1,7 +1,9 @@
 'use client';
 
+import { useMemo } from 'react';
 import { FilterState } from '../../types';
 import { Button } from '@/design-system';
+import { useI18n } from '@/shared/contexts/I18nContext';
 
 interface SortDropdownProps {
   filter: FilterState;
@@ -22,15 +24,6 @@ type SortOption = {
   sortOrder: 'asc' | 'desc';
 };
 
-const SORT_OPTIONS: SortOption[] = [
-  { label: 'Ən yenilər', sortBy: 'publishedAt', sortOrder: 'desc' },
-  { label: 'Yenilənən üzrə', sortBy: 'updatedAt', sortOrder: 'desc' },
-  { label: 'Sahə (azdan çoxa)', sortBy: 'area', sortOrder: 'asc' },
-  { label: 'Sahə (çoxdan aza)', sortBy: 'area', sortOrder: 'desc' },
-  { label: 'Qiymət (azdan çoxa)', sortBy: 'price', sortOrder: 'asc' },
-  { label: 'Qiymət (çoxdan aza)', sortBy: 'price', sortOrder: 'desc' },
-];
-
 export const SortDropdown = ({
   filter,
   setFilter,
@@ -43,11 +36,23 @@ export const SortDropdown = ({
   updateUrl,
   listingTypeFilter,
 }: SortDropdownProps) => {
+  const { t } = useI18n();
+  const sortOptions = useMemo<SortOption[]>(
+    () => [
+      { label: t('filter.sortNewest'), sortBy: 'publishedAt', sortOrder: 'desc' },
+      { label: t('filter.sortUpdated'), sortBy: 'updatedAt', sortOrder: 'desc' },
+      { label: t('filter.sortAreaAsc'), sortBy: 'area', sortOrder: 'asc' },
+      { label: t('filter.sortAreaDesc'), sortBy: 'area', sortOrder: 'desc' },
+      { label: t('filter.sortPriceAsc'), sortBy: 'price', sortOrder: 'asc' },
+      { label: t('filter.sortPriceDesc'), sortBy: 'price', sortOrder: 'desc' },
+    ],
+    [t],
+  );
   const getCurrentSortLabel = () => {
-    const currentSort = SORT_OPTIONS.find(
-      (opt) => opt.sortBy === (filter.sortBy || 'publishedAt') && opt.sortOrder === (filter.sortOrder || 'desc')
+    const currentSort = sortOptions.find(
+      (opt) => opt.sortBy === (filter.sortBy || 'publishedAt') && opt.sortOrder === (filter.sortOrder || 'desc'),
     );
-    return currentSort?.label || 'Ən yenilər';
+    return currentSort?.label || t('filter.sortNewest');
   };
 
   return (
@@ -81,7 +86,7 @@ export const SortDropdown = ({
             onClick={() => setShowSort(false)}
           />
           <div className="absolute mt-2 bg-white shadow-xl rounded-2xl border-2 border-gray-100 w-72 z-[100] p-2 overflow-hidden">
-            {SORT_OPTIONS.map((option, index) => {
+            {sortOptions.map((option, index) => {
               const isSelected =
                 filter.sortBy === option.sortBy && filter.sortOrder === option.sortOrder;
 

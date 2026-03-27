@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { getListings } from '@/shared/libs/api';
 import { Button } from '@/design-system';
@@ -15,20 +15,14 @@ interface FilteredRegularSectionProps {
   listingTypeFilter: 'sale' | 'rent' | null;
 }
 
-type SortOption = {
-  label: string;
+type SortKey = {
   sortBy: 'publishedAt' | 'updatedAt' | 'area' | 'price';
   sortOrder: 'asc' | 'desc';
 };
 
-const SORT_OPTIONS: SortOption[] = [
-  { label: 'Tarix üzrə', sortBy: 'publishedAt', sortOrder: 'desc' },
-  { label: 'Yenilənən üzrə', sortBy: 'updatedAt', sortOrder: 'desc' },
-  { label: 'Artan sahə üzrə', sortBy: 'area', sortOrder: 'asc' },
-  { label: 'Azalan sahə üzrə', sortBy: 'area', sortOrder: 'desc' },
-  { label: 'Artan qiymət üzrə', sortBy: 'price', sortOrder: 'asc' },
-  { label: 'Azalan qiymət üzrə', sortBy: 'price', sortOrder: 'desc' },
-];
+type SortOption = SortKey & { label: string };
+
+const DEFAULT_SORT_KEY: SortKey = { sortBy: 'publishedAt', sortOrder: 'desc' };
 
 /**
  * FilteredRegularSection Component (bina.az style - "Elanlar" section)
@@ -51,7 +45,24 @@ const SORT_OPTIONS: SortOption[] = [
  * Includes sort options: Tarix (Date), Sahə (Area), Qiymət (Price) - ascending/descending
  */
 export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRegularSectionProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const numberLocale = language === 'az' ? 'az-AZ' : language === 'ru' ? 'ru-RU' : 'en-GB';
+  const sortOptions = useMemo<SortOption[]>(
+    () => [
+      { label: t('filter.sortNewest'), sortBy: 'publishedAt', sortOrder: 'desc' },
+      { label: t('filter.sortUpdated'), sortBy: 'updatedAt', sortOrder: 'desc' },
+      { label: t('filter.sortAreaAsc'), sortBy: 'area', sortOrder: 'asc' },
+      { label: t('filter.sortAreaDesc'), sortBy: 'area', sortOrder: 'desc' },
+      { label: t('filter.sortPriceAsc'), sortBy: 'price', sortOrder: 'asc' },
+      { label: t('filter.sortPriceDesc'), sortBy: 'price', sortOrder: 'desc' },
+    ],
+    [t],
+  );
+  const [sortKey, setSortKey] = useState<SortKey>(DEFAULT_SORT_KEY);
+  const sortOption = useMemo(
+    () => sortOptions.find((o) => o.sortBy === sortKey.sortBy && o.sortOrder === sortKey.sortOrder) ?? sortOptions[0],
+    [sortOptions, sortKey],
+  );
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -59,13 +70,12 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const [sortOption, setSortOption] = useState<SortOption>(SORT_OPTIONS[0]);
   const [showSortDropdown, setShowSortDropdown] = useState(false);
   const loadedRef = useRef(false);
   const didInitialLoadWithEmptyVipRef = useRef(false);
   const { vipSectionListingIds } = useVIPSectionContext();
 
-  const loadListings = useCallback(async (page: number, append: boolean = false, sort: SortOption = sortOption) => {
+  const loadListings = useCallback(async (page: number, append: boolean = false, sort: SortKey = sortKey) => {
     try {
       if (append) {
         setLoadingMore(true);
@@ -113,7 +123,7 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [filter, listingTypeFilter, sortOption, vipSectionListingIds]);
+  }, [filter, listingTypeFilter, sortKey, vipSectionListingIds]);
 
   // Initial load
   useEffect(() => {
@@ -138,11 +148,12 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
   };
 
   const handleSortChange = (option: SortOption) => {
-    setSortOption(option);
+    const key: SortKey = { sortBy: option.sortBy, sortOrder: option.sortOrder };
+    setSortKey(key);
     setShowSortDropdown(false);
     loadedRef.current = false; // Allow reload
     setListings([]); // Clear current listings
-    loadListings(1, false, option);
+    loadListings(1, false, key);
     loadedRef.current = true;
   };
 
@@ -214,7 +225,7 @@ export function FilteredRegularSection({ filter, listingTypeFilter }: FilteredRe
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setShowSortDropdown(false)} />
                 <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-20">
-                  {SORT_OPTIONS.map((option) => (
+                  {sortOptions.map((option) => (
                     <Button
                       key={`${option.sortBy}-${option.sortOrder}`}
                       variant="ghost"

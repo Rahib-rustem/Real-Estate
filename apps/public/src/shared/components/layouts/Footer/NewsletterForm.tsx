@@ -27,7 +27,7 @@ export function NewsletterForm() {
       setTimeout(() => setStatus('idle'), 3000);
     } catch (error: any) {
       setStatus('error');
-      const message = getApiErrorMessage(error, 'Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.');
+      const message = getApiErrorMessage(error, t('footer.subscribeError'));
       setErrorMessage(message);
       setTimeout(() => {
         setStatus('idle');
@@ -56,9 +56,9 @@ export function NewsletterForm() {
           <EmailIcon />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Xəbərlər</p>
+          <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">{t('footer.newsletterTitle')}</p>
           <p className="text-sm text-gray-300 mb-3 leading-relaxed">
-            Yeni elanlar haqqında məlumat alın
+            {t('footer.newsletterDescription')}
           </p>
           <form onSubmit={handleSubmit} className="space-y-2">
             <div className="flex gap-2">
@@ -66,7 +66,7 @@ export function NewsletterForm() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="E-poçt ünvanı"
+                placeholder={t('footer.newsletterPlaceholder')}
                 required
                 disabled={status === 'loading'}
                 className="flex-1"

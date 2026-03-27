@@ -13,6 +13,22 @@ import {
   MediaUploadResponse,
   CompleteMediaUploadDto,
 } from "@/lib/apartments-shared";
+import {
+  t as translateShared,
+  defaultLanguage,
+  type Language,
+} from "@apartments/shared";
+
+function getBrowserLanguage(): Language {
+  if (typeof window === "undefined") return defaultLanguage;
+  const s = localStorage.getItem("app_language");
+  if (s === "az" || s === "en" || s === "ru") return s;
+  return defaultLanguage;
+}
+
+function tApi(key: string): string {
+  return translateShared(`apiClient.${key}`, getBrowserLanguage());
+}
 
 // Re-export types used by consumers
 export type { ListingResponse };
@@ -640,6 +656,7 @@ export async function getMyListings(filters?: {
   status?: string;
 }): Promise<PaginatedResponse<ListingResponse>> {
   const response = await api.get("/listings/my/listings", { params: filters });
+  throwIfBadStatus(response, tApi("listingsLoadFailed"));
   return response.data;
 }
 
@@ -1135,21 +1152,31 @@ export function markNotificationsAsViewed(): void {
   }
 }
 
+/** Axios uses validateStatus: status < 500, so 401 resolves as success unless we check here. */
+function throwIfBadStatus(
+  response: { status: number; statusText?: string; data?: unknown },
+  fallbackMessage: string,
+): void {
+  if (response.status < 400) return;
+  const error: Error & {
+    response?: { data?: unknown; status: number; statusText: string };
+  } = new Error(
+    (response.data as { message?: string } | undefined)?.message ||
+      `${fallbackMessage} (${response.status})`,
+  );
+  error.response = {
+    data: response.data,
+    status: response.status,
+    statusText: response.statusText || "",
+  };
+  throw error;
+}
+
 // Join request functions for agents
 export async function getMyJoinRequests(): Promise<any[]> {
-  console.log("[API] getMyJoinRequests called");
-  console.log("[API] Auth token exists:", !!localStorage.getItem("authToken"));
-
-  try {
-    const response = await api.get("/users/me/join-requests");
-    console.log("[API] ✅ Response status:", response.status);
-    console.log("[API] ✅ Response data:", response.data);
-    return response.data;
-  } catch (error: any) {
-    console.error("[API] ❌ Error in getMyJoinRequests:", error);
-    console.error("[API] Error response:", error.response);
-    throw error;
-  }
+  const response = await api.get("/users/me/join-requests");
+  throwIfBadStatus(response, tApi("joinRequestsFailed"));
+  return Array.isArray(response.data) ? response.data : [];
 }
 
 export async function approveJoinRequest(requestId: string): Promise<any> {
@@ -1165,7 +1192,11 @@ export async function rejectJoinRequest(requestId: string): Promise<void> {
 
 export async function getMyAgency(): Promise<any | null> {
   const response = await api.get("/users/me/agency");
-  return response.data;
+  if (response.status === 404) {
+    return null;
+  }
+  throwIfBadStatus(response, tApi("agencyLoadFailed"));
+  return response.data ?? null;
 }
 
 export async function getMyComplex(): Promise<any | null> {
@@ -1195,7 +1226,11 @@ export async function getCurrentUserFromApi(): Promise<any> {
 
   try {
     const response = await api.get("/users/me");
+    throwIfBadStatus(response, tApi("userProfileFailed"));
     const userData = response.data;
+    if (!userData?.id) {
+      return null;
+    }
 
     // Verify token is still there after API call (in case interceptor cleared it)
     if (typeof window !== "undefined") {
@@ -1301,6 +1336,9 @@ export interface Transaction {
   createdAt: string;
   completedAt?: string;
   listing?: ListingResponse;
+  /** Present for entity publish/unpublish audit rows */
+  actorType?: string;
+  actorName?: string;
 }
 
 export interface PaymentIntentResponse {
@@ -1360,7 +1398,8 @@ export async function getMyTransactions(
   signal?: AbortSignal,
 ): Promise<Transaction[]> {
   const response = await api.get("/listings/my/transactions", { signal });
-  return response.data;
+  throwIfBadStatus(response, tApi("listingTransactionsFailed"));
+  return Array.isArray(response.data) ? response.data : [];
 }
 
 // Get active promotions for a listing
@@ -2042,10 +2081,7 @@ export async function getPersonalAccountBalance(): Promise<{
   lastUpdated: string;
 }> {
   const response = await api.get("/personal-account/balance");
-  if (response.status >= 400) {
-    const msg = (response.data as any)?.message || "Balans yüklənə bilmədi";
-    throw new Error(msg);
-  }
+  throwIfBadStatus(response, tApi("balanceLoadFailed"));
   return response.data;
 }
 
@@ -2097,7 +2133,15 @@ export async function getPersonalAccountTransactions(
     params: filters,
     signal,
   });
-  return response.data;
+  throwIfBadStatus(response, tApi("personalAccountTransactionsFailed"));
+  const data = response.data as {
+    transactions?: PersonalAccountTransaction[];
+    total?: number;
+  } | null;
+  return {
+    transactions: Array.isArray(data?.transactions) ? data.transactions : [],
+    total: typeof data?.total === "number" ? data.total : 0,
+  };
 }
 
 // Complete transaction (authenticated, after payment confirmation)
@@ -2178,7 +2222,8 @@ export async function getMyBusinessApplications(): Promise<
   BusinessApplication[]
 > {
   const response = await api.get("/business/my-applications");
-  return response.data;
+  throwIfBadStatus(response, tApi("businessApplicationsFailed"));
+  return Array.isArray(response.data) ? response.data : [];
 }
 
 // Get approved Fərdi agent application for current user (if any)
@@ -2271,7 +2316,12 @@ export async function getEntityStatusHistory(): Promise<{
   total: number;
 }> {
   const response = await api.get("/business/my-entity/status-history");
-  return response.data;
+  throwIfBadStatus(response, tApi("statusHistoryFailed"));
+  const data = response.data as { events?: EntityStatusEvent[]; total?: number } | undefined;
+  return {
+    events: Array.isArray(data?.events) ? data.events : [],
+    total: typeof data?.total === "number" ? data.total : 0,
+  };
 }
 
 // REMOVED: Health check on page load - was causing pending requests
