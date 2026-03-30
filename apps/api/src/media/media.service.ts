@@ -24,6 +24,7 @@ import {
 import { DuplicateDetectionService } from '../listings/services/duplicate-detection.service';
 import { ImageValidationService } from '../listings/services/image-validation.service';
 import { FileValidationHelper } from './file-validation.helper';
+import { apiServerOrigin } from '../config/public-urls';
 import { getErrorMessage } from '../common/types/errors.types';
 import { CdnHelper } from './cdn.helper';
 import sharp from 'sharp';
@@ -125,16 +126,16 @@ export class MediaService {
    * Without this, direct PUT to pre-signed URLs fails with CORS error.
    */
   private async ensureBucketCors(bucket: string): Promise<void> {
-    const origins = process.env.S3_CORS_ORIGINS?.split(',')
+    const origins = (process.env.S3_CORS_ORIGINS || '')
+      .split(',')
       .map((o) => o.trim())
-      .filter(Boolean) || [
-      'http://localhost:9000',
-      'http://localhost:9001',
-      'http://localhost:9004',
-      'http://localhost:9005',
-      'http://127.0.0.1:9000',
-      'http://127.0.0.1:9004',
-    ];
+      .filter(Boolean);
+    if (origins.length === 0) {
+      console.warn(
+        "[MediaService] S3_CORS_ORIGINS is not set — MinIO CORS not updated. See apps/api/.env.example",
+      );
+      return;
+    }
     try {
       await this.s3
         .putBucketCors({
@@ -632,7 +633,7 @@ export class MediaService {
 
     // Check if this is a circular proxy URL (our own API endpoint)
     // This happens when media was created with a proxy URL instead of original URL
-    const apiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'localhost:9002';
+    const apiUrl = apiServerOrigin().replace(/^https?:\/\//, '');
     const isProxyUrl =
       (media.url.includes('/api/media/') || media.url.includes('/api/v1/media/')) &&
       media.url.includes(apiUrl);

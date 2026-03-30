@@ -17,20 +17,16 @@ export interface UseNotificationSocketIOOptions {
 }
 
 const getSocketIOUrl = (): string => {
-  // For development: connect directly to API server on port 9002
-  // For production: use the same host as the admin panel (assuming reverse proxy)
-  const isDevelopment = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-  
-  if (isDevelopment) {
-    // Connect directly to API server in development (bypassing Vite proxy for WebSocket)
-    // The Vite proxy might not handle Socket.IO upgrades correctly
-    return 'http://localhost:9002';
-  } else {
-    // In production, use the same host (assuming reverse proxy handles routing)
-    const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
-    const host = window.location.host;
-    return `${protocol}//${host}`;
+  const explicit = (import.meta.env.VITE_SOCKET_IO_ORIGIN as string | undefined)?.replace(/\/$/, '');
+  if (explicit) return explicit;
+
+  const viteApi = import.meta.env.VITE_API_URL as string | undefined;
+  if (viteApi && /^https?:\/\//i.test(viteApi)) {
+    return viteApi.replace(/\/api\/?.*$/i, '').replace(/\/$/, '');
   }
+
+  const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
+  return `${protocol}//${window.location.host}`;
 };
 
 export function useNotificationSocketIO({

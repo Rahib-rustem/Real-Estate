@@ -1,8 +1,9 @@
 import { Metadata } from 'next';
+import { publicSiteBaseUrl } from '@/config/public-urls';
 import { generateFAQSchema } from '@/shared/utils/structured-data';
 import { getTranslation } from '@/lib/apartments-shared';
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+const baseUrl = publicSiteBaseUrl();
 
 const FAQ_COUNT = 12;
 

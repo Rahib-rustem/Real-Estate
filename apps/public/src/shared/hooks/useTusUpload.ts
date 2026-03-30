@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
+import { getApiBaseUrl } from '@apartments/api-client';
 
 /**
  * TUS Upload Status
@@ -41,7 +42,7 @@ export interface TusUploadOptions {
 }
 
 const DEFAULT_CHUNK_SIZE = 5 * 1024 * 1024; // 5MB
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002').replace(/\/api\/?.*$/, '') + '/api/v1';
+const API_BASE = getApiBaseUrl();
 
 /**
  * TUS Resumable Upload Hook

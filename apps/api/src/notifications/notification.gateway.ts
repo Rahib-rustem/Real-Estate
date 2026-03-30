@@ -26,15 +26,13 @@ interface AuthenticatedSocket extends Socket {
       ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim())
       : process.env.NODE_ENV === 'production'
         ? [] // Production: No defaults - must be explicitly configured
-        : process.env.CORS_ORIGIN_DEV
-          ? process.env.CORS_ORIGIN_DEV.split(',').map((origin) => origin.trim())
-          : [
-              // Development defaults (fallback only if CORS_ORIGIN_DEV not set)
-              `${process.env.ADMIN_URL || 'http://localhost:9000'}`,
-              `${process.env.ADMIN_URL_PROD || process.env.ADMIN_URL || 'http://localhost:9001'}`,
-              `${process.env.PUBLIC_URL || 'http://localhost:9004'}`,
-              `${process.env.PUBLIC_URL_PROD || process.env.PUBLIC_URL || 'http://localhost:9005'}`,
-            ],
+        : (() => {
+            const dev = (process.env.CORS_ORIGIN_DEV || '')
+              .split(',')
+              .map((origin) => origin.trim())
+              .filter(Boolean);
+            return dev.length > 0 ? dev : true;
+          })(),
     credentials: true,
   },
   transports: ['websocket', 'polling'],

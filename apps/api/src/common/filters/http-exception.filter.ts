@@ -161,10 +161,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
             .split(',')
             .map((o) => o.trim())
             .filter(Boolean)
-        : (
-            process.env.CORS_ORIGIN_DEV ||
-            'http://localhost:9000,http://localhost:9001,http://localhost:9004,http://localhost:9005'
-          )
+        : (process.env.CORS_ORIGIN_DEV || '')
             .split(',')
             .map((o) => o.trim())
             .filter(Boolean);

@@ -18,6 +18,7 @@ import { BalanceService } from '../../packages/balance.service';
 import { PersonalAccountService } from '../../packages/personal-account.service';
 import { PromotionPricingService } from '../../promotion-pricing/promotion-pricing.service';
 
+import { publicSiteOrigin } from '../../config/public-urls';
 import { getErrorMessage } from '../../common/types/errors.types';
 @Injectable()
 export class PromotionService {
@@ -766,7 +767,7 @@ Premium xidmət: ${pricingNameAz}
 Bitmə tarixi: ${promotion.endAt.toLocaleDateString('az-AZ')}
 
 Premium xidməti yeniləmək üçün:
-${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet
+${publicSiteOrigin()}/cabinet
 
 Təşəkkürlər!`,
                     html: `
@@ -779,7 +780,7 @@ Təşəkkürlər!`,
                           <p><strong>Premium xidmət:</strong> ${pricingNameAz}</p>
                           <p><strong>Bitmə tarixi:</strong> ${promotion.endAt.toLocaleDateString('az-AZ')}</p>
                         </div>
-                        <a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet"
+                        <a href="${publicSiteOrigin()}/cabinet"
                            style="display: inline-block; background: #f59e0b; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
                           Premium xidməti yenilə
                         </a>
@@ -1002,7 +1003,7 @@ Səbəb: ${getErrorMessage(error)}
 
 Zəhmət olmasa balansınızı artırın və əl ilə yeniləyin.
 
-Balansı artırmaq: ${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet
+Balansı artırmaq: ${publicSiteOrigin()}/cabinet
 
 Təşəkkürlər!`,
                 html: `
@@ -1014,7 +1015,7 @@ Təşəkkürlər!`,
                       <p><strong>Səbəb:</strong> ${getErrorMessage(error)}</p>
                     </div>
                     <p>Zəhmət olmasa balansınızı artırın və əl ilə yeniləyin.</p>
-                    <a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet"
+                    <a href="${publicSiteOrigin()}/cabinet"
                        style="display: inline-block; background: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
                       Balansı artır
                     </a>

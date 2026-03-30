@@ -4,8 +4,9 @@ import { getListings } from '@/shared/libs/api';
 import { ListingResponse, ListingStatus } from '@/lib/apartments-shared';
 import { OwnerProfile } from '@/shared/components/profiles';
 import { generatePersonSchema, generateBreadcrumbSchema } from '@/shared/utils/structured-data';
+import { publicSiteBaseUrl } from '@/config/public-urls';
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://apartments.az';
+const BASE_URL = publicSiteBaseUrl();
 
 async function getOwnerListings(ownerId: string): Promise<{ listings: ListingResponse[]; owner: any; displayName: string }> {
   try {

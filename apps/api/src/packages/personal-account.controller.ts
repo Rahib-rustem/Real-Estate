@@ -18,6 +18,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Customer } from '@apartments/database';
 import { PaymentMethod, TransactionType } from '@apartments/database';
+import { publicSiteOrigin } from '../config/public-urls';
 import { getErrorMessage, isErrorLike, hasErrorStatus } from '../common/types';
 import { TopUpDto, CreateTopUpIntentDto } from './dto';
 
@@ -171,7 +172,7 @@ export class PersonalAccountController {
     @Res() res: Response,
   ) {
     const effectiveOrderId = orderId || id;
-    const cabinetUrl = process.env.PUBLIC_URL || 'http://localhost:9000';
+    const cabinetUrl = publicSiteOrigin();
 
     if (!effectiveOrderId) {
       return res.redirect(`${cabinetUrl}/cabinet?tab=cabinet&payment=error&reason=missing_order`);

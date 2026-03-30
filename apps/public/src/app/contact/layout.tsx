@@ -1,7 +1,8 @@
 import { Metadata } from 'next';
+import { publicSiteBaseUrl } from '@/config/public-urls';
 import { generateContactPageSchema, generateBreadcrumbSchema } from '@/shared/utils/structured-data';
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://apartments.az';
+const baseUrl = publicSiteBaseUrl();
 
 export const metadata: Metadata = {
   title: 'Əlaqə',

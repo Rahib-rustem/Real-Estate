@@ -3,6 +3,7 @@
 // 2. Multi-segment pathname-based filtering (e.g., /baki/alqi-satqi/menziller)
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { publicSiteBaseUrl } from '@/config/public-urls';
 import { getCMSPageBySlug, CMSPage } from '@/shared/libs/api';
 import { OptimizedImage } from '@/shared/components/OptimizedImage';
 import type { Metadata } from 'next';
@@ -45,7 +46,7 @@ function sanitizeCmsContent(content: string): string {
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+const baseUrl = publicSiteBaseUrl();
 
 // List of reserved routes that should not be treated as CMS pages
 const RESERVED_ROUTES = [

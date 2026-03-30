@@ -1,5 +1,6 @@
 import { getListing } from '@/shared/libs/api';
 import type { Metadata } from 'next';
+import { publicSiteBaseUrl } from '@/config/public-urls';
 import {
   generateListingMetaDescription,
   generateListingTitle,
@@ -12,7 +13,7 @@ import ListingDetailLoading from './loading';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+const baseUrl = publicSiteBaseUrl();
 
 export default async function ListingPage({
   params,

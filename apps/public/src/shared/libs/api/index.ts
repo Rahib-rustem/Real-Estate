@@ -3,6 +3,7 @@ import {
   createApiClient,
   getApiBaseUrl,
 } from "@apartments/api-client";
+import { publicApiOrigin } from "@/config/public-urls";
 import {
   ListingResponse,
   PaginatedResponse,
@@ -88,7 +89,7 @@ api.interceptors.response.use(
     const method = error.config?.method?.toUpperCase() || "GET";
     const url = error.config?.url || "unknown";
     const baseUrl =
-      api.defaults.baseURL?.replace("/api", "") || "http://localhost:9002";
+      publicApiOrigin();
     const fullUrl = `${api.defaults.baseURL}${url}`;
 
     // Handle aborted requests (timeout or cancellation)
@@ -1651,7 +1652,7 @@ export async function checkApiHealth(): Promise<{
 }> {
   try {
     const baseUrl =
-      api.defaults.baseURL?.replace("/api", "") || "http://localhost:9002";
+      publicApiOrigin();
     // Try to access a simple endpoint (Swagger docs endpoint)
     const response = await axios.get(`${baseUrl}/api/docs`, {
       timeout: 5000,
@@ -1672,7 +1673,7 @@ export async function checkApiHealth(): Promise<{
     };
   } catch (error: any) {
     const baseUrl =
-      api.defaults.baseURL?.replace("/api", "") || "http://localhost:9002";
+      publicApiOrigin();
     if (error.code === "ECONNREFUSED") {
       console.error("[API Health] ❌ Connection refused");
       console.error(`[API Health] Expected API URL: ${baseUrl}`);

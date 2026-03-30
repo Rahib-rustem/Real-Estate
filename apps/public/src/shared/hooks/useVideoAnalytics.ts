@@ -1,6 +1,8 @@
 import { useCallback, useRef, useEffect } from 'react';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9003';
+import { publicApiOrigin } from '@/config/public-urls';
+
+const API_URL = publicApiOrigin();
 
 /**
  * Video analytics tracking data

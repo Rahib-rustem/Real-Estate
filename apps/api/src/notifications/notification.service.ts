@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Listing, Customer, BusinessApplication } from '@apartments/database';
+import { publicSiteOrigin } from '../config/public-urls';
 import { getErrorMessage } from '../common/types/errors.types';
 
 export interface EmailNotification {
@@ -54,7 +55,7 @@ export class NotificationService {
             ? 'Yaşayış Kompleksi'
             : 'Fərdi agent';
       const displayName = application.companyName || 'Fərdi agent';
-      const dashboardUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet/business`;
+      const dashboardUrl = `${publicSiteOrigin()}/cabinet/business`;
 
       const listItems =
         entityType === 'individual_agent'
@@ -231,7 +232,7 @@ Elanınız "${listing.title}" uğurla təsdiqləndi və indi saytda dərc olunub
 Elan nömrəsi: ${listing.id}
 Qiymət: ${listing.price} ₼
 
-Elanı görmək üçün: ${process.env.PUBLIC_URL || 'http://localhost:9004'}/listings/${listing.id}
+Elanı görmək üçün: ${publicSiteOrigin()}/listings/${listing.id}
 
 Təşəkkürlər!`,
         html: `
@@ -243,7 +244,7 @@ Təşəkkürlər!`,
               <p><strong>Elan nömrəsi:</strong> ${listing.id}</p>
               <p><strong>Qiymət:</strong> ${listing.price} ₼</p>
             </div>
-            <a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}/listings/${listing.id}"
+            <a href="${publicSiteOrigin()}/listings/${listing.id}"
                style="display: inline-block; background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
               Elanı görmək
             </a>
@@ -330,7 +331,7 @@ Təşəkkürlər!`,
       }
 
       const email = listing.owner.profileData?.email;
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet`;
       const paymentPendingUrl = `${cabinetUrl}?tab=listings&filter=payment_pending`;
       const addBalanceUrl = paymentPendingUrl;
 
@@ -406,7 +407,7 @@ Elan nömrəsi: ${listing.id}
 Qiymət: ${listing.price} ₼
 
 Elanınızı yeniləmək üçün:
-${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet
+${publicSiteOrigin()}/cabinet
 
 Təşəkkürlər!`,
         html: `
@@ -419,7 +420,7 @@ Təşəkkürlər!`,
               <p><strong>Qiymət:</strong> ${listing.price} ₼</p>
               <p><strong>Bitmə tarixi:</strong> ${listing.expiresAt ? new Date(listing.expiresAt).toLocaleDateString('az-AZ') : 'N/A'}</p>
             </div>
-            <a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet"
+            <a href="${publicSiteOrigin()}/cabinet"
                style="display: inline-block; background: #f59e0b; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
               Elanı yenilə
             </a>
@@ -466,7 +467,7 @@ Təşəkkürlər!`,
       };
 
       const promotionName = promotionNames[promotionType] || promotionType;
-      const listingUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/listings/${listing.id}`;
+      const listingUrl = `${publicSiteOrigin()}/listings/${listing.id}`;
 
       const notification: EmailNotification = {
         to: email,
@@ -528,7 +529,7 @@ Təşəkkürlər!`,
           : entityType === 'residential_complex'
             ? 'Yaşayış Kompleksi'
             : 'Fərdi agent';
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet?tab=packages`;
       const formattedDate = expiryDate.toLocaleDateString('az-AZ', {
         day: 'numeric',
         month: 'long',
@@ -599,7 +600,7 @@ Təşəkkürlər!`,
   ): Promise<void> {
     try {
       const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet?tab=packages`;
       const formattedDate = expiryDate.toLocaleDateString('az-AZ', {
         day: 'numeric',
         month: 'long',
@@ -689,7 +690,7 @@ Elanınız "${listing.title}" üçün "${promotionType}" premium xidmətin müdd
 Elan nömrəsi: ${listing.id}
 
 Premium xidməti yeniləmək üçün:
-${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet
+${publicSiteOrigin()}/cabinet
 
 Təşəkkürlər!`,
         html: `
@@ -697,7 +698,7 @@ Təşəkkürlər!`,
             <h2 style="color: #6b7280;">Premium xidmətin müddəti bitdi</h2>
             <p>Hörmətli istifadəçi,</p>
             <p>Elanınız "<strong>${listing.title}</strong>" üçün "<strong>${promotionType}</strong>" premium xidmətin müddəti bitdi.</p>
-            <a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet"
+            <a href="${publicSiteOrigin()}/cabinet"
                style="display: inline-block; background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
               Premium xidməti yenilə
             </a>
@@ -718,7 +719,7 @@ Təşəkkürlər!`,
   async sendWelcomeEmail(email: string, name: string, mobileNumber: string): Promise<void> {
     try {
       const safeName = escapeHtml(name);
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet`;
 
       const notification: EmailNotification = {
         to: email,
@@ -776,7 +777,7 @@ Təşəkkürlər!`,
   ): Promise<void> {
     try {
       const safeTitle = escapeHtml(listingTitle);
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet`;
 
       const notification: EmailNotification = {
         to: email,
@@ -837,7 +838,7 @@ Təşəkkürlər!`,
           : entityType === 'residential_complex'
             ? 'Yaşayış Kompleksi'
             : 'Fərdi agent';
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet?tab=packages`;
       const formattedStart = startDate.toLocaleDateString('az-AZ', {
         day: 'numeric',
         month: 'long',
@@ -911,7 +912,7 @@ Təşəkkürlər!`,
           : entityType === 'residential_complex'
             ? 'Yaşayış Kompleksi'
             : 'Fərdi agent';
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet?tab=packages`;
 
       const balanceItems =
         entityType !== 'individual_agent'
@@ -968,7 +969,7 @@ Təşəkkürlər!`,
     endAt: Date,
   ): Promise<void> {
     try {
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet`;
       const formattedStart = startAt.toLocaleDateString('az-AZ', {
         day: 'numeric',
         month: 'long',
@@ -1032,7 +1033,7 @@ Təşəkkürlər!`,
     transactionId: string,
   ): Promise<void> {
     try {
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet`;
 
       const notification: EmailNotification = {
         to: email,
@@ -1085,7 +1086,7 @@ Təşəkkürlər!`,
   ): Promise<void> {
     try {
       const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet?tab=packages`;
       const formattedEnd = trialEndAt.toLocaleDateString('az-AZ', {
         day: 'numeric',
         month: 'long',
@@ -1144,7 +1145,7 @@ Təşəkkürlər!`,
   ): Promise<void> {
     try {
       const entityTypeName = entityType === 'agency' ? 'Agentlik' : 'Yaşayış Kompleksi';
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=packages`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet?tab=packages`;
       const formattedGraceEnd = gracePeriodEndAt.toLocaleDateString('az-AZ', {
         day: 'numeric',
         month: 'long',
@@ -1209,7 +1210,7 @@ Təşəkkürlər!`,
     message?: string,
   ): Promise<void> {
     try {
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet?tab=business`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet?tab=business`;
 
       const notification: EmailNotification = {
         to: email,
@@ -1260,7 +1261,7 @@ Təşəkkürlər!`,
     approved: boolean,
   ): Promise<void> {
     try {
-      const cabinetUrl = `${process.env.PUBLIC_URL || 'http://localhost:9004'}/cabinet`;
+      const cabinetUrl = `${publicSiteOrigin()}/cabinet`;
       const statusText = approved ? 'təsdiqləndi' : 'imtina edildi';
       const statusColor = approved ? '#16a34a' : '#dc2626';
       const statusBg = approved ? '#dcfce7' : '#fee2e2';

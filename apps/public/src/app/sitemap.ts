@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import { publicSiteBaseUrl } from '@/config/public-urls';
 import {
   getListings,
   getAllPublishedCMSPages,
@@ -6,7 +7,7 @@ import {
   getResidentialComplexes,
 } from '@/shared/libs/api';
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+const baseUrl = publicSiteBaseUrl();
 
 const SITEMAP_IDS = ['0', '1', '2', '3', '4'] as const;
 const ID_STATIC = '0';

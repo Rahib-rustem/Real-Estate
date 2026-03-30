@@ -1,7 +1,15 @@
+import { URL_ENV_DEFAULTS, resolveServerApiV1Base } from '@apartments/shared';
+
 export const env = {
-  publicBaseUrl: process.env.E2E_PUBLIC_URL || 'http://localhost:9004',
-  adminBaseUrl: process.env.E2E_ADMIN_URL || 'http://localhost:9000',
-  apiBaseUrl: process.env.E2E_API_URL || 'http://localhost:9000/api/v1',
+  publicBaseUrl:
+    process.env.E2E_PUBLIC_URL || URL_ENV_DEFAULTS.devPublicSiteOrigin,
+  adminBaseUrl:
+    process.env.E2E_ADMIN_URL || URL_ENV_DEFAULTS.devAdminOrigin,
+  apiBaseUrl:
+    process.env.E2E_API_URL ||
+    resolveServerApiV1Base(process.env, {
+      fallbackOrigin: URL_ENV_DEFAULTS.devApiOrigin,
+    }),
   adminMobile: process.env.E2E_ADMIN_MOBILE || '',
   adminPassword: process.env.E2E_ADMIN_PASSWORD || '',
   adminToken: process.env.E2E_ADMIN_TOKEN || '',

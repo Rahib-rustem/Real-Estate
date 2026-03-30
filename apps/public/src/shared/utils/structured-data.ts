@@ -6,9 +6,10 @@
  * @see https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data
  */
 
+import { publicSiteBaseUrl } from '@/config/public-urls';
 import { ListingResponse, PropertyCategory } from '@/lib/apartments-shared';
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+const BASE_URL = publicSiteBaseUrl();
 
 /**
  * WebSite Schema - For homepage

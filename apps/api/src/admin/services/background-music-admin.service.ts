@@ -17,6 +17,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import axios from 'axios';
 
+import { URL_ENV_DEFAULTS } from '@apartments/shared';
 import { AuditLogService } from '../../audit/audit-log.service';
 import { AuditModule } from '@apartments/database';
 import { getErrorMessage } from '../../common/types/errors.types';
@@ -124,7 +125,9 @@ export class BackgroundMusicAdminService {
       .promise();
 
     const s3PublicUrl =
-      process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || `http://localhost:9010`;
+      process.env.S3_PUBLIC_URL ||
+      process.env.S3_ENDPOINT ||
+      URL_ENV_DEFAULTS.devMinioPublicOrigin;
     const fileUrl = `${s3PublicUrl}/${this.bucketName}/${fileKey}`;
 
     // Try to extract duration via ffprobe
@@ -355,7 +358,9 @@ export class BackgroundMusicAdminService {
         .promise();
 
       const s3PublicUrl =
-        process.env.S3_PUBLIC_URL || process.env.S3_ENDPOINT || `http://localhost:9010`;
+        process.env.S3_PUBLIC_URL ||
+        process.env.S3_ENDPOINT ||
+        URL_ENV_DEFAULTS.devMinioPublicOrigin;
       const fileUrl = `${s3PublicUrl}/${this.bucketName}/${fileKey}`;
 
       // Get next sort order

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { publicSiteBaseUrl, publicApiOrigin } from "@/config/public-urls";
 import { Header, Footer } from "@/shared/components/layouts";
 import { Providers } from "@/shared/components/Providers";
 
@@ -10,12 +11,8 @@ const inter = Inter({
   preload: true,
 });
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
-const apiUrl =
-  (process.env.NEXT_PUBLIC_API_URL || "http://localhost:9002").replace(
-    /\/api\/?.*$/,
-    "",
-  ) + "/api/v1";
+const baseUrl = publicSiteBaseUrl();
+const apiUrl = `${publicApiOrigin()}/api/v1`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),

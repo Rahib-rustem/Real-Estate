@@ -669,3 +669,17 @@ export {
   t,
   translations 
 } from './i18n/index.js';
+
+// URL / site env (single source for dev defaults and env key precedence)
+export {
+  URL_ENV_DEFAULTS,
+  trimTrailingSlash,
+  apiOriginFromRawBaseUrl,
+  readApiOriginFromEnv,
+  readAdminViteProxyApiOriginFromEnv,
+  readBackendPublicSiteOriginFromEnv,
+  readNextPublicBaseUrlFromEnv,
+  readNextPublicApiUrlFromEnv,
+  resolveServerApiV1Base,
+  type UrlEnv,
+} from './env/urlEnv.js';

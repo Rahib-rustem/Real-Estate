@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 import { NewsletterSubscriber } from '@apartments/database';
 import { SubscribeNewsletterDto } from './dto/subscribe.dto';
 import { randomBytes } from 'crypto';
+import { publicSiteOrigin } from '../config/public-urls';
 import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
@@ -159,7 +160,7 @@ export class NewsletterService {
   }
 
   private async sendVerificationEmail(email: string, token: string): Promise<void> {
-    const baseUrl = process.env.FRONTEND_URL || process.env.PUBLIC_URL || 'http://localhost:3000';
+    const baseUrl = publicSiteOrigin();
     const verificationUrl = `${baseUrl}/newsletter/verify/${token}`;
 
     const html = `

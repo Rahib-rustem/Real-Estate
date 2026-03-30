@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import {
+  URL_ENV_DEFAULTS,
+  readAdminViteProxyApiOriginFromEnv,
+} from '@apartments/shared';
 
 export default defineConfig({
   plugins: [
@@ -21,7 +25,9 @@ export default defineConfig({
     port: parseInt(process.env.ADMIN_PORT || '9000'),
     proxy: {
       '/api': {
-        target: process.env.VITE_API_URL || process.env.API_URL || 'http://localhost:9002',
+        target:
+          readAdminViteProxyApiOriginFromEnv(process.env) ??
+          URL_ENV_DEFAULTS.devApiOrigin,
         changeOrigin: true,
         secure: false,
         ws: true,

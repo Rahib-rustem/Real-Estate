@@ -1,4 +1,19 @@
 /** @type {import('next').NextConfig} */
+const {
+  URL_ENV_DEFAULTS,
+  apiOriginFromRawBaseUrl,
+} = require("@apartments/shared");
+
+// Defaults match apps/public/.env.example and `.env.development` (local dev).
+// Production: set NEXT_PUBLIC_* in the host environment (do not rely on these fallbacks).
+const DEFAULT_PUBLIC_BASE =
+  process.env.NEXT_PUBLIC_BASE_URL || URL_ENV_DEFAULTS.devPublicSiteOrigin;
+const DEFAULT_PUBLIC_API =
+  process.env.NEXT_PUBLIC_API_URL || URL_ENV_DEFAULTS.devPublicApiUrlWithApiPath;
+
+const devApiPort = new URL(URL_ENV_DEFAULTS.devApiOrigin).port;
+const devAdminPort = new URL(URL_ENV_DEFAULTS.devAdminOrigin).port;
+
 const nextConfig = {
   // Transpile workspace packages for proper resolution
   transpilePackages: [
@@ -61,13 +76,13 @@ const nextConfig = {
       {
         protocol: "http",
         hostname: "localhost",
-        port: "9002",
+        port: devApiPort,
         pathname: "/api/v1/media/**",
       },
       {
         protocol: "http",
         hostname: "localhost",
-        port: "9000",
+        port: devAdminPort,
         pathname: "/**",
       },
       // Production media hostname (set MEDIA_HOSTNAME env var)
@@ -107,9 +122,11 @@ const nextConfig = {
   // Output configuration for better performance
   output: "standalone", // Optimize for production builds
 
-  // Environment variables
+  // Ensure client bundle sees URLs during build/SSR when shell env is empty
   env: {
-    API_URL: process.env.API_URL || "http://localhost:3002/api",
+    NEXT_PUBLIC_BASE_URL: DEFAULT_PUBLIC_BASE,
+    NEXT_PUBLIC_API_URL: DEFAULT_PUBLIC_API,
+    API_URL: process.env.API_URL || DEFAULT_PUBLIC_API,
   },
 
   // Headers for caching and security
@@ -168,8 +185,7 @@ const nextConfig = {
 
   // Proxy API requests so browser uses same-origin (no CORS).
   async rewrites() {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9002";
-    const backendOrigin = apiUrl.replace(/\/api\/?.*$/, ""); // e.g. http://localhost:9002
+    const backendOrigin = apiOriginFromRawBaseUrl(DEFAULT_PUBLIC_API);
     return [
       // Media proxy: /api/media/* -> /api/v1/media/* (API uses versioned routes)
       {

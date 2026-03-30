@@ -10,6 +10,7 @@ import {
 } from '@apartments/database';
 import { NotificationService } from './notification.service';
 
+import { publicSiteOrigin } from '../config/public-urls';
 import { getErrorMessage } from '../common/types/errors.types';
 export interface CreateNotificationDto {
   customerId: string;
@@ -208,7 +209,7 @@ export class CustomerNotificationService {
    */
   private generateEmailHtml(notification: CustomerNotification): string {
     const linkHtml = notification.link
-      ? `<a href="${process.env.PUBLIC_URL || 'http://localhost:9004'}${notification.link}"
+      ? `<a href="${publicSiteOrigin()}${notification.link}"
            style="display: inline-block; background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 15px;">
            Daha ətraflı
          </a>`

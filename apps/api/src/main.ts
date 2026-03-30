@@ -9,7 +9,9 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import * as Sentry from '@sentry/node';
 
 
+import { readApiOriginFromEnv } from '@apartments/shared';
 import { getErrorMessage } from './common/types/errors.types';
+import { apiListenOrigin } from './config/public-urls';
 // Initialize Sentry for production error tracking
 if (process.env.SENTRY_DSN) {
   Sentry.init({
@@ -161,7 +163,10 @@ async function bootstrap() {
   const isProduction = process.env.NODE_ENV === 'production';
   const corsOriginsList = isProduction
     ? (process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean)
-    : (process.env.CORS_ORIGIN_DEV || 'http://localhost:9000,http://localhost:9001,http://localhost:9004,http://localhost:9005').split(',').map((o) => o.trim()).filter(Boolean);
+    : (process.env.CORS_ORIGIN_DEV || '')
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean);
 
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'log'],
@@ -295,7 +300,9 @@ async function bootstrap() {
 
   const port = process.env.PORT || process.env.API_PORT || 9002;
   const apiHost = process.env.API_HOST || '0.0.0.0';
-  const apiBaseUrl = process.env.API_URL || `http://${apiHost === '0.0.0.0' ? 'localhost' : apiHost}:${port}`;
+  const apiBaseUrl =
+    readApiOriginFromEnv(process.env) ||
+    apiListenOrigin(apiHost, Number(port));
   
   await app.listen(port, apiHost);
 

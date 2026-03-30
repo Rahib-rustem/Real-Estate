@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
+import { publicSiteBaseUrl } from '@/config/public-urls';
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+const baseUrl = publicSiteBaseUrl();
 
 export const metadata: Metadata = {
   title: 'Daxil ol',

@@ -1,9 +1,10 @@
 import { Metadata } from 'next';
+import { publicSiteBaseUrl } from '@/config/public-urls';
 import { getAgency, getAgencyListings } from '@/shared/libs/api';
 import { generateAgencySchema, generateBreadcrumbSchema } from '@/shared/utils/structured-data';
 import { AgencyView } from '@/modules/agencies';
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://apartments.az';
+const BASE_URL = publicSiteBaseUrl();
 
 export async function generateMetadata({
   params,

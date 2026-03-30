@@ -151,7 +151,11 @@ function createElasticsearchClient(
             );
             // This should never fail, but if it does, we're in trouble
             // Return a client with just the node - this is the absolute minimum
-            return new Client({ node: 'http://localhost:9200' });
+            return new Client({
+              node:
+                process.env.ELASTICSEARCH_NODE ||
+                `http://${process.env.ELASTICSEARCH_HOST || 'localhost'}:${process.env.ELASTICSEARCH_PORT || '9200'}`,
+            });
           }
         }
       },

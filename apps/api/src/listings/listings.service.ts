@@ -60,6 +60,7 @@ const LISTING_PAYMENT_CONFIG = {
 };
 import { RedisService } from '../common/redis/redis.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { apiServerOrigin } from '../config/public-urls';
 import { getErrorMessage } from '../common/types/errors.types';
 
 @Injectable()
@@ -2495,9 +2496,9 @@ export class ListingsService {
       media: (listing.media || []).map((mediaItem) => ({
         ...mediaItem,
         // Replace S3 URLs with API proxy URLs (use /api/v1/media for versioned API)
-        url: `${process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002'}/api/v1/media/${mediaItem.id}`,
+        url: `${apiServerOrigin()}/api/v1/media/${mediaItem.id}`,
         thumbUrl: mediaItem.thumbUrl
-          ? `${process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002'}/api/v1/media/${mediaItem.id}/thumb`
+          ? `${apiServerOrigin()}/api/v1/media/${mediaItem.id}/thumb`
           : undefined,
       })),
       // Filter out expired promotions - only return active promotions that haven't expired

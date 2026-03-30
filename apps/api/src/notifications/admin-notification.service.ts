@@ -9,6 +9,7 @@ import {
   Customer,
 } from '@apartments/database';
 
+import { apiServerOrigin } from '../config/public-urls';
 import { getErrorMessage } from '../common/types/errors.types';
 export interface CreateAdminNotificationDto {
   adminUserId?: string; // null = for all admins
@@ -79,11 +80,11 @@ export class AdminNotificationService {
 
         if (firstImage) {
           if (firstImage.id) {
-            metadata.listingImage = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`;
+            metadata.listingImage = `${apiServerOrigin()}/api/v1/media/${firstImage.id}`;
           } else if (firstImage.thumbUrl) {
             metadata.listingImage = firstImage.thumbUrl.startsWith('http')
               ? firstImage.thumbUrl
-              : `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}/thumb`;
+              : `${apiServerOrigin()}/api/v1/media/${firstImage.id}/thumb`;
           } else if (firstImage.url) {
             if (
               firstImage.url.includes('/api/v1/media/') ||

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { publicApiOrigin } from '@/config/public-urls';
 
 /**
  * Video Processing Status
@@ -59,7 +60,7 @@ interface UseVideoStatusReturn {
   refetch: () => Promise<void>;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9003';
+const API_URL = publicApiOrigin();
 
 /**
  * Hook for tracking video processing status

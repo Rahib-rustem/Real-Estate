@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { FileValidationHelper } from './file-validation.helper';
 import { MediaType } from '@apartments/shared';
 
+import { apiServerOrigin } from '../config/public-urls';
 import { getErrorMessage } from '../common/types/errors.types';
 const ENTITY_LOGOS_PREFIX = 'entity-logos/';
 const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -29,8 +30,7 @@ export class EntityMediaService {
       signatureVersion: 'v4',
     });
     this.bucketName = process.env.S3_BUCKET || 'apartments-media';
-    this.apiBaseUrl =
-      process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9002';
+    this.apiBaseUrl = apiServerOrigin();
   }
 
   /**

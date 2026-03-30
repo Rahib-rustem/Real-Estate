@@ -57,6 +57,7 @@ import { NotificationGateway } from '../notifications/notification.gateway';
 import { SupportTicketsAdminService } from './services/support-tickets-admin.service';
 import { TrialsAdminService } from './services/trials-admin.service';
 import { AuditLogService } from '../audit/audit-log.service';
+import { apiServerOrigin } from '../config/public-urls';
 import { getErrorMessage } from '../common/types/errors.types';
 
 @Injectable()
@@ -854,7 +855,7 @@ export class AdminService {
                     enriched.entityImage =
                       firstImage.url ||
                       (firstImage.id
-                        ? `${process.env.API_URL || 'http://localhost:9002'}/api/v1/media/${firstImage.id}`
+                        ? `${apiServerOrigin()}/api/v1/media/${firstImage.id}`
                         : null);
                   }
                   // Determine the actual category display name

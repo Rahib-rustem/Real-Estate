@@ -19,6 +19,7 @@ import {
 } from '@apartments/database';
 import { NotificationService } from '../notifications/notification.service';
 import { PAYMENT_PROVIDER, PaymentProvider } from '../payments/payment-provider.interface';
+import { apiServerOrigin } from '../config/public-urls';
 import { getErrorMessage, isErrorLike } from '../common/types';
 
 export interface ReceiptData {
@@ -200,7 +201,7 @@ export class PersonalAccountService {
     const savedTransaction = await this.transactionRepository.save(transaction);
 
     try {
-      const callbackUrl = `${process.env.API_URL || 'http://localhost:9002'}/api/v1/personal-account/payment-callback`;
+      const callbackUrl = `${apiServerOrigin()}/api/v1/personal-account/payment-callback`;
       const order = await this.paymentGateway.createOrder({
         amount,
         description: `Apartments.az balans artırma - ${amount} AZN`,

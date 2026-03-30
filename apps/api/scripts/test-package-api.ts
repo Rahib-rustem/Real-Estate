@@ -7,8 +7,11 @@
  */
 
 import axios from 'axios';
+import { URL_ENV_DEFAULTS, resolveServerApiV1Base } from '@apartments/shared';
 
-const API_BASE_URL = process.env.API_URL || 'http://localhost:9002';
+const API_BASE_URL = resolveServerApiV1Base(process.env, {
+  fallbackOrigin: URL_ENV_DEFAULTS.devApiOrigin,
+});
 
 interface TestResult {
   name: string;
