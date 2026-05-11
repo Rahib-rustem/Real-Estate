@@ -1,8 +1,8 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
-import * as AWS from 'aws-sdk';
 import { v4 as uuidv4 } from 'uuid';
 import axios from 'axios';
 import { ConfigService } from '@nestjs/config';
+import { StorageService } from '../common/storage/storage.service';
 import { FileValidationHelper } from './file-validation.helper';
 import { MediaType } from '@apartments/shared';
 
@@ -14,23 +14,17 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
 @Injectable()
 export class EntityMediaService {
-  private s3: AWS.S3;
-  private bucketName: string;
   private apiBaseUrl: string;
 
-  constructor(private readonly configService: ConfigService) {
-    const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
-    const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9010';
-    const s3Endpoint = process.env.S3_ENDPOINT || `http://${minioHost}:${minioPort}`;
-    this.s3 = new AWS.S3({
-      endpoint: s3Endpoint,
-      accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
-      secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
-      s3ForcePathStyle: true,
-      signatureVersion: 'v4',
-    });
-    this.bucketName = process.env.S3_BUCKET || 'apartments-media';
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly storage: StorageService,
+  ) {
     this.apiBaseUrl = apiServerOrigin();
+  }
+
+  private get bucketName(): string {
+    return this.storage.bucketName;
   }
 
   /**
@@ -90,14 +84,7 @@ export class EntityMediaService {
       const mediaId = `${uuidv4()}${ext}`;
       const key = ENTITY_LOGOS_PREFIX + mediaId;
 
-      await this.s3
-        .putObject({
-          Bucket: this.bucketName,
-          Key: key,
-          Body: buffer,
-          ContentType: detectedMime,
-        })
-        .promise();
+      await this.storage.putObject(key, buffer, detectedMime);
 
       const platformUrl = `${this.apiBaseUrl}/api/v1/media/entity/${mediaId}`;
       return { url: platformUrl, mediaId };
@@ -132,14 +119,7 @@ export class EntityMediaService {
     const mediaId = `${uuidv4()}${ext}`;
     const key = ENTITY_LOGOS_PREFIX + mediaId;
 
-    await this.s3
-      .putObject({
-        Bucket: this.bucketName,
-        Key: key,
-        Body: buffer,
-        ContentType: mimeType,
-      })
-      .promise();
+    await this.storage.putObject(key, buffer, mimeType);
 
     const platformUrl = `${this.apiBaseUrl}/api/v1/media/entity/${mediaId}`;
     return { url: platformUrl, mediaId };
@@ -155,12 +135,7 @@ export class EntityMediaService {
   }> {
     const key = ENTITY_LOGOS_PREFIX + filename;
     try {
-      const object = await this.s3.getObject({ Bucket: this.bucketName, Key: key }).promise();
-
-      if (!object.Body) {
-        throw new NotFoundException('Entity image not found');
-      }
-
+      const body = await this.storage.getObjectBuffer(key);
       const ext = filename.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[0]?.toLowerCase();
       const contentTypeMap: Record<string, string> = {
         '.jpg': 'image/jpeg',
@@ -169,12 +144,12 @@ export class EntityMediaService {
         '.webp': 'image/webp',
         '.gif': 'image/gif',
       };
-      const contentType = object.ContentType || contentTypeMap[ext || ''] || 'image/jpeg';
+      const contentType = contentTypeMap[ext || ''] || 'image/jpeg';
 
       return {
-        stream: object.Body as Buffer,
+        stream: body,
         contentType,
-        contentLength: object.ContentLength || (object.Body as Buffer).length,
+        contentLength: body.length,
       };
     } catch (error: unknown) {
       if (

@@ -8,6 +8,8 @@ import { ListingSearchService, ListingSearchDocument } from './listing-search.se
 import { SearchService } from './search.service';
 
 import { getErrorMessage } from '../types/errors.types';
+import { DistributedSchedulerLockService } from '../redis/distributed-scheduler-lock.service';
+
 /**
  * Service to synchronize listings between PostgreSQL and Elasticsearch
  *
@@ -16,6 +18,7 @@ import { getErrorMessage } from '../types/errors.types';
  * - Incremental sync via cron job
  * - Real-time sync via event hooks
  * - Batch processing for efficiency
+ * - Redis lock so only one replica runs scheduled / heavy sync (see DistributedSchedulerLockService)
  */
 @Injectable()
 export class ListingSyncService implements OnModuleInit {
@@ -28,44 +31,66 @@ export class ListingSyncService implements OnModuleInit {
     private readonly listingRepository: Repository<Listing>,
     private readonly listingSearchService: ListingSearchService,
     private readonly searchService: SearchService,
+    private readonly schedulerLock: DistributedSchedulerLockService,
   ) {}
 
   async onModuleInit() {
-    // Run initial sync after a delay to allow ES to be ready
-    setTimeout(() => this.runInitialSync(), 10000);
+    if (process.env.WORKER_ONLY === '1') {
+      this.logger.log('WORKER_ONLY: skipping Elasticsearch initial sync in this process');
+      return;
+    }
+    setTimeout(() => void this.runInitialSync(), 10000);
   }
 
   /**
    * Run initial full sync of all approved listings
    */
   async runInitialSync(): Promise<void> {
-    if (!this.searchService.isSearchAvailable()) {
-      this.logger.warn('Elasticsearch not available, skipping initial sync');
-      return;
-    }
-
-    this.logger.log('Starting initial listing sync to Elasticsearch...');
-
-    try {
-      const stats = await this.listingSearchService.getStats();
-
-      // Only run full sync if index is empty
-      if (stats && stats.documentCount > 0) {
-        this.logger.log(`Index already has ${stats.documentCount} documents, skipping full sync`);
-        this.lastSyncTime = new Date();
+    const ran = await this.schedulerLock.runWithLock('listing-es-initial', 900, async () => {
+      if (!this.searchService.isSearchAvailable()) {
+        this.logger.warn('Elasticsearch not available, skipping initial sync');
         return;
       }
 
-      await this.fullSync();
-    } catch (error: unknown) {
-      this.logger.error(`Initial sync failed: ${getErrorMessage(error)}`);
+      this.logger.log('Starting initial listing sync to Elasticsearch...');
+
+      try {
+        const stats = await this.listingSearchService.getStats();
+
+        if (stats && stats.documentCount > 0) {
+          this.logger.log(`Index already has ${stats.documentCount} documents, skipping full sync`);
+          this.lastSyncTime = new Date();
+          return;
+        }
+
+        await this.fullSyncUnlocked();
+      } catch (error: unknown) {
+        this.logger.error(`Initial sync failed: ${getErrorMessage(error)}`);
+      }
+    });
+
+    if (ran === null) {
+      this.logger.debug('Initial listing sync skipped (another replica holds the lock)');
     }
   }
 
   /**
-   * Full sync - index all approved listings
+   * Full sync - index all approved listings (with cluster-wide lock)
    */
   async fullSync(): Promise<{ total: number; indexed: number; failed: number }> {
+    const out = await this.schedulerLock.runWithLock(
+      'listing-es-full',
+      7200,
+      async () => this.fullSyncUnlocked(),
+    );
+    if (out === null) {
+      this.logger.debug('Full listing sync skipped (lock held elsewhere)');
+      return { total: 0, indexed: 0, failed: 0 };
+    }
+    return out;
+  }
+
+  private async fullSyncUnlocked(): Promise<{ total: number; indexed: number; failed: number }> {
     if (this.isSyncing) {
       this.logger.warn('Sync already in progress');
       return { total: 0, indexed: 0, failed: 0 };
@@ -79,7 +104,6 @@ export class ListingSyncService implements OnModuleInit {
     let total = 0;
 
     try {
-      // Get total count
       total = await this.listingRepository.count({
         where: { status: ListingStatus.APPROVED, deletedAt: IsNull() },
       });
@@ -121,46 +145,47 @@ export class ListingSyncService implements OnModuleInit {
 
   /**
    * Incremental sync - index listings updated since last sync
-   * Runs every 5 minutes
+   * Runs every 5 minutes (API process only — schedulers disabled when WORKER_ONLY=1)
    */
   @Cron(CronExpression.EVERY_5_MINUTES)
   async incrementalSync(): Promise<void> {
-    if (!this.searchService.isSearchAvailable() || this.isSyncing) {
-      return;
-    }
-
-    try {
-      const listings = await this.listingRepository.find({
-        where: {
-          updatedAt: MoreThan(this.lastSyncTime),
-          deletedAt: IsNull(),
-        },
-        relations: ['address', 'promotions', 'residentialComplex'],
-        take: 500,
-      });
-
-      if (listings.length === 0) {
+    await this.schedulerLock.runWithLock('listing-es-incremental', 270, async () => {
+      if (!this.searchService.isSearchAvailable() || this.isSyncing) {
         return;
       }
 
-      this.logger.log(
-        `Incremental sync: ${listings.length} listings updated since ${this.lastSyncTime.toISOString()}`,
-      );
+      try {
+        const listings = await this.listingRepository.find({
+          where: {
+            updatedAt: MoreThan(this.lastSyncTime),
+            deletedAt: IsNull(),
+          },
+          relations: ['address', 'promotions', 'residentialComplex'],
+          take: 500,
+        });
 
-      for (const listing of listings) {
-        if (listing.status === 'approved') {
-          const document = this.mapListingToDocument(listing);
-          await this.listingSearchService.indexListing(document);
-        } else {
-          // Remove non-approved listings from index
-          await this.listingSearchService.removeListing(listing.id);
+        if (listings.length === 0) {
+          return;
         }
-      }
 
-      this.lastSyncTime = new Date();
-    } catch (error: unknown) {
-      this.logger.error(`Incremental sync failed: ${getErrorMessage(error)}`);
-    }
+        this.logger.log(
+          `Incremental sync: ${listings.length} listings updated since ${this.lastSyncTime.toISOString()}`,
+        );
+
+        for (const listing of listings) {
+          if (listing.status === 'approved') {
+            const document = this.mapListingToDocument(listing);
+            await this.listingSearchService.indexListing(document);
+          } else {
+            await this.listingSearchService.removeListing(listing.id);
+          }
+        }
+
+        this.lastSyncTime = new Date();
+      } catch (error: unknown) {
+        this.logger.error(`Incremental sync failed: ${getErrorMessage(error)}`);
+      }
+    });
   }
 
   /**
@@ -227,18 +252,15 @@ export class ListingSyncService implements OnModuleInit {
       status: listing.status,
       ownerId: listing.ownerId,
 
-      // Address
       city: address?.city || '',
       district: address?.district || '',
       street: address?.street || '',
 
-      // Geo location
       location: {
         lat: address?.lat || 0,
         lon: address?.lng || 0,
       },
 
-      // Property details
       roomCount: propertyDetails.roomCount as number | undefined,
       area: propertyDetails.area as number | undefined,
       floor: propertyDetails.floor as number | undefined,
@@ -248,23 +270,17 @@ export class ListingSyncService implements OnModuleInit {
       hasMortgage: propertyDetails.hasMortgage as boolean | undefined,
       buildingType: propertyDetails.buildingType as string | undefined,
 
-      // Timestamps
       createdAt: listing.createdAt?.toISOString(),
       publishedAt: listing.publishedAt?.toISOString(),
 
-      // Promotions
       hasPromotion: !!activePromotion,
       promotionType: activePromotion?.type,
 
-      // Residential complex
       residentialComplexId: listing.residentialComplexId || undefined,
       residentialComplexName: listing.residentialComplex?.name,
     };
   }
 
-  /**
-   * Get sync status
-   */
   getSyncStatus(): {
     isSyncing: boolean;
     lastSyncTime: Date;

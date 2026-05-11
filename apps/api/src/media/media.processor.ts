@@ -4,7 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Media, Listing } from '@apartments/database';
-import * as AWS from 'aws-sdk';
+import { StorageService } from '../common/storage/storage.service';
 import sharp from 'sharp';
 import { Readable } from 'stream';
 import { promisify } from 'util';
@@ -28,8 +28,6 @@ const execPromise = promisify(exec);
 @Injectable()
 export class MediaProcessor extends WorkerHost {
   private readonly logger = new Logger(MediaProcessor.name);
-  private s3: AWS.S3;
-  private bucketName: string;
 
   constructor(
     @InjectRepository(Media)
@@ -43,21 +41,13 @@ export class MediaProcessor extends WorkerHost {
     private readonly videoTranscodingService: VideoTranscodingService,
     private readonly videoStatusService: VideoStatusService,
     private readonly bgmService: BackgroundMusicService,
+    private readonly storage: StorageService,
   ) {
     super();
+  }
 
-    // Initialize S3 client
-    const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
-    const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9000';
-    const s3Endpoint = process.env.S3_ENDPOINT || `http://${minioHost}:${minioPort}`;
-    this.s3 = new AWS.S3({
-      endpoint: s3Endpoint,
-      accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
-      secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
-      s3ForcePathStyle: true,
-      signatureVersion: 'v4',
-    });
-    this.bucketName = process.env.S3_BUCKET || 'apartments-media';
+  private get bucketName(): string {
+    return this.storage.bucketName;
   }
 
   async process(job: Job): Promise<void> {
@@ -112,7 +102,7 @@ export class MediaProcessor extends WorkerHost {
         );
         // Delete invalid file from S3
         try {
-          await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
+          await this.storage.deleteObject(key);
         } catch (deleteError) {
           this.logger.error('Failed to delete invalid image from S3:', deleteError);
         }
@@ -322,7 +312,7 @@ export class MediaProcessor extends WorkerHost {
         this.logger.error(`❌ Video validation failed for media ${media.id}:`, vMsg);
         await this.videoStatusService.markFailed(media.id, vMsg);
         try {
-          await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
+          await this.storage.deleteObject(key);
         } catch (deleteError) {
           this.logger.error('Failed to delete invalid video from S3:', deleteError);
         }
@@ -623,27 +613,13 @@ export class MediaProcessor extends WorkerHost {
    * Helper: Download file from S3
    */
   private async downloadFromS3(key: string): Promise<Buffer> {
-    const object = await this.s3
-      .getObject({
-        Bucket: this.bucketName,
-        Key: key,
-      })
-      .promise();
-
-    return object.Body as Buffer;
+    return this.storage.getObjectBuffer(key);
   }
 
   /**
    * Helper: Upload file to S3
    */
   private async uploadToS3(key: string, data: Buffer, contentType: string): Promise<void> {
-    await this.s3
-      .putObject({
-        Bucket: this.bucketName,
-        Key: key,
-        Body: data,
-        ContentType: contentType,
-      })
-      .promise();
+    await this.storage.putObject(key, data, contentType);
   }
 }

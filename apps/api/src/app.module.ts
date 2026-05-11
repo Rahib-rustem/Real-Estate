@@ -2,6 +2,7 @@ import { Module, Logger } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
+import type { QueueOptions } from 'bullmq';
 import { AppDataSource } from '@apartments/database';
 import { AuthModule } from './auth/auth.module';
 import { CustomersModule } from './users/users.module';
@@ -36,7 +37,9 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ThrottlerStorageRedis } from './common/throttler/throttler-redis.storage';
 import { REDIS_CLIENT } from './common/redis/redis.module';
+import { getBullRootConnection } from './common/redis/redis-connection';
 import Redis from 'ioredis';
+import { StorageModule } from './common/storage/storage.module';
 
 const logger = new Logger('AppModule');
 
@@ -100,11 +103,10 @@ const logger = new Logger('AppModule');
       },
     }),
     BullModule.forRootAsync({
-      useFactory: () => ({
-        connection: {
-          host: process.env.REDIS_HOST || 'localhost',
-          port: parseInt(process.env.REDIS_PORT || '6379'),
-        },
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService): QueueOptions => ({
+        connection: getBullRootConnection(configService) as QueueOptions['connection'],
       }),
     }),
     AuthModule,
@@ -129,10 +131,11 @@ const logger = new Logger('AppModule');
     LoggingModule,
     CacheModule,
     RedisModule,
+    StorageModule,
     PromotionPricingModule,
     SearchModule,
     PaymentsModule,
-    ScheduleModule.forRoot(),
+    ...(process.env.WORKER_ONLY === '1' ? [] : [ScheduleModule.forRoot()]),
     // Throttler with Redis storage for distributed rate limiting
     ThrottlerModule.forRootAsync({
       imports: [RedisModule],

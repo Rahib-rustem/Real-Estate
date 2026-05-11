@@ -3,9 +3,10 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThan, IsNull } from 'typeorm';
 import { Media, Listing } from '@apartments/database';
-import * as AWS from 'aws-sdk';
+import type { LifecycleRule, _Object } from '@aws-sdk/client-s3';
 
 import { getErrorMessage } from '../common/types/errors.types';
+import { StorageService } from '../common/storage/storage.service';
 /**
  * Storage tier configuration
  */
@@ -51,8 +52,6 @@ export interface CleanupResult {
 @Injectable()
 export class StorageLifecycleService implements OnModuleInit {
   private readonly logger = new Logger(StorageLifecycleService.name);
-  private s3: AWS.S3;
-  private bucketName: string;
 
   // Storage tiers with transition rules
   private readonly STORAGE_TIERS: StorageTier[] = [
@@ -71,19 +70,11 @@ export class StorageLifecycleService implements OnModuleInit {
     private mediaRepository: Repository<Media>,
     @InjectRepository(Listing)
     private listingRepository: Repository<Listing>,
-  ) {
-    const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
-    const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9000';
-    const s3Endpoint = process.env.S3_ENDPOINT || `http://${minioHost}:${minioPort}`;
+    private readonly storage: StorageService,
+  ) {}
 
-    this.s3 = new AWS.S3({
-      endpoint: s3Endpoint,
-      accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
-      secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
-      s3ForcePathStyle: true,
-      signatureVersion: 'v4',
-    });
-    this.bucketName = process.env.S3_BUCKET || 'apartments-media';
+  private get bucketName(): string {
+    return this.storage.bucketName;
   }
 
   async onModuleInit() {
@@ -102,7 +93,7 @@ export class StorageLifecycleService implements OnModuleInit {
     }
 
     try {
-      const rules: AWS.S3.LifecycleRule[] = [
+      const rules: LifecycleRule[] = [
         // Transition videos to IA after 30 days
         {
           ID: 'video-to-ia',
@@ -147,12 +138,7 @@ export class StorageLifecycleService implements OnModuleInit {
         },
       ];
 
-      await this.s3
-        .putBucketLifecycleConfiguration({
-          Bucket: this.bucketName,
-          LifecycleConfiguration: { Rules: rules },
-        })
-        .promise();
+      await this.storage.putBucketLifecycleConfiguration(this.bucketName, rules);
 
       this.logger.log('S3 lifecycle rules configured successfully');
     } catch (error: unknown) {
@@ -180,15 +166,13 @@ export class StorageLifecycleService implements OnModuleInit {
     try {
       // List all objects in bucket
       let continuationToken: string | undefined;
-      const allObjects: AWS.S3.Object[] = [];
+      const allObjects: _Object[] = [];
 
       do {
-        const response = await this.s3
-          .listObjectsV2({
-            Bucket: this.bucketName,
-            ContinuationToken: continuationToken,
-          })
-          .promise();
+        const response = await this.storage.listObjectsV2Page(
+          continuationToken,
+          this.bucketName,
+        );
 
         if (response.Contents) {
           allObjects.push(...response.Contents);
@@ -287,12 +271,10 @@ export class StorageLifecycleService implements OnModuleInit {
       cutoffDate.setDate(cutoffDate.getDate() - this.ORPHAN_RETENTION_DAYS);
 
       do {
-        const response = await this.s3
-          .listObjectsV2({
-            Bucket: this.bucketName,
-            ContinuationToken: continuationToken,
-          })
-          .promise();
+        const response = await this.storage.listObjectsV2Page(
+          continuationToken,
+          this.bucketName,
+        );
 
         for (const obj of response.Contents || []) {
           const key = obj.Key || '';
@@ -317,14 +299,10 @@ export class StorageLifecycleService implements OnModuleInit {
         const batch = orphanedKeys.slice(i, i + batchSize);
 
         try {
-          await this.s3
-            .deleteObjects({
-              Bucket: this.bucketName,
-              Delete: {
-                Objects: batch.map((o) => ({ Key: o.key })),
-              },
-            })
-            .promise();
+          await this.storage.deleteObjects(
+            batch.map((o) => ({ Key: o.key })),
+            this.bucketName,
+          );
 
           result.deletedCount += batch.length;
           result.freedSpace += batch.reduce((sum, o) => sum + o.size, 0);
@@ -367,29 +345,14 @@ export class StorageLifecycleService implements OnModuleInit {
         try {
           // Delete from S3
           const key = this.extractS3Key(media.url);
-          const headResponse = await this.s3
-            .headObject({
-              Bucket: this.bucketName,
-              Key: key,
-            })
-            .promise();
+          const headResponse = await this.storage.headObject(key);
 
-          await this.s3
-            .deleteObject({
-              Bucket: this.bucketName,
-              Key: key,
-            })
-            .promise();
+          await this.storage.deleteObject(key);
 
           // Delete thumbnails
           if (media.thumbUrl) {
             try {
-              await this.s3
-                .deleteObject({
-                  Bucket: this.bucketName,
-                  Key: this.extractS3Key(media.thumbUrl),
-                })
-                .promise();
+              await this.storage.deleteObject(this.extractS3Key(media.thumbUrl));
             } catch {}
           }
 
@@ -397,7 +360,7 @@ export class StorageLifecycleService implements OnModuleInit {
           await this.mediaRepository.remove(media);
 
           result.deletedCount++;
-          result.freedSpace += headResponse.ContentLength || 0;
+          result.freedSpace += Number(headResponse.ContentLength || 0);
         } catch (error: unknown) {
           result.errors.push(`Failed to delete media ${media.id}: ${getErrorMessage(error)}`);
         }
@@ -424,11 +387,7 @@ export class StorageLifecycleService implements OnModuleInit {
 
     try {
       // List incomplete multipart uploads
-      const response = await this.s3
-        .listMultipartUploads({
-          Bucket: this.bucketName,
-        })
-        .promise();
+      const response = await this.storage.listMultipartUploads(this.bucketName);
 
       const cutoffDate = new Date();
       cutoffDate.setHours(cutoffDate.getHours() - this.FAILED_UPLOAD_RETENTION_HOURS);
@@ -436,13 +395,11 @@ export class StorageLifecycleService implements OnModuleInit {
       for (const upload of response.Uploads || []) {
         if (upload.Initiated && upload.Initiated < cutoffDate) {
           try {
-            await this.s3
-              .abortMultipartUpload({
-                Bucket: this.bucketName,
-                Key: upload.Key!,
-                UploadId: upload.UploadId!,
-              })
-              .promise();
+            await this.storage.abortMultipartUpload(
+              upload.Key!,
+              upload.UploadId!,
+              this.bucketName,
+            );
 
             result.deletedCount++;
             this.logger.debug(`Aborted incomplete upload: ${upload.Key}`);

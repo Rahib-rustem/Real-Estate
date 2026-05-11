@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Between, MoreThan } from 'typeorm';
 import { Media, Listing } from '@apartments/database';
@@ -6,6 +6,7 @@ import Redis from 'ioredis';
 
 import { MediaType } from '@apartments/shared';
 import { getErrorMessage } from '../common/types/errors.types';
+import { REDIS_CLIENT } from '../common/redis/redis.constants';
 /**
  * Video view event
  */
@@ -78,7 +79,6 @@ export interface VideoSystemStats {
 @Injectable()
 export class VideoAnalyticsService implements OnModuleInit {
   private readonly logger = new Logger(VideoAnalyticsService.name);
-  private redis: Redis | null = null;
   private readonly ANALYTICS_TTL = 86400 * 30; // 30 days
   private readonly REALTIME_TTL = 300; // 5 minutes for real-time data
 
@@ -87,21 +87,12 @@ export class VideoAnalyticsService implements OnModuleInit {
     private mediaRepository: Repository<Media>,
     @InjectRepository(Listing)
     private listingRepository: Repository<Listing>,
+    @Inject(REDIS_CLIENT)
+    private readonly redis: Redis,
   ) {}
 
   async onModuleInit() {
-    await this.initRedis();
-  }
-
-  private async initRedis(): Promise<void> {
-    try {
-      const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
-      this.redis = new Redis(redisUrl);
-      this.logger.log('Video analytics Redis connection established');
-    } catch (error: unknown) {
-      this.logger.warn(`Redis connection failed: ${getErrorMessage(error)}`);
-      this.redis = null;
-    }
+    this.logger.log('Video analytics using shared Redis client');
   }
 
   /**

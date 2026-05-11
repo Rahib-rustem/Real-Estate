@@ -3,9 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import * as AWS from 'aws-sdk';
 import { v4 as uuidv4 } from 'uuid';
 import { ConfigService } from '@nestjs/config';
+import { StorageService } from '../common/storage/storage.service';
 import { Media, Listing } from '@apartments/database';
 import { MediaType, ListingStatus } from '@apartments/shared';
 import { getErrorMessage } from '../common/types/errors.types';
@@ -38,8 +38,6 @@ export interface TusUploadInfo {
 @Injectable()
 export class TusUploadService implements OnModuleInit {
   private readonly logger = new Logger(TusUploadService.name);
-  private s3: AWS.S3;
-  private bucketName: string;
   private cdnHelper: CdnHelper;
   private uploads: Map<string, TusUploadInfo> = new Map();
 
@@ -56,30 +54,31 @@ export class TusUploadService implements OnModuleInit {
     @InjectQueue('media-processing')
     private mediaQueue: Queue,
     private readonly configService: ConfigService,
+    private readonly storage: StorageService,
   ) {
-    const minioHost = process.env.MINIO_HOST || 'localhost';
-    const minioPort = process.env.MINIO_PORT || '9010';
-    const s3Endpoint = process.env.S3_ENDPOINT || `http://${minioHost}:${minioPort}`;
-
-    this.s3 = new AWS.S3({
-      endpoint: s3Endpoint,
-      accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
-      secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
-      s3ForcePathStyle: true,
-      signatureVersion: 'v4',
-    });
-
-    this.bucketName = process.env.S3_BUCKET || 'apartments-media';
     this.cdnHelper = new CdnHelper(this.configService);
+  }
+
+  private get bucketName(): string {
+    return this.storage.bucketName;
   }
 
   async onModuleInit() {
     try {
-      await this.s3.headBucket({ Bucket: this.bucketName }).promise();
+      await this.storage.headBucket(this.bucketName);
       this.logger.log(`TUS: S3 bucket '${this.bucketName}' ready`);
     } catch (error: unknown) {
-      if ((error as { code?: string }).code === 'NotFound') {
-        await this.s3.createBucket({ Bucket: this.bucketName }).promise();
+      const err = error as {
+        name?: string;
+        Code?: string;
+        $metadata?: { httpStatusCode?: number };
+      };
+      if (
+        err.name === 'NotFound' ||
+        err.Code === 'NotFound' ||
+        err.$metadata?.httpStatusCode === 404
+      ) {
+        await this.storage.createBucket(this.bucketName);
       }
     }
     setInterval(() => this.cleanupExpiredUploads(), 3600000);
@@ -112,14 +111,7 @@ export class TusUploadService implements OnModuleInit {
 
     let s3UploadId: string | undefined;
     if (size > this.CHUNK_SIZE) {
-      const multipart = await this.s3
-        .createMultipartUpload({
-          Bucket: this.bucketName,
-          Key: s3Key,
-          ContentType: mimeType,
-        })
-        .promise();
-      s3UploadId = multipart.UploadId;
+      s3UploadId = await this.storage.createMultipartUpload(s3Key, mimeType);
     }
 
     const uploadInfo: TusUploadInfo = {
@@ -146,7 +138,10 @@ export class TusUploadService implements OnModuleInit {
       type: mediaType,
       url: `s3://${this.bucketName}/${s3Key}`,
       isPrimary: false,
-      meta: { mimeType, originalName: filename, size, tusUploadId: uploadId } as Record<string, unknown>,
+      meta: { mimeType, originalName: filename, size, tusUploadId: uploadId } as Record<
+        string,
+        unknown
+      >,
     });
     await this.mediaRepository.save(media);
 
@@ -176,27 +171,12 @@ export class TusUploadService implements OnModuleInit {
 
     if (info.s3UploadId) {
       const partNumber = Math.ceil(newOffset / this.CHUNK_SIZE);
-      const result = await this.s3
-        .uploadPart({
-          Bucket: this.bucketName,
-          Key: info.s3Key,
-          UploadId: info.s3UploadId,
-          PartNumber: partNumber,
-          Body: chunk,
-        })
-        .promise();
+      const etag = await this.storage.uploadPart(info.s3Key, info.s3UploadId, partNumber, chunk);
 
       info.parts = info.parts || [];
-      info.parts.push({ PartNumber: partNumber, ETag: result.ETag! });
+      info.parts.push({ PartNumber: partNumber, ETag: etag });
     } else if (newOffset === info.size) {
-      await this.s3
-        .putObject({
-          Bucket: this.bucketName,
-          Key: info.s3Key,
-          Body: chunk,
-          ContentType: info.mimeType,
-        })
-        .promise();
+      await this.storage.putObject(info.s3Key, chunk, info.mimeType);
     }
 
     info.offset = newOffset;
@@ -213,16 +193,7 @@ export class TusUploadService implements OnModuleInit {
     if (!info) throw new Error('Upload not found');
 
     if (info.s3UploadId && info.parts?.length) {
-      await this.s3
-        .completeMultipartUpload({
-          Bucket: this.bucketName,
-          Key: info.s3Key,
-          UploadId: info.s3UploadId,
-          MultipartUpload: {
-            Parts: info.parts.sort((a, b) => a.PartNumber - b.PartNumber),
-          },
-        })
-        .promise();
+      await this.storage.completeMultipartUpload(info.s3Key, info.s3UploadId, info.parts);
     }
 
     const mediaId = info.metadata?.mediaId;
@@ -231,7 +202,10 @@ export class TusUploadService implements OnModuleInit {
       if (media) {
         const publicUrl = this.cdnHelper.getCdnUrl(info.s3Key);
         media.url = publicUrl;
-        media.meta = { ...media.meta, tusUploadId: undefined, uploadComplete: true } as Record<string, unknown>;
+        media.meta = { ...media.meta, tusUploadId: undefined, uploadComplete: true } as Record<
+          string,
+          unknown
+        >;
         await this.mediaRepository.save(media);
 
         // Parse video edits from metadata if provided
@@ -310,20 +284,14 @@ export class TusUploadService implements OnModuleInit {
 
     if (info.s3UploadId) {
       try {
-        await this.s3
-          .abortMultipartUpload({
-            Bucket: this.bucketName,
-            Key: info.s3Key,
-            UploadId: info.s3UploadId,
-          })
-          .promise();
+        await this.storage.abortMultipartUpload(info.s3Key, info.s3UploadId);
       } catch (e: unknown) {
         /* ignore */
       }
     }
 
     try {
-      await this.s3.deleteObject({ Bucket: this.bucketName, Key: info.s3Key }).promise();
+      await this.storage.deleteObject(info.s3Key);
     } catch (e: unknown) {
       /* ignore */
     }

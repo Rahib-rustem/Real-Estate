@@ -6,6 +6,7 @@ import { CacheInvalidationService } from './cache-invalidation.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import Keyv from 'keyv';
 import KeyvRedis from '@keyv/redis';
+import { getRedisUrlForKeyv } from '../redis/redis-connection';
 
 const logger = new Logger('CacheModule');
 
@@ -16,22 +17,16 @@ const logger = new Logger('CacheModule');
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: async (configService: ConfigService): Promise<any> => {
-        const redisHost = configService.get<string>('REDIS_HOST', 'localhost');
-        const redisPort = configService.get<number>('REDIS_PORT', 6379);
-        const redisPassword = configService.get<string>('REDIS_PASSWORD');
         const useRedis = configService.get<string>('CACHE_STORE', 'redis') === 'redis';
         const ttl = 300_000; // 5 minutes in ms
 
         if (useRedis) {
           try {
-            const redisUrl = redisPassword
-              ? `redis://:${redisPassword}@${redisHost}:${redisPort}`
-              : `redis://${redisHost}:${redisPort}`;
-
+            const redisUrl = getRedisUrlForKeyv(configService);
             const keyvRedis = new KeyvRedis(redisUrl);
             const keyvStore = new Keyv({ store: keyvRedis, namespace: 'cache' });
 
-            logger.log(`Redis cache store initialized at ${redisHost}:${redisPort}`);
+            logger.log(`Redis cache store initialized (${redisUrl.replace(/:[^:@]+@/, ':****@')})`);
             return { stores: [keyvStore], ttl };
           } catch (error) {
             logger.error('Failed to initialize Redis cache, falling back to in-memory', error);

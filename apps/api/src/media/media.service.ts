@@ -9,8 +9,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import * as AWS from 'aws-sdk';
 import { v4 as uuidv4 } from 'uuid';
+import { StorageService } from '../common/storage/storage.service';
 import axios from 'axios';
 import { ConfigService } from '@nestjs/config';
 import { Media, Listing } from '@apartments/database';
@@ -31,8 +31,6 @@ import sharp from 'sharp';
 
 @Injectable()
 export class MediaService {
-  private s3: AWS.S3;
-  private bucketName: string;
   private cdnHelper: CdnHelper;
 
   constructor(
@@ -47,23 +45,8 @@ export class MediaService {
     @Inject(forwardRef(() => ImageValidationService))
     private imageValidationService: ImageValidationService,
     private readonly configService: ConfigService,
+    private readonly storage: StorageService,
   ) {
-    // Initialize S3 client (works with MinIO for local dev)
-    // Note: MinIO is exposed on port 9010 in docker-compose, but internal port is 9000
-    // For local dev, use 9010 (external port), for docker network use 9000
-    const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
-    const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9010';
-    const s3Endpoint = process.env.S3_ENDPOINT || `http://${minioHost}:${minioPort}`;
-    this.s3 = new AWS.S3({
-      endpoint: s3Endpoint,
-      accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
-      secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
-      s3ForcePathStyle: true, // Required for MinIO
-      signatureVersion: 'v4',
-    });
-    this.bucketName = process.env.S3_BUCKET || 'apartments-media';
-
-    // Initialize CDN helper
     this.cdnHelper = new CdnHelper(this.configService);
     if (this.cdnHelper.isCdnEnabled()) {
       console.log(`[MediaService] ✅ CDN enabled: ${this.cdnHelper.getCdnBaseUrl()}`);
@@ -83,9 +66,13 @@ export class MediaService {
     });
   }
 
+  private get bucketName(): string {
+    return this.storage.bucketName;
+  }
+
   private async ensureBucket(): Promise<void> {
     try {
-      await this.s3.headBucket({ Bucket: this.bucketName }).promise();
+      await this.storage.headBucket(this.bucketName);
       console.log(`[MediaService] MinIO bucket '${this.bucketName}' is ready`);
     } catch (error: unknown) {
       const err = error as { code?: string };
@@ -95,11 +82,7 @@ export class MediaService {
       }
       // Bucket doesn't exist, create it
       try {
-        await this.s3
-          .createBucket({
-            Bucket: this.bucketName,
-          })
-          .promise();
+        await this.storage.createBucket(this.bucketName);
         console.log(`[MediaService] Created MinIO bucket '${this.bucketName}'`);
       } catch (createError: unknown) {
         const ce = createError as { code?: string };
@@ -114,7 +97,7 @@ export class MediaService {
     // Also set CORS on alternate bucket if it exists (start-minio creates "apartments")
     const altBucket = this.bucketName === 'apartments-media' ? 'apartments' : 'apartments-media';
     try {
-      await this.s3.headBucket({ Bucket: altBucket }).promise();
+      await this.storage.headBucket(altBucket);
       await this.ensureBucketCors(altBucket);
     } catch {
       // Alternate bucket doesn't exist, skip
@@ -137,21 +120,14 @@ export class MediaService {
       return;
     }
     try {
-      await this.s3
-        .putBucketCors({
-          Bucket: bucket,
-          CORSConfiguration: {
-            CORSRules: [
-              {
-                AllowedHeaders: ['*'],
-                AllowedMethods: ['GET', 'PUT', 'POST', 'DELETE', 'HEAD'],
-                AllowedOrigins: origins,
-                ExposeHeaders: ['ETag'],
-              },
-            ],
-          },
-        })
-        .promise();
+      await this.storage.putBucketCors(bucket, [
+        {
+          AllowedHeaders: ['*'],
+          AllowedMethods: ['GET', 'PUT', 'POST', 'DELETE', 'HEAD'],
+          AllowedOrigins: origins,
+          ExposeHeaders: ['ETag'],
+        },
+      ]);
       console.log(
         `[MediaService] MinIO bucket '${bucket}' CORS configured for origins: ${origins.join(', ')}`,
       );
@@ -188,12 +164,7 @@ export class MediaService {
     const key = `listings/${listingId}/${mediaId}${fileExtension}`;
 
     // Create presigned URL for upload
-    const uploadUrl = this.s3.getSignedUrl('putObject', {
-      Bucket: this.bucketName,
-      Key: key,
-      ContentType: mimeType,
-      Expires: 3600, // 1 hour
-    });
+    const uploadUrl = await this.storage.getSignedPutObjectUrl(key, mimeType, 3600);
 
     // Create media record in PENDING state
     const media = this.mediaRepository.create({
@@ -240,14 +211,7 @@ export class MediaService {
 
     const key = `listings/${listingId}/${mediaId}${fileExtension}`;
 
-    await this.s3
-      .putObject({
-        Bucket: this.bucketName,
-        Key: key,
-        Body: buffer,
-        ContentType: mimeType,
-      })
-      .promise();
+    await this.storage.putObject(key, buffer, mimeType);
 
     const media = this.mediaRepository.create({
       id: mediaId,
@@ -339,13 +303,7 @@ export class MediaService {
 
           // Try primary bucket first
           try {
-            const s3Object = await this.s3
-              .getObject({
-                Bucket: this.bucketName,
-                Key: key,
-              })
-              .promise();
-            imageBuffer = s3Object.Body as Buffer;
+            imageBuffer = await this.storage.getObjectBuffer(key);
             console.log(
               `[MediaService] Successfully downloaded image from S3, size: ${imageBuffer.length} bytes`,
             );
@@ -359,13 +317,7 @@ export class MediaService {
                 `[MediaService] Primary bucket failed, trying alternative bucket: ${altBucketName}`,
               );
               try {
-                const s3Object = await this.s3
-                  .getObject({
-                    Bucket: altBucketName,
-                    Key: key,
-                  })
-                  .promise();
-                imageBuffer = s3Object.Body as Buffer;
+                imageBuffer = await this.storage.getObjectBuffer(key, altBucketName);
                 console.log(`[MediaService] Successfully downloaded from alternative bucket`);
               } catch (altError: unknown) {
                 const ae = altError as { code?: string };
@@ -378,13 +330,7 @@ export class MediaService {
                 if (keyWithoutPrefix !== key) {
                   try {
                     console.log(`[MediaService] Trying key without prefix: ${keyWithoutPrefix}`);
-                    const s3Object = await this.s3
-                      .getObject({
-                        Bucket: altBucketName,
-                        Key: keyWithoutPrefix,
-                      })
-                      .promise();
-                    imageBuffer = s3Object.Body as Buffer;
+                    imageBuffer = await this.storage.getObjectBuffer(keyWithoutPrefix, altBucketName);
                     console.log(`[MediaService] Successfully downloaded with key without prefix`);
                   } catch (prefixError: unknown) {
                     console.error(`[MediaService] Key without prefix also failed`);
@@ -419,7 +365,7 @@ export class MediaService {
             );
             // Delete invalid file from S3
             try {
-              await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
+              await this.storage.deleteObject(key);
             } catch (deleteError: unknown) {
               console.error('Failed to delete invalid file from S3:', getErrorMessage(deleteError));
             }
@@ -566,7 +512,7 @@ export class MediaService {
     // Extract key and delete from S3
     const key = media.url.replace(/^https?:\/\/[^\/]+\/[^\/]+\//, '');
     try {
-      await this.s3.deleteObject({ Bucket: this.bucketName, Key: key }).promise();
+      await this.storage.deleteObject(key);
     } catch (error: unknown) {
       console.error('Error deleting from S3:', getErrorMessage(error));
     }
@@ -603,14 +549,7 @@ export class MediaService {
       throw new BadRequestException('Invalid media URL format');
     }
 
-    // Generate presigned URL
-    const presignedUrl = this.s3.getSignedUrl('getObject', {
-      Bucket: this.bucketName,
-      Key: key,
-      Expires: expiresIn, // Default 1 hour
-    });
-
-    return presignedUrl;
+    return this.storage.getSignedGetObjectUrl(key, expiresIn);
   }
 
   /**
@@ -777,23 +716,17 @@ export class MediaService {
     console.log(`[MediaService] S3 Endpoint: ${s3EndpointForLog}`);
 
     try {
-      // Get object from S3
       console.log(`[MediaService] Attempting S3 getObject...`);
-      const object = await this.s3
-        .getObject({
-          Bucket: this.bucketName,
-          Key: key,
-        })
-        .promise();
-      console.log(`[MediaService] ✅ Successfully fetched from S3: ${object.ContentLength} bytes`);
+      const body = await this.storage.getObjectBuffer(key);
+      console.log(`[MediaService] ✅ Successfully fetched from S3: ${body.length} bytes`);
 
       return {
-        stream: object.Body as Buffer,
-        contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
-        contentLength: object.ContentLength || media.meta?.size,
+        stream: body,
+        contentType: media.meta?.mimeType || 'application/octet-stream',
+        contentLength: body.length || media.meta?.size,
       };
     } catch (error: unknown) {
-      const err = error as { code?: string };
+      const err = error as { code?: string; name?: string; $metadata?: { httpStatusCode?: number } };
       console.error(`[MediaService] ❌ Error fetching from S3:`);
       console.error(`[MediaService] Error code: ${err.code}`);
       console.error(`[MediaService] Error message: ${getErrorMessage(error)}`);
@@ -816,8 +749,11 @@ export class MediaService {
         );
       }
 
-      // If the first attempt failed, try alternative approaches
-      if (err.code === 'NoSuchKey' || (err as { statusCode?: number }).statusCode === 404) {
+      if (
+        err.name === 'NoSuchKey' ||
+        err.code === 'NoSuchKey' ||
+        err.$metadata?.httpStatusCode === 404
+      ) {
         console.log(
           `[MediaService] File not found (NoSuchKey), trying alternative buckets and file extensions...`,
         );
@@ -827,17 +763,12 @@ export class MediaService {
           this.bucketName === 'apartments-media' ? 'apartments' : 'apartments-media';
         try {
           console.log(`[MediaService] Trying alternative bucket: ${altBucketName}`);
-          const object = await this.s3
-            .getObject({
-              Bucket: altBucketName,
-              Key: key,
-            })
-            .promise();
+          const buf = await this.storage.getObjectBuffer(key, altBucketName);
           console.log(`[MediaService] ✅ Found media in alternative bucket: ${altBucketName}`);
           return {
-            stream: object.Body as Buffer,
-            contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
-            contentLength: object.ContentLength || media.meta?.size,
+            stream: buf,
+            contentType: media.meta?.mimeType || 'application/octet-stream',
+            contentLength: buf.length || media.meta?.size,
           };
         } catch (altBucketError: unknown) {
           const abe = altBucketError as { code?: string };
@@ -858,17 +789,12 @@ export class MediaService {
         for (const altKey of alternativeKeys) {
           try {
             console.log(`[MediaService] Trying alternative key in ${this.bucketName}: ${altKey}`);
-            const object = await this.s3
-              .getObject({
-                Bucket: this.bucketName,
-                Key: altKey,
-              })
-              .promise();
+            const buf = await this.storage.getObjectBuffer(altKey);
             console.log(`[MediaService] ✅ Found media with alternative key: ${altKey}`);
             return {
-              stream: object.Body as Buffer,
-              contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
-              contentLength: object.ContentLength || media.meta?.size,
+              stream: buf,
+              contentType: media.meta?.mimeType || 'application/octet-stream',
+              contentLength: buf.length || media.meta?.size,
             };
           } catch (altError: unknown) {
             // Continue to next alternative
@@ -879,19 +805,14 @@ export class MediaService {
         for (const altKey of alternativeKeys) {
           try {
             console.log(`[MediaService] Trying alternative key in ${altBucketName}: ${altKey}`);
-            const object = await this.s3
-              .getObject({
-                Bucket: altBucketName,
-                Key: altKey,
-              })
-              .promise();
+            const buf = await this.storage.getObjectBuffer(altKey, altBucketName);
             console.log(
               `[MediaService] ✅ Found media with alternative key in ${altBucketName}: ${altKey}`,
             );
             return {
-              stream: object.Body as Buffer,
-              contentType: object.ContentType || media.meta?.mimeType || 'application/octet-stream',
-              contentLength: object.ContentLength || media.meta?.size,
+              stream: buf,
+              contentType: media.meta?.mimeType || 'application/octet-stream',
+              contentLength: buf.length || media.meta?.size,
             };
           } catch (_altError: unknown) {
             // Continue to next alternative

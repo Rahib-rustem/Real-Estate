@@ -6,6 +6,11 @@ import { ListingSearchService } from './listing-search.service';
 import { SearchService } from './search.service';
 import { createMockRepository } from '../../../test/utils/test-utils';
 import { createMockListing, createMockAddress } from '../../../test/factories/listing.factory';
+import { DistributedSchedulerLockService } from '../redis/distributed-scheduler-lock.service';
+
+const mockSchedulerLock = {
+  runWithLock: jest.fn(async (_r: string, _t: number, fn: () => Promise<unknown>) => fn()),
+};
 
 describe('ListingSyncService', () => {
   let service: ListingSyncService;
@@ -33,6 +38,7 @@ describe('ListingSyncService', () => {
         { provide: getRepositoryToken(Listing), useValue: listingRepository },
         { provide: ListingSearchService, useValue: mockListingSearchService },
         { provide: SearchService, useValue: mockSearchService },
+        { provide: DistributedSchedulerLockService, useValue: mockSchedulerLock },
       ],
     }).compile();
 

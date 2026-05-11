@@ -1,7 +1,8 @@
-import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
+import { Inject, Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import Redis from 'ioredis';
 
 import { getErrorMessage } from '../common/types/errors.types';
+import { REDIS_CLIENT } from '../common/redis/redis.constants';
 /**
  * Rate limit configuration
  */
@@ -79,24 +80,10 @@ const IP_LIMITS: RateLimitConfig = {
 @Injectable()
 export class UploadRateLimiterService {
   private readonly logger = new Logger(UploadRateLimiterService.name);
-  private redis: Redis | null = null;
   private localCache: Map<string, { count: number; size: number; resetAt: number }> = new Map();
 
-  constructor() {
-    this.initRedis();
-  }
-
-  private async initRedis(): Promise<void> {
-    try {
-      const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
-      this.redis = new Redis(redisUrl);
-      this.logger.log('Rate limiter Redis connection established');
-    } catch (error: unknown) {
-      this.logger.warn(
-        `Redis connection failed: ${getErrorMessage(error)}. Using in-memory fallback.`,
-      );
-      this.redis = null;
-    }
+  constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {
+    this.logger.log('Upload rate limiter using shared Redis client');
   }
 
   /**
@@ -130,38 +117,22 @@ export class UploadRateLimiterService {
     const key = `upload:concurrent:${userId}`;
 
     try {
-      if (this.redis) {
-        const current = await this.redis.get(key);
-        const count = current ? parseInt(current, 10) : 0;
+      const current = await this.redis.get(key);
+      const count = current ? parseInt(current, 10) : 0;
 
-        if (count >= maxConcurrent) {
-          return {
-            allowed: false,
-            remaining: 0,
-            resetAt: new Date(),
-            reason: `Maksimum ${maxConcurrent} eyni vaxtda yükləmə icazə verilir`,
-          };
-        }
-
+      if (count >= maxConcurrent) {
         return {
-          allowed: true,
-          remaining: maxConcurrent - count - 1,
+          allowed: false,
+          remaining: 0,
           resetAt: new Date(),
+          reason: `Maksimum ${maxConcurrent} eyni vaxtda yükləmə icazə verilir`,
         };
       }
 
-      // Fallback to local cache
-      const cached = this.localCache.get(key);
-      const count = cached?.count || 0;
-
       return {
-        allowed: count < maxConcurrent,
-        remaining: Math.max(0, maxConcurrent - count - 1),
+        allowed: true,
+        remaining: maxConcurrent - count - 1,
         resetAt: new Date(),
-        reason:
-          count >= maxConcurrent
-            ? `Maksimum ${maxConcurrent} eyni vaxtda yükləmə icazə verilir`
-            : undefined,
       };
     } catch (error: unknown) {
       this.logger.error(`Concurrent limit check failed: ${getErrorMessage(error)}`);
@@ -176,17 +147,8 @@ export class UploadRateLimiterService {
     const key = `upload:concurrent:${userId}`;
 
     try {
-      if (this.redis) {
-        await this.redis.incr(key);
-        await this.redis.expire(key, 3600); // 1 hour TTL
-      } else {
-        const cached = this.localCache.get(key);
-        this.localCache.set(key, {
-          count: (cached?.count || 0) + 1,
-          size: cached?.size || 0,
-          resetAt: Date.now() + 3600000,
-        });
-      }
+      await this.redis.incr(key);
+      await this.redis.expire(key, 3600); // 1 hour TTL
     } catch (error: unknown) {
       this.logger.error(`Failed to start upload tracking: ${getErrorMessage(error)}`);
     }
@@ -199,19 +161,9 @@ export class UploadRateLimiterService {
     const key = `upload:concurrent:${userId}`;
 
     try {
-      if (this.redis) {
-        const current = await this.redis.get(key);
-        if (current && parseInt(current, 10) > 0) {
-          await this.redis.decr(key);
-        }
-      } else {
-        const cached = this.localCache.get(key);
-        if (cached && cached.count > 0) {
-          this.localCache.set(key, {
-            ...cached,
-            count: cached.count - 1,
-          });
-        }
+      const current = await this.redis.get(key);
+      if (current && parseInt(current, 10) > 0) {
+        await this.redis.decr(key);
       }
     } catch (error: unknown) {
       this.logger.error(`Failed to end upload tracking: ${getErrorMessage(error)}`);
@@ -287,44 +239,22 @@ export class UploadRateLimiterService {
     const concurrentKey = `upload:concurrent:${userId}`;
 
     try {
-      if (this.redis) {
-        const data = await this.redis.hgetall(key);
-        const concurrent = await this.redis.get(concurrentKey);
-        const ttl = await this.redis.ttl(key);
-
-        return {
-          uploads: {
-            used: parseInt(data?.count || '0', 10),
-            limit: config.maxUploads,
-            resetAt: new Date(Date.now() + (ttl > 0 ? ttl * 1000 : config.windowSeconds * 1000)),
-          },
-          size: {
-            used: parseInt(data?.size || '0', 10),
-            limit: config.maxTotalSize || 0,
-          },
-          concurrent: {
-            used: concurrent ? parseInt(concurrent, 10) : 0,
-            limit: config.maxConcurrent || 1,
-          },
-        };
-      }
-
-      // Fallback
-      const cached = this.localCache.get(key);
-      const concurrentCached = this.localCache.get(concurrentKey);
+      const data = await this.redis.hgetall(key);
+      const concurrent = await this.redis.get(concurrentKey);
+      const ttl = await this.redis.ttl(key);
 
       return {
         uploads: {
-          used: cached?.count || 0,
+          used: parseInt(data?.count || '0', 10),
           limit: config.maxUploads,
-          resetAt: new Date(cached?.resetAt || Date.now() + config.windowSeconds * 1000),
+          resetAt: new Date(Date.now() + (ttl > 0 ? ttl * 1000 : config.windowSeconds * 1000)),
         },
         size: {
-          used: cached?.size || 0,
+          used: parseInt(data?.size || '0', 10),
           limit: config.maxTotalSize || 0,
         },
         concurrent: {
-          used: concurrentCached?.count || 0,
+          used: concurrent ? parseInt(concurrent, 10) : 0,
           limit: config.maxConcurrent || 1,
         },
       };
@@ -347,10 +277,7 @@ export class UploadRateLimiterService {
     config: RateLimitConfig,
   ): Promise<RateLimitResult> {
     try {
-      if (this.redis) {
-        return this.checkRedisLimit(key, fileSize, config);
-      }
-      return this.checkLocalLimit(key, fileSize, config);
+      return this.checkRedisLimit(key, fileSize, config);
     } catch (error: unknown) {
       this.logger.error(`Rate limit check failed: ${getErrorMessage(error)}`);
       // Fail open - allow upload if rate limiting fails
@@ -366,10 +293,10 @@ export class UploadRateLimiterService {
     fileSize: number,
     config: RateLimitConfig,
   ): Promise<RateLimitResult> {
-    const data = await this.redis!.hgetall(key);
+    const data = await this.redis.hgetall(key);
     const currentCount = parseInt(data?.count || '0', 10);
     const currentSize = parseInt(data?.size || '0', 10);
-    const ttl = await this.redis!.ttl(key);
+    const ttl = await this.redis.ttl(key);
 
     const resetAt = new Date(Date.now() + (ttl > 0 ? ttl * 1000 : config.windowSeconds * 1000));
 
@@ -455,30 +382,11 @@ export class UploadRateLimiterService {
     windowSeconds: number,
   ): Promise<void> {
     try {
-      if (this.redis) {
-        const exists = await this.redis.exists(key);
-        await this.redis.hincrby(key, 'count', 1);
-        await this.redis.hincrby(key, 'size', fileSize);
-        if (!exists) {
-          await this.redis.expire(key, windowSeconds);
-        }
-      } else {
-        const now = Date.now();
-        const cached = this.localCache.get(key);
-
-        if (cached && cached.resetAt > now) {
-          this.localCache.set(key, {
-            count: cached.count + 1,
-            size: cached.size + fileSize,
-            resetAt: cached.resetAt,
-          });
-        } else {
-          this.localCache.set(key, {
-            count: 1,
-            size: fileSize,
-            resetAt: now + windowSeconds * 1000,
-          });
-        }
+      const exists = await this.redis.exists(key);
+      await this.redis.hincrby(key, 'count', 1);
+      await this.redis.hincrby(key, 'size', fileSize);
+      if (!exists) {
+        await this.redis.expire(key, windowSeconds);
       }
     } catch (error: unknown) {
       this.logger.error(`Failed to increment counter: ${getErrorMessage(error)}`);

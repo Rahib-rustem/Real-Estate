@@ -9,8 +9,8 @@ import type {
   BackgroundMusicUrlInfo,
   BackgroundMusicWhereClause,
 } from '../types/background-music.types';
-import * as AWS from 'aws-sdk';
 import { v4 as uuidv4 } from 'uuid';
+import { StorageService } from '../../common/storage/storage.service';
 import { promisify } from 'util';
 import { execFile } from 'child_process';
 import * as fs from 'fs/promises';
@@ -50,25 +50,16 @@ function isAllowedImportUrl(url: string): boolean {
 @Injectable()
 export class BackgroundMusicAdminService {
   private readonly logger = new Logger(BackgroundMusicAdminService.name);
-  private s3: AWS.S3;
-  private bucketName: string;
 
   constructor(
     @InjectRepository(BackgroundMusicTrack)
     private readonly trackRepository: Repository<BackgroundMusicTrack>,
     private readonly auditLogService: AuditLogService,
-  ) {
-    const minioHost = process.env.MINIO_HOST || process.env.S3_HOST || 'localhost';
-    const minioPort = process.env.MINIO_PORT || process.env.S3_PORT || '9010';
-    const s3Endpoint = process.env.S3_ENDPOINT || `http://${minioHost}:${minioPort}`;
-    this.s3 = new AWS.S3({
-      endpoint: s3Endpoint,
-      accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
-      secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
-      s3ForcePathStyle: true,
-      signatureVersion: 'v4',
-    });
-    this.bucketName = process.env.S3_BUCKET || 'apartments-media';
+    private readonly storage: StorageService,
+  ) {}
+
+  private get bucketName(): string {
+    return this.storage.bucketName;
   }
 
   async findAll(
@@ -114,15 +105,7 @@ export class BackgroundMusicAdminService {
     const fileId = uuidv4();
     const fileKey = `background-music/${fileId}.mp3`;
 
-    // Upload to S3
-    await this.s3
-      .putObject({
-        Bucket: this.bucketName,
-        Key: fileKey,
-        Body: file.buffer,
-        ContentType: 'audio/mpeg',
-      })
-      .promise();
+    await this.storage.putObject(fileKey, file.buffer, 'audio/mpeg');
 
     const s3PublicUrl =
       process.env.S3_PUBLIC_URL ||
@@ -247,12 +230,7 @@ export class BackgroundMusicAdminService {
     // Delete from S3 if it's an uploaded file (not external)
     if (!track.fileKey.startsWith('external/')) {
       try {
-        await this.s3
-          .deleteObject({
-            Bucket: this.bucketName,
-            Key: track.fileKey,
-          })
-          .promise();
+        await this.storage.deleteObject(track.fileKey);
       } catch (err: unknown) {
         this.logger.warn(`Failed to delete S3 file ${track.fileKey}: ${getErrorMessage(err)}`);
       }
@@ -348,14 +326,7 @@ export class BackgroundMusicAdminService {
 
       // Upload to S3
       const fileKey = `background-music/${fileId}.mp3`;
-      await this.s3
-        .putObject({
-          Bucket: this.bucketName,
-          Key: fileKey,
-          Body: fileBuffer,
-          ContentType: 'audio/mpeg',
-        })
-        .promise();
+      await this.storage.putObject(fileKey, fileBuffer, 'audio/mpeg');
 
       const s3PublicUrl =
         process.env.S3_PUBLIC_URL ||
@@ -425,8 +396,6 @@ export class BackgroundMusicAdminService {
       }
     }
 
-    // Fetch from S3
-    const obj = await this.s3.getObject({ Bucket: this.bucketName, Key: track.fileKey }).promise();
-    return obj.Body as Buffer;
+    return this.storage.getObjectBuffer(track.fileKey);
   }
 }

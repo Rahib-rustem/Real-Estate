@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Media } from '@apartments/database';
@@ -6,6 +6,7 @@ import { MediaType } from '@apartments/shared';
 import Redis from 'ioredis';
 
 import { getErrorMessage } from '../common/types/errors.types';
+import { REDIS_CLIENT } from '../common/redis/redis.constants';
 /**
  * Video Processing Status
  */
@@ -49,7 +50,6 @@ export interface VideoProcessingProgress {
 @Injectable()
 export class VideoStatusService {
   private readonly logger = new Logger(VideoStatusService.name);
-  private redis: Redis | null = null;
   private readonly STATUS_TTL = 3600; // 1 hour
 
   // Processing steps and their weights for progress calculation
@@ -69,21 +69,10 @@ export class VideoStatusService {
   constructor(
     @InjectRepository(Media)
     private mediaRepository: Repository<Media>,
+    @Inject(REDIS_CLIENT)
+    private readonly redis: Redis,
   ) {
-    this.initRedis();
-  }
-
-  private async initRedis() {
-    try {
-      const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
-      this.redis = new Redis(redisUrl);
-      this.logger.log('Video status Redis connection established');
-    } catch (error: unknown) {
-      this.logger.warn(
-        `Redis connection failed: ${getErrorMessage(error)}. Using in-memory fallback.`,
-      );
-      this.redis = null;
-    }
+    this.logger.log('Video status using shared Redis client');
   }
 
   /**
@@ -211,11 +200,9 @@ export class VideoStatusService {
    */
   async getStatus(mediaId: string): Promise<VideoProcessingProgress | null> {
     try {
-      if (this.redis) {
-        const data = await this.redis.get(this.getStatusKey(mediaId));
-        if (data) {
-          return JSON.parse(data);
-        }
+      const data = await this.redis.get(this.getStatusKey(mediaId));
+      if (data) {
+        return JSON.parse(data);
       }
 
       // Fallback to database
@@ -265,13 +252,11 @@ export class VideoStatusService {
    */
   private async saveStatus(mediaId: string, progress: VideoProcessingProgress): Promise<void> {
     try {
-      if (this.redis) {
-        await this.redis.setex(
-          this.getStatusKey(mediaId),
-          this.STATUS_TTL,
-          JSON.stringify(progress),
-        );
-      }
+      await this.redis.setex(
+        this.getStatusKey(mediaId),
+        this.STATUS_TTL,
+        JSON.stringify(progress),
+      );
     } catch (error: unknown) {
       this.logger.error(`Error saving status for ${mediaId}: ${getErrorMessage(error)}`);
     }
