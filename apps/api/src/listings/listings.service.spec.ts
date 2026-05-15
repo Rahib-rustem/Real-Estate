@@ -717,6 +717,7 @@ describe('ListingsService', () => {
       const result = await service.approveListing(mockListing.id);
 
       expect(result.status).toBe(ListingStatus.PUBLISHED);
+      expect(mockExpirationService.setExpirationDate).toHaveBeenCalledWith(mockListing.ownerId);
     });
 
     it('should throw error for non-pending listing', async () => {
@@ -756,6 +757,7 @@ describe('ListingsService', () => {
       const result = await service.approveListing(mockListing.id);
 
       expect(result.publishedAt).toBeDefined();
+      expect(mockExpirationService.setExpirationDate).toHaveBeenCalledWith(mockListing.ownerId);
     });
   });
 

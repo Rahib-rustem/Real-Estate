@@ -26,11 +26,10 @@ import { cn } from '@/design-system/utils';
 
 const checkboxVariants = cva(
   [
-    'h-5 w-5 rounded border-2 transition-all duration-200',
+    'relative h-5 w-5 rounded border-2 transition-all duration-200',
     'cursor-pointer appearance-none',
     'focus:outline-none focus:ring-2 focus:ring-offset-2',
     'disabled:cursor-not-allowed disabled:opacity-50',
-    'relative bg-white',
   ],
   {
     variants: {
@@ -79,6 +78,11 @@ export interface CheckboxProps
    * Indeterminate state (partially selected)
    */
   indeterminate?: boolean;
+
+  /**
+   * Stops click bubbling from the control (e.g. when nested inside a parent button that also toggles state). Pair with onChange that applies the same toggle as the parent.
+   */
+  suppressParentClick?: boolean;
 }
 
 /**
@@ -86,29 +90,38 @@ export interface CheckboxProps
  */
 const CheckIcon = () => (
   <svg
-    className="absolute inset-0 w-full h-full text-white p-0.5 pointer-events-none"
+    className="pointer-events-none absolute inset-0 z-[1] h-full w-full p-0.5"
     viewBox="0 0 24 24"
     fill="none"
-    stroke="currentColor"
-    strokeWidth="3"
-    strokeLinecap="round"
-    strokeLinejoin="round"
+    aria-hidden
   >
-    <polyline points="20 6 9 17 4 12" />
+    <polyline
+      points="20 6 9 17 4 12"
+      stroke="#ffffff"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   </svg>
 );
 
 const IndeterminateIcon = () => (
   <svg
-    className="absolute inset-0 w-full h-full text-white p-0.5 pointer-events-none"
+    className="pointer-events-none absolute inset-0 z-[1] h-full w-full p-0.5"
     viewBox="0 0 24 24"
     fill="none"
-    stroke="currentColor"
-    strokeWidth="3"
-    strokeLinecap="round"
-    strokeLinejoin="round"
+    aria-hidden
   >
-    <line x1="5" y1="12" x2="19" y2="12" />
+    <line
+      x1="5"
+      y1="12"
+      x2="19"
+      y2="12"
+      stroke="#ffffff"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   </svg>
 );
 
@@ -125,6 +138,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       disabled,
       indeterminate,
       checked,
+      suppressParentClick = false,
       ...props
     },
     ref
@@ -153,8 +167,18 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       }
     };
 
+    const isChecked = Boolean(checked) && !indeterminate;
+    const isIndeterminate = Boolean(indeterminate);
+
     return (
-      <div className={cn('flex items-center gap-3', containerClassName)}>
+      <span
+        className={cn(
+          'inline-flex items-center gap-3',
+          label || description ? 'min-w-0 max-w-full flex-1' : 'shrink-0',
+          containerClassName,
+        )}
+        onClick={suppressParentClick ? (e) => e.stopPropagation() : undefined}
+      >
         {/* Hidden native checkbox for accessibility - completely hidden */}
         <input
           ref={setRefs}
@@ -174,33 +198,30 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           }
           {...props}
         />
-        
+
         {/* Custom Checkbox Visual */}
         <label
           htmlFor={checkboxId}
+          data-state={isIndeterminate ? 'indeterminate' : isChecked ? 'checked' : 'unchecked'}
           className={cn(
-            'relative inline-flex items-center justify-center shrink-0',
-            'h-5 w-5 rounded border-2 transition-all duration-200',
-            'cursor-pointer select-none',
+            checkboxVariants({ variant: currentVariant }),
+            'relative inline-flex h-5 w-5 shrink-0 cursor-pointer select-none items-center justify-center',
             'focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2',
+            'data-[state=checked]:border-primary-600 data-[state=checked]:bg-primary-600',
+            'data-[state=indeterminate]:border-primary-600 data-[state=indeterminate]:bg-primary-600',
+            'data-[state=unchecked]:bg-white',
             disabled && 'cursor-not-allowed opacity-50',
-            hasError 
-              ? 'border-error-500 focus-within:ring-error-500' 
-              : 'border-gray-300 hover:border-gray-400 focus-within:ring-primary-500',
-            checked && !indeterminate && 'bg-blue-600 border-blue-600',
-            indeterminate && 'bg-blue-600 border-blue-600',
-            !checked && !indeterminate && 'bg-white',
-            className
+            className,
           )}
         >
           {/* Checkmark or Indeterminate Icon */}
-          {indeterminate ? (
-            <div className="absolute inset-0 flex items-center justify-center">
+          {isIndeterminate ? (
+            <div className="absolute inset-0 z-[1] flex items-center justify-center">
               <IndeterminateIcon />
             </div>
           ) : (
-            checked && (
-              <div className="absolute inset-0 flex items-center justify-center">
+            isChecked && (
+              <div className="absolute inset-0 z-[1] flex items-center justify-center">
                 <CheckIcon />
               </div>
             )
@@ -209,14 +230,14 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
 
         {/* Label and Description */}
         {(label || description) && (
-          <div className="flex-1">
+          <span className="min-w-0 flex-1 text-left">
             {label && (
               <label
                 htmlFor={checkboxId}
                 className={cn(
-                  'text-sm font-medium cursor-pointer select-none block',
-                  disabled ? 'text-gray-400 cursor-not-allowed' : 'text-gray-900',
-                  hasError && 'text-error-900'
+                  'block cursor-pointer select-none text-sm font-medium leading-snug',
+                  disabled ? 'cursor-not-allowed text-gray-400' : 'text-gray-900',
+                  hasError && 'text-error-900',
                 )}
               >
                 {label}
@@ -239,7 +260,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             {error && (
               <p
                 id={`${checkboxId}-error`}
-                className={cn('text-sm text-error-600 flex items-center gap-1', label && 'mt-0.5')}
+                className={cn('mt-0.5 flex items-center gap-1 text-sm text-error-600')}
                 role="alert"
               >
                 <svg
@@ -254,9 +275,9 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
                 {error}
               </p>
             )}
-          </div>
+          </span>
         )}
-      </div>
+      </span>
     );
   }
 );

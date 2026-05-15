@@ -9,6 +9,7 @@ import { AgenciesService } from '../../agencies/agencies.service';
 import { ResidentialComplexesService } from '../../residential-complexes/residential-complexes.service';
 import { UserPackageService } from '../../packages/user-package.service';
 import { PackageType } from '@apartments/database';
+import { ListingExpirationService } from './listing-expiration.service';
 
 // Listing payment configuration (matching bina.az)
 export const LISTING_PAYMENT_CONFIG = {
@@ -22,7 +23,13 @@ export const LISTING_PAYMENT_CONFIG = {
 
 export interface ListingPaymentCheck {
   requiresPayment: boolean;
-  reason: 'free_listing' | 'agency_package' | 'individual_agent_package' | 'trial' | 'payment_required' | 'blocked';
+  reason:
+    | 'free_listing'
+    | 'agency_package'
+    | 'individual_agent_package'
+    | 'trial'
+    | 'payment_required'
+    | 'blocked';
   price?: number;
   canPayFromBalance?: boolean;
   currentBalance?: number;
@@ -38,7 +45,12 @@ export interface ListingPaymentCheck {
 
 export interface ListingPaymentResult {
   success: boolean;
-  paymentMethod: 'free' | 'personal_balance' | 'agency_package' | 'individual_agent_package' | 'direct_payment';
+  paymentMethod:
+    | 'free'
+    | 'personal_balance'
+    | 'agency_package'
+    | 'individual_agent_package'
+    | 'direct_payment';
   amountPaid?: number;
   transactionId?: string;
 }
@@ -57,6 +69,7 @@ export class ListingPaymentService {
     private readonly agenciesService: AgenciesService,
     private readonly residentialComplexesService: ResidentialComplexesService,
     private readonly userPackageService: UserPackageService,
+    private readonly listingExpirationService: ListingExpirationService,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -74,9 +87,12 @@ export class ListingPaymentService {
     const userAgency = await this.agenciesService.getCustomerAgency(userId);
     if (userAgency) {
       const listingBalance = await this.balanceService.getListingBalance(userAgency.id);
-      const hasPackageQuota = !!listingBalance && listingBalance.quota > 0 && listingBalance.used < listingBalance.quota;
+      const hasPackageQuota =
+        !!listingBalance && listingBalance.quota > 0 && listingBalance.used < listingBalance.quota;
       const hasActivePackage = !!listingBalance && listingBalance.quota > 0;
-      const remaining = listingBalance ? Math.max(0, listingBalance.quota - listingBalance.used) : 0;
+      const remaining = listingBalance
+        ? Math.max(0, listingBalance.quota - listingBalance.used)
+        : 0;
 
       if (hasPackageQuota && remaining > 0) {
         return {
@@ -92,7 +108,8 @@ export class ListingPaymentService {
           requiresPayment: false,
           reason: 'blocked',
           blockedReason: 'Agency trial not started. Publish agency page to start trial.',
-          blockedReasonAz: 'Agentlik sınaq müddəti başlamayıb. Sınağı başlatmaq üçün agentlik səhifəsini dərc edin.',
+          blockedReasonAz:
+            'Agentlik sınaq müddəti başlamayıb. Sınağı başlatmaq üçün agentlik səhifəsini dərc edin.',
         };
       }
       if (trialInfo?.trialActive && trialInfo.trialListingQuota) {
@@ -149,7 +166,8 @@ export class ListingPaymentService {
           requiresPayment: false,
           reason: 'blocked',
           blockedReason: 'Complex trial not started. Publish brand page to start trial.',
-          blockedReasonAz: 'Kompleks sınaq müddəti başlamayıb. Sınağı başlatmaq üçün səhifəni dərc edin.',
+          blockedReasonAz:
+            'Kompleks sınaq müddəti başlamayıb. Sınağı başlatmaq üçün səhifəni dərc edin.',
         };
       }
       if (trialInfo?.trialActive && trialInfo.trialListingQuota) {
@@ -199,7 +217,10 @@ export class ListingPaymentService {
 
     if (hasFreeListingAvailable) {
       const expiresAt = customer.lastFreeListingAt
-        ? new Date(customer.lastFreeListingAt.getTime() + LISTING_PAYMENT_CONFIG.FREE_LISTING_PERIOD_DAYS * 24 * 60 * 60 * 1000)
+        ? new Date(
+            customer.lastFreeListingAt.getTime() +
+              LISTING_PAYMENT_CONFIG.FREE_LISTING_PERIOD_DAYS * 24 * 60 * 60 * 1000,
+          )
         : null;
 
       return {
@@ -212,7 +233,10 @@ export class ListingPaymentService {
     // User needs to pay
     const account = await this.personalAccountService.getOrCreateAccount(userId);
     const freeListingExpiresAt = customer.lastFreeListingAt
-      ? new Date(customer.lastFreeListingAt.getTime() + LISTING_PAYMENT_CONFIG.FREE_LISTING_PERIOD_DAYS * 24 * 60 * 60 * 1000)
+      ? new Date(
+          customer.lastFreeListingAt.getTime() +
+            LISTING_PAYMENT_CONFIG.FREE_LISTING_PERIOD_DAYS * 24 * 60 * 60 * 1000,
+        )
       : null;
 
     return {
@@ -293,7 +317,9 @@ export class ListingPaymentService {
     if (paymentMethod === 'individual_agent_package') {
       const hasQuota = await this.balanceService.hasIndividualAgentListingQuota(userId);
       if (!hasQuota) {
-        throw new BadRequestException('Fərdi agent elan limiti bitib. Paket yeniləyin və ya balansınızdan ödəyin.');
+        throw new BadRequestException(
+          'Fərdi agent elan limiti bitib. Paket yeniləyin və ya balansınızdan ödəyin.',
+        );
       }
       await this.balanceService.useIndividualAgentListingQuota(userId);
       return {
@@ -386,6 +412,7 @@ export class ListingPaymentService {
     );
     await this.customersRepository.increment({ id: userId }, 'paidListingsCount', 1);
 
+    listing.expiresAt = await this.listingExpirationService.setExpirationDate(userId);
     listing.status = ListingStatus.PUBLISHED;
     listing.publishedAt = new Date();
     return this.listingsRepository.save(listing);

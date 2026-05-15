@@ -9,7 +9,8 @@ const {
 const DEFAULT_PUBLIC_BASE =
   process.env.NEXT_PUBLIC_BASE_URL || URL_ENV_DEFAULTS.devPublicSiteOrigin;
 const DEFAULT_PUBLIC_API =
-  process.env.NEXT_PUBLIC_API_URL || URL_ENV_DEFAULTS.devPublicApiUrlWithApiPath;
+  process.env.NEXT_PUBLIC_API_URL ||
+  URL_ENV_DEFAULTS.devPublicApiUrlWithApiPath;
 
 const devApiPort = new URL(URL_ENV_DEFAULTS.devApiOrigin).port;
 const devAdminPort = new URL(URL_ENV_DEFAULTS.devAdminOrigin).port;

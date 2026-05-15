@@ -136,7 +136,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
       const linkContent = (
         <>
           {leftIcon && <span className="inline-flex shrink-0">{leftIcon}</span>}
-          {children && <span>{children}</span>}
+          {children && <span className="contents">{children}</span>}
           {rightIcon && <span className="inline-flex shrink-0">{rightIcon}</span>}
         </>
       );
@@ -171,7 +171,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
       >
         {isLoading && <LoadingSpinner />}
         {!isLoading && leftIcon && <span className="inline-flex shrink-0">{leftIcon}</span>}
-        {children && <span>{children}</span>}
+        {children && <span className="contents">{children}</span>}
         {!isLoading && rightIcon && <span className="inline-flex shrink-0">{rightIcon}</span>}
       </button>
     );

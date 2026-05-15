@@ -76,6 +76,11 @@ export function Header() {
     };
   }, []);
 
+  // Re-check after navigation so expired JWT clears UI without waiting for another API call
+  useEffect(() => {
+    checkAuthStatus();
+  }, [pathname]);
+
   // Paketlər link: only when user has approved business application
   useEffect(() => {
     if (!loggedIn) {

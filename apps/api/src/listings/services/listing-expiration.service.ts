@@ -1,6 +1,6 @@
 import { Injectable, Logger, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan } from 'typeorm';
+import { Repository, LessThan, IsNull } from 'typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Listing, Customer } from '@apartments/database';
 import { ListingStatus } from '@apartments/shared';
@@ -35,7 +35,6 @@ export class ListingExpirationService {
     const now = new Date();
 
     try {
-      // Find expired listings
       const expiredListings = await this.listingRepository.find({
         where: {
           status: ListingStatus.PUBLISHED,
@@ -43,64 +42,104 @@ export class ListingExpirationService {
         },
       });
 
-      this.logger.log(`Found ${expiredListings.length} expired listings`);
+      this.logger.log(`Found ${expiredListings.length} expired listings (expiresAt < now)`);
 
-      // Update status to EXPIRED
       for (const listing of expiredListings) {
-        await this.listingRepository.update(listing.id, {
-          status: ListingStatus.EXPIRED,
-        });
+        await this.markListingExpiredAndNotify(listing);
+      }
 
-        this.logger.log(`Expired listing ${listing.id} for user ${listing.ownerId}`);
+      // Legacy: published but expires_at never set — infer end from publish/create + tier duration
+      const publishedMissingExpiresAt = await this.listingRepository.find({
+        where: {
+          status: ListingStatus.PUBLISHED,
+          expiresAt: IsNull(),
+        },
+      });
 
-        // Send email notification to listing owner
-        try {
-          if (listing.ownerId) {
-            const customer = await this.customerRepository.findOne({
-              where: { id: listing.ownerId },
-            });
-            const email = customer?.profileData?.email;
-            if (email) {
-              await this.notificationService.sendListingExpiredNotification(
-                email,
-                listing.title || 'Başlıqsız elan',
-                listing.id,
-              );
-            }
-          }
-        } catch (error: unknown) {
-          this.logger.error(
-            `Error sending listing expired email for ${listing.id}: ${getErrorMessage(error)}`,
+      this.logger.log(
+        `Found ${publishedMissingExpiresAt.length} published listings with missing expiresAt`,
+      );
+
+      for (const listing of publishedMissingExpiresAt) {
+        const anchor = listing.publishedAt ?? listing.createdAt;
+        if (!anchor) {
+          this.logger.warn(
+            `Skipping legacy expiry for listing ${listing.id}: no publishedAt or createdAt`,
           );
+          continue;
         }
 
-        // Create admin notification for expired listing
+        let durationDays: number;
         try {
-          const notification = await this.adminNotificationService.notifyListingExpired(
-            listing.id,
-            listing.title || 'Başlıqsız elan',
-          );
+          durationDays = await this.userTierService.getListingDuration(listing.ownerId);
+        } catch {
+          durationDays = 30;
+        }
 
-          // Broadcast notification via WebSocket
-          try {
-            await this.notificationGateway.broadcastNotification(notification);
-          } catch (wsError: unknown) {
-            this.logger.warn(
-              `⚠️ WebSocket broadcast failed for expiration notification:`,
-              getErrorMessage(wsError),
-            );
-          }
-        } catch (error: unknown) {
-          this.logger.error(
-            `❌ Error creating expiration notification for listing ${listing.id}:`,
-            error,
-          );
+        const inferredExpiry = new Date(anchor);
+        inferredExpiry.setDate(inferredExpiry.getDate() + durationDays);
+
+        if (inferredExpiry < now) {
+          await this.markListingExpiredAndNotify(listing, { expiresAt: inferredExpiry });
         }
       }
 
-      this.logger.log(`Successfully expired ${expiredListings.length} listings`);
+      this.logger.log('Listing expiration job finished');
     } catch (error) {
       this.logger.error('Error during listing expiration:', error);
+    }
+  }
+
+  private async markListingExpiredAndNotify(
+    listing: Listing,
+    extraFields?: { expiresAt?: Date },
+  ): Promise<void> {
+    await this.listingRepository.update(listing.id, {
+      status: ListingStatus.EXPIRED,
+      ...extraFields,
+    });
+
+    this.logger.log(`Expired listing ${listing.id} for user ${listing.ownerId}`);
+
+    try {
+      if (listing.ownerId) {
+        const customer = await this.customerRepository.findOne({
+          where: { id: listing.ownerId },
+        });
+        const email = customer?.profileData?.email;
+        if (email) {
+          await this.notificationService.sendListingExpiredNotification(
+            email,
+            listing.title || 'Başlıqsız elan',
+            listing.id,
+          );
+        }
+      }
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error sending listing expired email for ${listing.id}: ${getErrorMessage(error)}`,
+      );
+    }
+
+    try {
+      const notification = await this.adminNotificationService.notifyListingExpired(
+        listing.id,
+        listing.title || 'Başlıqsız elan',
+      );
+
+      try {
+        await this.notificationGateway.broadcastNotification(notification);
+      } catch (wsError: unknown) {
+        this.logger.warn(
+          `⚠️ WebSocket broadcast failed for expiration notification:`,
+          getErrorMessage(wsError),
+        );
+      }
+    } catch (error: unknown) {
+      this.logger.error(
+        `❌ Error creating expiration notification for listing ${listing.id}:`,
+        error,
+      );
     }
   }
 

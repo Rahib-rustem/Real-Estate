@@ -85,6 +85,8 @@ export class ResidentialComplexesService {
       .createQueryBuilder('listing')
       .where('listing.residentialComplexId = :complexId', { complexId })
       .andWhere('listing.status = :status', { status: ListingStatus.PUBLISHED })
+      // Match public ListingsService.findAll: hide past-due rows even if cron has not run yet
+      .andWhere('(listing.expiresAt IS NULL OR listing.expiresAt > NOW())')
       .leftJoinAndSelect('listing.address', 'address')
       .leftJoinAndSelect('listing.media', 'media')
       .leftJoinAndSelect('listing.promotions', 'promotions')

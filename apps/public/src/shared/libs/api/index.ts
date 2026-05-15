@@ -23,6 +23,7 @@ import {
   defaultLanguage,
   type Language,
 } from "@apartments/shared";
+import { requestCache } from "./request-cache";
 
 function getBrowserLanguage(): Language {
   if (typeof window === "undefined") return defaultLanguage;
@@ -35,9 +36,32 @@ function tApi(key: string): string {
   return translateShared(`apiClient.${key}`, getBrowserLanguage());
 }
 
+/** JWT exp (seconds since epoch), or null if not a JWT / no exp claim */
+function getJwtExpirySeconds(token: string): number | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return null;
+    let base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const pad = base64.length % 4;
+    if (pad) base64 += "=".repeat(4 - pad);
+    const payload = JSON.parse(atob(base64)) as { exp?: number };
+    return typeof payload.exp === "number" ? payload.exp : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remove tokens + cached user and notify layout (Header, etc.) */
+function clearClientAuthSession(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("authToken");
+  localStorage.removeItem("refreshToken");
+  localStorage.removeItem("user");
+  window.dispatchEvent(new Event("authStateChanged"));
+}
+
 // Re-export types used by consumers
 export type { ListingResponse };
-import { requestCache } from "./request-cache";
 
 // Use shared API client (auth, base config). Retry disabled - we use custom error handling below.
 const api = createApiClient({
@@ -53,9 +77,7 @@ api.interceptors.request.use(
       const token = localStorage.getItem("authToken");
       if (token && (token === "undefined" || token === "null")) {
         console.warn("[API] Invalid token found, removing from localStorage");
-        localStorage.removeItem("authToken");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
+        clearClientAuthSession();
       }
     }
     if (process.env.NODE_ENV === "development") {
@@ -171,35 +193,24 @@ api.interceptors.response.use(
       const method = error.config?.method?.toUpperCase() || "GET";
       console.warn(`[API] 401 Unauthorized for ${method} ${url}`);
 
-      // Only clear auth if it's not an auth endpoint (to avoid clearing during OTP verification)
-      // Also don't clear for /users/me if we just logged in (might be a new user setup issue)
-      // Don't clear for /auth/otp/verify - OTP errors are expected and shouldn't clear existing auth
       const isAuthEndpoint = url.includes("/auth/");
       const isOtpVerifyEndpoint = url.includes("/auth/otp/verify");
-      const isUserMeEndpoint = url.includes("/users/me");
-      const shouldClearAuth = !isAuthEndpoint && !isUserMeEndpoint;
 
-      // Special handling for OTP verify endpoint - never clear auth on 401
-      // This endpoint returns 401 for expired/wrong OTP, but user might already be logged in
       if (isOtpVerifyEndpoint) {
         console.warn(
-          `[API] 401 for /auth/otp/verify - OTP expired/wrong, but not clearing existing auth`,
+          `[API] 401 for /auth/otp/verify - wrong/expired OTP; not clearing existing session`,
         );
         return Promise.reject(error);
       }
 
-      if (shouldClearAuth && typeof window !== "undefined") {
+      // Session invalid (expired JWT, revoked, etc.) — clear storage including after /users/me.
+      // Previously /users/me 401 skipped clear, so Header stayed "logged in" while cabinet redirected.
+      if (!isAuthEndpoint && typeof window !== "undefined") {
         const token = localStorage.getItem("authToken");
         console.warn(
-          `[API] Clearing auth data due to 401. Token was: ${token ? `present (length: ${token.length})` : "missing"}`,
+          `[API] Clearing auth after 401. Token was: ${token ? `present (length: ${token.length})` : "missing"}`,
         );
-        localStorage.removeItem("authToken");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
-      } else if (isUserMeEndpoint) {
-        console.warn(
-          `[API] 401 for /users/me - might be new user, keeping token`,
-        );
+        clearClientAuthSession();
       }
     }
 
@@ -612,14 +623,7 @@ export async function verifyOtp(
 }
 
 export function logout(): void {
-  if (typeof window !== "undefined") {
-    localStorage.removeItem("authToken");
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("user");
-
-    // Dispatch custom event to notify components (like Header) of auth state change
-    window.dispatchEvent(new Event("authStateChanged"));
-  }
+  clearClientAuthSession();
 }
 
 export function isLoggedIn(): boolean {
@@ -632,10 +636,13 @@ export function isLoggedIn(): boolean {
         localStorage.getItem("user") ||
         localStorage.getItem("refreshToken")
       ) {
-        localStorage.removeItem("authToken");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
+        clearClientAuthSession();
       }
+      return false;
+    }
+    const expSec = getJwtExpirySeconds(token);
+    if (expSec != null && expSec * 1000 <= Date.now()) {
+      clearClientAuthSession();
       return false;
     }
     return true;
@@ -1273,13 +1280,10 @@ export async function getCurrentUserFromApi(): Promise<Customer | null> {
 
     return userData;
   } catch (error: unknown) {
-    // If we get 401, check if token is still there
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       console.warn(
-        "[getCurrentUserFromApi] Got 401, but this might be expected for new users",
+        "[getCurrentUserFromApi] 401 — session cleared by API interceptor if token was sent",
       );
-      // Don't clear token here - let the caller handle it
-      // The response interceptor will handle clearing if needed
     }
     console.error("[getCurrentUserFromApi] Error fetching user:", error);
     throw error;

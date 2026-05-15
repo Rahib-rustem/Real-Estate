@@ -1192,6 +1192,7 @@ export class ListingsService {
           );
           await this.customersRepository.increment({ id: userId }, 'paidListingsCount', 1);
         }
+        listing.expiresAt = await this.expirationService.setExpirationDate(userId);
         listing.status = ListingStatus.PUBLISHED;
         listing.publishedAt = new Date();
         const updated = await this.listingsRepository.save(listing);
@@ -2196,7 +2197,8 @@ export class ListingsService {
       throw new BadRequestException('Only pending listings can be approved');
     }
 
-    // Approve and immediately publish
+    // Approve and immediately publish (full duration from approval / go-live)
+    listing.expiresAt = await this.expirationService.setExpirationDate(listing.ownerId);
     listing.status = ListingStatus.PUBLISHED;
     listing.publishedAt = new Date();
     const updated = await this.listingsRepository.save(listing);
