@@ -1,31 +1,139 @@
 ---
-description: Design system usage - use only design system components, no raw HTML
-globs: ["**/*.tsx", "**/*.jsx"]
+description: Always use design system & existing components in public and admin — never raw UI
+globs: ["apps/**/*.tsx", "apps/**/*.jsx", "packages/**/*.tsx"]
+alwaysApply: true
 ---
 
-# Design System Rules
+# Design system — public & admin
 
-**Always use design system components. Never use duplicate or raw HTML for UI.**
+**Always use the design system and existing ready-made components.**  
+Do not build buttons, inputs, modals, tables, alerts, etc. from scratch if one already exists.
 
-## Buttons
-- **Use `Button` from `@/design-system`** for ALL clickable actions
-- Never use raw `<button>` or styled `<Link>` for button-like UI
-- For navigation: `Button href="/path" variant="primary"` (renders as Link)
+---
+
+## Where to import (by app)
+
+| App | Primary import | Also check |
+|-----|----------------|------------|
+| **`apps/public`** | `@/design-system` | `@/shared/components`, `@apartments/ui` |
+| **`apps/admin`** | `@/shared/components` | `@/design-system/tokens`, `@apartments/ui` |
+
+```tsx
+// ✅ Public
+import { Button, Input, Modal, Card, Select } from '@/design-system';
+
+// ✅ Admin
+import { Button, Input, Modal, DataTable, Checkbox } from '@/shared/components';
+
+// ✅ Both — shared monorepo UI package
+import { EmptyState, ImageUploadControlled } from '@apartments/ui';
+```
+
+**Before writing new UI:** search `design-system/`, `shared/components/`, and `@apartments/ui` for an existing component.
+
+---
+
+## Public app (`apps/public`)
+
+Full component library: `apps/public/src/design-system/`
+
+```tsx
+import {
+  Button,
+  Input,
+  Select,
+  Checkbox,
+  Modal,
+  Card,
+  Badge,
+  Alert,
+  Tabs,
+  DataTable,
+  EmptyState,
+  // …see components/index.ts
+} from '@/design-system';
+```
+
+- Docs: `apps/public/src/design-system/README.md`
+- App-specific shared UI: `@/shared/components` (layouts, listings cards, file upload, …)
+- Use **module** `components/ui/` only when nothing above fits
+
+---
+
+## Admin app (`apps/admin`)
+
+Admin design system = **`@/shared/components`** (Button, Input, Modal, DataTable, Tabs, Accordion, ImageUpload, icons, …).
+
+```tsx
+import {
+  Button,
+  Input,
+  Modal,
+  ConfirmModal,
+  DataTable,
+  PageHeader,
+  Alert,
+  Checkbox,
+  PlusIcon,
+} from '@/shared/components';
+```
+
+- Design tokens: `apps/admin/src/design-system/tokens.ts` — use semantic colors/spacing, not random values
+- Cross-app primitives: `@apartments/ui` (EmptyState, ImageUploadControlled, GooglePlacesAutocomplete, …)
+- Icons: `@/shared/components` (`icons/`) — **never inline `<svg>`** in feature code
+
+---
+
+## Mandatory rules (both apps)
+
+### 1. Use ready components — never duplicate
+
+| Need | Use | Never |
+|------|-----|-------|
+| Click action | `Button` | raw `<button>`, styled `<div onClick>` |
+| Navigation CTA | `Button href="..."` | styled `<Link>` as button |
+| Text field | `Input` / `TextArea` | raw `<input>` with custom classes |
+| Select | `Select` / `Dropdown` | native `<select>` styled ad hoc |
+| Dialog | `Modal` / `ConfirmModal` | custom overlay + div |
+| Table | `DataTable` | hand-rolled `<table>` in features |
+| Feedback | `Alert`, `Toast`, `EmptyState` | one-off colored divs |
+| Loading | `Skeleton`, `Loading` | random spinners |
+| Boolean | `Checkbox`, `Switch`, `Radio` | custom toggles |
+
+### 2. Buttons
+
+- **All** clickable actions → `Button` with `variant` + `size`
 - Variants: `primary` | `secondary` | `outline` | `ghost` | `link` | `danger` | `success`
-- Icon buttons: `Button variant="ghost" aria-label="..."><Icon /></Button>`
+- Icon-only: `Button variant="ghost" aria-label="..."` + icon from icons path
 
-## Typography
-- Use design tokens: `text-h1`, `text-h2`, `text-body-md`, `text-body-sm`, `text-label-lg`
-- Never use raw Tailwind: `text-sm`, `text-lg`, `text-xl` (use `text-body-sm`, `text-body-lg`, etc.)
+### 3. Typography (public — design tokens)
 
-## Colors
+- Use: `text-h1`, `text-h2`, `text-body-md`, `text-body-sm`, `text-label-lg`
+- Avoid raw: `text-sm`, `text-lg`, `text-xl` in public app
+
+### 4. Colors & surfaces
+
 - Use semantic tokens: `primary-*`, `success-*`, `error-*`, `warning-*`, `gray-*`
-- Never use raw Tailwind: `blue-*`, `green-*`, `red-*`, `yellow-*`
+- Avoid raw Tailwind palette in feature code: `blue-*`, `green-*`, `red-*`, `yellow-*`
+- Shadows/borders: `shadow-card`, `shadow-sheet`, `rounded-md`, `rounded-lg`
 
-## Shadows & Borders
-- Use design tokens: `shadow-card`, `shadow-sheet`, `rounded-md`, `rounded-lg`
-- Never use arbitrary values: `shadow-[...]`, `rounded-[...]`
+### 5. When something is missing
 
-## Check docs
-- See `apps/public/src/design-system/README.md` for full component API
-- Import: `import { Button, Input, Card } from '@/design-system';`
+1. Confirm it does not exist in design-system / shared / `@apartments/ui`
+2. Add to the **correct shared layer** (`design-system` or `shared/components/ui/`), not inside `app/` or a one-off in a module view
+3. Follow existing component patterns (CVA variants, props, accessibility)
+
+---
+
+## Decision flow
+
+```
+Need UI element?
+  → Exists in @/design-system (public) or @/shared/components (admin)?
+      YES → import and use it
+      NO  → Exists in @apartments/ui?
+          YES → use or wrap in shared export
+          NO  → add to shared/design-system (not inline in module view)
+```
+
+See also: `module-architecture.mdc`, `src-structure.mdc`.

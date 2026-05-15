@@ -1,0 +1,168 @@
+---
+description: Module-first architecture — no logic in app/, use shared UI, icons from icon paths
+globs: ["apps/**/src/**/*.tsx", "apps/**/src/**/*.ts"]
+alwaysApply: true
+---
+
+# Module architecture & UI conventions
+
+## Core idea (read this first)
+
+- **One module** = one feature domain (e.g. `Login`, `ResidentialComplexes`).
+- **Everything the user sees on screen** is built inside that module (`views` compose `components`, hooks, forms, modals, tables).
+- **One module → one page OR many pages** — both are valid:
+  - **Single page**: one view, one `app/.../page.tsx`.
+  - **Multiple pages**: several views in `views/`, **each view has its own** `app/.../page.tsx`.
+
+**Rule:** `app/` only imports a module **view**. One route file = one module view. No UI logic in `app/`.
+
+```
+Module: ResidentialComplexes
+├── views/
+│   ├── ResidentialComplexesListPage.tsx    → app/admin/residential/page.tsx
+│   ├── ResidentialComplexesCreatePage.tsx  → app/admin/residential/new/page.tsx
+│   └── ResidentialComplexesEditPage.tsx    → app/admin/residential/[id]/page.tsx
+└── components/   ← tables, forms, modals used BY those views (not in app/)
+```
+
+```
+Module: Login (single page)
+├── views/LoginPage.tsx                     → app/login/page.tsx
+└── components/LoginForm.tsx
+```
+
+---
+
+## App directory is routing only
+
+**Never implement features inside `app/`.** Each `page.tsx` imports exactly one view from a module and renders it.
+
+```tsx
+// ✅ Single-page module — apps/public/src/app/login/page.tsx
+import { LoginPage } from '@/modules/Login';
+
+export default function Route() {
+  return <LoginPage />;
+}
+
+// ✅ Multi-page module — apps/admin/src/app/residential/page.tsx
+import { ResidentialComplexesListPage } from '@/modules/ResidentialComplexes';
+
+export default function Route() {
+  return <ResidentialComplexesListPage />;
+}
+
+// ✅ Another route, same module — apps/admin/src/app/residential/new/page.tsx
+import { ResidentialComplexesCreatePage } from '@/modules/ResidentialComplexes';
+
+export default function Route() {
+  return <ResidentialComplexesCreatePage />;
+}
+
+// ❌ forms, API calls, tables, modals, or composed UI in app/
+```
+
+`app/` may contain: `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, route params, metadata, and thin re-exports.
+
+---
+
+## Module layout (`src/modules/<ModuleName>/`)
+
+Use **PascalCase** folder names (e.g. `ResidentialComplexes`, `Login`, `Register`).
+
+```
+src/modules/ResidentialComplexes/
+  index.ts                 # export all page views for app routes
+  views/
+    ResidentialComplexesListPage.tsx      # page 1 → import in app/.../page.tsx
+    ResidentialComplexesCreatePage.tsx      # page 2 → import in app/.../new/page.tsx
+    ResidentialComplexesEditPage.tsx        # page 3 → import in app/.../[id]/page.tsx
+    # OR one file when CRUD fits one screen:
+    # ResidentialComplexesPage.tsx        # page 1 only
+  components/
+    form/
+      sections/              # form fields split by section
+    ui/                      # module-only UI (when shared components don’t fit)
+  validations/               # Zod (or similar) schemas
+  hooks/
+  methods/                   # API / side-effect helpers
+  mappers/
+  static-data/
+  models/                    # types & interfaces
+  assets/                    # module-specific images, SVGs
+```
+
+- **`views/`** — **page screens only** (what `app/` renders). One file per route/page.
+- **`components/`** — all UI pieces those pages use (forms, tables, modals, sections).
+- **`components/form/sections/`** — one section per file (location, images, etc.).
+- **`components/ui/`** — only when `@/shared` / design-system is not suitable.
+- Export every page view from `index.ts`; each `app/**/page.tsx` imports one export.
+
+### Single-page vs multi-page module
+
+| Module style | `views/` | `app/` |
+|--------------|----------|--------|
+| Single page | `FeaturePage.tsx` | One `page.tsx` imports it |
+| Multi page | `ListPage`, `CreatePage`, `EditPage`, … | One `page.tsx` **per** view, each imports its view |
+
+Do not put list + create + edit UI directly in `app/` — put them in module `views/` and `components/`, then wire routes.
+
+---
+
+## Shared UI & design system — never rebuild from scratch
+
+**Always use the design system and ready-made components** in both apps. See **`design-system.mdc`**.
+
+| App | Import from |
+|-----|-------------|
+| `apps/public` | `@/design-system` first, then `@/shared/components` |
+| `apps/admin` | `@/shared/components` (admin design system), `@apartments/ui` |
+
+```tsx
+// ✅ Public
+import { Button, Input, Modal } from '@/design-system';
+
+// ✅ Admin
+import { Button, Input, Modal } from '@/shared/components';
+
+// ❌ raw <button>, custom inputs, one-off modals in modules or app/
+```
+
+Before creating UI: search existing components. Add to design-system/shared only if nothing fits.
+
+---
+
+## Icons — from icon paths, not inline SVG
+
+**Do not embed `<svg>...</svg>` inside views, forms, or feature components.**
+
+1. **Shared icons** — `shared/assets/svgs/` (components in `shared/components/icons/`). See `src-structure.mdc`.
+2. **Module icons** — `modules/<Name>/assets/` (module-only assets).
+3. Add new icons as dedicated files/components; import by path/name.
+
+```tsx
+// ✅
+import { PlusIcon, UploadIcon } from '@/shared/components';
+
+// ❌ inline SVG in ResidentialComplexesForm.tsx
+```
+
+---
+
+## Layering rules
+
+| Layer | Responsibility |
+|-------|----------------|
+| `app/**/page.tsx` | Route → view import only |
+| `modules/**/views` | Page layout, data loading hooks, navigation |
+| `modules/**/components` | UI composition |
+| `modules/**/hooks` | State, queries, form wiring |
+| `modules/**/validations` | Schemas |
+| `modules/**/methods` | API calls |
+| `shared/` | Cross-module reuse — see **`src-structure.mdc`** |
+| `services/endpoints/` + `services/client/` + `services/interceptors/` | API layer — see **`src-structure.mdc`** |
+
+When adding a feature:
+1. Create or extend the **module** (`views/` + `components/` + hooks, etc.).
+2. Export page view(s) from `modules/<Name>/index.ts`.
+3. Add one thin **`app/**/page.tsx` per page**, each importing its view.

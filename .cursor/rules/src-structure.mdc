@@ -1,0 +1,186 @@
+---
+description: src/ layout — shared assets, components, hooks, utilities, and API client endpoints
+globs: ["apps/**/src/**/*.tsx", "apps/**/src/**/*.ts"]
+alwaysApply: true
+---
+
+# `src/` structure — shared & services
+
+Applies to each app under `apps/<app>/src/` (e.g. `public`, `admin`).
+
+```
+src/
+  app/                    # routing only → see module-architecture.mdc
+  modules/                # feature domains → see module-architecture.mdc
+  shared/                 # cross-module reuse (this section)
+  services/               # API client layer (this section)
+```
+
+---
+
+## `shared/` — global reuse
+
+```
+shared/
+  assets/
+    svgs/                 # SVG files & icon components (import by path)
+    pngs/
+    fonts/
+    others/
+
+  components/
+    ui/                   # generic UI (not feature-specific)
+      notifications/
+      modals/
+      carousel/
+      ...
+    form/                 # reusable form building blocks
+      inputs/
+      dropdowns/
+      ...
+    icons/                # icon components (wrap shared/assets/svgs)
+
+  hooks/
+    <hook-type>/          # group by domain or concern
+      useCustomHook.ts
+      index.ts
+    # e.g. hooks/favorites/useFavorites.ts
+    # e.g. hooks/notifications/useNotificationSocket.ts
+
+  utilities/
+    <utility-type>/       # group by purpose
+      utilityName.ts
+    # e.g. utilities/formatting/formatPrice.ts
+    # e.g. utilities/validation/isEmail.ts
+```
+
+### Rules
+
+| Folder | Put here | Do not put here |
+|--------|----------|-----------------|
+| `assets/svgs/` | Shared SVG assets & icon wrappers | Feature-only icons → `modules/<Name>/assets/` |
+| `components/ui/` | Modals, toasts, layout chrome, tables shells | Feature screens → `modules/<Name>/views/` |
+| `components/form/` | Input, select, checkbox wrappers used everywhere | Form sections for one feature → module `components/form/sections/` |
+| `hooks/<type>/` | Hooks used by 2+ modules | Module-specific hooks → `modules/<Name>/hooks/` |
+| `utilities/<type>/` | Pure helpers (format, parse, validate) | API calls → `services/` |
+
+Import via path aliases: `@/shared/components`, `@/shared/hooks`, `@/shared/assets/...`, `@/shared/utilities/...`.
+
+**Design system:** public → `@/design-system`; admin → `@/shared/components`. Always prefer existing components — see **`design-system.mdc`**.
+
+---
+
+## `services/` — API layer
+
+All HTTP/API calls go through `services/`. **Modules and views do not call `fetch` directly** — use endpoint functions or hooks that call them.
+
+**Important:** `client/` = API **origin** (base URL, instance). `endpoints/` = **routes/operations**. Do not put endpoints inside `client/`.
+
+```
+services/
+  client/                       # HTTP client instances (API origins)
+    client1/                    # primary API (e.g. main backend)
+      index.ts                  # export configured instance
+      createClient.ts           # builds axios/fetch with baseURL
+    client2/                    # optional future API (microservice, CDN API, …)
+      index.ts
+      createClient.ts
+
+  interceptors/                 # global request/response pipeline
+    index.ts                    # registerInterceptors(client) — wire all here
+    requestInterceptor.ts       # auth header, locale, request id, …
+    responseInterceptor.ts      # unwrap data, refresh token, …
+    errorInterceptor.ts         # global 401/403/5xx handling, toast, redirect
+    ...
+
+  endpoints/                    # API operations by domain (use a client)
+    auth/
+      login.ts
+      register.ts
+      reset.ts
+      forgot.ts
+      index.ts
+    agencies/
+      getAgencies.ts
+      getAgencyById.ts
+      index.ts
+    listings/
+      ...
+    index.ts                    # re-export all domains
+```
+
+### `client/` — API origin only
+
+- One folder per backend/base URL: `client1`, `client2`, …
+- Each exports a configured instance (axios or fetch wrapper).
+- **Register interceptors** when creating the client (via `interceptors/index.ts`).
+- Endpoints import the client they need: `import { client1 } from '@/services/client/client1'`.
+
+```ts
+// services/client/client1/createClient.ts
+import { registerInterceptors } from '@/services/interceptors';
+
+export function createClient1() {
+  const client = axios.create({ baseURL: process.env.NEXT_PUBLIC_API_URL });
+  registerInterceptors(client); // global: auth, errors, logging, …
+  return client;
+}
+```
+
+### `interceptors/` — global cross-cutting behavior
+
+Handle shared logic **once**, not in every endpoint:
+
+| Concern | Examples |
+|---------|----------|
+| Request | `Authorization` header, `Accept-Language`, correlation id |
+| Response | normalize payload shape, token refresh |
+| Error | 401 → logout/redirect, 5xx → toast, Sentry |
+
+- Add new interceptors under `services/interceptors/`.
+- Export `registerInterceptors(client)` from `interceptors/index.ts` and call it from each `createClient.ts`.
+- Do not duplicate interceptor logic inside `endpoints/` or module hooks.
+
+### `endpoints/` — operations by domain
+
+- **One operation per file** (or small group): `login.ts`, `register.ts`.
+- **Domain folder** = resource (`auth/`, `agencies/`, `listings/`).
+- Each function uses a client: `client1.post('/auth/login', body)`.
+- Export from domain `index.ts`; export domains from `endpoints/index.ts`.
+- Types: `shared/models/` or colocated `*.types.ts`.
+
+```tsx
+// ✅ services/endpoints/auth/login.ts
+import { client1 } from '@/services/client/client1';
+
+export async function login(body: LoginRequest) {
+  const { data } = await client1.post('/auth/login', body);
+  return data;
+}
+
+// ✅ modules/Login/hooks/useLogin.ts
+import { login } from '@/services/endpoints/auth';
+
+// ❌ fetch('/api/auth/login') in a view
+// ❌ services/client/endpoints/...  (wrong path)
+```
+
+### Migration note
+
+Legacy `shared/libs/api/` may exist — new code uses `services/endpoints/` + `services/client/client1`. When touching API code, move calls into `endpoints/<domain>/`.
+
+---
+
+## How layers connect
+
+```
+app/page.tsx
+  → modules/<Name>/views/<Page>.tsx
+      → modules/<Name>/components/...
+      → modules/<Name>/hooks/...
+          → services/endpoints/<domain>/  (via services/client/client1)
+      → shared/components/...
+      → shared/hooks/...
+```
+
+**Module** = feature UI + feature logic. **Shared** = reusable UI/assets/hooks/utils. **Services** = backend communication.
