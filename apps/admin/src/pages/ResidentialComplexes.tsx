@@ -1,6 +1,5 @@
-// Thin wrapper page - actual logic is in modules/residential/views/ResidentialComplexesView
-import { ResidentialComplexesView } from '@/modules/residential';
+import { ResidentialComplexesListPage } from "@/modules/ResidentialComplexes";
 
 export function ResidentialComplexes() {
-  return <ResidentialComplexesView />;
+  return <ResidentialComplexesListPage />;
 }

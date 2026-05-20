@@ -27,8 +27,11 @@ export class CloudImageModerationService {
   constructor() {
     this.apiUser = process.env.SIGHTENGINE_USER;
     this.apiSecret = process.env.SIGHTENGINE_SECRET;
-    this.isConfigured = !!(this.apiUser && this.apiSecret &&
-                          this.apiUser !== 'your-sightengine-user-id');
+    this.isConfigured = !!(
+      this.apiUser &&
+      this.apiSecret &&
+      this.apiUser !== 'your-sightengine-user-id'
+    );
 
     if (this.isConfigured) {
       this.logger.log('✅ Sightengine image/video moderation configured');
@@ -157,9 +160,10 @@ export class CloudImageModerationService {
         severity: 'SAFE',
         scores: data,
       };
-
     } catch (error) {
-      this.logger.error(`❌ Image moderation error: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(
+        `❌ Image moderation error: ${error instanceof Error ? error.message : String(error)}`,
+      );
 
       // Fail-open: allow image if moderation fails
       return {
@@ -195,9 +199,7 @@ export class CloudImageModerationService {
     const chunkSize = 3;
     for (let i = 0; i < imageUrls.length; i += chunkSize) {
       const chunk = imageUrls.slice(i, i + chunkSize);
-      const results = await Promise.all(
-        chunk.map(url => this.moderateImage(url))
-      );
+      const results = await Promise.all(chunk.map((url) => this.moderateImage(url)));
 
       results.forEach((result, idx) => {
         if (!result.approved) {
@@ -285,9 +287,10 @@ export class CloudImageModerationService {
         approved: true,
         severity: 'SAFE',
       };
-
     } catch (error) {
-      this.logger.error(`❌ Video moderation error: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(
+        `❌ Video moderation error: ${error instanceof Error ? error.message : String(error)}`,
+      );
 
       // Fail-open: allow video if moderation fails
       return {

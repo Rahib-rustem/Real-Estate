@@ -1,0 +1,70 @@
+---
+description: Same module architecture for apps/public (Next.js) and apps/admin (Vite/React Router)
+globs: ["apps/public/**", "apps/admin/**"]
+alwaysApply: true
+---
+
+# Unified architecture — public & admin
+
+**Both apps use the same module layout, size limits, and layering.** Only the **routing shell** differs.
+
+| Concern | `apps/public` | `apps/admin` |
+|---------|---------------|--------------|
+| Route shell | `src/app/**/page.tsx` (Next.js) | `src/pages/*.tsx` (React Router) |
+| Feature code | `src/modules/<Module>/` | `src/modules/<Module>/` |
+| Cross-feature UI | `src/shared/` | `src/shared/` |
+| API layer (target) | `src/services/` | `src/services/` |
+| Design system | `@/design-system` | `@/shared/components` |
+
+## Routing = import only
+
+**No feature UI, forms, tables, or API logic in the route shell.**
+
+```tsx
+// ✅ Public — apps/public/src/app/complexes/page.tsx
+import { ComplexesListPage } from "@/modules/ResidentialComplexes";
+export default function Route() {
+  return <ComplexesListPage />;
+}
+
+// ✅ Admin — apps/admin/src/pages/ResidentialComplexes.tsx
+import { ResidentialComplexesListPage } from "@/modules/ResidentialComplexes";
+export function ResidentialComplexes() {
+  return <ResidentialComplexesListPage />;
+}
+
+// ❌ DataTable, modals, mutations, or composed screens in app/ or pages/
+```
+
+Admin `App.tsx` wires routes → `pages/*` → module `views/*`. Public `app/*` → module `views/*`.
+
+## Identical module folder (both apps)
+
+```
+src/modules/<ModuleName>/
+  MODULE.md              # routes, business rules, folder map
+  index.ts               # export views for routes
+  views/                 # thin page composers (≤60 lines target)
+  components/            # UI; form sections under components/form/sections/
+  hooks/                 # one concern per file (≤80 lines) — facade optional
+  methods/               # pure helpers, fetch
+  mappers/               # API → view models
+  models/                # types
+  validations/           # schemas (admin forms)
+```
+
+Reference implementations:
+
+- **Public:** `apps/public/src/modules/ResidentialComplexes/`
+- **Admin:** `apps/admin/src/modules/ResidentialComplexes/`
+
+## Related rules (apply to both apps)
+
+| Rule file | Topic |
+|-----------|--------|
+| `module-architecture.mdc` | Modules, views, components, icons |
+| `code-size-and-patterns.mdc` | Line limits, hooks, split checklist |
+| `src-structure.mdc` | `shared/`, `services/` |
+| `design-system.mdc` | Import paths per app |
+
+When adding a feature in **either** app: create/extend the module first, then add one thin route file.

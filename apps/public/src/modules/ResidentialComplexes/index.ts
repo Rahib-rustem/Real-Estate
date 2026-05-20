@@ -1,0 +1,10 @@
+export { ComplexesListPage } from './views/ComplexesListPage';
+export { ComplexDetailPage } from './views/ComplexDetailPage';
+export type { ComplexDetailPageProps } from './views/ComplexDetailPage';
+export { default as ComplexDetailRoutePage } from './views/ComplexDetailRoutePage';
+export { default as ComplexesListLoading } from './components/list/ComplexesListLoading';
+export { default as ComplexDetailLoading } from './components/list/ComplexDetailLoading';
+export { default as ComplexDetailError } from './components/list/ComplexDetailError';
+export { complexesListMetadata } from './methods/complexesListMetadata';
+export { generateComplexDetailMetadata } from './methods/generateComplexDetailMetadata';
+export { default as ComplexDetailPageShell } from './components/ComplexDetailPageShell';

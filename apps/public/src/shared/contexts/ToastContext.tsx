@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  type ReactNode,
+} from 'react';
 import { NotificationModal, NotificationType } from '../components/modals';
 
 interface NotificationItem {
@@ -20,17 +28,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentNotification, setCurrentNotification] = useState<NotificationItem | null>(null);
 
-  const showToast = (message: string, type: NotificationType, title?: string) => {
+  const showToast = useCallback((message: string, type: NotificationType, title?: string) => {
     const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
     const notification: NotificationItem = { id, message, type, title };
-    
-    // If there's already a notification showing, queue this one
-    if (currentNotification) {
-      setNotifications((prev) => [...prev, notification]);
-    } else {
-      setCurrentNotification(notification);
-    }
-  };
+
+    setCurrentNotification((current) => {
+      if (current) {
+        setNotifications((prev) => [...prev, notification]);
+        return current;
+      }
+      return notification;
+    });
+  }, []);
 
   const handleClose = () => {
     setCurrentNotification(null);
@@ -68,8 +77,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
   }, [currentNotification]);
 
+  const contextValue = useMemo(() => ({ showToast }), [showToast]);
+
   return (
-    <ToastContext.Provider value={{ showToast }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
       {currentNotification && (
         <NotificationModal

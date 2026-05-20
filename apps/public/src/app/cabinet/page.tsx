@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, type SetStateAction } from 'react';
+import { useState, useEffect, useRef, type SetStateAction } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getApiErrorMessage } from '@apartments/shared';
 import { getCurrentUser, isLoggedIn, getCurrentUserFromApi, getMyBusinessApplications, payForListing } from '@/shared/libs/api';
@@ -53,25 +53,30 @@ export default function CabinetPage() {
   const { account, topUp, refresh } = usePersonalAccount();
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const currentBalance = account != null ? Number(account.balance) : 0;
+  const paymentRedirectHandled = useRef(false);
 
   // Handle payment gateway redirect (user returns from bank payment page)
   useEffect(() => {
     const payment = searchParams.get('payment');
+    if (!payment) {
+      paymentRedirectHandled.current = false;
+      return;
+    }
+    if (paymentRedirectHandled.current) return;
+    paymentRedirectHandled.current = true;
+
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('payment');
+    params.delete('reason');
+    const cleanUrl = params.toString() ? `/cabinet?${params.toString()}` : '/cabinet';
+    router.replace(cleanUrl, { scroll: false });
+
     if (payment === 'success') {
       showToast(t('cabinet.paymentSuccessToast'), 'success');
-      refresh();
-      // Clean up URL params
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete('payment');
-      params.delete('reason');
-      router.replace(`/cabinet?${params.toString()}`, { scroll: false });
+      void refresh();
     } else if (payment === 'error') {
       const reason = searchParams.get('reason') || t('cabinet.paymentErrorFallback');
       showToast(decodeURIComponent(reason), 'error');
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete('payment');
-      params.delete('reason');
-      router.replace(`/cabinet?${params.toString()}`, { scroll: false });
     }
   }, [searchParams, t, showToast, refresh, router]);
 

@@ -1,0 +1,98 @@
+---
+description: File size limits, hook/component patterns, single responsibility
+globs: ["apps/**/src/**/*.{ts,tsx}", "packages/**/src/**/*.{ts,tsx}"]
+alwaysApply: true
+---
+
+# Code size & design patterns
+
+Keep files small and readable. **If a file exceeds limits, split before adding more logic.**
+
+## Line limits (hard targets)
+
+| Unit | Target | Max (refactor required) |
+|------|--------|-------------------------|
+| **Function** | ≤ 25 lines | 40 |
+| **React component** (`.tsx`) | ≤ 120 lines | 180 |
+| **Custom hook** (one file) | ≤ 80 lines | 100 |
+| **View** (page composer) | ≤ 60 lines | 80 |
+| **Method / mapper** (pure `.ts`) | ≤ 50 lines | 80 |
+
+Count only meaningful code (exclude blank lines and single closing braces). When in doubt, split.
+
+---
+
+## Layer responsibilities
+
+| Layer | Does | Does NOT |
+|-------|------|----------|
+| **views/** | Compose components + hooks; loading/error branches | Business rules, fetch, heavy JSX |
+| **components/** | UI + props; local UI state only | API calls, cross-page state |
+| **hooks/** | State, effects, wire methods/mappers | JSX, long formatting logic |
+| **methods/** | Pure helpers, fetch, metadata | React hooks, `useState` |
+| **mappers/** | Transform API → view models | Side effects |
+
+---
+
+## Hook rules
+
+1. **One job per hook** — e.g. `useComplexDetailData`, `useComplexPlansFilter`, not `useEverything`.
+2. **Facade hook** — optional `useFeature()` composes smaller hooks and returns a **grouped** object:
+
+```ts
+// hooks/useComplexDetail.ts (~40 lines)
+export function useComplexDetail(opts) {
+  const data = useComplexDetailData(opts);
+  const gallery = useComplexDetailGallery(data.complex);
+  const plans = useComplexDetailPlans(data.complex);
+  return { data, gallery, plans, /* … */ };
+}
+```
+
+3. **Move pure logic out** — sorting, filtering, formatting → `methods/` or `mappers/`.
+4. **Return shape** — prefer 2–4 grouped objects over 30 flat fields:
+
+```ts
+// ✅
+return { data: { complex, loading }, plans: { filtered, page, setPage }, gallery: { … } };
+
+// ❌
+return { complex, loading, planFilter, setPlanFilter, …30 more };
+```
+
+5. **Name hooks** — `use<Feature><Concern>.ts` (e.g. `useComplexDetailListings.ts`).
+
+---
+
+## Component rules
+
+1. **Presentational** — props in, JSX out; no `useEffect` for data loading.
+2. **One main concern** — `ComplexDetailGallery.tsx` only gallery; not gallery + plans + map.
+3. **Extract when** — repeated JSX blocks, >3 levels of nested conditionals, or section > ~60 lines → new component under `components/<area>/`.
+4. **No `dangerouslySetInnerHTML`** — use `components/ui/JsonLd` pattern: `<script type="application/ld+json">{JSON.stringify(data)}</script>`.
+
+---
+
+## Function rules
+
+1. Single responsibility; extract helpers when > 25 lines or > 2 levels of nesting.
+2. Pure functions live in `methods/` or `mappers/`, not inside hooks/components.
+3. i18n helpers: `(t, context) => string` factories in `methods/`, not 20-line closures inside hooks.
+
+---
+
+## When to split (checklist)
+
+- [ ] Hook file > 80 lines → split by concern or add facade + sub-hooks
+- [ ] Component > 120 lines → extract subcomponents
+- [ ] View > 60 lines → move sections to components
+- [ ] Return object has > 15 top-level keys → group into nested objects
+- [ ] Same logic used in 2+ places → `methods/` or shared hook
+
+---
+
+## Module docs
+
+Each feature module should have **`MODULE.md`** with: routes, folder map, business rules, and **known tech debt** (e.g. hooks to split).
+
+See also: `module-architecture.mdc`, `design-system.mdc`, `src-structure.mdc`.

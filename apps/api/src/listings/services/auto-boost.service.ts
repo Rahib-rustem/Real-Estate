@@ -43,7 +43,7 @@ export class AutoBoostService {
         .leftJoinAndSelect('promotion.listing', 'listing')
         .where('promotion.status = :status', { status: PromotionStatus.ACTIVE })
         .andWhere(
-          '(promotion.meta->>\'lastBoostedAt\' IS NULL OR promotion.meta->>\'lastBoostedAt\' < :intervalAgo)',
+          "(promotion.meta->>'lastBoostedAt' IS NULL OR promotion.meta->>'lastBoostedAt' < :intervalAgo)",
           { intervalAgo: intervalAgo.toISOString() },
         )
         .andWhere('promotion.endAt > :now', { now }) // Still active
@@ -70,7 +70,9 @@ export class AutoBoostService {
         }
       }
 
-      this.logger.log(`Successfully boosted ${boostedCount} out of ${promotionsToBoost.length} promotions`);
+      this.logger.log(
+        `Successfully boosted ${boostedCount} out of ${promotionsToBoost.length} promotions`,
+      );
     } catch (error) {
       this.logger.error('Error in auto-boost cron job:', error);
     }
@@ -191,13 +193,13 @@ export class AutoBoostService {
       .leftJoinAndSelect('promotion.listing', 'listing')
       .where('promotion.status = :status', { status: PromotionStatus.ACTIVE })
       .andWhere(
-        '(promotion.meta->>\'lastBoostedAt\' IS NULL OR promotion.meta->>\'lastBoostedAt\' < :intervalAgo)',
+        "(promotion.meta->>'lastBoostedAt' IS NULL OR promotion.meta->>'lastBoostedAt' < :intervalAgo)",
         { intervalAgo: intervalAgo.toISOString() },
       )
       .andWhere('promotion.endAt > :now', { now })
       .getMany();
 
-    return eligible.map(p => ({
+    return eligible.map((p) => ({
       id: p.id,
       type: p.type,
       listingId: p.listingId,

@@ -6,6 +6,8 @@ alwaysApply: true
 
 # Module architecture & UI conventions
 
+**Public and admin share the same module layout.** See **`apps-unified-architecture.mdc`** for routing differences (`app/` vs `pages/`).
+
 ## Core idea (read this first)
 
 - **One module** = one feature domain (e.g. `Login`, `ResidentialComplexes`).
@@ -38,31 +40,23 @@ Module: Login (single page)
 **Never implement features inside `app/`.** Each `page.tsx` imports exactly one view from a module and renders it.
 
 ```tsx
-// ✅ Single-page module — apps/public/src/app/login/page.tsx
-import { LoginPage } from '@/modules/Login';
-
+// ✅ Public — apps/public/src/app/login/page.tsx
+import { LoginPage } from "@/modules/Login";
 export default function Route() {
   return <LoginPage />;
 }
 
-// ✅ Multi-page module — apps/admin/src/app/residential/page.tsx
-import { ResidentialComplexesListPage } from '@/modules/ResidentialComplexes';
-
-export default function Route() {
+// ✅ Admin — apps/admin/src/pages/ResidentialComplexes.tsx (React Router shell)
+import { ResidentialComplexesListPage } from "@/modules/ResidentialComplexes";
+export function ResidentialComplexes() {
   return <ResidentialComplexesListPage />;
 }
 
-// ✅ Another route, same module — apps/admin/src/app/residential/new/page.tsx
-import { ResidentialComplexesCreatePage } from '@/modules/ResidentialComplexes';
-
-export default function Route() {
-  return <ResidentialComplexesCreatePage />;
-}
-
-// ❌ forms, API calls, tables, modals, or composed UI in app/
+// ❌ forms, API calls, tables, modals, or composed UI in app/ or pages/
 ```
 
-`app/` may contain: `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, route params, metadata, and thin re-exports.
+**Public** `app/` may contain: `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, metadata, thin re-exports.  
+**Admin** `pages/` may only re-export module views (wired in `App.tsx`).
 
 ---
 
@@ -98,14 +92,20 @@ src/modules/ResidentialComplexes/
 - **`components/ui/`** — only when `@/shared` / design-system is not suitable.
 - Export every page view from `index.ts`; each `app/**/page.tsx` imports one export.
 
+**Imports:** use extensionless paths (`from './ComplexDetailPage'`), not `.js` suffixes. Source files are `.ts` / `.tsx` only.
+
+**Next.js `error.tsx`:** the `app/.../error.tsx` file must include `'use client'` (even when re-exporting a client component from a module).
+
 ### Single-page vs multi-page module
 
-| Module style | `views/` | `app/` |
-|--------------|----------|--------|
-| Single page | `FeaturePage.tsx` | One `page.tsx` imports it |
-| Multi page | `ListPage`, `CreatePage`, `EditPage`, … | One `page.tsx` **per** view, each imports its view |
+| Module style | `views/`                                | `app/`                                             |
+| ------------ | --------------------------------------- | -------------------------------------------------- |
+| Single page  | `FeaturePage.tsx`                       | One `page.tsx` imports it                          |
+| Multi page   | `ListPage`, `CreatePage`, `EditPage`, … | One `page.tsx` **per** view, each imports its view |
 
 Do not put list + create + edit UI directly in `app/` — put them in module `views/` and `components/`, then wire routes.
+
+**Example:** `apps/admin/src/modules/ResidentialComplexes/` — business rules in `MODULE.md` inside the module (not a separate Cursor rule).
 
 ---
 
@@ -113,17 +113,17 @@ Do not put list + create + edit UI directly in `app/` — put them in module `vi
 
 **Always use the design system and ready-made components** in both apps. See **`design-system.mdc`**.
 
-| App | Import from |
-|-----|-------------|
-| `apps/public` | `@/design-system` first, then `@/shared/components` |
-| `apps/admin` | `@/shared/components` (admin design system), `@apartments/ui` |
+| App           | Import from                                                   |
+| ------------- | ------------------------------------------------------------- |
+| `apps/public` | `@/design-system` first, then `@/shared/components`           |
+| `apps/admin`  | `@/shared/components` (admin design system), `@apartments/ui` |
 
 ```tsx
 // ✅ Public
-import { Button, Input, Modal } from '@/design-system';
+import { Button, Input, Modal } from "@/design-system";
 
 // ✅ Admin
-import { Button, Input, Modal } from '@/shared/components';
+import { Button, Input, Modal } from "@/shared/components";
 
 // ❌ raw <button>, custom inputs, one-off modals in modules or app/
 ```
@@ -142,7 +142,7 @@ Before creating UI: search existing components. Add to design-system/shared only
 
 ```tsx
 // ✅
-import { PlusIcon, UploadIcon } from '@/shared/components';
+import { PlusIcon, UploadIcon } from "@/shared/components";
 
 // ❌ inline SVG in ResidentialComplexesForm.tsx
 ```
@@ -151,18 +151,19 @@ import { PlusIcon, UploadIcon } from '@/shared/components';
 
 ## Layering rules
 
-| Layer | Responsibility |
-|-------|----------------|
-| `app/**/page.tsx` | Route → view import only |
-| `modules/**/views` | Page layout, data loading hooks, navigation |
-| `modules/**/components` | UI composition |
-| `modules/**/hooks` | State, queries, form wiring |
-| `modules/**/validations` | Schemas |
-| `modules/**/methods` | API calls |
-| `shared/` | Cross-module reuse — see **`src-structure.mdc`** |
-| `services/endpoints/` + `services/client/` + `services/interceptors/` | API layer — see **`src-structure.mdc`** |
+| Layer                                                                 | Responsibility                                   |
+| --------------------------------------------------------------------- | ------------------------------------------------ |
+| `app/**/page.tsx`                                                     | Route → view import only                         |
+| `modules/**/views`                                                    | Page layout, data loading hooks, navigation      |
+| `modules/**/components`                                               | UI composition                                   |
+| `modules/**/hooks`                                                    | State, queries, form wiring — see **`code-size-and-patterns.mdc`** (one concern per hook, ≤80 lines) |
+| `modules/**/validations`                                              | Schemas                                          |
+| `modules/**/methods`                                                  | API calls                                        |
+| `shared/`                                                             | Cross-module reuse — see **`src-structure.mdc`** |
+| `services/endpoints/` + `services/client/` + `services/interceptors/` | API layer — see **`src-structure.mdc`**          |
 
 When adding a feature:
+
 1. Create or extend the **module** (`views/` + `components/` + hooks, etc.).
 2. Export page view(s) from `modules/<Name>/index.ts`.
-3. Add one thin **`app/**/page.tsx` per page**, each importing its view.
+3. Add one thin **`app/**/page.tsx` per page\*\*, each importing its view.
