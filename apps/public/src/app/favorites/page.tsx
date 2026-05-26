@@ -1,7 +1,1 @@
-'use client';
-
-import { FavoritesView } from '@/modules/favorites';
-
-export default function FavoritesPage() {
-  return <FavoritesView />;
-}
+export { FavoritesView as default } from '@/modules/favorites';

@@ -1,3 +1,1 @@
-import { ComplexesListPage } from "@/modules/ResidentialComplexes";
-
-export default ComplexesListPage;
+export { ComplexesListPage as default } from '@/modules/ResidentialComplexes';

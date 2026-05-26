@@ -1,7 +1,1 @@
-'use client';
-
-import { LoginView } from '@/modules/auth';
-
-export default function LoginPage() {
-  return <LoginView />;
-}
+export { LoginView as default } from '@/modules/auth';

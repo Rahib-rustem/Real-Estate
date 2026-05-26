@@ -1,3 +1,4 @@
+export { CabinetPage } from './views/CabinetPage';
 export { CabinetTabs } from './components/CabinetTabs';
 export { CabinetSkeleton } from './components/CabinetSkeleton';
 export { ListingsSkeleton } from './components/ListingsSkeleton';

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-export function ListingNotFound() {
+export function ListingDetailNotFound() {
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center px-4">
       <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 mb-2">

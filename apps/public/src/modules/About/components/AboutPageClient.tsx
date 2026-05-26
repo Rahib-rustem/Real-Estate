@@ -5,7 +5,7 @@ import { Card } from '@/design-system/components/Card';
 import { Alert } from '@/design-system/components/Alert';
 import { useI18n } from '@/shared/contexts/I18nContext';
 
-export default function AboutPageClient() {
+export function AboutPageClient() {
   const { t } = useI18n();
 
   return (

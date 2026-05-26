@@ -4,9 +4,10 @@ import {
   generateListingSchema,
   generateBreadcrumbSchema,
 } from '@/shared/utils/structured-data';
-import { ListingNotFound } from './ListingNotFound';
+import { JsonLd } from '@/shared/components/ui/JsonLd';
+import { ListingDetailNotFound } from './ListingDetailNotFound';
 
-interface ListingContentProps {
+interface ListingDetailContentProps {
   id: string;
 }
 
@@ -14,7 +15,7 @@ interface ListingContentProps {
  * Async component that fetches listing and renders content.
  * Used inside Suspense for streaming - shell renders first, content streams in.
  */
-export async function ListingContent({ id }: ListingContentProps) {
+export async function ListingDetailContent({ id }: ListingDetailContentProps) {
   let listing;
 
   try {
@@ -23,7 +24,7 @@ export async function ListingContent({ id }: ListingContentProps) {
     return (
       <div className="p-8">
         <div className="max-w-6xl mx-auto">
-          <ListingNotFound />
+          <ListingDetailNotFound />
         </div>
       </div>
     );
@@ -33,7 +34,7 @@ export async function ListingContent({ id }: ListingContentProps) {
     return (
       <div className="p-8">
         <div className="max-w-6xl mx-auto">
-          <ListingNotFound />
+          <ListingDetailNotFound />
         </div>
       </div>
     );
@@ -52,14 +53,8 @@ export async function ListingContent({ id }: ListingContentProps) {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(listingSchema) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
-      />
+      <JsonLd data={listingSchema} />
+      <JsonLd data={breadcrumbSchema} />
       <div className="p-8">
         <div className="max-w-6xl mx-auto">
           <ListingDetail listing={listing} />
