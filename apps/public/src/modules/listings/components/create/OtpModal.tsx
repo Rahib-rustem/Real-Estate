@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useI18n } from '@/shared/contexts/I18nContext';
 import type { OwnerType, CreateListingFormData } from '../../types';
 import {
   Modal,
@@ -44,6 +45,7 @@ export function OtpModal({
   otpSentTime: propOtpSentTime,
   onErrorClear,
 }: OtpModalProps) {
+  const { t } = useI18n();
   const [resendCooldown, setResendCooldown] = useState(0);
   const hasAutoSubmitted = useRef(false);
   
@@ -258,9 +260,11 @@ export function OtpModal({
                 autoFocus={true}
               />
               <p className="text-xs text-gray-500 mt-3 text-center">
-                {isOtpComplete 
-                  ? '✓ Kod tam daxil edildi, təsdiqlənir...' 
-                  : `${otp.length}/6 rəqəm daxil edildi`}
+                {isOtpComplete
+                  ? t('auth.otpComplete')
+                  : t('auth.otpProgress')
+                      .replace('{{entered}}', String(otp.length))
+                      .replace('{{total}}', '6')}
               </p>
             </div>
 

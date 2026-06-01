@@ -199,6 +199,8 @@ export const az = {
     otpCode: "OTP Kodu",
     otpSentTo: "OTP kodu {{number}} nömrəsinə göndərildi.",
     devModeOtp: "Development rejimi - OTP kodu:",
+    otpComplete: "✓ Kod tam daxil edildi, təsdiqlənir...",
+    otpProgress: "{{entered}}/{{total}} rəqəm daxil edildi",
     changeMobile: "Mobil nömrəni dəyiş",
     wait: "Gözləyin...",
     mobileAlreadyRegistered: "Bu mobil nömrə artıq qeydiyyatdan keçib",

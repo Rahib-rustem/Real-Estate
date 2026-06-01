@@ -259,7 +259,7 @@ export function LoginForm() {
                       </p>
                     </div>
                   </div>
-                  {receivedOtp && (
+                  {receivedOtp && process.env.NODE_ENV !== 'production' && (
                     <div className="mt-4 pt-4 border-t border-success-200">
                       <p className="text-xs font-medium text-success-600 mb-2 text-center">
                         {t('auth.devModeOtp')}
@@ -290,8 +290,10 @@ export function LoginForm() {
                   />
                   <p className="text-xs text-gray-500 mt-3 text-center">
                     {isOtpComplete
-                      ? '✓ Kod tam daxil edildi, təsdiqlənir...'
-                      : `${otp.length}/6 rəqəm daxil edildi`}
+                      ? t('auth.otpComplete')
+                      : t('auth.otpProgress')
+                          .replace('{{entered}}', String(otp.length))
+                          .replace('{{total}}', '6')}
                   </p>
                 </div>
 

@@ -119,6 +119,23 @@ const formatPhoneNumber = (value: string): string => {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 5)}-${digits.slice(5, 7)}-${digits.slice(7, 9)}`;
 };
 
+/**
+ * Strip country code prefix from a digit string.
+ * Handles:  +994 XXXXXXXXX  →  XXXXXXXXX
+ *           0994 XXXXXXXXX  →  XXXXXXXXX
+ *           994 XXXXXXXXX  (>9 digits) →  XXXXXXXXX
+ *           0 XXXXXXXXX (>9 digits)    →  XXXXXXXXX
+ */
+const stripCountryCode = (digits: string): string => {
+  if ((digits.startsWith('994') || digits.startsWith('0994')) && digits.length > 9) {
+    return digits.startsWith('0') ? digits.slice(4) : digits.slice(3);
+  }
+  if (digits.startsWith('0') && digits.length > 9) {
+    return digits.slice(1);
+  }
+  return digits;
+};
+
 export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(
   (
     {
@@ -167,7 +184,13 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(
 
     // Handle input change
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const rawValue = e.target.value.replace(/\D/g, '').slice(0, 9);
+      const rawValue = stripCountryCode(e.target.value.replace(/\D/g, '')).slice(0, 9);
+      onChange?.(rawValue);
+    };
+
+    const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+      e.preventDefault();
+      const rawValue = stripCountryCode(e.clipboardData.getData('text').replace(/\D/g, '')).slice(0, 9);
       onChange?.(rawValue);
     };
 
@@ -253,8 +276,10 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(
             ref={ref}
             id={inputId}
             type="tel"
+            autoComplete="tel-national"
             value={displayValue}
             onChange={handleChange}
+            onPaste={handlePaste}
             disabled={disabled}
             placeholder={placeholder}
             className={cn(inputVariants({ size }), 'px-3')}

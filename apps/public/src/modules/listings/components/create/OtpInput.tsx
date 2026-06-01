@@ -138,7 +138,7 @@ export function OtpInput({
           onFocus={() => handleFocus(index)}
           onBlur={handleBlur}
           disabled={disabled}
-          autoComplete="off"
+          autoComplete={index === 0 ? 'one-time-code' : 'off'}
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck="false"

@@ -195,6 +195,8 @@ export const ru = {
     otpCode: "Код OTP",
     otpSentTo: "Код OTP отправлен на {{number}}.",
     devModeOtp: "Режим разработки - код OTP:",
+    otpComplete: "✓ Код введён, подтверждение...",
+    otpProgress: "Введено {{entered}}/{{total}} цифр",
     changeMobile: "Изменить номер",
     wait: "Подождите...",
     mobileAlreadyRegistered: "Этот номер уже зарегистрирован",

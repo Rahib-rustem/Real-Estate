@@ -195,6 +195,8 @@ export const en = {
     otpCode: "OTP Code",
     otpSentTo: "OTP code sent to {{number}}.",
     devModeOtp: "Development mode - OTP code:",
+    otpComplete: "✓ Code entered, verifying...",
+    otpProgress: "{{entered}}/{{total}} digits entered",
     changeMobile: "Change mobile number",
     wait: "Please wait...",
     mobileAlreadyRegistered: "This mobile number is already registered",
