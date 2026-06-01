@@ -17,7 +17,7 @@ import {
   useUpdateSMSTemplateMutation,
   useDeleteSMSTemplateMutation,
 } from '@/api';
-import type { CMSPage, Banner, EmailTemplate, SMSTemplate } from '@/lib/api';
+import type { CMSPage, Banner, EmailTemplate, SMSTemplate } from '@/services/models';
 import { LanguageTabs, LanguageInputField, Language } from '@/shared/components/LanguageTabs';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useI18n } from '@/shared/contexts/I18nContext';

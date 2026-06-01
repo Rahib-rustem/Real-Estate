@@ -159,7 +159,7 @@ showToast(error.message || 'Xəta baş verdi', 'error');
 
 ### 4.2 Admin API
 
-- **Axios:** `apps/admin/src/lib/api.ts` – `cachedGet`, request grouping, `invalidateCache`
+- **Legacy admin Axios:** Removed; admin HTTP is RTK Query in `apps/admin/src/services/` (`baseApi`, `endpoints/`).
 - **RTK Query:** `apps/admin/src/api/baseApi.ts` – `fetchBaseQuery`, tag-based invalidation
 - **Both used** – RTK migration in progress (see `RTK_MIGRATION_AUDIT.md`)
 

@@ -7,7 +7,7 @@
 
 ## Executive Summary
 
-The migration from `@/lib/api` (Axios) to RTK Query is largely correct. **4 issues** were identified that could affect behavior, plus **1 potential edge case** to verify.
+The legacy admin Axios client (`src/lib/api.ts`) has been removed; the app standardizes on RTK Query under `src/services/`. This audit was written during migration from that client. **4 issues** were identified that could affect behavior, plus **1 potential edge case** to verify.
 
 ---
 

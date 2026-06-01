@@ -55,4 +55,4 @@ Optimizations applied to the messages/notifications system across public app, ad
 
 1. **Customer notifications:** Use `/api/notifications` in the public app for package, agency, and balance notifications
 2. **Shared notification types:** Add `AdminNotification` and `CustomerNotification` DTOs to `packages/shared` or `@apartments/database`
-3. **Admin API consolidation:** Standardize on RTK Query for notifications; deprecate axios-based helpers in `lib/api.ts`
+3. **Admin API consolidation:** Notifications use RTK Query under `apps/admin/src/services/endpoints/notifications/` (legacy `lib/api.ts` removed).

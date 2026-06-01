@@ -1,1 +1,1 @@
-export { CreateListingPage as default } from '@/modules/listings';
+export { default } from '@/modules/listings/views/CreateListingPage';

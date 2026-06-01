@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useI18n } from '@/shared/contexts/I18nContext';
 import { useToast } from '@/shared/contexts/ToastContext';
 import { useGetAdminSettingsQuery, useUpdateAdminSettingsMutation } from '@/api';
-import type { AdminSettingsPayload } from '@/lib/api';
+import type { AdminSettingsPayload } from '@/services/models';
 import { prepareSettingsBrandingImages } from '@/shared/utils/prepareEntityImages';
 import { PageHeader, Card, CardHeader, CardTitle, CardContent, Tabs, Input, Select, Checkbox, Button, ImageUpload, Alert, Skeleton } from '@/shared/components';
 import { getApiErrorMessage } from '@/shared/utils/apiError';

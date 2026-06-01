@@ -1,1 +1,1 @@
-export { ListingDetailLoading as default } from '@/modules/listings';
+export { ListingDetailLoading as default } from '@/modules/listings/components/detail/ListingDetailLoading';

@@ -16,7 +16,7 @@ import {
   useUpdateTownshipMutation,
   useDeleteTownshipMutation,
 } from '@/api';
-import type { City, District, Township } from '@/lib/api';
+import type { City, District, Township } from '@/services/models';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { usePermissions } from '@/shared/hooks/usePermissions';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';

@@ -1036,7 +1036,7 @@ function AnalyticsView({ advancedStats, advancedStatsLoading, t }: { advancedSta
         <CardContent>
           {advancedStats.listings.popularListings.length > 0 ? (
             <div className="space-y-3">
-              {advancedStats.listings.popularListings.map((listing) => (
+              {advancedStats.listings.popularListings.map((listing: { id: string; title: string; views: number; clicks: number }) => (
                 <Link key={listing.id} to={`/listings/${listing.id}`} className="block">
                   <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
                     <div className="flex-1">

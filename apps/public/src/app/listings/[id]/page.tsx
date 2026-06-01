@@ -1,4 +1,2 @@
-export {
-  generateListingDetailMetadata as generateMetadata,
-  default,
-} from '@/modules/listings';
+export { generateListingDetailMetadata as generateMetadata } from '@/modules/listings/methods/generateListingDetailMetadata';
+export { default } from '@/modules/listings/views/ListingDetailRoutePage';
